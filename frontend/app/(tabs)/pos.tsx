@@ -14,8 +14,7 @@ import {
     useWindowDimensions,
     Modal,
     Platform,
-    KeyboardAvoidingView,
-} from 'react-native';
+    } from 'react-native';
 import Constants from 'expo-constants';
 import DigitalReceiptModal from '../../components/DigitalReceiptModal';
 import { mergePosProductsOfflineState } from '../../services/offlineState';
@@ -68,6 +67,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import GuideTarget from '../../onboarding/GuideTarget';
 import { useGuide } from '../../onboarding/GuideProvider';
 import { getGuideRunState, guideSignal } from '../../onboarding/guideStore';
+import KeyboardOverlay from '../../components/KeyboardOverlay';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
 
 export type CartItem = {
@@ -1612,10 +1612,7 @@ function POSWorkspace() {
 
     return (
         <>
-            <KeyboardAvoidingView 
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined} 
-                style={{ flex: 1 }}
-            >
+            <KeyboardOverlay style={{ flex: 1 }}>
                 <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.container}>
                     <View style={[styles.content, { paddingTop: insets.top, paddingBottom: isMobile ? 0 : insets.bottom }]}>
 
@@ -1897,7 +1894,7 @@ function POSWorkspace() {
                         </View>
                     )}
                 </LinearGradient>
-            </KeyboardAvoidingView>
+            </KeyboardOverlay>
 
 
         {/* Modals */}

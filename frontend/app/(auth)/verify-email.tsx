@@ -6,7 +6,6 @@ import {
   TextInput,
   TouchableOpacity,
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   Alert,
@@ -19,6 +18,7 @@ import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { auth as authApi, ApiError } from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
+import KeyboardOverlay from '../../components/KeyboardOverlay';
 
 const RESEND_COOLDOWN = 60;
 
@@ -147,10 +147,7 @@ export default function VerifyEmailScreen() {
 
   return (
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
-      >
+      <KeyboardOverlay style={styles.container}>
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.header}>
             <TouchableOpacity style={styles.backBtn} onPress={handleExit}>
@@ -234,7 +231,7 @@ export default function VerifyEmailScreen() {
             </TouchableOpacity>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardOverlay>
     </LinearGradient>
   );
 }

@@ -2,7 +2,6 @@
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -26,6 +25,7 @@ import { COUNTRIES, Country } from '../../constants/countries';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import { getFlagFromCountryCode } from '../../utils/flags';
 import KeyboardAwareModal from '../../components/KeyboardAwareModal';
+import KeyboardOverlay from '../../components/KeyboardOverlay';
 
 type SignupStep = 'role' | 'details' | 'business';
 type SignupRole = 'shopkeeper' | 'supplier';
@@ -249,7 +249,7 @@ export default function RegisterScreen() {
 
   return (
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
+      <KeyboardOverlay style={styles.container}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
             <TouchableOpacity style={styles.themeBtn} onPress={toggleThemeQuick} activeOpacity={0.85}>
@@ -549,7 +549,7 @@ export default function RegisterScreen() {
             </View>
           )}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardOverlay>
 
       <SelectionModal
         visible={showCountryModal}

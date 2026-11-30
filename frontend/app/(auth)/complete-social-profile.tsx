@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -25,6 +24,7 @@ import { COUNTRIES, Country } from '../../constants/countries';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import { getFlagFromCountryCode } from '../../utils/flags';
 import KeyboardAwareModal from '../../components/KeyboardAwareModal';
+import KeyboardOverlay from '../../components/KeyboardOverlay';
 
 const SECTORS = [
   { key: 'epicerie', get label() { return i18n.t('auth.sectors.epicerie', { defaultValue: "Épicerie" }); }, icon: 'cart-outline' },
@@ -152,7 +152,7 @@ export default function CompleteSocialProfileScreen() {
 
   return (
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
+      <KeyboardOverlay style={styles.container}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
             <TouchableOpacity style={styles.backBtn} onPress={handleExit}>
@@ -278,7 +278,7 @@ export default function CompleteSocialProfileScreen() {
             </TouchableOpacity>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardOverlay>
 
       <KeyboardAwareModal
         visible={showCountryModal}

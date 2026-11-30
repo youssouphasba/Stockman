@@ -5,7 +5,6 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   ActivityIndicator,
@@ -29,6 +28,7 @@ import auth from '@react-native-firebase/auth';
 import * as Google from 'expo-auth-session/providers/google';
 import { GoogleSignin, isErrorWithCode, isSuccessResponse, statusCodes } from '@react-native-google-signin/google-signin';
 import { useTranslation } from 'react-i18next';
+import KeyboardOverlay from '../../components/KeyboardOverlay';
 
 const ENTERPRISE_DEMO_URL = 'https://stockman.pro/demo?type=enterprise';
 const GOOGLE_CLIENT_ID_KEYS = [
@@ -448,7 +448,7 @@ export default function LoginScreen() {
 
   return (
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
+      <KeyboardOverlay style={styles.container}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
             <TouchableOpacity style={styles.themeBtn} onPress={toggleThemeQuick} activeOpacity={0.85}>
@@ -612,7 +612,7 @@ export default function LoginScreen() {
             <Text style={styles.demoHint}>{authText.demoHint}</Text>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardOverlay>
     </LinearGradient>
   );
 }

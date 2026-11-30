@@ -7,7 +7,6 @@ import {
   FlatList,
   ActivityIndicator,
   StyleSheet,
-  KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +17,7 @@ import { chat, ChatMessage, Conversation } from '../../services/api';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import i18n from '../../services/i18n';
+import KeyboardOverlay from '../../components/KeyboardOverlay';
 
 export default function SupplierMessagesScreen() {
   const { t } = useTranslation();
@@ -249,11 +249,7 @@ export default function SupplierMessagesScreen() {
         )
       ) : (
         /* Chat view */
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-        >
+        <KeyboardOverlay style={{ flex: 1 }}>
           <FlatList
             ref={flatListRef}
             data={messages}
@@ -294,7 +290,7 @@ export default function SupplierMessagesScreen() {
               )}
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardOverlay>
       )}
     </LinearGradient>
   );

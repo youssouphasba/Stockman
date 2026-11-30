@@ -6,7 +6,6 @@ import {
     TextInput,
     TouchableOpacity,
     ActivityIndicator,
-    KeyboardAvoidingView,
     Platform,
     ScrollView,
 } from 'react-native';
@@ -25,6 +24,7 @@ import {
 import { useTheme } from '../../contexts/ThemeContext';
 
 import { useTranslation } from 'react-i18next';
+import KeyboardOverlay from '../../components/KeyboardOverlay';
 
 function sendErrorKey(error: unknown) {
     const code = (error as { code?: string } | null)?.code;
@@ -158,10 +158,7 @@ function VerifyPhoneForm() {
 
     return (
         <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
-            <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                style={styles.container}
-            >
+            <KeyboardOverlay style={styles.container}>
                 <ScrollView contentContainerStyle={styles.scroll}>
                     <View style={styles.header}>
                         <TouchableOpacity style={styles.backBtn} onPress={handleExit}>
@@ -250,7 +247,7 @@ function VerifyPhoneForm() {
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
-            </KeyboardAvoidingView>
+            </KeyboardOverlay>
         </LinearGradient>
     );
 }
