@@ -115,6 +115,7 @@ Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel ou d'un cahier
 
 ### Où se trouve la reprise des données ?
 - Application mobile : onglet **Produits** > **Ajouter** > **Reprendre mes données**, ou dans le menu latéral de l'écran Produits.
+- Application web : **Produits** > **Créer / importer** > **Reprendre mes données** (mêmes étapes, le fichier se choisit depuis l'ordinateur).
 - À la fin du guide de démarrage : bouton **Reprendre mes données (ancien logiciel, Excel, cahier)**.
 - Seul le **propriétaire du compte** peut lancer une reprise ; les membres de l'équipe ne voient pas l'entrée. La reprise se fait dans la boutique active.
 
@@ -164,7 +165,7 @@ Rien n'est enregistré avant **Importer**.
 - Sont rejetées avec leur raison : date absente, illisible ou dans le futur, montant absent ou négatif (remboursement). Les lignes de total sont ignorées. Une dépense déjà reprise n'est pas recréée.
 
 ### Peut-on annuler une reprise ?
-- Oui, en entier, pendant **30 jours** : **Reprendre mes données** > **Mes imports** > **Annuler**. Les ventes, les dépenses, les clients et les produits créés par cet import sont retirés.
+- Oui, en entier, pendant **30 jours** : **Reprendre mes données** > **Mes imports** > **Annuler**. C'est possible depuis l'application mobile comme depuis le web. Les ventes, les dépenses, les clients et les produits créés par cet import sont retirés.
 - Un produit importé qui a été vendu en caisse depuis est gardé, pour ne pas casser l'historique de ses ventes.
 - Une vente reprise ne peut pas être annulée seule : il faut annuler l'import entier.
 

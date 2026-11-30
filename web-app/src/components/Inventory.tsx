@@ -56,6 +56,7 @@ import Modal from './Modal';
 import CatalogPickerModal from './CatalogPickerModal';
 import BulkImportModal from './BulkImportModal';
 import TextImportModal from './TextImportModal';
+import DataMigrationModal from './DataMigrationModal';
 import ProductHistoryModal from './ProductHistoryModal';
 import BarcodeScanner from './BarcodeScanner';
 import BatchScanModal from './BatchScanModal';
@@ -94,6 +95,8 @@ export default function Inventory() {
     const [isProductModalOpen, setIsProductModalOpen] = useState(false);
     const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const [isTextImportOpen, setIsTextImportOpen] = useState(false);
+    // Reprise des données d'un ancien logiciel : réservée au propriétaire du compte.
+    const [isDataMigrationOpen, setIsDataMigrationOpen] = useState(false);
     const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
     const [isScannerOpen, setIsScannerOpen] = useState(false);
     const [isBatchScanOpen, setIsBatchScanOpen] = useState(false);
@@ -1773,6 +1776,7 @@ export default function Inventory() {
                 { label: t('guide.inventory.btn_add', "Nouveau produit"), description: t('guide.inventory.btn_add_desc', "Ouvre la fiche complète de création : nom, SKU, quantité initiale, unité, prix, seuils, catégorie, emplacement et description."), type: 'button' },
                 { label: t('guide.inventory.btn_import_csv', "Import CSV"), description: t('guide.inventory.btn_import_csv_desc', "Utilisez cet import pour créer plusieurs produits d'un coup. Préparez votre fichier avec les bonnes colonnes, vérifiez l'aperçu puis validez la création."), type: 'button' },
                 { label: t('guide.inventory.btn_import_text', "Import texte"), description: t('guide.inventory.btn_import_text_desc', "Collez une liste brute quand vous n'avez pas encore un fichier propre. Relisez toujours le résultat avant d'enregistrer pour éviter une création incorrecte."), type: 'button' },
+                { label: t('data_migration.menu_label'), description: t('data_migration.intro') },
                 { label: t('guide.inventory.btn_scan', "Scan en lot"), description: t('guide.inventory.btn_scan_desc', "Le scan en série accélère les entrées de stock, les réceptions et certains contrôles. Il est utile quand vous manipulez beaucoup d'articles en peu de temps."), type: 'button' },
                 { label: t('guide.inventory.btn_quick_prices', "Édition rapide des prix"), description: t('guide.inventory.btn_quick_prices_desc', "Ouvre une grille d'édition pour corriger en lot les prix d'achat et de vente des produits déjà filtrés."), type: 'button' },
                 { label: t('guide.inventory.btn_quick_stock', "Édition rapide du stock"), description: t('guide.inventory.btn_quick_stock_desc', "Charge tous les produits du filtre actif. Saisissez le stock réel : Stockman enregistre seulement les écarts sous forme de mouvements d'entrée ou de sortie."), type: 'button' },
@@ -1970,6 +1974,21 @@ export default function Inventory() {
                         </button>
                         {showCreateMenu && (
                             <div className="absolute right-0 top-full z-50 mt-1 min-w-[260px] overflow-hidden rounded-2xl border border-white/10 bg-surface-raised shadow-2xl">
+                                {currentUser && !currentUser.parent_user_id && (
+                                    <button
+                                        onClick={() => {
+                                            setShowCreateMenu(false);
+                                            setIsDataMigrationOpen(true);
+                                        }}
+                                        className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-white transition-colors hover:bg-white/10"
+                                    >
+                                        <ArrowLeftRight size={16} className="text-primary" />
+                                        <div>
+                                            <p className="font-bold">{t('data_migration.menu_label')}</p>
+                                            <p className="text-xs theme-text-muted">{t('data_migration.menu_hint')}</p>
+                                        </div>
+                                    </button>
+                                )}
                                 <button
                                     onClick={handleOpenAddModal}
                                     className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-white transition-colors hover:bg-white/10"
@@ -3485,6 +3504,12 @@ export default function Inventory() {
                 isOpen={isTextImportOpen}
                 onClose={() => setIsTextImportOpen(false)}
                 onSuccess={() => { fetchProducts(); loadStockHealth(); }}
+            />
+
+            <DataMigrationModal
+                isOpen={isDataMigrationOpen}
+                onClose={() => setIsDataMigrationOpen(false)}
+                onImported={() => { fetchProducts(); loadStockHealth(); }}
             />
 
             <ProductHistoryModal
