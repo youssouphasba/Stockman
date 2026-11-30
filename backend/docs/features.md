@@ -111,7 +111,7 @@ L'importation permet d'ajouter des centaines de produits en masse depuis un fich
 
 ## 1 bis. Reprendre ses données d'un ancien logiciel ou d'un cahier
 
-Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel ou d'un cahier ne repart pas de zéro : il reprend ses **produits**, son **historique de ventes** et ses **dépenses**. Les clients et leurs dettes viendront ensuite. La trésorerie de départ n'est pas reprise : la Compta n'a pas encore de solde d'ouverture.
+Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel ou d'un cahier ne repart pas de zéro : il reprend ses **produits**, ses **clients et leurs dettes**, son **historique de ventes** et ses **dépenses**. La trésorerie de départ n'est pas reprise : la Compta n'a pas encore de solde d'ouverture.
 
 ### Où se trouve la reprise des données ?
 - Application mobile : onglet **Produits** > **Ajouter** > **Reprendre mes données**, ou dans le menu latéral de l'écran Produits.
@@ -127,8 +127,8 @@ Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel ou d'un cahier
 ### Comment se déroule une reprise ?
 1. Choisir un fichier, prendre une photo ou choisir une photo.
 2. Stockman analyse le fichier : les intitulés de colonnes courants (Désignation, Prix de vente, Stock, Date, N° ticket, Montant, Mode de paiement…) sont reconnus directement ; sinon l'IA reconnaît le type du tableau et associe les colonnes. Les PDF et les photos sont recopiés en tableau par l'IA.
-3. Pour chaque tableau, l'écran indique s'il contient **des produits**, **des ventes**, **des dépenses** ou s'il est **à ignorer** (modifiable), et montre un aperçu : produits à créer, ventes à reprendre avec la période et le total, lignes rejetées avec leur raison. **Vérifier les colonnes** permet de corriger l'association d'une colonne.
-4. Toucher **Importer**. Les produits sont créés d'abord, puis les ventes, qui sont rattachées aux produits par leur nom (même écrit un peu différemment) ou leur code-barres.
+3. Pour chaque tableau, l'écran indique s'il contient **des produits**, **des clients**, **des ventes**, **des dépenses** ou s'il est **à ignorer** (modifiable), et montre un aperçu : produits à créer, ventes à reprendre avec la période et le total, lignes rejetées avec leur raison. **Vérifier les colonnes** permet de corriger l'association d'une colonne.
+4. Toucher **Importer**. Les produits et les clients sont créés d'abord, puis les ventes, qui sont rattachées aux produits par leur nom (même écrit un peu différemment) ou leur code-barres, et aux clients du même nom, puis les dépenses.
 5. Un compte rendu affiche ce qui a été créé, les lignes non reprises et les articles vendus absents du catalogue.
 Rien n'est enregistré avant **Importer**.
 
@@ -146,6 +146,15 @@ Rien n'est enregistré avant **Importer**.
 - Une vente déjà reprise par un import précédent n'est pas créée une deuxième fois : réimporter le même fichier est sans risque.
 - Une vente dont l'article n'existe pas dans le catalogue compte dans le chiffre d'affaires mais pas dans les statistiques par produit.
 
+### Comment sont repris les clients et leurs dettes ?
+- Un tableau de clients est reconnu à ses colonnes (nom, téléphone, e-mail, dette ou solde, « reste à payer », date de la dette, notes, catégorie) ou au nom de sa feuille (« Clients », « Débiteurs », « Dettes », « Crédit »).
+- Un **cahier de dettes** qui cite plusieurs fois le même client (même téléphone ou même nom) donne un seul client : ses dettes sont additionnées et la date retenue est celle de la plus ancienne.
+- Un client déjà présent dans la boutique (même téléphone, indicatif pays ignoré, ou même nom) n'est pas recréé et sa dette n'est pas modifiée : l'aperçu les compte comme « déjà dans vos clients ».
+- La dette reprise devient la dette du client. Elle apparaît dans son compte sous la mention « Dette reprise » et compte dans les créances de la Compta. Le client peut ensuite rembourser normalement.
+- Un solde négatif (avance du client) n'est pas repris ; le client est créé sans dette et la ligne est signalée.
+- Les ventes reprises dont le client porte le même nom sont reliées à sa fiche : elles apparaissent dans ses achats et comptent dans ses visites. Les ventes à crédit reprises ne s'ajoutent pas à sa dette, déjà résumée par la dette reprise.
+- À l'annulation de l'import, un client qui a acheté en caisse ou remboursé depuis est gardé.
+
 ### Comment sont reprises les dépenses ?
 - Un tableau de dépenses est reconnu à ses colonnes (date, montant, catégorie, nature ou poste, libellé ou motif, numéro de pièce) ou au nom de sa feuille (« Dépenses », « Charges », « Frais »…).
 - Champs : date et montant (obligatoires), catégorie, libellé, numéro de pièce.
@@ -155,7 +164,7 @@ Rien n'est enregistré avant **Importer**.
 - Sont rejetées avec leur raison : date absente, illisible ou dans le futur, montant absent ou négatif (remboursement). Les lignes de total sont ignorées. Une dépense déjà reprise n'est pas recréée.
 
 ### Peut-on annuler une reprise ?
-- Oui, en entier, pendant **30 jours** : **Reprendre mes données** > **Mes imports** > **Annuler**. Les ventes, les dépenses et les produits créés par cet import sont retirés.
+- Oui, en entier, pendant **30 jours** : **Reprendre mes données** > **Mes imports** > **Annuler**. Les ventes, les dépenses, les clients et les produits créés par cet import sont retirés.
 - Un produit importé qui a été vendu en caisse depuis est gardé, pour ne pas casser l'historique de ses ventes.
 - Une vente reprise ne peut pas être annulée seule : il faut annuler l'import entier.
 
@@ -460,6 +469,7 @@ La Marketplace connecte les commerçants à un réseau de fournisseurs vérifié
 - "Ajouter une dette" : le commerçant avance de l'argent ou des marchandises au client
 - "Enregistrer un paiement" : le client rembourse (partiellement ou totalement)
 - L'historique complet des dettes est conservé
+- Une dette reprise d'un ancien logiciel ou d'un cahier (section 1 bis) apparaît en tête de l'historique sous la mention « Dette reprise »
 
 ### Comment envoyer une campagne marketing ?
 - Dans **CRM** → **Campagnes**

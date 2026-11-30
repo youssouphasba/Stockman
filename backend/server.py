@@ -7986,7 +7986,7 @@ def _migration_model():
 
 
 class MigrationTableKind(BaseModel):
-    kind: Literal["products", "sales", "expenses", "ignore"]
+    kind: Literal["products", "sales", "expenses", "customers", "ignore"]
 
 
 class MigrationTableMapping(BaseModel):
@@ -8068,7 +8068,7 @@ async def confirm_migration(draft_id: str, data: MigrationConfirm, user: User = 
     _invalidate_dashboard_ai_caches(get_owner_id(user), user.active_store_id)
     await log_activity(
         user, "create", "data_migration",
-        f"Reprise des données « {draft.get('file_name')} » : {report['products_created']} produits, {report['sales_created']} ventes, {report['expenses_created']} dépenses",
+        f"Reprise des données « {draft.get('file_name')} » : {report['products_created']} produits, {report['customers_created']} clients, {report['sales_created']} ventes, {report['expenses_created']} dépenses",
         {"batch_id": report["batch_id"]},
     )
     return report
@@ -8090,7 +8090,7 @@ async def undo_migration_batch(batch_id: str, user: User = Depends(require_auth)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     _invalidate_dashboard_ai_caches(get_owner_id(user), user.active_store_id)
-    await log_activity(user, "delete", "data_migration", f"Import annulé : {result['sales_removed']} ventes, {result['expenses_removed']} dépenses et {result['products_removed']} produits retirés", {"batch_id": batch_id})
+    await log_activity(user, "delete", "data_migration", f"Import annulé : {result['sales_removed']} ventes, {result['expenses_removed']} dépenses, {result['customers_removed']} clients et {result['products_removed']} produits retirés", {"batch_id": batch_id})
     return result
 
 
@@ -18400,10 +18400,12 @@ async def get_customer_debt_history(
     # 1. Get Credit Sales (Debt increase)
     owner_id = get_owner_id(user)
     await backfill_inferred_legacy_store_scope(db.customer_payments, owner_id, user, "payment_id")
+    # Les ventes reprises d'un ancien logiciel sont résumées par la dette reprise (ci-dessous) : pas de double.
     sales_query = apply_completed_sales_scope(apply_store_scope({
         "user_id": owner_id,
         "customer_id": customer_id,
-        "payment_method": "credit"
+        "payment_method": "credit",
+        "source": {"$ne": data_migration.IMPORT_SOURCE},
     }, user))
     sales_cursor = db.sales.find(sales_query)
     sales = await sales_cursor.to_list(None)
@@ -18418,6 +18420,17 @@ async def get_customer_debt_history(
 
     # 3. Serialize and Merge
     history = []
+
+    # Dette reprise d'un ancien logiciel ou d'un cahier : elle augmente la dette, comme une vente à crédit.
+    customer_doc = await db.customers.find_one({"customer_id": customer_id, "user_id": owner_id}, {"_id": 0, "opening_debt": 1, "opening_debt_date": 1, "created_at": 1})
+    if customer_doc and float(customer_doc.get("opening_debt") or 0) > 0:
+        history.append({
+            "type": "credit_sale",
+            "date": customer_doc.get("opening_debt_date") or customer_doc.get("created_at"),
+            "amount": float(customer_doc["opening_debt"]),
+            "reference": "Dette reprise",
+            "details": "Reprise d'un ancien logiciel ou d'un cahier",
+        })
 
     for s in sales:
         history.append({
@@ -18439,7 +18452,7 @@ async def get_customer_debt_history(
         })
 
     # 4. Sort by date (newest first)
-    history.sort(key=lambda x: x["date"], reverse=True)
+    history.sort(key=lambda x: _parse_crm_datetime(x["date"]) or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
 
     # Fix dates for JSON serialization
     for h in history:

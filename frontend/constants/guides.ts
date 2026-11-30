@@ -87,7 +87,7 @@ export const GUIDES: Record<string, { title: string; steps: GuideStep[] }> = {
             {
                 icon: "swap-horizontal-outline",
                 title: "Reprendre vos données",
-                description: "Vous venez d'un autre logiciel, d'un fichier Excel ou d'un cahier ? Ouvrez Ajouter > Reprendre mes données : l'IA lit votre fichier (Excel, CSV, PDF ou photo), retrouve vos produits, votre historique de ventes et vos dépenses, et vous montre un aperçu avant tout enregistrement. Un import peut être annulé pendant 30 jours."
+                description: "Vous venez d'un autre logiciel, d'un fichier Excel ou d'un cahier ? Ouvrez Ajouter > Reprendre mes données : l'IA lit votre fichier (Excel, CSV, PDF ou photo), retrouve vos produits, vos clients et leurs dettes, votre historique de ventes et vos dépenses, et vous montre un aperçu avant tout enregistrement. Un import peut être annulé pendant 30 jours."
             },
             {
                 icon: "create-outline",

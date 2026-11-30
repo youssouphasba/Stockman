@@ -2192,7 +2192,7 @@ export const onboardingGuide = {
 };
 
 // Reprise des données d'un ancien logiciel ou d'un cahier (produits et historique des ventes).
-export type MigrationKind = 'products' | 'sales' | 'expenses' | 'ignore';
+export type MigrationKind = 'products' | 'customers' | 'sales' | 'expenses' | 'ignore';
 
 export type MigrationTable = {
   index: number;
@@ -2222,6 +2222,11 @@ export type MigrationTable = {
   expenses_total?: number;
   merchandise_total?: number;
   categories?: { category: string; amount: number }[];
+  customers_ready?: number;
+  customers_skipped?: number;
+  merged_lines?: number;
+  debtors?: number;
+  debt_total?: number;
 };
 
 export type MigrationDraft = { draft_id: string; file_name: string; tables: MigrationTable[] };
@@ -2244,6 +2249,11 @@ export type MigrationReport = {
   merchandise_total?: number;
   expenses_first_date?: string | null;
   expenses_last_date?: string | null;
+  customers_created?: number;
+  customers_skipped?: number;
+  debtors?: number;
+  debt_total?: number;
+  sales_linked_to_customers?: number;
 };
 
 export type MigrationBatch = {
@@ -2253,7 +2263,7 @@ export type MigrationBatch = {
   created_at: string;
   can_undo: boolean;
   report?: MigrationReport;
-  undo_result?: { sales_removed: number; expenses_removed?: number; products_removed: number; products_kept: number };
+  undo_result?: { sales_removed: number; expenses_removed?: number; products_removed: number; products_kept: number; customers_removed?: number; customers_kept?: number };
 };
 
 export const dataMigration = {
@@ -2267,7 +2277,7 @@ export const dataMigration = {
     rawRequest<MigrationReport>(`/data-migration/drafts/${draftId}/confirm`, { method: 'POST', body: { unnamed_label: unnamedLabel }, timeoutMs: 180000 }),
   batches: () => rawRequest<{ batches: MigrationBatch[] }>('/data-migration/batches'),
   undo: (batchId: string) =>
-    rawRequest<{ sales_removed: number; expenses_removed?: number; products_removed: number; products_kept: number }>(`/data-migration/batches/${batchId}/undo`, { method: 'POST', timeoutMs: 90000 }),
+    rawRequest<{ sales_removed: number; expenses_removed?: number; products_removed: number; products_kept: number; customers_removed?: number; customers_kept?: number }>(`/data-migration/batches/${batchId}/undo`, { method: 'POST', timeoutMs: 90000 }),
 };
 
 export type PlannerChannel = 'in_app' | 'push' | 'email';

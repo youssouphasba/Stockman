@@ -271,6 +271,79 @@ class ExpenseTests(unittest.TestCase):
         self.assertEqual(run(db.expenses.count_documents({"user_id": "owner"})), 0)
 
 
+class CustomerTests(unittest.TestCase):
+    def test_customer_files_and_debt_notebooks_are_recognised(self):
+        guess = mig.guess_table(["Nom", "Téléphone", "Dette"])
+        self.assertEqual(guess["kind"], mig.KIND_CUSTOMERS)
+        self.assertEqual(guess["mapping"], {"name": "Nom", "phone": "Téléphone", "debt": "Dette"})
+        self.assertEqual(mig.guess_table(["Date", "Client", "Reste à payer"])["kind"], mig.KIND_CUSTOMERS)
+        # Une vente datée avec un article reste une vente ; un catalogue reste un catalogue.
+        self.assertEqual(mig.guess_table(["Date", "Client", "Article", "Montant", "Mode de paiement"])["kind"], mig.KIND_SALES)
+        self.assertEqual(mig.guess_table(["Nom", "Prix de vente", "Stock"])["kind"], mig.KIND_PRODUCTS)
+
+    def test_phone_numbers(self):
+        self.assertEqual(mig.normalize_phone("+221 77 123 45 67"), "+221771234567")
+        self.assertEqual(mig.normalize_phone("00221771234567"), "+221771234567")
+        self.assertEqual(mig.phone_key("+221 77 123 45 67"), mig.phone_key("77 123 45 67"))
+        self.assertEqual(mig.normalize_phone("12"), "")
+
+    def test_debt_notebook_lines_are_grouped_by_customer(self):
+        mapping = {"name": "Client", "phone": "Tel", "debt": "Dette", "debt_date": "Date"}
+        rows = [
+            {"Client": "Awa Diop", "Tel": "77 123 45 67", "Dette": "5 000", "Date": "12/03/2025"},
+            {"Client": "awa diop", "Tel": "", "Dette": "3 000", "Date": "02/03/2025"},
+            {"Client": "Moussa", "Tel": "+221 76 000 11 22", "Dette": "", "Date": ""},
+            {"Client": "Fatou", "Tel": "", "Dette": "-2000", "Date": ""},
+            {"Client": "Déjà là", "Tel": "70 999 88 77", "Dette": "1000", "Date": ""},
+            {"Client": "", "Tel": "70 111 22 33", "Dette": "500", "Date": ""},
+            {"Client": "TOTAL", "Tel": "", "Dette": "11 500", "Date": ""},
+        ]
+        existing = [{"customer_id": "c0", "name": "Autre nom", "phone": "+221709998877"}]
+        result = mig.prepare_customers(rows, mapping, existing)
+        names = [(c["name"], c["debt"]) for c in result["customers"]]
+        self.assertEqual(names, [("Awa Diop", 8000), ("Moussa", 0.0), ("Fatou", 0.0)])
+        self.assertEqual(result["customers"][0]["debt_date"].date().isoformat(), "2025-03-02")
+        self.assertEqual(result["customers"][0]["phone"], "771234567")
+        self.assertEqual(result["merged_lines"], 1)
+        self.assertEqual(len(result["skipped"]), 1)  # même téléphone qu'un client existant
+        self.assertEqual([e["error"] for e in result["errors"]], ["Fatou : solde négatif (avance du client) non repris", "Nom du client manquant"])
+
+    def test_customers_then_sales_are_linked_and_undo_keeps_active_customers(self):
+        db = FakeDatabase()
+        tables = [
+            {"name": "Clients", "columns": ["Nom", "Téléphone", "Dette"], "rows": [
+                {"Nom": "Awa Diop", "Téléphone": "771234567", "Dette": "8000"},
+                {"Nom": "Moussa", "Téléphone": "760001122", "Dette": ""},
+            ]},
+            {"name": "Ventes", "columns": ["Date", "Client", "Montant"], "rows": [
+                {"Date": "01/03/2025", "Client": "Awa Diop", "Montant": "2500"},
+                {"Date": "02/03/2025", "Client": "Inconnu", "Montant": "1000"},
+            ]},
+        ]
+        summary = run(mig.create_draft(db, "owner", "store", "owner", "boutique.xlsx", tables))
+        self.assertEqual([t["kind"] for t in summary["tables"]], [mig.KIND_CUSTOMERS, mig.KIND_SALES])
+        self.assertEqual(summary["tables"][0]["customers_ready"], 2)
+        self.assertEqual(summary["tables"][0]["debt_total"], 8000)
+        draft = run(mig.get_draft(db, summary["draft_id"], "owner"))
+        report = run(mig.run_import(db, draft, "owner", FakeImportService(db)))
+        self.assertEqual((report["customers_created"], report["debtors"], report["debt_total"]), (2, 1, 8000))
+        self.assertEqual(report["sales_linked_to_customers"], 1)
+        awa = run(db.customers.find_one({"name": "Awa Diop"}))
+        self.assertEqual((awa["current_debt"], awa["opening_debt"]), (8000, 8000))
+        sale = run(db.sales.find_one({"customer_name": "Awa Diop"}))
+        self.assertEqual(sale["customer_id"], awa["customer_id"])
+        # Réimporter le fichier ne recrée pas les clients.
+        again = run(mig.create_draft(db, "owner", "store", "owner", "boutique.xlsx", tables))
+        self.assertEqual((again["tables"][0]["customers_ready"], again["tables"][0]["customers_skipped"]), (0, 2))
+        # Moussa a remboursé en caisse depuis : il est gardé à l'annulation.
+        moussa = run(db.customers.find_one({"name": "Moussa"}))
+        run(db.customer_payments.insert_one({"user_id": "owner", "customer_id": moussa["customer_id"], "amount": 100}))
+        undo = run(mig.undo_batch(db, report["batch_id"], "owner"))
+        self.assertEqual((undo["customers_removed"], undo["customers_kept"]), (1, 1))
+        self.assertIsNone(run(db.customers.find_one({"name": "Awa Diop"})))
+        self.assertIsNotNone(run(db.customers.find_one({"name": "Moussa"})))
+
+
 class FlowTests(unittest.TestCase):
     def setUp(self):
         self.db = FakeDatabase()
@@ -314,7 +387,8 @@ class FlowTests(unittest.TestCase):
         huile = run(self.db.products.find_one({"name": "Huile"}))
         run(self.db.sales.insert_one({"sale_id": "pos1", "user_id": "owner", "items": [{"product_id": huile["product_id"]}]}))
         undo = run(mig.undo_batch(self.db, report["batch_id"], "owner"))
-        self.assertEqual(undo, {"sales_removed": 2, "expenses_removed": 0, "products_removed": 1, "products_kept": 1})
+        self.assertEqual(undo, {"sales_removed": 2, "expenses_removed": 0, "products_removed": 1, "products_kept": 1,
+                                "customers_removed": 0, "customers_kept": 0})
         self.assertIsNotNone(run(self.db.products.find_one({"name": "Huile"})))
         self.assertIsNone(run(self.db.products.find_one({"name": "Riz 5kg"})))
         self.assertEqual(run(self.db.stock_movements.count_documents({"product_id": riz["product_id"]})), 0)

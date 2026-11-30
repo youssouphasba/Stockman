@@ -32,11 +32,12 @@ IMPORT_SOURCE = "import"
 KIND_PRODUCTS = "products"
 KIND_SALES = "sales"
 KIND_EXPENSES = "expenses"
+KIND_CUSTOMERS = "customers"
 KIND_IGNORE = "ignore"
-DATA_KINDS = (KIND_PRODUCTS, KIND_SALES, KIND_EXPENSES)
+DATA_KINDS = (KIND_PRODUCTS, KIND_SALES, KIND_EXPENSES, KIND_CUSTOMERS)
 KINDS = DATA_KINDS + (KIND_IGNORE,)
-# Ordre d'enregistrement : les ventes se rattachent aux produits créés juste avant.
-IMPORT_ORDER = {KIND_PRODUCTS: 0, KIND_SALES: 1, KIND_EXPENSES: 2}
+# Ordre d'enregistrement : les ventes se rattachent aux produits et aux clients créés juste avant.
+IMPORT_ORDER = {KIND_PRODUCTS: 0, KIND_CUSTOMERS: 1, KIND_SALES: 2, KIND_EXPENSES: 3}
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
 MAX_ROWS_PER_TABLE = 20000
@@ -113,10 +114,25 @@ EXPENSE_ALIASES: Dict[str, List[str]] = {
     "reference": ["reference", "ref", "piece", "n piece", "numero", "n facture", "facture", "recu", "n recu"],
 }
 
+CUSTOMER_ALIASES: Dict[str, List[str]] = {
+    "name": ["nom", "client", "nom client", "nom du client", "clients", "customer", "customer name", "name",
+             "nom et prenom", "nom complet", "prenom et nom", "raison sociale", "debiteur", "nom prenom"],
+    "phone": ["telephone", "tel", "tel portable", "portable", "mobile", "phone", "numero", "numero de telephone",
+              "contact", "whatsapp", "cellulaire", "n telephone", "phone number"],
+    "email": ["email", "e mail", "mail", "adresse email", "courriel"],
+    "debt": ["dette", "dettes", "solde", "solde du", "reste", "reste a payer", "montant du", "du", "credit",
+             "encours", "impaye", "impayes", "balance", "montant restant", "a payer", "debt", "amount due",
+             "outstanding", "doit"],
+    "debt_date": ["date", "date dette", "date credit", "date du credit", "depuis", "date derniere dette", "date achat"],
+    "notes": ["notes", "note", "commentaire", "commentaires", "observation", "observations", "adresse", "remarque"],
+    "category": ["categorie", "type", "type client", "segment", "groupe"],
+}
+
 ALIASES_BY_KIND: Dict[str, Dict[str, List[str]]] = {
     KIND_PRODUCTS: PRODUCT_ALIASES,
     KIND_SALES: SALE_ALIASES,
     KIND_EXPENSES: EXPENSE_ALIASES,
+    KIND_CUSTOMERS: CUSTOMER_ALIASES,
 }
 
 # Catégories de dépenses par défaut de l'application (écran Compta) et mots qui les désignent.
@@ -134,7 +150,7 @@ EXPENSE_CATEGORY_KEYWORDS: Dict[str, List[str]] = {
 }
 DEFAULT_EXPENSE_CATEGORIES = tuple(EXPENSE_CATEGORY_KEYWORDS) + ("other",)
 
-REQUIRED_FIELDS = {KIND_PRODUCTS: ("name",), KIND_SALES: ("date",), KIND_EXPENSES: ("date", "amount")}
+REQUIRED_FIELDS = {KIND_PRODUCTS: ("name",), KIND_SALES: ("date",), KIND_EXPENSES: ("date", "amount"), KIND_CUSTOMERS: ("name",)}
 SKIPPED_NAMES = {"total", "sous total", "total general", "totaux", "grand total"}
 
 
@@ -429,6 +445,7 @@ def _match_columns(columns: List[str], aliases: Dict[str, List[str]]) -> Dict[st
 
 
 EXPENSE_SHEET_WORDS = ("depense", "charge", "frais", "sortie", "decaissement", "expense", "cost")
+CUSTOMER_SHEET_WORDS = ("client", "debiteur", "dette", "credit", "customer", "contact")
 
 
 def guess_table(columns: List[str], name: str = "") -> Dict[str, Any]:
@@ -436,8 +453,17 @@ def guess_table(columns: List[str], name: str = "") -> Dict[str, Any]:
     sales_mapping = _match_columns(columns, SALE_ALIASES)
     product_mapping = _match_columns(columns, PRODUCT_ALIASES)
     expense_mapping = _match_columns(columns, EXPENSE_ALIASES)
+    customer_mapping = _match_columns(columns, CUSTOMER_ALIASES)
     sheet = normalize_label(name)
     expense_sheet = any(word in sheet for word in EXPENSE_SHEET_WORDS)
+    customer_sheet = any(word in sheet for word in CUSTOMER_SHEET_WORDS)
+    # Un tableau de clients a un nom et un moyen de contact ou une dette, mais ni stock ni prix de vente.
+    product_signals = sum(1 for field in ("sku", "purchase_price", "selling_price", "min_stock") if field in product_mapping)
+    customer_signals = sum(1 for field in ("phone", "email", "debt") if field in customer_mapping)
+    if "name" in customer_mapping and product_signals == 0 and (customer_signals >= 1 and (customer_sheet or "phone" in customer_mapping or "email" in customer_mapping or "debt" in customer_mapping)):
+        sales_like = "date" in sales_mapping and ("quantity" in sales_mapping or "unit_price" in sales_mapping or "product_name" in sales_mapping)
+        if not sales_like:
+            return {"kind": KIND_CUSTOMERS, "mapping": customer_mapping, "confidence": 0.9 if customer_signals >= 2 or customer_sheet else 0.8}
     # « Libellé » ou « Désignation » existent aussi dans les dépenses : seuls ces champs signent une vente.
     sales_signals = sum(1 for field in ("quantity", "unit_price", "payment_method", "customer_name") if field in sales_mapping)
     category_label = normalize_label(expense_mapping.get("category"))
@@ -504,7 +530,9 @@ def _fields_description() -> str:
         "reference (numéro de ticket ou de facture).\n"
         "Champs d'un tableau de DÉPENSES (charges payées : loyer, salaires, transport, achats, factures…) : "
         "date (obligatoire), amount (montant, obligatoire), category (catégorie, nature ou poste), "
-        "description (libellé ou motif), reference (numéro de pièce ou de facture)."
+        "description (libellé ou motif), reference (numéro de pièce ou de facture).\n"
+        "Champs d'un tableau de CLIENTS (fichier clients ou cahier de dettes) : name (nom, obligatoire), phone "
+        "(téléphone), email, debt (dette ou solde restant dû), debt_date (date de la dette), notes, category."
     )
 
 
@@ -513,11 +541,12 @@ async def ai_classify_table(table: Dict[str, Any], model: Any) -> Dict[str, Any]
     prompt = (
         "Tu aides un commerçant à reprendre les données de son ancien logiciel dans Stockman.\n"
         "Voici le début d'un tableau exporté. Dis s'il contient des produits (catalogue, stock), des "
-        "ventes (historique daté) ou des dépenses (charges payées), puis associe ses colonnes aux champs Stockman.\n\n"
+        "ventes (historique daté), des dépenses (charges payées) ou des clients (avec leurs dettes), puis associe "
+        "ses colonnes aux champs Stockman.\n\n"
         f"{_fields_description()}\n\n"
         "Règles : n'invente jamais de colonne ; utilise exactement les intitulés fournis ; si le tableau "
-        "ne contient ni produits, ni ventes, ni dépenses, réponds \"unknown\". Réponds uniquement en JSON :\n"
-        '{"kind": "products" | "sales" | "expenses" | "unknown", "mapping": {"champ": "Intitulé de colonne"}, "confidence": 0.0}\n\n'
+        "ne contient ni produits, ni ventes, ni dépenses, ni clients, réponds \"unknown\". Réponds uniquement en JSON :\n"
+        '{"kind": "products" | "sales" | "expenses" | "customers" | "unknown", "mapping": {"champ": "Intitulé de colonne"}, "confidence": 0.0}\n\n'
         f"Feuille : {table.get('name')}\n"
         f"Colonnes : {json.dumps(table['columns'], ensure_ascii=False)}\n"
         f"Lignes : {json.dumps(_clean_sample(table['rows']), ensure_ascii=False)}"
@@ -570,7 +599,7 @@ async def ai_read_document(content: bytes, mime_type: str, filename: str, model:
         "nombres sans devise ; les dates au format AAAA-MM-JJ (avec l'heure AAAA-MM-JJTHH:MM si elle "
         "figure) ; ignore les lignes de total. Un document peut contenir plusieurs types de tableaux.\n"
         "Réponds uniquement en JSON :\n"
-        '{"tables": [{"kind": "products" | "sales" | "expenses", "title": "titre court", "rows": [{"champ": valeur}]}]}'
+        '{"tables": [{"kind": "products" | "sales" | "expenses" | "customers", "title": "titre court", "rows": [{"champ": valeur}]}]}'
     )
     part = {"mime_type": mime_type, "data": base64.b64encode(content).decode("ascii")}
     response = await model.generate_content_async([prompt, part])
@@ -597,7 +626,7 @@ async def ai_read_document(content: bytes, mime_type: str, filename: str, model:
             "preset": {"kind": kind, "mapping": mapping, "confidence": 0.7, "method": "ai_document"},
         })
     if not tables:
-        raise ValueError("L'IA n'a trouvé ni produits, ni ventes, ni dépenses lisibles dans ce document.")
+        raise ValueError("L'IA n'a trouvé ni produits, ni ventes, ni dépenses, ni clients lisibles dans ce document.")
     return tables
 
 
@@ -741,8 +770,10 @@ def prepare_sales(
     owner_id: str,
     store_id: str,
     unnamed_label: str = "Ventes reprises",
+    customers: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     index = _product_index(products)
+    customer_index = _customer_index(customers or [])
     groups: Dict[Tuple, List[Dict[str, Any]]] = {}
     errors = []
     skipped_totals = 0
@@ -812,6 +843,12 @@ def prepare_sales(
             "service_type": "takeaway",
             "import_reference": first["reference"] or None,
         }
+        # Vente reliée au client du même nom : elle apparaît dans ses achats (continuité de l'historique).
+        if sale["customer_name"]:
+            customer = find_customer(customer_index, sale["customer_name"])
+            if customer:
+                sale["customer_id"] = customer.get("customer_id")
+                sale["customer_name"] = customer.get("name") or sale["customer_name"]
         sale["import_fingerprint"] = sale_fingerprint(sale)
         sales.append(sale)
     sales.sort(key=lambda sale: sale["created_at"])
@@ -986,6 +1023,136 @@ async def ensure_expense_categories(db, table: Dict[str, Any], model: Any = None
     return known
 
 
+def normalize_phone(value: Any) -> str:
+    """Numéro lisible (« +221 77 123 45 67 » devient « +221771234567 »)."""
+    text = _cell_text(value)
+    if not text:
+        return ""
+    digits = re.sub(r"\D", "", text)
+    if len(digits) < 6:
+        return ""
+    return ("+" if text.lstrip().startswith("+") or text.lstrip().startswith("00") else "") + (digits[2:] if text.lstrip().startswith("00") else digits)
+
+
+def phone_key(value: Any) -> str:
+    """Clé de rapprochement : les 9 derniers chiffres, indicatif pays ignoré."""
+    digits = re.sub(r"\D", "", str(value or ""))
+    return digits[-9:] if len(digits) >= 8 else ""
+
+
+def _customer_index(customers: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    index: Dict[str, Dict[str, Any]] = {}
+    for customer in customers:
+        key = phone_key(customer.get("phone"))
+        if key:
+            index.setdefault(f"tel:{key}", customer)
+        name = normalize_label(customer.get("name"))
+        if name:
+            index.setdefault(f"nom:{name}", customer)
+    return index
+
+
+def find_customer(index: Dict[str, Dict[str, Any]], name: Any = None, phone: Any = None) -> Optional[Dict[str, Any]]:
+    key = phone_key(phone)
+    if key and f"tel:{key}" in index:
+        return index[f"tel:{key}"]
+    label = normalize_label(name)
+    return index.get(f"nom:{label}") if label else None
+
+
+def prepare_customers(rows: List[Dict[str, Any]], mapping: Dict[str, str], existing: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Clients au format de la fiche client. Un cahier de dettes qui cite plusieurs fois le même client
+    donne un seul client, avec le total de ses dettes et la date de la plus ancienne."""
+    existing_index = _customer_index(existing)
+    groups: Dict[str, Dict[str, Any]] = {}
+    aliases: Dict[str, str] = {}
+    order: List[str] = []
+    skipped, errors = [], []
+    merged = 0
+    for position, row in enumerate(rows):
+        line = position + 2
+        name = _cell_text(_value(row, mapping, "name"))
+        if not name:
+            errors.append({"row": line, "error": "Nom du client manquant"})
+            continue
+        if normalize_label(name) in SKIPPED_NAMES or normalize_label(name).startswith("total"):
+            continue
+        phone = normalize_phone(_value(row, mapping, "phone"))
+        debt = parse_number(_value(row, mapping, "debt"))
+        if debt is not None and debt < 0:
+            errors.append({"row": line, "error": f"{name} : solde négatif (avance du client) non repris"})
+            debt = None
+        moment, _has_time = parse_date(_value(row, mapping, "debt_date"))
+        if moment is not None and moment > utc_now() + timedelta(days=1):
+            moment = None
+        match = find_customer(existing_index, name, phone)
+        if match:
+            skipped.append({"row": line, "name": name, "reason": f"Déjà dans vos clients : {match.get('name')}"})
+            continue
+        # Même client si même téléphone, ou même nom (une ligne du cahier n'a pas toujours le numéro).
+        keys = [f"tel:{phone_key(phone)}"] if phone_key(phone) else []
+        keys.append(f"nom:{normalize_label(name)}")
+        key = next((aliases[k] for k in keys if k in aliases), keys[0])
+        for k in keys:
+            aliases.setdefault(k, key)
+        group = groups.get(key)
+        if group is None:
+            group = groups[key] = {
+                "name": name, "phone": phone or None,
+                "email": _cell_text(_value(row, mapping, "email")) or None,
+                "notes": _cell_text(_value(row, mapping, "notes")) or None,
+                "category": _cell_text(_value(row, mapping, "category")) or None,
+                "debt": 0.0, "debt_date": None,
+            }
+            order.append(key)
+        else:
+            merged += 1
+            group["phone"] = group["phone"] or phone or None
+            group["email"] = group["email"] or _cell_text(_value(row, mapping, "email")) or None
+        if debt:
+            group["debt"] = round(group["debt"] + debt, 2)
+            if moment is not None and (group["debt_date"] is None or moment < group["debt_date"]):
+                group["debt_date"] = moment
+    customers = [groups[key] for key in order]
+    return {"customers": customers, "skipped": skipped, "errors": errors, "merged_lines": merged}
+
+
+async def _store_customers(db, owner_id: str, store_id: str) -> List[Dict[str, Any]]:
+    return await db.customers.find(
+        {"user_id": owner_id, "store_id": store_id},
+        {"_id": 0, "customer_id": 1, "name": 1, "phone": 1},
+    ).to_list(None)
+
+
+def customer_document(prepared: Dict[str, Any], owner_id: str, store_id: str, batch_id: str) -> Dict[str, Any]:
+    now = utc_now()
+    debt = float(prepared.get("debt") or 0)
+    note_history = []
+    if prepared.get("notes"):
+        note_history.append({"entry_id": f"cn_{uuid.uuid4().hex[:12]}", "content": prepared["notes"], "source": IMPORT_SOURCE, "created_at": now})
+    return {
+        "customer_id": f"cust_{uuid.uuid4().hex[:12]}",
+        "user_id": owner_id,
+        "store_id": store_id,
+        "name": prepared["name"],
+        "phone": prepared.get("phone"),
+        "email": prepared.get("email"),
+        "loyalty_points": 0,
+        "total_spent": 0.0,
+        "current_debt": round(debt, 2),
+        # Dette d'ouverture : affichée « Dette reprise » dans l'historique de la dette du client.
+        "opening_debt": round(debt, 2),
+        "opening_debt_date": prepared.get("debt_date") or (now if debt else None),
+        "notes": prepared.get("notes"),
+        "note_history": note_history,
+        "category": prepared.get("category"),
+        "customer_channels": [],
+        "created_at": now,
+        "source": IMPORT_SOURCE,
+        "import_batch_id": batch_id,
+    }
+
+
 # ----------------------------------------------------------------------------- aperçu
 
 
@@ -1019,7 +1186,7 @@ async def summarize_table(db, table: Dict[str, Any], owner_id: str, store_id: st
         })
     elif kind == KIND_SALES and not summary["missing_fields"]:
         products = await _store_products(db, owner_id, store_id)
-        prepared = prepare_sales(table["rows"], mapping, products, owner_id, store_id)
+        prepared = prepare_sales(table["rows"], mapping, products, owner_id, store_id, customers=await _store_customers(db, owner_id, store_id))
         sales = prepared["sales"]
         known = await _known_fingerprints(db, owner_id, store_id, [sale["import_fingerprint"] for sale in sales])
         fresh = [sale for sale in sales if sale["import_fingerprint"] not in known]
@@ -1032,6 +1199,20 @@ async def summarize_table(db, table: Dict[str, Any], owner_id: str, store_id: st
             "matched_lines": prepared["matched_lines"],
             "unmatched_lines": prepared["unmatched_lines"],
             "unmatched_names": prepared["unmatched_names"],
+            "errors": prepared["errors"][:20],
+            "error_count": len(prepared["errors"]),
+        })
+    elif kind == KIND_CUSTOMERS and not summary["missing_fields"]:
+        prepared = prepare_customers(table["rows"], mapping, await _store_customers(db, owner_id, store_id))
+        customers = prepared["customers"]
+        debtors = [customer for customer in customers if customer["debt"] > 0]
+        summary.update({
+            "customers_ready": len(customers),
+            "customers_skipped": len(prepared["skipped"]),
+            "skipped": prepared["skipped"][:20],
+            "merged_lines": prepared["merged_lines"],
+            "debtors": len(debtors),
+            "debt_total": round(sum(customer["debt"] for customer in debtors), 2),
             "errors": prepared["errors"][:20],
             "error_count": len(prepared["errors"]),
         })
@@ -1180,6 +1361,7 @@ async def run_import(db, draft: Dict[str, Any], user_id: str, import_service: An
         "revenue": 0.0, "first_date": None, "last_date": None, "errors": [], "error_count": 0, "unmatched_names": [],
         "expenses_created": 0, "expenses_already_imported": 0, "expenses_total": 0.0, "merchandise_total": 0.0,
         "expenses_first_date": None, "expenses_last_date": None,
+        "customers_created": 0, "customers_skipped": 0, "debtors": 0, "debt_total": 0.0, "sales_linked_to_customers": 0,
     }
 
     def add_errors(table: Dict[str, Any], errors: List[Dict[str, Any]]):
@@ -1193,7 +1375,7 @@ async def run_import(db, draft: Dict[str, Any], user_id: str, import_service: An
         key=lambda table: IMPORT_ORDER[table["kind"]],
     )
     if not tables:
-        raise ValueError("Aucun tableau à importer : choisissez Produits, Ventes ou Dépenses pour au moins un tableau.")
+        raise ValueError("Aucun tableau à importer : choisissez Produits, Clients, Ventes ou Dépenses pour au moins un tableau.")
     for table in tables:
         missing = [field for field in REQUIRED_FIELDS[table["kind"]] if field not in (table.get("mapping") or {})]
         if missing:
@@ -1221,6 +1403,17 @@ async def run_import(db, draft: Dict[str, Any], user_id: str, import_service: An
                     for product in products:
                         product["import_batch_id"] = batch_id
                     report["products_created"] += await import_service.execute_bulk_insert(products)
+            elif table["kind"] == KIND_CUSTOMERS:
+                prepared = prepare_customers(table["rows"], table["mapping"], await _store_customers(db, owner_id, store_id))
+                add_errors(table, prepared["errors"])
+                report["customers_skipped"] += len(prepared["skipped"])
+                documents = [customer_document(customer, owner_id, store_id, batch_id) for customer in prepared["customers"]]
+                for start in range(0, len(documents), 500):
+                    await db.customers.insert_many(documents[start:start + 500])
+                report["customers_created"] += len(documents)
+                debtors = [document for document in documents if document["current_debt"] > 0]
+                report["debtors"] += len(debtors)
+                report["debt_total"] = round(report["debt_total"] + sum(document["current_debt"] for document in debtors), 2)
             elif table["kind"] == KIND_EXPENSES:
                 prepared = prepare_expenses(table["rows"], table["mapping"], owner_id, store_id, table.get("category_map"))
                 add_errors(table, prepared["errors"])
@@ -1242,7 +1435,10 @@ async def run_import(db, draft: Dict[str, Any], user_id: str, import_service: An
                 await _remember_custom_categories(db, owner_id, [expense["category"] for expense in fresh])
             else:
                 products = await _store_products(db, owner_id, store_id)
-                prepared = prepare_sales(table["rows"], table["mapping"], products, owner_id, store_id, unnamed_label)
+                prepared = prepare_sales(
+                    table["rows"], table["mapping"], products, owner_id, store_id, unnamed_label,
+                    customers=await _store_customers(db, owner_id, store_id),
+                )
                 add_errors(table, prepared["errors"])
                 sales = prepared["sales"]
                 known = await _known_fingerprints(db, owner_id, store_id, [sale["import_fingerprint"] for sale in sales])
@@ -1253,6 +1449,7 @@ async def run_import(db, draft: Dict[str, Any], user_id: str, import_service: An
                 for start in range(0, len(fresh), 500):
                     await db.sales.insert_many(fresh[start:start + 500])
                 report["sales_created"] += len(fresh)
+                report["sales_linked_to_customers"] += sum(1 for sale in fresh if sale.get("customer_id"))
                 report["revenue"] = round(report["revenue"] + sum(sale["total_amount"] for sale in fresh), 2)
                 if fresh:
                     first, last = fresh[0]["created_at"].date().isoformat(), fresh[-1]["created_at"].date().isoformat()
@@ -1323,11 +1520,28 @@ async def undo_batch(db, batch_id: str, owner_id: str, force: bool = False) -> D
     if removable:
         await db.products.delete_many({"user_id": owner_id, "product_id": {"$in": removable}})
         await db.stock_movements.delete_many({"user_id": owner_id, "product_id": {"$in": removable}})
+    # Clients : gardés s'ils ont acheté en caisse ou remboursé depuis (leur compte est alors vivant).
+    customers = await db.customers.find({"user_id": owner_id, "import_batch_id": batch_id}, {"_id": 0, "customer_id": 1}).to_list(None)
+    customers_removable, customers_kept = [], 0
+    for customer in customers:
+        cid = customer["customer_id"]
+        active = await db.sales.count_documents({"user_id": owner_id, "customer_id": cid, "source": {"$ne": IMPORT_SOURCE}})
+        active += await db.customer_payments.count_documents({"user_id": owner_id, "customer_id": cid})
+        if active:
+            customers_kept += 1
+        else:
+            customers_removable.append(cid)
+    if customers_removable:
+        await db.customers.delete_many({"user_id": owner_id, "customer_id": {"$in": customers_removable}})
+        # Ventes reprises par un autre import et reliées à ces clients : elles gardent le nom, sans le lien.
+        await db.sales.update_many({"user_id": owner_id, "customer_id": {"$in": customers_removable}}, {"$set": {"customer_id": None}})
     result = {
         "sales_removed": getattr(sales_removed, "deleted_count", 0),
         "expenses_removed": getattr(expenses_removed, "deleted_count", 0),
         "products_removed": len(removable),
         "products_kept": kept,
+        "customers_removed": len(customers_removable),
+        "customers_kept": customers_kept,
     }
     if not force:
         await db.migration_batches.update_one(
