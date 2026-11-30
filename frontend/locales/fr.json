@@ -250,8 +250,8 @@
     "total_revenue_kpi": "CA total",
     "info_revenue": "Total des ventes encaissées sur la période sélectionnée, tous modes de paiement confondus.",
     "info_gross_profit": "Différence entre le chiffre d'affaires et le coût d'achat des produits vendus.",
-    "info_expenses": "Somme de toutes les dépenses enregistrées (loyer, salaires, transport, etc.) sur la période.",
-    "info_net_profit": "Bénéfice réel après déduction de toutes les charges : CA − coût d'achat − dépenses.",
+    "info_expenses": "Somme des dépenses de la période (loyer, salaires, transport, etc.), hors achats de marchandise : leur coût est compté dans la marge, au moment de la vente.",
+    "info_net_profit": "Bénéfice réel de la période : CA − coût d'achat des produits vendus − pertes de stock − dépenses.",
     "info_sales_count": "Nombre total de transactions validées à la caisse sur la période.",
     "info_avg_basket": "Montant moyen par transaction : chiffre d'affaires divisé par le nombre de ventes.",
     "info_stock_purchase": "Valeur totale de votre stock calculée sur les prix d'achat.",
@@ -5080,7 +5080,9 @@
     "les_categories_ajoutees_ici_seront_reutilisables": "Les catégories ajoutées ici seront réutilisables pour vos prochaines dépenses sur ce compte.",
     "period_variation": "Variation sur la période : {{value}}",
     "peak_on": "pic le {{date}}",
-    "pending_sync_summary": "{{invoices}} facture(s) et {{expenses}} dépense(s) attendent encore la synchronisation. Les totaux ci-dessus restent ceux du dernier cache confirmé."
+    "pending_sync_summary": "{{invoices}} facture(s) et {{expenses}} dépense(s) attendent encore la synchronisation. Les totaux ci-dessus restent ceux du dernier cache confirmé.",
+    "merchandise_purchases_note": "Achats de marchandise de la période : {{amount}}. C'est de l'argent sorti de la caisse, mais il n'est pas déduit du résultat : leur coût est compté dans la marge, au moment où les produits sont vendus.",
+    "missing_cost_warning": "{{amount}} de ventes concernent des produits sans prix d'achat ({{products}}) : elles comptent entièrement comme marge, ce qui gonfle le résultat. Renseignez leur prix d'achat dans la fiche produit."
   },
   "project_view": {
     "erreur": "Erreur",
@@ -5837,8 +5839,8 @@
     "menu_label": "Reprendre mes données",
     "menu_hint": "Ancien logiciel, fichier Excel ou cahier",
     "title": "Reprendre mes données",
-    "intro": "Vous utilisiez déjà un logiciel, un fichier Excel ou un cahier ? Déposez vos fichiers : l'IA reconnaît vos produits et votre historique de ventes, vous vérifiez, puis vous validez. Vous continuez là où vous en étiez.",
-    "tip_export": "Depuis votre ancien logiciel, exportez la liste des produits et l'historique des ventes (Excel ou CSV).",
+    "intro": "Vous utilisiez déjà un logiciel, un fichier Excel ou un cahier ? Déposez vos fichiers : l'IA reconnaît vos produits, votre historique de ventes et vos dépenses, vous vérifiez, puis vous validez. Vous continuez là où vous en étiez.",
+    "tip_export": "Depuis votre ancien logiciel, exportez la liste des produits, l'historique des ventes et les dépenses (Excel ou CSV).",
     "tip_notebook": "Un cahier ou un état imprimé ? Prenez chaque page en photo, bien à plat et lisible.",
     "tip_safe": "Rien n'est enregistré avant votre validation, et un import peut être annulé pendant 30 jours.",
     "pick_file": "Choisir un fichier (Excel, CSV, PDF)",
@@ -5846,14 +5848,14 @@
     "pick_photo": "Choisir une photo",
     "formats": "Formats acceptés : .xlsx, .csv, .pdf et photos. 10 Mo au maximum par fichier.",
     "history_title": "Mes imports",
-    "history_counts": "Produits : {{products}} · Ventes : {{sales}}",
+    "history_counts": "Produits : {{products}} · Ventes : {{sales}} · Dépenses : {{expenses}}",
     "history_undone": "Import annulé",
     "undo": "Annuler",
     "undo_title": "Annuler cet import ?",
     "undo_message": "Les ventes et les produits créés par « {{file}} » seront retirés. Un produit vendu en caisse depuis sera gardé.",
     "undo_confirm": "Annuler l'import",
     "undo_done_title": "Import annulé",
-    "undo_done": "Ventes retirées : {{sales}}. Produits retirés : {{products}}.",
+    "undo_done": "Ventes retirées : {{sales}}. Dépenses retirées : {{expenses}}. Produits retirés : {{products}}.",
     "undo_kept": "Produits gardés, car déjà vendus en caisse : {{count}}.",
     "undo_error": "Impossible d'annuler cet import pour le moment.",
     "leave_title": "Quitter sans importer ?",
@@ -5898,7 +5900,7 @@
     "finish": "Terminer",
     "add_another": "Ajouter un autre fichier",
     "analyzing_title": "Analyse en cours…",
-    "analyzing_body": "L'IA lit votre fichier et reconnaît vos produits et vos ventes. Cela peut prendre jusqu'à une minute.",
+    "analyzing_body": "L'IA lit votre fichier et reconnaît vos produits, vos ventes et vos dépenses. Cela peut prendre jusqu'à une minute.",
     "importing_title": "Import en cours…",
     "importing_body": "Ne fermez pas l'application.",
     "fields": {
@@ -5918,7 +5920,14 @@
       "unit_price": "Prix unitaire",
       "total": "Montant",
       "payment_method": "Paiement",
-      "customer_name": "Client"
-    }
+      "customer_name": "Client",
+      "amount": "Montant",
+      "category": "Catégorie"
+    },
+    "kind_expenses": "Des dépenses",
+    "expenses_ready": "Dépenses à reprendre : {{count}}",
+    "expenses_rules": "Les dépenses reprises comptent dans la Compta : charges du mois et bénéfice net.",
+    "merchandise_warning": "Dont achats de marchandise : {{amount}}. Ils seront visibles dans la Compta, sans être déduits du bénéfice : leur coût est déjà compté dans la marge des produits vendus.",
+    "done_expenses": "Dépenses reprises : {{count}}, du {{from}} au {{to}}, pour un total de {{amount}}"
   }
 }

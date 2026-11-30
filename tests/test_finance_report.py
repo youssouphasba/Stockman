@@ -126,6 +126,30 @@ class FinanceReportTests(unittest.TestCase):
         flow = run(finance_report.ecommerce_flow(self.db, {"user_id": "u1"}, start, end))
         self.assertEqual(flow["delivery_transit"], {"amount": 25, "count": 1})
 
+    def test_merchandise_purchases_are_not_charges(self):
+        # Un achat de marchandise devient du stock : son coût est déjà dans la marge des produits vendus.
+        operating, merchandise = finance_report.split_expenses({"rent": 50, "merchandise": 300, "salary": 20})
+        self.assertEqual(operating, {"rent": 50, "salary": 20})
+        self.assertEqual(merchandise, 300)
+        expenses = [{"amount": 50, "category": "rent"}, {"amount": 300, "category": "merchandise"}, {"amount": 5, "category": None}]
+        self.assertEqual(finance_report.operating_total(expenses), 55)
+        self.db.raw.expenses.insert_many([
+            {"user_id": "u1", "category": "rent", "amount": 50},
+            {"user_id": "u1", "category": "merchandise", "amount": 300},
+        ])
+        rows = list(self.db.raw.expenses.find({"user_id": "u1", **finance_report.OPERATING_EXPENSES}))
+        self.assertEqual([row["category"] for row in rows], ["rent"])
+
+    def test_sold_lines_without_purchase_price_are_reported(self):
+        self.db.raw.sales.insert_many([
+            {"sale_id": "s5", "user_id": "u1", "created_at": day(4), "total_amount": 70,
+             "items": [{"product_name": "Sans coût", "quantity": 1, "selling_price": 70, "total": 70}]},
+            {"sale_id": "s6", "user_id": "u1", "created_at": day(4), "total_amount": 30,
+             "items": [{"product_name": "Coût nul", "quantity": 1, "selling_price": 30, "purchase_price": 0, "total": 30}]},
+        ])
+        found = run(finance_report.missing_cost(self.db, {"user_id": "u1"}))
+        self.assertEqual(found, {"lines": 2, "revenue": 100, "products": ["Sans coût", "Coût nul"]})
+
     def test_totals_without_loading_documents(self):
         self.db.raw.expenses.insert_many([
             {"user_id": "u1", "amount": 30, "category": "rent"},

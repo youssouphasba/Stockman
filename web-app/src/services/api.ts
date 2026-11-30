@@ -811,6 +811,8 @@ export type AccountingStats = {
     total_losses: number;
     expenses: number;
     expenses_breakdown: Record<string, number>;
+    merchandise_purchases?: number; // achats de marchandise de la période, non déduits du bénéfice
+    missing_cost?: { lines: number; revenue: number; products: string[] }; // ventes sans prix d'achat
     loss_breakdown: Record<string, number>;
     sales_count: number;
     period_label: string;

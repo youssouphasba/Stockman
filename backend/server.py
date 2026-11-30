@@ -1251,6 +1251,8 @@ async def create_indexes_and_init():
                 await db.order_items.create_index("demo_session_id")
                 await db.expenses.create_index("demo_session_id")
                 await db.expenses.create_index([("user_id", 1), ("store_id", 1), ("created_at", -1)])
+                await db.expenses.create_index([("user_id", 1), ("import_batch_id", 1)], sparse=True)
+                await db.expenses.create_index([("user_id", 1), ("store_id", 1), ("import_fingerprint", 1)], sparse=True)
                 await db.stock_movements.create_index("demo_session_id")
                 await db.tables.create_index("demo_session_id")
                 await db.reservations.create_index("demo_session_id")
@@ -4127,8 +4129,10 @@ class AccountingStats(BaseModel):
     gross_profit: float
     net_profit: float
     total_losses: float
-    expenses: float = 0.0 # NEW
-    expenses_breakdown: Dict[str, float] = {} # NEW
+    expenses: float = 0.0  # charges : dépenses hors achats de marchandise
+    expenses_breakdown: Dict[str, float] = {}
+    merchandise_purchases: float = 0.0  # achats de marchandise de la période, hors bénéfice
+    missing_cost: Dict[str, Any] = {}  # ventes sans prix d'achat : {lines, revenue, products}
     loss_breakdown: Dict[str, float]
     sales_count: int
     period_label: str
@@ -7982,7 +7986,7 @@ def _migration_model():
 
 
 class MigrationTableKind(BaseModel):
-    kind: Literal["products", "sales", "ignore"]
+    kind: Literal["products", "sales", "expenses", "ignore"]
 
 
 class MigrationTableMapping(BaseModel):
@@ -8045,7 +8049,7 @@ async def change_migration_table_kind(draft_id: str, index: int, data: Migration
 async def change_migration_table_mapping(draft_id: str, index: int, data: MigrationTableMapping, user: User = Depends(require_auth)):
     draft = await _load_migration_draft(draft_id, user)
     try:
-        return await data_migration.change_table_mapping(db, draft, index, data.mapping)
+        return await data_migration.change_table_mapping(db, draft, index, data.mapping, _migration_model())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -8064,7 +8068,7 @@ async def confirm_migration(draft_id: str, data: MigrationConfirm, user: User = 
     _invalidate_dashboard_ai_caches(get_owner_id(user), user.active_store_id)
     await log_activity(
         user, "create", "data_migration",
-        f"Reprise des données « {draft.get('file_name')} » : {report['products_created']} produits, {report['sales_created']} ventes",
+        f"Reprise des données « {draft.get('file_name')} » : {report['products_created']} produits, {report['sales_created']} ventes, {report['expenses_created']} dépenses",
         {"batch_id": report["batch_id"]},
     )
     return report
@@ -8086,7 +8090,7 @@ async def undo_migration_batch(batch_id: str, user: User = Depends(require_auth)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     _invalidate_dashboard_ai_caches(get_owner_id(user), user.active_store_id)
-    await log_activity(user, "delete", "data_migration", f"Import annulé : {result['sales_removed']} ventes et {result['products_removed']} produits retirés", {"batch_id": batch_id})
+    await log_activity(user, "delete", "data_migration", f"Import annulé : {result['sales_removed']} ventes, {result['expenses_removed']} dépenses et {result['products_removed']} produits retirés", {"batch_id": batch_id})
     return result
 
 
@@ -13814,7 +13818,8 @@ async def ai_pl_analysis(request: Request, lang: str = "fr", days: int = 30, use
         query_base = apply_accessible_store_scope({"user_id": owner_id}, user, store_id)
         sales_query = apply_completed_sales_scope({**query_base, "created_at": {"$gte": since}})
         sales = await db.sales.find(sales_query, {"total_amount": 1, "items": 1, "created_at": 1}).to_list(2000)
-        expenses = await db.expenses.find({**query_base, "created_at": {"$gte": since}}, {"amount": 1, "category": 1}).to_list(500)
+        # Achats de marchandise exclus : leur coût est déjà dans le coût des produits vendus.
+        expenses = await db.expenses.find({**query_base, "created_at": {"$gte": since}, **finance_report.OPERATING_EXPENSES}, {"amount": 1, "category": 1}).to_list(500)
 
         revenue = sum(s.get("total_amount", 0) for s in sales)
         total_expenses = sum(e.get("amount", 0) for e in expenses)
@@ -13976,7 +13981,7 @@ async def ai_monthly_report(request: Request, lang: str = "fr", user: User = Dep
 
         sales_query = apply_completed_sales_scope({**query, "created_at": {"$gte": since}})
         sales = await db.sales.find(sales_query, {"total_amount": 1, "items": 1}).to_list(3000)
-        expenses_list = await db.expenses.find({**query, "created_at": {"$gte": since}}, {"amount": 1, "category": 1}).to_list(500)
+        expenses_list = await db.expenses.find({**query, "created_at": {"$gte": since}, **finance_report.OPERATING_EXPENSES}, {"amount": 1, "category": 1}).to_list(500)
         products = await db.products.find(query, {"name": 1, "quantity": 1, "min_stock": 1, "selling_price": 1, "purchase_price": 1}).to_list(200)
         customers = await db.customers.find(query, {"last_purchase_date": 1, "total_spent": 1}).to_list(500)
 
@@ -15805,7 +15810,7 @@ async def _build_contextual_tips(owner_id: str, plan: str, active_store_id: Opti
     if plan in ("pro", "enterprise"):
         month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         month_expenses_agg = await db.expenses.aggregate([
-            {"$match": {"user_id": owner_id, "created_at": {"$gte": month_start}}},
+            {"$match": {"user_id": owner_id, "created_at": {"$gte": month_start}, **finance_report.OPERATING_EXPENSES}},
             {"$group": {"_id": None, "total": {"$sum": "$amount"}}}
         ]).to_list(1)
         month_revenue_agg = await db.sales.aggregate([
@@ -25523,8 +25528,11 @@ async def get_accounting_stats(
 
     # 3. Dépenses de la période
     expense_match = {"$and": [scope(), finance_report.date_range_filter("created_at", start_date, end_date)]}
-    expenses_breakdown = await finance_report.sum_by(db, "expenses", expense_match, "amount", "category")
+    all_expenses = await finance_report.sum_by(db, "expenses", expense_match, "amount", "category")
+    # Les achats de marchandise ne sont pas des charges : ils sont affichés à part (voir finance_report).
+    expenses_breakdown, merchandise_purchases = finance_report.split_expenses(all_expenses)
     total_expenses = round(sum(expenses_breakdown.values()), 2)
+    missing_cost = await finance_report.missing_cost(db, sales_query)
 
     # 4. Commandes fournisseurs livrées sur la période
     purchase_match = {"$and": [
@@ -25628,6 +25636,8 @@ async def get_accounting_stats(
         total_losses=total_losses,
         expenses=total_expenses,
         expenses_breakdown=expenses_breakdown,
+        merchandise_purchases=merchandise_purchases,
+        missing_cost=missing_cost,
         loss_breakdown=loss_breakdown,
         sales_count=sales_count,
         period_label=period_label,
@@ -26168,6 +26178,7 @@ async def get_accounting_kpi_details(
         query: Dict[str, Any] = {"user_id": owner_id}
         query = apply_accessible_store_scope(query, user, scoped_store_id)
         query["created_at"] = {"$gte": date_range["start"], "$lte": date_range["end"]}
+        query.update(finance_report.OPERATING_EXPENSES)
         expense_docs = await db.expenses.find(query, {"_id": 0}).sort("created_at", -1).to_list(2000)
         rows = [
             {
@@ -26181,7 +26192,7 @@ async def get_accounting_kpi_details(
         ]
         return build_kpi_detail_response(
             title="Historique des charges",
-            description="Toutes les depenses prises en compte dans le resultat net.",
+            description="Dépenses déduites du résultat net. Les achats de marchandise n'y figurent pas : leur coût est compté dans la marge, au moment de la vente.",
             export_name="finance_depenses",
             columns=[
                 {"key": "date", "label": "Date"},
@@ -32548,14 +32559,15 @@ class AiTools:
                 qty = float(item.get("quantity") or 0)
                 cogs += float(item.get("purchase_price") or 0) * qty
 
-        total_expenses = round(sum(float(expense.get("amount") or 0) for expense in expenses), 2)
+        total_expenses = finance_report.operating_total(expenses)
         gross_profit = round(revenue - cogs, 2)
         net_profit = round(gross_profit - total_expenses, 2)
         gross_margin_pct = round((gross_profit / revenue) * 100, 2) if revenue > 0 else 0.0
         net_margin_pct = round((net_profit / revenue) * 100, 2) if revenue > 0 else 0.0
         expenses_breakdown: Dict[str, float] = defaultdict(float)
         for expense in expenses:
-            expenses_breakdown[expense.get("category") or "other"] += float(expense.get("amount") or 0)
+            if finance_report.is_operating_expense(expense.get("category")):
+                expenses_breakdown[expense.get("category") or "other"] += float(expense.get("amount") or 0)
 
         top_expenses = sorted(expenses_breakdown.items(), key=lambda item: item[1], reverse=True)[:5]
         return {
@@ -32673,8 +32685,8 @@ class AiTools:
 
         sales_q_c = {**base_q, "created_at": {"$gte": cur_start, "$lte": cur_end}, "status": {"$in": ["completed", "paid"]}}
         sales_q_p = {**base_q, "created_at": {"$gte": prev_start, "$lt": prev_end}, "status": {"$in": ["completed", "paid"]}}
-        exp_q_c = {**base_q, "created_at": {"$gte": cur_start, "$lte": cur_end}}
-        exp_q_p = {**base_q, "created_at": {"$gte": prev_start, "$lt": prev_end}}
+        exp_q_c = {**base_q, "created_at": {"$gte": cur_start, "$lte": cur_end}, **finance_report.OPERATING_EXPENSES}
+        exp_q_p = {**base_q, "created_at": {"$gte": prev_start, "$lt": prev_end}, **finance_report.OPERATING_EXPENSES}
         ord_q_c = {**base_q, "created_at": {"$gte": cur_start, "$lte": cur_end}}
         ord_q_p = {**base_q, "created_at": {"$gte": prev_start, "$lt": prev_end}}
 
@@ -32859,7 +32871,7 @@ class AiTools:
                         rev += float(item.get("total") or 0) or (float(item.get("selling_price") or 0) * qty)
                         cost += float(item.get("purchase_price") or 0) * qty
             if can_accounting:
-                exp_q = {**base_q, "created_at": {"$gte": p_start, "$lt": p_end}}
+                exp_q = {**base_q, "created_at": {"$gte": p_start, "$lt": p_end}, **finance_report.OPERATING_EXPENSES}
                 exps = await db.expenses.find(exp_q, {"_id": 0, "amount": 1}).to_list(5000)
                 exp_total = sum(float(e.get("amount") or 0) for e in exps)
             ord_total, ord_count = 0.0, 0
@@ -33465,7 +33477,7 @@ async def _get_ai_data_summary(
                 total_cogs += item.get("purchase_price", 0) * quantity
 
         total_revenue = sum(sale.get("total_amount", 0) for sale in sales)
-        total_expenses = sum(expense.get("amount", 0) for expense in expenses)
+        total_expenses = finance_report.operating_total(expenses)
         gross_profit = total_revenue - total_cogs
         net_profit = gross_profit - total_expenses
         margin_pct = round((gross_profit / total_revenue * 100) if total_revenue > 0 else 0, 1)
@@ -35869,11 +35881,11 @@ async def get_smart_reminders(user: User = Depends(require_auth)):
             days_in_month_e = 31
 
         pipeline_current = [
-            {"$match": {**store_filter, "created_at": {"$gte": month_start}}},
+            {"$match": {**store_filter, "created_at": {"$gte": month_start}, **finance_report.OPERATING_EXPENSES}},
             {"$group": {"_id": None, "total": {"$sum": "$amount"}}}
         ]
         pipeline_last = [
-            {"$match": {**store_filter, "created_at": {"$gte": last_month_start, "$lt": month_start}}},
+            {"$match": {**store_filter, "created_at": {"$gte": last_month_start, "$lt": month_start}, **finance_report.OPERATING_EXPENSES}},
             {"$group": {"_id": None, "total": {"$sum": "$amount"}}}
         ]
 

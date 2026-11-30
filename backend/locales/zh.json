@@ -142,9 +142,9 @@
     "info_ecommerce_cancelled": "本期已取消或被拒绝的订单，不计入营业额，也不计入其他卡片。",
     "info_ecommerce_collected": "本期已送达网店订单实际收到的款项，不含尚未付款的赊账销售。",
     "info_ecommerce_open": "已下单但尚未送达或取消的订单（不限日期），送达后计入营业额。",
-    "info_expenses": "本期记录的全部支出（房租、工资、交通等）合计。",
+    "info_expenses": "本期支出合计（房租、工资、运输等），不含进货支出：其成本在销售时计入毛利。",
     "info_gross_profit": "营业额与已售商品进货成本之差。",
-    "info_net_profit": "扣除所有成本后的实际利润：营业额 − 进货成本 − 支出。",
+    "info_net_profit": "本期实际利润：营业额 − 已售商品进价 − 库存损失 − 支出。",
     "info_revenue": "所选期间收到的全部销售额（所有付款方式）。",
     "info_sales_count": "本期收银完成的交易总数。",
     "info_stock_purchase": "按进货价计算的库存总值。",
@@ -4763,7 +4763,9 @@
     "period_variation": "期间变化：{{value}}",
     "tva": "增值税",
     "whatsapp": "WhatsApp",
-    "pending_sync_summary": "仍有 {{invoices}} 张发票和 {{expenses}} 笔支出待同步，上方合计来自最近一次确认的缓存。"
+    "pending_sync_summary": "仍有 {{invoices}} 张发票和 {{expenses}} 笔支出待同步，上方合计来自最近一次确认的缓存。",
+    "merchandise_purchases_note": "本期进货支出：{{amount}}。这笔钱已从收银中支出，但不从结果中扣除：其成本在商品售出时计入毛利。",
+    "missing_cost_warning": "{{amount}} 的销售来自没有进价的商品（{{products}}）：这部分全部被算作毛利，导致结果偏高。请在商品资料中填写进价。"
   },
   "alerts_screen": {
     "annuler": "取消",
@@ -5556,8 +5558,8 @@
     "menu_label": "迁移我的数据",
     "menu_hint": "旧软件、Excel 文件或账本",
     "title": "迁移我的数据",
-    "intro": "您之前在用软件、Excel 文件或账本吗？上传您的文件：AI 会识别您的商品和销售记录，您核对后确认即可。您可以从上次停下的地方继续。",
-    "tip_export": "从旧软件中导出商品列表和销售记录（Excel 或 CSV）。",
+    "intro": "您之前在用软件、Excel 文件或账本吗？上传您的文件：AI 会识别您的商品、销售记录和支出，您核对后确认即可。您可以从上次停下的地方继续。",
+    "tip_export": "从旧软件中导出商品列表、销售记录和支出（Excel 或 CSV）。",
     "tip_notebook": "账本或打印的报表？请将每一页平整、清晰地拍照。",
     "tip_safe": "在您确认之前不会保存任何内容，且导入可在 30 天内撤销。",
     "pick_file": "选择文件（Excel、CSV、PDF）",
@@ -5565,14 +5567,14 @@
     "pick_photo": "选择照片",
     "formats": "支持的格式：.xlsx、.csv、.pdf 和照片。每个文件最大 10 MB。",
     "history_title": "我的导入",
-    "history_counts": "商品：{{products}} · 销售：{{sales}}",
+    "history_counts": "商品：{{products}} · 销售：{{sales}} · 支出：{{expenses}}",
     "history_undone": "导入已撤销",
     "undo": "撤销",
     "undo_title": "撤销此次导入？",
     "undo_message": "由“{{file}}”创建的销售和商品将被删除。此后已在收银台售出的商品会保留。",
     "undo_confirm": "撤销导入",
     "undo_done_title": "导入已撤销",
-    "undo_done": "已删除销售：{{sales}}。已删除商品：{{products}}。",
+    "undo_done": "已删除销售：{{sales}}。已删除支出：{{expenses}}。已删除商品：{{products}}。",
     "undo_kept": "因已在收银台售出而保留的商品：{{count}}。",
     "undo_error": "暂时无法撤销此次导入。",
     "leave_title": "不导入就离开？",
@@ -5617,7 +5619,7 @@
     "finish": "完成",
     "add_another": "添加其他文件",
     "analyzing_title": "正在分析…",
-    "analyzing_body": "AI 正在读取您的文件并识别商品和销售。最多可能需要一分钟。",
+    "analyzing_body": "AI 正在读取您的文件并识别商品、销售和支出。最多可能需要一分钟。",
     "importing_title": "正在导入…",
     "importing_body": "请不要关闭应用。",
     "fields": {
@@ -5637,7 +5639,14 @@
       "unit_price": "单价",
       "total": "金额",
       "payment_method": "付款方式",
-      "customer_name": "客户"
-    }
+      "customer_name": "客户",
+      "amount": "金额",
+      "category": "分类"
+    },
+    "kind_expenses": "支出",
+    "expenses_ready": "将迁移的支出：{{count}}",
+    "expenses_rules": "导入的支出会计入账务：本月费用和净利润。",
+    "merchandise_warning": "其中进货支出：{{amount}}。它们会显示在账务中，但不从利润中扣除：其成本已计入已售商品的毛利。",
+    "done_expenses": "已迁移支出：{{count}}，从 {{from}} 到 {{to}}，合计 {{amount}}"
   }
 }

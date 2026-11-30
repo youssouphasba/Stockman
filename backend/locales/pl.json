@@ -142,9 +142,9 @@
     "info_ecommerce_cancelled": "Zamówienia z okresu anulowane lub odrzucone. Nie liczą się w przychodzie ani w innych kartach.",
     "info_ecommerce_collected": "Pieniądze faktycznie otrzymane za zamówienia online dostarczone w okresie. Nieopłacone sprzedaże na kredyt nie są wliczone.",
     "info_ecommerce_open": "Złożone zamówienia, jeszcze niedostarczone ani nieanulowane, bez względu na datę. Wejdą do przychodu po dostawie.",
-    "info_expenses": "Suma wszystkich zapisanych wydatków (czynsz, pensje, transport itd.) w okresie.",
+    "info_expenses": "Suma wydatków w okresie (czynsz, wynagrodzenia, transport itp.), bez zakupów towaru: ich koszt jest liczony w marży w momencie sprzedaży.",
     "info_gross_profit": "Różnica między przychodem a kosztem zakupu sprzedanych produktów.",
-    "info_net_profit": "Rzeczywisty zysk po odjęciu wszystkich kosztów: przychód − koszt zakupu − wydatki.",
+    "info_net_profit": "Rzeczywisty zysk w okresie: obrót − koszt zakupu sprzedanych produktów − straty magazynowe − wydatki.",
     "info_revenue": "Suma sprzedaży pobranej w wybranym okresie, wszystkie metody płatności.",
     "info_sales_count": "Łączna liczba transakcji przy kasie w okresie.",
     "info_stock_purchase": "Łączna wartość zapasów według cen zakupu.",
@@ -4844,7 +4844,9 @@
     "period_variation": "Zmiana w okresie: {{value}}",
     "tva": "VAT",
     "whatsapp": "WhatsApp",
-    "pending_sync_summary": "Faktury ({{invoices}}) i wydatki ({{expenses}}) czekają na synchronizację. Powyższe sumy pochodzą z ostatniej potwierdzonej pamięci podręcznej."
+    "pending_sync_summary": "Faktury ({{invoices}}) i wydatki ({{expenses}}) czekają na synchronizację. Powyższe sumy pochodzą z ostatniej potwierdzonej pamięci podręcznej.",
+    "merchandise_purchases_note": "Zakupy towaru w okresie: {{amount}}. Te pieniądze wyszły z kasy, ale nie są odejmowane od wyniku: ich koszt jest liczony w marży w momencie sprzedaży produktów.",
+    "missing_cost_warning": "{{amount}} sprzedaży dotyczy produktów bez ceny zakupu ({{products}}): liczą się w całości jako marża, co zawyża wynik. Uzupełnij cenę zakupu w karcie produktu."
   },
   "alerts_screen": {
     "annuler": "Anuluj",
@@ -5637,8 +5639,8 @@
     "menu_label": "Przenieś moje dane",
     "menu_hint": "Stary program, plik Excel lub zeszyt",
     "title": "Przenieś moje dane",
-    "intro": "Korzystałeś już z programu, pliku Excel lub zeszytu? Prześlij pliki: AI rozpozna Twoje produkty i historię sprzedaży, a Ty sprawdzisz i zatwierdzisz. Kontynuujesz dokładnie tam, gdzie skończyłeś.",
-    "tip_export": "Ze starego programu wyeksportuj listę produktów i historię sprzedaży (Excel lub CSV).",
+    "intro": "Korzystałeś już z programu, pliku Excel lub zeszytu? Prześlij pliki: AI rozpozna Twoje produkty, historię sprzedaży i wydatki, a Ty sprawdzisz i zatwierdzisz. Kontynuujesz dokładnie tam, gdzie skończyłeś.",
+    "tip_export": "Ze starego programu wyeksportuj listę produktów, historię sprzedaży i wydatki (Excel lub CSV).",
     "tip_notebook": "Zeszyt lub wydrukowany raport? Sfotografuj każdą stronę płasko i czytelnie.",
     "tip_safe": "Nic nie zostanie zapisane przed Twoim zatwierdzeniem, a import można cofnąć przez 30 dni.",
     "pick_file": "Wybierz plik (Excel, CSV, PDF)",
@@ -5646,14 +5648,14 @@
     "pick_photo": "Wybierz zdjęcie",
     "formats": "Obsługiwane formaty: .xlsx, .csv, .pdf i zdjęcia. Maksymalnie 10 MB na plik.",
     "history_title": "Moje importy",
-    "history_counts": "Produkty: {{products}} · Sprzedaże: {{sales}}",
+    "history_counts": "Produkty: {{products}} · Sprzedaże: {{sales}} · Wydatki: {{expenses}}",
     "history_undone": "Import cofnięty",
     "undo": "Cofnij",
     "undo_title": "Cofnąć ten import?",
     "undo_message": "Sprzedaże i produkty utworzone z pliku „{{file}}” zostaną usunięte. Produkt sprzedany od tego czasu w kasie zostanie zachowany.",
     "undo_confirm": "Cofnij import",
     "undo_done_title": "Import cofnięty",
-    "undo_done": "Usunięte sprzedaże: {{sales}}. Usunięte produkty: {{products}}.",
+    "undo_done": "Usunięte sprzedaże: {{sales}}. Usunięte wydatki: {{expenses}}. Usunięte produkty: {{products}}.",
     "undo_kept": "Produkty zachowane, ponieważ zostały już sprzedane w kasie: {{count}}.",
     "undo_error": "Nie można teraz cofnąć tego importu.",
     "leave_title": "Wyjść bez importu?",
@@ -5698,7 +5700,7 @@
     "finish": "Zakończ",
     "add_another": "Dodaj kolejny plik",
     "analyzing_title": "Analiza w toku…",
-    "analyzing_body": "AI czyta plik i rozpoznaje Twoje produkty oraz sprzedaż. Może to potrwać do minuty.",
+    "analyzing_body": "AI czyta plik i rozpoznaje Twoje produkty, sprzedaż oraz wydatki. Może to potrwać do minuty.",
     "importing_title": "Import w toku…",
     "importing_body": "Nie zamykaj aplikacji.",
     "fields": {
@@ -5718,7 +5720,14 @@
       "unit_price": "Cena jednostkowa",
       "total": "Kwota",
       "payment_method": "Płatność",
-      "customer_name": "Klient"
-    }
+      "customer_name": "Klient",
+      "amount": "Kwota",
+      "category": "Kategoria"
+    },
+    "kind_expenses": "Wydatki",
+    "expenses_ready": "Wydatki do przeniesienia: {{count}}",
+    "expenses_rules": "Przeniesione wydatki liczą się w księgowości: koszty miesiąca i zysk netto.",
+    "merchandise_warning": "W tym zakupy towaru: {{amount}}. Będą widoczne w księgowości, ale nie zostaną odjęte od zysku: ich koszt jest już liczony w marży sprzedanych produktów.",
+    "done_expenses": "Przeniesione wydatki: {{count}}, od {{from}} do {{to}}, łącznie {{amount}}"
   }
 }

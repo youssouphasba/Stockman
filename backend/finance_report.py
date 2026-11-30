@@ -9,11 +9,15 @@ Définitions retenues :
   jamais partie (ils ne sont pas dans la vente) ;
 - encaissé : part payée des ventes de la période, plus les remboursements de dettes reçus ;
 - à encaisser (E-com) : commandes livrées dont le paiement n'est pas encore confirmé ;
-- livraison en transit : frais Denkma payés par les clients, à reverser au transporteur.
+- livraison en transit : frais Denkma payés par les clients, à reverser au transporteur ;
+- dépenses (charges) : toutes les dépenses sauf les achats de marchandise. Un achat de marchandise
+  transforme de l'argent en stock : son coût entre dans le résultat au moment de la vente, par le prix
+  d'achat des produits vendus (marge brute). Le retirer aussi des charges le compterait deux fois. Ces
+  achats restent affichés à part, comme argent sorti de la caisse.
 """
 
 from datetime import datetime
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 PHYSICAL = "physical"
 ECOMMERCE = "ecommerce"
@@ -36,6 +40,26 @@ _ITEM_REVENUE = {"$cond": [
 ]}
 _ITEM_COST = {"$multiply": [_ITEM_QTY, {"$ifNull": ["$items.purchase_price", 0]}]}
 _DAY = {"$dateToString": {"format": "%Y-%m-%d", "date": "$created_at"}}
+
+
+MERCHANDISE_CATEGORY = "merchandise"
+# Filtre Mongo des dépenses qui sont des charges (voir l'en-tête du module).
+OPERATING_EXPENSES: Dict[str, Any] = {"category": {"$ne": MERCHANDISE_CATEGORY}}
+
+
+def is_operating_expense(category: Any) -> bool:
+    return category != MERCHANDISE_CATEGORY
+
+
+def split_expenses(breakdown: Mapping[str, float]) -> Tuple[Dict[str, float], float]:
+    """Sépare les charges (par catégorie) des achats de marchandise."""
+    operating = {category: amount for category, amount in breakdown.items() if is_operating_expense(category)}
+    return operating, _money(breakdown.get(MERCHANDISE_CATEGORY, 0))
+
+
+def operating_total(expenses: Iterable[Mapping[str, Any]]) -> float:
+    """Total des charges d'une liste de dépenses (achats de marchandise exclus)."""
+    return _money(sum(float(expense.get("amount") or 0) for expense in expenses if is_operating_expense(expense.get("category"))))
 
 
 def normalize_channel(channel: Optional[str]) -> str:
@@ -258,6 +282,29 @@ async def sum_by(db: Any, collection: str, match: Mapping[str, Any], field: str,
         return {str(row["_id"] if row["_id"] is not None else "Autre"): _money(row.get("amount")) for row in rows}
     found = rows[0] if rows else {}
     return {"amount": _money(found.get("amount")), "count": float(found.get("count") or 0)}
+
+
+async def missing_cost(db: Any, match: Mapping[str, Any], limit: int = 5) -> Dict[str, Any]:
+    """Lignes vendues sans prix d'achat : leur marge est surestimée (tout le prix de vente compte comme marge)."""
+    rows = await db.sales.aggregate([
+        {"$match": dict(match)},
+        {"$unwind": "$items"},
+        {"$match": {
+            "items.quantity": {"$gt": 0},
+            "$or": [
+                {"items.purchase_price": {"$exists": False}},
+                {"items.purchase_price": None},
+                {"items.purchase_price": {"$lte": 0}},
+            ],
+        }},
+        {"$group": {"_id": "$items.product_name", "revenue": {"$sum": _ITEM_REVENUE}, "lines": {"$sum": 1}}},
+        {"$sort": {"revenue": -1}},
+    ]).to_list(None)
+    return {
+        "lines": int(sum(row.get("lines") or 0 for row in rows)),
+        "revenue": _money(sum(row.get("revenue") or 0 for row in rows)),
+        "products": [str(row["_id"]) for row in rows[:limit] if row.get("_id")],
+    }
 
 
 async def stock_value(db: Any, match: Mapping[str, Any]) -> Dict[str, float]:

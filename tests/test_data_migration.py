@@ -206,6 +206,71 @@ class ProductPreparationTests(unittest.TestCase):
         self.assertEqual(len(result["errors"]), 1)
 
 
+class ExpenseTests(unittest.TestCase):
+    def test_expense_sheet_is_recognised_by_columns_and_sheet_name(self):
+        guess = mig.guess_table(["Date", "Nature", "Libellé", "Montant"])
+        self.assertEqual(guess["kind"], mig.KIND_EXPENSES)
+        self.assertEqual(guess["mapping"], {"date": "Date", "category": "Nature", "description": "Libellé", "amount": "Montant"})
+        # Sans colonne de catégorie, c'est le nom de la feuille qui tranche.
+        self.assertEqual(mig.guess_table(["Date", "Motif", "Montant"], "Dépenses 2025")["kind"], mig.KIND_EXPENSES)
+        # Un tableau de ventes avec un « type de paiement » reste un tableau de ventes.
+        self.assertEqual(mig.guess_table(["Date", "Article", "Montant", "Type de paiement"])["kind"], mig.KIND_SALES)
+
+    def test_categories_from_keywords_ai_and_merchant_labels(self):
+        mapping = {"date": "Date", "category": "Nature", "description": "Libellé", "amount": "Montant"}
+        rows = [
+            {"Date": "01/03/2025", "Nature": "Loyer boutique", "Libellé": "Mars", "Montant": "150 000"},
+            {"Date": "02/03/2025", "Nature": "Achat marchandises", "Libellé": "Grossiste", "Montant": "80 000"},
+            {"Date": "03/03/2025", "Nature": "Publicité", "Libellé": "Affiches", "Montant": "10 000"},
+            {"Date": "04/03/2025", "Nature": "Gardiennage nuit", "Libellé": "", "Montant": "20 000"},
+            {"Date": "", "Nature": "TOTAL", "Libellé": "", "Montant": "260 000"},
+            {"Date": "05/03/2025", "Nature": "Remboursement", "Libellé": "", "Montant": "-5000"},
+        ]
+        labels = mig.expense_labels_to_classify(rows, mapping)
+        self.assertEqual(labels, ["Publicité", "Gardiennage nuit", "Remboursement"])
+        ai_map = {"publicite": "keep", "gardiennage nuit": "salary"}
+        result = mig.prepare_expenses(rows, mapping, "owner", "store", ai_map)
+        self.assertEqual([e["category"] for e in result["expenses"]], ["rent", "merchandise", "Publicité", "salary"])
+        self.assertEqual(result["expenses"][0]["amount"], 150000)
+        self.assertEqual(result["expenses"][0]["source"], mig.IMPORT_SOURCE)
+        self.assertEqual(result["skipped_totals"], 1)
+        self.assertEqual([e["error"] for e in result["errors"]], ["Montant négatif (remboursement non repris)"])
+
+    def test_ai_classification_keeps_only_known_categories(self):
+        model = FakeModel('{"Publicité": "keep", "Gardiennage": "salary", "Bizarre": "jardinage"}')
+        result = run(mig.ai_classify_expense_labels(["Publicité", "Gardiennage", "Bizarre"], model))
+        self.assertEqual(result, {"publicite": "keep", "gardiennage": "salary"})
+
+    def test_import_reimport_and_undo_expenses(self):
+        db = FakeDatabase()
+        run(db.users.insert_one({"user_id": "owner", "expense_categories": ["Publicité"]}))
+        tables = [{"name": "Charges", "columns": ["Date", "Nature", "Montant"], "rows": [
+            {"Date": "01/03/2025", "Nature": "Loyer", "Montant": "150000"},
+            {"Date": "02/03/2025", "Nature": "Impôts locaux", "Montant": "30000"},
+            {"Date": "03/03/2025", "Nature": "Publicite", "Montant": "5000"},
+        ]}]
+        model = FakeModel('{"Impôts locaux": "keep", "Publicite": "keep"}')
+        summary = run(mig.create_draft(db, "owner", "store", "owner", "charges.xlsx", tables, model))
+        table = summary["tables"][0]
+        self.assertEqual(table["kind"], mig.KIND_EXPENSES)
+        self.assertEqual(table["expenses_ready"], 3)
+        self.assertEqual(table["expenses_total"], 185000)
+        self.assertEqual(model.calls, 1)  # un seul appel à l'IA pour tout le tableau
+        draft = run(mig.get_draft(db, summary["draft_id"], "owner"))
+        report = run(mig.run_import(db, draft, "owner", FakeImportService(db)))
+        self.assertEqual(report["expenses_created"], 3)
+        self.assertEqual(report["expenses_first_date"], "2025-03-01")
+        owner = run(db.users.find_one({"user_id": "owner"}))
+        # Nouvelle catégorie ajoutée une seule fois, « Publicite » reconnue comme « Publicité » déjà présente.
+        self.assertEqual(owner["expense_categories"], ["Publicité", "Impôts locaux"])
+        again = run(mig.create_draft(db, "owner", "store", "owner", "charges.xlsx", tables, model))
+        self.assertEqual(again["tables"][0]["expenses_ready"], 0)
+        self.assertEqual(again["tables"][0]["already_imported"], 3)
+        undo = run(mig.undo_batch(db, report["batch_id"], "owner"))
+        self.assertEqual(undo["expenses_removed"], 3)
+        self.assertEqual(run(db.expenses.count_documents({"user_id": "owner"})), 0)
+
+
 class FlowTests(unittest.TestCase):
     def setUp(self):
         self.db = FakeDatabase()
@@ -249,7 +314,7 @@ class FlowTests(unittest.TestCase):
         huile = run(self.db.products.find_one({"name": "Huile"}))
         run(self.db.sales.insert_one({"sale_id": "pos1", "user_id": "owner", "items": [{"product_id": huile["product_id"]}]}))
         undo = run(mig.undo_batch(self.db, report["batch_id"], "owner"))
-        self.assertEqual(undo, {"sales_removed": 2, "products_removed": 1, "products_kept": 1})
+        self.assertEqual(undo, {"sales_removed": 2, "expenses_removed": 0, "products_removed": 1, "products_kept": 1})
         self.assertIsNotNone(run(self.db.products.find_one({"name": "Huile"})))
         self.assertIsNone(run(self.db.products.find_one({"name": "Riz 5kg"})))
         self.assertEqual(run(self.db.stock_movements.count_documents({"product_id": riz["product_id"]})), 0)

@@ -45,9 +45,10 @@ const FILE_TYPES = [
   'image/*',
 ];
 
-const FIELDS: Record<'products' | 'sales', string[]> = {
+const FIELDS: Record<'products' | 'sales' | 'expenses', string[]> = {
   products: ['name', 'sku', 'quantity', 'purchase_price', 'selling_price', 'category_name', 'unit', 'min_stock', 'description'],
   sales: ['date', 'time', 'reference', 'product_name', 'quantity', 'unit_price', 'total', 'purchase_price', 'payment_method', 'customer_name'],
+  expenses: ['date', 'amount', 'category', 'description', 'reference'],
 };
 
 export default function DataMigrationModal({ visible, onClose, onImported }: Props) {
@@ -66,6 +67,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
   const [imported, setImported] = useState(false);
 
   const money = (amount?: number) => formatUserCurrency(amount || 0, user);
+  const categoryName = (category: string) => t(`accounting.expenses_categories.${category}`, { defaultValue: category });
   const formatDate = (value?: string | null) => {
     if (!value) return '';
     const parsed = new Date(value.length === 10 ? `${value}T12:00:00` : value);
@@ -223,7 +225,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
               Alert.alert(
                 t('data_migration.undo_done_title'),
                 [
-                  t('data_migration.undo_done', { sales: result.sales_removed, products: result.products_removed }),
+                  t('data_migration.undo_done', { sales: result.sales_removed, expenses: result.expenses_removed || 0, products: result.products_removed }),
                   result.products_kept ? t('data_migration.undo_kept', { count: result.products_kept }) : '',
                 ].filter(Boolean).join('\n\n'),
               );
@@ -242,7 +244,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
   const importableTables = (draft?.tables || []).filter((table) => table.kind !== 'ignore');
   const canImport = importableTables.length > 0
     && importableTables.every((table) => table.missing_fields.length === 0)
-    && importableTables.some((table) => (table.products_ready || 0) + (table.sales_ready || 0) > 0)
+    && importableTables.some((table) => (table.products_ready || 0) + (table.sales_ready || 0) + (table.expenses_ready || 0) > 0)
     && busyTable === null;
 
   const renderHome = () => (
@@ -284,6 +286,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
                   {formatDate(batch.created_at)} · {t('data_migration.history_counts', {
                     products: batch.report?.products_created || 0,
                     sales: batch.report?.sales_created || 0,
+                    expenses: batch.report?.expenses_created || 0,
                   })}
                 </Text>
                 {batch.status === 'undone' && <Text style={[styles.meta, { color: colors.danger }]}>{t('data_migration.history_undone')}</Text>}
@@ -324,7 +327,7 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
 
         <Text style={styles.label}>{t('data_migration.kind_question')}</Text>
         <View style={styles.row}>
-          {(['products', 'sales', 'ignore'] as MigrationKind[]).map((kind) => (
+          {(['products', 'sales', 'expenses', 'ignore'] as MigrationKind[]).map((kind) => (
             <TouchableOpacity
               key={kind}
               disabled={busy}
@@ -351,6 +354,23 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
                 <Text style={[styles.tipText, { color: colors.warning }]}>
                   {t('data_migration.missing_column', { field: table.missing_fields.map((field) => t(`data_migration.fields.${field}`)).join(', ') })}
                 </Text>
+              </View>
+            ) : table.kind === 'expenses' ? (
+              <View style={styles.summary}>
+                <Text style={styles.summaryLine}>{t('data_migration.expenses_ready', { count: table.expenses_ready || 0 })}</Text>
+                {!!table.expenses_ready && (
+                  <Text style={styles.meta}>
+                    {t('data_migration.sales_period', { from: formatDate(table.first_date), to: formatDate(table.last_date), amount: money(table.expenses_total) })}
+                  </Text>
+                )}
+                {(table.categories || []).slice(0, 5).map((item) => (
+                  <Text key={item.category} style={styles.meta}>{categoryName(item.category)} : {money(item.amount)}</Text>
+                ))}
+                {!!table.already_imported && <Text style={styles.meta}>{t('data_migration.already_imported', { count: table.already_imported })}</Text>}
+                {!!table.merchandise_total && (
+                  <Text style={[styles.meta, { color: colors.info }]}>{t('data_migration.merchandise_warning', { amount: money(table.merchandise_total) })}</Text>
+                )}
+                <Text style={styles.meta}>{t('data_migration.expenses_rules')}</Text>
               </View>
             ) : table.kind === 'products' ? (
               <View style={styles.summary}>
@@ -457,7 +477,13 @@ export default function DataMigrationModal({ visible, onClose, onImported }: Pro
             {t('data_migration.done_sales', { count: report.sales_created, from: formatDate(report.first_date), to: formatDate(report.last_date), amount: money(report.revenue) })}
           </Text>
         )}
+        {!!report?.expenses_created && (
+          <Text style={styles.summaryLine}>
+            {t('data_migration.done_expenses', { count: report.expenses_created, from: formatDate(report.expenses_first_date), to: formatDate(report.expenses_last_date), amount: money(report.expenses_total) })}
+          </Text>
+        )}
         {!!report?.products_skipped && <Text style={styles.meta}>{t('data_migration.products_skipped', { count: report.products_skipped })}</Text>}
+        {!!report?.expenses_already_imported && <Text style={styles.meta}>{t('data_migration.already_imported', { count: report.expenses_already_imported })}</Text>}
         {!!report?.sales_already_imported && <Text style={styles.meta}>{t('data_migration.already_imported', { count: report.sales_already_imported })}</Text>}
         {!!report?.error_count && <Text style={[styles.meta, { color: colors.warning }]}>{t('data_migration.rows_rejected', { count: report.error_count })}</Text>}
         {(report?.errors || []).slice(0, 8).map((error, position) => (

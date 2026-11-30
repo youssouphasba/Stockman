@@ -142,9 +142,9 @@
     "info_ecommerce_cancelled": "Comenzile din perioadă anulate sau respinse. Nu contează nici în cifra de afaceri, nici în celelalte carduri.",
     "info_ecommerce_collected": "Banii încasați efectiv pentru comenzile online livrate în perioadă. Vânzările pe credit neplătite nu sunt incluse.",
     "info_ecommerce_open": "Comenzi plasate, dar încă nelivrate sau neanulate, indiferent de dată. Vor intra în cifra de afaceri după livrare.",
-    "info_expenses": "Suma tuturor cheltuielilor înregistrate (chirie, salarii, transport etc.) în perioadă.",
+    "info_expenses": "Suma cheltuielilor din perioadă (chirie, salarii, transport etc.), fără achizițiile de marfă: costul lor este socotit în marjă, la vânzare.",
     "info_gross_profit": "Diferența dintre cifra de afaceri și costul de achiziție al produselor vândute.",
-    "info_net_profit": "Profitul real după deducerea tuturor costurilor: cifră de afaceri − cost de achiziție − cheltuieli.",
+    "info_net_profit": "Profitul real al perioadei: cifra de afaceri − costul de achiziție al produselor vândute − pierderile de stoc − cheltuielile.",
     "info_revenue": "Totalul vânzărilor încasate în perioada aleasă, toate metodele de plată.",
     "info_sales_count": "Numărul total de tranzacții efectuate la casă în perioadă.",
     "info_stock_purchase": "Valoarea totală a stocului după prețurile de achiziție.",
@@ -4844,7 +4844,9 @@
     "period_variation": "Variație în perioadă: {{value}}",
     "tva": "TVA",
     "whatsapp": "WhatsApp",
-    "pending_sync_summary": "{{invoices}} factură(i) și {{expenses}} cheltuială(i) așteaptă încă sincronizarea. Totalurile de mai sus sunt din ultimul cache confirmat."
+    "pending_sync_summary": "{{invoices}} factură(i) și {{expenses}} cheltuială(i) așteaptă încă sincronizarea. Totalurile de mai sus sunt din ultimul cache confirmat.",
+    "merchandise_purchases_note": "Achiziții de marfă în perioadă: {{amount}}. Sunt bani ieșiți din casă, dar nu se scad din rezultat: costul lor este socotit în marjă, în momentul vânzării produselor.",
+    "missing_cost_warning": "{{amount}} din vânzări privesc produse fără preț de achiziție ({{products}}): contează integral ca marjă, ceea ce umflă rezultatul. Completați prețul de achiziție în fișa produsului."
   },
   "alerts_screen": {
     "annuler": "Anulează",
@@ -5637,8 +5639,8 @@
     "menu_label": "Preia datele mele",
     "menu_hint": "Program vechi, fișier Excel sau caiet",
     "title": "Preia datele mele",
-    "intro": "Foloseați deja un program, un fișier Excel sau un caiet? Încărcați fișierele: IA recunoaște produsele și istoricul vânzărilor, dumneavoastră verificați și confirmați. Continuați exact de unde ați rămas.",
-    "tip_export": "Din vechiul program, exportați lista de produse și istoricul vânzărilor (Excel sau CSV).",
+    "intro": "Foloseați deja un program, un fișier Excel sau un caiet? Încărcați fișierele: IA recunoaște produsele, istoricul vânzărilor și cheltuielile, dumneavoastră verificați și confirmați. Continuați exact de unde ați rămas.",
+    "tip_export": "Din vechiul program, exportați lista de produse, istoricul vânzărilor și cheltuielile (Excel sau CSV).",
     "tip_notebook": "Un caiet sau un raport tipărit? Fotografiați fiecare pagină, bine întinsă și lizibilă.",
     "tip_safe": "Nimic nu se salvează înainte de confirmarea dumneavoastră, iar un import poate fi anulat timp de 30 de zile.",
     "pick_file": "Alegeți un fișier (Excel, CSV, PDF)",
@@ -5646,14 +5648,14 @@
     "pick_photo": "Alegeți o fotografie",
     "formats": "Formate acceptate: .xlsx, .csv, .pdf și fotografii. Maximum 10 MB per fișier.",
     "history_title": "Importurile mele",
-    "history_counts": "Produse: {{products}} · Vânzări: {{sales}}",
+    "history_counts": "Produse: {{products}} · Vânzări: {{sales}} · Cheltuieli: {{expenses}}",
     "history_undone": "Import anulat",
     "undo": "Anulează",
     "undo_title": "Anulați acest import?",
     "undo_message": "Vânzările și produsele create de „{{file}}” vor fi eliminate. Un produs vândut între timp la casă va fi păstrat.",
     "undo_confirm": "Anulează importul",
     "undo_done_title": "Import anulat",
-    "undo_done": "Vânzări eliminate: {{sales}}. Produse eliminate: {{products}}.",
+    "undo_done": "Vânzări eliminate: {{sales}}. Cheltuieli eliminate: {{expenses}}. Produse eliminate: {{products}}.",
     "undo_kept": "Produse păstrate deoarece au fost deja vândute la casă: {{count}}.",
     "undo_error": "Acest import nu poate fi anulat momentan.",
     "leave_title": "Ieșiți fără să importați?",
@@ -5698,7 +5700,7 @@
     "finish": "Gata",
     "add_another": "Adăugați alt fișier",
     "analyzing_title": "Analiză în curs…",
-    "analyzing_body": "IA citește fișierul și recunoaște produsele și vânzările. Poate dura până la un minut.",
+    "analyzing_body": "IA citește fișierul și recunoaște produsele, vânzările și cheltuielile. Poate dura până la un minut.",
     "importing_title": "Import în curs…",
     "importing_body": "Nu închideți aplicația.",
     "fields": {
@@ -5718,7 +5720,14 @@
       "unit_price": "Preț unitar",
       "total": "Sumă",
       "payment_method": "Plată",
-      "customer_name": "Client"
-    }
+      "customer_name": "Client",
+      "amount": "Sumă",
+      "category": "Categorie"
+    },
+    "kind_expenses": "Cheltuieli",
+    "expenses_ready": "Cheltuieli de preluat: {{count}}",
+    "expenses_rules": "Cheltuielile preluate contează în contabilitate: costurile lunii și profitul net.",
+    "merchandise_warning": "Din care achiziții de marfă: {{amount}}. Vor fi vizibile în contabilitate, fără a fi scăzute din profit: costul lor este deja socotit în marja produselor vândute.",
+    "done_expenses": "Cheltuieli preluate: {{count}}, între {{from}} și {{to}}, în total {{amount}}"
   }
 }

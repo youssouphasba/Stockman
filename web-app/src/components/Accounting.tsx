@@ -1342,6 +1342,22 @@ export default function Accounting() {
                 )}
             </div>
 
+            {/* Achats de marchandise : argent sorti de la caisse, non déduit du bénéfice (finance_report). */}
+            {!isChannelView && ((stats.merchandise_purchases || 0) > 0 || (stats.missing_cost?.lines || 0) > 0) && (
+                <div className="mb-6 space-y-2">
+                    {(stats.merchandise_purchases || 0) > 0 && (
+                        <p className="rounded-xl border border-sky-400/30 bg-sky-500/10 px-4 py-3 text-sm text-slate-200">
+                            Achats de marchandise de la période : <strong>{formatCurrency(stats.merchandise_purchases || 0)}</strong>. C'est de l'argent sorti de la caisse, mais il n'est pas déduit du résultat : leur coût est compté dans la marge, au moment où les produits sont vendus.
+                        </p>
+                    )}
+                    {(stats.missing_cost?.lines || 0) > 0 && (
+                        <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+                            {formatCurrency(stats.missing_cost?.revenue || 0)} de ventes concernent des produits sans prix d'achat ({(stats.missing_cost?.products || []).slice(0, 3).join(', ')}) : elles comptent entièrement comme marge, ce qui gonfle le résultat. Renseignez leur prix d'achat dans la fiche produit.
+                        </p>
+                    )}
+                </div>
+            )}
+
             {/* Stock value row */}
             {(stats.stock_value > 0 || stats.stock_selling_value > 0) && (
                 <div className="grid grid-cols-2 gap-4 mb-8">

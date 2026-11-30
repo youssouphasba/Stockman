@@ -142,9 +142,9 @@
     "info_ecommerce_cancelled": "Stornierte oder abgelehnte Bestellungen des Zeitraums. Sie zählen weder zum Umsatz noch zu den anderen Karten.",
     "info_ecommerce_collected": "Tatsächlich erhaltenes Geld für im Zeitraum gelieferte Online-Bestellungen. Noch nicht bezahlte Kreditverkäufe sind nicht enthalten.",
     "info_ecommerce_open": "Aufgegebene, aber noch nicht gelieferte oder stornierte Bestellungen, unabhängig vom Datum. Sie zählen nach Lieferung zum Umsatz.",
-    "info_expenses": "Summe aller erfassten Ausgaben (Miete, Löhne, Transport usw.) im Zeitraum.",
+    "info_expenses": "Summe der Ausgaben im Zeitraum (Miete, Löhne, Transport usw.), ohne Wareneinkäufe: deren Kosten werden beim Verkauf in der Marge berücksichtigt.",
     "info_gross_profit": "Differenz zwischen Umsatz und Einkaufskosten der verkauften Produkte.",
-    "info_net_profit": "Tatsächlicher Gewinn nach allen Kosten: Umsatz − Einkaufskosten − Ausgaben.",
+    "info_net_profit": "Tatsächlicher Gewinn im Zeitraum: Umsatz − Einkaufskosten der verkauften Produkte − Bestandsverluste − Ausgaben.",
     "info_revenue": "Summe der im gewählten Zeitraum kassierten Verkäufe, alle Zahlungsarten.",
     "info_sales_count": "Gesamtzahl der Kassenvorgänge im Zeitraum.",
     "info_stock_purchase": "Gesamtwert Ihres Bestands nach Einkaufspreisen.",
@@ -4844,7 +4844,9 @@
     "period_variation": "Veränderung im Zeitraum: {{value}}",
     "tva": "MwSt.",
     "whatsapp": "WhatsApp",
-    "pending_sync_summary": "{{invoices}} Rechnung(en) und {{expenses}} Ausgabe(n) warten noch auf Synchronisierung. Die Summen oben stammen aus dem letzten bestätigten Cache."
+    "pending_sync_summary": "{{invoices}} Rechnung(en) und {{expenses}} Ausgabe(n) warten noch auf Synchronisierung. Die Summen oben stammen aus dem letzten bestätigten Cache.",
+    "merchandise_purchases_note": "Wareneinkäufe im Zeitraum: {{amount}}. Dieses Geld hat die Kasse verlassen, wird aber nicht vom Ergebnis abgezogen: Die Kosten werden beim Verkauf der Produkte in der Marge berücksichtigt.",
+    "missing_cost_warning": "{{amount}} Umsatz betreffen Produkte ohne Einkaufspreis ({{products}}): Sie zählen vollständig als Marge und blähen das Ergebnis auf. Tragen Sie den Einkaufspreis im Produktblatt ein."
   },
   "alerts_screen": {
     "annuler": "Abbrechen",
@@ -5637,8 +5639,8 @@
     "menu_label": "Meine Daten übernehmen",
     "menu_hint": "Alte Software, Excel-Datei oder Heft",
     "title": "Meine Daten übernehmen",
-    "intro": "Haben Sie bisher eine Software, eine Excel-Datei oder ein Heft genutzt? Laden Sie Ihre Dateien hoch: Die KI erkennt Ihre Produkte und Ihren Verkaufsverlauf, Sie prüfen und bestätigen. So machen Sie genau dort weiter, wo Sie aufgehört haben.",
-    "tip_export": "Exportieren Sie aus Ihrer alten Software die Produktliste und den Verkaufsverlauf (Excel oder CSV).",
+    "intro": "Haben Sie bisher eine Software, eine Excel-Datei oder ein Heft genutzt? Laden Sie Ihre Dateien hoch: Die KI erkennt Ihre Produkte, Ihren Verkaufsverlauf und Ihre Ausgaben, Sie prüfen und bestätigen. So machen Sie genau dort weiter, wo Sie aufgehört haben.",
+    "tip_export": "Exportieren Sie aus Ihrer alten Software die Produktliste, den Verkaufsverlauf und die Ausgaben (Excel oder CSV).",
     "tip_notebook": "Ein Heft oder ein gedruckter Bericht? Fotografieren Sie jede Seite flach und gut lesbar.",
     "tip_safe": "Vor Ihrer Bestätigung wird nichts gespeichert, und ein Import kann 30 Tage lang rückgängig gemacht werden.",
     "pick_file": "Datei wählen (Excel, CSV, PDF)",
@@ -5646,14 +5648,14 @@
     "pick_photo": "Foto auswählen",
     "formats": "Unterstützte Formate: .xlsx, .csv, .pdf und Fotos. Höchstens 10 MB pro Datei.",
     "history_title": "Meine Importe",
-    "history_counts": "Produkte: {{products}} · Verkäufe: {{sales}}",
+    "history_counts": "Produkte: {{products}} · Verkäufe: {{sales}} · Ausgaben: {{expenses}}",
     "history_undone": "Import rückgängig gemacht",
     "undo": "Rückgängig",
     "undo_title": "Diesen Import rückgängig machen?",
     "undo_message": "Die durch „{{file}}“ angelegten Verkäufe und Produkte werden entfernt. Ein seitdem an der Kasse verkauftes Produkt bleibt erhalten.",
     "undo_confirm": "Import rückgängig machen",
     "undo_done_title": "Import rückgängig gemacht",
-    "undo_done": "Entfernte Verkäufe: {{sales}}. Entfernte Produkte: {{products}}.",
+    "undo_done": "Entfernte Verkäufe: {{sales}}. Entfernte Ausgaben: {{expenses}}. Entfernte Produkte: {{products}}.",
     "undo_kept": "Behaltene Produkte, da bereits an der Kasse verkauft: {{count}}.",
     "undo_error": "Dieser Import kann gerade nicht rückgängig gemacht werden.",
     "leave_title": "Ohne Import verlassen?",
@@ -5698,7 +5700,7 @@
     "finish": "Fertig",
     "add_another": "Weitere Datei hinzufügen",
     "analyzing_title": "Analyse läuft…",
-    "analyzing_body": "Die KI liest Ihre Datei und erkennt Ihre Produkte und Verkäufe. Das kann bis zu einer Minute dauern.",
+    "analyzing_body": "Die KI liest Ihre Datei und erkennt Ihre Produkte, Verkäufe und Ausgaben. Das kann bis zu einer Minute dauern.",
     "importing_title": "Import läuft…",
     "importing_body": "Schließen Sie die App nicht.",
     "fields": {
@@ -5718,7 +5720,14 @@
       "unit_price": "Stückpreis",
       "total": "Betrag",
       "payment_method": "Zahlung",
-      "customer_name": "Kunde"
-    }
+      "customer_name": "Kunde",
+      "amount": "Betrag",
+      "category": "Kategorie"
+    },
+    "kind_expenses": "Ausgaben",
+    "expenses_ready": "Zu übernehmende Ausgaben: {{count}}",
+    "expenses_rules": "Übernommene Ausgaben zählen in der Buchhaltung: Monatskosten und Nettogewinn.",
+    "merchandise_warning": "Davon Wareneinkäufe: {{amount}}. Sie sind in der Buchhaltung sichtbar, werden aber nicht vom Gewinn abgezogen: Ihre Kosten stecken bereits in der Marge der verkauften Produkte.",
+    "done_expenses": "Übernommene Ausgaben: {{count}}, vom {{from}} bis {{to}}, insgesamt {{amount}}"
   }
 }

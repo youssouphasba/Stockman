@@ -142,9 +142,9 @@
     "info_ecommerce_cancelled": "Encomendas do período anuladas ou recusadas. Não contam na faturação nem nos outros cartões.",
     "info_ecommerce_collected": "Dinheiro efetivamente recebido pelas encomendas online entregues no período. As vendas a crédito ainda não pagas não estão incluídas.",
     "info_ecommerce_open": "Encomendas feitas mas ainda não entregues nem anuladas, seja qual for a data. Contarão na faturação após a entrega.",
-    "info_expenses": "Soma de todas as despesas registadas (renda, salários, transporte, etc.) no período.",
+    "info_expenses": "Soma das despesas do período (renda, salários, transporte, etc.), sem as compras de mercadoria: o seu custo é contado na margem no momento da venda.",
     "info_gross_profit": "Diferença entre a faturação e o custo de compra dos produtos vendidos.",
-    "info_net_profit": "Lucro real após deduzir todos os custos: faturação − custo de compra − despesas.",
+    "info_net_profit": "Lucro real do período: volume de negócios − custo de compra dos produtos vendidos − perdas de stock − despesas.",
     "info_revenue": "Total das vendas recebidas no período escolhido, todos os meios de pagamento.",
     "info_sales_count": "Número total de transações feitas na caixa no período.",
     "info_stock_purchase": "Valor total do seu stock segundo os preços de compra.",
@@ -4844,7 +4844,9 @@
     "period_variation": "Variação no período: {{value}}",
     "tva": "IVA",
     "whatsapp": "WhatsApp",
-    "pending_sync_summary": "{{invoices}} fatura(s) e {{expenses}} despesa(s) aguardam ainda sincronização. Os totais acima são os da última cache confirmada."
+    "pending_sync_summary": "{{invoices}} fatura(s) e {{expenses}} despesa(s) aguardam ainda sincronização. Os totais acima são os da última cache confirmada.",
+    "merchandise_purchases_note": "Compras de mercadoria do período: {{amount}}. É dinheiro que saiu da caixa, mas não é deduzido do resultado: o seu custo é contado na margem quando os produtos são vendidos.",
+    "missing_cost_warning": "{{amount}} de vendas referem-se a produtos sem preço de compra ({{products}}): contam totalmente como margem, o que inflaciona o resultado. Indique o preço de compra na ficha do produto."
   },
   "alerts_screen": {
     "annuler": "Cancelar",
@@ -5637,8 +5639,8 @@
     "menu_label": "Recuperar os meus dados",
     "menu_hint": "Software antigo, ficheiro Excel ou caderno",
     "title": "Recuperar os meus dados",
-    "intro": "Já usava um software, um ficheiro Excel ou um caderno? Envie os seus ficheiros: a IA reconhece os seus produtos e o histórico de vendas, você verifica e confirma. Continua exatamente onde parou.",
-    "tip_export": "No seu software antigo, exporte a lista de produtos e o histórico de vendas (Excel ou CSV).",
+    "intro": "Já usava um software, um ficheiro Excel ou um caderno? Envie os seus ficheiros: a IA reconhece os seus produtos, o histórico de vendas e as despesas, você verifica e confirma. Continua exatamente onde parou.",
+    "tip_export": "No seu software antigo, exporte a lista de produtos, o histórico de vendas e as despesas (Excel ou CSV).",
     "tip_notebook": "Um caderno ou um relatório impresso? Fotografe cada página, bem plana e legível.",
     "tip_safe": "Nada é guardado antes da sua confirmação, e uma importação pode ser anulada durante 30 dias.",
     "pick_file": "Escolher um ficheiro (Excel, CSV, PDF)",
@@ -5646,14 +5648,14 @@
     "pick_photo": "Escolher uma foto",
     "formats": "Formatos aceites: .xlsx, .csv, .pdf e fotos. No máximo 10 MB por ficheiro.",
     "history_title": "As minhas importações",
-    "history_counts": "Produtos: {{products}} · Vendas: {{sales}}",
+    "history_counts": "Produtos: {{products}} · Vendas: {{sales}} · Despesas: {{expenses}}",
     "history_undone": "Importação anulada",
     "undo": "Anular",
     "undo_title": "Anular esta importação?",
     "undo_message": "As vendas e os produtos criados por «{{file}}» serão removidos. Um produto vendido na caixa desde então será mantido.",
     "undo_confirm": "Anular a importação",
     "undo_done_title": "Importação anulada",
-    "undo_done": "Vendas removidas: {{sales}}. Produtos removidos: {{products}}.",
+    "undo_done": "Vendas removidas: {{sales}}. Despesas removidas: {{expenses}}. Produtos removidos: {{products}}.",
     "undo_kept": "Produtos mantidos por já terem sido vendidos na caixa: {{count}}.",
     "undo_error": "Não é possível anular esta importação de momento.",
     "leave_title": "Sair sem importar?",
@@ -5698,7 +5700,7 @@
     "finish": "Terminar",
     "add_another": "Adicionar outro ficheiro",
     "analyzing_title": "A analisar…",
-    "analyzing_body": "A IA está a ler o seu ficheiro e a reconhecer os seus produtos e vendas. Pode demorar até um minuto.",
+    "analyzing_body": "A IA está a ler o seu ficheiro e a reconhecer os seus produtos, vendas e despesas. Pode demorar até um minuto.",
     "importing_title": "A importar…",
     "importing_body": "Não feche a aplicação.",
     "fields": {
@@ -5718,7 +5720,14 @@
       "unit_price": "Preço unitário",
       "total": "Montante",
       "payment_method": "Pagamento",
-      "customer_name": "Cliente"
-    }
+      "customer_name": "Cliente",
+      "amount": "Montante",
+      "category": "Categoria"
+    },
+    "kind_expenses": "Despesas",
+    "expenses_ready": "Despesas a recuperar: {{count}}",
+    "expenses_rules": "As despesas recuperadas contam na Contabilidade: custos do mês e lucro líquido.",
+    "merchandise_warning": "Das quais compras de mercadoria: {{amount}}. Ficarão visíveis na Contabilidade sem serem deduzidas do lucro: o seu custo já é contado na margem dos produtos vendidos.",
+    "done_expenses": "Despesas recuperadas: {{count}}, de {{from}} a {{to}}, num total de {{amount}}"
   }
 }

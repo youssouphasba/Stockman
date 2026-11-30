@@ -142,9 +142,9 @@
     "info_ecommerce_cancelled": "Dönemin iptal edilen veya reddedilen siparişleri. Ne ciroda ne de diğer kartlarda sayılır.",
     "info_ecommerce_collected": "Dönem içinde teslim edilen çevrimiçi siparişler için gerçekten tahsil edilen para. Henüz ödenmemiş veresiye satışlar dahil değildir.",
     "info_ecommerce_open": "Tarihi ne olursa olsun, verilmiş ama henüz teslim edilmemiş veya iptal edilmemiş siparişler. Teslim edilince ciroya girer.",
-    "info_expenses": "Dönem boyunca kaydedilen tüm giderlerin toplamı (kira, maaş, ulaşım vb.).",
+    "info_expenses": "Dönemin giderlerinin toplamı (kira, maaşlar, ulaşım vb.), mal alımları hariç: bunların maliyeti satış anında kâr marjında hesaba katılır.",
     "info_gross_profit": "Ciro ile satılan ürünlerin alış maliyeti arasındaki fark.",
-    "info_net_profit": "Tüm maliyetler düşüldükten sonra gerçek kâr: ciro − alış maliyeti − giderler.",
+    "info_net_profit": "Dönemin gerçek kârı: ciro − satılan ürünlerin alış maliyeti − stok kayıpları − giderler.",
     "info_revenue": "Seçilen dönemde tahsil edilen satışların toplamı, tüm ödeme yöntemleri.",
     "info_sales_count": "Dönem içinde kasada yapılan toplam işlem sayısı.",
     "info_stock_purchase": "Alış fiyatlarına göre stokunuzun toplam değeri.",
@@ -4844,7 +4844,9 @@
     "period_variation": "Dönem değişimi: {{value}}",
     "tva": "KDV",
     "whatsapp": "WhatsApp",
-    "pending_sync_summary": "{{invoices}} fatura ve {{expenses}} gider hâlâ eşitleme bekliyor. Yukarıdaki toplamlar son onaylanan önbellekten."
+    "pending_sync_summary": "{{invoices}} fatura ve {{expenses}} gider hâlâ eşitleme bekliyor. Yukarıdaki toplamlar son onaylanan önbellekten.",
+    "merchandise_purchases_note": "Dönemin mal alımları: {{amount}}. Bu para kasadan çıktı ama sonuçtan düşülmez: maliyeti, ürünler satıldığında kâr marjında hesaba katılır.",
+    "missing_cost_warning": "Satışların {{amount}} kadarı alış fiyatı olmayan ürünlere ait ({{products}}): tamamen kâr marjı sayılır ve sonucu şişirir. Ürün kartına alış fiyatlarını girin."
   },
   "alerts_screen": {
     "annuler": "İptal",
@@ -5637,8 +5639,8 @@
     "menu_label": "Verilerimi aktar",
     "menu_hint": "Eski yazılım, Excel dosyası veya defter",
     "title": "Verilerimi aktar",
-    "intro": "Daha önce bir yazılım, Excel dosyası veya defter mi kullanıyordunuz? Dosyalarınızı yükleyin: yapay zekâ ürünlerinizi ve satış geçmişinizi tanır, siz kontrol edip onaylarsınız. Kaldığınız yerden devam edersiniz.",
-    "tip_export": "Eski yazılımınızdan ürün listesini ve satış geçmişini dışa aktarın (Excel veya CSV).",
+    "intro": "Daha önce bir yazılım, Excel dosyası veya defter mi kullanıyordunuz? Dosyalarınızı yükleyin: yapay zekâ ürünlerinizi, satış geçmişinizi ve giderlerinizi tanır, siz kontrol edip onaylarsınız. Kaldığınız yerden devam edersiniz.",
+    "tip_export": "Eski yazılımınızdan ürün listesini, satış geçmişini ve giderleri dışa aktarın (Excel veya CSV).",
     "tip_notebook": "Bir defter veya basılı bir rapor mu? Her sayfanın düz ve okunaklı bir fotoğrafını çekin.",
     "tip_safe": "Onayınızdan önce hiçbir şey kaydedilmez ve bir aktarım 30 gün boyunca geri alınabilir.",
     "pick_file": "Dosya seç (Excel, CSV, PDF)",
@@ -5646,14 +5648,14 @@
     "pick_photo": "Fotoğraf seç",
     "formats": "Desteklenen biçimler: .xlsx, .csv, .pdf ve fotoğraflar. Dosya başına en fazla 10 MB.",
     "history_title": "Aktarımlarım",
-    "history_counts": "Ürünler: {{products}} · Satışlar: {{sales}}",
+    "history_counts": "Ürünler: {{products}} · Satışlar: {{sales}} · Giderler: {{expenses}}",
     "history_undone": "Aktarım geri alındı",
     "undo": "Geri al",
     "undo_title": "Bu aktarım geri alınsın mı?",
     "undo_message": "\"{{file}}\" ile oluşturulan satışlar ve ürünler kaldırılacak. O zamandan beri kasada satılmış bir ürün korunur.",
     "undo_confirm": "Aktarımı geri al",
     "undo_done_title": "Aktarım geri alındı",
-    "undo_done": "Kaldırılan satışlar: {{sales}}. Kaldırılan ürünler: {{products}}.",
+    "undo_done": "Kaldırılan satışlar: {{sales}}. Kaldırılan giderler: {{expenses}}. Kaldırılan ürünler: {{products}}.",
     "undo_kept": "Kasada zaten satıldığı için korunan ürünler: {{count}}.",
     "undo_error": "Bu aktarım şu anda geri alınamıyor.",
     "leave_title": "Aktarmadan çıkılsın mı?",
@@ -5698,7 +5700,7 @@
     "finish": "Bitir",
     "add_another": "Başka bir dosya ekle",
     "analyzing_title": "Analiz ediliyor…",
-    "analyzing_body": "Yapay zekâ dosyanızı okuyor, ürünlerinizi ve satışlarınızı tanıyor. Bu bir dakika kadar sürebilir.",
+    "analyzing_body": "Yapay zekâ dosyanızı okuyor, ürünlerinizi, satışlarınızı ve giderlerinizi tanıyor. Bu bir dakika kadar sürebilir.",
     "importing_title": "Aktarılıyor…",
     "importing_body": "Uygulamayı kapatmayın.",
     "fields": {
@@ -5718,7 +5720,14 @@
       "unit_price": "Birim fiyat",
       "total": "Tutar",
       "payment_method": "Ödeme",
-      "customer_name": "Müşteri"
-    }
+      "customer_name": "Müşteri",
+      "amount": "Tutar",
+      "category": "Kategori"
+    },
+    "kind_expenses": "Giderler",
+    "expenses_ready": "Aktarılacak giderler: {{count}}",
+    "expenses_rules": "Aktarılan giderler muhasebede sayılır: ayın giderleri ve net kâr.",
+    "merchandise_warning": "Bunun mal alımları: {{amount}}. Muhasebede görünürler ama kârdan düşülmezler: maliyetleri satılan ürünlerin kâr marjında zaten hesaba katılır.",
+    "done_expenses": "Aktarılan giderler: {{count}}, {{from}} ile {{to}} arasında, toplam {{amount}}"
   }
 }

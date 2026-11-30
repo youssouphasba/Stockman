@@ -251,8 +251,8 @@
     "total_revenue_kpi": "Total Revenue",
     "info_revenue": "Total sales collected over the selected period, all payment methods combined.",
     "info_gross_profit": "Difference between revenue and the purchase cost of products sold.",
-    "info_expenses": "Sum of all recorded expenses (rent, salaries, transport, etc.) over the period.",
-    "info_net_profit": "Actual profit after deducting all costs: revenue − purchase cost − expenses.",
+    "info_expenses": "Total expenses for the period (rent, salaries, transport, etc.), excluding merchandise purchases: their cost is counted in the margin when the products are sold.",
+    "info_net_profit": "Real profit for the period: revenue − purchase cost of products sold − stock losses − expenses.",
     "info_sales_count": "Total number of transactions completed at the register over the period.",
     "info_avg_basket": "Average amount per transaction: revenue divided by number of sales.",
     "info_stock_purchase": "Total value of your stock based on purchase prices.",
@@ -4959,7 +4959,9 @@
     "period_variation": "Change over the period: {{value}}",
     "tva": "VAT",
     "whatsapp": "WhatsApp",
-    "pending_sync_summary": "{{invoices}} invoice(s) and {{expenses}} expense(s) are still waiting to sync. The totals above are from the last confirmed cache."
+    "pending_sync_summary": "{{invoices}} invoice(s) and {{expenses}} expense(s) are still waiting to sync. The totals above are from the last confirmed cache.",
+    "merchandise_purchases_note": "Merchandise purchases for the period: {{amount}}. This money left the till, but it is not deducted from the result: its cost is counted in the margin when the products are sold.",
+    "missing_cost_warning": "{{amount}} of sales are for products without a purchase price ({{products}}): they count entirely as margin, which inflates the result. Enter their purchase price in the product sheet."
   },
   "alerts_screen": {
     "annuler": "Cancel",
@@ -5752,8 +5754,8 @@
     "menu_label": "Bring in my data",
     "menu_hint": "Previous software, Excel file or notebook",
     "title": "Bring in my data",
-    "intro": "Were you already using software, an Excel file or a notebook? Upload your files: the AI recognises your products and your sales history, you check, then you confirm. You pick up right where you left off.",
-    "tip_export": "From your previous software, export the product list and the sales history (Excel or CSV).",
+    "intro": "Were you already using software, an Excel file or a notebook? Upload your files: the AI recognises your products, your sales history and your expenses, you check, then you confirm. You pick up right where you left off.",
+    "tip_export": "From your previous software, export the product list, the sales history and the expenses (Excel or CSV).",
     "tip_notebook": "A notebook or a printed report? Take a photo of each page, flat and readable.",
     "tip_safe": "Nothing is saved before you confirm, and an import can be undone for 30 days.",
     "pick_file": "Choose a file (Excel, CSV, PDF)",
@@ -5761,14 +5763,14 @@
     "pick_photo": "Choose a photo",
     "formats": "Accepted formats: .xlsx, .csv, .pdf and photos. 10 MB maximum per file.",
     "history_title": "My imports",
-    "history_counts": "Products: {{products}} · Sales: {{sales}}",
+    "history_counts": "Products: {{products}} · Sales: {{sales}} · Expenses: {{expenses}}",
     "history_undone": "Import undone",
     "undo": "Undo",
     "undo_title": "Undo this import?",
     "undo_message": "The sales and products created by \"{{file}}\" will be removed. A product sold at the till since then will be kept.",
     "undo_confirm": "Undo the import",
     "undo_done_title": "Import undone",
-    "undo_done": "Sales removed: {{sales}}. Products removed: {{products}}.",
+    "undo_done": "Sales removed: {{sales}}. Expenses removed: {{expenses}}. Products removed: {{products}}.",
     "undo_kept": "Products kept because they were already sold at the till: {{count}}.",
     "undo_error": "This import cannot be undone right now.",
     "leave_title": "Leave without importing?",
@@ -5813,7 +5815,7 @@
     "finish": "Finish",
     "add_another": "Add another file",
     "analyzing_title": "Analysing…",
-    "analyzing_body": "The AI is reading your file and recognising your products and sales. This can take up to a minute.",
+    "analyzing_body": "The AI is reading your file and recognising your products, sales and expenses. This can take up to a minute.",
     "importing_title": "Importing…",
     "importing_body": "Do not close the app.",
     "fields": {
@@ -5833,7 +5835,14 @@
       "unit_price": "Unit price",
       "total": "Amount",
       "payment_method": "Payment",
-      "customer_name": "Customer"
-    }
+      "customer_name": "Customer",
+      "amount": "Amount",
+      "category": "Category"
+    },
+    "kind_expenses": "Expenses",
+    "expenses_ready": "Expenses to bring in: {{count}}",
+    "expenses_rules": "Imported expenses count in Accounting: monthly costs and net profit.",
+    "merchandise_warning": "Including merchandise purchases: {{amount}}. They will be visible in Accounting without being deducted from profit: their cost is already counted in the margin of the products sold.",
+    "done_expenses": "Expenses brought in: {{count}}, from {{from}} to {{to}}, totalling {{amount}}"
   }
 }

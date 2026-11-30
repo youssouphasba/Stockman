@@ -111,7 +111,7 @@ L'importation permet d'ajouter des centaines de produits en masse depuis un fich
 
 ## 1 bis. Reprendre ses données d'un ancien logiciel ou d'un cahier
 
-Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel ou d'un cahier ne repart pas de zéro : il reprend ses **produits** et son **historique de ventes**. Les finances, puis les clients et leurs dettes, viendront ensuite.
+Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel ou d'un cahier ne repart pas de zéro : il reprend ses **produits**, son **historique de ventes** et ses **dépenses**. Les clients et leurs dettes viendront ensuite. La trésorerie de départ n'est pas reprise : la Compta n'a pas encore de solde d'ouverture.
 
 ### Où se trouve la reprise des données ?
 - Application mobile : onglet **Produits** > **Ajouter** > **Reprendre mes données**, ou dans le menu latéral de l'écran Produits.
@@ -127,7 +127,7 @@ Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel ou d'un cahier
 ### Comment se déroule une reprise ?
 1. Choisir un fichier, prendre une photo ou choisir une photo.
 2. Stockman analyse le fichier : les intitulés de colonnes courants (Désignation, Prix de vente, Stock, Date, N° ticket, Montant, Mode de paiement…) sont reconnus directement ; sinon l'IA reconnaît le type du tableau et associe les colonnes. Les PDF et les photos sont recopiés en tableau par l'IA.
-3. Pour chaque tableau, l'écran indique s'il contient **des produits**, **des ventes** ou s'il est **à ignorer** (modifiable), et montre un aperçu : produits à créer, ventes à reprendre avec la période et le total, lignes rejetées avec leur raison. **Vérifier les colonnes** permet de corriger l'association d'une colonne.
+3. Pour chaque tableau, l'écran indique s'il contient **des produits**, **des ventes**, **des dépenses** ou s'il est **à ignorer** (modifiable), et montre un aperçu : produits à créer, ventes à reprendre avec la période et le total, lignes rejetées avec leur raison. **Vérifier les colonnes** permet de corriger l'association d'une colonne.
 4. Toucher **Importer**. Les produits sont créés d'abord, puis les ventes, qui sont rattachées aux produits par leur nom (même écrit un peu différemment) ou leur code-barres.
 5. Un compte rendu affiche ce qui a été créé, les lignes non reprises et les articles vendus absents du catalogue.
 Rien n'est enregistré avant **Importer**.
@@ -146,8 +146,16 @@ Rien n'est enregistré avant **Importer**.
 - Une vente déjà reprise par un import précédent n'est pas créée une deuxième fois : réimporter le même fichier est sans risque.
 - Une vente dont l'article n'existe pas dans le catalogue compte dans le chiffre d'affaires mais pas dans les statistiques par produit.
 
+### Comment sont reprises les dépenses ?
+- Un tableau de dépenses est reconnu à ses colonnes (date, montant, catégorie, nature ou poste, libellé ou motif, numéro de pièce) ou au nom de sa feuille (« Dépenses », « Charges », « Frais »…).
+- Champs : date et montant (obligatoires), catégorie, libellé, numéro de pièce.
+- Chaque dépense est rangée dans les catégories de la Compta (loyer, salaires, transport, marchandise, électricité, eau, internet, autre) d'après des mots-clés, puis par l'IA pour les libellés restants. Une catégorie propre au commerçant (« Publicité », « Impôts »…) est gardée telle quelle et ajoutée à sa liste de catégories.
+- Les dépenses gardent leur date d'origine et comptent dans la Compta (charges et bénéfice net).
+- **Achats de marchandise** : repris dans la catégorie « marchandise ». Ils sont visibles dans la Compta mais ne sont pas déduits du bénéfice, leur coût étant déjà compté dans la marge des produits vendus (section 7). L'aperçu affiche leur total.
+- Sont rejetées avec leur raison : date absente, illisible ou dans le futur, montant absent ou négatif (remboursement). Les lignes de total sont ignorées. Une dépense déjà reprise n'est pas recréée.
+
 ### Peut-on annuler une reprise ?
-- Oui, en entier, pendant **30 jours** : **Reprendre mes données** > **Mes imports** > **Annuler**. Les ventes et les produits créés par cet import sont retirés.
+- Oui, en entier, pendant **30 jours** : **Reprendre mes données** > **Mes imports** > **Annuler**. Les ventes, les dépenses et les produits créés par cet import sont retirés.
 - Un produit importé qui a été vendu en caisse depuis est gardé, pour ne pas casser l'historique de ses ventes.
 - Une vente reprise ne peut pas être annulée seule : il faut annuler l'import entier.
 
@@ -401,8 +409,10 @@ La Marketplace connecte les commerçants à un réseau de fournisseurs vérifié
 - **Chiffre d'Affaires (CA)** : Total des ventes terminées sur la période (annulations exclues), payées ou à crédit
 - **COGS** (Coût des Marchandises Vendues) : Coût d'achat total des produits vendus
 - **Bénéfice Brut** : CA - COGS
-- **Dépenses** : Charges diverses saisies manuellement (loyer, salaires, électricité, etc.)
-- **Bénéfice Net** : Bénéfice Brut - Dépenses
+- **Dépenses (charges)** : dépenses saisies ou reprises (loyer, salaires, transport, électricité, eau, internet, autres), **sauf les achats de marchandise**
+- **Bénéfice Net** : Bénéfice Brut - Pertes de stock - Dépenses
+- **Achats de marchandise** : affichés à part sous les indicateurs, comme argent sorti de la caisse. Ils ne sont pas déduits du bénéfice, parce que leur coût y entre déjà par le COGS au moment où les produits sont vendus ; les déduire aussi les compterait deux fois. Le même calcul s'applique partout : Compta mobile et web, détail du KPI Dépenses, comparaison de périodes et de boutiques, analyses et rapports de l'IA, conseils du tableau de bord, alerte de hausse des dépenses.
+- **Produits sans prix d'achat** : si des produits vendus sur la période n'ont pas de prix d'achat, un avertissement indique le montant de ces ventes et le nom des produits. Ces ventes comptent entièrement comme marge, ce qui gonfle le résultat : il faut renseigner leur prix d'achat dans la fiche produit.
 
 ### Comment filtrer par période ?
 - Boutons en haut : Aujourd'hui, Cette semaine, Ce mois, Personnalisé (choisir les dates)

@@ -31,8 +31,12 @@ logger = logging.getLogger(__name__)
 IMPORT_SOURCE = "import"
 KIND_PRODUCTS = "products"
 KIND_SALES = "sales"
+KIND_EXPENSES = "expenses"
 KIND_IGNORE = "ignore"
-KINDS = (KIND_PRODUCTS, KIND_SALES, KIND_IGNORE)
+DATA_KINDS = (KIND_PRODUCTS, KIND_SALES, KIND_EXPENSES)
+KINDS = DATA_KINDS + (KIND_IGNORE,)
+# Ordre d'enregistrement : les ventes se rattachent aux produits créés juste avant.
+IMPORT_ORDER = {KIND_PRODUCTS: 0, KIND_SALES: 1, KIND_EXPENSES: 2}
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
 MAX_ROWS_PER_TABLE = 20000
@@ -97,7 +101,40 @@ SALE_ALIASES: Dict[str, List[str]] = {
                   "transaction", "id vente", "n vente", "numero de vente"],
 }
 
-REQUIRED_FIELDS = {KIND_PRODUCTS: ("name",), KIND_SALES: ("date",)}
+EXPENSE_ALIASES: Dict[str, List[str]] = {
+    "date": ["date", "jour", "date depense", "date de la depense", "date operation", "date paiement",
+             "date facture", "expense date", "payment date"],
+    "category": ["categorie", "nature", "type", "type de depense", "poste", "rubrique", "compte", "category",
+                 "expense type", "famille", "nature de la depense", "type de charge"],
+    "amount": ["montant", "somme", "total", "montant ttc", "debit", "depense", "depenses", "sortie", "sorties",
+               "cout", "amount", "montant paye", "prix", "valeur", "charge", "charges"],
+    "description": ["libelle", "description", "motif", "designation", "details", "objet", "commentaire",
+                    "beneficiaire", "fournisseur", "note", "notes", "label", "memo"],
+    "reference": ["reference", "ref", "piece", "n piece", "numero", "n facture", "facture", "recu", "n recu"],
+}
+
+ALIASES_BY_KIND: Dict[str, Dict[str, List[str]]] = {
+    KIND_PRODUCTS: PRODUCT_ALIASES,
+    KIND_SALES: SALE_ALIASES,
+    KIND_EXPENSES: EXPENSE_ALIASES,
+}
+
+# Catégories de dépenses par défaut de l'application (écran Compta) et mots qui les désignent.
+EXPENSE_CATEGORY_KEYWORDS: Dict[str, List[str]] = {
+    "rent": ["loyer", "location local", "bail", "rent"],
+    "salary": ["salaire", "salaires", "paie", "personnel", "employe", "employes", "prime", "gardien", "vendeuse",
+               "vendeur", "main d oeuvre", "salary", "wages"],
+    "transport": ["transport", "carburant", "essence", "gasoil", "taxi", "livraison", "deplacement", "moto",
+                  "fret", "fuel"],
+    "merchandise": ["marchandise", "marchandises", "achat", "achats", "approvisionnement", "stock", "fournisseur",
+                    "grossiste", "merchandise", "purchase"],
+    "electricity": ["electricite", "courant", "senelec", "cie", "edf", "eneo", "electricity", "lumiere"],
+    "water": ["eau", "sde", "sodeci", "seneau", "water"],
+    "internet": ["internet", "wifi", "telephone", "credit telephone", "forfait", "box", "fibre", "mobile data"],
+}
+DEFAULT_EXPENSE_CATEGORIES = tuple(EXPENSE_CATEGORY_KEYWORDS) + ("other",)
+
+REQUIRED_FIELDS = {KIND_PRODUCTS: ("name",), KIND_SALES: ("date",), KIND_EXPENSES: ("date", "amount")}
 SKIPPED_NAMES = {"total", "sous total", "total general", "totaux", "grand total"}
 
 
@@ -391,10 +428,25 @@ def _match_columns(columns: List[str], aliases: Dict[str, List[str]]) -> Dict[st
     return mapping
 
 
-def guess_table(columns: List[str]) -> Dict[str, Any]:
-    """Reconnaissance par les intitulés de colonnes, sans IA."""
+EXPENSE_SHEET_WORDS = ("depense", "charge", "frais", "sortie", "decaissement", "expense", "cost")
+
+
+def guess_table(columns: List[str], name: str = "") -> Dict[str, Any]:
+    """Reconnaissance par les intitulés de colonnes (et le nom de la feuille), sans IA."""
     sales_mapping = _match_columns(columns, SALE_ALIASES)
     product_mapping = _match_columns(columns, PRODUCT_ALIASES)
+    expense_mapping = _match_columns(columns, EXPENSE_ALIASES)
+    sheet = normalize_label(name)
+    expense_sheet = any(word in sheet for word in EXPENSE_SHEET_WORDS)
+    # « Libellé » ou « Désignation » existent aussi dans les dépenses : seuls ces champs signent une vente.
+    sales_signals = sum(1 for field in ("quantity", "unit_price", "payment_method", "customer_name") if field in sales_mapping)
+    category_label = normalize_label(expense_mapping.get("category"))
+    payment_like = any(word in category_label for word in ("paiement", "payment", "reglement"))
+    if "date" in expense_mapping and "amount" in expense_mapping and (
+        expense_sheet or ("category" in expense_mapping and sales_signals == 0 and not payment_like)
+    ):
+        confidence = 0.9 if expense_sheet and ("category" in expense_mapping or "description" in expense_mapping) else 0.8
+        return {"kind": KIND_EXPENSES, "mapping": expense_mapping, "confidence": confidence}
     sales_score = (
         (4 if "date" in sales_mapping else 0)
         + (2 if "total" in sales_mapping else 0)
@@ -419,11 +471,8 @@ def guess_table(columns: List[str]) -> Dict[str, Any]:
 
 
 def mapping_for_kind(columns: List[str], kind: str) -> Dict[str, str]:
-    if kind == KIND_SALES:
-        return _match_columns(columns, SALE_ALIASES)
-    if kind == KIND_PRODUCTS:
-        return _match_columns(columns, PRODUCT_ALIASES)
-    return {}
+    aliases = ALIASES_BY_KIND.get(kind)
+    return _match_columns(columns, aliases) if aliases else {}
 
 
 def _clean_sample(rows: List[Dict[str, Any]], limit: int = 8) -> List[Dict[str, str]]:
@@ -452,7 +501,10 @@ def _fields_description() -> str:
         "Champs d'un tableau de VENTES : date (obligatoire), time (heure si colonne séparée), "
         "product_name (article vendu), quantity, unit_price (prix unitaire), total (montant de la ligne "
         "ou de la vente), purchase_price (coût), payment_method (mode de paiement), customer_name (client), "
-        "reference (numéro de ticket ou de facture)."
+        "reference (numéro de ticket ou de facture).\n"
+        "Champs d'un tableau de DÉPENSES (charges payées : loyer, salaires, transport, achats, factures…) : "
+        "date (obligatoire), amount (montant, obligatoire), category (catégorie, nature ou poste), "
+        "description (libellé ou motif), reference (numéro de pièce ou de facture)."
     )
 
 
@@ -460,12 +512,12 @@ async def ai_classify_table(table: Dict[str, Any], model: Any) -> Dict[str, Any]
     """L'IA reconnaît le type du tableau et associe les colonnes quand les règles n'ont pas suffi."""
     prompt = (
         "Tu aides un commerçant à reprendre les données de son ancien logiciel dans Stockman.\n"
-        "Voici le début d'un tableau exporté. Dis s'il contient des produits (catalogue, stock) ou des "
-        "ventes (historique daté), puis associe ses colonnes aux champs Stockman.\n\n"
+        "Voici le début d'un tableau exporté. Dis s'il contient des produits (catalogue, stock), des "
+        "ventes (historique daté) ou des dépenses (charges payées), puis associe ses colonnes aux champs Stockman.\n\n"
         f"{_fields_description()}\n\n"
         "Règles : n'invente jamais de colonne ; utilise exactement les intitulés fournis ; si le tableau "
-        "ne contient ni produits ni ventes, réponds \"unknown\". Réponds uniquement en JSON :\n"
-        '{"kind": "products" | "sales" | "unknown", "mapping": {"champ": "Intitulé de colonne"}, "confidence": 0.0}\n\n'
+        "ne contient ni produits, ni ventes, ni dépenses, réponds \"unknown\". Réponds uniquement en JSON :\n"
+        '{"kind": "products" | "sales" | "expenses" | "unknown", "mapping": {"champ": "Intitulé de colonne"}, "confidence": 0.0}\n\n'
         f"Feuille : {table.get('name')}\n"
         f"Colonnes : {json.dumps(table['columns'], ensure_ascii=False)}\n"
         f"Lignes : {json.dumps(_clean_sample(table['rows']), ensure_ascii=False)}"
@@ -474,8 +526,8 @@ async def ai_classify_table(table: Dict[str, Any], model: Any) -> Dict[str, Any]
     payload = _extract_json(getattr(response, "text", ""))
     if not isinstance(payload, dict):
         raise ValueError("Réponse de l'IA inattendue")
-    kind = payload.get("kind") if payload.get("kind") in (KIND_PRODUCTS, KIND_SALES) else None
-    allowed = SALE_ALIASES if kind == KIND_SALES else PRODUCT_ALIASES
+    kind = payload.get("kind") if payload.get("kind") in DATA_KINDS else None
+    allowed = ALIASES_BY_KIND.get(kind) or {}
     columns = set(table["columns"])
     mapping = {
         field: column for field, column in (payload.get("mapping") or {}).items()
@@ -493,7 +545,7 @@ async def ai_classify_table(table: Dict[str, Any], model: Any) -> Dict[str, Any]
 async def classify_table(table: Dict[str, Any], model: Any = None) -> Dict[str, Any]:
     if table.get("preset"):
         return dict(table["preset"])
-    guess = guess_table(table["columns"])
+    guess = guess_table(table["columns"], table.get("name") or "")
     if guess["kind"] and guess["confidence"] >= 0.75:
         return {**guess, "method": "rules"}
     if model is not None:
@@ -516,9 +568,9 @@ async def ai_read_document(content: bytes, mime_type: str, filename: str, model:
         f"{_fields_description()}\n\n"
         "Règles : ne devine pas une valeur illisible (mets null) ; les montants et quantités sont des "
         "nombres sans devise ; les dates au format AAAA-MM-JJ (avec l'heure AAAA-MM-JJTHH:MM si elle "
-        "figure) ; ignore les lignes de total. Un document peut contenir les deux types de tableaux.\n"
+        "figure) ; ignore les lignes de total. Un document peut contenir plusieurs types de tableaux.\n"
         "Réponds uniquement en JSON :\n"
-        '{"tables": [{"kind": "products" | "sales", "title": "titre court", "rows": [{"champ": valeur}]}]}'
+        '{"tables": [{"kind": "products" | "sales" | "expenses", "title": "titre court", "rows": [{"champ": valeur}]}]}'
     )
     part = {"mime_type": mime_type, "data": base64.b64encode(content).decode("ascii")}
     response = await model.generate_content_async([prompt, part])
@@ -526,9 +578,9 @@ async def ai_read_document(content: bytes, mime_type: str, filename: str, model:
     tables = []
     for index, item in enumerate((payload or {}).get("tables") or []):
         kind = item.get("kind")
-        if kind not in (KIND_PRODUCTS, KIND_SALES):
+        if kind not in DATA_KINDS:
             continue
-        allowed = SALE_ALIASES if kind == KIND_SALES else PRODUCT_ALIASES
+        allowed = ALIASES_BY_KIND[kind]
         rows = [
             {field: value for field, value in row.items() if field in allowed}
             for row in (item.get("rows") or []) if isinstance(row, dict)
@@ -545,7 +597,7 @@ async def ai_read_document(content: bytes, mime_type: str, filename: str, model:
             "preset": {"kind": kind, "mapping": mapping, "confidence": 0.7, "method": "ai_document"},
         })
     if not tables:
-        raise ValueError("L'IA n'a trouvé ni produits ni ventes lisibles dans ce document.")
+        raise ValueError("L'IA n'a trouvé ni produits, ni ventes, ni dépenses lisibles dans ce document.")
     return tables
 
 
@@ -773,6 +825,167 @@ def prepare_sales(
     }
 
 
+def expense_category_from_rules(label: Any) -> Optional[str]:
+    """Catégorie par défaut reconnue dans un libellé, ou None."""
+    text = f" {normalize_label(label)} "
+    if not text.strip():
+        return None
+    for key, words in EXPENSE_CATEGORY_KEYWORDS.items():
+        if any(f" {word} " in text for word in words):
+            return key
+    return None
+
+
+def _expense_label(row: Dict[str, Any], mapping: Dict[str, str]) -> str:
+    """Texte qui sert à classer la dépense : sa catégorie si la colonne existe, sinon son libellé."""
+    return _cell_text(_value(row, mapping, "category")) or _cell_text(_value(row, mapping, "description"))
+
+
+def expense_labels_to_classify(rows: List[Dict[str, Any]], mapping: Dict[str, str], limit: int = 300) -> List[str]:
+    labels: List[str] = []
+    seen = set()
+    for row in rows:
+        label = _expense_label(row, mapping)
+        key = normalize_label(label)
+        if not key or key in seen or key in SKIPPED_NAMES or key.startswith("total") or expense_category_from_rules(label):
+            continue
+        seen.add(key)
+        labels.append(label[:80])
+        if len(labels) >= limit:
+            break
+    return labels
+
+
+async def ai_classify_expense_labels(labels: List[str], model: Any) -> Dict[str, str]:
+    """L'IA range les libellés que les mots-clés n'ont pas reconnus. Renvoie {libellé normalisé: catégorie}."""
+    if not labels or model is None:
+        return {}
+    prompt = (
+        "Tu aides un commerçant à reprendre ses dépenses dans Stockman. Range chaque libellé dans une catégorie : "
+        "rent (loyer), salary (salaires, personnel), transport (transport, carburant, livraison), merchandise "
+        "(achats de marchandises, approvisionnement), electricity (électricité), water (eau), internet "
+        "(internet, téléphone), other (autre). Si le libellé est déjà un nom de catégorie clair qui n'entre dans "
+        "aucune de ces cases (par exemple « Publicité » ou « Impôts »), réponds \"keep\".\n"
+        "Réponds uniquement en JSON : {\"libellé\": \"catégorie\"}.\n\n"
+        f"Libellés : {json.dumps(labels, ensure_ascii=False)}"
+    )
+    response = await model.generate_content_async(prompt)
+    payload = _extract_json(getattr(response, "text", ""))
+    allowed = set(DEFAULT_EXPENSE_CATEGORIES) | {"keep"}
+    return {
+        normalize_label(label): category for label, category in (payload or {}).items()
+        if isinstance(category, str) and category in allowed and normalize_label(label)
+    } if isinstance(payload, dict) else {}
+
+
+def _clean_category_name(label: str) -> str:
+    text = " ".join(str(label or "").split())[:40]
+    return text[:1].upper() + text[1:] if text else "other"
+
+
+def resolve_expense_category(row: Dict[str, Any], mapping: Dict[str, str], ai_map: Dict[str, str]) -> str:
+    category_text = _cell_text(_value(row, mapping, "category"))
+    label = category_text or _cell_text(_value(row, mapping, "description"))
+    rule = expense_category_from_rules(label)
+    if rule:
+        return rule
+    choice = ai_map.get(normalize_label(label))
+    if choice and choice != "keep":
+        return choice
+    # Une vraie colonne « catégorie » garde le nom choisi par le commerçant ; un simple libellé va dans « Autre ».
+    if category_text and (choice == "keep" or choice is None):
+        return _clean_category_name(category_text)
+    return "other"
+
+
+def expense_fingerprint(expense: Dict[str, Any]) -> str:
+    parts = [
+        expense.get("import_reference") or "",
+        _as_utc(expense["created_at"]).strftime("%Y-%m-%d"),
+        f"{float(expense.get('amount') or 0):.2f}",
+        normalize_label(expense.get("category")),
+        normalize_label(expense.get("description")),
+    ]
+    return hashlib.sha256("#".join(parts).encode("utf-8")).hexdigest()[:32]
+
+
+def prepare_expenses(
+    rows: List[Dict[str, Any]],
+    mapping: Dict[str, str],
+    owner_id: str,
+    store_id: str,
+    ai_map: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    expenses, errors = [], []
+    skipped_totals = 0
+    for position, row in enumerate(rows):
+        line = position + 2
+        label = normalize_label(_expense_label(row, mapping))
+        moment, _has_time = parse_date(_value(row, mapping, "date"))
+        amount = parse_number(_value(row, mapping, "amount"))
+        if moment is None and (label in SKIPPED_NAMES or label.startswith("total")):
+            skipped_totals += 1
+            continue
+        if moment is None:
+            errors.append({"row": line, "error": "Date absente ou illisible"})
+            continue
+        if moment > utc_now() + timedelta(days=1):
+            errors.append({"row": line, "error": "Date dans le futur"})
+            continue
+        if moment.year < 2000:
+            errors.append({"row": line, "error": "Date trop ancienne"})
+            continue
+        if amount is None or amount == 0:
+            errors.append({"row": line, "error": "Montant absent"})
+            continue
+        if amount < 0:
+            errors.append({"row": line, "error": "Montant négatif (remboursement non repris)"})
+            continue
+        description = _cell_text(_value(row, mapping, "description"))
+        reference = _cell_text(_value(row, mapping, "reference"))
+        expense = {
+            "expense_id": f"exp_{uuid.uuid4().hex[:12]}",
+            "user_id": owner_id,
+            "store_id": store_id,
+            "category": resolve_expense_category(row, mapping, ai_map or {}),
+            "amount": round(amount, 2),
+            "description": description or None,
+            "created_at": moment,
+            "source": IMPORT_SOURCE,
+            "import_reference": reference or None,
+        }
+        expense["import_fingerprint"] = expense_fingerprint(expense)
+        expenses.append(expense)
+    expenses.sort(key=lambda expense: expense["created_at"])
+    return {"expenses": expenses, "errors": errors, "skipped_totals": skipped_totals}
+
+
+async def _known_expense_fingerprints(db, owner_id: str, store_id: str, fingerprints: List[str]) -> set:
+    if not fingerprints:
+        return set()
+    docs = await db.expenses.find(
+        {"user_id": owner_id, "store_id": store_id, "source": IMPORT_SOURCE, "import_fingerprint": {"$in": fingerprints}},
+        {"_id": 0, "import_fingerprint": 1},
+    ).to_list(None)
+    return {doc.get("import_fingerprint") for doc in docs}
+
+
+async def ensure_expense_categories(db, table: Dict[str, Any], model: Any = None) -> Dict[str, str]:
+    """Classement IA des libellés d'un tableau de dépenses, fait une seule fois et gardé dans le brouillon."""
+    if table.get("kind") != KIND_EXPENSES:
+        return {}
+    labels = expense_labels_to_classify(table["rows"], table.get("mapping") or {})
+    known = table.get("category_map") or {}
+    missing = [label for label in labels if normalize_label(label) not in known]
+    if missing and model is not None:
+        try:
+            known = {**known, **await ai_classify_expense_labels(missing, model)}
+        except Exception as exc:
+            logger.warning("Classement IA des dépenses impossible : %s", exc)
+    table["category_map"] = known
+    return known
+
+
 # ----------------------------------------------------------------------------- aperçu
 
 
@@ -791,7 +1004,7 @@ async def summarize_table(db, table: Dict[str, Any], owner_id: str, store_id: st
         "columns": table["columns"],
         "mapping": mapping,
         "row_count": len(table["rows"]),
-        "preview": _normalized_preview(table["rows"], mapping) if kind in (KIND_PRODUCTS, KIND_SALES) else [],
+        "preview": _normalized_preview(table["rows"], mapping) if kind in DATA_KINDS else [],
         "missing_fields": [field for field in REQUIRED_FIELDS.get(kind, ()) if field not in mapping],
     }
     if kind == KIND_PRODUCTS and not summary["missing_fields"]:
@@ -819,6 +1032,25 @@ async def summarize_table(db, table: Dict[str, Any], owner_id: str, store_id: st
             "matched_lines": prepared["matched_lines"],
             "unmatched_lines": prepared["unmatched_lines"],
             "unmatched_names": prepared["unmatched_names"],
+            "errors": prepared["errors"][:20],
+            "error_count": len(prepared["errors"]),
+        })
+    elif kind == KIND_EXPENSES and not summary["missing_fields"]:
+        prepared = prepare_expenses(table["rows"], mapping, owner_id, store_id, table.get("category_map"))
+        expenses = prepared["expenses"]
+        known = await _known_expense_fingerprints(db, owner_id, store_id, [expense["import_fingerprint"] for expense in expenses])
+        fresh = [expense for expense in expenses if expense["import_fingerprint"] not in known]
+        by_category: Dict[str, float] = {}
+        for expense in fresh:
+            by_category[expense["category"]] = round(by_category.get(expense["category"], 0) + expense["amount"], 2)
+        summary.update({
+            "expenses_ready": len(fresh),
+            "already_imported": len(expenses) - len(fresh),
+            "expenses_total": round(sum(expense["amount"] for expense in fresh), 2),
+            "merchandise_total": by_category.get("merchandise", 0.0),
+            "categories": [{"category": key, "amount": value} for key, value in sorted(by_category.items(), key=lambda item: -item[1])][:8],
+            "first_date": fresh[0]["created_at"].date().isoformat() if fresh else None,
+            "last_date": fresh[-1]["created_at"].date().isoformat() if fresh else None,
             "errors": prepared["errors"][:20],
             "error_count": len(prepared["errors"]),
         })
@@ -867,6 +1099,7 @@ async def create_draft(db, owner_id: str, store_id: str, user_id: str, filename:
             "confidence": result.get("confidence", 0),
             "method": result.get("method"),
         })
+        await ensure_expense_categories(db, stored[-1], model)
     draft = {
         "draft_id": f"mig_{uuid.uuid4().hex[:12]}",
         "owner_id": owner_id,
@@ -901,10 +1134,10 @@ async def change_table_kind(db, draft: Dict[str, Any], index: int, kind: str, mo
         raise ValueError("Tableau introuvable")
     table = tables[index]
     mapping: Dict[str, str] = {}
-    if kind in (KIND_PRODUCTS, KIND_SALES):
+    if kind in DATA_KINDS:
         mapping = mapping_for_kind(table["columns"], kind)
         if table.get("method") == "ai_document":
-            mapping = {field: field for field in table["columns"] if field in (SALE_ALIASES if kind == KIND_SALES else PRODUCT_ALIASES)}
+            mapping = {field: field for field in table["columns"] if field in ALIASES_BY_KIND[kind]}
         elif model is not None and not all(field in mapping for field in REQUIRED_FIELDS[kind]):
             try:
                 result = await ai_classify_table({**table, "name": f"{table['name']} (le commerçant indique : {kind})"}, model)
@@ -913,33 +1146,40 @@ async def change_table_kind(db, draft: Dict[str, Any], index: int, kind: str, mo
             except Exception as exc:
                 logger.warning("Association IA des colonnes impossible : %s", exc)
     table.update({"kind": kind, "mapping": mapping, "method": table.get("method") if kind != KIND_IGNORE else None})
+    category_map = await ensure_expense_categories(db, table, model)
     await db.migration_drafts.update_one(
         {"draft_id": draft["draft_id"]},
-        {"$set": {f"tables.{index}.kind": kind, f"tables.{index}.mapping": mapping}},
+        {"$set": {f"tables.{index}.kind": kind, f"tables.{index}.mapping": mapping, f"tables.{index}.category_map": category_map}},
     )
     return await summarize_table(db, table, draft["owner_id"], draft["store_id"])
 
 
-async def change_table_mapping(db, draft: Dict[str, Any], index: int, mapping: Dict[str, Optional[str]]) -> Dict[str, Any]:
+async def change_table_mapping(db, draft: Dict[str, Any], index: int, mapping: Dict[str, Optional[str]], model: Any = None) -> Dict[str, Any]:
     tables = draft["tables"]
     if not 0 <= index < len(tables):
         raise ValueError("Tableau introuvable")
     table = tables[index]
-    allowed = SALE_ALIASES if table["kind"] == KIND_SALES else PRODUCT_ALIASES
+    allowed = ALIASES_BY_KIND.get(table["kind"]) or {}
     columns = set(table["columns"])
     cleaned = {field: column for field, column in (mapping or {}).items() if field in allowed and column in columns}
     table["mapping"] = cleaned
-    await db.migration_drafts.update_one({"draft_id": draft["draft_id"]}, {"$set": {f"tables.{index}.mapping": cleaned}})
+    category_map = await ensure_expense_categories(db, table, model)
+    await db.migration_drafts.update_one(
+        {"draft_id": draft["draft_id"]},
+        {"$set": {f"tables.{index}.mapping": cleaned, f"tables.{index}.category_map": category_map}},
+    )
     return await summarize_table(db, table, draft["owner_id"], draft["store_id"])
 
 
 async def run_import(db, draft: Dict[str, Any], user_id: str, import_service: Any, unnamed_label: str = "Ventes reprises") -> Dict[str, Any]:
-    """Enregistre le brouillon : produits d'abord (les ventes s'y rattachent), puis ventes."""
+    """Enregistre le brouillon : produits d'abord (les ventes s'y rattachent), puis ventes, puis dépenses."""
     owner_id, store_id = draft["owner_id"], draft["store_id"]
     batch_id = f"imp_{uuid.uuid4().hex[:12]}"
     report: Dict[str, Any] = {
         "products_created": 0, "products_skipped": 0, "sales_created": 0, "sales_already_imported": 0,
         "revenue": 0.0, "first_date": None, "last_date": None, "errors": [], "error_count": 0, "unmatched_names": [],
+        "expenses_created": 0, "expenses_already_imported": 0, "expenses_total": 0.0, "merchandise_total": 0.0,
+        "expenses_first_date": None, "expenses_last_date": None,
     }
 
     def add_errors(table: Dict[str, Any], errors: List[Dict[str, Any]]):
@@ -949,11 +1189,11 @@ async def run_import(db, draft: Dict[str, Any], user_id: str, import_service: An
             report["errors"].append({"table": table["name"], **error})
 
     tables = sorted(
-        [table for table in draft["tables"] if table.get("kind") in (KIND_PRODUCTS, KIND_SALES)],
-        key=lambda table: 0 if table["kind"] == KIND_PRODUCTS else 1,
+        [table for table in draft["tables"] if table.get("kind") in DATA_KINDS],
+        key=lambda table: IMPORT_ORDER[table["kind"]],
     )
     if not tables:
-        raise ValueError("Aucun tableau à importer : choisissez Produits ou Ventes pour au moins un tableau.")
+        raise ValueError("Aucun tableau à importer : choisissez Produits, Ventes ou Dépenses pour au moins un tableau.")
     for table in tables:
         missing = [field for field in REQUIRED_FIELDS[table["kind"]] if field not in (table.get("mapping") or {})]
         if missing:
@@ -981,6 +1221,25 @@ async def run_import(db, draft: Dict[str, Any], user_id: str, import_service: An
                     for product in products:
                         product["import_batch_id"] = batch_id
                     report["products_created"] += await import_service.execute_bulk_insert(products)
+            elif table["kind"] == KIND_EXPENSES:
+                prepared = prepare_expenses(table["rows"], table["mapping"], owner_id, store_id, table.get("category_map"))
+                add_errors(table, prepared["errors"])
+                expenses = prepared["expenses"]
+                known = await _known_expense_fingerprints(db, owner_id, store_id, [expense["import_fingerprint"] for expense in expenses])
+                fresh = [expense for expense in expenses if expense["import_fingerprint"] not in known]
+                report["expenses_already_imported"] += len(expenses) - len(fresh)
+                for expense in fresh:
+                    expense["import_batch_id"] = batch_id
+                for start in range(0, len(fresh), 500):
+                    await db.expenses.insert_many(fresh[start:start + 500])
+                report["expenses_created"] += len(fresh)
+                report["expenses_total"] = round(report["expenses_total"] + sum(expense["amount"] for expense in fresh), 2)
+                report["merchandise_total"] = round(report["merchandise_total"] + sum(expense["amount"] for expense in fresh if expense["category"] == "merchandise"), 2)
+                if fresh:
+                    first, last = fresh[0]["created_at"].date().isoformat(), fresh[-1]["created_at"].date().isoformat()
+                    report["expenses_first_date"] = min(filter(None, [report["expenses_first_date"], first]))
+                    report["expenses_last_date"] = max(filter(None, [report["expenses_last_date"], last]))
+                await _remember_custom_categories(db, owner_id, [expense["category"] for expense in fresh])
             else:
                 products = await _store_products(db, owner_id, store_id)
                 prepared = prepare_sales(table["rows"], table["mapping"], products, owner_id, store_id, unnamed_label)
@@ -1012,6 +1271,22 @@ async def run_import(db, draft: Dict[str, Any], user_id: str, import_service: An
     return {"batch_id": batch_id, **report}
 
 
+async def _remember_custom_categories(db, owner_id: str, categories: List[str]) -> None:
+    """Les catégories propres au commerçant apparaissent ensuite dans le choix des catégories de la Compta."""
+    custom = []
+    for category in categories:
+        if category not in DEFAULT_EXPENSE_CATEGORIES and category not in custom:
+            custom.append(category)
+    if not custom:
+        return
+    owner = await db.users.find_one({"user_id": owner_id}, {"_id": 0, "expense_categories": 1}) or {}
+    current = list(owner.get("expense_categories") or [])
+    keys = {normalize_label(category) for category in current}
+    added = [category for category in custom if normalize_label(category) not in keys]
+    if added:
+        await db.users.update_one({"user_id": owner_id}, {"$set": {"expense_categories": current + added}})
+
+
 async def list_batches(db, owner_id: str, store_id: Optional[str] = None) -> List[Dict[str, Any]]:
     query: Dict[str, Any] = {"owner_id": owner_id, "status": {"$in": ["done", "undone"]}}
     if store_id:
@@ -1036,6 +1311,7 @@ async def undo_batch(db, batch_id: str, owner_id: str, force: bool = False) -> D
         if isinstance(created, datetime) and utc_now() - _as_utc(created) > UNDO_WINDOW:
             raise ValueError("Cet import date de plus de 30 jours : il ne peut plus être annulé en entier.")
     sales_removed = await db.sales.delete_many({"user_id": owner_id, "source": IMPORT_SOURCE, "import_batch_id": batch_id})
+    expenses_removed = await db.expenses.delete_many({"user_id": owner_id, "source": IMPORT_SOURCE, "import_batch_id": batch_id})
     products = await db.products.find({"user_id": owner_id, "import_batch_id": batch_id}, {"_id": 0, "product_id": 1}).to_list(None)
     removable, kept = [], 0
     for product in products:
@@ -1049,6 +1325,7 @@ async def undo_batch(db, batch_id: str, owner_id: str, force: bool = False) -> D
         await db.stock_movements.delete_many({"user_id": owner_id, "product_id": {"$in": removable}})
     result = {
         "sales_removed": getattr(sales_removed, "deleted_count", 0),
+        "expenses_removed": getattr(expenses_removed, "deleted_count", 0),
         "products_removed": len(removable),
         "products_kept": kept,
     }

@@ -2192,7 +2192,7 @@ export const onboardingGuide = {
 };
 
 // Reprise des données d'un ancien logiciel ou d'un cahier (produits et historique des ventes).
-export type MigrationKind = 'products' | 'sales' | 'ignore';
+export type MigrationKind = 'products' | 'sales' | 'expenses' | 'ignore';
 
 export type MigrationTable = {
   index: number;
@@ -2218,6 +2218,10 @@ export type MigrationTable = {
   matched_lines?: number;
   unmatched_lines?: number;
   unmatched_names?: string[];
+  expenses_ready?: number;
+  expenses_total?: number;
+  merchandise_total?: number;
+  categories?: { category: string; amount: number }[];
 };
 
 export type MigrationDraft = { draft_id: string; file_name: string; tables: MigrationTable[] };
@@ -2234,6 +2238,12 @@ export type MigrationReport = {
   errors: { table: string; row?: number | null; error: string }[];
   error_count: number;
   unmatched_names: string[];
+  expenses_created?: number;
+  expenses_already_imported?: number;
+  expenses_total?: number;
+  merchandise_total?: number;
+  expenses_first_date?: string | null;
+  expenses_last_date?: string | null;
 };
 
 export type MigrationBatch = {
@@ -2243,7 +2253,7 @@ export type MigrationBatch = {
   created_at: string;
   can_undo: boolean;
   report?: MigrationReport;
-  undo_result?: { sales_removed: number; products_removed: number; products_kept: number };
+  undo_result?: { sales_removed: number; expenses_removed?: number; products_removed: number; products_kept: number };
 };
 
 export const dataMigration = {
@@ -2257,7 +2267,7 @@ export const dataMigration = {
     rawRequest<MigrationReport>(`/data-migration/drafts/${draftId}/confirm`, { method: 'POST', body: { unnamed_label: unnamedLabel }, timeoutMs: 180000 }),
   batches: () => rawRequest<{ batches: MigrationBatch[] }>('/data-migration/batches'),
   undo: (batchId: string) =>
-    rawRequest<{ sales_removed: number; products_removed: number; products_kept: number }>(`/data-migration/batches/${batchId}/undo`, { method: 'POST', timeoutMs: 90000 }),
+    rawRequest<{ sales_removed: number; expenses_removed?: number; products_removed: number; products_kept: number }>(`/data-migration/batches/${batchId}/undo`, { method: 'POST', timeoutMs: 90000 }),
 };
 
 export type PlannerChannel = 'in_app' | 'push' | 'email';
@@ -2975,8 +2985,10 @@ export type AccountingStats = {
   gross_profit: number;
   net_profit: number;
   total_losses: number;
-  expenses: number; // NEW
-  expenses_breakdown: Record<string, number>; // NEW
+  expenses: number; // charges : dépenses hors achats de marchandise
+  expenses_breakdown: Record<string, number>;
+  merchandise_purchases?: number; // achats de marchandise de la période, non déduits du bénéfice
+  missing_cost?: { lines: number; revenue: number; products: string[] }; // ventes sans prix d'achat
   loss_breakdown: Record<string, number>;
   sales_count: number;
   period_label: string;

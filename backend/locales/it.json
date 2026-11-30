@@ -142,9 +142,9 @@
     "info_ecommerce_cancelled": "Ordini del periodo annullati o rifiutati. Non contano né nel fatturato né nelle altre schede.",
     "info_ecommerce_collected": "Denaro effettivamente incassato per gli ordini online consegnati nel periodo. Le vendite a credito non ancora pagate sono escluse.",
     "info_ecommerce_open": "Ordini effettuati ma non ancora consegnati né annullati, qualunque sia la data. Conteranno nel fatturato una volta consegnati.",
-    "info_expenses": "Somma di tutte le spese registrate (affitto, stipendi, trasporti, ecc.) nel periodo.",
+    "info_expenses": "Somma delle spese del periodo (affitto, stipendi, trasporto, ecc.), esclusi gli acquisti di merce: il loro costo è contato nel margine al momento della vendita.",
     "info_gross_profit": "Differenza tra il fatturato e il costo d’acquisto dei prodotti venduti.",
-    "info_net_profit": "Utile reale dopo aver dedotto tutti i costi: fatturato − costo d’acquisto − spese.",
+    "info_net_profit": "Utile reale del periodo: fatturato − costo d'acquisto dei prodotti venduti − perdite di magazzino − spese.",
     "info_revenue": "Totale delle vendite incassate nel periodo scelto, tutti i metodi di pagamento.",
     "info_sales_count": "Numero totale di transazioni effettuate in cassa nel periodo.",
     "info_stock_purchase": "Valore totale delle scorte in base ai prezzi d’acquisto.",
@@ -4844,7 +4844,9 @@
     "period_variation": "Variazione nel periodo: {{value}}",
     "tva": "IVA",
     "whatsapp": "WhatsApp",
-    "pending_sync_summary": "{{invoices}} fattura/e e {{expenses}} spesa/e sono ancora in attesa di sincronizzazione. I totali sopra sono quelli dell’ultima cache confermata."
+    "pending_sync_summary": "{{invoices}} fattura/e e {{expenses}} spesa/e sono ancora in attesa di sincronizzazione. I totali sopra sono quelli dell’ultima cache confermata.",
+    "merchandise_purchases_note": "Acquisti di merce del periodo: {{amount}}. È denaro uscito dalla cassa, ma non viene sottratto dal risultato: il suo costo è contato nel margine quando i prodotti vengono venduti.",
+    "missing_cost_warning": "{{amount}} di vendite riguardano prodotti senza prezzo d'acquisto ({{products}}): contano interamente come margine, gonfiando il risultato. Inserisci il loro prezzo d'acquisto nella scheda prodotto."
   },
   "alerts_screen": {
     "annuler": "Annulla",
@@ -5637,8 +5639,8 @@
     "menu_label": "Recupera i miei dati",
     "menu_hint": "Vecchio software, file Excel o quaderno",
     "title": "Recupera i miei dati",
-    "intro": "Usavi già un software, un file Excel o un quaderno? Carica i tuoi file: l'IA riconosce i tuoi prodotti e lo storico delle vendite, tu controlli e confermi. Riprendi esattamente da dove eri rimasto.",
-    "tip_export": "Dal tuo vecchio software, esporta l'elenco dei prodotti e lo storico delle vendite (Excel o CSV).",
+    "intro": "Usavi già un software, un file Excel o un quaderno? Carica i tuoi file: l'IA riconosce i tuoi prodotti, lo storico delle vendite e le spese, tu controlli e confermi. Riprendi esattamente da dove eri rimasto.",
+    "tip_export": "Dal tuo vecchio software, esporta l'elenco dei prodotti, lo storico delle vendite e le spese (Excel o CSV).",
     "tip_notebook": "Un quaderno o un resoconto stampato? Fotografa ogni pagina, ben distesa e leggibile.",
     "tip_safe": "Nulla viene salvato prima della tua conferma e un'importazione può essere annullata per 30 giorni.",
     "pick_file": "Scegli un file (Excel, CSV, PDF)",
@@ -5646,14 +5648,14 @@
     "pick_photo": "Scegli una foto",
     "formats": "Formati accettati: .xlsx, .csv, .pdf e foto. Massimo 10 MB per file.",
     "history_title": "Le mie importazioni",
-    "history_counts": "Prodotti: {{products}} · Vendite: {{sales}}",
+    "history_counts": "Prodotti: {{products}} · Vendite: {{sales}} · Spese: {{expenses}}",
     "history_undone": "Importazione annullata",
     "undo": "Annulla",
     "undo_title": "Annullare questa importazione?",
     "undo_message": "Le vendite e i prodotti creati da «{{file}}» saranno rimossi. Un prodotto venduto in cassa nel frattempo sarà mantenuto.",
     "undo_confirm": "Annulla l'importazione",
     "undo_done_title": "Importazione annullata",
-    "undo_done": "Vendite rimosse: {{sales}}. Prodotti rimossi: {{products}}.",
+    "undo_done": "Vendite rimosse: {{sales}}. Spese rimosse: {{expenses}}. Prodotti rimossi: {{products}}.",
     "undo_kept": "Prodotti mantenuti perché già venduti in cassa: {{count}}.",
     "undo_error": "Al momento non è possibile annullare questa importazione.",
     "leave_title": "Uscire senza importare?",
@@ -5698,7 +5700,7 @@
     "finish": "Fine",
     "add_another": "Aggiungi un altro file",
     "analyzing_title": "Analisi in corso…",
-    "analyzing_body": "L'IA legge il tuo file e riconosce i tuoi prodotti e le tue vendite. Può richiedere fino a un minuto.",
+    "analyzing_body": "L'IA legge il tuo file e riconosce i tuoi prodotti, le vendite e le spese. Può richiedere fino a un minuto.",
     "importing_title": "Importazione in corso…",
     "importing_body": "Non chiudere l'app.",
     "fields": {
@@ -5718,7 +5720,14 @@
       "unit_price": "Prezzo unitario",
       "total": "Importo",
       "payment_method": "Pagamento",
-      "customer_name": "Cliente"
-    }
+      "customer_name": "Cliente",
+      "amount": "Importo",
+      "category": "Categoria"
+    },
+    "kind_expenses": "Spese",
+    "expenses_ready": "Spese da recuperare: {{count}}",
+    "expenses_rules": "Le spese recuperate contano nella Contabilità: costi del mese e utile netto.",
+    "merchandise_warning": "Di cui acquisti di merce: {{amount}}. Saranno visibili nella Contabilità senza essere sottratti dall'utile: il loro costo è già contato nel margine dei prodotti venduti.",
+    "done_expenses": "Spese recuperate: {{count}}, dal {{from}} al {{to}}, per un totale di {{amount}}"
   }
 }

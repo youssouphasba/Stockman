@@ -1650,6 +1650,27 @@ function AccountingWorkspace() {
                             )}
                         </View>}
 
+                        {/* Achats de marchandise : argent sorti de la caisse, non déduit du bénéfice (finance_report). */}
+                        {(stats?.merchandise_purchases ?? 0) > 0 && (
+                            <View style={[styles.offlineBanner, { borderColor: colors.info + '35', backgroundColor: colors.info + '14' }]}>
+                                <Ionicons name="cube-outline" size={18} color={colors.info} />
+                                <Text style={[styles.offlineBannerText, { color: colors.text }]}>
+                                    {t('accounting_screen.merchandise_purchases_note', { amount: formatCurrency(stats?.merchandise_purchases ?? 0) })}
+                                </Text>
+                            </View>
+                        )}
+                        {(stats?.missing_cost?.lines ?? 0) > 0 && (
+                            <View style={[styles.offlineBanner, { borderColor: colors.warning + '35', backgroundColor: colors.warning + '14' }]}>
+                                <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
+                                <Text style={[styles.offlineBannerText, { color: colors.warning }]}>
+                                    {t('accounting_screen.missing_cost_warning', {
+                                        amount: formatCurrency(stats?.missing_cost?.revenue ?? 0),
+                                        products: (stats?.missing_cost?.products ?? []).slice(0, 3).join(', '),
+                                    })}
+                                </Text>
+                            </View>
+                        )}
+
                         {pendingSummary.pendingTotal > 0 && (
                             <View style={[styles.offlineBanner, { borderColor: colors.warning + '35', backgroundColor: colors.warning + '14' }]}>
                                 <Ionicons name="cloud-offline-outline" size={18} color={colors.warning} />
