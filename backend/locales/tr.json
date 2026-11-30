@@ -4845,7 +4845,21 @@
     "whatsapp": "WhatsApp",
     "pending_sync_summary": "{{invoices}} fatura ve {{expenses}} gider hâlâ eşitleme bekliyor. Yukarıdaki toplamlar son onaylanan önbellekten.",
     "merchandise_purchases_note": "Dönemin mal alımları: {{amount}}. Bu para kasadan çıktı ama sonuçtan düşülmez: maliyeti, ürünler satıldığında kâr marjında hesaba katılır.",
-    "missing_cost_warning": "Satışların {{amount}} kadarı alış fiyatı olmayan ürünlere ait ({{products}}): tamamen kâr marjı sayılır ve sonucu şişirir. Ürün kartına alış fiyatlarını girin."
+    "missing_cost_warning": "Satışların {{amount}} kadarı alış fiyatı olmayan ürünlere ait ({{products}}): tamamen kâr marjı sayılır ve sonucu şişirir. Ürün kartına alış fiyatlarını girin.",
+    "cash_title": "Kullanılabilir para (tahmin)",
+    "cash_breakdown": "Başlangıç: {{date}} tarihinde {{opening}} · o zamandan beri tahsil edilen: {{collected}} · ödenen giderler: {{expenses}} · teslim alınan tedarikçi siparişleri: {{purchases}}",
+    "cash_hint": "Tahmin: tüm giderlerin ve teslim alınan tedarikçi siparişlerinin ödendiğini varsayar.",
+    "cash_empty": "Stockman ile başladığınız gün elinizde olan parayı (kasa, mobil para, banka) girin: uygulama ardından kullanılabilir parayı tahmin eder.",
+    "cash_set": "Başlangıç bakiyesini belirle",
+    "cash_edit": "Başlangıç bakiyesini değiştir",
+    "cash_modal_title": "Başlangıç bakiyesi",
+    "cash_amount_label": "O gün kullanılabilir para (kasa, mobil para, banka)",
+    "cash_date_label": "Tarih (GG/AA/YYYY)",
+    "cash_invalid_amount": "Geçersiz tutar.",
+    "cash_invalid_date": "Geçersiz tarih: GG/AA/YYYY biçimini kullanın.",
+    "cash_save_error": "Başlangıç bakiyesi kaydedilemedi.",
+    "cash_delete": "Başlangıç bakiyesini sil",
+    "cash_delete_confirm": "Yeni bir başlangıç bakiyesi girilene kadar kullanılabilir para tahmin edilmeyecek."
   },
   "alerts_screen": {
     "annuler": "İptal",

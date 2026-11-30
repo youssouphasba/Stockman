@@ -2942,7 +2942,23 @@ export const fiscal = {
     request<any>(`/fiscal/archive?period_type=${encodeURIComponent(periodType)}&period_key=${encodeURIComponent(periodKey)}`),
 };
 
+export type CashPosition = {
+  opening_amount: number;
+  opening_date: string;
+  collected: number;
+  expenses: number;
+  purchases: number;
+  estimate: number;
+};
+
+export type OpeningCash = { amount: number; date: string; updated_at?: string } | null;
+
 export const accounting = {
+  // Solde de départ de la caisse de la boutique active : jamais mis en file hors ligne.
+  getOpeningCash: () => rawRequest<{ opening_cash: OpeningCash }>('/accounting/opening-cash'),
+  setOpeningCash: (amount: number, date?: string) =>
+    rawRequest<{ opening_cash: OpeningCash }>('/accounting/opening-cash', { method: 'PUT', body: { amount, date } }),
+  deleteOpeningCash: () => rawRequest<{ opening_cash: OpeningCash }>('/accounting/opening-cash', { method: 'DELETE' }),
   getStats: (days?: number, startDate?: string, endDate?: string, channel?: SalesChannel) => {
     const qs = new URLSearchParams();
     if (typeof days === 'number') qs.set('days', days.toString());
@@ -2998,6 +3014,7 @@ export type AccountingStats = {
   expenses_breakdown: Record<string, number>;
   merchandise_purchases?: number; // achats de marchandise de la période, non déduits du bénéfice
   missing_cost?: { lines: number; revenue: number; products: string[] }; // ventes sans prix d'achat
+  cash_position?: CashPosition | null; // argent disponible estimé depuis le solde de départ
   loss_breakdown: Record<string, number>;
   sales_count: number;
   period_label: string;

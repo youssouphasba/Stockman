@@ -305,6 +305,11 @@ function AccountingWorkspace() {
     const [showExpenseModal, setShowExpenseModal] = useState(false);
     const [expenseCategory, setExpenseCategory] = useState('other');
     const [expenseCategoryDraft, setExpenseCategoryDraft] = useState('');
+    // Solde de départ de la caisse : sert à estimer l'argent disponible (finance_report.cash_position).
+    const [showOpeningCashModal, setShowOpeningCashModal] = useState(false);
+    const [openingCashAmount, setOpeningCashAmount] = useState('');
+    const [openingCashDate, setOpeningCashDate] = useState('');
+    const [savingOpeningCash, setSavingOpeningCash] = useState(false);
     const [expenseAmount, setExpenseAmount] = useState('');
     const [expenseDescription, setExpenseDescription] = useState('');
     const [savingExpense, setSavingExpense] = useState(false);
@@ -772,6 +777,62 @@ function AccountingWorkspace() {
                 { text: t('common.delete'), style: 'destructive', onPress: performDelete },
             ]);
         }
+    };
+
+    const toDayInput = (value?: string | Date | null) => {
+        const date = value ? new Date(value) : new Date();
+        if (Number.isNaN(date.getTime())) return '';
+        return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
+    };
+
+    const openOpeningCashModal = () => {
+        const position = stats?.cash_position;
+        setOpeningCashAmount(position ? String(Math.round(position.opening_amount)) : '');
+        setOpeningCashDate(toDayInput(position?.opening_date));
+        setShowOpeningCashModal(true);
+    };
+
+    const saveOpeningCash = async () => {
+        const amount = Number(openingCashAmount.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'));
+        if (!openingCashAmount.trim() || !Number.isFinite(amount) || amount < 0) {
+            Alert.alert(t('common.error'), t('accounting_screen.cash_invalid_amount'));
+            return;
+        }
+        const match = openingCashDate.trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+        if (!match) {
+            Alert.alert(t('common.error'), t('accounting_screen.cash_invalid_date'));
+            return;
+        }
+        const isoDate = `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+        setSavingOpeningCash(true);
+        try {
+            await accountingApi.setOpeningCash(amount, isoDate);
+            setShowOpeningCashModal(false);
+            loadData();
+        } catch (error: any) {
+            Alert.alert(t('common.error'), error?.message || t('accounting_screen.cash_save_error'));
+        } finally {
+            setSavingOpeningCash(false);
+        }
+    };
+
+    const deleteOpeningCash = () => {
+        Alert.alert(t('accounting_screen.cash_delete'), t('accounting_screen.cash_delete_confirm'), [
+            { text: t('common.cancel'), style: 'cancel' },
+            {
+                text: t('accounting_screen.cash_delete'),
+                style: 'destructive',
+                onPress: async () => {
+                    try {
+                        await accountingApi.deleteOpeningCash();
+                        setShowOpeningCashModal(false);
+                        loadData();
+                    } catch (error: any) {
+                        Alert.alert(t('common.error'), error?.message || t('accounting_screen.cash_save_error'));
+                    }
+                },
+            },
+        ]);
     };
 
     function formatCurrency(val: number) {
@@ -1671,6 +1732,36 @@ function AccountingWorkspace() {
                             </View>
                         )}
 
+                        {/* Argent disponible estimé depuis le solde de départ de la boutique. */}
+                        <View style={[styles.offlineBanner, { borderColor: colors.primary + '35', backgroundColor: colors.primary + '10', alignItems: 'flex-start' }]}>
+                            <Ionicons name="wallet-outline" size={18} color={colors.primary} />
+                            <View style={{ flex: 1, gap: 4 }}>
+                                <Text style={[styles.offlineBannerText, { color: colors.text, fontWeight: '700' }]}>{t('accounting_screen.cash_title')}</Text>
+                                {stats?.cash_position ? (
+                                    <>
+                                        <Text style={{ color: colors.primary, fontSize: 20, fontWeight: '800' }}>{formatCurrency(stats.cash_position.estimate)}</Text>
+                                        <Text style={[styles.offlineBannerText, { color: colors.textMuted }]}>
+                                            {t('accounting_screen.cash_breakdown', {
+                                                opening: formatCurrency(stats.cash_position.opening_amount),
+                                                date: new Date(stats.cash_position.opening_date).toLocaleDateString(i18n.language),
+                                                collected: formatCurrency(stats.cash_position.collected),
+                                                expenses: formatCurrency(stats.cash_position.expenses),
+                                                purchases: formatCurrency(stats.cash_position.purchases),
+                                            })}
+                                        </Text>
+                                        <Text style={[styles.offlineBannerText, { color: colors.textMuted }]}>{t('accounting_screen.cash_hint')}</Text>
+                                    </>
+                                ) : (
+                                    <Text style={[styles.offlineBannerText, { color: colors.textMuted }]}>{t('accounting_screen.cash_empty')}</Text>
+                                )}
+                                <TouchableOpacity onPress={openOpeningCashModal} accessibilityRole="button">
+                                    <Text style={{ color: colors.primary, fontWeight: '700' }}>
+                                        {stats?.cash_position ? t('accounting_screen.cash_edit') : t('accounting_screen.cash_set')}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+
                         {pendingSummary.pendingTotal > 0 && (
                             <View style={[styles.offlineBanner, { borderColor: colors.warning + '35', backgroundColor: colors.warning + '14' }]}>
                                 <Ionicons name="cloud-offline-outline" size={18} color={colors.warning} />
@@ -2540,6 +2631,52 @@ function AccountingWorkspace() {
                                     </TouchableOpacity>
                                 </View>
                             </ScrollView>
+                </KeyboardAwareModal>}
+
+                {showOpeningCashModal && <KeyboardAwareModal
+                    visible={showOpeningCashModal}
+                    onClose={() => setShowOpeningCashModal(false)}
+                    backgroundColor={colors.bgMid}
+                    borderColor={colors.glassBorder}
+                >
+                    <View style={styles.modalHeader}>
+                        <Text style={styles.modalTitle}>{t('accounting_screen.cash_modal_title')}</Text>
+                        <TouchableOpacity onPress={() => setShowOpeningCashModal(false)}>
+                            <Ionicons name="close" size={24} color={colors.text} />
+                        </TouchableOpacity>
+                    </View>
+                    <Text style={[styles.offlineBannerText, { color: colors.textMuted, marginBottom: 12 }]}>{t('accounting_screen.cash_empty')}</Text>
+                    <Text style={styles.fieldLabel}>{t('accounting_screen.cash_amount_label')}</Text>
+                    <TextInput
+                        style={styles.input}
+                        value={openingCashAmount}
+                        onChangeText={setOpeningCashAmount}
+                        keyboardType="numeric"
+                        placeholder="0"
+                        placeholderTextColor={colors.textMuted}
+                    />
+                    <Text style={styles.fieldLabel}>{t('accounting_screen.cash_date_label')}</Text>
+                    <TextInput
+                        style={styles.input}
+                        value={openingCashDate}
+                        onChangeText={setOpeningCashDate}
+                        keyboardType="numbers-and-punctuation"
+                        placeholder="JJ/MM/AAAA"
+                        placeholderTextColor={colors.textMuted}
+                    />
+                    <View style={styles.modalFooter}>
+                        <TouchableOpacity style={styles.cancelBtn} onPress={() => setShowOpeningCashModal(false)}>
+                            <Text style={styles.cancelBtnText}>{t('common.cancel')}</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.saveBtn} onPress={saveOpeningCash} disabled={savingOpeningCash}>
+                            {savingOpeningCash ? <ActivityIndicator color="#FFF" /> : <Text style={styles.saveBtnText}>{t('common.save')}</Text>}
+                        </TouchableOpacity>
+                    </View>
+                    {!!stats?.cash_position && (
+                        <TouchableOpacity onPress={deleteOpeningCash} style={{ alignItems: 'center', marginTop: 12 }}>
+                            <Text style={{ color: colors.danger, fontWeight: '600' }}>{t('accounting_screen.cash_delete')}</Text>
+                        </TouchableOpacity>
+                    )}
                 </KeyboardAwareModal>}
 
                 {activeKpiDetail && (

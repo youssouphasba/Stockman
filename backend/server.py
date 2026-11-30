@@ -1247,6 +1247,7 @@ async def create_indexes_and_init():
                 await db.customers.create_index([("user_id", 1), ("store_id", 1), ("phone", 1)])
                 await db.customers.create_index([("user_id", 1), ("current_debt", -1)])
                 await db.customers.create_index([("user_id", 1), ("import_batch_id", 1)], sparse=True)
+                await db.opening_cash.create_index([("user_id", 1), ("store_id", 1)], unique=True)
                 await db.customers.create_index("demo_session_id")
                 await db.customer_payments.create_index("demo_session_id")
                 await db.sales.create_index("demo_session_id")
@@ -4125,6 +4126,8 @@ class AccountingStats(BaseModel):
     expenses_breakdown: Dict[str, float] = {}
     merchandise_purchases: float = 0.0  # achats de marchandise de la période, hors bénéfice
     missing_cost: Dict[str, Any] = {}  # ventes sans prix d'achat : {lines, revenue, products}
+    # Argent disponible estimé depuis le solde de départ de la boutique (None tant qu'il n'est pas saisi).
+    cash_position: Optional[Dict[str, Any]] = None
     loss_breakdown: Dict[str, float]
     sales_count: int
     period_label: str
@@ -7518,7 +7521,7 @@ async def admin_delete_user(email: str, admin: User = Depends(require_superadmin
         "products", "sales", "customers", "expenses", "batches", "stock_movements",
         "alerts", "alert_rules", "suppliers", "supplier_products", "orders",
         "categories", "locations", "activity_logs", "ai_conversations",
-        "promotions", "stores", "notifications",
+        "promotions", "stores", "notifications", "opening_cash", "customer_payments",
     ]
     deleted_counts = {}
     # Le registre des ventes est conservé pendant le délai légal, sans donnée personnelle de client.
@@ -25322,6 +25325,15 @@ async def get_accounting_stats(
         "delivery_transit_orders": flow["delivery_transit"]["count"],
     }
 
+    # Argent disponible estimé, à partir du solde de départ saisi pour la boutique active.
+    cash_position = None
+    opening = await db.opening_cash.find_one({"user_id": user_id, "store_id": store_id}, {"_id": 0}) if store_id else None
+    if opening:
+        opening_date = _parse_crm_datetime(opening.get("date")) or _parse_crm_datetime(opening.get("updated_at")) or datetime.now(timezone.utc)
+        cash_position = await finance_report.cash_position(
+            db, scope(), float(opening.get("amount") or 0), opening_date, datetime.now(timezone.utc), apply_completed_sales_scope,
+        )
+
     # Résultat net = ventes - coût d'achat - pertes - charges ; il n'a de sens que pour l'ensemble des ventes.
     sales_count = totals["sales_count"]
     tax_collected = totals["tax_collected"]
@@ -25382,6 +25394,7 @@ async def get_accounting_stats(
         expenses_breakdown=expenses_breakdown,
         merchandise_purchases=merchandise_purchases,
         missing_cost=missing_cost,
+        cash_position=cash_position,
         loss_breakdown=loss_breakdown,
         sales_count=sales_count,
         period_label=period_label,
@@ -25409,6 +25422,53 @@ async def get_accounting_stats(
         ecommerce=ecommerce_summary,
         treasury=treasury,
     )
+
+
+class OpeningCashUpdate(BaseModel):
+    amount: float = Field(..., ge=0, le=999_999_999_999)
+    date: Optional[str] = None  # AAAA-MM-JJ ; aujourd'hui par défaut
+
+
+def _opening_cash_store(user: User) -> str:
+    if not user.active_store_id:
+        raise HTTPException(status_code=400, detail="Choisissez d'abord une boutique.")
+    return user.active_store_id
+
+
+@api_router.get("/accounting/opening-cash")
+async def get_opening_cash(user: User = Depends(require_permission("accounting", "read"))):
+    """Solde de départ de la caisse de la boutique active (argent disponible le jour choisi)."""
+    doc = await db.opening_cash.find_one({"user_id": get_owner_id(user), "store_id": _opening_cash_store(user)}, {"_id": 0})
+    return {"opening_cash": doc}
+
+
+@api_router.put("/accounting/opening-cash")
+async def set_opening_cash(data: OpeningCashUpdate, user: User = Depends(require_permission("accounting", "write"))):
+    ensure_subscription_write_allowed(user)
+    owner_id, store_id = get_owner_id(user), _opening_cash_store(user)
+    now = datetime.now(timezone.utc)
+    if data.date:
+        try:
+            day = datetime.strptime(data.date[:10], "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Date invalide : utilisez le format AAAA-MM-JJ.")
+        if day > now:
+            raise HTTPException(status_code=400, detail="La date du solde de départ ne peut pas être dans le futur.")
+    else:
+        day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    doc = {"user_id": owner_id, "store_id": store_id, "amount": round(float(data.amount), 2), "date": day,
+           "updated_at": now, "updated_by": user.user_id}
+    await db.opening_cash.update_one({"user_id": owner_id, "store_id": store_id}, {"$set": doc}, upsert=True)
+    _invalidate_dashboard_ai_caches(owner_id, store_id)
+    await log_activity(user, "update", "accounting", f"Solde de départ de la caisse : {doc['amount']:,.0f} au {day.strftime('%d/%m/%Y')}")
+    return {"opening_cash": doc}
+
+
+@api_router.delete("/accounting/opening-cash")
+async def delete_opening_cash(user: User = Depends(require_permission("accounting", "write"))):
+    ensure_subscription_write_allowed(user)
+    await db.opening_cash.delete_one({"user_id": get_owner_id(user), "store_id": _opening_cash_store(user)})
+    return {"opening_cash": None}
 
 
 def _parse_optional_range(
@@ -36003,7 +36063,7 @@ async def delete_account(
         "products", "sales", "stock_movements", "batches", "alerts",
         "rules", "user_settings", "push_tokens", "stores",
         "customers", "suppliers", "catalog_product_mappings",
-        "expenses", "orders", "promotions", "activity_logs",
+        "expenses", "orders", "promotions", "activity_logs", "opening_cash",
         "support_tickets", "user_sessions", "idempotency_keys",
         "security_events", "pending_transactions", "notifications",
         "order_items", "supplier_products", "supplier_invoices", "customer_invoices",

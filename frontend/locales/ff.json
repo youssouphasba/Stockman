@@ -5086,7 +5086,21 @@
     "peak_on": "pic le {{date}}",
     "pending_sync_summary": "{{invoices}} facture(s) et {{expenses}} dépense(s) attendent encore la synchronisation. Les totaux ci-dessus restent ceux du dernier cache confirmé.",
     "merchandise_purchases_note": "Achats de marchandise de la période : {{amount}}. C'est de l'argent sorti de la caisse, mais il n'est pas déduit du résultat : leur coût est compté dans la marge, au moment où les produits sont vendus.",
-    "missing_cost_warning": "{{amount}} de ventes concernent des produits sans prix d'achat ({{products}}) : elles comptent entièrement comme marge, ce qui gonfle le résultat. Renseignez leur prix d'achat dans la fiche produit."
+    "missing_cost_warning": "{{amount}} de ventes concernent des produits sans prix d'achat ({{products}}) : elles comptent entièrement comme marge, ce qui gonfle le résultat. Renseignez leur prix d'achat dans la fiche produit.",
+    "cash_title": "Argent disponible (estimation)",
+    "cash_breakdown": "Départ : {{opening}} le {{date}} · encaissé depuis : {{collected}} · dépenses payées : {{expenses}} · commandes fournisseurs reçues : {{purchases}}",
+    "cash_hint": "Estimation : elle suppose que toutes les dépenses et les commandes fournisseurs reçues ont été payées.",
+    "cash_empty": "Indiquez l'argent que vous aviez (caisse, Mobile Money, banque) le jour où vous commencez avec Stockman : l'application estimera ensuite l'argent disponible.",
+    "cash_set": "Définir le solde de départ",
+    "cash_edit": "Modifier le solde de départ",
+    "cash_modal_title": "Solde de départ",
+    "cash_amount_label": "Argent disponible ce jour-là (caisse, Mobile Money, banque)",
+    "cash_date_label": "Date (JJ/MM/AAAA)",
+    "cash_invalid_amount": "Montant invalide.",
+    "cash_invalid_date": "Date invalide : utilisez le format JJ/MM/AAAA.",
+    "cash_save_error": "Le solde de départ n'a pas pu être enregistré.",
+    "cash_delete": "Supprimer le solde de départ",
+    "cash_delete_confirm": "L'argent disponible ne sera plus estimé tant qu'un nouveau solde de départ n'est pas saisi."
   },
   "project_view": {
     "erreur": "Erreur",

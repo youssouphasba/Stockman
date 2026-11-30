@@ -307,6 +307,39 @@ async def missing_cost(db: Any, match: Mapping[str, Any], limit: int = 5) -> Dic
     }
 
 
+async def cash_position(
+    db: Any, scope: Mapping[str, Any], opening_amount: float, opening_date: datetime, now: datetime,
+    completed_scope: Any = None,
+) -> Dict[str, Any]:
+    """Argent disponible estimé : solde de départ + encaissements depuis cette date − dépenses payées
+    (achats de marchandise compris : c'est de l'argent sorti) − commandes fournisseurs reçues.
+    `completed_scope` ajoute le filtre des ventes terminées (apply_completed_sales_scope du serveur)."""
+    sales_match: Dict[str, Any] = {**scope, "created_at": {"$gte": opening_date, "$lte": now}}
+    if completed_scope is not None:
+        sales_match = completed_scope(sales_match)
+    report = await sales_report(db, sales_match)
+    collected_sales = pick(report, "all")["totals"]["collected"]
+    repayments = await sum_by(db, "customer_payments", {**scope, "created_at": {"$gte": opening_date, "$lte": now}}, "amount")
+    expenses = await sum_by(db, "expenses", {"$and": [dict(scope), date_range_filter("created_at", opening_date, now)]}, "amount")
+    purchases = await sum_by(db, "orders", {"$and": [
+        {**scope, "status": "delivered"},
+        {"$or": [
+            date_range_filter("updated_at", opening_date, now),
+            {"$and": [{"updated_at": None}, date_range_filter("created_at", opening_date, now)]},
+        ]},
+    ]}, "total_amount")
+    collected = _money(collected_sales + repayments["amount"])
+    estimate = _money(float(opening_amount or 0) + collected - expenses["amount"] - purchases["amount"])
+    return {
+        "opening_amount": _money(opening_amount),
+        "opening_date": opening_date.isoformat(),
+        "collected": collected,
+        "expenses": expenses["amount"],
+        "purchases": purchases["amount"],
+        "estimate": estimate,
+    }
+
+
 async def stock_value(db: Any, match: Mapping[str, Any]) -> Dict[str, float]:
     rows = await db.products.aggregate([
         {"$match": dict(match)},

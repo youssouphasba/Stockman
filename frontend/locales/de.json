@@ -4845,7 +4845,21 @@
     "whatsapp": "WhatsApp",
     "pending_sync_summary": "{{invoices}} Rechnung(en) und {{expenses}} Ausgabe(n) warten noch auf Synchronisierung. Die Summen oben stammen aus dem letzten bestätigten Cache.",
     "merchandise_purchases_note": "Wareneinkäufe im Zeitraum: {{amount}}. Dieses Geld hat die Kasse verlassen, wird aber nicht vom Ergebnis abgezogen: Die Kosten werden beim Verkauf der Produkte in der Marge berücksichtigt.",
-    "missing_cost_warning": "{{amount}} Umsatz betreffen Produkte ohne Einkaufspreis ({{products}}): Sie zählen vollständig als Marge und blähen das Ergebnis auf. Tragen Sie den Einkaufspreis im Produktblatt ein."
+    "missing_cost_warning": "{{amount}} Umsatz betreffen Produkte ohne Einkaufspreis ({{products}}): Sie zählen vollständig als Marge und blähen das Ergebnis auf. Tragen Sie den Einkaufspreis im Produktblatt ein.",
+    "cash_title": "Verfügbares Geld (Schätzung)",
+    "cash_breakdown": "Start: {{opening}} am {{date}} · seitdem eingenommen: {{collected}} · bezahlte Ausgaben: {{expenses}} · erhaltene Lieferantenbestellungen: {{purchases}}",
+    "cash_hint": "Schätzung: Sie geht davon aus, dass alle Ausgaben und erhaltenen Lieferantenbestellungen bezahlt wurden.",
+    "cash_empty": "Geben Sie das Geld an, das Sie am Starttag mit Stockman hatten (Kasse, Mobile Money, Bank): Die App schätzt dann das verfügbare Geld.",
+    "cash_set": "Anfangsbestand festlegen",
+    "cash_edit": "Anfangsbestand ändern",
+    "cash_modal_title": "Anfangsbestand",
+    "cash_amount_label": "An diesem Tag verfügbares Geld (Kasse, Mobile Money, Bank)",
+    "cash_date_label": "Datum (TT/MM/JJJJ)",
+    "cash_invalid_amount": "Ungültiger Betrag.",
+    "cash_invalid_date": "Ungültiges Datum: Verwenden Sie das Format TT/MM/JJJJ.",
+    "cash_save_error": "Der Anfangsbestand konnte nicht gespeichert werden.",
+    "cash_delete": "Anfangsbestand löschen",
+    "cash_delete_confirm": "Das verfügbare Geld wird nicht mehr geschätzt, bis ein neuer Anfangsbestand eingegeben wird."
   },
   "alerts_screen": {
     "annuler": "Abbrechen",

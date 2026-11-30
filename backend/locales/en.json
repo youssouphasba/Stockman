@@ -4970,7 +4970,21 @@
     "whatsapp": "WhatsApp",
     "pending_sync_summary": "{{invoices}} invoice(s) and {{expenses}} expense(s) are still waiting to sync. The totals above are from the last confirmed cache.",
     "merchandise_purchases_note": "Merchandise purchases for the period: {{amount}}. This money left the till, but it is not deducted from the result: its cost is counted in the margin when the products are sold.",
-    "missing_cost_warning": "{{amount}} of sales are for products without a purchase price ({{products}}): they count entirely as margin, which inflates the result. Enter their purchase price in the product sheet."
+    "missing_cost_warning": "{{amount}} of sales are for products without a purchase price ({{products}}): they count entirely as margin, which inflates the result. Enter their purchase price in the product sheet.",
+    "cash_title": "Available money (estimate)",
+    "cash_breakdown": "Start: {{opening}} on {{date}} · collected since: {{collected}} · expenses paid: {{expenses}} · supplier orders received: {{purchases}}",
+    "cash_hint": "Estimate: it assumes all expenses and received supplier orders have been paid.",
+    "cash_empty": "Enter the money you had (till, Mobile Money, bank) on the day you start with Stockman: the app will then estimate the money available.",
+    "cash_set": "Set the opening balance",
+    "cash_edit": "Edit the opening balance",
+    "cash_modal_title": "Opening balance",
+    "cash_amount_label": "Money available on that day (till, Mobile Money, bank)",
+    "cash_date_label": "Date (DD/MM/YYYY)",
+    "cash_invalid_amount": "Invalid amount.",
+    "cash_invalid_date": "Invalid date: use the DD/MM/YYYY format.",
+    "cash_save_error": "The opening balance could not be saved.",
+    "cash_delete": "Delete the opening balance",
+    "cash_delete_confirm": "Available money will no longer be estimated until a new opening balance is entered."
   },
   "alerts_screen": {
     "annuler": "Cancel",

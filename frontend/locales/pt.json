@@ -4845,7 +4845,21 @@
     "whatsapp": "WhatsApp",
     "pending_sync_summary": "{{invoices}} fatura(s) e {{expenses}} despesa(s) aguardam ainda sincronização. Os totais acima são os da última cache confirmada.",
     "merchandise_purchases_note": "Compras de mercadoria do período: {{amount}}. É dinheiro que saiu da caixa, mas não é deduzido do resultado: o seu custo é contado na margem quando os produtos são vendidos.",
-    "missing_cost_warning": "{{amount}} de vendas referem-se a produtos sem preço de compra ({{products}}): contam totalmente como margem, o que inflaciona o resultado. Indique o preço de compra na ficha do produto."
+    "missing_cost_warning": "{{amount}} de vendas referem-se a produtos sem preço de compra ({{products}}): contam totalmente como margem, o que inflaciona o resultado. Indique o preço de compra na ficha do produto.",
+    "cash_title": "Dinheiro disponível (estimativa)",
+    "cash_breakdown": "Início: {{opening}} em {{date}} · recebido desde então: {{collected}} · despesas pagas: {{expenses}} · encomendas a fornecedores recebidas: {{purchases}}",
+    "cash_hint": "Estimativa: pressupõe que todas as despesas e encomendas a fornecedores recebidas foram pagas.",
+    "cash_empty": "Indique o dinheiro que tinha (caixa, Mobile Money, banco) no dia em que começa com o Stockman: a aplicação estimará depois o dinheiro disponível.",
+    "cash_set": "Definir o saldo inicial",
+    "cash_edit": "Alterar o saldo inicial",
+    "cash_modal_title": "Saldo inicial",
+    "cash_amount_label": "Dinheiro disponível nesse dia (caixa, Mobile Money, banco)",
+    "cash_date_label": "Data (DD/MM/AAAA)",
+    "cash_invalid_amount": "Montante inválido.",
+    "cash_invalid_date": "Data inválida: use o formato DD/MM/AAAA.",
+    "cash_save_error": "Não foi possível guardar o saldo inicial.",
+    "cash_delete": "Eliminar o saldo inicial",
+    "cash_delete_confirm": "O dinheiro disponível deixará de ser estimado até ser introduzido um novo saldo inicial."
   },
   "alerts_screen": {
     "annuler": "Cancelar",

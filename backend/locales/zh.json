@@ -4764,7 +4764,21 @@
     "whatsapp": "WhatsApp",
     "pending_sync_summary": "仍有 {{invoices}} 张发票和 {{expenses}} 笔支出待同步，上方合计来自最近一次确认的缓存。",
     "merchandise_purchases_note": "本期进货支出：{{amount}}。这笔钱已从收银中支出，但不从结果中扣除：其成本在商品售出时计入毛利。",
-    "missing_cost_warning": "{{amount}} 的销售来自没有进价的商品（{{products}}）：这部分全部被算作毛利，导致结果偏高。请在商品资料中填写进价。"
+    "missing_cost_warning": "{{amount}} 的销售来自没有进价的商品（{{products}}）：这部分全部被算作毛利，导致结果偏高。请在商品资料中填写进价。",
+    "cash_title": "可用资金（估算）",
+    "cash_breakdown": "起始：{{date}} 时为 {{opening}} · 此后收款：{{collected}} · 已付支出：{{expenses}} · 已收供应商订单：{{purchases}}",
+    "cash_hint": "估算：假定所有支出和已收到的供应商订单都已付款。",
+    "cash_empty": "请输入您开始使用 Stockman 当天拥有的资金（收银、移动支付、银行）：应用随后会估算可用资金。",
+    "cash_set": "设置期初余额",
+    "cash_edit": "修改期初余额",
+    "cash_modal_title": "期初余额",
+    "cash_amount_label": "当天可用资金（收银、移动支付、银行）",
+    "cash_date_label": "日期（日/月/年）",
+    "cash_invalid_amount": "金额无效。",
+    "cash_invalid_date": "日期无效：请使用 日/月/年 格式。",
+    "cash_save_error": "无法保存期初余额。",
+    "cash_delete": "删除期初余额",
+    "cash_delete_confirm": "在输入新的期初余额之前，将不再估算可用资金。"
   },
   "alerts_screen": {
     "annuler": "取消",

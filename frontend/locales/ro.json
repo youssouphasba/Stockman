@@ -4845,7 +4845,21 @@
     "whatsapp": "WhatsApp",
     "pending_sync_summary": "{{invoices}} factură(i) și {{expenses}} cheltuială(i) așteaptă încă sincronizarea. Totalurile de mai sus sunt din ultimul cache confirmat.",
     "merchandise_purchases_note": "Achiziții de marfă în perioadă: {{amount}}. Sunt bani ieșiți din casă, dar nu se scad din rezultat: costul lor este socotit în marjă, în momentul vânzării produselor.",
-    "missing_cost_warning": "{{amount}} din vânzări privesc produse fără preț de achiziție ({{products}}): contează integral ca marjă, ceea ce umflă rezultatul. Completați prețul de achiziție în fișa produsului."
+    "missing_cost_warning": "{{amount}} din vânzări privesc produse fără preț de achiziție ({{products}}): contează integral ca marjă, ceea ce umflă rezultatul. Completați prețul de achiziție în fișa produsului.",
+    "cash_title": "Bani disponibili (estimare)",
+    "cash_breakdown": "Început: {{opening}} la {{date}} · încasat de atunci: {{collected}} · cheltuieli plătite: {{expenses}} · comenzi furnizori primite: {{purchases}}",
+    "cash_hint": "Estimare: presupune că toate cheltuielile și comenzile de la furnizori primite au fost plătite.",
+    "cash_empty": "Indicați banii pe care îi aveați (casă, Mobile Money, bancă) în ziua în care începeți cu Stockman: aplicația va estima apoi banii disponibili.",
+    "cash_set": "Stabiliți soldul inițial",
+    "cash_edit": "Modificați soldul inițial",
+    "cash_modal_title": "Sold inițial",
+    "cash_amount_label": "Bani disponibili în acea zi (casă, Mobile Money, bancă)",
+    "cash_date_label": "Data (ZZ/LL/AAAA)",
+    "cash_invalid_amount": "Sumă invalidă.",
+    "cash_invalid_date": "Dată invalidă: folosiți formatul ZZ/LL/AAAA.",
+    "cash_save_error": "Soldul inițial nu a putut fi salvat.",
+    "cash_delete": "Ștergeți soldul inițial",
+    "cash_delete_confirm": "Banii disponibili nu vor mai fi estimați până la introducerea unui nou sold inițial."
   },
   "alerts_screen": {
     "annuler": "Anulează",

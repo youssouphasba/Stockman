@@ -150,6 +150,26 @@ class FinanceReportTests(unittest.TestCase):
         found = run(finance_report.missing_cost(self.db, {"user_id": "u1"}))
         self.assertEqual(found, {"lines": 2, "revenue": 100, "products": ["Sans coût", "Coût nul"]})
 
+    def test_cash_position_from_an_opening_balance(self):
+        # Départ le 2 : seules les ventes payées du 2 et après comptent (s3 : 200 encaissés, s4 : à crédit).
+        self.db.raw.customer_payments.insert_many([
+            {"user_id": "u1", "amount": 30, "created_at": day(3)},
+            {"user_id": "u1", "amount": 99, "created_at": day(1)},
+        ])
+        self.db.raw.expenses.insert_many([
+            {"user_id": "u1", "category": "merchandise", "amount": 120, "created_at": day(2)},
+            {"user_id": "u1", "category": "rent", "amount": 50, "created_at": day(3)},
+            {"user_id": "u1", "category": "rent", "amount": 999, "created_at": day(1)},
+        ])
+        self.db.raw.orders.insert_many([
+            {"user_id": "u1", "status": "delivered", "total_amount": 40, "updated_at": day(3)},
+            {"user_id": "u1", "status": "pending", "total_amount": 500, "updated_at": day(3)},
+        ])
+        found = run(finance_report.cash_position(self.db, {"user_id": "u1"}, 1000, day(2, 0), day(30)))
+        self.assertEqual(found["collected"], 230)
+        self.assertEqual((found["expenses"], found["purchases"]), (170, 40))
+        self.assertEqual(found["estimate"], 1000 + 230 - 170 - 40)
+
     def test_totals_without_loading_documents(self):
         self.db.raw.expenses.insert_many([
             {"user_id": "u1", "amount": 30, "category": "rent"},

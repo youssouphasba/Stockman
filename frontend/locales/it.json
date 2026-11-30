@@ -4845,7 +4845,21 @@
     "whatsapp": "WhatsApp",
     "pending_sync_summary": "{{invoices}} fattura/e e {{expenses}} spesa/e sono ancora in attesa di sincronizzazione. I totali sopra sono quelli dell’ultima cache confermata.",
     "merchandise_purchases_note": "Acquisti di merce del periodo: {{amount}}. È denaro uscito dalla cassa, ma non viene sottratto dal risultato: il suo costo è contato nel margine quando i prodotti vengono venduti.",
-    "missing_cost_warning": "{{amount}} di vendite riguardano prodotti senza prezzo d'acquisto ({{products}}): contano interamente come margine, gonfiando il risultato. Inserisci il loro prezzo d'acquisto nella scheda prodotto."
+    "missing_cost_warning": "{{amount}} di vendite riguardano prodotti senza prezzo d'acquisto ({{products}}): contano interamente come margine, gonfiando il risultato. Inserisci il loro prezzo d'acquisto nella scheda prodotto.",
+    "cash_title": "Denaro disponibile (stima)",
+    "cash_breakdown": "Partenza: {{opening}} il {{date}} · incassato da allora: {{collected}} · spese pagate: {{expenses}} · ordini fornitori ricevuti: {{purchases}}",
+    "cash_hint": "Stima: presuppone che tutte le spese e gli ordini fornitori ricevuti siano stati pagati.",
+    "cash_empty": "Indica il denaro che avevi (cassa, Mobile Money, banca) il giorno in cui inizi con Stockman: l'app stimerà poi il denaro disponibile.",
+    "cash_set": "Imposta il saldo iniziale",
+    "cash_edit": "Modifica il saldo iniziale",
+    "cash_modal_title": "Saldo iniziale",
+    "cash_amount_label": "Denaro disponibile quel giorno (cassa, Mobile Money, banca)",
+    "cash_date_label": "Data (GG/MM/AAAA)",
+    "cash_invalid_amount": "Importo non valido.",
+    "cash_invalid_date": "Data non valida: usa il formato GG/MM/AAAA.",
+    "cash_save_error": "Non è stato possibile salvare il saldo iniziale.",
+    "cash_delete": "Elimina il saldo iniziale",
+    "cash_delete_confirm": "Il denaro disponibile non sarà più stimato finché non verrà inserito un nuovo saldo iniziale."
   },
   "alerts_screen": {
     "annuler": "Annulla",

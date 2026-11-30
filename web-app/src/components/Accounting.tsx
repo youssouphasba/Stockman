@@ -59,6 +59,7 @@ import {
     type User,
 } from '../services/api';
 import AccountingReportModal from './AccountingReportModal';
+import Modal from './Modal';
 import InvoiceModal from './InvoiceModal';
 import KpiCard from './analytics/KpiCard';
 import { FinanceViewPanel, FinanceViewTabs, FINANCE_VIEW_CHANNEL, paymentMethodLabel, type FinanceView } from './AccountingChannels';
@@ -242,6 +243,11 @@ function getMonthGroupsForYear<T>(groups: MonthlyGroup<T>[], year: number) {
 
 export default function Accounting() {
     const { confirm: confirmDialog, notify } = useFeedback();
+    // Solde de départ de la caisse : sert à estimer l'argent disponible (finance_report.cash_position).
+    const [showOpeningCash, setShowOpeningCash] = useState(false);
+    const [openingCashAmount, setOpeningCashAmount] = useState('');
+    const [openingCashDate, setOpeningCashDate] = useState('');
+    const [savingOpeningCash, setSavingOpeningCash] = useState(false);
     const { t } = useTranslation();
     const { formatDate, formatCurrency } = useDateFormatter();
     const [stats, setStats] = useState<AccountingStats | null>(null);
@@ -929,6 +935,49 @@ export default function Accounting() {
         .slice(0, 8);
 
     const marginPct = stats.revenue > 0 ? ((stats.gross_profit / stats.revenue) * 100) : 0;
+    const reloadAccounting = () => loadData(useCustomRange ? startDate : undefined, useCustomRange ? endDate : undefined);
+
+    const openOpeningCash = () => {
+        const position = stats.cash_position;
+        setOpeningCashAmount(position ? String(Math.round(position.opening_amount)) : '');
+        setOpeningCashDate((position?.opening_date || new Date().toISOString()).slice(0, 10));
+        setShowOpeningCash(true);
+    };
+
+    const saveOpeningCash = async () => {
+        const amount = Number(openingCashAmount.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'));
+        if (!openingCashAmount.trim() || !Number.isFinite(amount) || amount < 0) {
+            notify('Montant invalide.', 'error');
+            return;
+        }
+        setSavingOpeningCash(true);
+        try {
+            await accountingApi.setOpeningCash(amount, openingCashDate || undefined);
+            setShowOpeningCash(false);
+            await reloadAccounting();
+        } catch (err: any) {
+            notify(err?.message || "Le solde de départ n'a pas pu être enregistré.", 'error');
+        } finally {
+            setSavingOpeningCash(false);
+        }
+    };
+
+    const deleteOpeningCash = async () => {
+        const ok = await confirmDialog({
+            title: 'Supprimer le solde de départ',
+            message: "L'argent disponible ne sera plus estimé tant qu'un nouveau solde de départ n'est pas saisi.",
+            confirmLabel: 'Supprimer',
+        });
+        if (!ok) return;
+        try {
+            await accountingApi.deleteOpeningCash();
+            setShowOpeningCash(false);
+            await reloadAccounting();
+        } catch (err: any) {
+            notify(err?.message || "Le solde de départ n'a pas pu être supprimé.", 'error');
+        }
+    };
+
     const netMarginPct = stats.revenue > 0 ? ((stats.net_profit / stats.revenue) * 100) : 0;
 
     const accountingSteps: GuideStep[] = [
@@ -1357,6 +1406,67 @@ export default function Accounting() {
                     )}
                 </div>
             )}
+
+            {/* Argent disponible estimé depuis le solde de départ de la boutique. */}
+            {!isChannelView && (
+                <div className="mb-6 rounded-2xl border border-primary/30 bg-primary/10 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold uppercase tracking-wide text-primary">Argent disponible (estimation)</p>
+                            {stats.cash_position ? (
+                                <>
+                                    <p className="mt-1 text-2xl font-black text-white">{formatCurrency(stats.cash_position.estimate)}</p>
+                                    <p className="mt-1 text-xs leading-5 text-slate-400">
+                                        Départ : {formatCurrency(stats.cash_position.opening_amount)} le {formatDate(stats.cash_position.opening_date)} · encaissé depuis : {formatCurrency(stats.cash_position.collected)} · dépenses payées : {formatCurrency(stats.cash_position.expenses)} · commandes fournisseurs reçues : {formatCurrency(stats.cash_position.purchases)}
+                                    </p>
+                                    <p className="text-xs leading-5 text-slate-500">Estimation : elle suppose que toutes les dépenses et les commandes fournisseurs reçues ont été payées.</p>
+                                </>
+                            ) : (
+                                <p className="mt-1 text-sm leading-6 text-slate-300">Indiquez l&apos;argent que vous aviez (caisse, Mobile Money, banque) le jour où vous commencez avec Stockman : l&apos;application estimera ensuite l&apos;argent disponible.</p>
+                            )}
+                        </div>
+                        <button type="button" onClick={openOpeningCash} className="rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/10">
+                            {stats.cash_position ? 'Modifier le solde de départ' : 'Définir le solde de départ'}
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            <Modal isOpen={showOpeningCash} onClose={() => setShowOpeningCash(false)} title="Solde de départ" maxWidth="md">
+                <div className="space-y-4">
+                    <label className="block text-sm font-semibold text-slate-300">
+                        Argent disponible ce jour-là (caisse, Mobile Money, banque)
+                        <input
+                            type="text"
+                            inputMode="decimal"
+                            value={openingCashAmount}
+                            onChange={(event) => setOpeningCashAmount(event.target.value)}
+                            className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white"
+                        />
+                    </label>
+                    <label className="block text-sm font-semibold text-slate-300">
+                        Date
+                        <input
+                            type="date"
+                            value={openingCashDate}
+                            max={new Date().toISOString().slice(0, 10)}
+                            onChange={(event) => setOpeningCashDate(event.target.value)}
+                            className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white"
+                        />
+                    </label>
+                    <div className="flex flex-wrap justify-end gap-2">
+                        {stats.cash_position && (
+                            <button type="button" onClick={() => void deleteOpeningCash()} className="mr-auto text-sm font-semibold text-rose-300 hover:text-rose-200">
+                                Supprimer le solde de départ
+                            </button>
+                        )}
+                        <button type="button" onClick={() => setShowOpeningCash(false)} className="rounded-xl border border-white/10 px-4 py-2 text-sm text-white hover:bg-white/10">Annuler</button>
+                        <button type="button" disabled={savingOpeningCash} onClick={() => void saveOpeningCash()} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-60">
+                            {savingOpeningCash ? 'Enregistrement…' : 'Enregistrer'}
+                        </button>
+                    </div>
+                </div>
+            </Modal>
 
             {/* Stock value row */}
             {(stats.stock_value > 0 || stats.stock_selling_value > 0) && (

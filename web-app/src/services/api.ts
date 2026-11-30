@@ -811,6 +811,7 @@ export type AccountingStats = {
     expenses_breakdown: Record<string, number>;
     merchandise_purchases?: number; // achats de marchandise de la période, non déduits du bénéfice
     missing_cost?: { lines: number; revenue: number; products: string[] }; // ventes sans prix d'achat
+    cash_position?: CashPosition | null; // argent disponible estimé depuis le solde de départ
     loss_breakdown: Record<string, number>;
     sales_count: number;
     period_label: string;
@@ -1847,8 +1848,8 @@ export type MigrationBatch = {
     undo_result?: MigrationUndoResult;
 };
 
-// Jamais de file hors ligne : un import se fait connecté, ou pas du tout.
-function migrationRequest<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+// Jamais de file hors ligne : ces actions se font connecté, ou pas du tout (reprise des données, solde de départ).
+function onlineOnlyRequest<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
     if ((options.method || 'GET') !== 'GET' && isConsultationOnlyWebMode() && !canMutateInConsultationMode(endpoint)) {
         throw new ApiError(
             "Votre plan Starter ou Pro est disponible sur le web en consultation uniquement. Passez à Enterprise pour créer ou modifier des données depuis le web.",
@@ -1859,15 +1860,15 @@ function migrationRequest<T>(endpoint: string, options: RequestOptions = {}): Pr
 }
 
 export const dataMigration = {
-    analyze: (formData: FormData) => migrationRequest<MigrationDraft>('/data-migration/analyze', { method: 'POST', body: formData }),
+    analyze: (formData: FormData) => onlineOnlyRequest<MigrationDraft>('/data-migration/analyze', { method: 'POST', body: formData }),
     setKind: (draftId: string, index: number, kind: MigrationKind) =>
-        migrationRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/kind`, { method: 'PUT', body: { kind } }),
+        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/kind`, { method: 'PUT', body: { kind } }),
     setMapping: (draftId: string, index: number, mapping: Record<string, string>) =>
-        migrationRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/mapping`, { method: 'PUT', body: { mapping } }),
+        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/mapping`, { method: 'PUT', body: { mapping } }),
     confirm: (draftId: string, unnamedLabel?: string) =>
-        migrationRequest<MigrationReport>(`/data-migration/drafts/${draftId}/confirm`, { method: 'POST', body: { unnamed_label: unnamedLabel } }),
-    batches: () => migrationRequest<{ batches: MigrationBatch[] }>('/data-migration/batches'),
-    undo: (batchId: string) => migrationRequest<MigrationUndoResult>(`/data-migration/batches/${batchId}/undo`, { method: 'POST' }),
+        onlineOnlyRequest<MigrationReport>(`/data-migration/drafts/${draftId}/confirm`, { method: 'POST', body: { unnamed_label: unnamedLabel } }),
+    batches: () => onlineOnlyRequest<{ batches: MigrationBatch[] }>('/data-migration/batches'),
+    undo: (batchId: string) => onlineOnlyRequest<MigrationUndoResult>(`/data-migration/batches/${batchId}/undo`, { method: 'POST' }),
 };
 
 export const products = {
@@ -2389,7 +2390,23 @@ export const fiscal = {
         request<any>(`/fiscal/archive?period_type=${encodeURIComponent(periodType)}&period_key=${encodeURIComponent(periodKey)}`),
 };
 
+export type CashPosition = {
+    opening_amount: number;
+    opening_date: string;
+    collected: number;
+    expenses: number;
+    purchases: number;
+    estimate: number;
+};
+
+export type OpeningCash = { amount: number; date: string; updated_at?: string } | null;
+
 export const accounting = {
+    // Solde de départ de la caisse de la boutique active : jamais mis en file hors ligne.
+    getOpeningCash: () => onlineOnlyRequest<{ opening_cash: OpeningCash }>('/accounting/opening-cash'),
+    setOpeningCash: (amount: number, date?: string) =>
+        onlineOnlyRequest<{ opening_cash: OpeningCash }>('/accounting/opening-cash', { method: 'PUT', body: { amount, date } }),
+    deleteOpeningCash: () => onlineOnlyRequest<{ opening_cash: OpeningCash }>('/accounting/opening-cash', { method: 'DELETE' }),
     getStats: (days?: number, startDate?: string, endDate?: string, channel?: SalesChannel) => {
         const qs = new URLSearchParams();
         if (typeof days === 'number') qs.set('days', days.toString());

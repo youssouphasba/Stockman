@@ -4845,7 +4845,21 @@
     "whatsapp": "WhatsApp",
     "pending_sync_summary": "{{invoices}} factura(s) y {{expenses}} gasto(s) siguen pendientes de sincronizar. Los totales de arriba son los de la última caché confirmada.",
     "merchandise_purchases_note": "Compras de mercancía del periodo: {{amount}}. Es dinero que salió de la caja, pero no se resta del resultado: su coste se cuenta en el margen cuando se venden los productos.",
-    "missing_cost_warning": "{{amount}} de ventas corresponden a productos sin precio de compra ({{products}}): cuentan enteramente como margen, lo que infla el resultado. Indique su precio de compra en la ficha del producto."
+    "missing_cost_warning": "{{amount}} de ventas corresponden a productos sin precio de compra ({{products}}): cuentan enteramente como margen, lo que infla el resultado. Indique su precio de compra en la ficha del producto.",
+    "cash_title": "Dinero disponible (estimación)",
+    "cash_breakdown": "Inicio: {{opening}} el {{date}} · cobrado desde entonces: {{collected}} · gastos pagados: {{expenses}} · pedidos a proveedores recibidos: {{purchases}}",
+    "cash_hint": "Estimación: supone que todos los gastos y los pedidos a proveedores recibidos se han pagado.",
+    "cash_empty": "Indique el dinero que tenía (caja, Mobile Money, banco) el día en que empieza con Stockman: la aplicación estimará después el dinero disponible.",
+    "cash_set": "Definir el saldo inicial",
+    "cash_edit": "Modificar el saldo inicial",
+    "cash_modal_title": "Saldo inicial",
+    "cash_amount_label": "Dinero disponible ese día (caja, Mobile Money, banco)",
+    "cash_date_label": "Fecha (DD/MM/AAAA)",
+    "cash_invalid_amount": "Importe no válido.",
+    "cash_invalid_date": "Fecha no válida: use el formato DD/MM/AAAA.",
+    "cash_save_error": "No se pudo guardar el saldo inicial.",
+    "cash_delete": "Eliminar el saldo inicial",
+    "cash_delete_confirm": "El dinero disponible dejará de estimarse hasta que se introduzca un nuevo saldo inicial."
   },
   "alerts_screen": {
     "annuler": "Cancelar",

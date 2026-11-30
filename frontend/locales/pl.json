@@ -4845,7 +4845,21 @@
     "whatsapp": "WhatsApp",
     "pending_sync_summary": "Faktury ({{invoices}}) i wydatki ({{expenses}}) czekają na synchronizację. Powyższe sumy pochodzą z ostatniej potwierdzonej pamięci podręcznej.",
     "merchandise_purchases_note": "Zakupy towaru w okresie: {{amount}}. Te pieniądze wyszły z kasy, ale nie są odejmowane od wyniku: ich koszt jest liczony w marży w momencie sprzedaży produktów.",
-    "missing_cost_warning": "{{amount}} sprzedaży dotyczy produktów bez ceny zakupu ({{products}}): liczą się w całości jako marża, co zawyża wynik. Uzupełnij cenę zakupu w karcie produktu."
+    "missing_cost_warning": "{{amount}} sprzedaży dotyczy produktów bez ceny zakupu ({{products}}): liczą się w całości jako marża, co zawyża wynik. Uzupełnij cenę zakupu w karcie produktu.",
+    "cash_title": "Dostępne pieniądze (szacunek)",
+    "cash_breakdown": "Start: {{opening}} dnia {{date}} · wpływy od tego czasu: {{collected}} · zapłacone wydatki: {{expenses}} · otrzymane zamówienia od dostawców: {{purchases}}",
+    "cash_hint": "Szacunek: zakłada, że wszystkie wydatki i otrzymane zamówienia od dostawców zostały opłacone.",
+    "cash_empty": "Podaj, ile pieniędzy miałeś (kasa, Mobile Money, bank) w dniu rozpoczęcia pracy ze Stockman: aplikacja oszacuje potem dostępne pieniądze.",
+    "cash_set": "Ustaw saldo początkowe",
+    "cash_edit": "Zmień saldo początkowe",
+    "cash_modal_title": "Saldo początkowe",
+    "cash_amount_label": "Pieniądze dostępne tego dnia (kasa, Mobile Money, bank)",
+    "cash_date_label": "Data (DD/MM/RRRR)",
+    "cash_invalid_amount": "Nieprawidłowa kwota.",
+    "cash_invalid_date": "Nieprawidłowa data: użyj formatu DD/MM/RRRR.",
+    "cash_save_error": "Nie udało się zapisać salda początkowego.",
+    "cash_delete": "Usuń saldo początkowe",
+    "cash_delete_confirm": "Dostępne pieniądze nie będą szacowane, dopóki nie zostanie wprowadzone nowe saldo początkowe."
   },
   "alerts_screen": {
     "annuler": "Anuluj",

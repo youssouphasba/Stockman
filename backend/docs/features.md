@@ -111,7 +111,7 @@ L'importation permet d'ajouter des centaines de produits en masse depuis un fich
 
 ## 1 bis. Reprendre ses données d'un ancien logiciel ou d'un cahier
 
-Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel ou d'un cahier ne repart pas de zéro : il reprend ses **produits**, ses **clients et leurs dettes**, son **historique de ventes** et ses **dépenses**. La trésorerie de départ n'est pas reprise : la Compta n'a pas encore de solde d'ouverture.
+Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel ou d'un cahier ne repart pas de zéro : il reprend ses **produits**, ses **clients et leurs dettes**, son **historique de ventes** et ses **dépenses**. La trésorerie de départ ne passe pas par un fichier : elle se saisit dans la Compta (**Argent disponible** > **Définir le solde de départ**, voir section 7).
 
 ### Où se trouve la reprise des données ?
 - Application mobile : onglet **Produits** > **Ajouter** > **Reprendre mes données**, ou dans le menu latéral de l'écran Produits.
@@ -423,6 +423,7 @@ La Marketplace connecte les commerçants à un réseau de fournisseurs vérifié
 - **Bénéfice Net** : Bénéfice Brut - Pertes de stock - Dépenses
 - **Achats de marchandise** : affichés à part sous les indicateurs, comme argent sorti de la caisse. Ils ne sont pas déduits du bénéfice, parce que leur coût y entre déjà par le COGS au moment où les produits sont vendus ; les déduire aussi les compterait deux fois. Le même calcul s'applique partout : Compta mobile et web, détail du KPI Dépenses, comparaison de périodes et de boutiques, analyses et rapports de l'IA, conseils du tableau de bord, alerte de hausse des dépenses.
 - **Produits sans prix d'achat** : si des produits vendus sur la période n'ont pas de prix d'achat, un avertissement indique le montant de ces ventes et le nom des produits. Ces ventes comptent entièrement comme marge, ce qui gonfle le résultat : il faut renseigner leur prix d'achat dans la fiche produit.
+- **Argent disponible (estimation)** : le commerçant saisit une fois, par boutique, l'argent qu'il avait (caisse, Mobile Money, banque) à une date donnée, avec **Définir le solde de départ** (Compta mobile et web). Stockman estime ensuite l'argent disponible : solde de départ + encaissements depuis cette date (part payée des ventes et remboursements de dettes) − dépenses payées depuis (achats de marchandise compris, puisque c'est de l'argent sorti) − commandes fournisseurs reçues depuis. C'est une estimation : elle suppose que les dépenses et les commandes reçues ont été payées. Le solde de départ peut être modifié ou supprimé à tout moment ; il est propre à chaque boutique.
 
 ### Comment filtrer par période ?
 - Boutons en haut : Aujourd'hui, Cette semaine, Ce mois, Personnalisé (choisir les dates)
