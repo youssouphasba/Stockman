@@ -107,7 +107,8 @@ export default function SubscriptionPlans({ embedded = false }: { embedded?: boo
     const isNative = Platform.OS !== 'web';
     const isIOS = Platform.OS === 'ios';
     const userCurrency = data?.currency || user?.currency || 'XOF';
-    const useMobileMoney = data?.use_mobile_money ?? ['XOF', 'XAF', 'GNF', 'CDF'].includes(userCurrency);
+    // Prix de repli quand le serveur ne répond pas : FCFA pour les comptes en franc CFA, euros sinon.
+    const showFcfaPrice = ['XOF', 'XAF'].includes(userCurrency);
 
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -182,7 +183,7 @@ export default function SubscriptionPlans({ embedded = false }: { embedded?: boo
     const shouldShowPurchaseAction = isBillingAdmin && !data?.is_demo && !isEnterpriseManagedOnWeb && selectedPlan !== 'enterprise' && !isSelectedPlanCurrent;
     const billingCountry = COUNTRIES.find((country) => country.code === (data?.country_code || user?.country_code)) || COUNTRIES[0];
     const getPlanPrice = (plan: PlanConfig) => data?.effective_prices?.[plan.key]?.display_price || (
-        useMobileMoney ? `${plan.priceXOF} ${t('common.currency_default')}` : plan.priceEUR
+        showFcfaPrice ? `${plan.priceXOF} ${t('common.currency_default')}` : plan.priceEUR
     );
     const selectedPrice = getPlanPrice(selectedPlanConfig);
     const storeLabel = isIOS ? t('subscription.store_app_store') : t('subscription.store_google_play');
@@ -524,7 +525,6 @@ export default function SubscriptionPlans({ embedded = false }: { embedded?: boo
                 {data?.subscription_end && (
                     <Text style={styles.renewalText}>
                         {t('subscription.renewal', { date: new Date(data.subscription_end).toLocaleDateString(i18n.language) })}
-                        {data.subscription_provider === 'flutterwave' ? t('subscription.mobile_money_label') : ''}
                     </Text>
                 )}
 

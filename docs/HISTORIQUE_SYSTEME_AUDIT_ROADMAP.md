@@ -70,7 +70,7 @@ Un événement doit permettre de répondre immédiatement à ces questions :
 - `session_id`
 - `source_app` : `web`, `mobile`, `admin`, `system`
 - `device_type`
-- `provider` si applicable : `firebase`, `google`, `apple`, `stripe`, `flutterwave`, `app_store`, `play_store`, etc.
+- `provider` si applicable : `firebase`, `google`, `apple`, `stripe`, `app_store`, `play_store`, etc.
 - `reason`
 - `summary`
 - `metadata`
@@ -396,7 +396,7 @@ L'historique ne doit pas être une simple liste. Toute ligne utile doit permettr
 - pays ;
 - type de boutique ;
 - canal de vérification : téléphone, e-mail, Google, Apple ;
-- type de paiement : Stripe, Flutterwave, App Store, Play Store ;
+- type de paiement : Stripe, App Store, Play Store ;
 - présence d'erreur ;
 - événement ayant généré une action corrective disponible ;
 - événement avec avant/après ;

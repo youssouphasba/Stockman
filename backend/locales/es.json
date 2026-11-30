@@ -1359,7 +1359,7 @@
         "q": "¿Qué es el botón (i) de las tarjetas de indicadores?"
       },
       "q22": {
-        "a": "En Suscripción, toque «Restaurar mi suscripción». La aplicación encuentra su compra mediante su cuenta de Play Store, App Store o Flutterwave sin volver a pagar.",
+        "a": "En Suscripción, toque «Restaurar mi suscripción». La aplicación encuentra su compra mediante su cuenta de Play Store o App Store sin volver a pagar.",
         "q": "¿Cómo recupero mi suscripción tras cambiar de teléfono?"
       }
     },
@@ -1928,7 +1928,7 @@
           "t": "Mejorar el plan"
         },
         "f3": {
-          "d": "Mobile Money con Flutterwave (África), compra integrada en Play Store/App Store o Stripe en EUR. Elija lo que más le convenga.",
+          "d": "Compra integrada en Play Store/App Store en la aplicación móvil, o tarjeta bancaria (Stripe) en la aplicación web. Elija lo que más le convenga.",
           "t": "Pago"
         },
         "f4": {
@@ -3146,7 +3146,6 @@
     "free_trial": "Prueba gratuita",
     "iap_not_available": "Las compras in-app no están disponibles. Usa Mobile Money.",
     "mm_providers": "Orange Money, Wave, MTN Money, Moov Money",
-    "mobile_money_label": " (Mobile Money)",
     "mobile_only": "Application mobile",
     "no_purchase_found": "No se encontró ninguna compra.",
     "pay_app_store": "Pagar vía App Store",
@@ -5395,7 +5394,6 @@
     "expires": "Vencidos",
     "filtres_installations_anonymes": "Filtros de instalaciones anónimas:",
     "firebase": "Firebase",
-    "flutterwave": "Flutterwave",
     "francais": "Francés",
     "generation": "Generando…",
     "generer_avec_l_ia": "Generar con IA",

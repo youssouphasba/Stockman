@@ -1359,7 +1359,7 @@
         "q": "Что за кнопка (i) на карточках показателей?"
       },
       "q22": {
-        "a": "В разделе «Подписка» нажмите «Восстановить подписку». Приложение найдёт покупку через Play Store, App Store или Flutterwave без повторной оплаты.",
+        "a": "В разделе «Подписка» нажмите «Восстановить подписку». Приложение найдёт покупку через Play Store или App Store без повторной оплаты.",
         "q": "Как вернуть подписку после смены телефона?"
       }
     },
@@ -1928,7 +1928,7 @@
           "t": "Повысить тариф"
         },
         "f3": {
-          "d": "Мобильные деньги через Flutterwave (Африка), покупка в Play Store/App Store или Stripe в евро. Выбирайте удобный способ.",
+          "d": "Покупка в мобильном приложении через Play Store/App Store или банковская карта (Stripe) в веб-приложении. Выбирайте удобный способ.",
           "t": "Оплата"
         },
         "f4": {
@@ -3115,7 +3115,6 @@
     "free_trial": "Бесплатная пробная версия",
     "iap_not_available": "Покупки в приложении недоступны. Используйте Mobile Money.",
     "mm_providers": "Orange Money, Wave, MTN Money, Moov Money",
-    "mobile_money_label": " (Mobile Money)",
     "mobile_only": "Mobile app",
     "no_purchase_found": "Покупка не найдена.",
     "pay_app_store": "Оплатить через App Store",
@@ -5314,7 +5313,6 @@
     "expires": "Истёкшие",
     "filtres_installations_anonymes": "Фильтры анонимных установок:",
     "firebase": "Firebase",
-    "flutterwave": "Flutterwave",
     "francais": "Французский",
     "generation": "Создание…",
     "generer_avec_l_ia": "Создать с ИИ",

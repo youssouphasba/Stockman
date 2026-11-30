@@ -326,7 +326,7 @@ async def set_active_store(store_data: dict, user: User = Depends(require_auth))
 ### I5 — Upgrade de plan non reflété côté client sans reconnexion
 
 **Fichiers** :
-- `backend/server.py` — webhook Flutterwave (~ ligne 1436)
+- `backend/server.py` — webhooks de paiement (Stripe, RevenueCat)
 - `frontend/contexts/AuthContext.tsx`
 
 **Problème** : Quand un paiement est confirmé via webhook, `user.plan` est mis à jour en DB. Mais le JWT en mémoire côté mobile contient encore le **plan précédent**. L'utilisateur doit se déconnecter/reconnecter pour obtenir les nouvelles fonctionnalités.
@@ -334,7 +334,7 @@ async def set_active_store(store_data: dict, user: User = Depends(require_auth))
 **Correction côté backend** : Après mise à jour du plan via webhook, envoyer une notification push invitant le client à rafraîchir :
 
 ```python
-# Dans le handler webhook Flutterwave, après le update_one :
+# Dans le handler webhook de paiement, après le update_one :
 await notification_service.notify_user(
     db, pending["user_id"],
     "🎉 Plan mis à jour !",

@@ -1359,7 +1359,7 @@
         "q": "Gösterge kartlarındaki (i) düğmesi nedir?"
       },
       "q22": {
-        "a": "Abonelik’te “Aboneliğimi geri yükle”ye dokunun. Uygulama, satın alımınızı Play Store, App Store veya Flutterwave hesabınızdan yeniden ödeme yapmadan bulur.",
+        "a": "Abonelik’te “Aboneliğimi geri yükle”ye dokunun. Uygulama, satın alımınızı Play Store veya App Store hesabınızdan yeniden ödeme yapmadan bulur.",
         "q": "Telefon değiştirdikten sonra aboneliğimi nasıl geri alırım?"
       }
     },
@@ -1928,7 +1928,7 @@
           "t": "Paketi yükselt"
         },
         "f3": {
-          "d": "Flutterwave ile Mobil para (Afrika), Play Store/App Store uygulama içi satın alma veya EUR ile Stripe. Size uygun olanı seçin.",
+          "d": "Mobil uygulamada Play Store/App Store üzerinden uygulama içi satın alma veya web uygulamasında banka kartı (Stripe). Size uygun olanı seçin.",
           "t": "Ödeme"
         },
         "f4": {
@@ -3146,7 +3146,6 @@
     "free_trial": "Ücretsiz deneme",
     "iap_not_available": "Uygulama içi satın alımlar mevcut değil. Mobile Money kullanın.",
     "mm_providers": "Orange Money, Wave, MTN Money, Moov Money",
-    "mobile_money_label": " (Mobile Money)",
     "mobile_only": "Mobile app",
     "no_purchase_found": "Satın alma bulunamadı.",
     "pay_app_store": "App Store ile öde",
@@ -5395,7 +5394,6 @@
     "expires": "Süresi dolanlar",
     "filtres_installations_anonymes": "Anonim kurulum filtreleri:",
     "firebase": "Firebase",
-    "flutterwave": "Flutterwave",
     "francais": "Fransızca",
     "generation": "Oluşturuluyor…",
     "generer_avec_l_ia": "YZ ile oluştur",

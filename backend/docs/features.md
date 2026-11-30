@@ -643,7 +643,7 @@ Sur mobile, les réglages de la boutique en ligne se chargent indépendamment de
 
 ### Note backoffice admin (stabilite abonnements)
 - Dans l'onglet **Abonnements** du backoffice, si le MRR n'est pas encore fourni par l'API, l'interface affiche `-`.
-- Si un compte n'a pas de liens de paiement, l'interface affiche `Stripe: —` et `Mobile Money: —` sans erreur.
+- Si un compte n'a pas de liens de paiement, l'interface affiche `Stripe: —` sans erreur.
 
 ### Quels sont les plans disponibles ?
 | Plan | Prix FCFA/mois | Prix EUR/mois | Boutiques | Employés | Web |
@@ -660,12 +660,12 @@ Sur mobile, les réglages de la boutique en ligne se chargent indépendamment de
 - **Messages de l'administrateur (tous les plans)** : à l'ouverture de l'application mobile, ou au retour dans l'application, chaque message non lu s'affiche d'abord dans une fenêtre, du plus ancien au plus récent (« Message suivant », puis « J'ai compris » ; « Ouvrir » mène à l'écran ou au lien prévu). Fermer la fenêtre marque le message comme lu ; il reste consultable depuis l'Accueil ou l'icône mégaphone. La fenêtre ne s'affiche jamais pendant le guide de démarrage.
 - **E-com sur mobile** : Starter, Pro et Enterprise disposent du même onglet et du même espace opérationnel, même si la vitrine publique est désactivée ou pas encore configurée. Ils y retrouvent les commandes, la recherche, les filtres par statut, l'historique, les détails, les actions autorisées et les statistiques. L'erreur de chargement des statistiques ne bloque pas les commandes. La configuration de la vitrine reste dans Paramètres > Boutique en ligne. Les permissions et les contrôles d'accès existants continuent de s'appliquer.
 - **Commandes à traiter** : une pastille sur l'onglet E-com (mobile) et sur « Commandes » dans le menu (web) indique le nombre de commandes qui attendent un geste du commerçant : paiement annoncé à vérifier, commande à confirmer, à préparer ou à livrer. Elle se met à jour toute seule, sans notification supplémentaire. Une livraison Denkma en cours n'est pas comptée.
-- Dans la liste, chaque commande qui attend un geste est entourée d'un halo et porte l'étiquette « À faire » suivie de l'action (par exemple « À faire : Paiement reçu »). L'animation est coupée quand le téléphone ou le navigateur demande moins de mouvement. Les actions sont de vrais boutons : la prochaine étape est en couleur pleine, les autres gestes sont encadrés.
+- Dans la liste, chaque commande qui attend un geste est entourée d'un halo et porte l'étiquette « À faire » suivie de l'action (par exemple « À faire : Paiement reçu »). L'animation est coupée quand le téléphone ou le navigateur demande moins de mouvement. Une seule action d'avancement est proposée à la fois, dans l'ordre : paiement reçu, confirmer, en préparation, prête, livrer. Seules restent à côté les corrections (« Paiement confirmé par erreur ») et l'annulation.
 - **Commandes en ligne sur le web** : le comportement actuel reste inchangé et l'entrée de la barre latérale suit toujours l'activation du site. Les commandes déjà reçues lorsque la vitrine est désactivée restent accessibles depuis le raccourci Commandes des Paramètres.
 
 ### Comment mettre à niveau son abonnement ?
 - **Paramètres** → **Abonnement** → **Changer de plan**
-- Paiement via Mobile Money (Orange Money, Wave, MTN) ou carte bancaire
+- Paiement par achat in-app (Play Store ou App Store) dans l'application mobile, ou par carte bancaire (Stripe) sur l'application web, y compris pour les comptes en FCFA
 
 ---
 

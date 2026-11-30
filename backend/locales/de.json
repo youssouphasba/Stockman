@@ -1359,7 +1359,7 @@
         "q": "Was ist die Schaltfläche (i) auf den Kennzahlkarten?"
       },
       "q22": {
-        "a": "Tippen Sie unter Abo auf „Mein Abo wiederherstellen“. Die App findet Ihren Kauf über Ihr Play-Store-, App-Store- oder Flutterwave-Konto, ohne erneute Zahlung.",
+        "a": "Tippen Sie unter Abo auf „Mein Abo wiederherstellen“. Die App findet Ihren Kauf über Ihr Play-Store- oder App-Store-Konto, ohne erneute Zahlung.",
         "q": "Wie stelle ich mein Abo nach einem Handywechsel wieder her?"
       }
     },
@@ -1928,7 +1928,7 @@
           "t": "Upgrade"
         },
         "f3": {
-          "d": "Mobile Money über Flutterwave (Afrika), In-App-Kauf über Play Store/App Store oder Stripe in EUR. Wählen Sie, was zu Ihnen passt.",
+          "d": "In-App-Kauf über Play Store/App Store in der mobilen App oder Bankkarte (Stripe) in der Web-App. Wählen Sie, was zu Ihnen passt.",
           "t": "Zahlung"
         },
         "f4": {
@@ -3146,7 +3146,6 @@
     "free_trial": "Kostenlose Testversion",
     "iap_not_available": "In-App-Käufe sind nicht verfügbar. Verwenden Sie Mobile Money.",
     "mm_providers": "Orange Money, Wave, MTN Money, Moov Money",
-    "mobile_money_label": " (Mobile Money)",
     "mobile_only": "Mobile app",
     "no_purchase_found": "Kein Kauf gefunden.",
     "pay_app_store": "Über App Store zahlen",
@@ -5395,7 +5394,6 @@
     "expires": "Abgelaufen",
     "filtres_installations_anonymes": "Filter für anonyme Installationen:",
     "firebase": "Firebase",
-    "flutterwave": "Flutterwave",
     "francais": "Französisch",
     "generation": "Wird erstellt…",
     "generer_avec_l_ia": "Mit KI erstellen",

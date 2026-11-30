@@ -1,6 +1,6 @@
 ﻿import { NextRequest, NextResponse } from 'next/server';
 
-const ALLOWED_HOST_SUFFIXES = ['stripe.com', 'flutterwave.com'];
+const ALLOWED_HOST_SUFFIXES = ['stripe.com'];
 
 function isAllowedTarget(url: URL) {
   if (url.protocol !== 'https:') return false;

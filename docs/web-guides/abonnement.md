@@ -66,14 +66,12 @@ Le nom et l'email de facturation peuvent etre mis a jour avant un paiement.
 
 ### Informations paiement
 
-Deux canaux peuvent etre proposes selon la devise :
-
-- `Stripe` pour la carte bancaire
-- `Flutterwave` pour Mobile Money
+Sur l'application web, l'abonnement se paie par carte bancaire avec `Stripe`, quelle que soit la devise.
+Sur telephone, il se prend depuis le Play Store ou l'App Store.
 
 Les liens envoyes par email ou generes depuis l'administration ne doivent pas pointer vers la page publique des tarifs.
-Ils utilisent un lien Stockman signe qui identifie le compte, le plan et le canal de paiement, puis cree une session
-Stripe ou Flutterwave au moment du clic. Ainsi, le paiement est rattache au bon compte, meme si le client ouvre le lien
+Ils utilisent un lien Stockman signe qui identifie le compte et le plan, puis cree une session
+Stripe au moment du clic. Ainsi, le paiement est rattache au bon compte, meme si le client ouvre le lien
 plus tard.
 
 Sur la page publique des tarifs :
@@ -92,7 +90,7 @@ La section du bas affiche l'historique disponible. Si aucun document n'existe en
 1. Ouvrir **Abonnement**.
 2. Verifier le contact de facturation, le pays et la devise.
 3. Choisir la carte `Enterprise`.
-4. Lancer le paiement par carte ou Mobile Money selon la devise.
+4. Lancer le paiement par carte bancaire.
 5. Attendre la confirmation du paiement.
 6. Revenir sur le web app : le meme compte passe alors en `Enterprise`.
 

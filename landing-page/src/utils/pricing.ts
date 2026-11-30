@@ -6,7 +6,7 @@ export type PricingPlanQuote = {
     display_currency: string;
     amount: string;
     display_price: string;
-    provider: 'flutterwave' | 'stripe';
+    provider: 'stripe';
 };
 
 export type PublicPricingResponse = {
@@ -15,8 +15,7 @@ export type PublicPricingResponse = {
     currency: string;
     display_currency: string;
     pricing_region: string;
-    recommended_checkout_provider: 'flutterwave' | 'stripe';
-    use_mobile_money: boolean;
+    recommended_checkout_provider: 'stripe';
     can_change_billing_country: boolean;
     fallback_used?: boolean;
     plans: Record<'starter' | 'pro' | 'enterprise', PricingPlanQuote>;
@@ -27,13 +26,12 @@ const DEFAULT_FALLBACK: PublicPricingResponse = {
     currency: 'XOF',
     display_currency: 'FCFA',
     pricing_region: 'fcfa',
-    recommended_checkout_provider: 'flutterwave',
-    use_mobile_money: true,
+    recommended_checkout_provider: 'stripe',
     can_change_billing_country: true,
     plans: {
-        starter: { plan: 'starter', currency: 'XOF', display_currency: 'FCFA', amount: '2500', display_price: '2 500 FCFA', provider: 'flutterwave' },
-        pro: { plan: 'pro', currency: 'XOF', display_currency: 'FCFA', amount: '4900', display_price: '4 900 FCFA', provider: 'flutterwave' },
-        enterprise: { plan: 'enterprise', currency: 'XOF', display_currency: 'FCFA', amount: '9900', display_price: '9 900 FCFA', provider: 'flutterwave' },
+        starter: { plan: 'starter', currency: 'XOF', display_currency: 'FCFA', amount: '2500', display_price: '2 500 FCFA', provider: 'stripe' },
+        pro: { plan: 'pro', currency: 'XOF', display_currency: 'FCFA', amount: '4900', display_price: '4 900 FCFA', provider: 'stripe' },
+        enterprise: { plan: 'enterprise', currency: 'XOF', display_currency: 'FCFA', amount: '9900', display_price: '9 900 FCFA', provider: 'stripe' },
     },
 };
 
@@ -48,7 +46,6 @@ function buildLocalFallback(countryCode: string): PublicPricingResponse {
             display_currency: 'EUR',
             pricing_region: 'europe',
             recommended_checkout_provider: 'stripe',
-            use_mobile_money: false,
             plans: {
                 starter: { plan: 'starter', currency: 'EUR', display_currency: 'EUR', amount: '6.99', display_price: '6,99 €', provider: 'stripe' },
                 pro: { plan: 'pro', currency: 'EUR', display_currency: 'EUR', amount: '9.99', display_price: '9,99 €', provider: 'stripe' },

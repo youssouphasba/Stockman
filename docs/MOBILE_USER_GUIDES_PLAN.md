@@ -1463,7 +1463,6 @@ L'écran est organisé en sections repliables (`SettingsAccordionSection`).
 
 | Bouton | Condition | Action |
 |--------|-----------|--------|
-| Payer par Flutterwave | Afrique (Mobile Money) | Redirige vers le paiement Flutterwave |
 | Payer par RevenueCat | Play Store / App Store | Lance l'achat in-app via RevenueCat |
 | Aide test Google Play | Android (test interne) | Rappelle d'utiliser un compte testeur autorisé (tests de licence + piste de test) |
 | Contacter pour Enterprise | Toujours visible | Ouvre le formulaire de contact Enterprise |
@@ -1614,7 +1613,7 @@ L'écran admin est organisé en segments navigables horizontalement.
 | Élément | Description |
 |---------|-------------|
 | Vue d'ensemble | Total actifs, en essai, expirés, en grâce |
-| Liste des comptes | Avec statut, provider (Stripe/Flutterwave/RevenueCat), plan |
+| Liste des comptes | Avec statut, provider (Stripe/RevenueCat), plan |
 | Événements | Historique des changements d'abonnement |
 | Alertes | Comptes en situation critique |
 | Recherche | Par email ou nom |

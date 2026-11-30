@@ -1359,7 +1359,7 @@
         "q": "指标卡上的（i）按钮是什么？"
       },
       "q22": {
-        "a": "在“订阅”中点按“恢复我的订阅”，应用会通过您的 Play Store、App Store 或 Flutterwave 账户找回购买记录，无需再次付款。",
+        "a": "在“订阅”中点按“恢复我的订阅”，应用会通过您的 Play Store 或 App Store 账户找回购买记录，无需再次付款。",
         "q": "换手机后如何找回订阅？"
       }
     },
@@ -1928,7 +1928,7 @@
           "t": "升级"
         },
         "f3": {
-          "d": "可通过 Flutterwave 移动支付（非洲）、Play Store/App Store 应用内购买或 Stripe 欧元付款，任选其一。",
+          "d": "可在手机应用中通过 Play Store/App Store 应用内购买，或在网页版中使用银行卡（Stripe）付款，任选其一。",
           "t": "付款"
         },
         "f4": {
@@ -3115,7 +3115,6 @@
     "free_trial": "免费试用",
     "iap_not_available": "应用内购买不可用。请使用Mobile Money。",
     "mm_providers": "Orange Money, Wave, MTN Money, Moov Money",
-    "mobile_money_label": " (Mobile Money)",
     "mobile_only": "Mobile app",
     "no_purchase_found": "未找到购买记录。",
     "pay_app_store": "通过App Store支付",
@@ -5314,7 +5313,6 @@
     "expires": "已过期",
     "filtres_installations_anonymes": "匿名安装筛选：",
     "firebase": "Firebase",
-    "flutterwave": "Flutterwave",
     "francais": "法语",
     "generation": "正在生成…",
     "generer_avec_l_ia": "AI 生成",

@@ -126,7 +126,7 @@
     "pay": "2. Pay",
     "pay_description": "Choisissez le paiement par carte ou par Mobile Money, selon votre devise.",
     "activate": "3. Activate",
-    "activate_description": "L’accès complet au web s’active dès que Stripe ou Flutterwave confirme le paiement.",
+    "activate_description": "L’accès complet au web s’active dès que Stripe confirme le paiement par carte.",
     "unchanged": "Ce qui ne change pas",
     "account": "Vous gardez votre compte principal.",
     "data": "Vos boutiques et vos données sont conservées.",
@@ -2843,7 +2843,6 @@
       "pricing_region": "Région tarifaire : {{region}}",
       "billing_country_correction": "Si une correction est nécessaire, contactez le support avant la facturation.",
       "upgrade_card": "Passer à Enterprise par carte ({{currency}})",
-      "upgrade_mobile_money": "Passer à Enterprise via Mobile Money ({{currency}})",
       "retry": "Réessayer"
     },
     "mobile_menu": "Ouvrir le menu",

@@ -1359,7 +1359,7 @@
         "q": "ما هو زر (i) على بطاقات المؤشرات؟"
       },
       "q22": {
-        "a": "في الاشتراك، المس «استعادة اشتراكي». يجد التطبيق عملية الشراء عبر حساب Play Store أو App Store أو Flutterwave دون دفع جديد.",
+        "a": "في الاشتراك، المس «استعادة اشتراكي». يجد التطبيق عملية الشراء عبر حساب Play Store أو App Store دون دفع جديد.",
         "q": "كيف أستعيد اشتراكي بعد تغيير الهاتف؟"
       }
     },
@@ -1928,7 +1928,7 @@
           "t": "الترقية"
         },
         "f3": {
-          "d": "الدفع عبر الهاتف بواسطة Flutterwave (إفريقيا)، أو الشراء داخل التطبيق عبر Play Store/App Store، أو Stripe باليورو. اختر ما يناسبك.",
+          "d": "الشراء داخل تطبيق الهاتف عبر Play Store/App Store، أو البطاقة البنكية (Stripe) في تطبيق الويب. اختر ما يناسبك.",
           "t": "الدفع"
         },
         "f4": {
@@ -3116,7 +3116,6 @@
     "free_trial": "تجربة مجانية",
     "iap_not_available": "المشتريات داخل التطبيق غير متاحة. استخدم Mobile Money.",
     "mm_providers": "Orange Money، Wave، MTN Money، Moov Money",
-    "mobile_money_label": " (موبايل موني)",
     "mobile_only": "Mobile app",
     "no_purchase_found": "لم يتم العثور على عملية شراء.",
     "pay_app_store": "الدفع عبر App Store",
@@ -5315,7 +5314,6 @@
     "expires": "منتهية",
     "filtres_installations_anonymes": "فلاتر التثبيتات المجهولة:",
     "firebase": "Firebase",
-    "flutterwave": "Flutterwave",
     "francais": "الفرنسية",
     "generation": "جارٍ الإنشاء…",
     "generer_avec_l_ia": "إنشاء بالذكاء الاصطناعي",

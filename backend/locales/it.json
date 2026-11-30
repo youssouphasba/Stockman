@@ -1359,7 +1359,7 @@
         "q": "Cos’è il pulsante (i) sulle schede indicatori?"
       },
       "q22": {
-        "a": "In Abbonamento, tocca «Ripristina il mio abbonamento». L’app ritrova l’acquisto tramite il tuo account Play Store, App Store o Flutterwave senza pagare di nuovo.",
+        "a": "In Abbonamento, tocca «Ripristina il mio abbonamento». L’app ritrova l’acquisto tramite il tuo account Play Store o App Store senza pagare di nuovo.",
         "q": "Come recupero l’abbonamento dopo aver cambiato telefono?"
       }
     },
@@ -1928,7 +1928,7 @@
           "t": "Passa a un piano superiore"
         },
         "f3": {
-          "d": "Mobile Money tramite Flutterwave (Africa), acquisto in-app Play Store/App Store o Stripe in EUR. Scegli ciò che preferisci.",
+          "d": "Acquisto in-app Play Store/App Store nell'app mobile, oppure carta bancaria (Stripe) nell'app web. Scegli ciò che preferisci.",
           "t": "Pagamento"
         },
         "f4": {
@@ -3146,7 +3146,6 @@
     "free_trial": "Prova gratuita",
     "iap_not_available": "Gli acquisti in-app non sono disponibili. Usa Mobile Money.",
     "mm_providers": "Orange Money, Wave, MTN Money, Moov Money",
-    "mobile_money_label": " (Mobile Money)",
     "mobile_only": "Mobile app",
     "no_purchase_found": "Nessun acquisto trovato.",
     "pay_app_store": "Paga tramite App Store",
@@ -5395,7 +5394,6 @@
     "expires": "Scaduti",
     "filtres_installations_anonymes": "Filtri installazioni anonime:",
     "firebase": "Firebase",
-    "flutterwave": "Flutterwave",
     "francais": "Francese",
     "generation": "Generazione…",
     "generer_avec_l_ia": "Genera con l’IA",

@@ -301,7 +301,7 @@ Mieux observer et contrôler les appels IA déjà présents dans le projet.
 | Application web (Next.js SSR) | Vercel |
 | Backend FastAPI | Railway |
 | Logique métier | Railway |
-| Paiements (Stripe, Flutterwave, RevenueCat) | Railway |
+| Paiements (Stripe, RevenueCat) | Railway |
 | Base de données MongoDB | MongoDB Atlas |
 
 ## Ordre d'implémentation recommandé

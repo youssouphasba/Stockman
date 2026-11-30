@@ -936,7 +936,6 @@ export default function AdminDashboard() {
                 filters={[
                     { id: 'all', label: t('admin_screen.tous_les_providers') },
                     { id: 'stripe', label: t('admin_screen.stripe') },
-                    { id: 'flutterwave', label: t('admin_screen.flutterwave') },
                     { id: 'revenuecat', label: t('admin_screen.revenuecat') },
                     { id: 'none', label: t('admin_screen.sans_provider') },
                 ]}

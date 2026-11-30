@@ -1359,7 +1359,7 @@
         "q": "KPI कार्ड पर (i) बटन क्या है?"
       },
       "q22": {
-        "a": "सदस्यता में ‘मेरी सदस्यता बहाल करें’ पर टैप करें। ऐप आपका Play Store, App Store या Flutterwave खाता देखकर बिना दोबारा भुगतान ख़रीद ढूँढ लेता है।",
+        "a": "सदस्यता में ‘मेरी सदस्यता बहाल करें’ पर टैप करें। ऐप आपका Play Store या App Store खाता देखकर बिना दोबारा भुगतान ख़रीद ढूँढ लेता है।",
         "q": "फ़ोन बदलने के बाद सदस्यता कैसे वापस पाऊँ?"
       }
     },
@@ -1928,7 +1928,7 @@
           "t": "अपग्रेड करें"
         },
         "f3": {
-          "d": "Flutterwave से मोबाइल मनी (अफ़्रीका), Play Store/App Store में इन-ऐप ख़रीद या EUR में Stripe। जो सही लगे चुनें।",
+          "d": "मोबाइल ऐप में Play Store/App Store से इन-ऐप ख़रीद, या वेब ऐप में बैंक कार्ड (Stripe)। जो सही लगे चुनें।",
           "t": "भुगतान"
         },
         "f4": {
@@ -3146,7 +3146,6 @@
     "free_trial": "मुफ्त परीक्षण",
     "iap_not_available": "इन-ऐप खरीदारी उपलब्ध नहीं है। Mobile Money का उपयोग करें।",
     "mm_providers": "Orange Money, Wave, MTN Money, Moov Money",
-    "mobile_money_label": " (Mobile Money)",
     "mobile_only": "Mobile app",
     "no_purchase_found": "कोई खरीदारी नहीं मिली।",
     "pay_app_store": "App Store के माध्यम से भुगतान करें",
@@ -5395,7 +5394,6 @@
     "expires": "समाप्त",
     "filtres_installations_anonymes": "गुमनाम इंस्टॉल फ़िल्टर:",
     "firebase": "Firebase",
-    "flutterwave": "Flutterwave",
     "francais": "फ़्रेंच",
     "generation": "बन रहा है…",
     "generer_avec_l_ia": "एआई से बनाएँ",

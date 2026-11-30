@@ -662,24 +662,9 @@ async def delete_account(confirmation: PasswordConfirmation, user: User = Depend
 
 ---
 
-### M5 — Webhook Flutterwave : si FLW_HASH est vide, tout passe
+### M5 — (sans objet) Webhook Flutterwave
 
-**Fichier** : `backend/server.py` lignes 1388-1391
-**Code actuel** :
-```python
-if FLW_HASH and verif_hash != FLW_HASH:
-```
-Si `FLW_HASH` est vide/None → la condition est False → le webhook passe sans vérification.
-
-**Correction** :
-```python
-if not FLW_HASH:
-    logger.error("CRITICAL: FLW_HASH not configured! Rejecting webhook.")
-    raise HTTPException(status_code=500, detail="Webhook configuration error")
-if verif_hash != FLW_HASH:
-    logger.warning("Flutterwave webhook: invalid verif-hash")
-    raise HTTPException(status_code=400, detail="Signature invalide")
-```
+Flutterwave a été retiré du projet le 2026-11-30 : son webhook n'existe plus.
 
 ---
 
@@ -903,7 +888,7 @@ for (const sale of queue) {
 ### F2 — Pas de rotation automatique des clés API tierces
 
 **Impact** : Si une clé fuite, intervention manuelle requise.
-**Action** : Documenter la procédure de rotation de chaque clé (Twilio, Gemini, Flutterwave, Stripe, Expo). Créer un runbook.
+**Action** : Documenter la procédure de rotation de chaque clé (Twilio, Gemini, Stripe, Expo). Créer un runbook.
 
 ---
 
@@ -969,7 +954,6 @@ secure=IS_PROD,  # True en prod, False en dev
 | Variable | Où | Action |
 |----------|-----|--------|
 | `JWT_SECRET` | Railway/Prod | Vérifier qu'il est défini et complexe (min 64 caractères) |
-| `FLW_HASH` | Railway/Prod | Vérifier qu'il est défini (pour les webhooks Flutterwave) |
 | `APP_ENV=production` | Railway/Prod | Vérifier que c'est bien `production` |
 | `ALLOWED_ORIGIN` | Railway/Prod | Définir les origines autorisées : `https://app.stockman.sn,https://stockman.sn` |
 | `NEXT_PUBLIC_API_URL` | Vercel/Web-app | Vérifier qu'il pointe vers la bonne URL prod |
@@ -987,10 +971,10 @@ secure=IS_PROD,  # True en prod, False en dev
 - **Vérifier** que MongoDB est en mode replica set (nécessaire pour les transactions — corrections M4, M8)
 - Sur MongoDB Atlas, c'est le cas par défaut. Sur un VPS, il faut le configurer.
 
-### 4. Configuration Flutterwave/Stripe
+### 4. Configuration Stripe
 
-- **Vérifier** que `FLW_HASH` est correctement configuré dans le dashboard Flutterwave
-- **Tester** le webhook avec un paiement test après la correction M5
+- **Vérifier** que `STRIPE_WEBHOOK_SECRET` est configuré et que le webhook Stripe pointe vers `/api/webhooks/stripe`
+- **Tester** le webhook avec un paiement test
 
 ### 5. Monitoring à mettre en place
 
@@ -1005,7 +989,7 @@ secure=IS_PROD,  # True en prod, False en dev
 - [ ] Les variables d'environnement sont vérifiées (tableau ci-dessus)
 - [ ] Un test manuel de chaque endpoint critique est fait
 - [ ] Twilio fonctionne en prod (envoyer un OTP test)
-- [ ] Le webhook Flutterwave fonctionne (paiement test)
+- [ ] Le webhook Stripe fonctionne (paiement test)
 - [ ] CORS est restrictif en production (tester depuis un domaine non autorisé)
 
 ---

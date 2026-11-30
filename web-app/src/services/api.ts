@@ -505,7 +505,7 @@ export type PricingPlanQuote = {
     display_currency: string;
     amount: string;
     display_price: string;
-    provider: 'flutterwave' | 'stripe';
+    provider: 'stripe';
 };
 
 export type PricingPublicResponse = {
@@ -514,8 +514,7 @@ export type PricingPublicResponse = {
     currency: string;
     display_currency: string;
     pricing_region: string;
-    recommended_checkout_provider: 'flutterwave' | 'stripe';
-    use_mobile_money: boolean;
+    recommended_checkout_provider: 'stripe';
     can_change_billing_country: boolean;
     fallback_used?: boolean;
     plans: Record<'starter' | 'pro' | 'enterprise', PricingPlanQuote>;
@@ -533,18 +532,17 @@ export type SubscriptionData = {
     can_use_advanced_features?: boolean;
     trial_ends_at?: string;
     subscription_end?: string;
-    subscription_provider: 'none' | 'revenuecat' | 'flutterwave' | 'stripe' | '';
+    subscription_provider: 'none' | 'revenuecat' | 'stripe' | '';
     remaining_days: number;
     is_trial: boolean;
     country_code: string;
     currency: string;
     pricing_region: string;
     effective_prices: Record<'starter' | 'pro' | 'enterprise', PricingPlanQuote>;
-    recommended_checkout_provider: 'flutterwave' | 'stripe';
+    recommended_checkout_provider: 'stripe';
     can_change_billing_country: boolean;
     billing_contact_name?: string;
     billing_contact_email?: string;
-    use_mobile_money?: boolean;
     is_demo?: boolean;
     demo_session_id?: string | null;
     demo_type?: string | null;
@@ -2819,7 +2817,6 @@ export const pricing = {
 export const subscription = {
     getDetails: () => request<SubscriptionData>('/subscription/me'),
     sync: () => request<{ plan: string; status: string }>('/subscription/sync', { method: 'POST' }),
-    checkout: (plan: string) => request<{ payment_url: string; transaction_id: string }>(`/billing/checkout?plan=${plan}`, { method: 'POST' }),
     stripeCheckout: (plan: string) => request<{ checkout_url: string; session_id: string }>(`/billing/stripe-checkout?plan=${plan}`, { method: 'POST' }),
 };
 

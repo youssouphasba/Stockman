@@ -1241,6 +1241,12 @@ async def create_indexes_and_init():
                 await db.customers.create_index([("user_id", 1), ("created_at", -1)])
                 await db.customers.create_index([("user_id", 1), ("store_id", 1), ("created_at", -1)])
                 await db.customers.create_index([("name", "text"), ("phone", "text")]) # Text search index
+                # Fiche client (achats, dette), créances de la Compta et rapprochement par téléphone.
+                await db.sales.create_index([("user_id", 1), ("customer_id", 1), ("created_at", -1)])
+                await db.customer_payments.create_index([("user_id", 1), ("customer_id", 1), ("created_at", -1)])
+                await db.customers.create_index([("user_id", 1), ("store_id", 1), ("phone", 1)])
+                await db.customers.create_index([("user_id", 1), ("current_debt", -1)])
+                await db.customers.create_index([("user_id", 1), ("import_batch_id", 1)], sparse=True)
                 await db.customers.create_index("demo_session_id")
                 await db.customer_payments.create_index("demo_session_id")
                 await db.sales.create_index("demo_session_id")
@@ -1394,21 +1400,13 @@ Anticipez dès maintenant pour ne pas être interrompu dans votre activité.<br>
                 logger.error(f"Failed to send trial reminder to {to_email}: {e}")
 
         async def build_payment_links_for_account(account_doc: dict, owner_doc: dict, plan: str) -> dict:
-            links = {"stripe_url": None, "flutterwave_url": None}
+            links = {"stripe_url": None}
             if not is_billable_owner_doc(owner_doc):
                 return links
             try:
                 links["stripe_url"] = build_signed_billing_payment_link(account_doc, owner_doc, plan, provider="stripe")
             except Exception as exc:
                 logger.warning("Stripe link generation failed for %s: %s", owner_doc.get("user_id"), exc)
-
-            merged = merge_billing_user_payload(owner_doc, account_doc)
-            currency = (merged.get("currency") or DEFAULT_CURRENCY).upper()
-            if currency in FLUTTERWAVE_CURRENCIES:
-                try:
-                    links["flutterwave_url"] = build_signed_billing_payment_link(account_doc, owner_doc, plan, provider="flutterwave")
-                except Exception as exc:
-                    logger.warning("Flutterwave link generation failed for %s: %s", owner_doc.get("user_id"), exc)
             return links
 
         def build_public_payment_link(provider: str, target_url: Optional[str]) -> Optional[str]:
@@ -1433,14 +1431,11 @@ Anticipez dès maintenant pour ne pas être interrompu dans votre activité.<br>
                 subject = f"Votre abonnement Stockman expire dans {days_left} jours"
 
             email_stripe = links["stripe_url"]
-            email_flt = links["flutterwave_url"]
             line_stripe = f"<a href=\"{email_stripe}\" style=\"background:#6366f1;color:white;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;\">Payer par carte (Stripe)</a>" if email_stripe else ""
-            line_flt = f"<a href=\"{email_flt}\" style=\"background:#10b981;color:white;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;\">Payer par Mobile Money (Flutterwave)</a>" if email_flt else ""
             body = f"""Bonjour {owner_doc.get('name') or 'cher utilisateur'},<br><br>
 Votre abonnement <strong>{plan.title()}</strong> arrive à expiration dans <strong>{days_left} jour(s)</strong>.<br>
 Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br><br>
-{line_stripe}<br><br>
-{line_flt if line_flt else ''}
+{line_stripe}
 <br><br>
 À bientôt,<br>L’équipe Stockman."""
             text_body = (
@@ -1448,7 +1443,6 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
                 f"Votre abonnement {plan.title()} arrive à expiration dans {days_left} jour(s).\n"
                 "Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.\n\n"
                 + (f"Payer par carte (Stripe): {email_stripe}\n" if email_stripe else "")
-                + (f"Payer par Mobile Money (Flutterwave): {email_flt}\n" if email_flt else "")
                 + "\nÀ bientôt,\nL’équipe Stockman."
             )
             if recipients:
@@ -1459,7 +1453,7 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
                     text_body=text_body,
                 )
 
-            reminder_url = email_stripe or email_flt
+            reminder_url = email_stripe
             if reminder_url:
                 await notification_service.notify_user(
                     db,
@@ -1474,7 +1468,6 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
                 {"$set": {
                     "last_payment_links": {
                         "stripe_url": links["stripe_url"],
-                        "flutterwave_url": links["flutterwave_url"],
                         "plan": plan,
                         "days_left": days_left,
                     },
@@ -1494,7 +1487,6 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
                 metadata={
                     "days_left": days_left,
                     "stripe": bool(links["stripe_url"]),
-                    "flutterwave": bool(links["flutterwave_url"]),
                 },
             )
 
@@ -1503,11 +1495,11 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
             """Check and expire subscriptions + send trial reminders (called by supervised_loop)"""
             now = datetime.now(timezone.utc)
 
-            # 1. Expire paid subscriptions (Flutterwave / Stripe)
+            # 1. Expire paid subscriptions (Stripe)
             expired_paid_accounts = await db.business_accounts.find(
                 {
                     "plan": {"$in": ["starter", "pro", "premium", "enterprise"]},
-                    "subscription_provider": {"$in": ["flutterwave", "stripe"]},
+                    "subscription_provider": "stripe",
                     "subscription_end": {"$lt": now},
                     "subscription_status": "active",
                 },
@@ -1565,7 +1557,7 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
                         {"$set": {f"trial_reminder_{days_left}d_sent": True}}
                     )
 
-            # 4. Rappels abonnement payant J-7, J-3, J-1 (Stripe + Flutterwave + In-App)
+            # 4. Rappels abonnement payant J-7, J-3, J-1 (Stripe + In-App)
             for days_left in (7, 3, 1):
                 target_date_start = now + timedelta(days=days_left)
                 target_date_end = now + timedelta(days=days_left, hours=24)
@@ -3236,7 +3228,7 @@ class User(UserBase):
     store_ids: List[str] = [] # List of stores this user has access to
     plan: str = "starter" # "starter", "pro", "enterprise" (legacy: "premium")
     subscription_status: str = "active" # "active", "expired", "cancelled"
-    subscription_provider: str = "none" # "none", "revenuecat", "flutterwave", "stripe"
+    subscription_provider: str = "none" # "none", "revenuecat", "stripe"
     subscription_provider_id: Optional[str] = None
     subscription_end: Optional[datetime] = None
     trial_ends_at: Optional[datetime] = None
@@ -6992,38 +6984,6 @@ async def redirect_signed_billing_payment(t: str):
         raise HTTPException(status_code=403, detail="Le paiement réel est désactivé dans les comptes démo.")
 
     billing_payload = merge_billing_user_payload(owner_doc, account_doc)
-    if provider == "flutterwave":
-        currency = (billing_payload.get("currency") or DEFAULT_CURRENCY).upper()
-        if currency not in FLUTTERWAVE_CURRENCIES:
-            raise HTTPException(status_code=400, detail=f"Flutterwave Mobile Money ne supporte pas la devise {currency}. Utilisez le paiement par carte.")
-        try:
-            session = await create_flutterwave_session(billing_payload, plan)
-        except Exception as exc:
-            logger.error("Signed Flutterwave session error for %s: %s", owner_id, exc)
-            raise HTTPException(status_code=502, detail="Erreur lors de la création du paiement")
-        await db.pending_transactions.insert_one({
-            "transaction_id": session["transaction_id"],
-            "user_id": owner_id,
-            "account_id": account_doc.get("account_id"),
-            "plan": plan,
-            "source": "signed_billing_link",
-            "created_at": datetime.now(timezone.utc),
-        })
-        await log_subscription_event(
-            event_type="checkout_initiated",
-            provider="flutterwave",
-            source="signed_link",
-            owner_user_id=owner_id,
-            account_id=account_doc.get("account_id"),
-            plan=plan,
-            status="pending",
-            currency=billing_payload.get("currency"),
-            country_code=billing_payload.get("country_code"),
-            provider_reference=session["transaction_id"],
-            message="Checkout Flutterwave initié depuis un lien de facturation",
-        )
-        return RedirectResponse(url=session["payment_url"], status_code=302)
-
     try:
         session = await create_stripe_session(billing_payload, plan)
     except Exception as exc:
@@ -7043,68 +7003,6 @@ async def redirect_signed_billing_payment(t: str):
         message="Checkout Stripe initié depuis un lien de facturation",
     )
     return RedirectResponse(url=session["checkout_url"], status_code=302)
-
-
-@api_router.post("/billing/checkout")
-async def create_billing_checkout(plan: str, user: User = Depends(require_auth)):
-    """Crée une session de paiement Flutterwave (Mobile Money, Afrique)."""
-    if plan not in ("starter", "pro", "enterprise"):
-        raise HTTPException(status_code=400, detail="Plan invalide. Valeurs : starter, pro, enterprise")
-    if user.is_demo:
-        raise HTTPException(status_code=403, detail="Le paiement reel est desactive dans les comptes demo.")
-    if user.role == "supplier":
-        raise HTTPException(status_code=403, detail="Les comptes fournisseurs ne sont pas facturés.")
-    if get_owner_id(user) != user.user_id and user.role != "superadmin" and "billing_admin" not in (user.account_roles or []):
-        raise HTTPException(status_code=403, detail="Seuls les responsables facturation peuvent gérer l'abonnement")
-    owner_id = get_owner_id(user)
-    owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
-    if not owner_doc:
-        raise HTTPException(status_code=404, detail="Utilisateur introuvable")
-    if not is_billable_owner_doc(owner_doc):
-        raise HTTPException(status_code=403, detail="Les comptes fournisseurs ne sont pas facturés.")
-    account_doc = await ensure_business_account_for_user_doc(owner_doc)
-    user_doc = merge_billing_user_payload(owner_doc, account_doc)
-    user_currency = user_doc.get("currency", DEFAULT_CURRENCY)
-    if user_currency not in FLUTTERWAVE_CURRENCIES:
-        raise HTTPException(status_code=400, detail=f"Flutterwave Mobile Money ne supporte pas la devise {user_currency}. Utilisez le paiement par carte.")
-    try:
-        session = await create_flutterwave_session(user_doc, plan)
-    except Exception as e:
-        logger.error(f"Flutterwave session error for {owner_id}: {e}")
-        await log_subscription_event(
-            event_type="checkout_failed",
-            provider="flutterwave",
-            source="web",
-            owner_user_id=owner_id,
-            account_id=(account_doc or {}).get("account_id"),
-            plan=plan,
-            status="failed",
-            currency=user_doc.get("currency"),
-            country_code=user_doc.get("country_code"),
-            message=str(e),
-        )
-        raise HTTPException(status_code=502, detail="Erreur lors de la création du paiement")
-    await db.pending_transactions.insert_one({
-        "transaction_id": session["transaction_id"],
-        "user_id": owner_id,
-        "account_id": (account_doc or {}).get("account_id"),
-        "plan": plan,
-        "created_at": datetime.now(timezone.utc),
-    })
-    await log_subscription_event(
-        event_type="checkout_initiated",
-        provider="flutterwave",
-        source="web",
-        owner_user_id=owner_id,
-        account_id=(account_doc or {}).get("account_id"),
-        plan=plan,
-        status="pending",
-        currency=user_doc.get("currency"),
-        country_code=user_doc.get("country_code"),
-        provider_reference=session["transaction_id"],
-        message="Checkout Flutterwave initié",
-    )
-    return {"payment_url": session["payment_url"], "transaction_id": session["transaction_id"]}
 
 
 @api_router.post("/billing/stripe-checkout")
@@ -7204,7 +7102,7 @@ async def regenerate_subscription_payment_links(
     account_id: str,
     admin: User = Depends(require_admin_access),
 ):
-    """Regenere les liens Stripe/Flutterwave pour un compte (admin only)."""
+    """Regenere le lien de paiement Stripe d'un compte (admin only)."""
     account_doc = await db.business_accounts.find_one({"account_id": account_id}, {"_id": 0})
     if not account_doc:
         raise HTTPException(status_code=404, detail="Compte introuvable")
@@ -7220,19 +7118,12 @@ async def regenerate_subscription_payment_links(
     plan = normalize_plan(account_doc.get("plan") or "starter")
     merged_doc = merge_billing_user_payload(owner_doc, account_doc)
     stripe_url = None
-    flutterwave_url = None
 
     try:
         stripe_url = build_signed_billing_payment_link(account_doc, owner_doc, plan, provider="stripe")
     except Exception as exc:
         logger.warning("Stripe link generation failed for account %s: %s", account_id, exc)
 
-    currency = (merged_doc.get("currency") or DEFAULT_CURRENCY).upper()
-    if currency in FLUTTERWAVE_CURRENCIES:
-        try:
-            flutterwave_url = build_signed_billing_payment_link(account_doc, owner_doc, plan, provider="flutterwave")
-        except Exception as exc:
-            logger.warning("Flutterwave link generation failed for account %s: %s", account_id, exc)
 
     now = datetime.now(timezone.utc)
     await db.business_accounts.update_one(
@@ -7240,7 +7131,6 @@ async def regenerate_subscription_payment_links(
         {"$set": {
             "last_payment_links": {
                 "stripe_url": stripe_url,
-                "flutterwave_url": flutterwave_url,
                 "plan": plan,
             },
             "last_payment_links_generated_at": now,
@@ -7258,13 +7148,12 @@ async def regenerate_subscription_payment_links(
         currency=merged_doc.get("currency"),
         country_code=merged_doc.get("country_code"),
         message=f"Liens de paiement regeneres par {admin.user_id}",
-        metadata={"stripe": bool(stripe_url), "flutterwave": bool(flutterwave_url)},
+        metadata={"stripe": bool(stripe_url)},
     )
 
     return {
         "account_id": account_id,
         "stripe_url": stripe_url,
-        "flutterwave_url": flutterwave_url,
         "generated_at": now,
     }
 
@@ -7293,18 +7182,11 @@ async def admin_send_subscription_reminder(
     merged_doc = merge_billing_user_payload(owner_doc, account_doc)
 
     stripe_url = None
-    flutterwave_url = None
     try:
         stripe_url = build_signed_billing_payment_link(account_doc, owner_doc, plan, provider="stripe")
     except Exception as exc:
         logger.warning("Stripe link generation failed for account %s: %s", account_id, exc)
 
-    currency = (merged_doc.get("currency") or DEFAULT_CURRENCY).upper()
-    if currency in FLUTTERWAVE_CURRENCIES:
-        try:
-            flutterwave_url = build_signed_billing_payment_link(account_doc, owner_doc, plan, provider="flutterwave")
-        except Exception as exc:
-            logger.warning("Flutterwave link generation failed for account %s: %s", account_id, exc)
 
     billing_email = (account_doc.get("billing_contact_email") or "").strip()
     owner_email = (owner_doc.get("email") or "").strip()
@@ -7312,14 +7194,11 @@ async def admin_send_subscription_reminder(
 
     subject = "Votre abonnement Stockman expire demain" if days_left <= 1 else f"Votre abonnement Stockman expire dans {days_left} jours"
     email_stripe = stripe_url
-    email_flt = flutterwave_url
     line_stripe = f"<a href=\"{email_stripe}\" style=\"background:#6366f1;color:white;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;\">Payer par carte (Stripe)</a>" if email_stripe else ""
-    line_flt = f"<a href=\"{email_flt}\" style=\"background:#10b981;color:white;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;\">Payer par Mobile Money (Flutterwave)</a>" if email_flt else ""
     body = f"""Bonjour {owner_doc.get('name') or 'cher utilisateur'},<br><br>
 Votre abonnement <strong>{plan.title()}</strong> arrive à expiration dans <strong>{days_left} jour(s)</strong>.<br>
 Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br><br>
-{line_stripe}<br><br>
-{line_flt if line_flt else ''}
+{line_stripe}
 <br><br>
 À bientôt,<br>L’équipe Stockman."""
     text_body = (
@@ -7327,14 +7206,13 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
         f"Votre abonnement {plan.title()} arrive à expiration dans {days_left} jour(s).\n"
         "Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.\n\n"
         + (f"Payer par carte (Stripe): {email_stripe}\n" if email_stripe else "")
-        + (f"Payer par Mobile Money (Flutterwave): {email_flt}\n" if email_flt else "")
         + "\nÀ bientôt,\nL’équipe Stockman."
     )
 
     if recipients:
         await notification_service.send_email_notification(recipients, subject, body, text_body=text_body)
 
-    reminder_url = email_stripe or email_flt
+    reminder_url = email_stripe
     if reminder_url:
         await notification_service.notify_user(
             db,
@@ -7350,7 +7228,6 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
         {"$set": {
             "last_payment_links": {
                 "stripe_url": stripe_url,
-                "flutterwave_url": flutterwave_url,
                 "plan": plan,
                 "days_left": days_left,
             },
@@ -7369,13 +7246,12 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
         currency=merged_doc.get("currency"),
         country_code=merged_doc.get("country_code"),
         message=f"Rappel manuel envoye par {admin.user_id}",
-        metadata={"days_left": days_left, "stripe": bool(stripe_url), "flutterwave": bool(flutterwave_url)},
+        metadata={"days_left": days_left, "stripe": bool(stripe_url)},
     )
 
     return {
         "account_id": account_id,
         "stripe_url": stripe_url,
-        "flutterwave_url": flutterwave_url,
         "recipients": recipients,
         "days_left": days_left,
     }
@@ -7579,151 +7455,6 @@ async def stripe_webhook(request: Request):
     return {"received": True}
 
 
-@api_router.post("/webhooks/flutterwave")
-async def flutterwave_webhook(request: Request):
-    """Webhook appelé par Flutterwave après confirmation de paiement."""
-    # Vérification de la signature via le header verif-hash
-    verif_hash = request.headers.get("verif-hash", "")
-    if FLW_HASH and verif_hash != FLW_HASH:
-        logger.warning(f"Flutterwave webhook: invalid verif-hash")
-        await log_subscription_event(
-            event_type="webhook_invalid_signature",
-            provider="flutterwave",
-            source="web",
-            status="failed",
-            message="verif-hash invalide",
-        )
-        raise HTTPException(status_code=400, detail="Signature invalide")
-
-    try:
-        data = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="Corps de requête invalide")
-
-    # Flutterwave envoie un objet avec event + data
-    event = data.get("event", "")
-    tx_data = data.get("data", {})
-
-    if event != "charge.completed":
-        return {"status": "ignored"}
-
-    if tx_data.get("status") != "successful":
-        logger.warning(f"Flutterwave webhook: non-successful status={tx_data.get('status')}")
-        await log_subscription_event(
-            event_type="payment_failed",
-            provider="flutterwave",
-            source="web",
-            status="failed",
-            provider_reference=str(tx_data.get("id") or tx_data.get("tx_ref") or ""),
-            message=f"Statut Flutterwave non réussi: {tx_data.get('status')}",
-        )
-        return {"status": "ignored"}
-
-    transaction_id = tx_data.get("tx_ref", "")
-    if not transaction_id:
-        raise HTTPException(status_code=400, detail="tx_ref manquant")
-
-    # Double vérification auprès de l'API Flutterwave
-    result = await verify_flutterwave_transaction(transaction_id)
-    verified_data = (result.get("data") or [{}])
-    if isinstance(verified_data, list):
-        verified_data = verified_data[0] if verified_data else {}
-    if verified_data.get("status") != "successful":
-        logger.warning(f"Flutterwave verify failed: txn={transaction_id} result={result}")
-        await log_subscription_event(
-            event_type="payment_failed",
-            provider="flutterwave",
-            source="web",
-            status="failed",
-            provider_reference=transaction_id,
-            message="Double vérification Flutterwave non concluante",
-            metadata={"verification_status": verified_data.get("status")},
-        )
-        return {"status": "ignored"}
-
-    pending = await db.pending_transactions.find_one({"transaction_id": transaction_id})
-    if not pending:
-        logger.warning(f"Flutterwave webhook: pending txn not found {transaction_id}")
-        await log_subscription_event(
-            event_type="payment_unmatched",
-            provider="flutterwave",
-            source="web",
-            status="warning",
-            provider_reference=transaction_id,
-            message="Transaction confirmée sans pending_transaction",
-        )
-        return {"status": "not_found"}
-
-    owner_doc = await db.users.find_one({"user_id": pending["user_id"]}, {"_id": 0, "user_id": 1, "role": 1})
-    if not is_billable_owner_doc(owner_doc):
-        await log_subscription_event(
-            event_type="payment_ignored",
-            provider="flutterwave",
-            source="web",
-            owner_user_id=pending["user_id"],
-            account_id=pending.get("account_id"),
-            status="ignored",
-            provider_reference=transaction_id,
-            message="Paiement Flutterwave ignoré pour un compte fournisseur ou non facturable",
-        )
-        await db.pending_transactions.delete_one({"transaction_id": transaction_id})
-        return {"status": "ignored"}
-
-    plan = pending["plan"]
-    subscription_end = datetime.now(timezone.utc) + timedelta(days=30)
-    await update_business_account_for_owner(
-        pending["user_id"],
-        {
-            "plan": plan,
-            "subscription_status": "active",
-            "subscription_provider": "flutterwave",
-            "subscription_provider_id": str(tx_data.get("id", "")),
-            "subscription_end": subscription_end,
-        },
-    )
-    await log_subscription_event(
-        event_type="payment_succeeded",
-        provider="flutterwave",
-        source="web",
-        owner_user_id=pending["user_id"],
-        account_id=pending.get("account_id"),
-        plan=plan,
-        status="active",
-        currency=tx_data.get("currency"),
-        provider_reference=str(tx_data.get("id") or transaction_id),
-        message="Paiement Flutterwave confirmé",
-        metadata={"subscription_end": _iso_or_none(subscription_end)},
-    )
-
-    # Notify user to refresh app data (I5)
-    try:
-        from services.notification_service import notification_service
-        await notification_service.notify_user(
-            db, pending["user_id"],
-            "🎉 Plan mis à jour !",
-            f"Votre plan {plan.capitalize()} est maintenant actif. Votre application va se synchroniser.",
-            caller_owner_id=pending["user_id"]
-        )
-    except Exception as e:
-        logger.warning(f"Could not send plan upgrade notification: {e}")
-    # Audit confirming the payment
-    await db.security_events.insert_one({
-        "event_id": f"sec_{uuid.uuid4().hex[:12]}",
-        "type": "payment_confirmed",
-        "user_id": pending["user_id"],
-        "transaction_id": transaction_id,
-        "plan": plan,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    })
-
-    await db.pending_transactions.delete_one({"transaction_id": transaction_id})
-    logger.info(f"Flutterwave payment confirmed: user={pending['user_id']} plan={plan}")
-    return {"status": "ok"}
-
-
-
-
-
 @api_router.post("/payment/mock-webhook")
 async def mock_webhook(user_id: str, txn: str, method: Optional[str] = "MobileMoney", admin: User = Depends(require_superadmin)):
     """Simulate the webhook call from the provider — SUPERADMIN ONLY, DEV ONLY"""
@@ -7736,7 +7467,7 @@ async def mock_webhook(user_id: str, txn: str, method: Optional[str] = "MobileMo
         {
             "plan": "pro",
             "subscription_status": "active",
-            "subscription_provider": "flutterwave",
+            "subscription_provider": "stripe",
             "subscription_end": datetime.now(timezone.utc) + timedelta(days=30)
         },
     )
@@ -36089,7 +35820,6 @@ async def get_subscription_info(user: User = Depends(require_auth)):
         "effective_prices": pricing_payload["plans"],
         "recommended_checkout_provider": pricing_payload["recommended_checkout_provider"],
         "can_change_billing_country": pricing_payload["can_change_billing_country"],
-        "use_mobile_money": pricing_payload["use_mobile_money"],
         "is_demo": bool(source.get("is_demo") or owner_doc.get("is_demo")),
         "demo_session_id": source.get("demo_session_id") or owner_doc.get("demo_session_id"),
         "demo_type": source.get("demo_type") or owner_doc.get("demo_type"),
@@ -36307,13 +36037,9 @@ async def delete_account(
 
 # ===================== PAYMENT ROUTES =====================
 from services.payment import (
-    create_flutterwave_session,
-    verify_flutterwave_transaction,
     create_stripe_session,
     verify_stripe_event,
     verify_revenuecat_webhook,
-    FLUTTERWAVE_CURRENCIES,  # alias rétrocompat
-    FLW_HASH,
     STRIPE_PRICES,
 )
 
@@ -36598,7 +36324,7 @@ async def sync_subscription(
             # Never downgrade an Enterprise account managed by web billing from a mobile event.
             is_enterprise_managed_on_web = (
                 current_plan == "enterprise"
-                and current_provider in {"stripe", "flutterwave"}
+                and current_provider == "stripe"
                 and incoming_plan in {"starter", "pro"}
             )
             if not is_enterprise_managed_on_web:
@@ -36628,7 +36354,7 @@ async def sync_subscription(
     if not rc_synced and hint_plan and hint_plan in {"starter", "pro"}:
         is_enterprise_managed_on_web = (
             current_plan == "enterprise"
-            and current_provider in {"stripe", "flutterwave"}
+            and current_provider == "stripe"
         )
         if not is_enterprise_managed_on_web and hint_plan != current_plan:
             update_payload = {

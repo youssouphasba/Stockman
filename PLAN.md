@@ -7,8 +7,7 @@ Oui, tu peux le configurer proprement, mais chaque provider a un rôle différen
 - `App Store Connect` : prix réels iOS pour `Starter` et `Pro`
 - `Google Play Console` : prix réels Android pour `Starter` et `Pro`
 - `RevenueCat` : mapping des produits/offers, pas la source de prix
-- `Stripe` : prix web carte bancaire
-- `Flutterwave` : montant envoyé par ton backend, pas de grille de prix à gérer dans Flutterwave
+- `Stripe` : prix web carte bancaire (seul moyen de paiement des abonnements sur le web, Flutterwave ayant été retiré du projet le 2026-11-30)
 
 La meilleure stratégie avec ton code actuel est :
 - `FCFA` : prix fixes métier
@@ -51,8 +50,8 @@ Avec le code actuel, le backend attend un seul `Price ID` par plan dans [payment
    - `EUR = 6,99`
    - autres devises supportées selon ta grille Stockman
 7. Répète pour `Pro` et `Enterprise`.
-8. Vérifie si les devises africaines que tu vises sont bien supportées par Stripe.
-   - si non, laisse ces pays passer par `Flutterwave`
+8. Ajoute `XOF` et `XAF` aux prix (Stripe les gère comme devises sans décimales), ou renseigne `STRIPE_PRICE_MAP_JSON` avec un Price ID par devise.
+   - sinon, les comptes en FCFA paieront le prix en euros
 9. Garde ensuite dans Railway :
    - `STRIPE_PRICE_STARTER`
    - `STRIPE_PRICE_PRO`
@@ -60,8 +59,7 @@ Avec le code actuel, le backend attend un seul `Price ID` par plan dans [payment
 10. Vérifie que ces IDs pointent vers les bons prix live.
 
 Recommandation :
-- n’essaie pas de forcer `XOF/XAF` dans Stripe si Stripe ne les supporte pas proprement pour ton cas
-- garde `Flutterwave` pour ces pays
+- vérifie après configuration qu'un compte en FCFA voit bien `2500 / 4900 / 9900 FCFA` sur la page de paiement Stripe
 
 ## 3. Configurer App Store Connect
 Les prix iOS de `Starter` et `Pro` se configurent dans App Store Connect, pas dans RevenueCat.
@@ -129,25 +127,7 @@ Règle importante :
 - si les prix changent dans Apple/Google, RevenueCat les reflète
 - tu ne règles pas les prix définitifs dans RevenueCat
 
-## 6. Configurer Flutterwave
-Ici, le prix vient du backend.
-
-Étapes :
-1. Vérifie que Railway a bien :
-   - `FLW_SECRET_KEY`
-   - `FLW_HASH`
-2. Vérifie dans Flutterwave que le compte est en `live`.
-3. Vérifie que les moyens de paiement utiles sont actifs.
-4. Vérifie les devises que tu acceptes réellement.
-5. Côté produit, laisse le backend envoyer :
-   - `amount`
-   - `currency`
-
-Important :
-- tu n’as pas une vraie “grille de prix Flutterwave” à maintenir dans Flutterwave
-- la grille de prix reste dans Stockman
-
-## 7. Vérifier la cohérence avec le code actuel
+## 6. Vérifier la cohérence avec le code actuel
 Points à aligner ensuite dans le produit :
 - mobile inscription affiche encore d’anciens prix
 - mobile abonnement affiche encore `Enterprise 14,99`
@@ -160,10 +140,9 @@ Règle de cohérence absolue :
 - prix store Apple
 - prix store Google
 - prix Stripe
-- prix Flutterwave
 doivent raconter la même histoire commerciale
 
-## 8. Checklist finale de validation
+## 7. Checklist finale de validation
 Teste au moins ces cas :
 1. `Sénégal / XOF`
 - web : `2500 / 4900 / 9900`
@@ -178,8 +157,7 @@ Teste au moins ces cas :
 
 4. `Autre devise`
 - prix issus de la grille Stockman
-- Stripe seulement si devise supportée
-- sinon fallback Flutterwave ou stratégie explicitement définie
+- Stripe, avec un prix configuré pour cette devise (sinon prix en euros)
 
 ## Sources officielles
 - Apple :
@@ -201,4 +179,4 @@ Teste au moins ces cas :
 - `Starter/Pro` restent les seuls produits in-app.
 - Le backend Stockman reste la référence métier des prix affichés.
 - La devise est figée après le premier paiement.
-- `Stripe` sert aux devises qu’il supporte bien; `Flutterwave` couvre les cas Mobile Money et FCFA.
+- `Stripe` encaisse tous les abonnements web, FCFA compris ; le mobile passe par les stores.

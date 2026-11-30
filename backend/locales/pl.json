@@ -1359,7 +1359,7 @@
         "q": "Czym jest przycisk (i) na kartach wskaźników?"
       },
       "q22": {
-        "a": "W Subskrypcji dotknij „Przywróć subskrypcję”. Aplikacja odnajdzie zakup przez konto Play Store, App Store lub Flutterwave bez ponownej płatności.",
+        "a": "W Subskrypcji dotknij „Przywróć subskrypcję”. Aplikacja odnajdzie zakup przez konto Play Store lub App Store bez ponownej płatności.",
         "q": "Jak odzyskać subskrypcję po zmianie telefonu?"
       }
     },
@@ -1928,7 +1928,7 @@
           "t": "Zmień plan na wyższy"
         },
         "f3": {
-          "d": "Mobile Money przez Flutterwave (Afryka), zakup w aplikacji Play Store/App Store lub Stripe w EUR. Wybierz, co Ci pasuje.",
+          "d": "Zakup w aplikacji mobilnej przez Play Store/App Store lub karta płatnicza (Stripe) w aplikacji internetowej. Wybierz, co Ci pasuje.",
           "t": "Płatność"
         },
         "f4": {
@@ -3146,7 +3146,6 @@
     "free_trial": "Bezpłatny okres próbny",
     "iap_not_available": "Zakupy w aplikacji nie są dostępne. Użyj Mobile Money.",
     "mm_providers": "Orange Money, Wave, MTN Money, Moov Money",
-    "mobile_money_label": " (Mobile Money)",
     "mobile_only": "Mobile app",
     "no_purchase_found": "Nie znaleziono zakupów.",
     "pay_app_store": "Płatność przez App Store",
@@ -5395,7 +5394,6 @@
     "expires": "Wygasłe",
     "filtres_installations_anonymes": "Filtry instalacji anonimowych:",
     "firebase": "Firebase",
-    "flutterwave": "Flutterwave",
     "francais": "Francuski",
     "generation": "Generowanie…",
     "generer_avec_l_ia": "Wygeneruj z AI",

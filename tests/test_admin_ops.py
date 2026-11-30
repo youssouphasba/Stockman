@@ -94,12 +94,12 @@ class TodayQueueTests(unittest.TestCase):
     def test_payment_failure_names_the_owner_once(self):
         run(self.db.business_accounts.insert_one({"account_id": "acc_shop", "owner_user_id": "u_shop"}))
         for hours in (1, 5):
-            run(self.db.subscription_events.insert_one({"account_id": "acc_shop", "provider": "flutterwave", "event_type": "payment_failed", "created_at": NOW - timedelta(hours=hours)}))
+            run(self.db.subscription_events.insert_one({"account_id": "acc_shop", "provider": "revenuecat", "event_type": "payment_failed", "created_at": NOW - timedelta(hours=hours)}))
         run(self.db.subscription_events.insert_one({"account_id": "acc_shop", "provider": "stripe", "event_type": "payment_failed", "created_at": NOW - timedelta(days=10)}))
         items = self.group(run(admin_ops.build_today_queue(self.db, NOW)), "payment_failures")["items"]
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0]["name"], "Awa")
-        self.assertEqual(items[0]["detail"], "Échec Flutterwave")
+        self.assertEqual(items[0]["detail"], "Échec Revenuecat")
 
 
 class GlobalSearchTests(unittest.TestCase):

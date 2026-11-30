@@ -247,7 +247,7 @@ export default function PricingPageClient() {
                                         <span className="text-slate-500 text-sm">/ mois</span>
                                     </div>
                                     <p className="text-xs text-slate-500 mt-1">
-                                        {quote ? `Paiement recommande : ${quote.provider === 'flutterwave' ? 'Flutterwave' : 'Stripe'}` : plan.priceEUR}
+                                        {quote ? 'Paiement par carte bancaire (Stripe)' : plan.priceEUR}
                                     </p>
                                 </div>
                                 <ul className="flex flex-col gap-2 flex-1">

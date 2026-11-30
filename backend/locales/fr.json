@@ -1409,7 +1409,7 @@
       },
       "q22": {
         "q": "Comment récupérer mon abonnement après un changement de téléphone ?",
-        "a": "Dans Abonnement, touchez 'Récupérer mon abonnement'. L'app retrouve votre achat via votre compte Play Store, App Store ou Flutterwave sans repayer."
+        "a": "Dans Abonnement, touchez 'Récupérer mon abonnement'. L'app retrouve votre achat via votre compte Play Store ou App Store sans repayer."
       },
       "q23": {
         "q": "Comment modifier le stock de plusieurs produits à la fois ?",
@@ -1826,7 +1826,7 @@
         },
         "f3": {
           "t": "Paiement",
-          "d": "Mobile Money via Flutterwave (Afrique), achat in-app Play Store/App Store, ou Stripe en EUR. En test Play Store, utilisez un compte testeur autorisé et un abonnement actif."
+          "d": "Achat in-app Play Store/App Store dans l'application mobile, ou carte bancaire (Stripe) sur l'application web. En test Play Store, utilisez un compte testeur autorisé et un abonnement actif."
         },
         "f4": {
           "t": "Récupérer mon Abonnement",
@@ -3382,7 +3382,6 @@
     "free_trial": "Essai gratuit",
     "iap_not_available": "Les achats in-app ne sont pas disponibles. Utilisez Mobile Money.",
     "mm_providers": "Orange Money, Wave, MTN Money, Moov Money",
-    "mobile_money_label": " (Mobile Money)",
     "mobile_only": "Application mobile",
     "no_purchase_found": "Aucun achat trouvé.",
     "pay_app_store": "Payer via App Store",
@@ -4613,7 +4612,6 @@
     "annules": "Annulés",
     "tous_les_providers": "Tous les providers",
     "stripe": "Stripe",
-    "flutterwave": "Flutterwave",
     "revenuecat": "RevenueCat",
     "sans_provider": "Sans provider",
     "compte_proprietaire_e_mail_devise": "Compte, propriétaire, e-mail, devise...",

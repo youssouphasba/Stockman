@@ -11,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_COUNTRY_CODE = "SN"
 DEFAULT_CURRENCY = "XOF"
-FLUTTERWAVE_SUPPORTED_CURRENCIES = {"XOF", "XAF", "GNF", "CDF"}
 FCFA_CURRENCIES = {"XOF", "XAF"}
 
 XOF_COUNTRY_CODES = {
@@ -48,7 +47,7 @@ DEFAULT_PRICING_CATALOG: Dict[str, Dict[str, Any]] = {
     "XOF": {
         "currency": "XOF",
         "display_currency": "FCFA",
-        "provider": "flutterwave",
+        "provider": "stripe",
         "region": "waemu",
         "decimals": 0,
         "plans": {
@@ -60,7 +59,7 @@ DEFAULT_PRICING_CATALOG: Dict[str, Dict[str, Any]] = {
     "XAF": {
         "currency": "XAF",
         "display_currency": "FCFA",
-        "provider": "flutterwave",
+        "provider": "stripe",
         "region": "cemac",
         "decimals": 0,
         "plans": {
@@ -84,7 +83,7 @@ DEFAULT_PRICING_CATALOG: Dict[str, Dict[str, Any]] = {
     "GNF": {
         "currency": "GNF",
         "display_currency": "GNF",
-        "provider": "flutterwave",
+        "provider": "stripe",
         "region": "guinea",
         "decimals": 0,
         "plans": {
@@ -118,9 +117,8 @@ def _normalize_catalog_entry(currency: str, value: Any) -> Optional[Dict[str, An
         decimals = int(decimals)
     except (TypeError, ValueError):
         decimals = 2 if currency == "EUR" else 0
-    provider = str(value.get("provider") or ("flutterwave" if currency in FLUTTERWAVE_SUPPORTED_CURRENCIES else "stripe")).lower()
-    if provider not in {"flutterwave", "stripe"}:
-        provider = "stripe"
+    # Stripe est le seul moyen de paiement des abonnements sur le web (les stores gèrent le mobile).
+    provider = "stripe"
     return {
         "currency": currency,
         "display_currency": str(value.get("display_currency") or CURRENCY_LABELS.get(currency, currency)),
@@ -249,7 +247,6 @@ def build_pricing_payload(
         "display_currency": entry["display_currency"],
         "pricing_region": pricing_region,
         "recommended_checkout_provider": entry["provider"],
-        "use_mobile_money": entry["provider"] == "flutterwave",
         "can_change_billing_country": not locked,
         "plans": plans,
         "fallback_used": requested_currency not in (None, "", effective_currency),
@@ -264,7 +261,6 @@ def resolve_plan_amount(plan: str, currency: Optional[str], country_code: Option
     return {
         **plan_payload,
         "pricing_region": payload["pricing_region"],
-        "use_mobile_money": payload["use_mobile_money"],
         "recommended_checkout_provider": payload["recommended_checkout_provider"],
     }
 

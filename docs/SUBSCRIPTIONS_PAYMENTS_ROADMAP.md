@@ -5,7 +5,7 @@
 Le socle est maintenant en place et largement aligne :
 
 - `mobile` : RevenueCat pour `starter/pro`, `enterprise` bloque en in-app
-- `web` : Stripe + Flutterwave avec prix resolus par devise
+- `web` : Stripe avec prix resolus par devise (Flutterwave retire du projet le 2026-11-30)
 - `backend` : `BusinessAccount` + service central `pricing.py`
 - `landing` + `app.stockman.pro/pricing` : pricing dynamique par pays/devise
 - `subscription/me` : renvoie maintenant `country_code`, `currency`, `pricing_region`, `effective_prices`, `recommended_checkout_provider`, `can_change_billing_country`
@@ -92,7 +92,7 @@ Actions :
   - `Acceder a l'app web`
   - ou `Contacter l'equipe`
 - garder `starter` et `pro` en achat mobile natif
-- garder `enterprise` sur Stripe/Flutterwave web
+- garder `enterprise` sur Stripe web
 
 Resultat attendu :
 
@@ -213,16 +213,7 @@ Verifier aussi :
   - `customer.subscription.updated`
   - `customer.subscription.deleted`
 
-### D. Flutterwave
-
-A verifier :
-
-- que `FLW_SECRET_KEY` est bien une cle live et non test sur Railway
-- que `FLW_HASH` correspond bien au webhook Flutterwave actif
-- que le webhook pointe vers `/api/webhooks/flutterwave`
-- que le compte supporte bien les devises utilisees (`XOF`, `XAF`, `GNF`, `CDF` selon tes usages reels)
-
-### E. URLs / callbacks
+### D. URLs / callbacks
 
 A verifier :
 
@@ -242,11 +233,10 @@ A verifier :
 
 ### Web
 
-1. Paiement Stripe `enterprise`
-2. Paiement Flutterwave `enterprise`
-3. Affichage du bon statut apres paiement
-4. Reactivation d'un abonnement expire
-5. Affichage de la bonne date de fin
+1. Paiement Stripe `enterprise` (compte en EUR et compte en FCFA)
+2. Affichage du bon statut apres paiement
+3. Reactivation d'un abonnement expire
+4. Affichage de la bonne date de fin
 
 ### Backend / Admin
 

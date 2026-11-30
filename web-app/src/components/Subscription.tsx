@@ -89,9 +89,7 @@ function isAllowedCheckoutUrl(rawUrl: string) {
             parsed.protocol === 'https:' &&
             (
                 hostname === 'checkout.stripe.com' ||
-                hostname.endsWith('.stripe.com') ||
-                hostname === 'checkout.flutterwave.com' ||
-                hostname.endsWith('.flutterwave.com')
+                hostname.endsWith('.stripe.com')
             )
         );
     } catch {
@@ -108,7 +106,7 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
     const enterpriseOfferRef = useRef<HTMLDivElement>(null);
     const [subDetails, setSubDetails] = useState<SubscriptionData | null>(null);
     const [loading, setLoading] = useState(true);
-    const [purchasing, setPurchasing] = useState<'flutterwave' | 'stripe' | null>(null);
+    const [purchasing, setPurchasing] = useState<'stripe' | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [billingContactName, setBillingContactName] = useState('');
     const [billingContactEmail, setBillingContactEmail] = useState('');
@@ -138,22 +136,6 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
             setError(err.message || 'Erreur de chargement');
         } finally {
             setLoading(false);
-        }
-    };
-
-    const handleFlutterwave = async (plan: PlanId) => {
-        setPurchasing('flutterwave');
-        try {
-            const { payment_url } = await subApi.checkout(plan);
-            if (!isAllowedCheckoutUrl(payment_url)) {
-                throw new Error('URL de paiement non autorisee');
-            }
-            window.location.href = payment_url;
-        } catch (err) {
-            console.error('Flutterwave init error', err);
-            notify("Erreur lors de l'initialisation du paiement Mobile Money.", 'error');
-        } finally {
-            setPurchasing(null);
         }
     };
 
@@ -212,7 +194,6 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
     const isActive = subDetails.status === 'active';
     const accessPhase = subDetails.subscription_access_phase || 'active';
     const currency = subDetails.currency || 'XOF';
-    const canUseMobileMoney = Boolean(subDetails.use_mobile_money);
     const shouldHighlightEnterpriseUpgrade = currentPlan !== 'enterprise';
     const billingCountry = COUNTRIES.find((country) => country.code === subDetails.country_code) || COUNTRIES[0];
     const plans = (['starter', 'pro', 'enterprise'] as PlanId[]).map((planId) => {
@@ -257,10 +238,9 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
         },
         {
             title: 'Choisir le bon mode de paiement',
-            content: "Les boutons de paiement affichés sur chaque formule dépendent de votre devise, de votre plateforme et de votre compte. Utilisez uniquement le canal affiché sur l'écran pour lancer un paiement.",
+            content: "Sur l'application web, l'abonnement se paie par carte bancaire. Sur téléphone, il se prend depuis le Play Store ou l'App Store.",
             details: [
                 { label: 'Payer par carte bancaire', description: "Ouvre le parcours de paiement sécurisé pour les comptes éligibles à la carte.", type: 'button' },
-                { label: 'Payer via Mobile Money', description: "Apparaît uniquement quand ce mode de règlement est disponible pour votre devise.", type: 'button' },
             ],
         },
         {
@@ -491,22 +471,6 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
                                         ? t('home.web_read_only.upgrade_card', { currency })
                                         : `Payer par carte bancaire (${currency})`} <ArrowRight size={16} />
                                 </button>
-                                {canUseMobileMoney ? (
-                                    <button
-                                        onClick={() => void handleFlutterwave(plan.id)}
-                                        disabled={!!purchasing}
-                                        className="w-full py-3 rounded-xl flex items-center justify-center gap-3 font-bold bg-emerald-500/90 text-white shadow-xl shadow-emerald-500/20 hover:scale-105 active:scale-95 transition-all"
-                                    >
-                                        {purchasing === 'flutterwave' ? <RefreshCw className="animate-spin" size={18} /> : <Smartphone size={18} />}
-                                        {plan.id === 'enterprise' && shouldHighlightEnterpriseUpgrade
-                                            ? t('home.web_read_only.upgrade_mobile_money', { currency })
-                                            : `Payer via Mobile Money (${currency})`}
-                                    </button>
-                                ) : (
-                                    <div className="text-xs text-slate-500 text-center">
-                                        Mobile Money indisponible pour cette devise.
-                                    </div>
-                                )}
                             </div>
                         )}
                     </div>
@@ -555,8 +519,8 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
                         <Smartphone size={24} />
                     </div>
                     <div className="flex-1 min-w-0">
-                        <h4 className="text-white font-bold mb-1 tracking-tight">Mobile Money</h4>
-                        <p className="text-slate-400 text-sm">Flutterwave prend le relais pour les comptes en devise Mobile Money prise en charge.</p>
+                        <h4 className="text-white font-bold mb-1 tracking-tight">Application mobile</h4>
+                        <p className="text-slate-400 text-sm">Sur téléphone, l&apos;abonnement se prend depuis le Play Store ou l&apos;App Store.</p>
                     </div>
                 </div>
                 <div className="glass-card p-6 border-white/10 bg-white/5 flex items-center gap-4">

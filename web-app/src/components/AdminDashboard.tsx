@@ -432,7 +432,7 @@ export default function AdminDashboard() {
     const [logsModule, setLogsModule] = useState('');
     const [subscriptionSearch, setSubscriptionSearch] = useState('');
     const [subscriptionStatusFilter, setSubscriptionStatusFilter] = useState<'all' | 'active' | 'expired' | 'cancelled'>('all');
-    const [subscriptionProviderFilter, setSubscriptionProviderFilter] = useState<'all' | 'stripe' | 'flutterwave' | 'revenuecat' | 'none'>('all');
+    const [subscriptionProviderFilter, setSubscriptionProviderFilter] = useState<'all' | 'stripe' | 'revenuecat' | 'none'>('all');
     const [demoSearch, setDemoSearch] = useState('');
     const [demoStatusFilter, setDemoStatusFilter] = useState<'all' | 'active' | 'expired' | 'cleaned'>('all');
     const [demoTypeFilter, setDemoTypeFilter] = useState<'all' | 'retail' | 'restaurant' | 'enterprise'>('all');
@@ -1358,7 +1358,7 @@ export default function AdminDashboard() {
         );
 
         const reminderCandidates = accounts.filter((account: any) =>
-            (account.last_payment_links?.stripe_url || account.last_payment_links?.flutterwave_url) &&
+            account.last_payment_links?.stripe_url &&
             (
                 ['grace', 'restricted', 'read_only'].includes(String(account.subscription_access_phase || '')) ||
                 ['expired', 'cancelled'].includes(String(account.subscription_status || '')) ||
@@ -2695,7 +2695,6 @@ export default function AdminDashboard() {
                                 >
                                     <option value="all">Tous providers</option>
                                     <option value="stripe">Stripe</option>
-                                    <option value="flutterwave">Flutterwave</option>
                                     <option value="revenuecat">RevenueCat</option>
                                     <option value="none">Aucun</option>
                                 </select>
@@ -2774,18 +2773,6 @@ export default function AdminDashboard() {
                                                         </a>
                                                     ) : (
                                                         <span className="text-slate-600">Stripe: —</span>
-                                                    )}
-                                                    {account.last_payment_links?.flutterwave_url ? (
-                                                        <a
-                                                            href={account.last_payment_links?.flutterwave_url}
-                                                            target="_blank"
-                                                            rel="noreferrer"
-                                                            className="inline-flex items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-emerald-200 hover:bg-emerald-500/20 transition"
-                                                        >
-                                                            Mobile Money
-                                                        </a>
-                                                    ) : (
-                                                        <span className="text-slate-600">Mobile Money: —</span>
                                                     )}
                                                     {account.last_payment_links_generated_at ? (
                                                         <span className="text-[10px] text-slate-500">

@@ -1359,7 +1359,7 @@
         "q": "Ce este butonul (i) de pe cardurile cu indicatori?"
       },
       "q22": {
-        "a": "În Abonament, atingeți „Restabilește abonamentul”. Aplicația găsește achiziția prin contul Play Store, App Store sau Flutterwave, fără plată nouă.",
+        "a": "În Abonament, atingeți „Restabilește abonamentul”. Aplicația găsește achiziția prin contul Play Store sau App Store, fără plată nouă.",
         "q": "Cum îmi recuperez abonamentul după schimbarea telefonului?"
       }
     },
@@ -1928,7 +1928,7 @@
           "t": "Treceți la superior"
         },
         "f3": {
-          "d": "Mobile Money prin Flutterwave (Africa), achiziție în aplicație Play Store/App Store sau Stripe în EUR. Alegeți ce vi se potrivește.",
+          "d": "Achiziție în aplicația mobilă prin Play Store/App Store sau card bancar (Stripe) în aplicația web. Alegeți ce vi se potrivește.",
           "t": "Plată"
         },
         "f4": {
@@ -3146,7 +3146,6 @@
     "free_trial": "Perioadă de probă gratuită",
     "iap_not_available": "Achizițiile în aplicație nu sunt disponibile. Folosiți Mobile Money.",
     "mm_providers": "Orange Money, Wave, MTN Money, Moov Money",
-    "mobile_money_label": " (Mobile Money)",
     "mobile_only": "Mobile app",
     "no_purchase_found": "Nicio achiziție găsită.",
     "pay_app_store": "Plată prin App Store",
@@ -5395,7 +5394,6 @@
     "expires": "Expirate",
     "filtres_installations_anonymes": "Filtre instalări anonime:",
     "firebase": "Firebase",
-    "flutterwave": "Flutterwave",
     "francais": "Franceză",
     "generation": "Se generează…",
     "generer_avec_l_ia": "Generează cu AI",

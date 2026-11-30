@@ -102,7 +102,7 @@ Une fois que vous m'aurez fourni les clés API, je les ajouterai au fichier `.en
 
 ## 9. Encodage des textes (anti-caracteres corrompus)
 
-- Le backend applique maintenant une normalisation automatique des reponses JSON pour corriger les chaines mojibake (exemples: `ÃƒÂ©`, `Ã¢â‚¬â€`) avant affichage.
+- Le backend applique maintenant une normalisation automatique des réponses JSON pour corriger les chaînes mal encodées (un « é » affiché sous forme de deux caractères, par exemple) avant affichage.
 - Ce correctif cible notamment les rappels intelligents et les textes dashboard renvoyes par API.
 - Verification recommandee apres deploiement:
 - Ouvrir Dashboard puis Alertes sur mobile.
