@@ -21,7 +21,7 @@ import i18n from '../../services/i18n';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { ApiError, auth, publicSettings } from '../../services/api';
-import { COUNTRIES, Country } from '../../constants/countries';
+import { COUNTRIES, Country, filterCountries, getCountryName } from '../../constants/countries';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import { getFlagFromCountryCode } from '../../utils/flags';
 import KeyboardAwareModal from '../../components/KeyboardAwareModal';
@@ -59,7 +59,7 @@ function getCountryFlag(country: Country): string {
 }
 
 export default function RegisterScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { register } = useAuth();
   const { colors, glassStyle, isDark, setTheme } = useTheme();
   const router = useRouter();
@@ -159,16 +159,10 @@ export default function RegisterScreen() {
     }
   };
 
-  const filteredCountries = useMemo(() => {
-    const query = countrySearch.trim().toLowerCase();
-    if (!query) return COUNTRIES;
-    return COUNTRIES.filter((country) =>
-      country.name.toLowerCase().includes(query) ||
-      country.code.toLowerCase().includes(query) ||
-      country.currency.toLowerCase().includes(query) ||
-      country.dialCode.toLowerCase().includes(query),
-    );
-  }, [countrySearch]);
+  const filteredCountries = useMemo(
+    () => filterCountries(countrySearch, i18n.language),
+    [countrySearch, i18n.language],
+  );
 
   const filteredSectors = useMemo(() => {
     const query = sectorSearch.trim().toLowerCase();
@@ -177,7 +171,7 @@ export default function RegisterScreen() {
   }, [sectorSearch]);
 
   const selectedSector = SECTORS.find((sector) => sector.key === businessType);
-  const phonePlaceholder = `${t('auth.register.phonePlaceholder')} (${selectedCountry.name})`;
+  const phonePlaceholder = `${t('auth.register.phonePlaceholder')} (${getCountryName(selectedCountry, i18n.language)})`;
 
   async function handleRegister() {
     if (selectedRole === 'supplier' && !supplierRegistrationEnabled) {
@@ -354,7 +348,7 @@ export default function RegisterScreen() {
                   <Field label={authText.countryCurrency} styles={styles}>
                     <TouchableOpacity style={styles.selector} onPress={() => setShowCountryModal(true)}>
                       <Text style={styles.selectorFlag}>{getCountryFlag(selectedCountry)}</Text>
-                      <Text style={styles.selectorValue} numberOfLines={1} ellipsizeMode="tail">{selectedCountry.name}</Text>
+                      <Text style={styles.selectorValue} numberOfLines={1} ellipsizeMode="tail">{getCountryName(selectedCountry, i18n.language)}</Text>
                       <View style={styles.badge}>
                         <Text style={styles.badgeText}>{selectedCountry.currency}</Text>
                       </View>
@@ -569,7 +563,7 @@ export default function RegisterScreen() {
               setCountrySearch('');
             }}
           >
-            <Text style={styles.modalItemTitle}>{getCountryFlag(item)} {item.name}</Text>
+            <Text style={styles.modalItemTitle}>{getCountryFlag(item)} {getCountryName(item, i18n.language)}</Text>
             <Text style={styles.modalItemMeta}>{item.dialCode} • {item.currency}</Text>
           </TouchableOpacity>
         )}

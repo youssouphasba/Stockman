@@ -21,7 +21,7 @@ import {
     Zap,
 } from 'lucide-react';
 import { settings as settingsApi, subscription as subApi, type SubscriptionData } from '../services/api';
-import { COUNTRIES } from '@/data/countries';
+import { COUNTRIES, getCountryName } from '@/data/countries';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 
 type PlanId = 'starter' | 'pro' | 'enterprise';
@@ -102,7 +102,7 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
     onEnterpriseOfferShown?: () => void;
 }) {
     const { notify } = useFeedback();
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const enterpriseOfferRef = useRef<HTMLDivElement>(null);
     const [subDetails, setSubDetails] = useState<SubscriptionData | null>(null);
     const [loading, setLoading] = useState(true);
@@ -388,7 +388,7 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
                     <div>
                         <label className="block text-sm text-slate-400 mb-2">Pays de facturation</label>
                         <div className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-white">
-                            {billingCountry.flag} {billingCountry.name}
+                            {billingCountry.flag} {getCountryName(billingCountry, i18n.language)}
                         </div>
                         {subDetails.pricing_region && (
                             <p className="mt-2 text-xs text-slate-500">

@@ -3168,3 +3168,4 @@ const getStyles = (colors: any, glassStyle: any, ecommerceWorkspace = false) => 
     marginBottom: Spacing.md,
   },
 });
+

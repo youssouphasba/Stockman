@@ -127,15 +127,15 @@ export type AppearanceView = {
   notice: string | null;
 };
 
-
-// Traduction des textes affichés : français par défaut, branchée sur i18n par l'application.
-type TextTranslator = (key: string, fallback: string, vars?: Record<string, string | number>) => string;
-const fillText = (text: string, vars?: Record<string, string | number>) => text.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(vars?.[name] ?? ''));
-let translateText: TextTranslator = (_key, fallback, vars) => fillText(fallback, vars);
-export function setEcommerceAppearanceTranslator(fn: TextTranslator): void {
-  translateText = fn;
-}
-const tr = (key: string, fallback: string, vars?: Record<string, string | number>) => translateText(`ecommerce_appearance_lib.${key}`, fallback, vars);
+
+// Traduction des textes affichés : français par défaut, branchée sur i18n par l'application.
+type TextTranslator = (key: string, fallback: string, vars?: Record<string, string | number>) => string;
+const fillText = (text: string, vars?: Record<string, string | number>) => text.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(vars?.[name] ?? ''));
+let translateText: TextTranslator = (_key, fallback, vars) => fillText(fallback, vars);
+export function setEcommerceAppearanceTranslator(fn: TextTranslator): void {
+  translateText = fn;
+}
+const tr = (key: string, fallback: string, vars?: Record<string, string | number>) => translateText(`ecommerce_appearance_lib.${key}`, fallback, vars);
 export const THEME_COLOR_SWATCHES: ReadonlyArray<{ label: string; value: string }> = [
   { get label() { return tr('swatch_emerald', 'Émeraude'); }, value: '#047857' },
   { get label() { return tr('swatch_blue', 'Bleu'); }, value: '#2563EB' },

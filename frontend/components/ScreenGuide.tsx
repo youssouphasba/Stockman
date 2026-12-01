@@ -82,7 +82,7 @@ function GuideCard({ onClose, title, steps }: Omit<Props, 'visible'>) {
       <View style={styles.header}>
         <View style={styles.headerCopy}>
           <Text accessibilityRole="header" numberOfLines={2} style={[styles.headerTitle, { color: colors.text }]}>
-            {title}
+            {t(title)}
           </Text>
           <Text style={[styles.headerSub, { color: colors.textSecondary }]}>
             {t('common.step', { step: step + 1, total: steps.length })}

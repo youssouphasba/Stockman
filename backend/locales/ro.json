@@ -1361,6 +1361,10 @@
       "q22": {
         "a": "În Abonament, atingeți „Restabilește abonamentul”. Aplicația găsește achiziția prin contul Play Store sau App Store, fără plată nouă.",
         "q": "Cum îmi recuperez abonamentul după schimbarea telefonului?"
+      },
+      "q23": {
+        "q": "Cum modific stocul mai multor produse în același timp?",
+        "a": "Pe mobil, activați Selecție în Produse, alegeți produsele și atingeți Modifică stocul. Pe web, deschideți Stoc apoi Editare rapidă a stocului. În ambele cazuri, introduceți stocul real: Stockman înregistrează automat doar diferențele ca mișcări de intrare sau ieșire."
       }
     },
     "faq_title": "FREQUENT QUESTIONS",
@@ -1456,6 +1460,10 @@
         "f9": {
           "d": "Scanați mai multe coduri de bare la rând pentru intrări/ieșiri rapide sau un inventar complet fără întrerupere.",
           "t": "Scanare în lot"
+        },
+        "f13": {
+          "t": "Editare rapidă a stocului",
+          "d": "Pe mobil, selectați mai multe produse și atingeți Modifică stocul. Pe web, folosiți Editare rapidă a stocului în Stoc. Introduceți stocul real: Stockman creează doar mișcările de intrare sau ieșire necesare."
         }
       },
       "pos": {
@@ -5755,5 +5763,1200 @@
     "done_customers": "Clienți creați: {{count}}, dintre care {{debtors}} cu datorie ({{amount}} în total)",
     "done_sales_linked": "Vânzări legate de un client: {{count}}",
     "undo_customers_kept": "Clienți păstrați, deoarece au cumpărat sau au plătit între timp: {{count}}."
+  },
+  "catalog_labels": {
+    "alimentation": "Alimentație",
+    "boissons": "Băuturi",
+    "epicerie_salee": "Alimente sărate",
+    "epicerie_sucree": "Dulciuri",
+    "produits_frais": "Produse proaspete",
+    "fruits_legumes": "Fructe și legume",
+    "maison": "Casă",
+    "entretien": "Curățenie",
+    "cuisine": "Bucătărie",
+    "decoration": "Decorațiuni",
+    "hygiene_beaute": "Igienă și frumusețe",
+    "soins": "Îngrijire",
+    "maquillage": "Machiaj",
+    "bebe": "Bebeluși",
+    "hygiene": "Igienă",
+    "mode": "Modă",
+    "homme": "Bărbați",
+    "femme": "Femei",
+    "enfant": "Copii",
+    "high_tech": "High-Tech",
+    "telephonie": "Telefonie",
+    "accessoires": "Accesorii",
+    "informatique": "Informatică",
+    "bricolage": "Bricolaj",
+    "outillage": "Scule",
+    "materiaux": "Materiale de construcții",
+    "papeterie_bureau": "Papetărie și birou",
+    "jeux_jouets": "Jocuri și jucării",
+    "sports_loisirs": "Sport și timp liber",
+    "automobile": "Auto",
+    "animaux": "Animale",
+    "autre": "Altele",
+    "entretien_maison": "Curățenia casei",
+    "fruits_et_legumes": "Fructe și legume",
+    "boucherie": "Măcelărie",
+    "poissonnerie": "Pescărie",
+    "hygiene_et_beaute": "Igienă și frumusețe",
+    "medicaments_otc": "Medicamente fără rețetă",
+    "prescription": "Pe bază de rețetă",
+    "parapharmacie": "Parafarmacie",
+    "dermocosmetique": "Dermocosmetice",
+    "bebe_et_maternite": "Bebeluși și maternitate",
+    "complements_alimentaires": "Suplimente alimentare",
+    "materiel_medical": "Material medical",
+    "outillage_manuel": "Scule de mână",
+    "outillage_electrique": "Scule electrice",
+    "electricite": "Electricitate",
+    "plomberie": "Instalații sanitare",
+    "peinture": "Vopsea",
+    "fixation_et_visserie": "Fixare și șuruburi",
+    "securite_epi": "Siguranță și EIP",
+    "jardinage": "Grădinărit",
+    "smartphones": "Smartphone-uri",
+    "accessoires_mobile": "Accesorii pentru telefon",
+    "audio_video": "Audio și video",
+    "gaming": "Gaming",
+    "peripheriques": "Periferice",
+    "reseau": "Rețea",
+    "energie_et_batteries": "Energie și baterii",
+    "chaussures": "Încălțăminte",
+    "sport": "Sport",
+    "lingerie": "Lenjerie intimă",
+    "sacs": "Genți",
+    "soins_visage": "Îngrijirea feței",
+    "soins_corps": "Îngrijirea corpului",
+    "cheveux": "Păr",
+    "parfums": "Parfumuri",
+    "accessoires_beaute": "Accesorii de înfrumusețare",
+    "entrees": "Aperitive",
+    "plats": "Feluri principale",
+    "desserts": "Deserturi",
+    "accompagnements": "Garnituri",
+    "sauces": "Sosuri",
+    "menus": "Meniuri",
+    "ingredients": "Ingrediente",
+    "buffets": "Bufete",
+    "menus_evenementiels": "Meniuri pentru evenimente",
+    "pains": "Pâine",
+    "viennoiseries": "Produse de patiserie",
+    "patisseries": "Prăjituri",
+    "sandwichs": "Sandvișuri",
+    "snacking": "Gustări",
+    "riz": "Orez",
+    "huile": "Ulei",
+    "sucre": "Zahăr",
+    "farine": "Făină",
+    "lait": "Lapte",
+    "conserves": "Conserve",
+    "epices": "Condimente",
+    "pates": "Paste",
+    "cereales": "Cereale",
+    "viande_poisson": "Carne și pește",
+    "biscuits_snacks": "Biscuiți și gustări",
+    "savon": "Săpun",
+    "dentifrice": "Pastă de dinți",
+    "shampoing": "Șampon",
+    "creme": "Cremă",
+    "parfum": "Parfum",
+    "serviettes_hygieniques": "Absorbante",
+    "detergent": "Detergent",
+    "javel": "Înălbitor",
+    "balai_nettoyage": "Mături și curățenie",
+    "insecticide": "Insecticid",
+    "couches": "Scutece",
+    "lait_infantile": "Lapte praf",
+    "cereales_bebe": "Cereale pentru bebeluși",
+    "hygiene_bebe": "Igiena bebelușului",
+    "eau": "Apă",
+    "jus": "Suc",
+    "soda": "Suc acidulat",
+    "biere": "Bere",
+    "vin_alcool": "Vin și băuturi alcoolice",
+    "energisant": "Băuturi energizante",
+    "piles_batteries": "Baterii și acumulatori",
+    "cahiers": "Caiete",
+    "stylos": "Pixuri",
+    "fournitures": "Rechizite",
+    "huile_moteur": "Ulei de motor",
+    "pieces": "Piese",
+    "maison_entretien": "Casă și curățenie",
+    "mode_textile": "Modă și textile",
+    "bricolage_quincaillerie": "Bricolaj și feronerie",
+    "automobile_moto": "Auto și moto",
+    "piece": "Bucată",
+    "paquet": "Pachet",
+    "boite": "Cutie",
+    "bouteille": "Sticlă",
+    "sac": "Sac",
+    "carton": "Carton",
+    "palette": "Palet",
+    "lot": "Lot"
+  },
+  "guide_content": {
+    "dashboard": {
+      "title": "Tablou de bord",
+      "s1": {
+        "t": "Prezentare generală",
+        "d": "Tabloul de bord afișează activitatea magazinului selectat. Schimbați magazinul din selectorul aflat în partea din stânga sus."
+      },
+      "s2": {
+        "t": "Indicatori cheie (KPI)",
+        "d": "4 carduri KPI: Cifra de afaceri a zilei, Vânzările zilei, Valoarea stocului și Cifra de afaceri a lunii. Apăsați pe pictograma (i) de pe fiecare card pentru a vedea modul de calcul."
+      },
+      "s3": {
+        "t": "Personalizarea afișării",
+        "d": "Apăsați pe pictograma de opțiuni din antet pentru a alege ce secțiuni să fie afișate: KPI, starea stocului, mementouri, prognoze AI."
+      },
+      "s4": {
+        "t": "Schimbarea contului",
+        "d": "Sub mesajul de bun venit apare o pictogramă Multi-cont. Folosiți-o pentru a deschide fereastra de comutare fără a aglomera bara de acțiuni din antet."
+      },
+      "s5": {
+        "t": "Vizualizare simplificată în funcție de plan",
+        "d": "Pe mobil, un cont Starter pornește direct în Produse, fără fila Acasă: cifrele cheie se găsesc în Contabilitate. Păstrează Casa de marcat, Contabilitatea, Clienții și Setările, precum și fila E-com, chiar dacă site-ul public este dezactivat. Comenzile deja primite rămân accesibile. Mesajele de la administrator (pictograma megafon, afișată atunci când aveți mesaje) și butonul de mod luminos/întunecat se află în antet, pe toate filele; un mesaj nou se deschide mai întâi într-o fereastră. Blocurile de analiză avansată, inventarul rotativ și modulele AI ale tabloului de bord rămân rezervate planului Enterprise."
+      },
+      "s6": {
+        "t": "Starea stocului",
+        "d": "Stările stocului apar imediat sub cardurile principale. Atingeți un card pentru a deschide Produse cu filtrul corespunzător: stoc epuizat, stoc redus sau suprastoc."
+      },
+      "s7": {
+        "t": "Alerte de expirare",
+        "d": "Loturile care expiră în următoarele 30 de zile apar aici. Gestionați produsele perisabile înainte să fie prea târziu."
+      },
+      "s8": {
+        "t": "Reaprovizionare inteligentă",
+        "d": "Sistemul analizează vânzările dumneavoastră și sugerează produsele care trebuie comandate. Dacă un furnizor este deja asociat produsului, puteți crea direct o comandă. În caz contrar, deschideți fișa produsului pentru a asocia furnizorul potrivit înainte de a comanda."
+      },
+      "s9": {
+        "t": "Statistici și Istoric",
+        "d": "Butoanele din partea de jos a paginii: „Statistici” deschide graficele (cifră de afaceri, plăți, top produse), iar „Istoric” afișează toate mișcările de stoc."
+      },
+      "s10": {
+        "t": "Partajarea raportului",
+        "d": "Pictograma de partajare din antet generează un raport HTML al zilei pe care îl puteți trimite prin WhatsApp, e-mail sau orice altă aplicație."
+      },
+      "s11": {
+        "t": "Centru de notificări",
+        "d": "Butonul Notificări deschide acum un adevărat centru de mesaje. Insigna afișează mesajele necitite; puteți deschide un mesaj pentru a-l marca drept citit sau le puteți marca pe toate dintr-odată."
+      }
+    },
+    "products": {
+      "title": "Gestionarea produselor",
+      "s1": {
+        "t": "Începeți cu magazinul corect",
+        "d": "Înainte de a crea, modifica sau inventaria un produs, verificați întotdeauna magazinul activ afișat în partea de sus a aplicației. Toate produsele, cantitățile și mișcările vizibile pe acest ecran aparțin acestui magazin."
+      },
+      "s2": {
+        "t": "Găsiți rapid un articol",
+        "d": "Folosiți căutarea după nume, SKU sau cod de bare, apoi filtrați după categorii. Aceasta este cea mai rapidă metodă de a găsi un articol exact înainte de o corecție, o vânzare sau o verificare."
+      },
+      "s3": {
+        "t": "Categorii adaptate domeniului dvs.",
+        "d": "Butonul cu rotiță dințată rămâne vizibil în partea de sus. Deschideți-l pentru a crea propriile categorii și a importa categorii adaptate domeniului dumneavoastră (farmacie, băcănie, supermarket etc.)."
+      },
+      "s4": {
+        "t": "Interpretarea stării stocului",
+        "d": "Fiecare card sau rând vă ajută să identificați urgența: stoc epuizat când cantitatea este zero, stoc redus sub prag, suprastoc când cantitatea devine prea mare, stoc normal când totul este echilibrat."
+      },
+      "s5": {
+        "t": "Preluarea datelor existente",
+        "d": "Veniți de la un alt program, un fișier Excel sau un caiet? Deschideți Adăugare > Preluare date: AI-ul citește fișierul dumneavoastră (Excel, CSV, PDF sau fotografie), identifică produsele, clienții și datoriile acestora, istoricul vânzărilor și cheltuielile, apoi vă arată o previzualizare înainte de orice salvare. Un import poate fi anulat timp de 30 de zile."
+      },
+      "s6": {
+        "t": "Crearea sau modificarea unei fișe de produs",
+        "d": "Deschideți fișa pentru a completa numele, SKU-ul, cantitatea inițială, unitatea de măsură, prețurile, pragurile, categoria, furnizorii asociați și informațiile utile pentru urmărire. Dintr-o recepție de la furnizor, numele, prețul de achiziție și cantitatea pot fi deja precompletate: verificați-le, apoi concentrați editarea manuală pe prețul de vânzare. Costul de achiziție afișat pe o fișă existentă reprezintă CMP și nu se mai modifică direct: folosiți o intrare de stoc pentru a-l recalcula. Dacă eliminați o fotografie, salvați fișa pentru a șterge și imaginea produsului."
+      },
+      "s7": {
+        "t": "Pregătirea aprovizionării",
+        "d": "Când un produs trebuie reaprovizionat, căutați mai întâi furnizorul potrivit sau gestionați furnizorii deja asociați. Acest pas vă permite să comandați mai rapid și îmbunătățește sugestiile inteligente."
+      },
+      "s8": {
+        "t": "Ajustarea stocului fără a părăsi ecranul",
+        "d": "Acțiunile rapide servesc la înregistrarea unei intrări, ieșiri, corecții sau a altei mișcări simple. La o intrare, puteți introduce prețul unitar de achiziție plătit efectiv pentru a actualiza automat CMP. Folosiți-le pentru livrări, pierderi, produse deteriorate sau corecții de inventar."
+      },
+      "s9": {
+        "t": "Importul mai multor produse simultan",
+        "d": "În Produse, deschideți meniul „Adăugare” din partea de sus a listei. Când ecranul afișează „Niciun produs”, butonul „Adăugați un produs” deschide același meniu. Alegeți „Import text” pentru a lipi o listă dintr-un mesaj, un bon sau o notiță. Verificați apoi produsele create. Alegeți „Import CSV” pentru a încărca un fișier CSV sau Excel, apoi verificați previzualizarea înainte de validare. Unitățile precum kg, g, L sau ml pot fi preluate automat dacă sunt indicate corect. Același cod de bare nu poate fi utilizat pentru două produse din același magazin."
+      },
+      "s10": {
+        "t": "Utilizarea scanării în lot",
+        "d": "Scanarea în serie este utilă când primiți multe articole sau când faceți inventarul. Scanați mai multe coduri de bare consecutiv pentru a economisi timp, fără a redeschide fiecare fișă."
+      },
+      "s11": {
+        "t": "Consultarea istoricului unui produs",
+        "d": "Folosiți istoricul pentru a înțelege de ce s-a modificat o cantitate, cine a efectuat acțiunea și când. Pe Starter, ferestrele Istoric și Statistici din meniul Produse revin la o secțiune autorizată la închidere, inclusiv atunci când folosiți butonul Înapoi pe Android."
+      },
+      "s12": {
+        "t": "Organizarea depozitării fizice",
+        "d": "Dacă acest ecran este disponibil pe contul dumneavoastră, puteți atribui fiecărui produs o locație exactă. Astfel puteți aranja, găsi, inventaria și transfera articolele mult mai ușor."
+      },
+      "s13": {
+        "t": "Export pentru verificare sau partajare",
+        "d": "Folosiți exportul pentru a verifica catalogul, a pregăti o partajare sau a păstra o copie de lucru. Reveniți întotdeauna în aplicație pentru a vă asigura că ultimele modificări au fost luate în considerare."
+      },
+      "s14": {
+        "t": "Utilizarea selecției multiple",
+        "d": "Folosiți bara de acțiuni din partea de jos pentru a modifica prețurile sau stocurile produselor selectate, a exporta catalogul ori a trimite produse în coșul de gunoi. În fereastra Prețuri și stoc, puteți căuta rapid produsele selectate, le puteți corecta numele, le puteți elimina din selecție și puteți crea un produs nou cu nume, prețuri și stoc. Butonul Selectează tot include întreaga listă vizibilă, chiar dacă produsele se încarcă pe mai multe pagini. Pentru stoc, introduceți stocul real: Stockman înregistrează doar diferențele sub formă de mișcări."
+      }
+    },
+    "locations": {
+      "title": "Locații de depozitare",
+      "s1": {
+        "t": "La ce folosește acest ecran",
+        "d": "Acest ecran reproduce organizarea reală a depozitului, magaziei sau magazinului dumneavoastră. Vă ajută să știți unde se află fiecare produs și să economisiți timp la aranjare, inventar sau pregătirea comenzilor."
+      },
+      "s2": {
+        "t": "Începeți cu o structură simplă",
+        "d": "Alegeți mai întâi tipul de organizare care vi se potrivește cel mai bine: culoare, zone, raioane, niveluri, rafturi sau orice altă structură doriți. Nu trebuie să folosiți aceiași termeni ca în alt magazin."
+      },
+      "s3": {
+        "t": "Configurarea nivelurilor",
+        "d": "Fiecare nivel reprezintă o treaptă a organizării dumneavoastră. De exemplu: zonă, apoi raion, apoi raft. Adăugați doar nivelurile cu adevărat utile, pentru a evita o structură prea greu de administrat."
+      },
+      "s4": {
+        "t": "Crearea mai multor locații simultan",
+        "d": "În loc să creați locațiile una câte una, folosiți generarea ghidată pentru a defini o serie completă. Puteți alege numerotare automată sau denumiri libere, în funcție de modul dumneavoastră de lucru."
+      },
+      "s5": {
+        "t": "Verificați înainte de generare",
+        "d": "Verificați întotdeauna previzualizarea și numărul de locații estimate înainte de confirmare. Acest pas evită crearea unei structuri prea mari, denumite greșit sau inutil de complicate."
+      },
+      "s6": {
+        "t": "Atribuirea unui produs la locația corectă",
+        "d": "Odată creată structura, folosiți fișa produsului pentru a asocia fiecare articol locației potrivite. Apoi veți putea filtra produsele, număra mai eficient stocul și găsi mai rapid orice articol."
+      },
+      "s7": {
+        "t": "Actualizarea organizării în timp",
+        "d": "Dacă modul de aranjare se schimbă, puteți corecta, arhiva, reactiva sau transfera un produs într-o altă locație. Faceți aceste actualizări pe măsură ce magazinul evoluează, pentru a păstra o structură de încredere."
+      }
+    },
+    "pos": {
+      "title": "Punct de vânzare",
+      "s1": {
+        "t": "Scanare și adăugare",
+        "d": "Butonul Scanează rămâne vizibil în casa de marcat mobilă, chiar și fără a deschide lista de produse. Fiecare scanare adaugă o singură unitate, cu vibrație de confirmare. Dacă un cod de bare este asociat mai multor produse din același magazin, Stockman blochează adăugarea pentru a evita o eroare la casă."
+      },
+      "s2": {
+        "t": "Gestionarea coșului",
+        "d": "Ajustați cantitățile cu +/−, ștergeți o linie sau goliți întregul coș. Totalul se calculează în timp real, iar panoul rămâne lizibil în modul luminos."
+      },
+      "s3": {
+        "t": "Sesiuni multiple",
+        "d": "Gestionați mai multe coșuri în paralel folosind filele din partea de sus (Client 1, Client 2...). Butonul „+” creează un coș nou."
+      },
+      "s4": {
+        "t": "Reducere pe linie",
+        "d": "Folosiți butonul Reducere vizibil pe fiecare linie a coșului pentru a aplica o reducere procentuală sau o sumă fixă pentru acel articol."
+      },
+      "s5": {
+        "t": "Client și fidelitate",
+        "d": "Asociați un client existent sau creați unul nou în 2 secunde. Punctele de fidelitate se acumulează automat."
+      },
+      "s6": {
+        "t": "Încasare",
+        "d": "Înregistrați metoda de plată utilizată de client: numerar, mobile money, card, transfer bancar sau credit client. Această informație servește la urmărirea vânzărilor, a casei și a contabilității."
+      },
+      "s7": {
+        "t": "Calculator de rest",
+        "d": "La plata în numerar, introduceți suma primită. Aplicația calculează restul de returnat și sugerează bancnotele."
+      },
+      "s8": {
+        "t": "Bon digital",
+        "d": "După validare, bonul local rămâne vizibil chiar și offline. Tipărirea folosește un format dedicat pentru un aspect curat pe web."
+      }
+    },
+    "accounting": {
+      "title": "Gestiune financiară",
+      "s1": {
+        "t": "Perioade și filtre",
+        "d": "Analizați performanțele pe 7 zile, 30 de zile, 90 de zile, 365 de zile sau pe o perioadă personalizată din selectorul de sus. Pe Starter mobil, filtrul „Astăzi” afișează cifrele zilei curente, începând de la miezul nopții."
+      },
+      "s2": {
+        "t": "Indicatori KPI cu explicații",
+        "d": "Cardurile KPI rezumă cifrele dumneavoastră (cifră de afaceri, marje, cheltuieli, stoc, pierderi). Procentele afișate sunt deja exprimate în %, iar fiecare card deschide un detaliu complet."
+      },
+      "s3": {
+        "t": "Cheltuieli",
+        "d": "Adăugați cheltuielile pe categorii (Chirie, Salarii, Transport etc.). Folosiți apoi filtrul Vezi tot, Lună sau An pentru a analiza perioada dorită fără a duplica istoricul. Offline, cheltuiala rămâne vizibilă ca înregistrare în așteptare și se sincronizează automat ulterior."
+      },
+      "s4": {
+        "t": "Facturi PDF",
+        "d": "Creați facturi profesionale cu TVA pornind de la o vânzare existentă sau manual. Dacă sunteți offline, factura este pregătită local și finalizată la sincronizare."
+      },
+      "s5": {
+        "t": "Grafice",
+        "d": "Vizualizați evoluția zilnică a cifrei de afaceri și distribuția pe metode de plată (Numerar, Mobile Money, Card etc.)."
+      },
+      "s6": {
+        "t": "Filtru de perioadă",
+        "d": "Fiecare secțiune de vânzări sau cheltuieli oferă acum opțiunile Vezi tot, Lună și An. În modul An, puteți alege direct și o lună aferentă anului afișat."
+      },
+      "s7": {
+        "t": "Performanțe",
+        "d": "Descoperiți topul produselor (vânzări + cifră de afaceri), topul categoriilor și cele mai profitabile produse după marjă."
+      },
+      "s8": {
+        "t": "Export CSV",
+        "d": "Exportați toate datele contabile în format CSV pentru contabilitatea externă sau declarațiile fiscale."
+      }
+    },
+    "crm": {
+      "title": "Clienți și fidelitate",
+      "s1": {
+        "t": "Bază de date clienți",
+        "d": "Creați o fișă pentru fiecare client (nume, telefon, e-mail, categorie, dată de naștere). Căutați după nume sau telefon și filtrați după nivel de fidelitate."
+      },
+      "s2": {
+        "t": "Niveluri de fidelitate",
+        "d": "4 niveluri automate în funcție de cumpărături: Bronz, Argint, Aur, Platină. Punctele se acumulează la fiecare vânzare asociată."
+      },
+      "s3": {
+        "t": "Datorii și credite",
+        "d": "În fila Cont, adăugați o datorie manuală sau înregistrați o plată. Offline, operațiunea este păstrată în așteptare și sincronizată automat, cu un indicator vizual în fișa clientului."
+      },
+      "s4": {
+        "t": "Campanii de marketing",
+        "d": "Din cardurile de acțiuni rapide ale CRM-ului, lansați campanii țintite: toți clienții, după nivel, după categorie sau selecție manuală."
+      },
+      "s5": {
+        "t": "Promoții",
+        "d": "Din cardurile de acțiuni rapide ale CRM-ului, creați promoții (% sau sumă fixă) și actualizați-le cu ușurință."
+      },
+      "s6": {
+        "t": "Contact direct",
+        "d": "Din fișa clientului: apelați, trimiteți un SMS, deschideți WhatsApp sau trimiteți un e-mail printr-o singură atingere."
+      },
+      "s7": {
+        "t": "Notițe de client corelate",
+        "d": "Când salvați o notiță din fișa clientului, aceasta rămâne în CRM, se adaugă în istoricul clientului și creează automat o notiță asociată în Notițe și mementouri."
+      },
+      "s8": {
+        "t": "Export PDF și CSV",
+        "d": "Exportați lista completă a clienților în PDF (raport) sau CSV (date brute) din pictogramele din antet."
+      }
+    },
+    "suppliers": {
+      "title": "Relații cu furnizorii",
+      "s1": {
+        "t": "Agendă interactivă",
+        "d": "Apelați, scrieți sau deschideți rapid fișa unui furnizor. Fiecare fișă reunește produsele asociate, jurnalul, facturile și istoricul comenzilor."
+      },
+      "s2": {
+        "t": "Marketplace și filtre",
+        "d": "Căutați un furnizor după produs, oraș, categorie sau preț. Filtrele vă ajută să găsiți un furnizor mai relevant înainte de a comanda sau de a asocia permanent un produs."
+      },
+      "s3": {
+        "t": "Produse asociate și furnizor principal",
+        "d": "Asociați unul sau mai mulți furnizori unui produs pentru a vă asigura aprovizionarea. Setați apoi un furnizor principal pentru a ușura reaprovizionarea și comenzile viitoare."
+      },
+      "s4": {
+        "t": "Comenzi și recepție",
+        "d": "Creați comenzi de achiziție, verificați liniile, apoi confirmați recepția completă sau parțială când ajunge livrarea. Dacă un articol primit nu există încă în stocul dumneavoastră, butonul de creare deschide acum o fișă precompletată, după care revine să îl asocieze recepției."
+      },
+      "s5": {
+        "t": "Reaprovizionare inteligentă",
+        "d": "Sugestiile inteligente vă ajută să vedeți ce produs să comandați și de la ce furnizor. Acestea sunt mai precise atunci când produsele sunt bine asociate și vânzările sunt înregistrate corect."
+      },
+      "s6": {
+        "t": "Facturi de la furnizori",
+        "d": "Adăugați o factură asociată furnizorului sau unei comenzi pentru a păstra un istoric de achiziții mai ordonat și a găsi mai ușor ce a fost recepționat sau achitat."
+      }
+    },
+    "onlineOrders": {
+      "title": "Comenzi online",
+      "s1": {
+        "t": "Comenzile clienților dvs.",
+        "d": "Această filă reunește comenzile plasate de clienții dumneavoastră în magazinul online. Comenzile și retururile către furnizori se găsesc în Furnizori, butonul „Comenzi furnizori”."
+      },
+      "s2": {
+        "t": "Procesarea unei comenzi",
+        "d": "Fiecare comandă evidențiază următorul pas: confirmarea plății, pregătirea, marcarea ca gata, apoi livrarea. „Plată primită” rezervă stocul pentru comandă."
+      },
+      "s3": {
+        "t": "Livrare fără plată confirmată",
+        "d": "În momentul livrării, indicați dacă clientul a plătit la primire. În caz contrar, vânzarea este înregistrată pe credit și va fi achitată la efectuarea plății."
+      }
+    },
+    "orders": {
+      "title": "Comenzi furnizori",
+      "s1": {
+        "t": "Unde găsiți acest ecran",
+        "d": "Comenzile către furnizori se deschid din ecranul Furnizori, butonul „Comenzi furnizori”. Fila Comenzi este rezervată comenzilor plasate de clienții dumneavoastră online."
+      },
+      "s2": {
+        "t": "Căutare și filtre",
+        "d": "Căutați o comandă după referință, furnizor, notiță sau produs. Comenzile principale rămân vizibile în partea de sus, iar panoul „Filtre” permite filtrarea după status, perioadă și furnizor."
+      },
+      "s3": {
+        "t": "Comandă nouă",
+        "d": "Creați o comandă alegând furnizorul, apoi adăugați articolele cu cantități și prețuri. Verificați data estimată de livrare și notițele înainte de confirmare."
+      },
+      "s4": {
+        "t": "Urmărire după status",
+        "d": "Statusul vă arată în ce stadiu se află comanda: în așteptare, confirmată, expediată, livrată sau anulată. Folosiți-l pentru a reveni cu un memento, a face recepția sau a gestiona o întârziere."
+      },
+      "s5": {
+        "t": "Recepție și stoc",
+        "d": "Validați recepția completă sau parțială în funcție de ce a fost livrat efectiv. Dacă creați un produs nou din recepție, Stockman precompletează informațiile cunoscute și evită dubla contorizare a aceleiași cantități la validare. La recepția parțială, puteți introduce și prețul real facturat dacă factura finală diferă de prețul comandat."
+      },
+      "s6": {
+        "t": "Retururi și note de credit",
+        "d": "Comutați pe fila de retururi pentru a returna marfă, a urmări statusul returului și a consulta nota de credit generată după finalizare."
+      },
+      "s7": {
+        "t": "Importul unei facturi",
+        "d": "Importați imaginea unei facturi din cameră sau din galerie pentru a o arhiva și a precompleta anumite informații utile urmăririi comenzii."
+      }
+    },
+    "alerts": {
+      "title": "Alerte de stoc",
+      "s1": {
+        "t": "Tipuri de alerte",
+        "d": "Roșu (stoc epuizat = 0), Portocaliu (stoc redus ≤ prag), Albastru (suprastoc > 3× prag), Gri (inactiv 30+ zile fără vânzări), Galben (expirare apropiată). Pentru același produs, alerta de stoc epuizat înlocuiește acum alerta de stoc redus pentru a evita alertele redundante."
+      },
+      "s2": {
+        "t": "Anomalii AI",
+        "d": "Inteligența artificială detectează mișcările suspecte și tendințele neobișnuite. Alertele mov semnalează aceste anomalii."
+      },
+      "s3": {
+        "t": "Reguli personalizabile",
+        "d": "Definiți propriile praguri: stoc redus, suprastoc, zile de inactivitate și alertă de expirare. Fiecare magazin poate avea propriile reguli."
+      },
+      "s4": {
+        "t": "Notificări push",
+        "d": "Alertele necitite apar pe pictograma de alerte. Notificările legate de un produs deschid direct fișa produsului respectiv, cu contextul potrivit."
+      },
+      "s5": {
+        "t": "Rezolvare",
+        "d": "Marcați alertele ca citite sau treceți direct la acțiune (comandare, ajustare stoc) din listă."
+      }
+    },
+    "activity": {
+      "title": "Flux de activitate",
+      "s1": {
+        "t": "Rolul jurnalului",
+        "d": "Acest ecran reunește acțiunile importante înregistrate pe contul dumneavoastră și în magazinul activ. Folosiți-l pentru a verifica o operațiune recentă, a înțelege un incident sau a reconstitui ce s-a întâmplat la un moment dat."
+      },
+      "s2": {
+        "t": "Citirea unui rând în ordinea corectă",
+        "d": "Începeți cu modulul, apoi ora, apoi textul principal al rândului. Această citire rapidă vă permite să înțelegeți mai întâi zona vizată, apoi acțiunea și, în final, contextul detaliat."
+      },
+      "s3": {
+        "t": "Identificarea persoanei care a acționat",
+        "d": "Numele afișat pe rând indică utilizatorul care a efectuat acțiunea. Folosiți-l pentru verificările de echipă, controalele interne și urmărirea după o anomalie."
+      },
+      "s4": {
+        "t": "Luarea în considerare a contextului magazinului",
+        "d": "Pe un cont care administrează mai multe magazine, consultați întotdeauna istoricul cu magazinul corect activ. Aceeași acțiune nu are aceeași semnificație dacă nu vă aflați în contextul potrivit."
+      },
+      "s5": {
+        "t": "Export când este necesar un control",
+        "d": "Folosiți exportul dacă trebuie să partajați o verificare, să arhivați o perioadă sau să analizați mai multe evenimente în liniște într-un alt instrument."
+      },
+      "s6": {
+        "t": "Reîmprospătați înainte de a trage concluzii",
+        "d": "Trageți în jos pentru actualizare înainte de a valida o ipoteză. Astfel vă asigurați că vizualizați cel mai recent jurnal, nu o versiune depășită."
+      }
+    },
+    "users": {
+      "title": "Gestionarea utilizatorilor",
+      "s1": {
+        "t": "Creați un cont cu rolul potrivit",
+        "d": "Înainte de a adăuga o persoană, stabiliți exact ce trebuie să facă: să vândă, să gestioneze stocul, să urmărească contabilitatea sau să coordoneze unul ori mai multe magazine. Astfel atribuiți nivelul potrivit de acces de la început."
+      },
+      "s2": {
+        "t": "Configurarea permisiunilor pe fiecare modul",
+        "d": "Pentru fiecare zonă de lucru, alegeți dacă persoana nu are acces, poate doar vizualiza sau poate și modifica. Procedați modul cu modul pentru a evita acordarea unui acces prea larg."
+      },
+      "s3": {
+        "t": "Diferențierea între responsabil și angajat",
+        "d": "Un profil de responsabil poate supraveghea mai multe elemente, în funcție de drepturile acordate. Un angajat obișnuit ar trebui limitat la acțiunile necesare postului său pentru un control clar."
+      },
+      "s4": {
+        "t": "Limitarea accesului la magazinele potrivite",
+        "d": "Selectați magazinele autorizate pentru fiecare membru al echipei. Un utilizator trebuie să vadă doar magazinele în care lucrează efectiv."
+      },
+      "s5": {
+        "t": "Transmiterea corectă a datelor de acces",
+        "d": "Imediat după crearea contului, transmiteți adresa de e-mail, parola inițială, linkul mobil de deschidere sau descărcare și linkul web de rezervă. Dacă parola este pierdută ulterior, resetați-o înainte de o nouă încercare de conectare."
+      },
+      "s6": {
+        "t": "Acordarea cu prudență a responsabilităților sensibile",
+        "d": "Rolurile cele mai înalte trebuie rezervate persoanelor de încredere, deoarece pot influența organizarea, abonamentul sau structura magazinelor, în funcție de drepturile disponibile."
+      },
+      "s7": {
+        "t": "Modificarea sau retragerea unui acces",
+        "d": "Dacă o persoană își schimbă postul, părăsește echipa sau are prea multe permisiuni, reveniți în fișa ei pentru a ajusta drepturile sau a șterge contul. Efectuați această verificare periodic."
+      }
+    },
+    "ecommerce": {
+      "title": "E-com"
+    },
+    "mobileSettings": {
+      "title": "Setări",
+      "s1": {
+        "t": "Prima configurare",
+        "d": "Stockman Basic păstrează site-ul dumneavoastră actual. La propunerea inițială, „Configurează site-ul meu” deschide Magazin online fără a activa site-ul. „Mai târziu” salvează alegerea dumneavoastră pentru acest site, pe toate dispozitivele. Puteți configura oricând site-ul ulterior din Setări."
+      },
+      "s2": {
+        "t": "Magazin online",
+        "d": "Publicați site-ul online atunci când sunteți pregătit. Setările sunt grupate în șase secțiuni pliabile: Produse afișate, Aspect, Date de contact, Livrare, Plată și Nume de domeniu. Fiecare secțiune își afișează starea curentă, iar „Salvează” apare doar când există o modificare nesalvată. În secțiunea Aspect, alegeți un model, modificați sigla, numele, textele de bun venit și culoarea, salvați o ciornă, verificați-o cu Previzualizare, apoi publicați: site-ul public se schimbă abia la publicare. Comenzile primite rămân accesibile chiar și atunci când site-ul este dezactivat. În secțiunea Nume de domeniu, introduceți domeniul dumneavoastră, creați la furnizorul de domenii înregistrările afișate, apoi porniți verificarea. Site-ul trece pe domeniul dumneavoastră imediat ce totul este gata; adresa Stockman rămâne activă."
+      },
+      "s3": {
+        "t": "Magazinul meu",
+        "d": "Utilizatori și permisiuni se află în partea de sus a acestei secțiuni. Adăugarea de utilizatori necesită Pro sau Enterprise. Găsiți aici și numele și adresa magazinului activ, bonurile, facturile și TVA-ul. „Mai multe opțiuni” afișează subsolurile, prefixul și condițiile de plată."
+      },
+      "s4": {
+        "t": "Ajutor",
+        "d": "Verificați conexiunea și datele în așteptare, sincronizați, contactați suportul sau raportați o problemă."
+      },
+      "s5": {
+        "t": "Contul meu",
+        "d": "Aici găsiți securitatea, limba, tema, conturile salvate și deconectarea. În Date și ștergere, puteți exporta datele sau solicita ștergerea contului."
+      },
+      "s6": {
+        "t": "Notificări",
+        "d": "Activați sau dezactivați notificările. „Mai multe opțiuni” permite ajustarea preferințelor de primire existente. Setările avansate deja salvate sunt păstrate."
+      },
+      "s7": {
+        "t": "Abonamentul meu",
+        "d": "Consultați planul dumneavoastră și comparați direct Starter, Pro și Enterprise. Acțiunile disponibile apar sub oferta selectată. Datele de facturare se află în partea de jos a secțiunii."
+      },
+      "s8": {
+        "t": "Informații",
+        "d": "Consultați versiunea Stockman, termenii de utilizare și politica de confidențialitate."
+      }
+    },
+    "settings": {
+      "title": "Setări",
+      "s1": {
+        "t": "Site e-commerce",
+        "d": "Pe mobil, Magazin online este prima secțiune din Setări pentru Starter, Pro și Enterprise. Pe web, denumirile și drepturile existente sunt păstrate. Setările punctului de vânzare rămân într-o secțiune separată."
+      },
+      "s2": {
+        "t": "Prima configurare a site-ului",
+        "d": "Propunerea inițială este comună cu E-com. „Configurează site-ul meu” deschide Magazin online; „Mai târziu” nu activează nimic și vă permite să continuați normal. Stockman Basic rămâne modelul actual. Conturile Starter și Pro configurează de pe mobil și păstrează vizualizarea pe web; Enterprise poate configura și din Setările web, în funcție de drepturi."
+      },
+      "s3": {
+        "t": "Aspectul site-ului",
+        "d": "În Magazin online, secțiunea Aspect, blocul Aspectul site-ului oferă modelele Stockman Basic, Atelier, Marché, Vitrine, Éclat, Prestige și Bazar: Previzualizare le arată cu produsele dumneavoastră reale, iar „Alege acest model” creează o ciornă cu textele, sigla și culoarea dumneavoastră. Aspectul site-ului reunește, de asemenea, sigla, numele, textele de bun venit, culoarea mărcii (palete presetate sau cod personalizat) și, în funcție de model, trei stiluri gata de utilizat, atmosfera vizuală, tipografia, animațiile (Fără, Discrete sau Expresive, dezactivate automat pentru vizitatorii care preferă mișcare redusă) și fiecare secțiune: bandă derulantă, colecție dintr-una dintre categoriile dumneavoastră, banner, galerie, recenzii reale ale clienților, întrebări frecvente. Pe telefon, rândurile de produse, categorii și recenzii se derulează prin glisare cu degetul. Sigla se alege din biblioteca de imagini a site-ului: JPEG, PNG sau WebP, maximum 8 MB, optimizată automat. Salvați o ciornă, deschideți o previzualizare privată valabilă 30 de minute, chiar dacă site-ul este dezactivat, apoi publicați după verificarea modificărilor. Publicarea nu activează site-ul. Pe web, aceste acțiuni, istoricul versiunilor (inclusiv versiunea originală a site-ului) și editorul vizual (secțiuni și pagini personalizate) sunt rezervate planului Enterprise. Secțiunile unei pagini personalizate apar aici sub titlul paginii respective: textele lor se modifică la fel ca celelalte. O secțiune ascunsă din editorul vizual este marcată cu „(ascunsă pe site)”: textele ei rămân editabile, dar nu se afișează pe site."
+      },
+      "s4": {
+        "t": "Suport și incidente",
+        "d": "Găsiți aici centrul de ajutor, asistentul, contactul cu suportul, asistența la distanță și raportarea unei probleme."
+      },
+      "s5": {
+        "t": "Începeți cu secțiunea potrivită",
+        "d": "Pe mobil, organizarea Setărilor este unitară între Starter, Pro și Enterprise. Magazinul meu începe cu Utilizatori și permisiuni atunci când rolul dumneavoastră oferă acces, apoi reunește facturile, bonurile și TVA-ul. Ajutor reunește suportul și raportarea problemelor; starea sincronizării automate se află în Informații. În funcție de drepturi, găsiți modulele în Contul meu, iar canalele, destinatarii de e-mail și pragurile în Notificări. Bucătărie și Rezervări sunt rezervate activităților de restaurație."
+      },
+      "s6": {
+        "t": "Cont și aplicație",
+        "d": "Această secțiune servește la configurarea aspectului, limbii, preferințelor contului dumneavoastră și a anumitor parametri de funcționare ai aplicației pe dispozitiv. Conturile create prin Google își finalizează aici și profilul de activitate dacă țara sau domeniul nu au fost încă confirmate."
+      },
+      "s7": {
+        "t": "Conturi pe acest dispozitiv",
+        "d": "Adăugați mai multe conturi pe același telefon cu adresa de e-mail și parola lor. Puteți trece apoi dintr-un spațiu de comerciant, angajat sau furnizor în altul fără a vă reconecta complet de fiecare dată. Telefonul primește notificările fiecărui cont memorat: numele contului precede titlul, iar atingerea notificării deschide contul corect. „Deconectare” sau „Elimină acest cont” oprește notificările acelui cont pe acest telefon."
+      },
+      "s8": {
+        "t": "Magazin activ",
+        "d": "Găsiți aici setările aferente punctului de vânzare selectat: identitate, documente de vânzare și informații practice ale magazinului activ."
+      },
+      "s9": {
+        "t": "Alerte, mementouri și facturare",
+        "d": "Stabiliți aici cum primiți alertele, cui sunt trimise, ce reguli automate sunt active și testați trimiterea unei notificări push de pe dispozitivul dumneavoastră. Instalația mobilă păstrează și limba și țara aplicației pentru a pregăti notificări localizate, inclusiv mementourile de sistem înainte de crearea contului și ghidarea spre asistență la pornire. Pe partea de administrare, asistența AI poate propune un titlu, un mesaj și o destinație, dar trimiterea rămâne întotdeauna validată manual. Mesajele din aplicație și e-mailurile afișează și un buton de deschidere atunci când este definită o destinație."
+      },
+      "s10": {
+        "t": "Securitate și date",
+        "d": "Codul PIN, autentificarea biometrică, informațiile legale, exportul și ștergerea contului sunt reunite aici. Acordați întotdeauna timp verificării înainte de o acțiune sensibilă."
+      },
+      "s11": {
+        "t": "Confirmarea salvărilor",
+        "d": "Când modificați o setare, Stockman afișează acum o confirmare discretă pe ecran. Paginile legale deschise din Setări revin și ele direct la acest ecran, evitând redirecționarea inutilă către tabloul de bord."
+      }
+    },
+    "planner": {
+      "title": "Notițe, calendar și mementouri",
+      "s1": {
+        "t": "Un spațiu personal bine delimitat",
+        "d": "Modulul reunește notițele dumneavoastră private și mementourile personale. Rămâne separat de alertele automate generate de Stockman."
+      },
+      "s2": {
+        "t": "Calendarul creează mementouri",
+        "d": "Atingeți direct o zi din calendar pentru a deschide un memento nou cu acea dată deja precompletată."
+      },
+      "s3": {
+        "t": "Notițele rămân separate",
+        "d": "Notițele fără dată sunt vizibile în propria lor secțiune. O notiță creată din CRM afișează și numele clientului pentru a rămâne ușor de înțeles."
+      },
+      "s4": {
+        "t": "Selectarea orei fără tastare",
+        "d": "După alegerea unei date, selectați pur și simplu ora dorită cu selectorul nativ al telefonului. Canalele din aplicație și push sunt activate implicit."
+      },
+      "s5": {
+        "t": "Finalizarea sau redeschiderea unui element",
+        "d": "Marcați o sarcină ca finalizată când este gata. O puteți redeschide ulterior dacă trebuie să reveniți asupra ei."
+      }
+    },
+    "subscription": {
+      "title": "Abonament",
+      "s1": {
+        "t": "Verificați mai întâi statusul",
+        "d": "Începeți prin a verifica dacă accesul dumneavoastră este activ, în perioadă de probă, limitat sau expirat. Acest bloc vă indică imediat dacă trebuie să acționați acum sau dacă contul funcționează normal."
+      },
+      "s2": {
+        "t": "Comparați planurile cu nevoile reale",
+        "d": "Nu alegeți doar în funcție de preț. Comparați mai ales limitele, numărul de magazine, dimensiunea echipei permise și instrumentele disponibile, pentru a alege un plan potrivit activității dumneavoastră."
+      },
+      "s3": {
+        "t": "Descoperiți Enterprise",
+        "d": "Selectați Enterprise și atingeți „Descoperă Enterprise” pentru a deschide tabloul de bord pe Stockman Web cu contul deja conectat pe telefonul dumneavoastră."
+      },
+      "s4": {
+        "t": "Înregistrarea metodei de plată",
+        "d": "Metoda de plată servește exclusiv pentru a nota modul în care clientul a achitat vânzarea. Nu deschide un link de plată și nu declanșează nicio încasare externă."
+      },
+      "s5": {
+        "t": "Recuperarea unui abonament existent",
+        "d": "După o reinstalare, o schimbare de dispozitiv sau o reconectare, folosiți opțiunea de recuperare dacă ați plătit deja. Aplicația recunoaște acum planul mai fiabil și reîncarcă automat statusul pentru a evita rămânerea pe Starter."
+      },
+      "s6": {
+        "t": "Urmărirea mementourilor și a reînnoirii",
+        "d": "Înainte de scadență pot fi trimise mementouri pentru a preveni întreruperea serviciului. Reveniți pe acest ecran dacă aveți nelămuriri după o plată sau doriți să confirmați data următoarei reînnoiri."
+      },
+      "s7": {
+        "t": "Verificarea linkurilor legale",
+        "d": "Din ecranul de abonament, deschideți întotdeauna termenii de utilizare și politica de confidențialitate dacă doriți să recitiți regulile de reînnoire, anulare și prelucrare a datelor."
+      },
+      "s8": {
+        "t": "Înțelegerea limitelor AI",
+        "d": "Anumite funcții AI depind de planul activ. Rezumatul zilnic rămâne limitat la o dată pe zi, în timp ce detectarea anomaliilor, sugerarea prețurilor sau generarea descrierilor pot fi rezervate planurilor superioare."
+      }
+    },
+    "restaurantDashboard": {
+      "title": "Administrare restaurant",
+      "s1": {
+        "t": "Serviciul zilei",
+        "d": "Urmăriți cifra de afaceri a zilei, numărul de clienți serviți, bonul mediu și gradul de ocupare al sălii."
+      },
+      "s2": {
+        "t": "Sală și bucătărie",
+        "d": "Tabloul de bord al restaurantului reunește mesele active, tichetele de bucătărie și rezervările așteptate."
+      },
+      "s3": {
+        "t": "Ore de vârf",
+        "d": "Graficul orar vă ajută să identificați vârfurile de activitate pentru a vă ajusta pregătirea din timp."
+      },
+      "s4": {
+        "t": "Rezervările zilei",
+        "d": "Urmăriți sosirile și transformați o rezervare într-o servire activă fără a reintroduce datele."
+      }
+    },
+    "restaurantProducts": {
+      "title": "Meniu și rețete",
+      "s1": {
+        "t": "Crearea unui preparat",
+        "d": "Adăugați un preparat în meniu cu prețul, categoria, stația de bucătărie și modul de producție."
+      },
+      "s2": {
+        "t": "Asocierea unei rețete",
+        "d": "Pentru un preparat făcut la comandă sau hibrid, asociați o rețetă de servire pentru a scădea din stoc ingredientele corecte."
+      },
+      "s3": {
+        "t": "Alegerea modului potrivit",
+        "d": "Folosiți „în avans” pentru un produs deja preparat, „la comandă” pentru pregătire pe loc și „hibrid” pentru ambele."
+      },
+      "s4": {
+        "t": "Gestionarea disponibilității",
+        "d": "Păstrați meniul sincronizat cu bucătăria dezactivând un preparat indisponibil sau epuizat."
+      }
+    },
+    "restaurantPos": {
+      "title": "Casă restaurant",
+      "s1": {
+        "t": "Asocierea unei mese",
+        "d": "Alegeți o masă sau lăsați fără masă pentru comenzi la pachet. Comanda deschisă rămâne legată de servirea potrivită."
+      },
+      "s2": {
+        "t": "Construirea comenzii",
+        "d": "Adăugați preparatele din meniu în coș. Liniile deja trimise rămân blocate pentru a păstra istoricul."
+      },
+      "s3": {
+        "t": "Trimiterea în bucătărie",
+        "d": "Creați o comandă deschisă, apoi adăugați preparate noi pe parcursul servirii fără a pierde masa sau numărul de persoane."
+      },
+      "s4": {
+        "t": "Note de servire",
+        "d": "Adăugați note pe fiecare linie („fără ceapă”) sau note generale pentru a transmite instrucțiuni bucătăriei."
+      },
+      "s5": {
+        "t": "Închiderea notei de plată",
+        "d": "Încasați comanda la finalul mesei pentru a elibera masa și a actualiza corect stocul."
+      }
+    },
+    "restaurantHub": {
+      "title": "Centru de servire",
+      "s1": {
+        "t": "Prezentare generală",
+        "d": "Hub-ul restaurantului reunește accesul rapid către mese, rezervări, bucătărie și vânzarea la tejghea."
+      },
+      "s2": {
+        "t": "Mese",
+        "d": "Consultați mesele libere, rezervate sau ocupate pentru a coordona sala în timp real."
+      },
+      "s3": {
+        "t": "Rezervări",
+        "d": "Planificați sosirile, atribuiți o masă și păstrați notele utile pentru servire."
+      },
+      "s4": {
+        "t": "Bucătărie",
+        "d": "Tichetele trimise în bucătărie trec din starea „în așteptare” în „gata”, apoi „servit”."
+      }
+    },
+    "restaurantTables": {
+      "title": "Gestionarea meselor",
+      "s1": {
+        "t": "Stările meselor",
+        "d": "4 stări: Liberă (verde), Rezervată (albastru), Ocupată (portocaliu), Curățenie (gri). Atingeți pentru a schimba starea."
+      },
+      "s2": {
+        "t": "Capacitate",
+        "d": "Introduceți capacitatea fiecărei mese pentru a ușura așezarea clienților și gestionarea rezervărilor."
+      },
+      "s3": {
+        "t": "Crearea unei mese",
+        "d": "Butonul „+” din partea de sus: introduceți un nume și o capacitate. Masa apare imediat în grilă."
+      },
+      "s4": {
+        "t": "Sfârșit de servire",
+        "d": "Când nota de plată este achitată, masa revine la starea liberă sau curățenie, în funcție de organizarea dumneavoastră."
+      }
+    },
+    "restaurantReservations": {
+      "title": "Rezervări",
+      "s1": {
+        "t": "Planificarea unei sosiri",
+        "d": "Înregistrați numele clientului, ora, numărul de persoane și cerințele speciale."
+      },
+      "s2": {
+        "t": "Urmărirea statusurilor",
+        "d": "Solicitată → Confirmată → Sosită. Sau: Anulată / Neprezentare. Fiecare status are propria etichetă colorată."
+      },
+      "s3": {
+        "t": "Trecerea în sală",
+        "d": "Când sosește clientul, atribuiți masa și deschideți comanda pentru a începe servirea."
+      }
+    },
+    "restaurantKitchen": {
+      "title": "Bucătărie",
+      "s1": {
+        "t": "Tichete primite",
+        "d": "Bucătăria primește preparatele trimise de la casă împreună cu masa, cantitățile și notele utile."
+      },
+      "s2": {
+        "t": "Marcare ca gata",
+        "d": "Treceți un articol sau o comandă în starea „gata” pentru a anunța sala că preparatul este finalizat."
+      },
+      "s3": {
+        "t": "Marcare ca servit",
+        "d": "După ce comanda a fost adusă clientului, marcați-o ca servită pentru a păstra o evidență clară a servirii."
+      },
+      "s4": {
+        "t": "Reîmprospătare",
+        "d": "Actualizați coada de așteptare pentru a vedea noile tichete trimise de la casă."
+      }
+    },
+    "supplierDashboard": {
+      "title": "Tablou de bord furnizor",
+      "s1": {
+        "t": "Indicatorii dvs. KPI",
+        "d": "8 indicatori: produse, comenzi, cifră de afaceri totală, notă medie, comenzi în așteptare, cifră de afaceri a lunii, comandă medie, clienți activi. Atingeți (i) pentru detalii."
+      },
+      "s2": {
+        "t": "Evaluări și recenzii",
+        "d": "Consultați nota medie și comentariile clienților dumneavoastră. Fiecare recenzie afișează numele, nota și data."
+      },
+      "s3": {
+        "t": "Top produse",
+        "d": "Descoperiți cele mai comandate 5 produse ale dumneavoastră, împreună cu numărul de unități vândute."
+      },
+      "s4": {
+        "t": "Clienți activi",
+        "d": "Vedeți câți comercianți diferiți comandă de la dumneavoastră și cifra de afaceri generată în luna curentă."
+      },
+      "s5": {
+        "t": "Comenzi recente",
+        "d": "Ultimele 5 comenzi, cu status, sumă și dată. Accesați detaliile pentru a procesa fiecare comandă."
+      }
+    },
+    "supplierCatalog": {
+      "title": "Gestionarea catalogului",
+      "s1": {
+        "t": "Acțiuni rapide utile",
+        "d": "Catalogul de furnizor integrează acum fluxurile reale de lucru: import CSV, creare prin text, editare rapidă a prețului și stocului, selecție multiplă și ștergere."
+      },
+      "s2": {
+        "t": "Importul unui fișier CSV",
+        "d": "Pregătiți fișierul de catalog, asociați coloanele și confirmați importul. Înainte de validare, alegeți dacă produsele importate trebuie să fie vizibile imediat sau păstrate ascunse."
+      },
+      "s3": {
+        "t": "Creare prin text",
+        "d": "Lipiți mai multe linii în formatul nume ; preț ; stoc ; unitate ; categorie ; descriere pentru a crea rapid mai multe produse."
+      },
+      "s4": {
+        "t": "Editare rapidă și selecție multiplă",
+        "d": "Editarea rapidă afișează acum etichete clare pentru nume, preț, stoc și vizibilitate. Selecția multiplă vă permite apoi să acționați asupra mai multor produse simultan, inclusiv pentru ștergere."
+      }
+    },
+    "supplierOrders": {
+      "title": "Comenzi primite",
+      "s1": {
+        "t": "Comenzi noi",
+        "d": "Comenzile în așteptare apar aici. Verificați detaliile (articole, cantități, sumă) înainte de a accepta sau refuza."
+      },
+      "s2": {
+        "t": "Confirmare și expediere",
+        "d": "Acceptați comanda, apoi marcați-o ca expediată atunci când livrarea este pe drum."
+      },
+      "s3": {
+        "t": "Crearea unei facturi ca un comerciant",
+        "d": "Din fila Facturi puteți crea acum o factură pornind de la o comandă sau puteți crea o factură manuală completă cu client, linii de articole, cantități și prețuri unitare."
+      },
+      "s4": {
+        "t": "Urmărire și istoric",
+        "d": "Filtrați după status sau perioadă pentru a urmări toate comenzile anterioare, apoi deschideți detaliile facturii pentru a citi antetul documentului, clientul, liniile, sumele și statusul plății într-o ordine mai clară."
+      }
+    },
+    "supplierSettings": {
+      "title": "Setări furnizor",
+      "s1": {
+        "t": "Profilul dvs.",
+        "d": "Completați profilul de furnizor: numele firmei, descrierea, datele de contact, zonele de livrare, termenul mediu de livrare și valoarea minimă a comenzii."
+      },
+      "s2": {
+        "t": "Documente și condiții de vânzare",
+        "d": "Definiți numele afișat pe documente, antetul, prefixul, condițiile de vânzare și subsolul utilizate pe facturi și alte documente comerciale."
+      },
+      "s3": {
+        "t": "Termeni de utilizare și confidențialitate",
+        "d": "Consultați direct de pe acest ecran termenii de utilizare Stockman și politica de confidențialitate fără a părăsi spațiul de furnizor."
+      },
+      "s4": {
+        "t": "Conturi pe acest dispozitiv",
+        "d": "Adăugați pe acest telefon și un cont de comerciant, angajat sau alt furnizor. Veți putea apoi comuta între conturi fără a repeta întreaga autentificare."
+      },
+      "s5": {
+        "t": "Ajutor, securitate și ștergere",
+        "d": "Centrul de ajutor, contactul cu suportul, gestionarea parolei și ștergerea contului sunt accesibile direct din setările de furnizor."
+      }
+    },
+    "login": {
+      "title": "Autentificare",
+      "s1": {
+        "t": "Conectare",
+        "d": "Introduceți adresa de e-mail și parola. Aplicația vă redirecționează automat către spațiul dumneavoastră în funcție de rol și, pentru un cont de angajat, către primul modul efectiv autorizat."
+      },
+      "s2": {
+        "t": "Conectare prin cont social",
+        "d": "În funcție de dispozitiv, puteți continua cu Google sau Apple. Pe mobil, Google se deschide prin fluxul nativ al aplicației. Dacă este prima dumneavoastră înregistrare printr-un cont social, Stockman vă solicită acum să confirmați țara, telefonul și domeniul de activitate înainte de a intra în aplicație."
+      },
+      "s3": {
+        "t": "Parolă uitată",
+        "d": "Atingeți „Parolă uitată” pentru a primi un e-mail de resetare."
+      },
+      "s4": {
+        "t": "Mod Demo",
+        "d": "Testați aplicația fără înregistrare, cu date precompletate. Sesiunea expiră după o perioadă limitată."
+      }
+    },
+    "register": {
+      "title": "Înregistrare",
+      "s1": {
+        "t": "Crearea unui cont",
+        "d": "Completați numele, e-mailul, parola și numărul de telefon. Alegeți profilul dumneavoastră: Comerciant sau Furnizor."
+      },
+      "s2": {
+        "t": "Domeniu de activitate",
+        "d": "Alegeți dintre 21 de domenii (Băcănie, Farmacie, Restaurant etc.). Această alegere determină categoriile implicite și modulele vizibile."
+      },
+      "s3": {
+        "t": "Țară",
+        "d": "Selectați țara în care vă desfășurați activitatea. Moneda și setările regionale se ajustează automat."
+      },
+      "s4": {
+        "t": "Înregistrare cu Google",
+        "d": "Dacă vă creați contul prin Google pe mobil, Stockman vă cere acum să confirmați țara, telefonul și domeniul imediat după conectare, pentru a aplica moneda corectă și a continua cu verificarea prin SMS, la fel ca în fluxul clasic."
+      }
+    },
+    "pin": {
+      "title": "Cod PIN și biometrie",
+      "s1": {
+        "t": "Cod PIN",
+        "d": "Creați un cod din 4 cifre pentru a securiza accesul la aplicație. Introduceți-l la fiecare deschidere."
+      },
+      "s2": {
+        "t": "Biometrie",
+        "d": "Activați amprenta digitală sau Face ID pentru o deblocare mai rapidă (necesită activarea codului PIN)."
+      },
+      "s3": {
+        "t": "Deconectare",
+        "d": "Din ecranul PIN, atingeți „Deconectare” pentru a reveni la ecranul de autentificare. Dacă biometria este activată, vă veți putea reconecta rapid cu amprenta sau Face ID."
+      }
+    },
+    "storeSelector": {
+      "title": "Selector de magazin",
+      "s1": {
+        "t": "Magazin activ",
+        "d": "Numele magazinului activ este afișat în partea de sus. Toate datele afișate aparțin acestui magazin."
+      },
+      "s2": {
+        "t": "Schimbarea magazinului",
+        "d": "Atingeți numele pentru a vedea lista magazinelor autorizate. Selectați altul pentru a comuta."
+      },
+      "s3": {
+        "t": "Date izolate",
+        "d": "Fiecare magazin are propriul stoc, propriile vânzări și propriii clienți. Nimic nu se amestecă."
+      }
+    },
+    "offlineMode": {
+      "title": "Mod offline",
+      "s1": {
+        "t": "Consultarea datelor deja încărcate",
+        "d": "Când conexiunea se întrerupe, aplicația continuă să afișeze datele deja salvate în cache pe dispozitiv, astfel încât să puteți consulta informațiile esențiale."
+      },
+      "s2": {
+        "t": "Acțiuni puse în așteptare",
+        "d": "O bară de sincronizare vă indică câte acțiuni mai așteaptă conexiunea la rețea. Vânzările compatibile, anumite înregistrări contabile, fișele de clienți și plățile clienților sunt trimise automat."
+      },
+      "s3": {
+        "t": "Limitări de reținut",
+        "d": "Modul offline nu acoperă toate funcțiile. Fluxurile de autentificare, abonament, AI, încărcare de fișiere și anumite acțiuni avansate necesită o conexiune activă."
+      }
+    },
+    "helpCenter": {
+      "title": "Centru de ajutor",
+      "s1": {
+        "t": "Căutați înainte de a întreba",
+        "d": "Începeți cu căutarea sau cu ghidul modulului respectiv. Este adesea cel mai rapid mod de a înțelege un buton, un ecran sau o acțiune fără a vă întrerupe activitatea."
+      },
+      "s2": {
+        "t": "Deschideți ghidul modulului potrivit",
+        "d": "Fiecare modul are propriul său ghid. Deschideți ghidul asociat ecranului în care vă aflați pentru o explicație mai concretă și mai utilă decât un răspuns general."
+      },
+      "s3": {
+        "t": "Adresați o întrebare asistentului",
+        "d": "Folosiți asistentul când întrebarea vizează un caz concret, o anomalie sau un pas de urmat. Formulați clar situația pentru a primi un răspuns mai util."
+      },
+      "s4": {
+        "t": "Contactați suportul dacă este necesar",
+        "d": "Creați un tichet când ați încercat deja să rezolvați problema, dar aveți nevoie de ajutor uman. Pentru asistență la distanță, folosiți butonul dedicat: suportul va putea deschide o sesiune de asistență înregistrată pe contul dumneavoastră."
+      },
+      "s5": {
+        "t": "Raportați o problemă importantă",
+        "d": "Folosiți raportarea pentru situații sensibile precum facturarea, un blocaj tehnic sau o neconcordanță gravă. Cu cât descrierea este mai precisă, cu atât rezolvarea va fi mai rapidă."
+      }
+    }
+  },
+  "help_content": {
+    "dashboard": {
+      "f1": {
+        "t": "Centru de notificări",
+        "d": "Tabloul de bord afișează acum numărul real de mesaje necitite. Deschideți centrul pentru a reciti anunțurile interne, a marca o notificare ca citită sau a le curăța pe toate dintr-o singură atingere."
+      }
+    },
+    "products": {
+      "f1": {
+        "t": "Ghid de pornire",
+        "d": "Atât timp cât magazinul dumneavoastră nu are niciun produs, aplicația vă ghidează printr-un tur animat, pas cu pas: descoperirea barei de file, crearea unui produs de exercițiu individual, apoi prin import de text, descoperirea scanării în lot, a importului CSV și a importului din catalog, efectuarea unei vânzări complete la Casă cu un client de exercițiu, apoi verificarea rezultatului în Contabilitate și în fișa clientului. Un chenar luminos se mută pe zona care trebuie atinsă, iar o bulă explică fiecare element; în caz de greșeală, este suficient să încercați din nou. La final, produsul, clientul și vânzarea de exercițiu sunt șterse (puteți păstra produsul dacă este real), apoi puteți prelua datele dintr-un program anterior sau puteți cere ajutorul echipei noastre pentru a vă crea produsele."
+      },
+      "f2": {
+        "t": "Preluarea datelor dintr-un program anterior",
+        "d": "Produse > Adăugare > Preluare date (disponibil doar pentru proprietarul contului). Încărcați un fișier Excel (.xlsx), CSV sau PDF exportat din vechiul program, ori fotografia unei pagini dintr-un caiet. AI-ul recunoaște în fiecare foaie produsele, clienții și datoriile acestora, istoricul de vânzări sau cheltuielile și asociază coloanele; dumneavoastră verificați previzualizarea (număr de produse, clienți, vânzări sau cheltuieli, perioadă, total), corectați o coloană dacă este nevoie, apoi importați. Produsele deja existente și vânzările deja preluate nu sunt duplicate. Vânzările preluate intră în tabloul de bord, Contabilitate și prognoze, dar nu modifică stocul, nu pot fi anulate sau facturate și nu intră în registrul de casă. Un caiet de datorii care menționează de mai multe ori același client creează un singur client cu totalul datoriilor sale, afișat ca „Datorie preluată” în contul său; vânzările preluate sunt asociate clienților cu același nume. Cheltuielile sunt încadrate în categoriile dumneavoastră de Contabilitate (de către AI atunci când descrierea nu este clară); achizițiile de marfă rămân vizibile în Contabilitate fără a fi scăzute din profit, deoarece costul lor este deja inclus în marja produselor vândute. Un import poate fi anulat integral timp de 30 de zile din aceeași fereastră."
+      },
+      "f3": {
+        "t": "Motivul fiecărei modificări de stoc",
+        "d": "Cu butoanele + și −, sau modificând cantitatea din fișa produsului (o fereastră se deschide imediat după introducere; închiderea ei fără a alege un motiv readuce cantitatea inițială), selectați motivul modificării. Dacă stocul crește: Reaprovizionare, Retur client sau Ajustare de inventar. Dacă scade: Vânzare în afara casei, Pierdere sau deteriorare, Produs expirat, Furt, Uz intern, Ajustare de inventar sau Altele. O vânzare în afara casei este înregistrată ca o vânzare reală (cifră de afaceri și marjă în Contabilitate); pierderile, furturile, produsele expirate, uzul intern și „Altele” intră la pierderi în Contabilitate."
+      },
+      "f4": {
+        "t": "Fotografii de produs",
+        "d": "Fotografiile adăugate de pe mobil sunt comprimate și apoi salvate împreună cu fișa produsului. Nu mai depind de un fișier temporar de pe server."
+      },
+      "f5": {
+        "t": "Migrare ghidată",
+        "d": "Exporturile din Shopify, Odoo și WooCommerce sunt recunoscute automat. Pentru un alt șablon, AI-ul poate reorganiza coloanele în formatul Stockman înainte de import."
+      },
+      "f6": {
+        "t": "Site e-commerce",
+        "d": "Stockman pregătește un site public dezactivat implicit. Administratorul îl poate activa, poate alege magazinul asociat, poate personaliza numele site-ului, pagina de start, datele de contact, livrarea, WhatsApp, plata comenzilor și poate configura domeniul. Setările sunt organizate în șase secțiuni pliabile (Produse afișate, Aspect, Date de contact, Livrare, Plată și Nume de domeniu); fiecare își afișează starea curentă, iar „Salvează” apare doar când există o modificare nesalvată. În „Plată”, indicați clienților cum vă pot plăti. Confirmați plata în comandă după ce ați verificat-o. Fiecare comandă E-com afișează starea plății și un singur „Pas următor”. Site-ul este mereu disponibil la adresa sa Stockman, de forma app.stockman.pro/shop/nume-magazin. Pentru a-l deschide pe propriul nume de domeniu, secțiunea „Nume de domeniu” urmează trei pași: introduceți domeniul (de exemplu domeniuldvs.ro), creați la furnizorul dumneavoastră înregistrările DNS afișate (tip, nume și valoare, ușor de copiat dintr-o atingere), apoi porniți verificarea. Cu domeniuldvs.ro, site-ul se deschide pe www.domeniuldvs.ro, iar domeniuldvs.ro redirecționează acolo; este acceptat și un subdomeniu precum magazin.domeniuldvs.ro. Site-ul trece pe domeniul dumneavoastră doar după ce DNS-ul, proprietatea domeniului și certificatul HTTPS sunt pregătite; adresa Stockman rămâne activă. Sunt oferite indicații pentru Cloudflare, OVHcloud, GoDaddy și Namecheap. Aspectul site-ului propune șapte modele (Stockman Basic, Atelier, Marché, Vitrine, Éclat, Prestige și Bazar), care pot fi previzualizate cu produsele dumneavoastră reale înainte de a alege; un model nou preia textele, sigla și culoarea dumneavoastră fără a inventa conținut. Fiecare model cu secțiuni oferă trei stiluri gata de utilizat care schimbă dintr-o atingere atmosfera vizuală, tipografia, forma și animațiile, fără a modifica textele, imaginile sau culoarea mărcii. Animațiile (Fără, Discrete sau Expresive) sunt întotdeauna oprite pentru vizitatorii care solicită mai puțină mișcare. Site-urile sunt gândite în primul rând pentru telefon: rânduri care se derulează cu degetul, antet care se ascunde la derulare în jos, confirmare „Adăugat în coș” și alegerea cantității. Sigla, numele site-ului, textele de bun venit, culoarea mărcii (palete presetate sau cod personalizat) și, în funcție de model, atmosfera, tipografia și secțiunile (inclusiv banda derulantă, colecția dintr-o categorie reală, galeria și recenziile reale ale clienților) se pregătesc în Aspectul site-ului: ciornă salvată fără a modifica site-ul public, previzualizare privată valabilă 30 de minute chiar și pentru un site dezactivat, cu comenzile și mesajele dezactivate, apoi publicare după verificarea modificărilor. Culoarea aleasă prin paletele vizuale controlează butoanele, etichetele și accentele site-ului. Sigla provine din biblioteca de imagini a site-ului: fiecare imagine este verificată, curățată de metadate și optimizată; o imagine folosită de site sau de ciornă nu poate fi ștearsă. Pe web, editarea aspectului, istoricul versiunilor (inclusiv versiunea originală a site-ului, pentru a reveni la aspectul de dinaintea primei publicări) și editorul vizual (setările site-ului, secțiuni descrise de adăugat din listă sau prin „+ Secțiune” în previzualizare, de mutat prin glisare și fixare, de ascuns fără ștergere sau de șters, elemente de secțiune extensibile, buton Publică, texte editabile direct în previzualizarea live pe mobil, tabletă și computer, pagini personalizate cu titlul lor, adresa #/… și poziția în meniul principal, subsol sau link direct) sunt rezervate planului Enterprise. După trecerea la Starter sau Pro, paginile personalizate publicate rămân afișate, iar textele lor rămân editabile de pe mobil. Magazinul online afișează o identitate clară chiar din antet, o secțiune reală Contactați-ne și un formular public care trimite solicitarea comerciantului. Pe Pro și Enterprise, butonul E-com existent reunește accesul la site, comenzi, statistici și setări. Pe Starter mobil, fila E-com este dedicată gestiunii operaționale; configurarea site-ului rămâne în Setări > Magazin online. Site-ul actual corespunde modelului Stockman Basic. O propunere opțională de primă configurare, afișată o singură dată, apare pe mobil pentru toate abonamentele și, pe web, pentru conturile Enterprise. Comenzile E-com ajung în Stockman cu notificări push, în aplicație și prin e-mail. Clientul primește, de asemenea, un e-mail de confirmare și actualizări de status dacă a furnizat o adresă de e-mail. Notificările E-com deschid direct ecranul Comenzi, dedicat comenzilor online, sau fișa CRM corespunzătoare. Formularele de contact declanșează, de asemenea, notificări și e-mailuri către contactul E-com și grupurile vizate, cu posibilitatea de a răspunde direct clientului când e-mailul acestuia este completat. Datele de contact ale clienților alimentează automat CRM-ul, clienții E-com pot fi diferențiați de clienții din magazinul fizic, iar comenzile livrate sunt contorizate ca vânzări, nu ca pierderi."
+      },
+      "f7": {
+        "t": "Partajarea unui produs",
+        "d": "Fiecare produs publicat are propria adresă: app.stockman.pro/shop/nume-magazin/produit/… sau, pe un domeniu verificat, www.domeniuldvs.ro/produit/…. Deschideți site-ul, accesați un produs și atingeți „Partajează”: telefonul propune WhatsApp, Messenger sau SMS, ori „Trimite pe WhatsApp” și „Copiază linkul”. Linkul afișează fotografia, numele și prețul produsului în previzualizare și deschide site-ul direct la fișa produsului. Google indexează fiecare produs datorită hărții site-ului. Coșul clienților este păstrat pe telefonul lor: îi așteaptă chiar dacă închid pagina. Fotografiile produselor sunt încărcate separat, ceea ce face site-ul mai rapid; acesta poate afișa până la 5.000 de produse."
+      },
+      "f8": {
+        "t": "Găsirea comenzilor online",
+        "d": "Pe mobil, conturile Starter, Pro și Enterprise au același spațiu E-com, chiar dacă site-ul public este dezactivat sau nu a fost încă configurat. Deschideți fila E-com pentru a consulta comenzile, a căuta un client sau o comandă, a filtra după status, a deschide detaliile, a procesa comenzile și a consulta statisticile. Istoricul complet rămâne disponibil fără limită de perioadă; „Vezi mai multe comenzi” încarcă comenzile mai vechi, iar căutarea se face printre comenzile încărcate. O eroare de statistici nu blochează consultarea comenzilor. Notificările și linkurile lor către o comandă rămân funcționale. Vitrinele publice sunt separate de acest spațiu: activarea, culorile, domeniul și celelalte setări se află în Setări > Magazin online. Pe web, accesul și drepturile actuale rămân neschimbate. La prima vizită în E-com sau în Setări, poate apărea o singură dată propunerea opțională „Bine ați venit în magazinul dvs. online!”: magazinul dispune deja de modelul Stockman Basic, gata de personalizare. „Configurează site-ul meu” deschide Setări > Magazin online fără a activa site-ul; „Mai târziu” salvează alegerea pe toate dispozitivele. Puteți configura site-ul oricând ulterior. Dacă o secțiune este inaccesibilă din cauza permisiunilor sau a unui modul dezactivat, aplicația păstrează redirecționarea către o secțiune autorizată."
+      },
+      "f9": {
+        "t": "CMP automat",
+        "d": "Costul de achiziție al unui produs existent reprezintă acum CMP (costul mediu ponderat). Pentru a-l modifica, înregistrați o intrare de stoc și introduceți prețul unitar de achiziție plătit efectiv."
+      },
+      "f10": {
+        "t": "Nume de produs deja folosit",
+        "d": "Două fișe active din același magazin nu trebuie să aibă același nume. Refolosiți fișa existentă sau dați un nume distinct celuilalt articol, de exemplu precizând formatul. Stockman nu îmbină automat fișele existente."
+      },
+      "f11": {
+        "t": "Adăugare din catalog",
+        "d": "Meniul Adăugare oferă „Adaugă din catalog” atunci când domeniul dumneavoastră de activitate este completat. Lista afișează produsele verificate de echipa Stockman pentru domeniul și țara dumneavoastră: căutați, bifați doar produsele pe care le vindeți, apoi atingeți „Adaugă”. Nimic nu este adăugat fără alegerea dumneavoastră, iar produsele pe care le aveți deja sunt semnalate. Produsele adăugate apar cu stoc și prețuri zero: completați-le apoi."
+      },
+      "f12": {
+        "t": "Posibil duplicat la creare",
+        "d": "La o adăugare online, Stockman semnalează fișele din magazin care au un nume apropiat. Anulați pentru a refolosi o fișă existentă sau confirmați crearea dacă produsele sunt distincte. Un nume identic sau un cod de bare deja utilizat rămâne blocat."
+      }
+    },
+    "locations": {
+      "title": "Locații de depozitare",
+      "f1": {
+        "t": "Construirea structurii",
+        "d": "Creați o organizare clară cu propriii termeni: zonă, culoar, raion, nivel, raft sau orice alt reper util activității dumneavoastră."
+      },
+      "f2": {
+        "t": "Generare ghidată",
+        "d": "Creați mai multe locații dintr-odată în loc să le introduceți una câte una, apoi verificați previzualizarea înainte de validare."
+      },
+      "f3": {
+        "t": "Atribuirea produselor",
+        "d": "Asociați apoi fiecare produs locației corecte pentru a accelera aranjarea, inventarul și găsirea articolelor."
+      },
+      "f4": {
+        "t": "Actualizarea structurii",
+        "d": "Corectați, arhivați, reactivați sau modificați locațiile atunci când se schimbă organizarea stocului."
+      }
+    },
+    "orders": {
+      "f1": {
+        "t": "Unde găsiți comenzile către furnizori",
+        "d": "Comenzile și retururile către furnizori se află în ecranul Furnizori: butonul „Comenzi furnizori” pe mobil, fila „Comenzi de achiziție” pe web. Fila Comenzi afișează acum doar comenzile clienților dumneavoastră plasate în magazinul online. Notificările și mementourile de reaprovizionare deschid direct ecranul corect."
+      },
+      "f2": {
+        "t": "Preț real facturat",
+        "d": "La o recepție parțială, puteți introduce un preț real facturat dacă livrarea sau factura finală nu corespunde exact prețului comandat."
+      }
+    },
+    "suppliers": {
+      "f1": {
+        "t": "Modul activat de Stockman",
+        "d": "Modulul Furnizori este activat de echipa Stockman pentru contul, planul sau tipul dumneavoastră de activitate; implicit este dezactivat. Atât timp cât este dezactivat, fila Furnizori, comenzile către furnizori și toate elementele asociate (starea de aprovizionare a produselor, achizițiile de la furnizori în Contabilitate, mementourile de livrare) nu apar. Puteți crea produse în mod normal, fără furnizor. Pentru activare, contactați suportul."
+      },
+      "f2": {
+        "t": "Comenzi și retururi furnizori",
+        "d": "Pe mobil, butonul „Comenzi furnizori” din partea de sus a ecranului Furnizori deschide comenzile de achiziție, recepțiile, retururile și notele de credit. Pe web, acestea se găsesc în fila „Comenzi de achiziție”."
+      }
+    },
+    "accounting": {
+      "f1": {
+        "t": "Filtru de perioadă",
+        "d": "Vânzările și cheltuielile se gestionează acum cu Vezi tot, Lună și An. În modul An, puteți alege direct și o lună aferentă anului afișat."
+      },
+      "f2": {
+        "t": "Magazin, E-com și trezorerie",
+        "d": "Patru vizualizări în partea de sus a ecranului: Prezentare generală, Magazin fizic, E-com și Trezorerie. Vizualizarea E-com urmărește circuitul comenzilor (încasate, în curs, anulate sau refuzate, livrări în tranzit; cifra de afaceri livrată apare în indicatori); vizualizarea Trezorerie afișează sumele încasate, creanțele clienților și taxele de livrare Denkma de virat, care nu sunt incluse niciodată în cifra de afaceri."
+      },
+      "f3": {
+        "t": "Registrul de vânzări",
+        "d": "În partea de jos a ecranului (pentru magazine): fiecare vânzare și fiecare anulare sunt înscrise în mod inalterabil, numerotate și înlănțuite. Zilele, lunile și anii încheiați se închid automat; „Verifică integritatea” controlează registrul, iar „Arhivă” descarcă o perioadă închisă."
+      }
+    },
+    "alerts": {
+      "f0": {
+        "d": "Contor în antet, notificări push și deschidere directă către fișa produsului vizat atunci când alerta este legată de un produs."
+      }
+    },
+    "activity": {
+      "f1": {
+        "t": "Exportul jurnalului",
+        "d": "Exportați istoricul atunci când trebuie să partajați o verificare, să arhivați o perioadă sau să analizați evenimentele într-o foaie de calcul sau în PDF."
+      },
+      "f2": {
+        "t": "Păstrarea contextului corect",
+        "d": "Pe un cont cu mai multe magazine, consultați întotdeauna istoricul cu magazinul corect activ pentru a interpreta corect o acțiune."
+      }
+    },
+    "settings": {
+      "f1": {
+        "t": "Unde configurez site-ul meu e-commerce?",
+        "d": "Pentru conturile autorizate, aceasta este prima secțiune din Setări. Se numește „Magazin online” pe mobil pentru Starter și Enterprise, și „Site e-commerce” pe Pro și pe web. Este separată de setările punctului de vânzare."
+      },
+      "f2": {
+        "t": "Setări Enterprise pe mobil",
+        "d": "Găsiți Utilizatori și permisiuni, facturile, bonurile și TVA-ul în Magazinul meu. Modulele se află în Contul meu, în funcție de drepturi. Bucătărie și Rezervări sunt afișate doar pentru activitățile de restaurație. Notificări reunește canalele, destinatarii de e-mail și pragurile."
+      },
+      "f3": {
+        "t": "Setări Starter pe mobil",
+        "d": "Cele șapte secțiuni sunt Magazin online, Magazinul meu, Ajutor, Contul meu, Notificări, Abonamentul meu și Informații. Magazinul meu începe cu Utilizatori și permisiuni. Adăugarea de utilizatori necesită Pro sau Enterprise. Facturile, bonurile și TVA-ul rămân în Magazinul meu. „Mai multe opțiuni” deschide personalizările documentelor. Magazin online grupează setările site-ului în șase secțiuni pliabile (Produse afișate, Aspect, Date de contact, Livrare, Plată și Nume de domeniu) și permite publicarea site-ului, pregătirea aspectului ca ciornă, previzualizarea și publicarea acestuia, precum și consultarea comenzilor chiar dacă site-ul este dezactivat. Contul meu păstrează securitatea, limba, tema și conturile de pe dispozitiv. Ajutor reunește suportul și raportarea problemelor; Informații afișează starea sincronizării și informațiile legale. Informațiile legale și versiunea Stockman se află în Informații. Exportul datelor și ștergerea contului se află în Contul meu, la Date și ștergere. Preferințele de module și destinatarii avansați deja salvați sunt păstrați. Fără fila Acasă, mesajele administratorului (pictograma megafon, afișată când aveți mesaje) și butonul luminos/întunecat se află în antet, pe toate filele. Pe toate planurile, un mesaj nou de la administrator se deschide mai întâi într-o fereastră la intrarea în aplicație; odată închis, este marcat ca citit și rămâne accesibil."
+      },
+      "f4": {
+        "t": "Cont și aplicație",
+        "d": "Configurați aici aspectul, limba, preferințele contului, abonamentul și opțiunile legate de dispozitiv. Dacă un cont a fost creat prin Google fără a parcurge înregistrarea completă, aplicația solicită acum confirmarea țării, telefonului și domeniului de activitate înainte de accesul normal."
+      },
+      "f5": {
+        "t": "Magazin activ",
+        "d": "Găsiți numele, documentele și informațiile punctului de vânzare selectat în prezent."
+      },
+      "f6": {
+        "t": "Alerte și mementouri",
+        "d": "Alegeți canalele de alertă, destinatarii relevanți, pragurile și trimiteți o notificare de test pentru a verifica conexiunea push. Dacă Expo sau FCM nu sunt configurate corect, testul afișează acum eroarea reală în locul unui fals succes. Alertele de stoc foarte apropiate pentru același produs sunt, de asemenea, grupate pentru a reduce zgomotul. Înainte de crearea unui cont, o instalație mobilă autorizată poate primi un memento zilnic pentru finalizarea înregistrării; după crearea contului, mementourile de activare trec la pasul următor."
+      },
+      "f7": {
+        "t": "Abonament și facturare",
+        "d": "Ofertele Starter, Pro și Enterprise sunt afișate în partea de sus a secțiunii Abonamentul meu. Blocul „În plus față de Starter” prezintă o selecție a funcționalităților suplimentare ale Pro și Enterprise. Auditul duplicatelor din catalog este distinct de verificarea la crearea unui produs, care rămâne disponibilă pe Starter. Țara și moneda se află în partea de jos a paginii. Abonamentele Starter și Pro achiziționate pe mobil se gestionează prin magazinul de aplicații. Butonul „Descoperă Enterprise” deschide tabloul de bord pe Stockman Web cu contul conectat pe telefon. Enterprise se achiziționează și se gestionează independent pe web. „Recuperează abonamentul meu” resincronizează achizițiile efectuate pe mobil."
+      },
+      "f8": {
+        "t": "Confirmări și întoarcere simplă",
+        "d": "Setările importante afișează acum o confirmare vizuală după salvare. Din termenii de utilizare sau politica de confidențialitate deschise de aici, revenirea duce direct înapoi în Setări."
+      },
+      "f9": {
+        "t": "Sincronizare",
+        "d": "Sincronizarea este automată. În Setări > Informații, verificați starea conexiunii, ultima sincronizare și acțiunile în așteptare. Vânzările, înregistrările compatibile, clienții, plățile clienților și creările de furnizori sunt retrimise automat: imediat la revenirea rețelei, la deschiderea aplicației, la revenirea în aplicație și în fiecare minut cât timp mai există acțiuni, fără a repeta de mai multe ori aceeași acțiune. O întrerupere a serverului nu duce la pierderea acțiunilor. Butonul „Sincronizează acum” apare doar ca opțiune de rezervă atunci când mai există acțiuni în așteptare. Schimbarea magazinului nu mai golește coada locală a acțiunilor aflate deja în așteptare."
+      },
+      "f10": {
+        "t": "Suport și incidente",
+        "d": "Centrul de ajutor, asistentul, contactul cu suportul și solicitarea de asistență la distanță sunt reunite în același loc. O cerere de asistență autorizează echipa de suport să deschidă o sesiune înregistrată pe contul respectiv."
+      },
+      "f11": {
+        "t": "Raportarea unui incident",
+        "d": "Folosiți acest formular atunci când trebuie să semnalați un incident sau o anomalie importantă."
+      },
+      "f12": {
+        "t": "Securitate și date",
+        "d": "Codul PIN, biometria, exportul și ștergerea contului se află în această zonă sensibilă. După deconectare, reconectarea biometrică rămâne disponibilă dacă este activată, dar aplicația nu mai redeschide automat ultimul cont la următoarea lansare."
+      },
+      "f13": {
+        "t": "Centru de ajutor",
+        "d": "Găsiți aici ghidurile integrate și accesul rapid atunci când aveți nevoie de îndrumare în aplicație."
+      }
+    },
+    "subscription": {
+      "f1": {
+        "t": "Mementouri înainte de scadență",
+        "d": "Consultați acest ecran pentru a înțelege mementourile trimise înainte de încheierea perioadei și pentru a evita întreruperea accesului."
+      },
+      "f2": {
+        "t": "Termeni și confidențialitate",
+        "d": "De pe acest ecran, recitiți termenii de utilizare și politica de confidențialitate înainte de orice achiziție sau schimbare de plan."
+      },
+      "f3": {
+        "t": "Contact de facturare",
+        "d": "Verificați persoana și adresa de e-mail care trebuie să primească informațiile de facturare și reînnoire."
+      },
+      "f4": {
+        "t": "Funcții AI în funcție de plan",
+        "d": "Anumite funcții AI depind de planul dumneavoastră. Rezumatul zilnic rămâne limitat la o dată pe zi, în timp ce funcții precum detectarea anomaliilor, sugerarea prețurilor sau generarea descrierilor depind de planul activ."
+      }
+    }
   }
 }

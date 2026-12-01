@@ -1361,6 +1361,10 @@
       "q22": {
         "a": "Em Subscrição, toque em «Restaurar a minha subscrição». A aplicação encontra a sua compra através da conta Play Store ou App Store sem pagar outra vez.",
         "q": "Como recupero a minha subscrição depois de mudar de telemóvel?"
+      },
+      "q23": {
+        "q": "Como alterar o stock de vários produtos ao mesmo tempo?",
+        "a": "No telemóvel, ative Seleção em Produtos, escolha os produtos e toque em Editar stock. Na web, abra Stock e depois Edição rápida de stock. Em ambos os casos, introduza o stock real: o Stockman regista automaticamente apenas as diferenças como movimentos de entrada ou saída."
       }
     },
     "faq_title": "PERGUNTAS FREQUENTES",
@@ -1456,6 +1460,10 @@
         "f9": {
           "d": "Digitalize vários códigos de barras seguidos para entradas/saídas rápidas ou um inventário completo sem interrupção.",
           "t": "Leitura em lote"
+        },
+        "f13": {
+          "t": "Edição rápida de stock",
+          "d": "No telemóvel, selecione vários produtos e toque em Editar stock. Na web, utilize Edição rápida de stock em Stock. Introduza o stock real: o Stockman cria apenas os movimentos de entrada ou saída necessários."
         }
       },
       "pos": {
@@ -5755,5 +5763,1200 @@
     "done_customers": "Clientes criados: {{count}}, dos quais {{debtors}} com dívida ({{amount}} no total)",
     "done_sales_linked": "Vendas ligadas a um cliente: {{count}}",
     "undo_customers_kept": "Clientes mantidos por terem comprado ou pago desde então: {{count}}."
+  },
+  "catalog_labels": {
+    "alimentation": "Alimentação",
+    "boissons": "Bebidas",
+    "epicerie_salee": "Mercearia salgada",
+    "epicerie_sucree": "Mercearia doce",
+    "produits_frais": "Produtos frescos",
+    "fruits_legumes": "Frutas e legumes",
+    "maison": "Casa",
+    "entretien": "Limpeza",
+    "cuisine": "Cozinha",
+    "decoration": "Decoração",
+    "hygiene_beaute": "Higiene e beleza",
+    "soins": "Cuidados",
+    "maquillage": "Maquilhagem",
+    "bebe": "Bebé",
+    "hygiene": "Higiene",
+    "mode": "Moda",
+    "homme": "Homem",
+    "femme": "Mulher",
+    "enfant": "Criança",
+    "high_tech": "Alta tecnologia",
+    "telephonie": "Telefonia",
+    "accessoires": "Acessórios",
+    "informatique": "Informática",
+    "bricolage": "Bricolagem",
+    "outillage": "Ferramentas",
+    "materiaux": "Materiais de construção",
+    "papeterie_bureau": "Papelaria e escritório",
+    "jeux_jouets": "Jogos e brinquedos",
+    "sports_loisirs": "Desporto e lazer",
+    "automobile": "Automóvel",
+    "animaux": "Animais",
+    "autre": "Outro",
+    "entretien_maison": "Limpeza da casa",
+    "fruits_et_legumes": "Frutas e legumes",
+    "boucherie": "Talho",
+    "poissonnerie": "Peixaria",
+    "hygiene_et_beaute": "Higiene e beleza",
+    "medicaments_otc": "Medicamentos sem receita",
+    "prescription": "Com receita",
+    "parapharmacie": "Parafarmácia",
+    "dermocosmetique": "Dermocosmética",
+    "bebe_et_maternite": "Bebé e maternidade",
+    "complements_alimentaires": "Suplementos alimentares",
+    "materiel_medical": "Material médico",
+    "outillage_manuel": "Ferramentas manuais",
+    "outillage_electrique": "Ferramentas elétricas",
+    "electricite": "Eletricidade",
+    "plomberie": "Canalização",
+    "peinture": "Pintura",
+    "fixation_et_visserie": "Fixação e parafusos",
+    "securite_epi": "Segurança e EPI",
+    "jardinage": "Jardinagem",
+    "smartphones": "Smartphones",
+    "accessoires_mobile": "Acessórios para telemóvel",
+    "audio_video": "Áudio e vídeo",
+    "gaming": "Jogos",
+    "peripheriques": "Periféricos",
+    "reseau": "Rede",
+    "energie_et_batteries": "Energia e baterias",
+    "chaussures": "Calçado",
+    "sport": "Desporto",
+    "lingerie": "Lingerie",
+    "sacs": "Malas",
+    "soins_visage": "Cuidados do rosto",
+    "soins_corps": "Cuidados do corpo",
+    "cheveux": "Cabelo",
+    "parfums": "Perfumes",
+    "accessoires_beaute": "Acessórios de beleza",
+    "entrees": "Entradas",
+    "plats": "Pratos principais",
+    "desserts": "Sobremesas",
+    "accompagnements": "Acompanhamentos",
+    "sauces": "Molhos",
+    "menus": "Menus",
+    "ingredients": "Ingredientes",
+    "buffets": "Bufês",
+    "menus_evenementiels": "Menus para eventos",
+    "pains": "Pães",
+    "viennoiseries": "Viennoiserie",
+    "patisseries": "Pastelaria",
+    "sandwichs": "Sanduíches",
+    "snacking": "Snacks",
+    "riz": "Arroz",
+    "huile": "Óleo",
+    "sucre": "Açúcar",
+    "farine": "Farinha",
+    "lait": "Leite",
+    "conserves": "Conservas",
+    "epices": "Especiarias",
+    "pates": "Massas",
+    "cereales": "Cereais",
+    "viande_poisson": "Carne e peixe",
+    "biscuits_snacks": "Bolachas e snacks",
+    "savon": "Sabonete",
+    "dentifrice": "Pasta de dentes",
+    "shampoing": "Champô",
+    "creme": "Creme",
+    "parfum": "Perfume",
+    "serviettes_hygieniques": "Pensos higiénicos",
+    "detergent": "Detergente",
+    "javel": "Lixívia",
+    "balai_nettoyage": "Vassouras e limpeza",
+    "insecticide": "Inseticida",
+    "couches": "Fraldas",
+    "lait_infantile": "Leite para bebé",
+    "cereales_bebe": "Cereais para bebé",
+    "hygiene_bebe": "Higiene do bebé",
+    "eau": "Água",
+    "jus": "Sumo",
+    "soda": "Refrigerante",
+    "biere": "Cerveja",
+    "vin_alcool": "Vinho e bebidas alcoólicas",
+    "energisant": "Bebidas energéticas",
+    "piles_batteries": "Pilhas e baterias",
+    "cahiers": "Cadernos",
+    "stylos": "Canetas",
+    "fournitures": "Material de escritório",
+    "huile_moteur": "Óleo de motor",
+    "pieces": "Peças",
+    "maison_entretien": "Casa e limpeza",
+    "mode_textile": "Moda e têxtil",
+    "bricolage_quincaillerie": "Bricolagem e ferragens",
+    "automobile_moto": "Automóvel e mota",
+    "piece": "Peça",
+    "paquet": "Pacote",
+    "boite": "Caixa",
+    "bouteille": "Garrafa",
+    "sac": "Saco",
+    "carton": "Caixa de cartão",
+    "palette": "Palete",
+    "lot": "Lote"
+  },
+  "guide_content": {
+    "dashboard": {
+      "title": "Painel de Controlo",
+      "s1": {
+        "t": "Visão geral",
+        "d": "O seu painel de controlo apresenta a atividade da loja selecionada. Mude de loja através do seletor no canto superior esquerdo."
+      },
+      "s2": {
+        "t": "Indicadores-Chave (KPIs)",
+        "d": "4 cartões KPI: Faturação do dia, Vendas do dia, Valor do stock e Faturação do mês. Toque no ícone (i) de cada cartão para compreender o cálculo."
+      },
+      "s3": {
+        "t": "Personalizar a visualização",
+        "d": "Toque no ícone de opções no cabeçalho para escolher que secções mostrar: KPIs, saúde do stock, lembretes, previsões IA."
+      },
+      "s4": {
+        "t": "Mudar de conta",
+        "d": "Um ícone Multiconta está visível abaixo da mensagem de boas-vindas. Utilize-o para abrir a janela de alternância sem sobrecarregar a barra de ações do cabeçalho."
+      },
+      "s5": {
+        "t": "Vista simplificada consoante o plano",
+        "d": "No telemóvel, uma conta Starter inicia em Produtos, sem separador Início: os números principais encontram-se na Contabilidade. Mantém a Caixa, a Contabilidade, os Clientes e as Definições, bem como o separador E-com, mesmo que o site público esteja desativado. As encomendas já recebidas continuam acessíveis. As mensagens do administrador (ícone de megafone, apresentado quando tem mensagens) e o botão claro/escuro encontram-se no cabeçalho, em todos os separadores; uma nova mensagem abre-se primeiro numa janela. Os blocos de análise avançada, o inventário rotativo e os módulos IA do painel permanecem reservados ao plano Enterprise."
+      },
+      "s6": {
+        "t": "Saúde do Stock",
+        "d": "Os estados do stock aparecem logo após os cartões principais. Toque num cartão para abrir Produtos com o filtro certo: rutura, stock baixo ou excesso de stock."
+      },
+      "s7": {
+        "t": "Alertas de Validade",
+        "d": "Os lotes que expiram nos próximos 30 dias são apresentados aqui. Gira os seus produtos perecíveis antes que seja tarde demais."
+      },
+      "s8": {
+        "t": "Reabastecimento Inteligente",
+        "d": "O sistema analisa as suas vendas e sugere os produtos a encomendar. Se um fornecedor já estiver associado ao produto, pode criar diretamente uma encomenda. Caso contrário, abra a ficha do produto para associar o fornecedor certo antes de encomendar."
+      },
+      "s9": {
+        "t": "Estatísticas e Histórico",
+        "d": "Botões no fundo da página: «Estatísticas» abre os gráficos (faturação, pagamentos, top produtos) e «Histórico» apresenta todos os movimentos de stock."
+      },
+      "s10": {
+        "t": "Partilhar o Relatório",
+        "d": "O ícone de partilha no cabeçalho gera um relatório HTML do dia que pode enviar por WhatsApp, e-mail ou qualquer outra aplicação."
+      },
+      "s11": {
+        "t": "Centro de notificações",
+        "d": "O botão Notificações abre agora um verdadeiro centro de mensagens. O indicador mostra as mensagens não lidas; pode abrir uma mensagem para a marcar como lida ou marcar todas de uma só vez."
+      }
+    },
+    "products": {
+      "title": "Gestão de Produtos",
+      "s1": {
+        "t": "Começar pela loja certa",
+        "d": "Antes de criar, modificar ou contar um produto, verifique sempre a loja ativa apresentada no topo da aplicação. Todos os produtos, quantidades e movimentos visíveis neste ecrã dependem dessa loja."
+      },
+      "s2": {
+        "t": "Encontrar rapidamente um artigo",
+        "d": "Utilize a pesquisa por nome, SKU ou código de barras e complemente com as categorias. Este é o método mais rápido para encontrar um artigo específico antes de uma correção, venda ou controlo."
+      },
+      "s3": {
+        "t": "Categorias segundo o seu setor",
+        "d": "O botão de roda dentada permanece visível no topo. Abra-o para criar as suas categorias e importar categorias adaptadas ao seu setor (farmácia, mercearia, supermercado, etc.)."
+      },
+      "s4": {
+        "t": "Ler o estado do stock",
+        "d": "Cada cartão ou linha ajuda-o a identificar a urgência: rutura se a quantidade estiver a zero, stock baixo abaixo do limite, excesso de stock se a quantidade ficar demasiado elevada, stock normal se tudo estiver equilibrado."
+      },
+      "s5": {
+        "t": "Importar os seus dados",
+        "d": "Vem de outro software, de um ficheiro Excel ou de um caderno? Abra Adicionar > Importar os meus dados: a IA lê o seu ficheiro (Excel, CSV, PDF ou fotografia), identifica os seus produtos, os seus clientes e respetivas dívidas, o histórico de vendas e as despesas, e mostra-lhe uma pré-visualização antes de guardar. Uma importação pode ser anulada durante 30 dias."
+      },
+      "s6": {
+        "t": "Criar ou modificar uma ficha de produto",
+        "d": "Abra a ficha para preencher o nome, o SKU, a quantidade inicial, a unidade, os preços, os limites, a categoria, os fornecedores associados e as informações úteis para o acompanhamento. A partir de uma receção de fornecedor, o nome, o preço de compra e a quantidade podem já estar pré-preenchidos: verifique-os e concentre a edição manual no preço de venda. O custo de compra apresentado numa ficha existente corresponde ao CMP e já não se edita diretamente: utilize uma entrada de stock para o recalcular. Se remover uma fotografia, guarde a ficha para eliminar também a imagem do produto."
+      },
+      "s7": {
+        "t": "Preparar o aprovisionamento",
+        "d": "Quando um produto precisa de ser reabastecido, procure primeiro o fornecedor certo ou gira os fornecedores já associados. Esta etapa permite encomendar mais depressa e melhorar as sugestões inteligentes."
+      },
+      "s8": {
+        "t": "Ajustar o stock sem sair do ecrã",
+        "d": "As ações rápidas servem para registar uma entrada, uma saída, uma correção ou outro movimento simples. Numa entrada, pode indicar o preço de compra unitário efetivamente pago para atualizar automaticamente o CMP. Utilize-as para entregas, perdas, quebras ou uma correção de inventário."
+      },
+      "s9": {
+        "t": "Importar vários produtos de uma só vez",
+        "d": "Em Produtos, abra o menu «Adicionar» no topo da lista. Quando o ecrã mostra «Nenhum produto», o botão «Adicionar um produto» abre o mesmo menu. Escolha «Importar texto» para colar uma lista proveniente de uma mensagem, de uma guia ou de uma nota. Verifique depois os produtos criados. Escolha «Importar CSV» para carregar um ficheiro CSV ou Excel e verifique a pré-visualização antes de validar. As unidades como kg, g, L ou ml podem ser reconhecidas automaticamente se estiverem bem indicadas. O mesmo código de barras não pode ser usado por dois produtos na mesma loja."
+      },
+      "s10": {
+        "t": "Utilizar a leitura em lote",
+        "d": "A leitura em série é útil quando recebe muitos artigos ou quando faz a contagem de stock. Leia vários códigos de barras seguidos para ganhar tempo sem ter de reabrir cada ficha."
+      },
+      "s11": {
+        "t": "Consultar o histórico de um produto",
+        "d": "Utilize o histórico para perceber porque mudou uma quantidade, quem realizou a ação e em que momento. No plano Starter, as janelas Histórico e Estatísticas do menu Produtos regressam a uma secção autorizada ao fechar, incluindo com o botão voltar do Android."
+      },
+      "s12": {
+        "t": "Organizar a arrumação física",
+        "d": "Se este ecrã estiver disponível na sua conta, pode associar cada produto a uma localização exata. Isso ajuda a arrumar, encontrar, contar e transferir os seus artigos com mais facilidade."
+      },
+      "s13": {
+        "t": "Exportar para verificar ou partilhar",
+        "d": "Utilize a exportação para conferir o seu catálogo, preparar uma partilha ou guardar uma cópia de trabalho. Regresse sempre à aplicação para verificar se as últimas alterações foram bem registadas."
+      },
+      "s14": {
+        "t": "Utilizar a seleção múltipla",
+        "d": "Utilize a barra de ações na parte inferior para alterar preços ou stocks dos produtos selecionados, exportar o catálogo ou enviar produtos para a reciclagem. Na janela Preço e stock, pode pesquisar rapidamente os produtos selecionados, corrigir o nome, remover itens e criar um novo produto com nome, preços e stock. O botão Selecionar tudo abrange toda a lista visível, mesmo que os produtos sejam carregados em várias páginas. Para o stock, introduza o stock real: o Stockman regista apenas as diferenças sob a forma de movimentos."
+      }
+    },
+    "locations": {
+      "title": "Localizações de Armazenamento",
+      "s1": {
+        "t": "Para que serve este ecrã",
+        "d": "Este ecrã serve para reproduzir a organização real do seu armazém, da sua loja ou da sua reserva. Ajuda-o a saber onde se encontra cada produto e a poupar tempo durante a arrumação, o inventário ou a preparação."
+      },
+      "s2": {
+        "t": "Partir de uma estrutura simples",
+        "d": "Comece por escolher o tipo de organização que mais se aproxima da sua realidade: corredores, zonas, secções, níveis, prateleiras ou qualquer outra estrutura à sua escolha. Não precisa de usar as mesmas designações de outro estabelecimento."
+      },
+      "s3": {
+        "t": "Configurar os níveis",
+        "d": "Cada nível representa uma camada da sua arrumação. Por exemplo: zona, depois secção e depois prateleira. Adicione apenas os níveis realmente úteis para evitar uma estrutura demasiado pesada de gerir."
+      },
+      "s4": {
+        "t": "Criar várias localizações de uma vez",
+        "d": "Em vez de criar as localizações uma a uma, utilize a geração guiada para definir uma série completa. Pode optar por uma numeração ou por nomes livres consoante a sua forma de trabalhar."
+      },
+      "s5": {
+        "t": "Rever antes de gerar",
+        "d": "Verifique sempre a pré-visualização e o número de localizações previstas antes de confirmar. Esta etapa evita criar uma estrutura demasiado grande, mal nomeada ou desnecessariamente complexa."
+      },
+      "s6": {
+        "t": "Atribuir um produto à localização certa",
+        "d": "Assim que a estrutura estiver criada, utilize a ficha do produto para associar cada artigo à localização correta. Isso permite filtrar os produtos, contar melhor o stock e encontrar um artigo mais rapidamente."
+      },
+      "s7": {
+        "t": "Fazer evoluir a organização",
+        "d": "Se a sua arrumação mudar, pode corrigir, arquivar, reativar ou transferir a atribuição de um produto para outra localização. Faça-o à medida que a loja evolui para manter uma estrutura fiável."
+      }
+    },
+    "pos": {
+      "title": "Ponto de Venda",
+      "s1": {
+        "t": "Ler código e Adicionar",
+        "d": "O botão Ler código permanece visível na caixa móvel, mesmo sem abrir a lista de produtos. Cada leitura adiciona uma única unidade, com vibração de confirmação. Se um código de barras for partilhado por vários produtos da mesma loja, o Stockman bloqueia a adição para evitar erros na caixa."
+      },
+      "s2": {
+        "t": "Gestão do Carrinho",
+        "d": "Ajuste as quantidades com +/−, remova uma linha ou esvazie todo o carrinho. O total é calculado em tempo real e o painel mantém-se legível no modo claro."
+      },
+      "s3": {
+        "t": "Multisessões",
+        "d": "Gira vários carrinhos em paralelo através dos separadores no topo (Cliente 1, Cliente 2...). O botão «+» cria um novo carrinho."
+      },
+      "s4": {
+        "t": "Desconto por Linha",
+        "d": "Utilize o botão Desconto visível em cada linha do carrinho para aplicar um desconto em percentagem ou em valor fixo nesse artigo."
+      },
+      "s5": {
+        "t": "Cliente e Fidelização",
+        "d": "Associe um cliente existente ou crie um novo em 2 segundos. Os pontos de fidelização acumulam-se automaticamente."
+      },
+      "s6": {
+        "t": "Cobrança",
+        "d": "Registe o método utilizado pelo cliente: dinheiro, mobile money, cartão, transferência ou crédito cliente. Esta informação serve para o controlo das vendas, da caixa e da contabilidade."
+      },
+      "s7": {
+        "t": "Calculadora de Troco",
+        "d": "Em pagamentos a dinheiro, introduza o montante recebido. A aplicação calcula o troco a devolver e sugere as notas."
+      },
+      "s8": {
+        "t": "Recibo Digital",
+        "d": "Após a confirmação, o talão local continua visível mesmo offline. A impressão utiliza um layout dedicado para garantir uma apresentação limpa na web."
+      }
+    },
+    "accounting": {
+      "title": "Gestão Financeira",
+      "s1": {
+        "t": "Períodos e Filtros",
+        "d": "Analise o seu desempenho em 7d, 30d, 90d, 365d ou num período personalizado através do seletor no topo. No Starter móvel, o filtro «Hoje» mostra o valor do dia em curso, desde a meia-noite."
+      },
+      "s2": {
+        "t": "KPIs com explicações",
+        "d": "Os cartões KPI resumem os seus números (faturação, margens, despesas, stock, perdas). Os rácios apresentados já estão em % e cada cartão abre um detalhe completo."
+      },
+      "s3": {
+        "t": "Despesas",
+        "d": "Adicione as suas despesas por categoria (Renda, Salário, Transporte, etc.). Utilize depois o filtro Ver tudo, Mês ou Ano para consultar o período certo sem duplicar o histórico. Offline, a despesa mantém-se visível como registo pendente e sincroniza-se automaticamente."
+      },
+      "s4": {
+        "t": "Faturas PDF",
+        "d": "Crie faturas profissionais com IVA a partir de uma venda existente ou manualmente. Se estiver offline, a fatura é preparada localmente e finalizada aquando da sincronização."
+      },
+      "s5": {
+        "t": "Gráficos",
+        "d": "Visualize a evolução da faturação por dia e a distribuição por método de pagamento (Dinheiro, Mobile Money, Cartão, etc.)."
+      },
+      "s6": {
+        "t": "Filtro de período",
+        "d": "Cada bloco de vendas ou despesas disponibiliza agora Ver tudo, Mês e Ano. No modo ano, pode também escolher diretamente um mês associado ao ano apresentado."
+      },
+      "s7": {
+        "t": "Desempenho",
+        "d": "Descubra os seus top produtos (vendas + faturação), top categorias e os produtos mais rentáveis por margem."
+      },
+      "s8": {
+        "t": "Exportação CSV",
+        "d": "Exporte todos os seus dados contabilísticos em CSV para a sua contabilidade externa ou declaração fiscal."
+      }
+    },
+    "crm": {
+      "title": "Clientes e Fidelização",
+      "s1": {
+        "t": "Base de Clientes",
+        "d": "Crie uma ficha por cliente (nome, telefone, e-mail, categoria, aniversário). Pesquise por nome ou telefone e filtre por patamar."
+      },
+      "s2": {
+        "t": "Patamares de Fidelização",
+        "d": "4 níveis automáticos consoante as compras: Bronze, Prata, Ouro, Platina. Os pontos acumulam-se em cada venda associada."
+      },
+      "s3": {
+        "t": "Dívidas e Créditos",
+        "d": "No separador Conta, adicione uma dívida manual ou registe um pagamento. Offline, a operação fica pendente e sincroniza-se automaticamente, com um indicador visual na ficha do cliente."
+      },
+      "s4": {
+        "t": "Campanhas de Marketing",
+        "d": "A partir dos cartões de ações rápidas do CRM, lance campanhas direcionadas: todos os clientes, por patamar, por categoria ou seleção manual."
+      },
+      "s5": {
+        "t": "Promoções",
+        "d": "A partir dos cartões de ações rápidas do CRM, crie promoções (% ou valor fixo) e atualize-as facilmente."
+      },
+      "s6": {
+        "t": "Contacto Direto",
+        "d": "A partir da ficha do cliente: ligue, envie um SMS, abra o WhatsApp ou envie um e-mail com um só toque."
+      },
+      "s7": {
+        "t": "Notas de cliente associadas",
+        "d": "Quando guarda uma nota a partir da ficha do cliente, ela permanece no CRM, é adicionada ao histórico do cliente e cria também uma nota associada em Notas e lembretes."
+      },
+      "s8": {
+        "t": "Exportação PDF e CSV",
+        "d": "Exporte a lista completa dos seus clientes em PDF (relatório) ou CSV (dados brutos) a partir dos ícones do cabeçalho."
+      }
+    },
+    "suppliers": {
+      "title": "Relações com Fornecedores",
+      "s1": {
+        "t": "Diretório interativo",
+        "d": "Ligue, escreva ou abra rapidamente a ficha de um fornecedor. Cada ficha reúne os produtos associados, o registo, as faturas e o histórico de encomendas."
+      },
+      "s2": {
+        "t": "Marketplace e filtros",
+        "d": "Pesquise um fornecedor por produto, cidade, categoria ou preço. Os filtros ajudam a encontrar o vendedor mais adequado antes de encomendar ou associar um produto de forma permanente."
+      },
+      "s3": {
+        "t": "Produtos associados e fornecedor principal",
+        "d": "Associe um ou vários fornecedores a um produto para assegurar o aprovisionamento. Defina depois um fornecedor principal para facilitar o reabastecimento e as encomendas futuras."
+      },
+      "s4": {
+        "t": "Encomendas e receção",
+        "d": "Crie notas de encomenda, reveja as linhas e confirme a receção total ou parcial quando a entrega chegar. Se um artigo recebido ainda não existir no seu stock, o botão de criação abre agora uma ficha pré-preenchida antes de voltar para o associar à receção."
+      },
+      "s5": {
+        "t": "Reabastecimento inteligente",
+        "d": "As sugestões inteligentes ajudam-no a ver que produto encomendar e junto de que fornecedor agir. São mais fiáveis quando os seus produtos estão bem associados e as vendas são corretamente registadas."
+      },
+      "s6": {
+        "t": "Faturas de fornecedor",
+        "d": "Adicione uma fatura associada ao fornecedor ou a uma encomenda para manter um histórico de compras mais organizado e encontrar facilmente o que foi recebido ou pago."
+      }
+    },
+    "onlineOrders": {
+      "title": "Encomendas online",
+      "s1": {
+        "t": "Encomendas dos seus clientes",
+        "d": "Este separador reúne as encomendas feitas pelos seus clientes na sua loja online. As encomendas e devoluções a fornecedores encontram-se em Fornecedores, no botão «Encomendas de fornecedores»."
+      },
+      "s2": {
+        "t": "Processar uma encomenda",
+        "d": "Cada encomenda destaca o passo seguinte: confirmar o pagamento, preparar, marcar como pronta e entregar. «Pagamento recebido» reserva o stock da encomenda."
+      },
+      "s3": {
+        "t": "Entregar sem pagamento confirmado",
+        "d": "No momento da entrega, indique se o cliente pagou na receção. Caso contrário, a venda é registada a crédito e será liquidada quando for paga."
+      }
+    },
+    "orders": {
+      "title": "Encomendas de Fornecedores",
+      "s1": {
+        "t": "Onde encontrar este ecrã",
+        "d": "As encomendas de fornecedores abrem-se a partir do ecrã Fornecedores, no botão «Encomendas de fornecedores». O separador Encomendas está reservado às encomendas dos seus clientes online."
+      },
+      "s2": {
+        "t": "Pesquisa e filtros",
+        "d": "Pesquise uma encomenda por referência, fornecedor, nota ou produto. As encomendas principais mantêm-se visíveis no topo e o painel «Filtros» permite refinar por estado, período e fornecedor."
+      },
+      "s3": {
+        "t": "Nova encomenda",
+        "d": "Crie uma encomenda escolhendo o fornecedor e adicione os artigos com quantidades e preços. Reveja a data de entrega prevista e as notas antes de confirmar."
+      },
+      "s4": {
+        "t": "Acompanhamento por estado",
+        "d": "O estado indica-lhe em que fase está a encomenda: pendente, confirmada, expedida, entregue ou cancelada. Utilize-o para acompanhar, rececionar ou tratar atrasos."
+      },
+      "s5": {
+        "t": "Receção e stock",
+        "d": "Confirme a receção total ou parcial consoante o que foi efetivamente entregue. Se criar um novo produto a partir da receção, o Stockman pré-preenche os dados conhecidos e evita contar duas vezes a mesma quantidade na confirmação. Na receção parcial, pode também indicar um preço real faturado caso a fatura final difira do preço encomendado."
+      },
+      "s6": {
+        "t": "Devoluções e notas de crédito",
+        "d": "Mude para o separador de devoluções para devolver mercadoria, acompanhar o estado da devolução e consultar a nota de crédito gerada após a conclusão."
+      },
+      "s7": {
+        "t": "Importar uma fatura",
+        "d": "Importe uma imagem de fatura a partir da câmara ou da galeria para a arquivar e pré-preencher informações úteis ao acompanhamento da encomenda."
+      }
+    },
+    "alerts": {
+      "title": "Alertas de Stock",
+      "s1": {
+        "t": "Tipos de Alertas",
+        "d": "Vermelho (rutura = 0), Laranja (stock baixo ≤ limite), Azul (excesso de stock > 3× limite), Cinzento (parado há 30+ dias sem venda), Amarelo (validade próxima). Para o mesmo produto, a rutura substitui agora o stock baixo para evitar alertas redundantes."
+      },
+      "s2": {
+        "t": "Anomalias IA",
+        "d": "A inteligência artificial deteta movimentos suspeitos e tendências invulgares. Os alertas roxos assinalam essas anomalias."
+      },
+      "s3": {
+        "t": "Regras Personalizáveis",
+        "d": "Defina os seus limites: stock baixo, excesso de stock, dias sem venda e alerta de validade. Cada loja pode ter as suas próprias regras."
+      },
+      "s4": {
+        "t": "Notificações Push",
+        "d": "Os alertas não lidos aparecem no ícone de alertas. As notificações associadas a um produto abrem diretamente a ficha do produto em causa com o contexto adequado."
+      },
+      "s5": {
+        "t": "Resolução",
+        "d": "Marque os alertas como lidos ou passe diretamente à ação (encomendar, ajustar o stock) a partir da lista."
+      }
+    },
+    "activity": {
+      "title": "Fluxo de Atividade",
+      "s1": {
+        "t": "Compreender o papel do registo",
+        "d": "Este ecrã reúne as ações importantes registadas na sua conta e na loja ativa. Utilize-o para verificar uma operação recente, compreender um incidente ou reconstituir o que aconteceu num momento específico."
+      },
+      "s2": {
+        "t": "Ler uma linha pela ordem certa",
+        "d": "Comece pelo módulo, depois pela hora e depois pelo texto principal da linha. Esta leitura rápida permite-lhe perceber primeiro a área envolvida, depois a ação e, por fim, o contexto detalhado."
+      },
+      "s3": {
+        "t": "Identificar quem atuou",
+        "d": "O nome apresentado na linha permite saber que utilizador realizou a ação. Utilize-o para verificações de equipa, controlos internos e acompanhamento após uma anomalia."
+      },
+      "s4": {
+        "t": "Ter em conta o contexto da loja",
+        "d": "Numa conta que gere várias lojas, consulte sempre o histórico com a loja ativa certa. A mesma ação não tem o mesmo significado se não estiver no contexto correto."
+      },
+      "s5": {
+        "t": "Exportar quando um controlo o exigir",
+        "d": "Utilize a exportação se precisar de partilhar um acompanhamento, arquivar um período ou rever vários eventos com calma noutro suporte."
+      },
+      "s6": {
+        "t": "Atualizar antes de concluir",
+        "d": "Deslize para baixo antes de validar uma hipótese. Assim confirma que está a consultar o registo mais recente e não uma versão desatualizada."
+      }
+    },
+    "users": {
+      "title": "Gestão de Utilizadores",
+      "s1": {
+        "t": "Criar uma conta com a função certa",
+        "d": "Antes de adicionar uma pessoa, defina o que ela realmente precisa de fazer: vender, gerir o stock, acompanhar a contabilidade, gerir uma ou várias lojas. Isso ajuda a atribuir o nível de acesso certo desde o início."
+      },
+      "s2": {
+        "t": "Configurar as permissões módulo a módulo",
+        "d": "Para cada espaço de trabalho, escolha se a pessoa não vê nada, se pode apenas consultar ou se pode também editar. Proceda módulo a módulo para evitar acessos demasiado amplos."
+      },
+      "s3": {
+        "t": "Diferenciar responsável e colaborador",
+        "d": "Um perfil de responsável pode supervisionar mais áreas consoante os direitos que lhe atribuir. Um colaborador simples deve ficar limitado às ações úteis à sua função para manter um controlo claro."
+      },
+      "s4": {
+        "t": "Limitar o acesso às lojas certas",
+        "d": "Escolha as lojas autorizadas para cada membro da equipa. Um utilizador só deve ver as lojas onde efetivamente trabalha."
+      },
+      "s5": {
+        "t": "Partilhar os acessos corretamente",
+        "d": "Assim que a conta estiver criada, partilhe de imediato o e-mail, a palavra-passe inicial, a ligação móvel de abertura ou transferência e a ligação web de reserva. Se a palavra-passe se perder mais tarde, redefina-a antes de nova tentativa de início de sessão."
+      },
+      "s6": {
+        "t": "Atribuir responsabilidades sensíveis com prudência",
+        "d": "Os cargos mais elevados devem ficar reservados a pessoas de confiança, pois podem influenciar a organização, a subscrição ou a estrutura das lojas conforme os direitos disponíveis."
+      },
+      "s7": {
+        "t": "Corrigir ou retirar um acesso",
+        "d": "Se uma pessoa mudar de função, sair da equipa ou tiver acessos a mais, volte à sua ficha para ajustar as permissões ou eliminar a conta. Faça esta verificação regularmente."
+      }
+    },
+    "ecommerce": {
+      "title": "E-com"
+    },
+    "mobileSettings": {
+      "title": "Definições",
+      "s1": {
+        "t": "Primeira configuração",
+        "d": "O Stockman Basic mantém o seu site atual. Na proposta inicial, «Configurar o meu site» abre Loja online sem ativar o site. «Mais tarde» guarda a sua escolha para este site em todos os seus dispositivos. Pode sempre configurar o site depois a partir das Definições."
+      },
+      "s2": {
+        "t": "Loja online",
+        "d": "Coloque o site online quando estiver pronto. As definições estão organizadas em seis secções recolhíveis: Produtos apresentados, Aparência, Contactos, Entrega, Pagamento e Nome de domínio. Cada uma mostra o seu estado atual e o botão «Guardar» só aparece quando existe uma alteração pendente. Na secção Aparência, escolha um modelo, edite o logótipo, o nome, os textos de boas-vindas e a cor, guarde um rascunho, verifique-o com Pré-visualizar e depois publique: o site público só muda quando publicar. As encomendas recebidas continuam acessíveis quando o site está desativado. Na secção Nome de domínio, introduza o seu domínio, crie no seu fornecedor os registos apresentados e inicie a verificação. O site passa para o seu domínio assim que tudo estiver pronto; o endereço Stockman permanece ativo."
+      },
+      "s3": {
+        "t": "A minha loja",
+        "d": "«Utilizadores e permissões» encontra-se no topo desta secção. Adicionar utilizadores requer o plano Pro ou Enterprise. Encontre também o nome e a morada da loja ativa, os recibos, as faturas e o IVA. «Mais opções» apresenta os rodapés, o prefixo e as condições de pagamento."
+      },
+      "s4": {
+        "t": "Ajuda",
+        "d": "Verifique a ligação e os dados pendentes, sincronize, contacte o suporte ou comunique um problema."
+      },
+      "s5": {
+        "t": "A minha conta",
+        "d": "Encontre a segurança, o idioma, o tema, as contas guardadas e o encerramento de sessão. Em «Dados e eliminação», pode exportar os seus dados ou pedir a eliminação da conta."
+      },
+      "s6": {
+        "t": "Notificações",
+        "d": "Ative ou desative as notificações. «Mais opções» permite ajustar as preferências de receção existentes. As definições avançadas já guardadas são preservadas."
+      },
+      "s7": {
+        "t": "A minha subscrição",
+        "d": "Consulte o seu plano e compare diretamente Starter, Pro e Enterprise. As ações disponíveis aparecem por baixo do plano selecionado. Os dados de faturação encontram-se no fundo da secção."
+      },
+      "s8": {
+        "t": "Informações",
+        "d": "Consulte a versão do Stockman, os termos de utilização e a política de privacidade."
+      }
+    },
+    "settings": {
+      "title": "Definições",
+      "s1": {
+        "t": "Site e-commerce",
+        "d": "No telemóvel, «Loja online» é a primeira secção das Definições para Starter, Pro e Enterprise. Na web, as designações e os direitos existentes são mantidos. As definições do ponto de venda continuam numa secção separada."
+      },
+      "s2": {
+        "t": "Primeira configuração do site",
+        "d": "A proposta inicial é partilhada com E-com. «Configurar o meu site» abre Loja online; «Mais tarde» não ativa nada e permite continuar normalmente. Stockman Basic continua a ser o modelo atual. Starter e Pro configuram a partir do telemóvel e mantêm a consulta na web; Enterprise também pode configurar a partir das Definições web conforme os seus direitos."
+      },
+      "s3": {
+        "t": "Aparência do site",
+        "d": "Em Loja online, secção Aparência, o bloco Aparência do site disponibiliza os modelos Stockman Basic, Atelier, Marché, Vitrine, Éclat, Prestige e Bazar: «Pré-visualizar» mostra-os com os seus produtos reais e «Escolher este modelo» cria um rascunho com os seus textos, o seu logótipo e a sua cor. Aparência do site reúne também o logótipo, o nome, os textos de boas-vindas, a cor da marca (amostras ou código personalizado) e, consoante o modelo, três estilos prontos a usar, o ambiente, a tipografia, as animações (Nenhuma, Discretas ou Expressivas, sempre desativadas para visitantes que peçam movimento reduzido) e cada secção: faixa deslizante, coleção de uma das suas categorias, banner, galeria, avaliações reais dos seus clientes, perguntas frequentes. No telemóvel, as linhas de produtos, categorias e avaliações deslizam com o dedo. O logótipo escolhe-se na biblioteca de imagens do site: JPEG, PNG ou WebP, máximo de 8 MB, otimizado automaticamente. Guarde um rascunho, abra uma pré-visualização privada válida durante 30 minutos, mesmo com o site desativado, e publique depois de rever as alterações. A publicação não ativa o site. Na web, estas ações, o histórico de versões (incluindo a versão original do site) e o editor visual (secções e páginas personalizadas) são reservados ao plano Enterprise. As secções de uma página personalizada aparecem aqui sob o título da respetiva página: os seus textos editam-se como os restantes. Uma secção ocultada no editor visual é assinalada com «(oculta no site)»: os seus textos continuam editáveis, mas não aparece no site."
+      },
+      "s4": {
+        "t": "Suporte e incidentes",
+        "d": "Encontre o centro de ajuda, o assistente, o contacto de suporte, a assistência remota e a comunicação de problemas."
+      },
+      "s5": {
+        "t": "Começar pela secção certa",
+        "d": "No telemóvel, a organização das Definições é coerente entre Starter, Pro e Enterprise. «A minha loja» começa por Utilizadores e permissões quando o seu cargo dá acesso, reunindo depois faturas, recibos e IVA. «Ajuda» agrupa o suporte e a comunicação de problemas; o estado da sincronização, automática, encontra-se em Informações. Consoante os seus direitos, encontre os módulos em «A minha conta» e os canais, destinatários de e-mail e limites em «Notificações». Cozinha e Reservas são reservadas a atividades de restauração."
+      },
+      "s6": {
+        "t": "Conta e aplicação",
+        "d": "Esta secção serve para ajustar a aparência, o idioma, as preferências da sua conta e determinados parâmetros de funcionamento da aplicação no seu dispositivo. As contas criadas via Google também concluem aqui o seu contexto comercial caso o país ou o setor ainda não tenham sido confirmados."
+      },
+      "s7": {
+        "t": "Contas neste dispositivo",
+        "d": "Adicione várias contas no mesmo telemóvel com o respetivo endereço de e-mail e palavra-passe. Poderá depois alternar entre um espaço de comerciante, colaborador ou fornecedor sem voltar a iniciar sessão por completo de cada vez. O telemóvel recebe notificações de cada conta memorizada: o nome da conta aparece antes do título e tocar na notificação abre a conta correta. «Terminar sessão» ou «Remover esta conta» interrompe as respetivas notificações neste telemóvel."
+      },
+      "s8": {
+        "t": "Loja ativa",
+        "d": "Encontre aqui as definições ligadas ao ponto de venda selecionado: identidade, documentos de venda e informações práticas da loja ativa."
+      },
+      "s9": {
+        "t": "Alertas, lembretes e faturação",
+        "d": "Defina aqui como recebe alertas, a quem são enviados, que regras automáticas estão ativas e teste o envio de uma notificação push a partir do seu dispositivo. A instalação móvel conserva também o idioma e o país da aplicação para preparar notificações localizadas, incluindo os lembretes do sistema antes da criação de conta e a orientação para a assistência inicial. Do lado do administrador, a ajuda IA pode sugerir um título, uma mensagem e um destino, mas o envio continua sempre sujeito a confirmação manual. As mensagens na aplicação e os e-mails apresentam também um botão de abertura quando existe um destino definido."
+      },
+      "s10": {
+        "t": "Segurança e dados",
+        "d": "O código PIN, a biometria, as informações legais, a exportação e a eliminação da conta estão reunidos aqui. Leia sempre com atenção antes de realizar uma ação sensível."
+      },
+      "s11": {
+        "t": "Confirmar as suas gravações",
+        "d": "Quando altera uma definição, o Stockman apresenta agora uma confirmação discreta no ecrã. As páginas legais abertas a partir das Definições também regressam diretamente a este ecrã para evitar enviá-lo desnecessariamente para o painel de controlo."
+      }
+    },
+    "planner": {
+      "title": "Notas, calendário e lembretes",
+      "s1": {
+        "t": "Um espaço pessoal bem visível",
+        "d": "O módulo reúne as suas notas privadas e os seus lembretes pessoais. Mantém-se distinto dos alertas automáticos gerados pelo Stockman."
+      },
+      "s2": {
+        "t": "O calendário cria os lembretes",
+        "d": "Toque diretamente num dia do calendário para abrir um novo lembrete com essa data já pré-preenchida."
+      },
+      "s3": {
+        "t": "As notas mantêm-se separadas",
+        "d": "As notas sem data são apresentadas na sua própria secção. Uma nota criada a partir do CRM mostra também o nome do cliente para se manter compreensível."
+      },
+      "s4": {
+        "t": "Escolher a hora sem escrever",
+        "d": "Depois de escolher uma data, selecione simplesmente a hora pretendida com o seletor nativo do telemóvel. Os canais na aplicação e push estão ativos por predefinição."
+      },
+      "s5": {
+        "t": "Concluir ou reabrir um item",
+        "d": "Marque uma tarefa como concluída quando estiver feita. Pode reabri-la mais tarde se precisar de a retomar."
+      }
+    },
+    "subscription": {
+      "title": "Subscrição",
+      "s1": {
+        "t": "Verificar primeiro o seu estado",
+        "d": "Comece por verificar se o seu acesso está ativo, em período experimental, limitado ou expirado. Este bloco indica-lhe de imediato se precisa de agir agora ou se a sua conta está a funcionar normalmente."
+      },
+      "s2": {
+        "t": "Comparar os planos com o seu uso real",
+        "d": "Não escolha apenas pelo preço. Compare sobretudo os limites, o número de lojas, a equipa autorizada e as ferramentas disponíveis para escolher o plano mais adequado à sua atividade."
+      },
+      "s3": {
+        "t": "Descobrir Enterprise",
+        "d": "Selecione Enterprise e toque em «Descobrir Enterprise» para abrir o painel de controlo no Stockman Web com a conta já ligada no seu telemóvel."
+      },
+      "s4": {
+        "t": "Registar o método de pagamento",
+        "d": "O método de pagamento serve apenas para registar como o cliente liquidou a venda. Não abre nenhuma ligação de pagamento nem desencadeia qualquer cobrança externa."
+      },
+      "s5": {
+        "t": "Recuperar uma subscrição existente",
+        "d": "Após uma reinstalação, mudança de dispositivo ou novo início de sessão, utilize a opção de recuperação se já efetuou o pagamento. A aplicação reconhece agora o plano de forma mais abrangente e recarrega automaticamente o seu estado para evitar ficar bloqueado no Starter."
+      },
+      "s6": {
+        "t": "Acompanhar os lembretes e a renovação",
+        "d": "Antes da data de vencimento, podem ser enviados lembretes para evitar interrupções. Regresse a este ecrã se tiver alguma dúvida após um pagamento ou se precisar de confirmar a data da próxima renovação."
+      },
+      "s7": {
+        "t": "Verificar as ligações legais",
+        "d": "A partir do ecrã de subscrição, abra sempre os termos de utilização e a política de privacidade se quiser rever as regras de renovação, cancelamento e tratamento de dados."
+      },
+      "s8": {
+        "t": "Compreender os limites de IA",
+        "d": "Algumas funcionalidades de IA dependem do plano ativo. O resumo diário continua limitado a uma vez por dia, enquanto a deteção de anomalias, a sugestão de preços ou a geração de descrições podem estar reservadas a planos superiores."
+      }
+    },
+    "restaurantDashboard": {
+      "title": "Gestão de Restaurante",
+      "s1": {
+        "t": "Serviço do dia",
+        "d": "Acompanhe a faturação do dia, os clientes servidos, o ticket médio e a ocupação da sala."
+      },
+      "s2": {
+        "t": "Sala e cozinha",
+        "d": "O painel do restaurante reúne as mesas em curso, os pedidos na cozinha e as reservas esperadas."
+      },
+      "s3": {
+        "t": "Horas de ponta",
+        "d": "O gráfico horário ajuda a identificar os picos de serviço para ajustar a sua preparação."
+      },
+      "s4": {
+        "t": "Reservas do dia",
+        "d": "Acompanhe as chegadas e transforme uma reserva em serviço sem voltar a introduzir os dados."
+      }
+    },
+    "restaurantProducts": {
+      "title": "Carta e Receitas",
+      "s1": {
+        "t": "Criar um prato",
+        "d": "Adicione um prato ao menu com o preço, a categoria, a estação de cozinha e o modo de produção."
+      },
+      "s2": {
+        "t": "Associar uma receita",
+        "d": "Para um prato feito no momento ou híbrido, associe uma receita de serviço para consumir os ingredientes certos."
+      },
+      "s3": {
+        "t": "Escolher o modo certo",
+        "d": "Utilize «preparado antecipadamente» para um produto pronto, «à ordem» para preparação no momento e «híbrido» para ambos."
+      },
+      "s4": {
+        "t": "Gerir a disponibilidade",
+        "d": "Mantenha a carta alinhada com a cozinha desativando um prato indisponível ou sem preparação."
+      }
+    },
+    "restaurantPos": {
+      "title": "Caixa de Restaurante",
+      "s1": {
+        "t": "Associar uma mesa",
+        "d": "Escolha uma mesa ou deixe sem mesa para take-away. O pedido aberto fica associado ao serviço certo."
+      },
+      "s2": {
+        "t": "Montar o pedido",
+        "d": "Adicione os pratos do menu ao carrinho. As linhas já enviadas permanecem bloqueadas para preservar o histórico."
+      },
+      "s3": {
+        "t": "Enviar para a cozinha",
+        "d": "Crie um pedido aberto e adicione novos pratos ao longo do serviço sem perder a mesa nem o número de pessoas."
+      },
+      "s4": {
+        "t": "Notas de serviço",
+        "d": "Adicione notas por linha («sem cebola») ou gerais para transmitir instruções à cozinha."
+      },
+      "s5": {
+        "t": "Fechar a conta",
+        "d": "Cobre o pedido no final da refeição para libertar a mesa e finalizar corretamente o stock."
+      }
+    },
+    "restaurantHub": {
+      "title": "Centro de Serviço",
+      "s1": {
+        "t": "Visão geral",
+        "d": "O hub do restaurante reúne os acessos rápidos para mesas, reservas, cozinha e venda ao balcão."
+      },
+      "s2": {
+        "t": "Mesas",
+        "d": "Consulte as mesas livres, reservadas ou ocupadas para orientar a sala em tempo real."
+      },
+      "s3": {
+        "t": "Reservas",
+        "d": "Agende chegadas, atribua uma mesa e guarde as notas úteis para o serviço."
+      },
+      "s4": {
+        "t": "Cozinha",
+        "d": "Os pedidos enviados para a cozinha passam de «em espera» para «pronto» e depois «servido»."
+      }
+    },
+    "restaurantTables": {
+      "title": "Gestão de Mesas",
+      "s1": {
+        "t": "Estados de mesa",
+        "d": "4 estados: Livre (verde), Reservada (azul), Ocupada (laranja), Limpeza (cinzento). Toque para alterar o estado."
+      },
+      "s2": {
+        "t": "Capacidade",
+        "d": "Indique a capacidade de cada mesa para facilitar a distribuição dos clientes e as reservas."
+      },
+      "s3": {
+        "t": "Criar uma mesa",
+        "d": "Botão «+» no topo: atribua um nome e uma capacidade. A mesa aparece na grelha."
+      },
+      "s4": {
+        "t": "Fim de serviço",
+        "d": "Quando a conta é paga, a mesa volta ao estado livre ou limpeza conforme a sua organização."
+      }
+    },
+    "restaurantReservations": {
+      "title": "Reservas",
+      "s1": {
+        "t": "Agendar uma chegada",
+        "d": "Registe o nome do cliente, a hora, o número de lugares e os pedidos especiais."
+      },
+      "s2": {
+        "t": "Acompanhar os estados",
+        "d": "Solicitada → Confirmada → Chegou. Ou então: Cancelada / Não compareceu. Cada estado tem o seu distintivo de cor."
+      },
+      "s3": {
+        "t": "Passar para a sala",
+        "d": "Quando o cliente chegar, atribua a mesa e abra o pedido para iniciar o serviço."
+      }
+    },
+    "restaurantKitchen": {
+      "title": "Cozinha",
+      "s1": {
+        "t": "Pedidos recebidos",
+        "d": "A cozinha recebe os pratos enviados a partir da caixa com mesa, quantidades e notas úteis."
+      },
+      "s2": {
+        "t": "Marcar como pronto",
+        "d": "Altere um item ou pedido para o estado pronto para informar a sala de que o empratamento está concluído."
+      },
+      "s3": {
+        "t": "Marcar como servido",
+        "d": "Assim que for entregue ao cliente, marque o pedido como servido para manter um registo claro do serviço."
+      },
+      "s4": {
+        "t": "Atualizar",
+        "d": "Atualize a fila de espera para ver os novos pedidos enviados a partir da caixa."
+      }
+    },
+    "supplierDashboard": {
+      "title": "Painel do Fornecedor",
+      "s1": {
+        "t": "Os seus KPIs",
+        "d": "8 indicadores: produtos, encomendas, faturação total, classificação média, encomendas pendentes, faturação do mês, carrinho médio, clientes ativos. Toque em (i) para ver o detalhe."
+      },
+      "s2": {
+        "t": "Classificações e Avaliações",
+        "d": "Consulte a classificação média e os comentários dos seus clientes. Cada avaliação mostra o nome, a nota e a data."
+      },
+      "s3": {
+        "t": "Top Produtos",
+        "d": "Descubra os seus 5 produtos mais encomendados com o número de unidades vendidas."
+      },
+      "s4": {
+        "t": "Clientes Ativos",
+        "d": "Veja quantos comerciantes diferentes lhe fazem encomendas e a faturação gerada este mês."
+      },
+      "s5": {
+        "t": "Encomendas Recentes",
+        "d": "As 5 últimas encomendas com estado, montante e data. Aceda ao detalhe para tratar cada encomenda."
+      }
+    },
+    "supplierCatalog": {
+      "title": "Gestão do Catálogo",
+      "s1": {
+        "t": "Ações rápidas úteis",
+        "d": "O catálogo de fornecedor integra agora os usos realmente esperados: importação CSV, criação por texto, edição rápida de preço e stock, seleção múltipla e eliminação."
+      },
+      "s2": {
+        "t": "Importar um CSV",
+        "d": "Prepare o ficheiro do catálogo, associe as colunas e confirme a importação. Antes de confirmar, escolha se os produtos importados devem ficar visíveis de imediato ou ocultos."
+      },
+      "s3": {
+        "t": "Criar por texto",
+        "d": "Cole várias linhas no formato nome ; preço ; stock ; unidade ; categoria ; descrição para criar rapidamente vários produtos."
+      },
+      "s4": {
+        "t": "Edição rápida e seleção múltipla",
+        "d": "A edição rápida apresenta agora rótulos claros para o nome, o preço, o stock e a visibilidade. A seleção múltipla permite agir sobre vários produtos em simultâneo, incluindo para os eliminar."
+      }
+    },
+    "supplierOrders": {
+      "title": "Encomendas Recebidas",
+      "s1": {
+        "t": "Novas Encomendas",
+        "d": "As encomendas pendentes aparecem aqui. Consulte o detalhe (artigos, quantidades, montante) antes de aceitar ou recusar."
+      },
+      "s2": {
+        "t": "Confirmar e Expedir",
+        "d": "Aceite a encomenda e marque-a como expedida quando a entrega estiver a caminho."
+      },
+      "s3": {
+        "t": "Criar uma fatura como um comerciante",
+        "d": "A partir do separador Faturas, já pode criar uma fatura com base numa encomenda ou criar uma fatura manual completa com cliente, linhas de artigos, quantidades e preços unitários."
+      },
+      "s4": {
+        "t": "Acompanhamento e Histórico",
+        "d": "Filtre por estado ou por período para acompanhar todas as encomendas anteriores e abra os detalhes da fatura para rever o cabeçalho do documento, o cliente, as linhas, os montantes e o estado do pagamento numa ordem de leitura mais clara."
+      }
+    },
+    "supplierSettings": {
+      "title": "Definições do Fornecedor",
+      "s1": {
+        "t": "O seu Perfil",
+        "d": "Complete o seu perfil de fornecedor: nome da empresa, descrição, contactos, zonas de entrega, prazo médio e montante mínimo de encomenda."
+      },
+      "s2": {
+        "t": "Documentos e Condições de Venda",
+        "d": "Defina o nome apresentado nos seus documentos, o cabeçalho, o prefixo, as condições gerais de venda e o rodapé utilizados nas suas faturas e outros documentos comerciais."
+      },
+      "s3": {
+        "t": "Termos de utilização e privacidade",
+        "d": "Consulte diretamente a partir deste ecrã os termos de utilização do Stockman e a política de privacidade sem sair da área de fornecedor."
+      },
+      "s4": {
+        "t": "Contas neste dispositivo",
+        "d": "Adicione também uma conta de comerciante, colaborador ou outro fornecedor neste telemóvel. Poderá depois alternar entre essas contas sem repetir todo o início de sessão."
+      },
+      "s5": {
+        "t": "Ajuda, segurança e eliminação",
+        "d": "O centro de ajuda, o contacto de suporte, a gestão da palavra-passe e a eliminação da conta estão acessíveis diretamente nas definições do fornecedor."
+      }
+    },
+    "login": {
+      "title": "Início de Sessão",
+      "s1": {
+        "t": "Iniciar sessão",
+        "d": "Introduza o seu e-mail e palavra-passe. A aplicação redireciona-o automaticamente para o seu espaço segundo o seu perfil e, numa conta de colaborador, para o primeiro módulo efetivamente autorizado."
+      },
+      "s2": {
+        "t": "Início de sessão social",
+        "d": "Consoante o seu dispositivo, pode continuar com Google ou Apple. No telemóvel, o Google abre através do fluxo nativo da aplicação. Se for o seu primeiro registo social, o Stockman pede agora que confirme o país, o telefone e o setor antes de entrar na aplicação."
+      },
+      "s3": {
+        "t": "Palavra-passe esquecida",
+        "d": "Toque em «Palavra-passe esquecida» para receber um e-mail de redefinição."
+      },
+      "s4": {
+        "t": "Modo Demonstração",
+        "d": "Experimente a aplicação sem registo com dados pré-preenchidos. A sessão expira após um prazo limitado."
+      }
+    },
+    "register": {
+      "title": "Registo",
+      "s1": {
+        "t": "Criar uma conta",
+        "d": "Preencha nome, e-mail, palavra-passe e telefone. Escolha o seu perfil: Comerciante ou Fornecedor."
+      },
+      "s2": {
+        "t": "Setor de atividade",
+        "d": "Escolha entre 21 setores (Mercearia, Farmácia, Restaurante, etc.). Esta escolha define as categorias predefinidas e os módulos visíveis."
+      },
+      "s3": {
+        "t": "País",
+        "d": "Selecione o seu país de atividade. A moeda e as definições regionais ajustam-se automaticamente."
+      },
+      "s4": {
+        "t": "Registo com Google",
+        "d": "Se criar a sua conta via Google no telemóvel, o Stockman pede agora para confirmar o país, o telefone e o setor logo após a ligação, de modo a aplicar a moeda certa e avançar para a verificação por SMS tal como no fluxo clássico."
+      }
+    },
+    "pin": {
+      "title": "Código PIN e Biometria",
+      "s1": {
+        "t": "Código PIN",
+        "d": "Crie um código de 4 dígitos para proteger o acesso à aplicação. Introduza-o sempre que abrir a app."
+      },
+      "s2": {
+        "t": "Biometria",
+        "d": "Ative a impressão digital ou o Face ID para desbloquear mais rapidamente (requer o PIN ativo)."
+      },
+      "s3": {
+        "t": "Terminar sessão",
+        "d": "A partir do ecrã PIN, toque em «Terminar sessão» para voltar ao ecrã de início de sessão. Se a biometria estiver ativa, poderá voltar a entrar rapidamente com a impressão digital ou o Face ID."
+      }
+    },
+    "storeSelector": {
+      "title": "Seletor de Loja",
+      "s1": {
+        "t": "Loja Ativa",
+        "d": "O nome da sua loja ativa aparece no topo. Todos os dados apresentados referem-se a essa loja."
+      },
+      "s2": {
+        "t": "Mudar de Loja",
+        "d": "Toque no nome para ver a lista das suas lojas autorizadas. Selecione outra para alternar."
+      },
+      "s3": {
+        "t": "Dados Isolados",
+        "d": "Cada loja tem o seu próprio stock, as suas próprias vendas e os seus próprios clientes. Nada se mistura."
+      }
+    },
+    "offlineMode": {
+      "title": "Modo Offline",
+      "s1": {
+        "t": "Consultar os dados já carregados",
+        "d": "Quando a ligação cai, a aplicação continua a mostrar os dados já guardados em cache no dispositivo para lhe permitir consultar o essencial."
+      },
+      "s2": {
+        "t": "Ações em espera",
+        "d": "Uma faixa de sincronização indica quantas ações ainda aguardam rede. As vendas compatíveis, determinados registos contabilísticos, as fichas de clientes e os pagamentos de clientes são reenviados automaticamente."
+      },
+      "s3": {
+        "t": "Limites a conhecer",
+        "d": "O modo offline não é total. Os fluxos de autenticação, subscrição, IA, carregamento de ficheiros e algumas ações avançadas continuam a depender de uma ligação ativa."
+      }
+    },
+    "helpCenter": {
+      "title": "Centro de Ajuda",
+      "s1": {
+        "t": "Pesquisar antes de perguntar",
+        "d": "Comece pela pesquisa ou pelo guia do módulo em causa. É frequentemente a forma mais rápida de compreender um botão, um ecrã ou uma ação sem interromper o seu trabalho."
+      },
+      "s2": {
+        "t": "Abrir o guia do módulo certo",
+        "d": "Cada módulo tem o seu próprio percurso. Abra o guia ligado ao ecrã em que se encontra para obter uma explicação mais concreta e útil do que uma resposta genérica."
+      },
+      "s3": {
+        "t": "Fazer uma pergunta ao assistente",
+        "d": "Utilize o assistente quando a sua dúvida disser respeito a uma utilização específica, a uma anomalia ou a um procedimento. Descreva a situação com clareza para obter uma resposta mais útil."
+      },
+      "s4": {
+        "t": "Contactar o suporte quando necessário",
+        "d": "Crie um pedido de suporte quando já tentou resolver o problema mas continua a precisar de ajuda humana. Para acompanhamento remoto, utilize o botão dedicado: o suporte poderá abrir uma sessão de assistência registada na sua conta."
+      },
+      "s5": {
+        "t": "Comunicar um problema importante",
+        "d": "Utilize a comunicação de problemas quando se tratar de um assunto sensível como faturação, bloqueio técnico ou inconsistência grave. Quanto mais precisa for a sua descrição, mais rápida será a resolução."
+      }
+    }
+  },
+  "help_content": {
+    "dashboard": {
+      "f1": {
+        "t": "Centro de notificações",
+        "d": "O painel apresenta agora o número real de mensagens não lidas. Abra o centro para rever os seus avisos internos, marcar uma notificação como lida ou limpar tudo num só gesto."
+      }
+    },
+    "products": {
+      "f1": {
+        "t": "Guia de início",
+        "d": "Enquanto a sua loja não tiver nenhum produto, a aplicação guia-o passo a passo com um tutorial animado: descobrir a barra de separadores, criar um produto de exercício um a um e depois por importação de texto, descobrir a leitura em lote, a importação CSV e a importação do catálogo, fazer uma venda completa na Caixa com um cliente de exercício e consultar o resultado na Contabilidade e na ficha do cliente. Um contorno luminoso desloca-se até à zona a tocar e um balão explica cada elemento; em caso de erro, basta tentar novamente. No final, o produto, o cliente e a venda de exercício são eliminados (pode manter o produto se for real) e pode importar os seus dados de um software anterior ou pedir ajuda à nossa equipa para criar os seus produtos."
+      },
+      "f2": {
+        "t": "Importar os seus dados de um software anterior",
+        "d": "Produtos > Adicionar > Importar os meus dados (reservado ao proprietário da conta). Carregue um ficheiro Excel (.xlsx), CSV ou PDF exportado do seu software anterior, ou a fotografia de uma página de caderno. A IA reconhece em cada folha os seus produtos, os seus clientes e respetivas dívidas, o histórico de vendas ou as despesas e associa as colunas; verifica a pré-visualização (número de produtos, clientes, vendas ou despesas, período, total), corrige uma coluna se necessário e importa. Os produtos já existentes e as vendas já importadas não são criados em duplicado. As vendas importadas contam no painel de controlo, na Contabilidade e nas previsões, mas não alteram o stock, não podem ser anuladas nem faturadas e não entram no registo de caixa. Um caderno de dívidas que mencione várias vezes o mesmo cliente gera um único cliente com o total das suas dívidas, apresentado como «Dívida importada» na conta; as vendas importadas ficam ligadas aos clientes com o mesmo nome. As despesas são classificadas nas suas categorias da Contabilidade (pela IA quando a descrição não for clara); as compras de mercadoria permanecem visíveis na Contabilidade sem serem deduzidas do lucro, pois o respetivo custo já está incluído na margem dos produtos vendidos. Uma importação pode ser anulada na totalidade durante 30 dias a partir da mesma janela."
+      },
+      "f3": {
+        "t": "Motivo de cada alteração de stock",
+        "d": "Com os botões + e −, ou ao alterar a quantidade na ficha (abre-se uma janela logo após concluir a introdução; fechá-la sem escolher repõe a quantidade original), escolhe o motivo da alteração. Se o stock aumentar: Reabastecimento, Devolução de cliente ou Ajuste de inventário. Se diminuir: Venda fora da caixa, Perda ou quebra, Produto expirado, Furto, Uso interno, Ajuste de inventário ou Outro. Uma venda fora da caixa é registada como uma venda real (faturação e margem na Contabilidade); perdas, furtos, produtos expirados, usos internos e «Outro» contam nas perdas da Contabilidade."
+      },
+      "f4": {
+        "t": "Fotografias de produtos",
+        "d": "As fotografias adicionadas a partir do telemóvel são comprimidas e guardadas na ficha do produto. Já não dependem de um ficheiro temporário no servidor."
+      },
+      "f5": {
+        "t": "Migração guiada",
+        "d": "As exportações do Shopify, Odoo e WooCommerce são reconhecidas automaticamente. Para um modelo diferente, a IA pode ajustar as colunas para o formato Stockman antes da importação."
+      },
+      "f6": {
+        "t": "Site e-commerce",
+        "d": "O Stockman prepara um site público desativado por predefinição. O administrador pode ativá-lo, escolher a loja associada, personalizar o nome do site, a página inicial, os contactos, a entrega, o WhatsApp, o pagamento das encomendas e configurar o domínio. As definições estão organizadas em seis secções recolhíveis (Produtos apresentados, Aparência, Contactos, Entrega, Pagamento e Nome de domínio); cada uma mostra o estado atual e «Guardar» só aparece quando existe uma alteração pendente. Em «Pagamento», indique aos seus clientes como lhe pagar. Confirme o pagamento na encomenda depois de o verificar. Cada encomenda E-com mostra o estado do pagamento e apenas um «Próximo passo». O site está sempre online no seu endereço Stockman, no formato app.stockman.pro/shop/nome-da-loja. Para o abrir no seu próprio nome de domínio, a secção «Nome de domínio» segue três etapas: introduza o seu domínio (por exemplo oseudominio.com), crie no seu fornecedor os registos DNS apresentados (tipo, nome e valor, prontos a copiar com um toque) e inicie a verificação. Com oseudominio.com, o site abre em www.oseudominio.com e oseudominio.com redireciona para lá; um subdomínio como loja.oseudominio.com também é aceite. O site só passa para o seu domínio quando o DNS, a propriedade do domínio e o certificado HTTPS estiverem prontos; o endereço Stockman mantém-se ativo. São fornecidas dicas para Cloudflare, OVHcloud, GoDaddy e Namecheap. «Aparência do site» disponibiliza sete modelos (Stockman Basic, Atelier, Marché, Vitrine, Éclat, Prestige e Bazar), pré-visualizáveis com os produtos reais antes de escolher; um novo modelo retoma os seus textos, logótipo e cor sem inventar nada. Cada modelo por secções inclui três estilos prontos a usar que mudam num gesto o ambiente, a tipografia, a forma e as animações, sem alterar os seus textos, imagens nem cor de marca. As animações (Nenhuma, Discretas ou Expressivas) são sempre desativadas para visitantes que peçam movimento reduzido. Os sites foram concebidos primeiro para telemóvel: linhas deslizáveis com o dedo, cabeçalho que se oculta ao descer, confirmação «Adicionado ao carrinho» e escolha da quantidade. O logótipo, o nome do site, os textos de boas-vindas, a cor da marca (amostras ou código personalizado) e, consoante o modelo, o ambiente, a tipografia e as secções (incluindo faixa deslizante, coleção de uma categoria real, galeria e avaliações reais dos clientes) preparam-se em «Aparência do site»: rascunho guardado sem alterar o site público, pré-visualização privada válida durante 30 minutos, mesmo com o site desativado, com encomendas e mensagens desativadas, e publicação após verificação das alterações. A cor, escolhida através de amostras visuais, controla botões, distintivos e destaques do site. O logótipo provém da biblioteca de imagens do site: cada imagem é verificada, limpa de metadados e otimizada; uma imagem usada no site ou no rascunho não pode ser eliminada. Na web, a edição da aparência, o histórico de versões (incluindo a versão original do site, para voltar à aparência anterior à primeira publicação) e o editor visual (definições do site, secções descritas para adicionar da lista ou via «+ Secção» na pré-visualização, mover por arrastar e largar, ocultar sem eliminar ou eliminar, elementos de secção expansíveis, botão Publicar, textos editáveis diretamente na pré-visualização ao vivo em telemóvel, tablet e computador, páginas personalizadas com título, endereço #/… e posição no menu principal, no rodapé ou por ligação direta) são reservados ao plano Enterprise. Após passar para Starter ou Pro, as páginas personalizadas publicadas continuam visíveis e os seus textos permanecem editáveis no telemóvel. A montra apresenta uma identidade de loja visível logo no cabeçalho, uma verdadeira secção Contacte-nos e um formulário público que envia o pedido ao comerciante. Nos planos Pro e Enterprise, o botão E-com existente reúne os acessos ao site, às encomendas, às estatísticas e às definições. No Starter móvel, o separador E-com é reservado à gestão operacional; a configuração do site permanece em Definições > Loja online. O site atual corresponde ao modelo Stockman Basic. Uma proposta inicial de configuração, opcional e apresentada apenas uma vez, é mostrada no telemóvel para todos os planos e, na web, para contas Enterprise. As encomendas E-com chegam ao Stockman com notificações push, na aplicação e por e-mail. O cliente recebe também um e-mail de confirmação e atualizações de estado caso tenha indicado um endereço de e-mail. As notificações E-com abrem diretamente o ecrã Encomendas, reservado a encomendas online, ou a respetiva ficha de CRM. Os formulários de contacto também geram notificações e e-mails para o contacto E-com e grupos envolvidos, permitindo responder diretamente ao cliente quando o e-mail é fornecido. Os dados do cliente alimentam automaticamente o CRM, os clientes E-com podem ser distinguidos dos clientes presenciais e as encomendas entregues são contabilizadas como vendas e não como perdas."
+      },
+      "f7": {
+        "t": "Partilhar um produto",
+        "d": "Cada produto publicado tem o seu próprio endereço: app.stockman.pro/shop/nome-da-loja/produit/… ou, num domínio verificado, www.oseudominio.com/produit/…. Abra o seu site, abra um produto e toque em «Partilhar»: o telemóvel sugere WhatsApp, Messenger ou SMS, ou então «Enviar por WhatsApp» e «Copiar ligação». A ligação mostra a foto, o nome e o preço do produto na pré-visualização e abre o site na ficha do produto. O Google também indexa cada produto graças ao mapa do site. O carrinho dos seus clientes fica guardado no telemóvel deles: espera por eles caso fechem a página. As fotos dos produtos são servidas separadamente, o que acelera o site; suporta até 5 000 produtos."
+      },
+      "f8": {
+        "t": "Encontrar as encomendas online",
+        "d": "No telemóvel, as contas Starter, Pro e Enterprise dispõem do mesmo espaço E-com, mesmo que o site público esteja desativado ou ainda não tenha sido configurado. Abra o separador E-com para consultar encomendas, pesquisar um cliente ou uma encomenda, filtrar por estado, abrir detalhes, processar encomendas e ver estatísticas. O histórico completo mantém-se disponível sem limite de período; «Ver mais encomendas» carrega as mais antigas e a pesquisa atua sobre as encomendas carregadas. Um erro nas estatísticas não impede a consulta das encomendas. As notificações e as respetivas ligações para uma encomenda continuam operacionais. A montra pública é independente deste espaço: a ativação, as cores, o domínio e restantes definições encontram-se em Definições > Loja online. Na web, os acessos e direitos atuais mantêm-se inalterados. Na primeira visita a E-com ou às Definições, pode surgir uma única vez a proposta opcional «Bem-vindo à sua loja online!»: a sua loja já dispõe do modelo Stockman Basic, pronto a personalizar. «Configurar o meu site» abre Definições > Loja online sem ativar o site; «Mais tarde» guarda esta escolha em todos os seus dispositivos. Pode configurar o site em qualquer momento depois. Se uma secção estiver inacessível devido a permissões ou a um módulo desativado, a aplicação mantém o encaminhamento para uma secção autorizada."
+      },
+      "f9": {
+        "t": "CMP automático",
+        "d": "O custo de compra de um produto existente corresponde agora ao CMP. Para o alterar, registe uma entrada de stock e indique o preço de compra unitário efetivamente pago."
+      },
+      "f10": {
+        "t": "Nome de produto já utilizado",
+        "d": "Duas fichas ativas da mesma loja não devem ter o mesmo nome. Reutilize a ficha existente ou atribua um nome distinto ao outro artigo, por exemplo indicando o formato. O Stockman não funde automaticamente fichas existentes."
+      },
+      "f11": {
+        "t": "Adicionar a partir do catálogo",
+        "d": "O menu Adicionar disponibiliza «Adicionar a partir do catálogo» quando o setor da sua atividade está preenchido. A lista mostra os produtos revistos pela equipa Stockman para o seu setor e país: pesquise, assinale apenas os que vende e toque em «Adicionar». Nada é adicionado sem a sua escolha e os produtos que já tem são assinalados. Os produtos adicionados entram com stock e preços a zero: complete-os em seguida."
+      },
+      "f12": {
+        "t": "Possível duplicado na criação",
+        "d": "Ao adicionar online, o Stockman assinala as fichas da loja com nome semelhante. Cancele para reutilizar uma ficha existente ou confirme a criação se forem produtos distintos. Um nome idêntico ou um código de barras já usado continua bloqueado."
+      }
+    },
+    "locations": {
+      "title": "Localizações de armazenamento",
+      "f1": {
+        "t": "Construir a sua estrutura",
+        "d": "Crie uma organização clara com as suas próprias designações: zona, corredor, secção, nível, prateleira ou qualquer outra referência útil à sua atividade."
+      },
+      "f2": {
+        "t": "Geração guiada",
+        "d": "Crie várias localizações de uma só vez em vez de as introduzir uma a uma e reveja a pré-visualização antes de confirmar."
+      },
+      "f3": {
+        "t": "Atribuição de produtos",
+        "d": "Associe depois cada produto à localização certa para acelerar a arrumação, o inventário e a procura de artigos."
+      },
+      "f4": {
+        "t": "Evolução da estrutura",
+        "d": "Corrija, arquive, reative ou altere as localizações quando a organização do stock mudar."
+      }
+    },
+    "orders": {
+      "f1": {
+        "t": "Onde encontrar as encomendas de fornecedores",
+        "d": "As encomendas e devoluções a fornecedores encontram-se no ecrã Fornecedores: botão «Encomendas de fornecedores» no telemóvel, separador «Notas de encomenda» na web. O separador Encomendas mostra apenas as encomendas dos seus clientes feitas na sua loja online. As notificações e os lembretes de reabastecimento abrem diretamente o ecrã certo."
+      },
+      "f2": {
+        "t": "Preço real faturado",
+        "d": "Numa receção parcial, pode introduzir o preço real faturado caso a entrega ou a fatura final não corresponda exatamente ao preço encomendado."
+      }
+    },
+    "suppliers": {
+      "f1": {
+        "t": "Módulo ativado pelo Stockman",
+        "d": "O módulo Fornecedores é ativado pela equipa Stockman para a sua conta, plano ou tipo de atividade; está desativado por predefinição. Enquanto estiver desativado, o separador Fornecedores, as encomendas de fornecedores e tudo o que lhe está associado (estado de aprovisionamento dos produtos, compras a fornecedores na Contabilidade, lembretes de entrega) não aparecem. Pode criar os seus produtos normalmente sem fornecedor. Para o ativar, contacte o suporte."
+      },
+      "f2": {
+        "t": "Encomendas e devoluções a fornecedores",
+        "d": "No telemóvel, o botão «Encomendas de fornecedores», no topo do ecrã Fornecedores, abre notas de encomenda, receções, devoluções e notas de crédito. Na web, encontram-se no separador «Notas de encomenda»."
+      }
+    },
+    "accounting": {
+      "f1": {
+        "t": "Filtro de período",
+        "d": "As vendas e despesas controlam-se agora com Ver tudo, Mês e Ano. No modo ano, escolha também diretamente um mês associado ao ano apresentado."
+      },
+      "f2": {
+        "t": "Loja, E-com e tesouraria",
+        "d": "Quatro vistas no topo do ecrã: Visão geral, Loja física, E-com e Tesouraria. A vista E-com acompanha o circuito das encomendas (recebido, em curso, canceladas ou recusadas, entrega em trânsito; a faturação entregue consta dos indicadores); a vista Tesouraria mostra os montantes recebidos, as dívidas de clientes e os custos de entrega Denkma a transferir, que nunca entram na faturação."
+      },
+      "f3": {
+        "t": "Registo de vendas",
+        "d": "No fundo do ecrã (lojas): cada venda e cada anulação ficam registadas de forma inalterável, numeradas e encadeadas. Os dias, meses e anos concluídos são encerrados automaticamente; «Verificar integridade» valida o registo e «Arquivo» transfere um período encerrado."
+      }
+    },
+    "alerts": {
+      "f0": {
+        "d": "Contador no cabeçalho, notificações push e abertura direta da ficha do produto em causa quando o alerta está associado a um produto."
+      }
+    },
+    "activity": {
+      "f1": {
+        "t": "Exportar o registo",
+        "d": "Exporte o histórico sempre que precisar de partilhar uma verificação, arquivar um período ou rever os eventos numa folha de cálculo ou num PDF."
+      },
+      "f2": {
+        "t": "Manter o contexto certo",
+        "d": "Numa conta multiloja, consulte sempre o histórico com a loja ativa certa para interpretar corretamente cada ação."
+      }
+    },
+    "settings": {
+      "f1": {
+        "t": "Onde configurar o meu site e-commerce?",
+        "d": "Para contas autorizadas, é a primeira secção das Definições. Chama-se «Loja online» no telemóvel para Starter e Enterprise, e «Site e-commerce» no Pro e na web. Está separada das definições do ponto de venda."
+      },
+      "f2": {
+        "t": "Definições Enterprise no telemóvel",
+        "d": "Encontre Utilizadores e permissões, faturas, recibos e IVA em «A minha loja». Os módulos encontram-se em «A minha conta», conforme os seus direitos. Cozinha e Reservas são apresentados apenas para atividades de restauração. «Notificações» reúne canais, destinatários de e-mail e limites."
+      },
+      "f3": {
+        "t": "Definições Starter no telemóvel",
+        "d": "As sete secções são Loja online, A minha loja, Ajuda, A minha conta, Notificações, A minha subscrição e Informações. «A minha loja» começa por Utilizadores e permissões. Adicionar utilizadores requer Pro ou Enterprise. As faturas, os recibos e o IVA permanecem em «A minha loja». «Mais opções» abre as personalizações dos documentos. «Loja online» organiza as definições do site em seis secções recolhíveis (Produtos apresentados, Aparência, Contactos, Entrega, Pagamento e Nome de domínio) e permite colocar o site online, preparar a aparência em rascunho, pré-visualizá-la, publicá-la e consultar encomendas mesmo com o site desativado. «A minha conta» mantém a segurança, o idioma, o tema e as contas do dispositivo. «Ajuda» agrupa o suporte e a comunicação de problemas; «Informações» mostra o estado da sincronização e as informações legais. As informações legais e a versão do Stockman encontram-se em Informações. A exportação de dados e a eliminação da conta encontram-se em «A minha conta», em «Dados e eliminação». As preferências de módulos e os destinatários avançados já guardados são conservados. Sem separador Início, as mensagens do administrador (ícone de megafone, apresentado quando tem mensagens) e o botão claro/escuro encontram-se no cabeçalho em todos os separadores. Em todos os planos, uma nova mensagem do administrador abre primeiro numa janela ao entrar na aplicação; depois de fechada, fica marcada como lida e continua consultável."
+      },
+      "f4": {
+        "t": "Conta e aplicação",
+        "d": "Ajuste aqui a aparência, o idioma, as preferências da conta, a subscrição e as opções associadas ao seu dispositivo. Se uma conta foi criada via Google sem passar pelo registo completo, a aplicação pede agora para confirmar o país, o telefone e o setor antes do acesso normal."
+      },
+      "f5": {
+        "t": "Loja ativa",
+        "d": "Encontre o nome, os documentos e as informações do ponto de venda atualmente selecionado."
+      },
+      "f6": {
+        "t": "Alertas e lembretes",
+        "d": "Escolha os canais de alerta, os destinatários relevantes, os limites e envie uma notificação de teste para verificar a ligação push. Se o Expo ou o FCM estiverem mal configurados, o teste mostra agora o erro real em vez de um falso sucesso. Os alertas de stock muito próximos para o mesmo produto são também agrupados para reduzir o ruído. Antes da criação de conta, uma instalação móvel autorizada pode receber um lembrete diário para concluir o registo; após a criação da conta, os lembretes de ativação avançam para a etapa seguinte."
+      },
+      "f7": {
+        "t": "Subscrição e faturação",
+        "d": "Os planos Starter, Pro e Enterprise são apresentados no topo de «A minha subscrição». O bloco «Além do Starter» apresenta uma seleção das funcionalidades adicionais do Pro e Enterprise. A auditoria de duplicados do catálogo é distinta do controlo na criação de um produto, que continua disponível no Starter. O país e a moeda encontram-se no fundo da página. As subscrições Starter e Pro contratadas no telemóvel são geridas através da loja de aplicações. O botão «Descobrir Enterprise» abre o painel de controlo no Stockman Web com a conta ligada no telemóvel. O plano Enterprise é subscrito e gerido de forma autónoma na web. «Recuperar a minha subscrição» volta a sincronizar compras efetuadas no telemóvel."
+      },
+      "f8": {
+        "t": "Confirmações e regresso simples",
+        "d": "As definições importantes apresentam agora uma confirmação visual após guardar. A partir dos termos de utilização ou da política de privacidade abertos aqui, o regresso volta diretamente às Definições."
+      },
+      "f9": {
+        "t": "Sincronização",
+        "d": "A sincronização é automática. Em Definições > Informações, verifique o estado da ligação, a última sincronização e as ações pendentes. As vendas, os registos compatíveis, os clientes, os pagamentos de clientes e as criações de fornecedores são reenviados automaticamente: assim que a rede regressa, ao abrir a aplicação, ao regressar à aplicação e a cada minuto enquanto restarem itens, sem repetir a mesma ação várias vezes. Uma falha do servidor não faz perder nenhuma ação. O botão «Sincronizar agora» só aparece como recurso quando ainda existem ações pendentes. Mudar de loja já não esvazia a fila local de ações pendentes."
+      },
+      "f10": {
+        "t": "Suporte e incidentes",
+        "d": "O centro de ajuda, o assistente, o contacto de suporte e o pedido de assistência remota estão reunidos no mesmo local. Um pedido de assistência autoriza o suporte a abrir uma sessão registada na conta em causa."
+      },
+      "f11": {
+        "t": "Comunicar um incidente",
+        "d": "Utilize este formulário quando precisar de reportar um incidente ou uma anomalia importante."
+      },
+      "f12": {
+        "t": "Segurança e dados",
+        "d": "O código PIN, a biometria, a exportação e a eliminação da conta estão nesta zona sensível. Após terminar sessão, o novo início de sessão biométrico continua disponível se estiver ativo, mas a aplicação deixa de reabrir automaticamente a última conta no arranque seguinte."
+      },
+      "f13": {
+        "t": "Centro de ajuda",
+        "d": "Encontre aqui os guias integrados e os acessos úteis sempre que precisar de orientação na aplicação."
+      }
+    },
+    "subscription": {
+      "f1": {
+        "t": "Lembretes antes do vencimento",
+        "d": "Consulte este ecrã para compreender os lembretes enviados antes do fim do período e evitar uma interrupção de acesso."
+      },
+      "f2": {
+        "t": "Termos e privacidade",
+        "d": "A partir deste ecrã, reveja os termos de utilização e a política de privacidade antes de qualquer compra ou mudança de plano."
+      },
+      "f3": {
+        "t": "Contacto de faturação",
+        "d": "Verifique a pessoa e o endereço de e-mail que devem receber as informações de faturação e de renovação."
+      },
+      "f4": {
+        "t": "Funcionalidades IA consoante o plano",
+        "d": "Algumas funcionalidades de IA dependem do seu plano. O resumo diário mantém-se limitado a uma vez por dia, enquanto funcionalidades como a deteção de anomalias, a sugestão de preços ou a geração de descrições dependem do plano ativo."
+      }
+    }
   }
 }

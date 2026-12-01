@@ -20,7 +20,7 @@ import i18n from '../../services/i18n';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { ApiError } from '../../services/api';
-import { COUNTRIES, Country } from '../../constants/countries';
+import { COUNTRIES, Country, filterCountries, getCountryName } from '../../constants/countries';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import { getFlagFromCountryCode } from '../../utils/flags';
 import KeyboardAwareModal from '../../components/KeyboardAwareModal';
@@ -55,7 +55,7 @@ function getCountryFlag(country: Country): string {
 }
 
 export default function CompleteSocialProfileScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, completeSocialProfile, logout } = useAuth();
   const { colors, glassStyle, isDark, setTheme } = useTheme();
   const router = useRouter();
@@ -90,16 +90,10 @@ export default function CompleteSocialProfileScreen() {
     void setTheme(isDark ? 'light' : 'dark');
   }
 
-  const filteredCountries = useMemo(() => {
-    const query = countrySearch.trim().toLowerCase();
-    if (!query) return COUNTRIES;
-    return COUNTRIES.filter((country) =>
-      country.name.toLowerCase().includes(query) ||
-      country.code.toLowerCase().includes(query) ||
-      country.currency.toLowerCase().includes(query) ||
-      country.dialCode.toLowerCase().includes(query),
-    );
-  }, [countrySearch]);
+  const filteredCountries = useMemo(
+    () => filterCountries(countrySearch, i18n.language),
+    [countrySearch, i18n.language],
+  );
 
   const filteredSectors = useMemo(() => {
     const query = sectorSearch.trim().toLowerCase();
@@ -196,7 +190,7 @@ export default function CompleteSocialProfileScreen() {
                 <View style={styles.selectorInfo}>
                   <Text style={styles.selectorFlag}>{getCountryFlag(selectedCountry)}</Text>
                   <View>
-                    <Text style={styles.selectorValue} numberOfLines={1} ellipsizeMode="tail">{selectedCountry.name}</Text>
+                    <Text style={styles.selectorValue} numberOfLines={1} ellipsizeMode="tail">{getCountryName(selectedCountry, i18n.language)}</Text>
                     <Text style={styles.selectorHint}>
                       {selectedCountry.code} • {selectedCountry.currency}
                     </Text>
@@ -260,7 +254,7 @@ export default function CompleteSocialProfileScreen() {
               <Text style={styles.infoText}>
                 {t('auth.completeSocialProfile.info', {
                   currency: selectedCountry.currency,
-                  country: selectedCountry.name,
+                  country: getCountryName(selectedCountry, i18n.language),
                 })}
               </Text>
             </View>
@@ -320,7 +314,7 @@ export default function CompleteSocialProfileScreen() {
                 >
                   <Text style={styles.selectorFlag}>{getCountryFlag(item)}</Text>
                   <View style={styles.modalItemText}>
-                    <Text style={styles.modalItemTitle}>{item.name}</Text>
+                    <Text style={styles.modalItemTitle}>{getCountryName(item, i18n.language)}</Text>
                     <Text style={styles.modalItemSubtitle}>{item.code} • {item.currency}</Text>
                   </View>
                 </TouchableOpacity>

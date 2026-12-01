@@ -22,7 +22,7 @@ import { subscription, SubscriptionData } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { purchaseStarter, purchasePro, restorePurchases, isPurchasesAvailable } from '../services/purchases';
-import { COUNTRIES } from '../constants/countries';
+import { COUNTRIES, getCountryName } from '../constants/countries';
 import { getFlagFromCountryCode } from '../utils/flags';
 import { openStockmanWebLogin } from '../utils/openStockmanWebLogin';
 
@@ -538,7 +538,7 @@ export default function SubscriptionPlans({ embedded = false }: { embedded?: boo
                     <View style={styles.pickerWrapper}>
                         <Ionicons name="globe-outline" size={18} color={colors.textMuted} />
                         <Text style={styles.pickerLabel}>{getFlagFromCountryCode(billingCountry.code)}</Text>
-                        <Text style={styles.pickerValue}>{billingCountry.name} ({billingCountry.currency})</Text>
+                        <Text style={styles.pickerValue}>{getCountryName(billingCountry, i18n.language)} ({billingCountry.currency})</Text>
                     </View>
                 </View>
             </View>

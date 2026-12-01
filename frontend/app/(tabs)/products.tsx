@@ -77,7 +77,7 @@ import * as Sharing from 'expo-sharing';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useDrawer } from '../../contexts/DrawerContext';
-import { getDefaultCategoriesForSector, PRODUCT_UNITS, SHARED_CATEGORIES } from '../../constants/defaultCategories';
+import { getDefaultCategoriesForSector, PRODUCT_UNITS, SHARED_CATEGORIES, translateCatalogLabel, translateCategoryName } from '../../constants/defaultCategories';
 import CategorySubcategoryPicker from '../../components/CategorySubcategoryPicker';
 import ScreenGuide from '../../components/ScreenGuide';
 import { GUIDES } from '../../constants/guides';
@@ -1963,13 +1963,13 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
       setFormCategoryName(cat);
       setFormSubcategory(sub);
       // Find or create category
-      const existing = categoryList.find(c => c.name === cat);
+      const existing = categoryList.find(c => c.name === cat || c.name === translateCatalogLabel(t, cat));
       if (existing) {
         setFormCategory(existing.category_id);
       } else {
         const info = SHARED_CATEGORIES[cat];
         if (info) {
-          const created = await categoriesApi.create({ name: cat, color: info.color, icon: info.icon || 'cube-outline' });
+          const created = await categoriesApi.create({ name: translateCatalogLabel(t, cat), color: info.color, icon: info.icon || 'cube-outline' });
           setFormCategory(created.category_id);
           loadData();
         }
@@ -2672,11 +2672,14 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
       const categoriesForSector = getDefaultCategoriesForSector(userSector);
       // Find existing names to avoid duplicates (case insensitive)
       const existingNames = new Set(categoryList.map(c => c.name.toLowerCase()));
+      const hasCategory = (canonicalName: string, translatedName: string) =>
+        existingNames.has(canonicalName.toLowerCase()) || existingNames.has(translatedName.toLowerCase());
       let importedCount = 0;
 
       for (const defCat of categoriesForSector) {
-        if (!existingNames.has(defCat.name.toLowerCase())) {
-          await categoriesApi.create(defCat);
+        const translatedName = translateCategoryName(t, defCat.name);
+        if (!hasCategory(defCat.name, translatedName)) {
+          await categoriesApi.create({ ...defCat, name: translatedName });
           importedCount++;
         }
       }
@@ -5493,13 +5496,13 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                       return;
                     }
                     // Find or create category in user's collection
-                    const existing = categoryList.find(c => c.name === cat);
+                    const existing = categoryList.find(c => c.name === cat || c.name === translateCatalogLabel(t, cat));
                     if (existing) {
                       setFormCategory(existing.category_id);
                     } else if (isConnected) {
                       try {
                         const info = SHARED_CATEGORIES[cat];
-                        const created = await categoriesApi.create({ name: cat, color: info?.color || '#6366f1', icon: info?.icon || 'cube-outline' });
+                        const created = await categoriesApi.create({ name: translateCatalogLabel(t, cat), color: info?.color || '#6366f1', icon: info?.icon || 'cube-outline' });
                         setFormCategory(created.category_id);
                         loadData();
                       } catch { /* ignore */ }

@@ -1,4 +1,6 @@
-﻿export interface Country {
+﻿import { COUNTRY_NAMES } from './countryNames';
+
+export interface Country {
     name: string;
     code: string;
     flag: string;
@@ -243,3 +245,33 @@ export const COUNTRIES: Country[] = [
     { name: 'Zambie', code: 'ZM', flag: '🇿🇲', dialCode: '+260', currency: 'ZMK' },
     { name: 'Zimbabwe', code: 'ZW', flag: '🇿🇼', dialCode: '+263', currency: 'ZWL' },
 ];
+
+const PINNED_COUNTRY_CODES = ['SN', 'FR'];
+
+/** Nom d'affichage du pays dans la langue de l'app (le nom français reste le nom canonique). */
+export function getCountryName(country: Country, language?: string): string {
+    const lang = (language || 'fr').toLowerCase().split('-')[0];
+    return COUNTRY_NAMES[lang]?.[country.code] || country.name;
+}
+
+/** Pays filtrés par la recherche (nom affiché, nom français, code, devise, indicatif), triés dans la langue. */
+export function filterCountries(query: string, language?: string): Country[] {
+    const lang = (language || 'fr').toLowerCase().split('-')[0];
+    const q = query.trim().toLowerCase();
+    const matches = COUNTRIES.filter((country) => {
+        if (!q) return true;
+        return (
+            getCountryName(country, lang).toLowerCase().includes(q) ||
+            country.name.toLowerCase().includes(q) ||
+            country.code.toLowerCase().includes(q) ||
+            country.currency.toLowerCase().includes(q) ||
+            country.dialCode.toLowerCase().includes(q)
+        );
+    });
+    if (lang === 'fr' || !COUNTRY_NAMES[lang]) return matches;
+    const pinned = matches.filter((country) => PINNED_COUNTRY_CODES.includes(country.code));
+    const others = matches
+        .filter((country) => !PINNED_COUNTRY_CODES.includes(country.code))
+        .sort((a, b) => getCountryName(a, lang).localeCompare(getCountryName(b, lang), lang));
+    return [...pinned, ...others];
+}

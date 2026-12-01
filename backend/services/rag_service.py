@@ -18,13 +18,14 @@ class RAGService:
     def __init__(self, api_key: str, root_dir: Path):
         self.api_key = api_key
         self.root_dir = root_dir
-        self.index_version = 80
+        self.index_version = 81
         self.index_path = root_dir / "vector_index.json"
         self.docs_dir = root_dir / "docs"
         self.web_guides_dir = self.docs_dir / "web-guides"
         self.guides_path = root_dir.parent / "frontend" / "constants" / "guides.ts"
         self.help_content_path = root_dir.parent / "frontend" / "constants" / "helpContent.ts"
-        self.frontend_locales_dir = root_dir.parent / "frontend" / "locales"
+        frontend_locales_dir = root_dir.parent / "frontend" / "locales"
+        self.frontend_locales_dir = frontend_locales_dir if frontend_locales_dir.exists() else (root_dir / "locales")
         self.index: List[Dict[str, Any]] = []
 
         genai.configure(api_key=api_key)
@@ -246,7 +247,7 @@ class RAGService:
                     steps_content,
                 )
                 for step_title, step_desc in steps:
-                    if step_title.startswith("screen_guide.") or step_desc.startswith("screen_guide."):
+                    if step_title.startswith(("guide_content.", "screen_guide.", "help.", "help_content.")) or step_desc.startswith(("guide_content.", "screen_guide.", "help.", "help_content.")):
                         continue
                     chunks.append(
                         {
@@ -273,6 +274,7 @@ class RAGService:
                 r"key:\s*'([^']+)'.*?title:\s*(?:'([^']+)'|\"([^\"]+)\").*?features:\s*\[([\s\S]*?)\]\s*,\s*role:",
                 content,
             )
+            key_prefixes = ("help.", "help_content.", "screen_guide.", "guide_content.", "pos.", "crm.", "accounting.", "auth.")
             for key, title_single, title_double, features_block in module_blocks:
                 module_title = (title_single or title_double or key).strip()
                 audience = self._guide_audience(key)
@@ -285,7 +287,7 @@ class RAGService:
                     feature_desc = (desc_a or desc_b or "").strip()
                     if not feature_title or not feature_desc:
                         continue
-                    if feature_title.startswith(("help.", "screen_guide.")) or feature_desc.startswith(("help.", "screen_guide.")):
+                    if feature_title.startswith(key_prefixes) or feature_desc.startswith(key_prefixes):
                         continue
                     chunks.append(
                         {
@@ -301,7 +303,7 @@ class RAGService:
         return chunks
 
     def _chunk_localized_help(self) -> List[Dict[str, Any]]:
-        """Extract FAQ and help module content from locale files for better support answers."""
+        """Extract FAQ, help modules, and screen guides from locale files for better support answers."""
         chunks: List[Dict[str, Any]] = []
         locale_files = {
             "fr": self.frontend_locales_dir / "fr.json",
@@ -352,6 +354,52 @@ class RAGService:
                         {
                             "content": f"Module {module_title or module_key} - {feature_title}: {feature_desc}",
                             "source": f"locales/{lang}.json:help.modules.{module_key}.{feature_key}",
+                            "audience": audience,
+                            "language": lang,
+                        }
+                    )
+
+            help_content = data.get("help_content") or {}
+            for module_key, module_value in help_content.items():
+                if not isinstance(module_value, dict):
+                    continue
+                fallback_title = str((modules.get(module_key) or {}).get("title", "")).strip()
+                module_title = str(module_value.get("title", "")).strip() or fallback_title or module_key
+                audience = self._guide_audience(module_key)
+                for feature_key, feature_value in module_value.items():
+                    if not isinstance(feature_value, dict):
+                        continue
+                    feature_title = str(feature_value.get("t", "")).strip()
+                    feature_desc = str(feature_value.get("d", "")).strip()
+                    if not feature_desc:
+                        continue
+                    heading = f"Centre d'aide {module_title} - {feature_title}" if feature_title else f"Centre d'aide {module_title}"
+                    chunks.append(
+                        {
+                            "content": f"{heading}: {feature_desc}",
+                            "source": f"locales/{lang}.json:help_content.{module_key}.{feature_key}",
+                            "audience": audience,
+                            "language": lang,
+                        }
+                    )
+
+            guide_content = data.get("guide_content") or {}
+            for guide_key, guide_value in guide_content.items():
+                if not isinstance(guide_value, dict):
+                    continue
+                guide_title = str(guide_value.get("title", "")).strip() or guide_key
+                audience = self._guide_audience(guide_key)
+                for step_key, step_value in guide_value.items():
+                    if not isinstance(step_value, dict):
+                        continue
+                    step_title = str(step_value.get("t", "")).strip()
+                    step_desc = str(step_value.get("d", "")).strip()
+                    if not step_title or not step_desc:
+                        continue
+                    chunks.append(
+                        {
+                            "content": f"Guide {guide_title} - {step_title}: {step_desc}",
+                            "source": f"locales/{lang}.json:guide_content.{guide_key}.{step_key}",
                             "audience": audience,
                             "language": lang,
                         }

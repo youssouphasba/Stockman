@@ -7,6 +7,11 @@ import publicEn from '../../public/locales/en.json';
 import publicFr from '../../public/locales/fr.json';
 import en from '../locales/en.json';
 import fr from '../locales/fr.json';
+import { setOrderPaymentTranslator } from '../lib/orderPayment';
+import { setDenkmaShippingTranslator } from '../lib/denkmaShipping';
+import { setEcommerceAppearanceTranslator } from '../lib/ecommerceAppearance';
+import { setEcommerceDomainTranslator } from '../lib/ecommerceDomain';
+import { setEcommerceSetupTranslator } from '../lib/ecommerceSetup';
 
 function mergeTranslations(base: Record<string, unknown>, updates: Record<string, unknown>): Record<string, unknown> {
     return Object.fromEntries(Array.from(new Set([...Object.keys(base), ...Object.keys(updates)]), (key) => {
@@ -43,5 +48,14 @@ if (!i18n.isInitialized) {
             },
         });
 }
+
+// Les modules partagés avec l'app mobile affichent leurs textes en français tant qu'aucun traducteur n'est enregistré.
+const translateShared = (key: string, fallback: string, vars?: Record<string, string | number>) =>
+    i18n.t(key, { defaultValue: fallback, ...(vars || {}) }) as string;
+setOrderPaymentTranslator(translateShared);
+setDenkmaShippingTranslator(translateShared);
+setEcommerceAppearanceTranslator(translateShared);
+setEcommerceDomainTranslator(translateShared);
+setEcommerceSetupTranslator(translateShared);
 
 export default i18n;

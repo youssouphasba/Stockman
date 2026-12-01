@@ -1478,6 +1478,10 @@
       "q22": {
         "q": "How to recover my subscription after changing phones?",
         "a": "In Subscription, tap 'Restore my subscription'. The app finds your purchase via your Play Store or App Store account without paying again."
+      },
+      "q23": {
+        "q": "How do I update the stock of several products at once?",
+        "a": "On mobile, enable Selection in Products, pick the products, then tap Edit stock. On the web, open Stock then Quick stock edit. In both cases, enter the actual stock count: Stockman automatically records only the differences as stock-in or stock-out movements."
       }
     },
     "faq_title": "FREQUENT QUESTIONS",
@@ -1573,6 +1577,10 @@
         "f12": {
           "t": "Multi-select & restore",
           "d": "The bottom action bar lets you select all, quickly edit selling prices, share the catalog, or move products to the trash. Select all covers the whole visible list, even when products are loaded across multiple pages. The trash is shared with the web app and products can be restored when needed."
+        },
+        "f13": {
+          "t": "Quick stock edit",
+          "d": "On mobile, select multiple products then tap Edit stock. On the web, use Quick stock edit in Stock. Enter the actual stock count: Stockman creates only the required stock-in or stock-out movements."
         }
       },
       "pos": {
@@ -5870,5 +5878,1200 @@
     "done_customers": "Customers created: {{count}}, of whom {{debtors}} with a debt ({{amount}} in total)",
     "done_sales_linked": "Sales linked to a customer: {{count}}",
     "undo_customers_kept": "Customers kept because they have bought or paid since: {{count}}."
+  },
+  "catalog_labels": {
+    "alimentation": "Food",
+    "boissons": "Drinks",
+    "epicerie_salee": "Savory groceries",
+    "epicerie_sucree": "Sweet groceries",
+    "produits_frais": "Fresh products",
+    "fruits_legumes": "Fruit & Vegetables",
+    "maison": "Home",
+    "entretien": "Cleaning",
+    "cuisine": "Kitchen",
+    "decoration": "Decoration",
+    "hygiene_beaute": "Health & Beauty",
+    "soins": "Care",
+    "maquillage": "Makeup",
+    "bebe": "Baby",
+    "hygiene": "Hygiene",
+    "mode": "Fashion",
+    "homme": "Men",
+    "femme": "Women",
+    "enfant": "Children",
+    "high_tech": "High-Tech",
+    "telephonie": "Phones",
+    "accessoires": "Accessories",
+    "informatique": "Computers",
+    "bricolage": "DIY",
+    "outillage": "Tools",
+    "materiaux": "Building materials",
+    "papeterie_bureau": "Stationery & Office",
+    "jeux_jouets": "Toys & Games",
+    "sports_loisirs": "Sports & Leisure",
+    "automobile": "Automotive",
+    "animaux": "Pets",
+    "autre": "Other",
+    "entretien_maison": "Household cleaning",
+    "fruits_et_legumes": "Fruit and vegetables",
+    "boucherie": "Butcher",
+    "poissonnerie": "Fishmonger",
+    "hygiene_et_beaute": "Hygiene and beauty",
+    "medicaments_otc": "OTC medicines",
+    "prescription": "Prescription",
+    "parapharmacie": "Parapharmacy",
+    "dermocosmetique": "Dermocosmetics",
+    "bebe_et_maternite": "Baby and maternity",
+    "complements_alimentaires": "Food supplements",
+    "materiel_medical": "Medical equipment",
+    "outillage_manuel": "Hand tools",
+    "outillage_electrique": "Power tools",
+    "electricite": "Electrical",
+    "plomberie": "Plumbing",
+    "peinture": "Paint",
+    "fixation_et_visserie": "Fasteners and screws",
+    "securite_epi": "Safety and PPE",
+    "jardinage": "Gardening",
+    "smartphones": "Smartphones",
+    "accessoires_mobile": "Mobile accessories",
+    "audio_video": "Audio and video",
+    "gaming": "Gaming",
+    "peripheriques": "Peripherals",
+    "reseau": "Networking",
+    "energie_et_batteries": "Power and batteries",
+    "chaussures": "Shoes",
+    "sport": "Sport",
+    "lingerie": "Lingerie",
+    "sacs": "Bags",
+    "soins_visage": "Face care",
+    "soins_corps": "Body care",
+    "cheveux": "Hair",
+    "parfums": "Perfumes",
+    "accessoires_beaute": "Beauty accessories",
+    "entrees": "Starters",
+    "plats": "Main dishes",
+    "desserts": "Desserts",
+    "accompagnements": "Side dishes",
+    "sauces": "Sauces",
+    "menus": "Menus",
+    "ingredients": "Ingredients",
+    "buffets": "Buffets",
+    "menus_evenementiels": "Event menus",
+    "pains": "Breads",
+    "viennoiseries": "Breakfast pastries",
+    "patisseries": "Cakes",
+    "sandwichs": "Sandwiches",
+    "snacking": "Snacks",
+    "riz": "Rice",
+    "huile": "Oil",
+    "sucre": "Sugar",
+    "farine": "Flour",
+    "lait": "Milk",
+    "conserves": "Canned goods",
+    "epices": "Spices",
+    "pates": "Pasta",
+    "cereales": "Cereals",
+    "viande_poisson": "Meat & Fish",
+    "biscuits_snacks": "Biscuits & Snacks",
+    "savon": "Soap",
+    "dentifrice": "Toothpaste",
+    "shampoing": "Shampoo",
+    "creme": "Cream",
+    "parfum": "Perfume",
+    "serviettes_hygieniques": "Sanitary pads",
+    "detergent": "Detergent",
+    "javel": "Bleach",
+    "balai_nettoyage": "Brooms & Cleaning",
+    "insecticide": "Insecticide",
+    "couches": "Diapers",
+    "lait_infantile": "Infant formula",
+    "cereales_bebe": "Baby cereals",
+    "hygiene_bebe": "Baby hygiene",
+    "eau": "Water",
+    "jus": "Juice",
+    "soda": "Soda",
+    "biere": "Beer",
+    "vin_alcool": "Wine & Spirits",
+    "energisant": "Energy drinks",
+    "piles_batteries": "Batteries",
+    "cahiers": "Notebooks",
+    "stylos": "Pens",
+    "fournitures": "Supplies",
+    "huile_moteur": "Engine oil",
+    "pieces": "Parts",
+    "maison_entretien": "Home & Cleaning",
+    "mode_textile": "Fashion & Textile",
+    "bricolage_quincaillerie": "DIY & Hardware",
+    "automobile_moto": "Cars & Motorbikes",
+    "piece": "Piece",
+    "paquet": "Pack",
+    "boite": "Box",
+    "bouteille": "Bottle",
+    "sac": "Bag",
+    "carton": "Carton",
+    "palette": "Pallet",
+    "lot": "Lot"
+  },
+  "guide_content": {
+    "dashboard": {
+      "title": "Dashboard",
+      "s1": {
+        "t": "Overview",
+        "d": "Your dashboard displays the activity of the selected store. Switch stores using the selector at the top left."
+      },
+      "s2": {
+        "t": "Key Performance Indicators (KPIs)",
+        "d": "4 KPI cards: Today's Revenue, Today's Sales, Stock Value, and Monthly Revenue. Tap the (i) icon on each card to see how it is calculated."
+      },
+      "s3": {
+        "t": "Customize Your View",
+        "d": "Tap the options icon in the header to choose which sections to display: KPIs, stock health, reminders, and AI forecasts."
+      },
+      "s4": {
+        "t": "Switch Accounts",
+        "d": "A Multi-account icon is visible below the welcome message. Use it to open the account switcher without cluttering the header action bar."
+      },
+      "s5": {
+        "t": "Simplified View by Plan",
+        "d": "On mobile, a Starter account opens directly in Products without a Home tab: key figures are available in Accounting. It keeps POS, Accounting, Customers, and Settings, as well as the E-com tab even if the public site is disabled. Previously received orders remain accessible. Administrator messages (megaphone icon, shown whenever you have messages) and the light/dark mode toggle are located in the header across all tabs; a new message opens in a modal first. Advanced analytics blocks, cycle counting, and dashboard AI features remain exclusive to the Enterprise plan."
+      },
+      "s6": {
+        "t": "Stock Health",
+        "d": "Stock statuses appear right below the main cards. Tap a card to open Products with the corresponding filter applied: out of stock, low stock, or overstock."
+      },
+      "s7": {
+        "t": "Expiration Alerts",
+        "d": "Batches expiring within 30 days are listed here. Manage your perishable products before it is too late."
+      },
+      "s8": {
+        "t": "Smart Restocking",
+        "d": "The system analyzes your sales and suggests which products to reorder. If a supplier is already linked to the product, you can create an order directly. Otherwise, open the product sheet to link the right supplier before ordering."
+      },
+      "s9": {
+        "t": "Statistics & History",
+        "d": "Buttons at the bottom of the page: 'Statistics' opens charts (revenue, payments, top products) and 'History' displays all stock movements."
+      },
+      "s10": {
+        "t": "Share Report",
+        "d": "The share icon in the header generates an HTML daily report that you can send via WhatsApp, email, or any other app."
+      },
+      "s11": {
+        "t": "Notification Center",
+        "d": "The Notifications button now opens a full message center. The badge shows unread items; you can open a message to mark it as read or mark everything as read at once."
+      }
+    },
+    "products": {
+      "title": "Product Management",
+      "s1": {
+        "t": "Start with the Right Store",
+        "d": "Before creating, editing, or counting a product, always check the active store shown at the top of the app. All products, quantities, and movements displayed on this screen belong to that store."
+      },
+      "s2": {
+        "t": "Find an Item Quickly",
+        "d": "Search by name, SKU, or barcode, then narrow results with categories. This is the fastest way to locate a specific item before making a correction, recording a sale, or doing a stock check."
+      },
+      "s3": {
+        "t": "Categories for Your Industry",
+        "d": "The gear icon remains visible at the top. Open it to create your own categories and import categories tailored to your industry (pharmacy, grocery, supermarket, etc.)."
+      },
+      "s4": {
+        "t": "Read Stock Status",
+        "d": "Each card or row helps you spot priorities at a glance: out of stock when quantity is zero, low stock below the threshold, overstock when quantity gets too high, and normal stock when levels are balanced."
+      },
+      "s5": {
+        "t": "Import Your Existing Data",
+        "d": "Switching from another software, an Excel spreadsheet, or a notebook? Open Add > Import My Data: AI reads your file (Excel, CSV, PDF, or photo), detects your products, customers and their debts, sales history, and expenses, and shows you a preview before saving anything. An import can be undone for up to 30 days."
+      },
+      "s6": {
+        "t": "Create or Edit a Product Sheet",
+        "d": "Open the product sheet to enter the name, SKU, initial quantity, unit, prices, thresholds, category, linked suppliers, and tracking details. When created from a supplier delivery, the name, purchase price, and quantity may already be pre-filled: review them and focus manual editing on the selling price. The purchase cost shown on an existing product corresponds to the WAC (weighted average cost) and can no longer be edited directly: record a stock entry to recalculate it. If you remove a photo, save the product sheet so the product image is deleted as well."
+      },
+      "s7": {
+        "t": "Prepare Restocking",
+        "d": "When a product needs to be restocked, first find the right supplier or manage already linked suppliers. This step makes future ordering faster and improves smart restocking suggestions."
+      },
+      "s8": {
+        "t": "Adjust Stock Without Leaving the Screen",
+        "d": "Quick actions let you record a stock-in, stock-out, adjustment, or other simple movement. When recording a stock-in, you can enter the actual unit purchase price paid to automatically update the WAC. Use these actions for deliveries, losses, breakage, or inventory corrections."
+      },
+      "s9": {
+        "t": "Import Multiple Products at Once",
+        "d": "In Products, open the \"Add\" menu at the top of the list. When the screen shows \"No products\", the \"Add a product\" button opens the same menu. Choose \"Text Import\" to paste a list from a message, receipt, or note, then review the created products. Choose \"CSV Import\" to upload a CSV or Excel file and check the preview before confirming. Units such as kg, g, L, or ml can be detected automatically when properly formatted. Two products in the same store cannot share the same barcode."
+      },
+      "s10": {
+        "t": "Use Batch Scanning",
+        "d": "Batch scanning is ideal when receiving many items or counting inventory. Scan multiple barcodes in a row to save time without reopening each product sheet."
+      },
+      "s11": {
+        "t": "Review a Product's History",
+        "d": "Use the history view to see why a quantity changed, who made the change, and when. On Starter, closing the History or Statistics screens opened from Products returns you to an allowed section, including when using the Android back button."
+      },
+      "s12": {
+        "t": "Organize Physical Storage",
+        "d": "If this screen is available on your account, you can assign each product to a specific storage location. This makes stocking, finding, counting, and transferring items much easier."
+      },
+      "s13": {
+        "t": "Export to Review or Share",
+        "d": "Use export to audit your catalog, prepare a file to share, or keep a working copy. Always return to the app to confirm that your latest changes have been saved."
+      },
+      "s14": {
+        "t": "Use Multi-Selection",
+        "d": "Use the bottom action bar to update prices or stock levels for selected products, export the catalog, or move products to the trash. In the Prices & Stock modal, you can quickly search selected products, fix names, remove items from the selection, and create a new product with its name, prices, and stock. The Select All button covers the entire visible list, even when products load across multiple pages. For stock updates, enter the actual stock count: Stockman records only the differences as stock movements."
+      }
+    },
+    "locations": {
+      "title": "Storage Locations",
+      "s1": {
+        "t": "What This Screen Is For",
+        "d": "This screen lets you mirror the real layout of your backroom, store, or warehouse. It helps you know where every product is stored and saves time during put-away, inventory counts, and order picking."
+      },
+      "s2": {
+        "t": "Start with a Simple Structure",
+        "d": "Start by choosing the organization style that fits your business best: aisles, zones, shelves, levels, racks, or any other layout you prefer. You do not have to use the same labels as another business."
+      },
+      "s3": {
+        "t": "Configure Hierarchy Levels",
+        "d": "Each level represents a layer of your storage layout—for example, zone, then aisle, then shelf. Only add levels you truly need to avoid an overly complex structure."
+      },
+      "s4": {
+        "t": "Create Multiple Locations at Once",
+        "d": "Instead of creating locations one by one, use guided generation to build an entire series at once. You can use sequential numbering or custom names depending on how you work."
+      },
+      "s5": {
+        "t": "Review Before Generating",
+        "d": "Always check the preview and total number of planned locations before confirming. This prevents creating a layout that is too large, poorly named, or unnecessarily complicated."
+      },
+      "s6": {
+        "t": "Assign Products to the Right Location",
+        "d": "Once your structure is created, open a product sheet to assign each item to its storage location. This lets you filter products, count stock more accurately, and locate items faster."
+      },
+      "s7": {
+        "t": "Adapt Your Layout Over Time",
+        "d": "When your storage layout changes, you can edit, archive, reactivate, or reassign a product to another location. Keep it updated as your store evolves so your layout stays reliable."
+      }
+    },
+    "pos": {
+      "title": "Point of Sale",
+      "s1": {
+        "t": "Scan & Add",
+        "d": "The Scan button stays visible in the mobile POS even without opening the product list. Each scan adds a single unit with haptic confirmation. If a barcode is shared by multiple products in the same store, Stockman blocks adding it to prevent checkout errors."
+      },
+      "s2": {
+        "t": "Cart Management",
+        "d": "Adjust quantities with +/−, remove an item, or clear the entire cart. The total updates in real time and the panel remains easy to read in light mode."
+      },
+      "s3": {
+        "t": "Multi-Session Carts",
+        "d": "Manage multiple carts simultaneously using the tabs at the top (Customer 1, Customer 2...). Tap the '+' button to start a new cart."
+      },
+      "s4": {
+        "t": "Line-Item Discount",
+        "d": "Use the Discount button shown on each cart line to apply a percentage or fixed-amount discount to that item."
+      },
+      "s5": {
+        "t": "Customer & Loyalty",
+        "d": "Link an existing customer or create a new one in seconds. Loyalty points accumulate automatically with each sale."
+      },
+      "s6": {
+        "t": "Checkout & Payment",
+        "d": "Record the payment method used by the customer: cash, mobile money, card, bank transfer, or customer credit. This information is used for sales tracking, register reconciliation, and accounting."
+      },
+      "s7": {
+        "t": "Change Calculator",
+        "d": "For cash payments, enter the amount received. The app automatically calculates the change due and suggests bill denominations."
+      },
+      "s8": {
+        "t": "Digital Receipt",
+        "d": "After checkout, the local receipt remains available even offline. Printing uses a dedicated layout to ensure clean formatting on the web."
+      }
+    },
+    "accounting": {
+      "title": "Financial Management",
+      "s1": {
+        "t": "Periods & Filters",
+        "d": "Analyze your performance over 7d, 30d, 90d, 365d, or a custom date range using the selector at the top. On Starter mobile, the \"Today\" filter displays figures for the current day starting from midnight."
+      },
+      "s2": {
+        "t": "KPIs with Explanations",
+        "d": "KPI cards summarize your key figures (revenue, margins, expenses, inventory, losses). Displayed ratios are already formatted as percentages, and each card opens a full breakdown."
+      },
+      "s3": {
+        "t": "Expenses",
+        "d": "Record expenses by category (Rent, Salaries, Transport, etc.). Then use the View All, Month, or Year filter to inspect the right period without duplicating history. When offline, the expense remains visible as a pending entry and syncs automatically once connected."
+      },
+      "s4": {
+        "t": "PDF Invoices",
+        "d": "Create professional invoices with VAT from an existing sale or manually. If you are offline, the invoice is prepared locally and finalized when synced."
+      },
+      "s5": {
+        "t": "Charts",
+        "d": "Track daily revenue trends and payment method breakdowns (Cash, Mobile Money, Card, etc.)."
+      },
+      "s6": {
+        "t": "Period Filter",
+        "d": "Each sales or expenses section now offers View All, Month, and Year filters. In Year mode, you can also select a specific month within the displayed year."
+      },
+      "s7": {
+        "t": "Performance Insights",
+        "d": "See your top-selling products (units and revenue), top categories, and most profitable items by margin."
+      },
+      "s8": {
+        "t": "CSV Export",
+        "d": "Export all your accounting data to CSV for external bookkeeping or tax filing."
+      }
+    },
+    "crm": {
+      "title": "Customers & Loyalty",
+      "s1": {
+        "t": "Customer Directory",
+        "d": "Create a profile for each customer (name, phone, email, category, birthday). Search by name or phone number, and filter by loyalty tier."
+      },
+      "s2": {
+        "t": "Loyalty Tiers",
+        "d": "4 automatic tiers based on purchase history: Bronze, Silver, Gold, and Platinum. Points accumulate with every linked sale."
+      },
+      "s3": {
+        "t": "Debts & Credits",
+        "d": "In the Account tab, add a manual debt or record a payment. When offline, the entry is saved as pending and synced automatically, with a visual indicator on the customer profile."
+      },
+      "s4": {
+        "t": "Marketing Campaigns",
+        "d": "From the CRM quick action cards, launch targeted campaigns: all customers, by loyalty tier, by category, or by manual selection."
+      },
+      "s5": {
+        "t": "Promotions",
+        "d": "From the CRM quick action cards, create percentage or fixed-amount promotions and update them easily."
+      },
+      "s6": {
+        "t": "Direct Contact",
+        "d": "From any customer profile, call, send an SMS, open WhatsApp, or send an email with a single tap."
+      },
+      "s7": {
+        "t": "Linked Customer Notes",
+        "d": "When you save a note from a customer profile, it stays in the CRM, is added to the customer's history, and also creates a linked note in Notes & Reminders."
+      },
+      "s8": {
+        "t": "PDF & CSV Export",
+        "d": "Export your full customer list as a PDF report or CSV raw data using the header icons."
+      }
+    },
+    "suppliers": {
+      "title": "Supplier Relations",
+      "s1": {
+        "t": "Interactive Directory",
+        "d": "Quickly call, message, or open a supplier's profile. Each profile gathers linked products, activity logs, invoices, and order history."
+      },
+      "s2": {
+        "t": "Marketplace & Filters",
+        "d": "Search for a supplier by product, city, category, or price. Use filters to find the most relevant vendor before placing an order or linking a product long term."
+      },
+      "s3": {
+        "t": "Linked Products & Primary Supplier",
+        "d": "Link one or more suppliers to a product to secure your supply chain. Set a primary supplier to streamline restocking and future purchase orders."
+      },
+      "s4": {
+        "t": "Orders & Receiving",
+        "d": "Create purchase orders, review line items, and confirm full or partial receipt when deliveries arrive. If a received item is not yet in your inventory, the create button opens a pre-filled product sheet and then returns to link it to the receipt."
+      },
+      "s5": {
+        "t": "Smart Restocking",
+        "d": "Smart suggestions show you which products to order and which supplier to order from. They are most accurate when your products are properly linked and your sales are consistently recorded."
+      },
+      "s6": {
+        "t": "Supplier Invoices",
+        "d": "Attach an invoice to a supplier or purchase order to maintain a clean purchasing record and easily track what has been received or paid."
+      }
+    },
+    "onlineOrders": {
+      "title": "Online Orders",
+      "s1": {
+        "t": "Customer Orders",
+        "d": "This tab gathers orders placed by customers through your online store. Supplier orders and returns are located in Suppliers under the \"Supplier Orders\" button."
+      },
+      "s2": {
+        "t": "Process an Order",
+        "d": "Each order highlights the next step: confirm payment, prepare, mark as ready, then deliver. Marking \"Payment received\" reserves the stock for the order."
+      },
+      "s3": {
+        "t": "Deliver Without Confirmed Payment",
+        "d": "When delivering, specify whether the customer paid on delivery. Otherwise, the sale is recorded on credit and settled once payment is received."
+      }
+    },
+    "orders": {
+      "title": "Supplier Orders",
+      "s1": {
+        "t": "Where to Find This Screen",
+        "d": "Supplier orders open from the Suppliers screen via the \"Supplier Orders\" button. The Orders tab is reserved for your online customer orders."
+      },
+      "s2": {
+        "t": "Search & Filters",
+        "d": "Search for an order by reference, supplier, note, or product. Main actions stay visible at the top, and the \"Filters\" panel lets you narrow results by status, period, and supplier."
+      },
+      "s3": {
+        "t": "New Order",
+        "d": "Create an order by selecting a supplier, then adding items with quantities and prices. Review the expected delivery date and notes before confirming."
+      },
+      "s4": {
+        "t": "Status Tracking",
+        "d": "The status tells you where each order stands: pending, confirmed, shipped, delivered, or canceled. Use it to follow up, receive goods, or handle delays."
+      },
+      "s5": {
+        "t": "Receiving & Inventory",
+        "d": "Confirm full or partial receipt based on what was actually delivered. If you create a new product during receiving, Stockman pre-fills known details and avoids double-counting the quantity on confirmation. During partial receiving, you can also enter the actual invoiced price if the final bill differs from the ordered price."
+      },
+      "s6": {
+        "t": "Returns & Credit Notes",
+        "d": "Switch to the returns tab to send merchandise back, track return status, and view the credit note generated once finalized."
+      },
+      "s7": {
+        "t": "Import an Invoice",
+        "d": "Upload an invoice image from your camera or gallery to archive it and pre-fill helpful order tracking details."
+      }
+    },
+    "alerts": {
+      "title": "Stock Alerts",
+      "s1": {
+        "t": "Alert Types",
+        "d": "Red (out of stock = 0), Orange (low stock ≤ threshold), Blue (overstock > 3× threshold), Gray (dormant 30d+ with no sales), Yellow (expiring soon). For the same product, an out-of-stock alert now replaces the low-stock alert to avoid redundant notifications."
+      },
+      "s2": {
+        "t": "AI Anomalies",
+        "d": "Artificial intelligence detects suspicious stock movements and unusual trends. Purple alerts highlight these anomalies."
+      },
+      "s3": {
+        "t": "Customizable Rules",
+        "d": "Set your own thresholds: low stock, overstock, dormant days, and expiration alerts. Each store can have its own rules."
+      },
+      "s4": {
+        "t": "Push Notifications",
+        "d": "Unread alerts appear on the alerts icon. Product-related notifications open directly to the relevant product sheet with full context."
+      },
+      "s5": {
+        "t": "Resolution",
+        "d": "Mark alerts as read or take immediate action (reorder, adjust stock) straight from the list."
+      }
+    },
+    "activity": {
+      "title": "Activity Feed",
+      "s1": {
+        "t": "Understand the Activity Log",
+        "d": "This screen brings together key actions recorded on your account and active store. Use it to verify a recent operation, investigate an incident, or reconstruct what happened at a specific time."
+      },
+      "s2": {
+        "t": "Read an Entry in the Right Order",
+        "d": "Start with the module, then the timestamp, then the main description. This quick scan lets you identify the area involved first, followed by the action and full context."
+      },
+      "s3": {
+        "t": "Identify Who Took Action",
+        "d": "The user name shown on each line tells you who performed the action. Use it for team reviews, internal audits, and investigating anomalies."
+      },
+      "s4": {
+        "t": "Keep Store Context in Mind",
+        "d": "On a multi-store account, always review the log with the right active store selected. The same action can mean something different if you are viewing the wrong store."
+      },
+      "s5": {
+        "t": "Export for Audits",
+        "d": "Use export whenever you need to share an audit trail, archive a period, or review multiple events carefully in another tool."
+      },
+      "s6": {
+        "t": "Refresh Before Drawing Conclusions",
+        "d": "Pull down to refresh before confirming any assumption. This ensures you are viewing the latest log entries rather than cached data."
+      }
+    },
+    "users": {
+      "title": "User Management",
+      "s1": {
+        "t": "Create an Account for the Right Role",
+        "d": "Before adding someone, decide what they actually need to do: sell, manage inventory, monitor accounting, or oversee one or more stores. This helps you assign the right access level from the start."
+      },
+      "s2": {
+        "t": "Set Permissions Module by Module",
+        "d": "For each workspace area, choose whether the user has no access, view-only access, or edit access. Configure permissions module by module to avoid granting overly broad access."
+      },
+      "s3": {
+        "t": "Distinguish Managers from Staff",
+        "d": "A manager profile can oversee broader operations according to the rights you grant. A regular employee should remain limited to the actions needed for their role to keep oversight clear."
+      },
+      "s4": {
+        "t": "Restrict Access to the Right Stores",
+        "d": "Select the authorized stores for each team member. Users should only see the stores they actually work in."
+      },
+      "s5": {
+        "t": "Share Credentials Securely",
+        "d": "Once the account is created, immediately share the email, initial password, mobile app launch/download link, and backup web link. If a password is lost later, reset it before trying to log in again."
+      },
+      "s6": {
+        "t": "Assign Sensitive Responsibilities Carefully",
+        "d": "Reserve the highest roles for trusted people, as they may affect organization settings, subscriptions, or store structure depending on available permissions."
+      },
+      "s7": {
+        "t": "Update or Revoke Access",
+        "d": "If someone changes roles, leaves the team, or has excessive permissions, return to their profile to adjust rights or delete the account. Review access regularly."
+      }
+    },
+    "ecommerce": {
+      "title": "E-com"
+    },
+    "mobileSettings": {
+      "title": "Settings",
+      "s1": {
+        "t": "First-Time Setup",
+        "d": "Stockman Basic preserves your existing site. During the initial prompt, Set Up My Site opens Online Store without activating the site. Later saves your preference for this site across all your devices. You can always configure the site afterward from Settings."
+      },
+      "s2": {
+        "t": "Online Store",
+        "d": "Publish your site online whenever you are ready. Settings are organized into six collapsible sections: Displayed Products, Appearance, Contact Details, Delivery, Payment, and Domain Name. Each displays its current status, and \"Save\" only appears when changes are pending. In Appearance, pick a template, edit the logo, name, homepage copy, and brand color, save a draft, check it with Preview, and publish: the public site only changes upon publication. Received orders remain accessible even when the site is disabled. In Domain Name, enter your domain, add the displayed DNS records with your registrar, and run verification. Your site switches to your domain as soon as everything is ready, while the Stockman URL remains active."
+      },
+      "s3": {
+        "t": "My Store",
+        "d": "Users & Permissions appears at the top of this section. Adding users requires Pro or Enterprise. You will also find the active store's name and address, receipts, invoices, and VAT settings. More Options reveals footers, numbering prefixes, and payment terms."
+      },
+      "s4": {
+        "t": "Help",
+        "d": "Check your connection and pending data, sync manually, contact support, or report a problem."
+      },
+      "s5": {
+        "t": "My Account",
+        "d": "Manage security, language, theme, saved accounts, and sign-out. Under Data & Deletion, you can export your data or request account deletion."
+      },
+      "s6": {
+        "t": "Notifications",
+        "d": "Turn notifications on or off. More Options lets you adjust existing delivery preferences. Previously saved advanced settings are preserved."
+      },
+      "s7": {
+        "t": "My Subscription",
+        "d": "View your current plan and compare Starter, Pro, and Enterprise directly. Available actions appear under the selected plan, and billing details are at the bottom of the section."
+      },
+      "s8": {
+        "t": "Information",
+        "d": "View your Stockman app version, terms of use, and privacy policy."
+      }
+    },
+    "settings": {
+      "title": "Settings",
+      "s1": {
+        "t": "E-commerce Site",
+        "d": "On mobile, Online Store is the first section in Settings for Starter, Pro, and Enterprise. On the web, existing labels and permissions remain unchanged. Point-of-sale settings remain in a separate section."
+      },
+      "s2": {
+        "t": "Initial Site Setup",
+        "d": "The initial prompt is shared with E-com. Set Up My Site opens Online Store; Later activates nothing and lets you continue normally. Stockman Basic remains the default template. Starter and Pro configure from mobile and retain web viewing access; Enterprise can also configure from web Settings according to permissions."
+      },
+      "s3": {
+        "t": "Site Appearance",
+        "d": "In Online Store under Appearance, the Site Appearance block offers the Stockman Basic, Atelier, Marché, Vitrine, Éclat, Prestige, and Bazar templates: Preview shows them with your real products, and Choose This Template creates a draft keeping your text, logo, and color. Site Appearance also groups the logo, site name, homepage text, brand color (swatches or custom hex code), and, depending on the template, three ready-to-use styles, mood, typography, animations (None, Subtle, or Expressive—always disabled for visitors who prefer reduced motion), and each section: scrolling ticker, featured category collection, banner, gallery, real customer reviews, and FAQ. On mobile, product, category, and review rows swipe horizontally. The logo is chosen from the site's image library (JPEG, PNG, or WebP, max 8 MB, automatically optimized). Save a draft, open a private preview valid for 30 minutes even when the site is disabled, then publish after verifying your changes. Publishing does not activate the site. On the web, these actions, version history (including the original site version), and the visual editor (custom sections and pages) are reserved for Enterprise. Sections of a custom page appear here under their page title and their text can be edited just like any other section. A section hidden in the visual editor is labeled \"(hidden on the site)\": its text remains editable, but it is not displayed publicly."
+      },
+      "s4": {
+        "t": "Support & Incidents",
+        "d": "Access the help center, assistant, support contact, remote assistance, and issue reporting."
+      },
+      "s5": {
+        "t": "Start in the Right Section",
+        "d": "On mobile, Settings follows a consistent layout across Starter, Pro, and Enterprise. My Store starts with Users & Permissions when your role grants access, followed by invoices, receipts, and VAT. Help brings together support and issue reporting; automatic sync status is located under Information. Depending on your permissions, find modules in My Account and channels, email recipients, and thresholds in Notifications. Kitchen and Reservations are reserved for restaurant businesses."
+      },
+      "s6": {
+        "t": "Account & App",
+        "d": "Use this section to configure appearance, language, account preferences, and device-level app settings. Accounts created with Google also complete their business context here if their country or industry has not been confirmed yet."
+      },
+      "s7": {
+        "t": "Accounts on This Device",
+        "d": "Add multiple accounts on the same phone using their email and password. You can then switch between merchant, staff, or supplier workspaces without signing in from scratch each time. Your phone receives notifications for every saved account: the account name precedes the title, and tapping the notification opens the matching account. \"Sign out\" or \"Remove this account\" stops its notifications on this phone."
+      },
+      "s8": {
+        "t": "Active Store",
+        "d": "Find settings specific to the currently selected point of sale here: identity, sales documents, and store information."
+      },
+      "s9": {
+        "t": "Alerts, Reminders & Billing",
+        "d": "Choose how you receive alerts, who receives them, which automated rules are active, and send a test push notification to your device. Your mobile installation also stores your app language and country to prepare localized notifications, including system reminders before account creation and onboarding support guidance. On the admin side, AI assistance can suggest a title, message, and destination, though sending always requires manual confirmation. In-app messages and emails also include an action button when a destination is configured."
+      },
+      "s10": {
+        "t": "Security & Data",
+        "d": "PIN code, biometrics, legal information, data export, and account deletion are grouped here. Always review carefully before taking a sensitive action."
+      },
+      "s11": {
+        "t": "Confirm Your Changes",
+        "d": "Whenever you update a setting, Stockman displays a subtle on-screen confirmation. Legal pages opened from Settings also navigate straight back to Settings instead of redirecting you to the dashboard."
+      }
+    },
+    "planner": {
+      "title": "Notes, Calendar & Reminders",
+      "s1": {
+        "t": "A Dedicated Personal Space",
+        "d": "This module brings together your private notes and personal reminders. It stays separate from automated alerts generated by Stockman."
+      },
+      "s2": {
+        "t": "Create Reminders from the Calendar",
+        "d": "Tap any day on the calendar to open a new reminder with that date already pre-filled."
+      },
+      "s3": {
+        "t": "Notes Stay Separate",
+        "d": "Undated notes appear in their own section. Notes created from the CRM also display the customer's name for clear context."
+      },
+      "s4": {
+        "t": "Pick a Time Without Typing",
+        "d": "After choosing a date, simply select the desired time using your phone's native time picker. In-app and push notification channels are enabled by default."
+      },
+      "s5": {
+        "t": "Complete or Reopen an Item",
+        "d": "Mark a task as completed once it is done. You can always reopen it later if you need to pick it back up."
+      }
+    },
+    "subscription": {
+      "title": "Subscription",
+      "s1": {
+        "t": "Check Your Status First",
+        "d": "Start by checking whether your access is active, in trial, limited, or expired. This block immediately tells you whether action is required or everything is running normally."
+      },
+      "s2": {
+        "t": "Match a Plan to Your Real Needs",
+        "d": "Do not decide on price alone. Compare usage limits, store count, team seats, and available tools to choose the plan that best fits your business."
+      },
+      "s3": {
+        "t": "Explore Enterprise",
+        "d": "Select Enterprise and tap Explore Enterprise to open the dashboard on Stockman Web with the account already signed in on your phone."
+      },
+      "s4": {
+        "t": "Record Payment Method",
+        "d": "The payment method only records how the customer paid for the sale. It does not open a payment link or trigger any external charge."
+      },
+      "s5": {
+        "t": "Restore an Existing Subscription",
+        "d": "After reinstalling the app, switching devices, or signing back in, use the restore option if you have already paid. The app recognizes plans more reliably and automatically refreshes your status so you are not stuck on Starter."
+      },
+      "s6": {
+        "t": "Track Reminders & Renewal",
+        "d": "Reminders may be sent before your renewal date to prevent service interruption. Check this screen if you are unsure after a payment or want to verify your next renewal date."
+      },
+      "s7": {
+        "t": "Review Legal Links",
+        "d": "From the subscription screen, open the terms of use and privacy policy anytime to review renewal, cancellation, and data processing rules."
+      },
+      "s8": {
+        "t": "Understand AI Limits",
+        "d": "Some AI features depend on your active plan. The daily summary is limited to once per day, while anomaly detection, price suggestions, and description generation may be reserved for higher plans."
+      }
+    },
+    "restaurantDashboard": {
+      "title": "Restaurant Management",
+      "s1": {
+        "t": "Today's Service",
+        "d": "Track today's revenue, covers served, average check, and dining room occupancy."
+      },
+      "s2": {
+        "t": "Dining Room & Kitchen",
+        "d": "The restaurant dashboard brings together active tables, kitchen tickets, and upcoming reservations."
+      },
+      "s3": {
+        "t": "Peak Hours",
+        "d": "The hourly chart helps you spot service peaks so you can plan prep and staffing accordingly."
+      },
+      "s4": {
+        "t": "Today's Reservations",
+        "d": "Track guest arrivals and turn a reservation into an active table service without re-entering details."
+      }
+    },
+    "restaurantProducts": {
+      "title": "Menu & Recipes",
+      "s1": {
+        "t": "Create a Dish",
+        "d": "Add a dish to your menu with its price, category, kitchen station, and preparation mode."
+      },
+      "s2": {
+        "t": "Link a Recipe",
+        "d": "For made-to-order or hybrid dishes, link a service recipe so the right ingredients are deducted from stock."
+      },
+      "s3": {
+        "t": "Choose the Right Mode",
+        "d": "Use 'pre-made' for finished items, 'made-to-order' for fresh preparation, and 'hybrid' for both."
+      },
+      "s4": {
+        "t": "Manage Availability",
+        "d": "Keep your menu aligned with the kitchen by disabling dishes that are unavailable or out of prep."
+      }
+    },
+    "restaurantPos": {
+      "title": "Restaurant POS",
+      "s1": {
+        "t": "Assign a Table",
+        "d": "Select a table or leave unassigned for takeout. Open orders stay linked to the right service."
+      },
+      "s2": {
+        "t": "Build the Order",
+        "d": "Add menu items to the cart. Lines already sent to the kitchen remain locked to preserve service history."
+      },
+      "s3": {
+        "t": "Send to Kitchen",
+        "d": "Open an order and keep adding dishes throughout service without losing the table or guest count."
+      },
+      "s4": {
+        "t": "Service Notes",
+        "d": "Add line-item notes (\"no onions\") or order-wide notes to pass clear instructions to the kitchen."
+      },
+      "s5": {
+        "t": "Close the Check",
+        "d": "Collect payment at the end of the meal to free up the table and finalize inventory deductions accurately."
+      }
+    },
+    "restaurantHub": {
+      "title": "Service Hub",
+      "s1": {
+        "t": "Overview",
+        "d": "The restaurant hub gives you quick access to tables, reservations, the kitchen display, and counter sales."
+      },
+      "s2": {
+        "t": "Tables",
+        "d": "See available, reserved, and occupied tables to manage the dining room in real time."
+      },
+      "s3": {
+        "t": "Reservations",
+        "d": "Schedule arrivals, assign tables, and keep helpful notes for service."
+      },
+      "s4": {
+        "t": "Kitchen",
+        "d": "Tickets sent to the kitchen move from 'pending' to 'ready' and then 'served'."
+      }
+    },
+    "restaurantTables": {
+      "title": "Table Management",
+      "s1": {
+        "t": "Table Statuses",
+        "d": "4 statuses: Available (green), Reserved (blue), Occupied (orange), Cleaning (gray). Tap a table to update its status."
+      },
+      "s2": {
+        "t": "Seating Capacity",
+        "d": "Enter each table's capacity to help with guest seating and reservation planning."
+      },
+      "s3": {
+        "t": "Create a Table",
+        "d": "Tap '+' at the top, enter a name and seating capacity, and the table appears in the floor grid."
+      },
+      "s4": {
+        "t": "End of Service",
+        "d": "Once the check is paid, the table returns to Available or Cleaning depending on your workflow."
+      }
+    },
+    "restaurantReservations": {
+      "title": "Reservations",
+      "s1": {
+        "t": "Schedule an Arrival",
+        "d": "Record the guest's name, arrival time, party size, and any special requests."
+      },
+      "s2": {
+        "t": "Track Statuses",
+        "d": "Requested → Confirmed → Arrived, or Canceled / No-show. Each status has its own color badge."
+      },
+      "s3": {
+        "t": "Seat the Party",
+        "d": "When guests arrive, assign a table and open an order to begin service."
+      }
+    },
+    "restaurantKitchen": {
+      "title": "Kitchen",
+      "s1": {
+        "t": "Incoming Tickets",
+        "d": "The kitchen receives dishes sent from the POS along with table numbers, quantities, and service notes."
+      },
+      "s2": {
+        "t": "Mark as Ready",
+        "d": "Mark an item or order as ready to let the front-of-house team know plating is complete."
+      },
+      "s3": {
+        "t": "Mark as Served",
+        "d": "Once delivered to the guest, mark the order as served to maintain an accurate service record."
+      },
+      "s4": {
+        "t": "Refresh",
+        "d": "Refresh the queue to see new tickets sent from the POS."
+      }
+    },
+    "supplierDashboard": {
+      "title": "Supplier Dashboard",
+      "s1": {
+        "t": "Your KPIs",
+        "d": "8 indicators: products, orders, total revenue, average rating, pending orders, monthly revenue, average order value, and active customers. Tap (i) for details."
+      },
+      "s2": {
+        "t": "Ratings & Reviews",
+        "d": "Check your average rating and customer feedback. Each review shows the customer's name, rating, and date."
+      },
+      "s3": {
+        "t": "Top Products",
+        "d": "See your 5 most ordered products along with total units sold."
+      },
+      "s4": {
+        "t": "Active Customers",
+        "d": "See how many distinct merchants order from you and the revenue generated this month."
+      },
+      "s5": {
+        "t": "Recent Orders",
+        "d": "View your 5 latest orders with status, amount, and date. Open any order to review and process it."
+      }
+    },
+    "supplierCatalog": {
+      "title": "Catalog Management",
+      "s1": {
+        "t": "Essential Quick Actions",
+        "d": "The supplier catalog supports everyday workflows: CSV import, text creation, quick price and stock editing, multi-selection, and bulk deletion."
+      },
+      "s2": {
+        "t": "Import a CSV",
+        "d": "Prepare your catalog file, map the columns, and confirm the import. Before finishing, choose whether imported products should be visible immediately or kept hidden."
+      },
+      "s3": {
+        "t": "Create from Text",
+        "d": "Paste multiple lines in the format name ; price ; stock ; unit ; category ; description to create several products rapidly."
+      },
+      "s4": {
+        "t": "Quick Edit & Multi-Selection",
+        "d": "Quick edit now shows clear labels for name, price, stock, and visibility. Multi-selection lets you act on several products at once, including deleting them."
+      }
+    },
+    "supplierOrders": {
+      "title": "Received Orders",
+      "s1": {
+        "t": "New Orders",
+        "d": "Pending orders appear here. Review the details (items, quantities, total) before accepting or declining."
+      },
+      "s2": {
+        "t": "Confirm & Ship",
+        "d": "Accept the order and mark it as shipped once the delivery is on its way."
+      },
+      "s3": {
+        "t": "Create Invoices Just Like a Merchant",
+        "d": "From the Invoices tab, you can now generate an invoice from an order or create a complete manual invoice with customer details, line items, quantities, and unit prices."
+      },
+      "s4": {
+        "t": "Tracking & History",
+        "d": "Filter by status or date range to review all past orders, then open invoice details to read the document header, customer, line items, totals, and payment status in a clearer layout."
+      }
+    },
+    "supplierSettings": {
+      "title": "Supplier Settings",
+      "s1": {
+        "t": "Your Profile",
+        "d": "Complete your supplier profile: business name, description, contact details, delivery areas, average lead time, and minimum order amount."
+      },
+      "s2": {
+        "t": "Documents & Terms of Sale",
+        "d": "Set the business name shown on documents, header, numbering prefix, terms of sale, and footer used on invoices and other sales documents."
+      },
+      "s3": {
+        "t": "Terms of Use & Privacy",
+        "d": "Review Stockman's terms of use and privacy policy directly from this screen without leaving the supplier workspace."
+      },
+      "s4": {
+        "t": "Accounts on This Device",
+        "d": "You can also add a merchant, staff, or another supplier account on this phone and switch between them without signing in from scratch."
+      },
+      "s5": {
+        "t": "Help, Security & Account Deletion",
+        "d": "The help center, support contact, password management, and account deletion are directly accessible from Supplier Settings."
+      }
+    },
+    "login": {
+      "title": "Sign In",
+      "s1": {
+        "t": "Sign In",
+        "d": "Enter your email and password. The app automatically takes you to the right workspace for your role—and for staff accounts, directly to the first authorized module."
+      },
+      "s2": {
+        "t": "Social Sign-In",
+        "d": "Depending on your device, you can continue with Google or Apple. On mobile, Google uses the native app sign-in flow. If it is your first social sign-up, Stockman asks you to confirm your country, phone number, and industry before entering the app."
+      },
+      "s3": {
+        "t": "Forgot Password",
+        "d": "Tap 'Forgot password' to receive a password reset email."
+      },
+      "s4": {
+        "t": "Demo Mode",
+        "d": "Try the app without signing up using pre-filled sample data. Demo sessions expire after a limited time."
+      }
+    },
+    "register": {
+      "title": "Sign Up",
+      "s1": {
+        "t": "Create an Account",
+        "d": "Enter your name, email, password, and phone number, then choose your account type: Merchant or Supplier."
+      },
+      "s2": {
+        "t": "Business Sector",
+        "d": "Choose from 21 sectors (Grocery, Pharmacy, Restaurant, etc.). This sets your default categories and visible modules."
+      },
+      "s3": {
+        "t": "Country",
+        "d": "Select your country of operation. Currency and regional settings adjust automatically."
+      },
+      "s4": {
+        "t": "Sign Up with Google",
+        "d": "When creating an account with Google on mobile, Stockman asks you to confirm your country, phone number, and business sector right after signing in so the right currency is applied before proceeding to SMS verification, just like standard sign-up."
+      }
+    },
+    "pin": {
+      "title": "PIN Code & Biometrics",
+      "s1": {
+        "t": "PIN Code",
+        "d": "Create a 4-digit PIN to protect access to the app. Enter it each time you open Stockman."
+      },
+      "s2": {
+        "t": "Biometrics",
+        "d": "Enable fingerprint or Face ID for faster unlocking (requires an active PIN)."
+      },
+      "s3": {
+        "t": "Sign Out",
+        "d": "From the PIN screen, tap 'Sign out' to return to the login screen. If biometrics are enabled, you can sign back in quickly using your fingerprint or Face ID."
+      }
+    },
+    "storeSelector": {
+      "title": "Store Selector",
+      "s1": {
+        "t": "Active Store",
+        "d": "Your active store's name is shown at the top. All displayed data belongs to that store."
+      },
+      "s2": {
+        "t": "Switch Stores",
+        "d": "Tap the store name to view your authorized stores, then pick another one to switch."
+      },
+      "s3": {
+        "t": "Isolated Data",
+        "d": "Each store has its own inventory, sales, and customers. Nothing is mixed between stores."
+      }
+    },
+    "offlineMode": {
+      "title": "Offline Mode",
+      "s1": {
+        "t": "View Already Loaded Data",
+        "d": "When your connection drops, the app keeps displaying data already cached on your device so you can access essential information."
+      },
+      "s2": {
+        "t": "Queued Actions",
+        "d": "A sync banner shows how many actions are waiting for a connection. Supported sales, certain accounting entries, customer profiles, and customer payments are sent automatically once back online."
+      },
+      "s3": {
+        "t": "Limitations to Keep in Mind",
+        "d": "Offline mode does not cover everything. Authentication, subscriptions, AI features, file uploads, and certain advanced actions still require an active internet connection."
+      }
+    },
+    "helpCenter": {
+      "title": "Help Center",
+      "s1": {
+        "t": "Search Before Asking",
+        "d": "Start with search or the relevant module guide. It is often the fastest way to understand a button, screen, or workflow without interrupting your work."
+      },
+      "s2": {
+        "t": "Open the Right Module Guide",
+        "d": "Each module has its own walkthrough. Open the guide tied to your current screen for practical, screen-specific instructions rather than a generic answer."
+      },
+      "s3": {
+        "t": "Ask the Assistant",
+        "d": "Use the assistant when you have a specific usage question, an anomaly, or need step-by-step guidance. Describe your situation clearly for the best answer."
+      },
+      "s4": {
+        "t": "Contact Support When Needed",
+        "d": "Create a support ticket when you have already tried troubleshooting and need human assistance. For remote help, use the dedicated button so support can open an audited assistance session on your account."
+      },
+      "s5": {
+        "t": "Report a Serious Issue",
+        "d": "Use issue reporting for sensitive topics such as billing, technical blockers, or major discrepancies. The more detail you provide, the faster it can be resolved."
+      }
+    }
+  },
+  "help_content": {
+    "dashboard": {
+      "f1": {
+        "t": "Notification Center",
+        "d": "The dashboard now displays the true count of unread messages. Open the center to read internal announcements, mark a notification as read, or clear all at once."
+      }
+    },
+    "products": {
+      "f1": {
+        "t": "Getting Started Guide",
+        "d": "While your store has no products yet, the app walks you through an animated step-by-step tour: exploring the tab bar, creating a practice product one by one and via text import, discovering batch scanning, CSV import, and catalog import, completing a POS sale with a practice customer, and viewing the result in Accounting and the customer's profile. A glowing highlight moves to each area to tap and a tooltip explains every step; if you make a mistake, simply try again. At the end, the practice product, customer, and sale are removed (you can keep the product if it is real), and you can then import data from previous software or ask our team to help set up your products."
+      },
+      "f2": {
+        "t": "Import Data from Previous Software",
+        "d": "Products > Add > Import My Data (available to the account owner only). Upload an Excel (.xlsx), CSV, or PDF file exported from your old software, or a photo of a notebook page. AI identifies your products, customers and their debts, sales history, and expenses in each sheet and maps the columns; review the preview (counts of products, customers, sales, or expenses, date range, and total), adjust any column if needed, and import. Existing products and previously imported sales are never duplicated. Imported sales count toward the dashboard, Accounting, and forecasts, but do not alter stock levels, cannot be canceled or invoiced, and do not enter the sales register. A debt ledger listing the same customer multiple times merges into a single customer with their total debt labeled \"Imported debt\" in their account; imported sales link to customers with matching names. Expenses are sorted into your Accounting categories (assisted by AI when descriptions are unclear); merchandise purchases appear in Accounting without being deducted from profit since their cost is already factored into sold product margins. An entire import can be undone within 30 days from the same window."
+      },
+      "f3": {
+        "t": "Reason for Every Stock Change",
+        "d": "Whenever you use the + and - buttons or edit a quantity in the product sheet (a prompt opens as soon as you finish typing; closing it without selecting a reason restores the original quantity), you choose the reason for the change. For stock increases: Restock, Customer Return, or Inventory Adjustment. For stock decreases: Off-POS Sale, Loss or Breakage, Expired Product, Theft, Internal Use, Inventory Adjustment, or Other. An off-POS sale is recorded as an actual sale (revenue and margin in Accounting), while loss, theft, expired items, internal use, and \"Other\" count toward losses in Accounting."
+      },
+      "f4": {
+        "t": "Product Photos",
+        "d": "Photos added from mobile are compressed and saved directly with the product sheet. They no longer depend on temporary server files."
+      },
+      "f5": {
+        "t": "Guided Migration",
+        "d": "Shopify, Odoo, and WooCommerce exports are recognized automatically. For any other template, AI can map your columns to Stockman's format before importing."
+      },
+      "f6": {
+        "t": "E-commerce Site",
+        "d": "Stockman prepares a public storefront disabled by default. The administrator can enable it, choose the linked store, customize the site name, homepage, contact details, delivery options, WhatsApp, order payment instructions, and domain settings. Settings are grouped into six collapsible sections (Displayed Products, Appearance, Contact Details, Delivery, Payment, and Domain Name); each shows its current status, and \"Save\" only appears when changes are pending. In \"Payment\", explain to customers how to pay you, then confirm payment on the order once verified. Each E-com order shows its payment status and a single \"Next Step\" action. The site is always reachable at its Stockman URL, in the format app.stockman.pro/shop/store-name. To use your own domain, the \"Domain Name\" section follows three steps: enter your domain (e.g., yourdomain.com), create the displayed DNS records with your provider (type, name, and value, copyable in one tap), and run verification. With yourdomain.com, the site opens on www.yourdomain.com and yourdomain.com redirects to it; a subdomain like shop.yourdomain.com is also supported. The site switches to your domain only once DNS, domain ownership, and the HTTPS certificate are ready, while the Stockman address stays active. Guidance is included for Cloudflare, OVHcloud, GoDaddy, and Namecheap. Site Appearance offers seven templates (Stockman Basic, Atelier, Marché, Vitrine, Éclat, Prestige, and Bazar), previewable with your real products before choosing; switching templates carries over your text, logo, and brand color without inventing content. Each section-based template offers three ready-made styles that update mood, typography, shape, and animations in one tap without touching your text, images, or brand color. Animations (None, Subtle, or Expressive) are always disabled for visitors who prefer reduced motion. Sites are designed mobile-first: swipeable rows, auto-hiding header on scroll, \"Added to cart\" confirmation, and quantity picker. The logo, site name, homepage copy, brand color (swatches or custom code), and, depending on the template, mood, typography, and sections (including scrolling ticker, featured category collection, gallery, and real customer reviews) are configured in Site Appearance: save a draft without affecting the live site, open a 30-minute private preview even when the site is disabled (with checkout and messaging turned off), then publish once verified. Your brand color drives buttons, badges, and accents. The logo comes from the site image library: each image is validated, stripped of metadata, and optimized; images in use by the live site or draft cannot be deleted. On the web, appearance editing, version history (including the original site version to revert to before the first publication), and the visual editor (site settings, described sections added from the list or via \"+ Section\" in the preview, drag-and-drop reordering, hiding without deleting, deleting, collapsible section items, Publish button, inline text editing in live mobile/tablet/desktop previews, and custom pages with title, #/… URL, and placement in the main menu, footer, or direct link) are reserved for Enterprise. After downgrading to Starter or Pro, published custom pages remain live and their text remains editable from mobile. The storefront displays a clear store identity from the header, a dedicated Contact Us section, and a public form that sends inquiries to the merchant. On Pro and Enterprise, the E-com button gathers access to the site, orders, statistics, and settings. On Starter mobile, the E-com tab is dedicated to day-to-day order operations while site setup stays in Settings > Online Store. The existing site corresponds to the Stockman Basic template. An optional one-time setup prompt appears on mobile for all plans and on the web for Enterprise accounts. E-com orders arrive in Stockman with push, in-app, and email notifications. Customers also receive a confirmation email and status updates if they provided an email address. E-com notifications open directly to the Orders screen (reserved for online orders) or the relevant CRM profile. Contact forms also trigger notifications and emails to the E-com contact and relevant groups, with direct reply support when the customer provides an email. Customer details automatically sync to the CRM, E-com customers can be distinguished from walk-in customers, and delivered orders count as sales rather than losses."
+      },
+      "f7": {
+        "t": "Share a Product",
+        "d": "Every published product has its own link: app.stockman.pro/shop/store-name/produit/… or, on a verified domain, www.yourdomain.com/produit/…. Open your site, select a product, and tap \"Share\": your phone offers WhatsApp, Messenger, or SMS—or \"Send on WhatsApp\" and \"Copy link\". The link displays the product's photo, name, and price in the preview and opens directly to the product page. Google also indexes each product through the sitemap. Your customers' cart is saved on their phone so it is still waiting if they close the page. Product photos are served separately to keep the site fast, supporting up to 5,000 products."
+      },
+      "f8": {
+        "t": "Find Online Orders",
+        "d": "On mobile, Starter, Pro, and Enterprise accounts share the same E-com workspace even if the public site is disabled or not yet configured. Open the E-com tab to view orders, search for a customer or order, filter by status, open details, process orders, and check statistics. Full order history remains available with no date limit; \"Load more orders\" fetches older ones, and search filters loaded orders. A statistics error does not block viewing orders. Notifications and deep links to orders remain fully functional. The public storefront is managed separately: its activation, colors, domain, and other settings live in Settings > Online Store. On the web, existing access and permissions remain unchanged. On your first visit to E-com or Settings, an optional one-time \"Welcome to your online store!\" prompt may appear: your store already has the Stockman Basic template ready to customize. \"Set Up My Site\" opens Settings > Online Store without activating the site; \"Later\" saves your choice across all your devices, and you can still configure the site anytime afterward. If a section is unavailable due to permissions or a disabled module, the app automatically routes you to an allowed section."
+      },
+      "f9": {
+        "t": "Automatic WAC",
+        "d": "An existing product's purchase cost now corresponds to the WAC (weighted average cost). To update it, record a stock entry and enter the actual unit purchase price paid."
+      },
+      "f10": {
+        "t": "Product Name Already in Use",
+        "d": "Two active products in the same store cannot share the exact same name. Reuse the existing product sheet or give the new item a distinct name, such as specifying its size or pack format. Stockman does not merge existing products automatically."
+      },
+      "f11": {
+        "t": "Add from Catalog",
+        "d": "The Add menu includes \"Add from Catalog\" whenever your business sector is set. The list displays products curated by the Stockman team for your industry and country: search, check only the items you sell, and tap \"Add\". Nothing is added without your selection, and items you already carry are flagged. Added products start with zero stock and zero price so you can fill them in afterward."
+      },
+      "f12": {
+        "t": "Potential Duplicate on Creation",
+        "d": "When adding a product online, Stockman alerts you if your store already has products with similar names. Cancel to reuse an existing product sheet, or confirm creation if the items are distinct. Exact duplicate names or already-used barcodes remain blocked."
+      }
+    },
+    "locations": {
+      "title": "Storage Locations",
+      "f1": {
+        "t": "Build Your Structure",
+        "d": "Create a clear layout using your own terminology: zone, aisle, bay, level, shelf, or any marker that suits your workflow."
+      },
+      "f2": {
+        "t": "Guided Generation",
+        "d": "Create multiple locations at once instead of entering them one by one, then check the preview before confirming."
+      },
+      "f3": {
+        "t": "Product Assignment",
+        "d": "Assign each product to its storage location to speed up put-away, inventory counts, and item lookup."
+      },
+      "f4": {
+        "t": "Adapt Your Structure",
+        "d": "Edit, archive, reactivate, or update locations whenever your warehouse or store layout changes."
+      }
+    },
+    "orders": {
+      "f1": {
+        "t": "Where to Find Supplier Orders",
+        "d": "Supplier orders and returns are located in the Suppliers screen: \"Supplier Orders\" button on mobile, \"Purchase Orders\" tab on the web. The Orders tab now shows only online orders placed by your customers. Restocking notifications and reminders open directly to the right screen."
+      },
+      "f2": {
+        "t": "Actual Invoiced Price",
+        "d": "During partial receiving, you can enter the actual invoiced price if the delivery or final bill differs from the originally ordered price."
+      }
+    },
+    "suppliers": {
+      "f1": {
+        "t": "Module Enabled by Stockman",
+        "d": "The Suppliers module is enabled by the Stockman team for your account, plan, or business type; it is off by default. While off, the Suppliers tab, supplier orders, and related features (product supply status, supplier purchases in Accounting, delivery reminders) do not appear, and you create products normally without suppliers. Contact support to enable it."
+      },
+      "f2": {
+        "t": "Supplier Orders & Returns",
+        "d": "On mobile, the \"Supplier Orders\" button at the top of the Suppliers screen opens purchase orders, deliveries, returns, and credit notes. On the web, these are under the \"Purchase Orders\" tab."
+      }
+    },
+    "accounting": {
+      "f1": {
+        "t": "Period Filter",
+        "d": "Sales and expenses are now filtered using View All, Month, and Year. In Year mode, you can also pick a specific month within the displayed year."
+      },
+      "f2": {
+        "t": "Store, E-com & Cash Flow",
+        "d": "Four views appear at the top of the screen: Overview, Physical Store, E-com, and Cash Flow. The E-com view tracks the order pipeline (collected, in progress, canceled or declined, in transit; delivered revenue appears in the KPIs). The Cash Flow view shows collected amounts, customer receivables, and Denkma delivery fees payable, which never count toward revenue."
+      },
+      "f3": {
+        "t": "Sales Register",
+        "d": "At the bottom of the screen (retail stores): every sale and cancellation is recorded tamper-proof, sequentially numbered, and chained. Completed days, months, and years are closed automatically; Verify Integrity checks the register and Archive downloads a closed period."
+      }
+    },
+    "alerts": {
+      "f0": {
+        "d": "Unread counter in the header, push notifications, and direct navigation to the product sheet whenever an alert is tied to a product."
+      }
+    },
+    "activity": {
+      "f1": {
+        "t": "Export the Log",
+        "d": "Export the activity history whenever you need to share an audit, archive a period, or review events in a spreadsheet or PDF."
+      },
+      "f2": {
+        "t": "Keep the Right Context",
+        "d": "On a multi-store account, always view the log with the right active store selected to interpret each action accurately."
+      }
+    },
+    "settings": {
+      "f1": {
+        "t": "Where Do I Configure My E-commerce Site?",
+        "d": "For eligible accounts, it is the first section in Settings. It is named Online Store on mobile for Starter and Enterprise, and E-commerce Site on Pro and on the web. It is kept separate from point-of-sale settings."
+      },
+      "f2": {
+        "t": "Enterprise Settings on Mobile",
+        "d": "Find Users & Permissions, invoices, receipts, and VAT under My Store. Modules are located in My Account depending on your permissions. Kitchen and Reservations are shown only for restaurant businesses. Notifications gathers channels, email recipients, and alert thresholds."
+      },
+      "f3": {
+        "t": "Starter Settings on Mobile",
+        "d": "The seven sections are Online Store, My Store, Help, My Account, Notifications, My Subscription, and Information. My Store starts with Users & Permissions (adding users requires Pro or Enterprise), followed by invoices, receipts, and VAT, with More Options for document customization. Online Store groups site settings into six collapsible sections (Displayed Products, Appearance, Contact Details, Delivery, Payment, and Domain Name) so you can publish your site, draft and preview its appearance before publishing, and access orders even when the site is disabled. My Account holds security, language, theme, and saved device accounts. Help covers support and issue reporting; Information displays sync status, legal notices, and Stockman's version. Data export and account deletion are in My Account under Data & Deletion. Previously saved module preferences and advanced recipients are preserved. Without a Home tab, administrator messages (megaphone icon, shown when you have messages) and the light/dark toggle appear in the header across all tabs. On all plans, a new administrator message opens first in a modal upon opening the app; once closed, it is marked as read and remains viewable."
+      },
+      "f4": {
+        "t": "Account & App",
+        "d": "Configure appearance, language, account preferences, subscription, and device options here. If an account was created via Google without completing full onboarding, the app now asks to confirm country, phone number, and industry before granting normal access."
+      },
+      "f5": {
+        "t": "Active Store",
+        "d": "View and edit the name, sales documents, and details of the currently selected point of sale."
+      },
+      "f6": {
+        "t": "Alerts & Reminders",
+        "d": "Choose alert channels, recipients, and thresholds, and send a test notification to verify push delivery. If Expo or FCM is misconfigured, the test now reports the actual error instead of a false success. Closely timed stock alerts for the same product are also grouped to reduce noise. Before account creation, an authorized mobile installation may receive a daily reminder to finish signing up; after creating an account, onboarding reminders advance to the next step."
+      },
+      "f7": {
+        "t": "Subscription & Billing",
+        "d": "Starter, Pro, and Enterprise plans are displayed at the top of My Subscription. The Beyond Starter block highlights selected features added in Pro and Enterprise. The catalog duplicate audit is separate from the duplicate check at product creation, which remains available on Starter. Country and currency are at the bottom of the page. Starter and Pro subscriptions purchased on mobile are managed through the app store. The Explore Enterprise button opens the dashboard on Stockman Web with the account signed in on your phone. Enterprise is subscribed to and managed independently on the web. Restore My Subscription resyncs purchases made on mobile."
+      },
+      "f8": {
+        "t": "Confirmations & Direct Return",
+        "d": "Important settings now display a visual confirmation once saved. When opening Terms of Use or the Privacy Policy from here, going back returns you directly to Settings."
+      },
+      "f9": {
+        "t": "Synchronization",
+        "d": "Synchronization runs automatically. Under Settings > Information, check your connection status, last sync time, and pending actions. Sales, supported accounting entries, customers, customer payments, and new suppliers are sent automatically: as soon as connectivity returns, on app launch, when returning to the app, and every minute while items remain queued, without ever duplicating an action. A server outage will not lose queued actions. The \"Sync now\" button only appears as a fallback when actions are still waiting. Switching stores no longer clears the local queue of pending actions."
+      },
+      "f10": {
+        "t": "Support & Incidents",
+        "d": "The help center, assistant, support contact, and remote assistance request are all in one place. Requesting remote assistance authorizes support to open an audited session on the relevant account."
+      },
+      "f11": {
+        "t": "Report an Incident",
+        "d": "Use this form whenever you need to escalate an incident or major anomaly."
+      },
+      "f12": {
+        "t": "Security & Data",
+        "d": "PIN code, biometrics, data export, and account deletion live in this sensitive section. After signing out, biometric sign-in remains available if enabled, but the app no longer automatically reopens the last account on next launch."
+      },
+      "f13": {
+        "t": "Help Center",
+        "d": "Find built-in guides and quick links here whenever you need guidance inside the app."
+      }
+    },
+    "subscription": {
+      "f1": {
+        "t": "Renewal Reminders",
+        "d": "Check this screen to understand reminders sent before your billing period ends and avoid any interruption of access."
+      },
+      "f2": {
+        "t": "Terms & Privacy",
+        "d": "Review the terms of use and privacy policy directly from this screen before making a purchase or changing plans."
+      },
+      "f3": {
+        "t": "Billing Contact",
+        "d": "Verify the contact person and email address designated to receive billing and renewal notices."
+      },
+      "f4": {
+        "t": "AI Features by Plan",
+        "d": "Some AI features depend on your subscription plan. The daily summary is limited to once per day, while features such as anomaly detection, price suggestions, and description generation depend on your active plan."
+      }
+    }
   }
 }

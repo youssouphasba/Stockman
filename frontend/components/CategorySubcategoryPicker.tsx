@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
 import { FontSize, Spacing, BorderRadius } from '../constants/theme';
-import { SHARED_CATEGORIES } from '../constants/defaultCategories';
+import { SHARED_CATEGORIES, translateCatalogLabel } from '../constants/defaultCategories';
 
 type Props = {
   selectedCategory: string;
@@ -22,8 +22,9 @@ export default function CategorySubcategoryPicker({
   const { t } = useTranslation();
   const { colors } = useTheme();
 
+  const canonicalCategory = categoryKeys.find((key) => key === selectedCategory || translateCatalogLabel(t, key) === selectedCategory) ?? selectedCategory;
   const subcategories = selectedCategory
-    ? SHARED_CATEGORIES[selectedCategory]?.subcategories ?? []
+    ? SHARED_CATEGORIES[canonicalCategory]?.subcategories ?? []
     : [];
 
   return (
@@ -32,7 +33,7 @@ export default function CategorySubcategoryPicker({
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.row}>
         {categoryKeys.map((cat) => {
           const info = SHARED_CATEGORIES[cat];
-          const active = cat === selectedCategory;
+          const active = cat === canonicalCategory;
           return (
             <TouchableOpacity
               key={cat}
@@ -63,7 +64,7 @@ export default function CategorySubcategoryPicker({
                 ]}
                 numberOfLines={1}
               >
-                {cat}
+                {translateCatalogLabel(t, cat)}
               </Text>
             </TouchableOpacity>
           );
@@ -78,7 +79,7 @@ export default function CategorySubcategoryPicker({
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.row}>
             {subcategories.map((sub) => {
               const active = sub === selectedSubcategory;
-              const catColor = SHARED_CATEGORIES[selectedCategory]?.color ?? colors.primary;
+              const catColor = SHARED_CATEGORIES[canonicalCategory]?.color ?? colors.primary;
               return (
                 <TouchableOpacity
                   key={sub}
@@ -90,7 +91,7 @@ export default function CategorySubcategoryPicker({
                     },
                   ]}
                   onPress={() => {
-                    onSelect(selectedCategory, active ? '' : sub);
+                    onSelect(canonicalCategory, active ? '' : sub);
                   }}
                 >
                   <Text
@@ -100,7 +101,7 @@ export default function CategorySubcategoryPicker({
                     ]}
                     numberOfLines={1}
                   >
-                    {sub}
+                    {translateCatalogLabel(t, sub)}
                   </Text>
                 </TouchableOpacity>
               );

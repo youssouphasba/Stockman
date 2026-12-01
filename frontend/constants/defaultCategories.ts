@@ -249,3 +249,29 @@ export const SHARED_CATEGORIES: Record<string, {
         icon: 'cube',
     },
 };
+
+type CatalogTranslate = (key: string, options?: Record<string, unknown>) => string;
+
+/** Clé de traduction d'un libellé de catalogue (sans accents, minuscules, mots séparés par _). */
+export function catalogSlug(text: string): string {
+    return text
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+}
+
+/** Libellé d'une catégorie, sous-catégorie ou unité du catalogue dans la langue de l'app (français par défaut). */
+export function translateCatalogLabel(t: CatalogTranslate, text: string): string {
+    if (!text) return text;
+    return t(`catalog_labels.${catalogSlug(text)}`, { defaultValue: text });
+}
+
+/** Même chose pour un nom composé comme « Alimentation > Boissons ». */
+export function translateCategoryName(t: CatalogTranslate, name: string): string {
+    return name
+        .split(' > ')
+        .map((part) => translateCatalogLabel(t, part))
+        .join(' > ');
+}

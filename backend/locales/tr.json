@@ -1361,6 +1361,10 @@
       "q22": {
         "a": "Abonelik’te “Aboneliğimi geri yükle”ye dokunun. Uygulama, satın alımınızı Play Store veya App Store hesabınızdan yeniden ödeme yapmadan bulur.",
         "q": "Telefon değiştirdikten sonra aboneliğimi nasıl geri alırım?"
+      },
+      "q23": {
+        "q": "Birden fazla ürünün stoğunu aynı anda nasıl değiştirebilirim?",
+        "a": "Mobilde Ürünler bölümünde Seçim modunu açın, ürünleri seçin ve Stoğu düzenle'ye dokunun. Web'de Stok ve ardından Hızlı stok düzenleme bölümünü açın. Her iki durumda da gerçek stok miktarını girin: Stockman yalnızca farkları otomatik olarak giriş veya çıkış hareketi olarak kaydeder."
       }
     },
     "faq_title": "SIKÇA SORULAN SORULAR",
@@ -1456,6 +1460,10 @@
         "f9": {
           "d": "Hızlı giriş/çıkış veya kesintisiz tam sayım için art arda birden çok barkod tarayın.",
           "t": "Toplu tarama"
+        },
+        "f13": {
+          "t": "Hızlı stok düzenleme",
+          "d": "Mobilde birden fazla ürün seçin ve Stoğu düzenle'ye dokunun. Web'de Stok içinde Hızlı stok düzenleme özelliğini kullanın. Gerçek stok miktarını girin: Stockman yalnızca gerekli giriş veya çıkış hareketlerini oluşturur."
         }
       },
       "pos": {
@@ -5755,5 +5763,1200 @@
     "done_customers": "Oluşturulan müşteriler: {{count}}, bunların {{debtors}} tanesinin borcu var (toplam {{amount}})",
     "done_sales_linked": "Bir müşteriye bağlanan satışlar: {{count}}",
     "undo_customers_kept": "O zamandan beri alışveriş yaptığı veya ödeme yaptığı için korunan müşteriler: {{count}}."
+  },
+  "catalog_labels": {
+    "alimentation": "Gıda",
+    "boissons": "İçecekler",
+    "epicerie_salee": "Tuzlu gıdalar",
+    "epicerie_sucree": "Tatlı gıdalar",
+    "produits_frais": "Taze ürünler",
+    "fruits_legumes": "Meyve ve sebze",
+    "maison": "Ev",
+    "entretien": "Temizlik",
+    "cuisine": "Mutfak",
+    "decoration": "Dekorasyon",
+    "hygiene_beaute": "Hijyen ve güzellik",
+    "soins": "Bakım",
+    "maquillage": "Makyaj",
+    "bebe": "Bebek",
+    "hygiene": "Hijyen",
+    "mode": "Moda",
+    "homme": "Erkek",
+    "femme": "Kadın",
+    "enfant": "Çocuk",
+    "high_tech": "Yüksek teknoloji",
+    "telephonie": "Telefon",
+    "accessoires": "Aksesuarlar",
+    "informatique": "Bilgisayar",
+    "bricolage": "Yapı market",
+    "outillage": "Aletler",
+    "materiaux": "Yapı malzemeleri",
+    "papeterie_bureau": "Kırtasiye ve ofis",
+    "jeux_jouets": "Oyun ve oyuncak",
+    "sports_loisirs": "Spor ve eğlence",
+    "automobile": "Otomotiv",
+    "animaux": "Evcil hayvan",
+    "autre": "Diğer",
+    "entretien_maison": "Ev temizliği",
+    "fruits_et_legumes": "Meyve ve sebze",
+    "boucherie": "Kasap",
+    "poissonnerie": "Balıkçı",
+    "hygiene_et_beaute": "Hijyen ve güzellik",
+    "medicaments_otc": "Reçetesiz ilaçlar",
+    "prescription": "Reçeteli",
+    "parapharmacie": "Parafarmasi",
+    "dermocosmetique": "Dermokozmetik",
+    "bebe_et_maternite": "Bebek ve annelik",
+    "complements_alimentaires": "Gıda takviyeleri",
+    "materiel_medical": "Tıbbi malzeme",
+    "outillage_manuel": "El aletleri",
+    "outillage_electrique": "Elektrikli aletler",
+    "electricite": "Elektrik",
+    "plomberie": "Tesisat",
+    "peinture": "Boya",
+    "fixation_et_visserie": "Bağlantı ve cıvata",
+    "securite_epi": "Güvenlik ve KKD",
+    "jardinage": "Bahçecilik",
+    "smartphones": "Akıllı telefonlar",
+    "accessoires_mobile": "Telefon aksesuarları",
+    "audio_video": "Ses ve görüntü",
+    "gaming": "Oyun",
+    "peripheriques": "Çevre birimleri",
+    "reseau": "Ağ",
+    "energie_et_batteries": "Enerji ve piller",
+    "chaussures": "Ayakkabı",
+    "sport": "Spor",
+    "lingerie": "İç çamaşırı",
+    "sacs": "Çantalar",
+    "soins_visage": "Yüz bakımı",
+    "soins_corps": "Vücut bakımı",
+    "cheveux": "Saç",
+    "parfums": "Parfümler",
+    "accessoires_beaute": "Güzellik aksesuarları",
+    "entrees": "Başlangıçlar",
+    "plats": "Ana yemekler",
+    "desserts": "Tatlılar",
+    "accompagnements": "Garnitürler",
+    "sauces": "Soslar",
+    "menus": "Menüler",
+    "ingredients": "Malzemeler",
+    "buffets": "Büfeler",
+    "menus_evenementiels": "Etkinlik menüleri",
+    "pains": "Ekmekler",
+    "viennoiseries": "Hamur işleri",
+    "patisseries": "Pastalar",
+    "sandwichs": "Sandviçler",
+    "snacking": "Atıştırmalıklar",
+    "riz": "Pirinç",
+    "huile": "Yağ",
+    "sucre": "Şeker",
+    "farine": "Un",
+    "lait": "Süt",
+    "conserves": "Konserve",
+    "epices": "Baharatlar",
+    "pates": "Makarna",
+    "cereales": "Tahıllar",
+    "viande_poisson": "Et ve balık",
+    "biscuits_snacks": "Bisküvi ve atıştırmalık",
+    "savon": "Sabun",
+    "dentifrice": "Diş macunu",
+    "shampoing": "Şampuan",
+    "creme": "Krem",
+    "parfum": "Parfüm",
+    "serviettes_hygieniques": "Hijyenik ped",
+    "detergent": "Deterjan",
+    "javel": "Çamaşır suyu",
+    "balai_nettoyage": "Süpürge ve temizlik",
+    "insecticide": "Böcek ilacı",
+    "couches": "Bebek bezi",
+    "lait_infantile": "Bebek maması",
+    "cereales_bebe": "Bebek tahılları",
+    "hygiene_bebe": "Bebek hijyeni",
+    "eau": "Su",
+    "jus": "Meyve suyu",
+    "soda": "Gazlı içecek",
+    "biere": "Bira",
+    "vin_alcool": "Şarap ve alkol",
+    "energisant": "Enerji içecekleri",
+    "piles_batteries": "Pil ve aküler",
+    "cahiers": "Defterler",
+    "stylos": "Kalemler",
+    "fournitures": "Kırtasiye malzemeleri",
+    "huile_moteur": "Motor yağı",
+    "pieces": "Parçalar",
+    "maison_entretien": "Ev ve temizlik",
+    "mode_textile": "Moda ve tekstil",
+    "bricolage_quincaillerie": "Yapı market ve hırdavat",
+    "automobile_moto": "Otomobil ve motosiklet",
+    "piece": "Adet",
+    "paquet": "Paket",
+    "boite": "Kutu",
+    "bouteille": "Şişe",
+    "sac": "Torba",
+    "carton": "Koli",
+    "palette": "Palet",
+    "lot": "Parti"
+  },
+  "guide_content": {
+    "dashboard": {
+      "title": "Kontrol Paneli",
+      "s1": {
+        "t": "Genel Bakış",
+        "d": "Kontrol paneliniz, seçili mağazanın faaliyetlerini gösterir. Sol üstteki seçici üzerinden mağaza değiştirebilirsiniz."
+      },
+      "s2": {
+        "t": "Temel Göstergeler (KPI'lar)",
+        "d": "4 KPI kartı: Günlük Ciro, Günlük Satışlar, Stok Değeri ve Aylık Ciro. Hesaplama yöntemini görmek için her karttaki (i) simgesine dokunun."
+      },
+      "s3": {
+        "t": "Görünümü Özelleştirin",
+        "d": "Hangi bölümlerin görüntüleneceğini seçmek için üst çubuktaki seçenekler simgesine dokunun: KPI'lar, stok sağlığı, hatırlatıcılar, yapay zekâ tahminleri."
+      },
+      "s4": {
+        "t": "Hesap Değiştirin",
+        "d": "Karşılama mesajının altında Çoklu Hesap simgesi görünür. Üst çubuktaki işlem satırını kalabalıklaştırmadan hesap değiştirme penceresini açmak için bunu kullanın."
+      },
+      "s5": {
+        "t": "Plana Göre Sadeleştirilmiş Görünüm",
+        "d": "Mobilde Starter hesabı, Ana Sayfa sekmesi olmadan doğrudan Ürünler ekranında açılır; temel rakamlar Muhasebe bölümündedir. Herkese açık site devre dışı olsa bile Kasa, Muhasebe, Müşteriler, Ayarlar ve E-ticaret sekmesi kullanılabilir. Daha önce alınan siparişlere erişim devam eder. Yönetici mesajları (mesajınız olduğunda görünen megafon simgesi) ve açık/koyu tema düğmesi tüm sekmelerde üst çubukta yer alır; yeni bir mesaj ilk olarak bir pencerede açılır. Gelişmiş analiz blokları, dönemsel envanter sayımı ve kontrol panelindeki yapay zekâ bileşenleri yalnızca Enterprise planına özeldir."
+      },
+      "s6": {
+        "t": "Stok Sağlığı",
+        "d": "Stok durumları ana kartların hemen altında görünür. Ürünler ekranını ilgili filtreyle açmak için bir karta dokunun: tükenenler, düşük stok veya fazla stok."
+      },
+      "s7": {
+        "t": "Son Kullanma Tarihi Uyarıları",
+        "d": "30 gün içinde son kullanma tarihi dolacak partiler burada görünür. Bozulabilir ürünlerinizi geç kalmadan yönetin."
+      },
+      "s8": {
+        "t": "Akıllı Yeniden Stoklama",
+        "d": "Sistem satışlarınızı analiz eder ve sipariş edilmesi gereken ürünleri önerir. Ürüne bağlı bir tedarikçi zaten varsa doğrudan sipariş oluşturabilirsiniz. Aksi hâlde, sipariş vermeden önce doğru tedarikçiyi bağlamak için ürün kartını açın."
+      },
+      "s9": {
+        "t": "İstatistikler ve Geçmiş",
+        "d": "Sayfa altındaki düğmeler: 'İstatistikler' grafikleri (ciro, ödemeler, en çok satan ürünler) açar; 'Geçmiş' ise tüm stok hareketlerini gösterir."
+      },
+      "s10": {
+        "t": "Raporu Paylaşın",
+        "d": "Üst çubuktaki paylaşım simgesi, WhatsApp, e-posta veya başka herhangi bir uygulama üzerinden gönderebileceğiniz günlük bir HTML raporu oluşturur."
+      },
+      "s11": {
+        "t": "Bildirim Merkezi",
+        "d": "Bildirimler düğmesi artık gerçek bir mesaj merkezi açar. Rozet okunmamış bildirim sayısını gösterir; bir mesajı açarak okundu olarak işaretleyebilir veya hepsini tek seferde okundu yapabilirsiniz."
+      }
+    },
+    "products": {
+      "title": "Ürün Yönetimi",
+      "s1": {
+        "t": "Doğru Mağazayla Başlayın",
+        "d": "Bir ürün oluşturmadan, düzenlemeden veya sayım yapmadan önce uygulamanın üst kısmında görünen aktif mağazayı her zaman kontrol edin. Bu ekranda görünen tüm ürünler, miktarlar ve hareketler o mağazaya bağlıdır."
+      },
+      "s2": {
+        "t": "Bir Ürünü Hızla Bulun",
+        "d": "Ad, SKU veya barkod ile arama yapın, ardından kategorilerle daraltın. Bu yöntem, bir düzeltme, satış veya kontrol öncesinde belirli bir ürünü bulmanın en hızlı yoludur."
+      },
+      "s3": {
+        "t": "Sektörünüze Uygun Kategoriler",
+        "d": "Dişli çark simgesi üst kısımda görünür kalır. Kendi kategorilerinizi oluşturmak ve sektörünüze uygun kategorileri (eczane, bakkal, süpermarket vb.) içe aktarmak için bu düğmeyi açın."
+      },
+      "s4": {
+        "t": "Stok Durumunu Okuyun",
+        "d": "Her kart veya satır aciliyeti fark etmenize yardımcı olur: miktar sıfırsa tükendi, eşiğin altındaysa düşük stok, miktar aşırı yükseldiyse fazla stok, her şey dengedeyse normal stok."
+      },
+      "s5": {
+        "t": "Verilerinizi Aktarın",
+        "d": "Başka bir yazılımdan, bir Excel dosyasından veya bir defterden mi geçiyorsunuz? Ekle > Verilerimi Aktar yolunu açın: yapay zekâ dosyanızı (Excel, CSV, PDF veya fotoğraf) okur; ürünlerinizi, müşterilerinizi ve borçlarını, satış geçmişinizi ve giderlerinizi tespit ederek kaydetmeden önce size önizleme sunar. Bir içe aktarma işlemi 30 gün boyunca geri alınabilir."
+      },
+      "s6": {
+        "t": "Ürün Kartı Oluşturun veya Düzenleyin",
+        "d": "Ad, SKU, başlangıç miktarı, birim, fiyatlar, eşikler, kategori, bağlı tedarikçiler ve takip için gerekli diğer bilgileri girmek için ürün kartını açın. Tedarikçi teslim alımından gelindiğinde ad, alış fiyatı ve miktar önceden doldurulmuş olabilir; bunları kontrol edip manuel düzenlemeyi satış fiyatına odaklayın. Mevcut bir kartta gösterilen alış maliyeti Ağırlıklı Ortalama Maliyet'e (AOM) karşılık gelir ve artık doğrudan değiştirilemez; yeniden hesaplamak için bir stok girişi kullanın. Bir fotoğrafı kaldırırsanız, ürün görselini de silmek için kartı kaydedin."
+      },
+      "s7": {
+        "t": "Tedarik Sürecini Hazırlayın",
+        "d": "Bir ürünün yeniden stoklanması gerektiğinde, önce doğru tedarikçiyi arayın veya hâlihazırda bağlı tedarikçileri yönetin. Bu adım, daha sonra daha hızlı sipariş vermenizi ve akıllı önerileri geliştirmenizi sağlar."
+      },
+      "s8": {
+        "t": "Ekrandan Ayrılmadan Stoku Düzenleyin",
+        "d": "Hızlı işlemler; giriş, çıkış, düzeltme veya başka bir basit hareketi kaydetmeye yarar. Stok girişi sırasında AOM değerini otomatik güncellemek için gerçekten ödenen birim alış fiyatını girebilirsiniz. Bunları teslimatlar, kayıp, kırılma veya sayım düzeltmeleri için kullanın."
+      },
+      "s9": {
+        "t": "Birden Fazla Ürünü Tek Seferde İçe Aktarın",
+        "d": "Ürünler ekranında listenin üstündeki «Ekle» menüsünü açın. Ekranda «Ürün yok» yazıyorsa «Ürün ekle» düğmesi de aynı menüyü açar. Bir mesajdan, irsaliyeden veya nottan alınan listeyi yapıştırmak için «Metinle İçe Aktar» seçeneğini kullanın, ardından oluşturulan ürünleri kontrol edin. CSV veya Excel dosyası yüklemek için «CSV ile İçe Aktar» seçeneğini seçin ve onaylamadan önce önizlemeyi inceleyin. kg, g, L veya ml gibi birimler doğru belirtildiyse otomatik olarak algılanabilir. Aynı barkod, aynı mağazada iki ürün tarafından kullanılamaz."
+      },
+      "s10": {
+        "t": "Toplu Taramayı Kullanın",
+        "d": "Seri tarama, çok sayıda ürün teslim alırken veya stok sayımı yaparken oldukça faydalıdır. Her ürün kartını tek tek açmadan zaman kazanmak için birden fazla barkodu art arda okutun."
+      },
+      "s11": {
+        "t": "Ürün Geçmişini İnceleyin",
+        "d": "Bir miktarın neden değiştiğini, işlemi kimin yaptığını ve ne zaman gerçekleştiğini anlamak için geçmişi kullanın. Starter planında Ürünler menüsündeki Geçmiş ve İstatistikler pencereleri kapatıldığında, Android geri tuşu dâhil, izinli bir bölüme geri döner."
+      },
+      "s12": {
+        "t": "Fiziksel Yerleşimi Düzenleyin",
+        "d": "Bu ekran hesabınızda etkinse her ürünü belirli bir konuma atayabilirsiniz. Bu sayede ürünlerinizi yerleştirmek, bulmak, saymak ve aktarmak çok daha kolay olur."
+      },
+      "s13": {
+        "t": "Kontrol Etmek veya Paylaşmak İçin Dışa Aktarın",
+        "d": "Kataloğunuzu kontrol etmek, paylaşım hazırlamak veya bir çalışma kopyası saklamak için dışa aktarmayı kullanın. Son değişikliklerin işlendiğinden emin olmak için her zaman uygulamaya dönüp kontrol edin."
+      },
+      "s14": {
+        "t": "Çoklu Seçimi Kullanın",
+        "d": "Seçili ürünlerin fiyatlarını veya stoklarını değiştirmek, kataloğu dışa aktarmak ya da ürünleri çöp kutusuna göndermek için alttaki işlem çubuğunu kullanın. Fiyat ve Stok penceresinde seçili ürünleri hızla arayabilir, adlarını düzeltebilir, listeden çıkarabilir ve adı, fiyatları ve stokuyla yeni bir ürün oluşturabilirsiniz. «Tümünü Seç» düğmesi, ürünler birden fazla sayfada yüklense bile görünür listenin tamamını kapsar. Stok için gerçek stok miktarını girin: Stockman yalnızca farkları stok hareketi olarak kaydeder."
+      }
+    },
+    "locations": {
+      "title": "Depolama Konumları",
+      "s1": {
+        "t": "Bu Ekran Ne İşe Yarar",
+        "d": "Bu ekran, deponuzun, mağazanızın veya antreponuzun gerçek yerleşim düzenini yansıtmak için kullanılır. Her ürünün nerede olduğunu bilmenize ve yerleştirme, sayım veya sipariş hazırlama sırasında zaman kazanmanıza yardımcı olur."
+      },
+      "s2": {
+        "t": "Basit Bir Yapıyla Başlayın",
+        "d": "Önce çalışma tarzınıza en uygun düzen türünü seçin: koridorlar, bölgeler, reyonlar, seviyeler, raflar veya tercih ettiğiniz başka bir yapı. Başka bir işletmeyle aynı terimleri kullanmak zorunda değilsiniz."
+      },
+      "s3": {
+        "t": "Seviyeleri Yapılandırın",
+        "d": "Her seviye yerleşiminizin bir katmanını temsil eder. Örneğin: bölge, ardından reyon, ardından raf. Yönetimi gereksiz yere ağırlaştırmamak için yalnızca gerçekten işinize yarayan seviyeleri ekleyin."
+      },
+      "s4": {
+        "t": "Tek Seferde Birden Fazla Konum Oluşturun",
+        "d": "Konumları tek tek oluşturmak yerine eksiksiz bir seri tanımlamak için rehberli oluşturmayı kullanın. Çalışma şeklinize göre numaralandırma veya serbest adlar seçebilirsiniz."
+      },
+      "s5": {
+        "t": "Oluşturmadan Önce Gözden Geçirin",
+        "d": "Onaylamadan önce önizlemeyi ve oluşturulacak konum sayısını mutlaka kontrol edin. Bu adım, aşırı büyük, yanlış adlandırılmış veya gereksiz yere karmaşık bir yapı oluşturmanızı önler."
+      },
+      "s6": {
+        "t": "Ürünü Doğru Konuma Atayın",
+        "d": "Yapı oluşturulduktan sonra her ürünü doğru konumla eşleştirmek için ürün kartını kullanın. Bu sayede ürünlerinizi filtreleyebilir, stoku daha sağlıklı sayabilir ve aradığınız ürünü daha hızlı bulabilirsiniz."
+      },
+      "s7": {
+        "t": "Düzeni Güncel Tutun",
+        "d": "Yerleşiminiz değiştiğinde bir konum atamasını düzeltebilir, arşivleyebilir, yeniden etkinleştirebilir veya ürünü başka bir konuma aktarabilirsiniz. Güvenilir bir yapı korumak için bunu mağazanız değiştikçe düzenli olarak yapın."
+      }
+    },
+    "pos": {
+      "title": "Satış Noktası (POS)",
+      "s1": {
+        "t": "Okut ve Ekle",
+        "d": "Tara düğmesi, ürün listesi açık olmasa bile mobil kasada görünür kalır. Her okutma, onay titreşimiyle birlikte tek bir adet ekler. Bir barkod aynı mağazada birden fazla ürün tarafından paylaşılıyorsa Stockman, kasa hatasını önlemek için eklemeyi engeller."
+      },
+      "s2": {
+        "t": "Sepet Yönetimi",
+        "d": "+/− düğmeleriyle miktarları ayarlayın, bir satırı silin veya tüm sepeti temizleyin. Toplam gerçek zamanlı olarak hesaplanır ve panel açık modda da rahatça okunur."
+      },
+      "s3": {
+        "t": "Çoklu Oturum",
+        "d": "Üstteki sekmeler üzerinden birden fazla sepeti aynı anda yönetin (Müşteri 1, Müşteri 2...). '+' düğmesi yeni bir sepet oluşturur."
+      },
+      "s4": {
+        "t": "Satır Bazlı İndirim",
+        "d": "İlgili ürüne yüzde veya sabit tutar indirimi uygulamak için her sepet satırında görünen İndirim düğmesini kullanın."
+      },
+      "s5": {
+        "t": "Müşteri ve Sadakat",
+        "d": "Mevcut bir müşteriyi bağlayın veya 2 saniyede yeni müşteri oluşturun. Sadakat puanları otomatik olarak birikir."
+      },
+      "s6": {
+        "t": "Tahsilat",
+        "d": "Müşterinin kullandığı ödeme yöntemini kaydedin: nakit, mobil para, kart, havale veya müşteri açık hesabı. Bu bilgi satış, kasa ve muhasebe takibinde kullanılır."
+      },
+      "s7": {
+        "t": "Para Üstü Hesaplayıcı",
+        "d": "Nakit ödemede alınan tutarı girin. Uygulama verilecek para üstünü hesaplar ve banknot önerileri sunar."
+      },
+      "s8": {
+        "t": "Dijital Fiş",
+        "d": "Onaylandıktan sonra yerel fiş çevrimdışı olsanız bile görünür kalır. Yazdırma işlemi, web üzerinde temiz bir görünüm sağlamak için özel bir sayfa düzeni kullanır."
+      }
+    },
+    "accounting": {
+      "title": "Finans Yönetimi",
+      "s1": {
+        "t": "Dönemler ve Filtreler",
+        "d": "Üstteki seçici üzerinden performansınızı 7 gün, 30 gün, 90 gün, 365 gün veya özel bir dönem için analiz edin. Mobil Starter planında «Bugün» filtresi, gece yarısından itibaren o günün cirosunu gösterir."
+      },
+      "s2": {
+        "t": "Açıklamalı KPI'lar",
+        "d": "KPI kartları rakamlarınızı (ciro, kâr marjları, giderler, stok, kayıplar) özetler. Gösterilen oranlar zaten % cinsindendir ve her kart eksiksiz bir detay görünümü açar."
+      },
+      "s3": {
+        "t": "Giderler",
+        "d": "Giderlerinizi kategoriye göre (Kira, Maaş, Nakliye vb.) ekleyin. Ardından geçmişi çoğaltmadan doğru dönemi incelemek için Tümünü Gör, Ay veya Yıl filtresini kullanın. Çevrimdışı durumda gider, bekleyen kayıt olarak görünür kalır ve bağlantı geldiğinde otomatik olarak senkronize edilir."
+      },
+      "s4": {
+        "t": "PDF Faturalar",
+        "d": "Mevcut bir satıştan veya manuel olarak KDV'li profesyonel faturalar oluşturun. Çevrimdışıysanız fatura yerel olarak hazırlanır ve senkronizasyon sırasında tamamlanır."
+      },
+      "s5": {
+        "t": "Grafikler",
+        "d": "Günlük ciro değişimini ve ödeme yöntemine göre (Nakit, Mobil Para, Kart vb.) dağılımı görselleştirin."
+      },
+      "s6": {
+        "t": "Dönem Filtresi",
+        "d": "Her satış veya gider bloğu artık Tümünü Gör, Ay ve Yıl seçeneklerini sunar. Yıl modunda, görüntülenen yıla bağlı belirli bir ayı da doğrudan seçebilirsiniz."
+      },
+      "s7": {
+        "t": "Performans",
+        "d": "En çok satan ürünlerinizi (satış adedi + ciro), en iyi kategorilerinizi ve kâr marjına göre en kârlı ürünlerinizi keşfedin."
+      },
+      "s8": {
+        "t": "CSV Dışa Aktarma",
+        "d": "Dış muhasebe sisteminiz veya vergi beyannameniz için tüm muhasebe verilerinizi CSV formatında dışa aktarın."
+      }
+    },
+    "crm": {
+      "title": "Müşteriler ve Sadakat",
+      "s1": {
+        "t": "Müşteri Rehberi",
+        "d": "Her müşteri için bir kart oluşturun (ad, telefon, e-posta, kategori, doğum günü). Ad veya telefonla arayın, sadakat kademesine göre filtreleyin."
+      },
+      "s2": {
+        "t": "Sadakat Kademeleri",
+        "d": "Alışveriş tutarına göre otomatik 4 seviye: Bronz, Gümüş, Altın, Platin. Müşteriye bağlı her satışta puanlar otomatik olarak birikir."
+      },
+      "s3": {
+        "t": "Borçlar ve Alacaklar",
+        "d": "Hesap sekmesinde manuel bir borç ekleyin veya bir tahsilat kaydedin. Çevrimdışı durumda işlem beklemeye alınır, müşteri kartında görsel bir uyarı ile gösterilir ve bağlantı geldiğinde otomatik senkronize edilir."
+      },
+      "s4": {
+        "t": "Pazarlama Kampanyaları",
+        "d": "CRM hızlı işlem kartlarından hedefli kampanyalar başlatın: tüm müşteriler, kademeye göre, kategoriye göre veya manuel seçim."
+      },
+      "s5": {
+        "t": "Promosyonlar",
+        "d": "CRM hızlı işlem kartlarından promosyonlar (% veya sabit tutar) oluşturun ve kolayca güncelleyin."
+      },
+      "s6": {
+        "t": "Doğrudan İletişim",
+        "d": "Müşteri kartından tek dokunuşla arayın, SMS gönderin, WhatsApp açın veya e-posta gönderin."
+      },
+      "s7": {
+        "t": "Bağlantılı Müşteri Notları",
+        "d": "Müşteri kartından bir not kaydettiğinizde bu not CRM içinde saklanır, müşterinin geçmişine eklenir ve ayrıca Notlar ve Hatırlatıcılar bölümünde bağlantılı bir not oluşturur."
+      },
+      "s8": {
+        "t": "PDF ve CSV Dışa Aktarma",
+        "d": "Üst çubuktaki simgelerden tüm müşteri listenizi PDF (rapor) veya CSV (ham veri) olarak dışa aktarın."
+      }
+    },
+    "suppliers": {
+      "title": "Tedarikçi İlişkileri",
+      "s1": {
+        "t": "Etkileşimli Rehber",
+        "d": "Bir tedarikçiyi hızla arayın, mesaj gönderin veya kartını açın. Her kart bağlı ürünleri, günlüğü, faturaları ve sipariş geçmişini bir araya getirir."
+      },
+      "s2": {
+        "t": "Pazaryeri ve Filtreler",
+        "d": "Ürün, şehir, kategori veya fiyata göre tedarikçi arayın. Filtreler, sipariş vermeden veya bir ürünü kalıcı olarak bağlamadan önce en uygun satıcıyı bulmanıza yardımcı olur."
+      },
+      "s3": {
+        "t": "Bağlı Ürünler ve Ana Tedarikçi",
+        "d": "Tedarikinizi güvenceye almak için bir ürüne bir veya daha fazla tedarikçi bağlayın. Ardından yeniden stoklama ve gelecek siparişleri kolaylaştırmak için bir ana tedarikçi belirleyin."
+      },
+      "s4": {
+        "t": "Siparişler ve Teslim Alma",
+        "d": "Satın alma siparişleri oluşturun, satırları kontrol edin ve teslimat ulaştığında tam veya kısmi teslim alımı onaylayın. Teslim alınan bir ürün stoğunuzda henüz yoksa, oluşturma düğmesi artık önceden doldurulmuş bir ürün kartı açar ve ardından bunu teslim alıma bağlamak üzere geri döner."
+      },
+      "s5": {
+        "t": "Akıllı Yeniden Stoklama",
+        "d": "Akıllı öneriler hangi ürünü ve hangi tedarikçiden sipariş etmeniz gerektiğini görmenize yardımcı olur. Ürünleriniz düzgün bağlandığında ve satışlarınız doğru kaydedildiğinde öneriler çok daha güvenilir olur."
+      },
+      "s6": {
+        "t": "Tedarikçi Faturaları",
+        "d": "Daha düzenli bir satın alma geçmişi tutmak ve nelerin teslim alınıp ödendiğini daha kolay bulmak için tedarikçiye veya bir siparişe bağlı fatura ekleyin."
+      }
+    },
+    "onlineOrders": {
+      "title": "Online Siparişler",
+      "s1": {
+        "t": "Müşterilerinizin Siparişleri",
+        "d": "Bu sekme, müşterilerinizin online mağazanızdan verdiği siparişleri bir araya getirir. Tedarikçi siparişleri ve iadeleri ise Tedarikçiler ekranındaki «Tedarikçi siparişleri» düğmesinde yer alır."
+      },
+      "s2": {
+        "t": "Bir Siparişi İşleyin",
+        "d": "Her sipariş bir sonraki adımı öne çıkarır: ödemeyi onayla, hazırla, hazır olarak işaretle ve teslim et. «Ödeme alındı» işlemi, siparişin stoğunu rezerve eder."
+      },
+      "s3": {
+        "t": "Onaylanmamış Ödemeyle Teslim Etme",
+        "d": "Teslimat sırasında müşterinin kapıda ödeme yapıp yapmadığını belirtin. Ödeme yapılmadıysa satış açık hesap olarak kaydedilir ve ödeme alındığında kapatılır."
+      }
+    },
+    "orders": {
+      "title": "Tedarikçi Siparişleri",
+      "s1": {
+        "t": "Bu Ekran Nerede Bulunur",
+        "d": "Tedarikçi siparişleri, Tedarikçiler ekranındaki «Tedarikçi siparişleri» düğmesinden açılır. Siparişler sekmesi yalnızca online müşterilerinizin siparişleri içindir."
+      },
+      "s2": {
+        "t": "Arama ve Filtreler",
+        "d": "Referans, tedarikçi, not veya ürüne göre sipariş arayın. Ana işlemler üst kısımda görünür kalır ve «Filtreler» paneli durum, dönem ve tedarikçiye göre daraltma yapmanızı sağlar."
+      },
+      "s3": {
+        "t": "Yeni Sipariş",
+        "d": "Tedarikçiyi seçerek bir sipariş oluşturun, ardından miktar ve fiyatlarla birlikte ürünleri ekleyin. Onaylamadan önce tahmini teslimat tarihini ve notları gözden geçirin."
+      },
+      "s4": {
+        "t": "Duruma Göre Takip",
+        "d": "Durum bilgisi siparişin hangi aşamada olduğunu gösterir: beklemede, onaylandı, gönderildi, teslim edildi veya iptal edildi. Takip etmek, teslim almak veya bir gecikmeyi yönetmek için bunu kullanın."
+      },
+      "s5": {
+        "t": "Teslim Alma ve Stok",
+        "d": "Gerçekten teslim edilen miktara göre tam veya kısmi teslim alımı onaylayın. Teslim alma ekranından yeni bir ürün oluşturursanız Stockman bilinen bilgileri önceden doldurur ve onay sırasında aynı miktarın iki kez sayılmasını önler. Kısmi teslim alımda, nihai fatura sipariş fiyatından farklıysa gerçek fatura fiyatını da girebilirsiniz."
+      },
+      "s6": {
+        "t": "İadeler ve Alacak Dekontları",
+        "d": "Ürün iade etmek, iade durumunu takip etmek ve işlem tamamlandığında oluşturulan alacak dekontunu görüntülemek için iadeler sekmesine geçin."
+      },
+      "s7": {
+        "t": "Fatura İçe Aktarın",
+        "d": "Arşivlemek ve sipariş takibinde faydalı bazı bilgileri otomatik doldurmak için kameradan veya galeriden bir fatura görseli içe aktarın."
+      }
+    },
+    "alerts": {
+      "title": "Stok Uyarıları",
+      "s1": {
+        "t": "Uyarı Türleri",
+        "d": "Kırmızı (tükendi = 0), Turuncu (düşük stok ≤ eşik), Mavi (fazla stok > 3× eşik), Gri (hareketsiz: 30+ gün satış yok), Sarı (yaklaşan son kullanma tarihi). Aynı ürün için gereksiz tekrarları önlemek amacıyla tükenme uyarısı artık düşük stok uyarısının yerini alır."
+      },
+      "s2": {
+        "t": "Yapay Zekâ Anomalileri",
+        "d": "Yapay zekâ şüpheli hareketleri ve olağan dışı eğilimleri tespit eder. Mor uyarılar bu anomalileri bildirir."
+      },
+      "s3": {
+        "t": "Özelleştirilebilir Kurallar",
+        "d": "Eşiklerinizi belirleyin: düşük stok, fazla stok, hareketsiz gün sayısı ve son kullanma tarihi uyarısı. Her mağazanın kendi kuralları olabilir."
+      },
+      "s4": {
+        "t": "Anlık Bildirimler",
+        "d": "Okunmamış uyarılar uyarı simgesi üzerinde görünür. Bir ürüne bağlı bildirimler, doğrudan ilgili ürün kartını doğru bağlamla açar."
+      },
+      "s5": {
+        "t": "Çözümleme",
+        "d": "Uyarıları okundu olarak işaretleyin veya listeden doğrudan harekete geçin (sipariş verin, stoku düzenleyin)."
+      }
+    },
+    "activity": {
+      "title": "Etkinlik Akışı",
+      "s1": {
+        "t": "Günlüğün Rolünü Anlayın",
+        "d": "Bu ekran, hesabınızda ve aktif mağazada kaydedilen önemli işlemleri bir araya getirir. Yakın tarihli bir işlemi doğrulamak, bir olayı anlamak veya belirli bir anda ne olduğunu görmek için bunu kullanın."
+      },
+      "s2": {
+        "t": "Bir Satırı Doğru Sırada Okuyun",
+        "d": "Önce modüle, ardından saate, sonra da satırın ana metnine bakın. Bu hızlı okuma yöntemi önce ilgili alanı, ardından yapılan işlemi ve son olarak ayrıntılı bağlamı anlamanızı sağlar."
+      },
+      "s3": {
+        "t": "İşlemi Kimin Yaptığını Belirleyin",
+        "d": "Satırda görünen ad, işlemi hangi kullanıcının gerçekleştirdiğini gösterir. Bunu ekip kontrolleri, iç denetimler ve bir anomali sonrası takip için kullanın."
+      },
+      "s4": {
+        "t": "Mağaza Bağlamını Göz Önünde Bulundurun",
+        "d": "Birden fazla mağaza yöneten bir hesapta geçmişi her zaman doğru aktif mağaza seçiliyken inceleyin. Doğru bağlamda değilseniz aynı işlem farklı bir anlam taşıyabilir."
+      },
+      "s5": {
+        "t": "Kontrol Gerektiğinde Dışa Aktarın",
+        "d": "Bir takibi paylaşmanız, bir dönemi arşivlemeniz veya birden fazla olayı başka bir ortamda sakin kafayla incelemeniz gerektiğinde dışa aktarma özelliğini kullanın."
+      },
+      "s6": {
+        "t": "Sonuca Varmadan Önce Yenileyin",
+        "d": "Bir değerlendirmeyi kesinleştirmeden önce ekranı aşağı çekerek yenileyin. Böylece eski bir sürüme değil, en güncel günlüğe baktığınızdan emin olursunuz."
+      }
+    },
+    "users": {
+      "title": "Kullanıcı Yönetimi",
+      "s1": {
+        "t": "Doğru Görevle Hesap Oluşturun",
+        "d": "Bir kişi eklemeden önce gerçekte ne yapması gerektiğini belirleyin: satış yapmak, stoku yönetmek, muhasebeyi takip etmek, bir veya daha fazla mağazayı yönetmek. Bu sayede baştan doğru erişim düzeyini verebilirsiniz."
+      },
+      "s2": {
+        "t": "İzinleri Modül Modül Ayarlayın",
+        "d": "Her çalışma alanı için kişinin hiçbir şey görmemesini, yalnızca görüntülemesini veya düzenleme de yapabilmesini seçin. Gereğinden geniş erişim vermemek için modül modül ilerleyin."
+      },
+      "s3": {
+        "t": "Yönetici ve Çalışan Ayrımı Yapın",
+        "d": "Bir yönetici profili, verdiğiniz haklara bağlı olarak daha fazla alanı denetleyebilir. Standart bir çalışanın yetkileri ise net bir kontrol sağlamak için yalnızca görevine uygun işlemlerle sınırlı kalmalıdır."
+      },
+      "s4": {
+        "t": "Erişimi Doğru Mağazalarla Sınırlandırın",
+        "d": "Her ekip üyesi için yetkili olduğu mağazaları seçin. Bir kullanıcı yalnızca fiilen çalışması gereken mağazaları görmelidir."
+      },
+      "s5": {
+        "t": "Erişim Bilgilerini Düzgün İletin",
+        "d": "Hesap oluşturulduktan sonra e-posta adresini, ilk şifreyi, mobil açma/indirme bağlantısını ve yedek web bağlantısını hemen paylaşın. Şifre daha sonra kaybolursa yeni bir giriş denemesinden önce sıfırlanmasını sağlayın."
+      },
+      "s6": {
+        "t": "Hassas Yetkileri Dikkatle Verin",
+        "d": "En yüksek roller, mevcut haklara göre organizasyonu, aboneliği veya mağaza yapısını etkileyebileceğinden yalnızca güvendiğiniz kişilere ayrılmalıdır."
+      },
+      "s7": {
+        "t": "Erişimi Düzeltin veya Kaldırın",
+        "d": "Bir kişi görev değiştirdiğinde, ekipten ayrıldığında veya fazla yetki aldığında izinlerini düzeltmek ya da hesabını silmek için kartına geri dönün. Bu kontrolü düzenli olarak yapın."
+      }
+    },
+    "ecommerce": {
+      "title": "E-ticaret"
+    },
+    "mobileSettings": {
+      "title": "Ayarlar",
+      "s1": {
+        "t": "İlk Yapılandırma",
+        "d": "Stockman Basic mevcut sitenizi korur. İlk öneri gösterildiğinde «Sitemi Yapılandır» seçeneği siteyi etkinleştirmeden Online Mağaza bölümünü açar. «Daha Sonra» seçeneği bu site için tercihinizi tüm cihazlarınızda kaydeder. Sitenizi istediğiniz zaman Ayarlar üzerinden yapılandırabilirsiniz."
+      },
+      "s2": {
+        "t": "Online Mağaza",
+        "d": "Hazır olduğunuzda sitenizi yayına alın. Ayarlar altı açılır kapanır bölüm hâlinde düzenlenmiştir: Gösterilen Ürünler, Görünüm, İletişim Bilgileri, Teslimat, Ödeme ve Alan Adı. Her biri güncel durumunu gösterir ve «Kaydet» düğmesi yalnızca bekleyen bir değişiklik olduğunda görünür. Görünüm bölümünde bir şablon seçin; logoyu, adı, karşılama metinlerini ve rengi düzenleyin, taslak kaydedin, Önizle ile kontrol edin ve ardından yayınlayın: herkese açık site yalnızca yayınladığınızda değişir. Site devre dışı bırakılsa bile alınan siparişlere erişim devam eder. Alan Adı bölümünde alan adınızı girin, gösterilen kayıtları alan adı sağlayıcınızda oluşturun ve doğrulamayı başlatın. Her şey hazır olur olmaz site kendi alan adınıza geçer; Stockman adresi de etkin kalır."
+      },
+      "s3": {
+        "t": "Mağazam",
+        "d": "Kullanıcılar ve İzinler bu bölümün en üstünde yer alır. Kullanıcı eklemek için Pro veya Enterprise planı gerekir. Ayrıca aktif mağazanın adı ve adresi, fişler, faturalar ve KDV ayarları da buradadır. «Daha Fazla Seçenek» alt bilgileri, ön eki ve ödeme koşullarını gösterir."
+      },
+      "s4": {
+        "t": "Yardım",
+        "d": "Bağlantı durumunu ve bekleyen verileri kontrol edin, senkronize edin, destekle iletişime geçin veya bir sorun bildirin."
+      },
+      "s5": {
+        "t": "Hesabım",
+        "d": "Güvenlik, dil, tema, kayıtlı hesaplar ve çıkış işlemleri burada yer alır. «Veriler ve Silme» bölümünden verilerinizi dışa aktarabilir veya hesap silme talebinde bulunabilirsiniz."
+      },
+      "s6": {
+        "t": "Bildirimler",
+        "d": "Bildirimleri etkinleştirin veya devre dışı bırakın. «Daha Fazla Seçenek» mevcut bildirim alma tercihlerini düzenlemenizi sağlar. Daha önce kaydedilmiş gelişmiş ayarlar korunur."
+      },
+      "s7": {
+        "t": "Aboneliğim",
+        "d": "Mevcut planınızı görüntüleyin ve Starter, Pro ile Enterprise planlarını doğrudan karşılaştırın. Kullanılabilir işlemler seçili planın altında yer alır. Fatura bilgileri bölümün en altındadır."
+      },
+      "s8": {
+        "t": "Bilgiler",
+        "d": "Stockman sürümünü, kullanım koşullarını ve gizlilik politikasını görüntüleyin."
+      }
+    },
+    "settings": {
+      "title": "Ayarlar",
+      "s1": {
+        "t": "E-ticaret Sitesi",
+        "d": "Mobilde Online Mağaza, Starter, Pro ve Enterprise için Ayarlar ekranının ilk bölümüdür. Web sürümünde mevcut etiketler ve haklar korunur. Satış noktası ayarları ayrı bir bölümde yer alır."
+      },
+      "s2": {
+        "t": "Sitenin İlk Yapılandırması",
+        "d": "İlk kurulum önerisi E-ticaret sekmesiyle ortaktır. «Sitemi Yapılandır» Online Mağaza bölümünü açar; «Daha Sonra» hiçbir şeyi etkinleştirmez ve normal şekilde devam etmenizi sağlar. Stockman Basic mevcut şablon olarak kalır. Starter ve Pro yapılandırmayı mobilden yapar ve web'de görüntüleme hakkını korur; Enterprise ise yetkileri doğrultusunda web Ayarları üzerinden de yapılandırma yapabilir."
+      },
+      "s3": {
+        "t": "Site Görünümü",
+        "d": "Online Mağaza > Görünüm bölümündeki Site Görünümü bloğu Stockman Basic, Atelier, Marché, Vitrine, Éclat, Prestige ve Bazar şablonlarını sunar: Önizleme bunları gerçek ürünlerinizle gösterir; «Bu şablonu seç» metinleriniz, logonuz ve renginizle bir taslak oluşturur. Site Görünümü ayrıca logoyu, adı, karşılama metinlerini, marka rengini (hazır renk kutucukları veya özel renk kodu) ve şablona göre üç hazır stili, atmosferi, tipografiyi, animasyonları (Yok, Sade veya Belirgin; hareket azaltma tercihine sahip ziyaretçiler için her zaman kapalı) ve her bölümü (kayan duyuru şeridi, kategorilerinizden birine ait koleksiyon, afiş, galeri, müşterilerinizin gerçek yorumları, sık sorulan sorular) bir araya getirir. Telefonda ürün, kategori ve yorum satırları parmakla yatay olarak kaydırılır. Logo, sitenin görsel kitaplığından seçilir: JPEG, PNG veya WebP, en fazla 8 MB, otomatik olarak optimize edilir. Taslak kaydedin, site devre dışı olsa bile 30 dakika geçerli özel bir önizleme açın ve değişiklikleri doğruladıktan sonra yayınlayın. Yayınlamak siteyi tek başına etkinleştirmez. Web'de bu işlemler, sürüm geçmişi (sitenin ilk hâli dâhil) ve görsel düzenleyici (bölümler ve özel sayfalar) yalnızca Enterprise planına özeldir. Özel bir sayfanın bölümleri burada sayfa başlığı altında görünür ve metinleri diğerleri gibi düzenlenir. Görsel düzenleyiciden gizlenen bir bölüm «(sitede gizli)» ibaresiyle belirtilir: metinleri düzenlenebilir kalır ancak sitede görüntülenmez."
+      },
+      "s4": {
+        "t": "Destek ve Sorunlar",
+        "d": "Yardım merkezini, asistanı, destek iletişimini, uzaktan yardımı ve sorun bildirme aracını burada bulabilirsiniz."
+      },
+      "s5": {
+        "t": "Doğru Bölümle Başlayın",
+        "d": "Mobilde Ayarlar düzeni Starter, Pro ve Enterprise arasında tutarlıdır. Rolünüz erişim veriyorsa Mağazam bölümü Kullanıcılar ve İzinler ile başlar, ardından faturaları, fişleri ve KDV'yi toplar. Yardım bölümü destek ve sorun bildirimini içerir; otomatik olan senkronizasyonun durumu ise Bilgiler bölümündedir. Yetkilerinize göre modülleri Hesabım bölümünde; kanalları, e-posta alıcılarını ve eşikleri Bildirimler bölümünde bulabilirsiniz. Mutfak ve Rezervasyonlar yalnızca restoran işletmelerine özeldir."
+      },
+      "s6": {
+        "t": "Hesap ve Uygulama",
+        "d": "Bu bölüm görünümü, dili, hesap tercihlerinizi ve uygulamanın cihazınızdaki bazı çalışma ayarlarını düzenlemenizi sağlar. Google üzerinden oluşturulan hesaplar, ülke veya sektör henüz onaylanmadıysa işletme bilgilerini de buradan tamamlar."
+      },
+      "s7": {
+        "t": "Bu Cihazdaki Hesaplar",
+        "d": "Aynı telefona e-posta adresi ve şifreleriyle birden fazla hesap ekleyin. Böylece her seferinde yeniden tam giriş yapmadan işletme, personel veya tedarikçi alanları arasında geçiş yapabilirsiniz. Telefon kayıtlı her hesabın bildirimlerini alır: başlığın önünde hesap adı görünür ve bildirime dokunmak doğrudan ilgili hesabı açar. «Çıkış Yap» veya «Bu Hesabı Kaldır» işlemi, o hesabın bu telefondaki bildirimlerini durdurur."
+      },
+      "s8": {
+        "t": "Aktif Mağaza",
+        "d": "Seçili satış noktasına ait ayarları burada bulabilirsiniz: kimlik bilgileri, satış belgeleri ve aktif mağazanın pratik bilgileri."
+      },
+      "s9": {
+        "t": "Uyarılar, Hatırlatıcılar ve Faturalandırma",
+        "d": "Uyarıları nasıl alacağınızı, kimlere gönderileceğini ve hangi otomatik kuralların etkin olduğunu buradan belirleyin; ayrıca cihazınızdan test amaçlı anlık bildirim gönderin. Mobil kurulum, hesap oluşturma öncesi sistem hatırlatıcıları ve başlangıç destek yönlendirmesi dâhil yerelleştirilmiş bildirimler hazırlamak için uygulamanın dil ve ülke bilgisini de saklar. Yönetici tarafında yapay zekâ desteği bir başlık, mesaj ve hedef önerebilir ancak gönderim her zaman manuel olarak onaylanır. Uygulama içi mesajlar ve e-postalar, bir hedef tanımlandığında doğrudan açma düğmesi de gösterir."
+      },
+      "s10": {
+        "t": "Güvenlik ve Veriler",
+        "d": "PIN kodu, biyometri, yasal bilgiler, veri dışa aktarma ve hesap silme işlemleri burada toplanmıştır. Hassas bir işlem yapmadan önce mutlaka dikkatlice okuyun."
+      },
+      "s11": {
+        "t": "Kayıtlarınızı Onaylayın",
+        "d": "Bir ayarı değiştirdiğinizde Stockman artık ekran içinde sade bir onay bildirimi gösterir. Ayarlar'dan açılan yasal sayfalar da sizi gereksiz yere kontrol paneline göndermek yerine doğrudan bu ekrana geri döner."
+      }
+    },
+    "planner": {
+      "title": "Notlar, Takvim ve Hatırlatıcılar",
+      "s1": {
+        "t": "Kolayca Erişilen Kişisel Alan",
+        "d": "Bu modül özel notlarınızı ve kişisel hatırlatıcılarınızı bir araya getirir. Stockman tarafından oluşturulan otomatik uyarılardan ayrı tutulur."
+      },
+      "s2": {
+        "t": "Takvimden Hatırlatıcı Oluşturun",
+        "d": "O tarih önceden doldurulmuş yeni bir hatırlatıcı açmak için takvimde doğrudan bir güne dokunun."
+      },
+      "s3": {
+        "t": "Notlar Ayrı Tutulur",
+        "d": "Tarihsiz notlar kendi bölümlerinde görünür. CRM üzerinden oluşturulan bir not, anlaşılır kalması için müşterinin adını da gösterir."
+      },
+      "s4": {
+        "t": "Saati Yazmadan Seçin",
+        "d": "Bir tarih seçtikten sonra telefonun yerel saat seçicisiyle istediğiniz saati kolayca belirleyin. Uygulama içi ve anlık bildirim kanalları varsayılan olarak etkindir."
+      },
+      "s5": {
+        "t": "Bir Öğeyi Tamamlayın veya Yeniden Açın",
+        "d": "Bir görevi bitirdiğinizde tamamlandı olarak işaretleyin. Daha sonra tekrar ilgilenmeniz gerekirse yeniden açabilirsiniz."
+      }
+    },
+    "subscription": {
+      "title": "Abonelik",
+      "s1": {
+        "t": "Önce Durumunuzu Kontrol Edin",
+        "d": "Öncelikle erişiminizin aktif, deneme süresinde, kısıtlı veya süresi dolmuş olup olmadığını kontrol edin. Bu blok hemen işlem yapmanız gerekip gerekmediğini ya da hesabınızın normal çalışıp çalışmadığını anında gösterir."
+      },
+      "s2": {
+        "t": "Planları Gerçek Kullanımınızla Karşılaştırın",
+        "d": "Yalnızca fiyata bakarak karar vermeyin. İşletmenize en uygun planı seçmek için özellikle limitleri, mağaza sayısını, izin verilen ekip sayısını ve sunulan araçları karşılaştırın."
+      },
+      "s3": {
+        "t": "Enterprise Planını Keşfedin",
+        "d": "Enterprise'ı seçin ve telefonunuzda hâlihazırda oturumu açık olan hesabınızla Stockman Web'de kontrol panelini açmak için «Enterprise'ı Keşfet» seçeneğine dokunun."
+      },
+      "s4": {
+        "t": "Ödeme Yöntemini Kaydedin",
+        "d": "Ödeme yöntemi yalnızca müşterinin satışı nasıl ödediğini not etmek içindir. Ödeme bağlantısı açmaz ve herhangi bir harici tahsilat başlatmaz."
+      },
+      "s5": {
+        "t": "Mevcut Aboneliği Geri Yükleyin",
+        "d": "Yeniden kurulum, cihaz değişikliği veya tekrar giriş sonrasında daha önce ödeme yaptıysanız geri yükleme seçeneğini kullanın. Uygulama artık planı daha kapsamlı şekilde tanır ve Starter'da takılı kalmamanız için durumunuzu otomatik olarak yeniler."
+      },
+      "s6": {
+        "t": "Hatırlatıcıları ve Yenilemeyi Takip Edin",
+        "d": "Kesinti yaşamamanız için vade öncesinde hatırlatıcılar gönderilebilir. Bir ödeme sonrası emin olmak veya sonraki yenileme tarihini doğrulamak için bu ekrana tekrar göz atın."
+      },
+      "s7": {
+        "t": "Yasal Bağlantıları İnceleyin",
+        "d": "Yenileme, iptal ve veri işleme kurallarını yeniden okumak istediğinizde abonelik ekranından her zaman kullanım koşullarını ve gizlilik politikasını açabilirsiniz."
+      },
+      "s8": {
+        "t": "Yapay Zekâ Limitlerini Anlayın",
+        "d": "Bazı yapay zekâ özellikleri aktif planınıza bağlıdır. Günlük özet günde bir kez ile sınırlı kalırken anomali tespiti, fiyat önerisi veya açıklama oluşturma gibi özellikler üst planlara ayrılmış olabilir."
+      }
+    },
+    "restaurantDashboard": {
+      "title": "Restoran Yönetimi",
+      "s1": {
+        "t": "Günün Servisi",
+        "d": "Günlük ciroyu, servis edilen kişi sayısını, ortalama fiş tutarını ve salon doluluğunu takip edin."
+      },
+      "s2": {
+        "t": "Salon ve Mutfak",
+        "d": "Restoran kontrol paneli açık masaları, mutfak fişlerini ve beklenen rezervasyonları bir arada gösterir."
+      },
+      "s3": {
+        "t": "Yoğun Saatler",
+        "d": "Saatlik grafik, ön hazırlığınızı ayarlamanız için servisin yoğunlaştığı saatleri görmenize yardımcı olur."
+      },
+      "s4": {
+        "t": "Günün Rezervasyonları",
+        "d": "Gelen misafirleri takip edin ve bilgileri yeniden girmeye gerek kalmadan bir rezervasyonu servise dönüştürün."
+      }
+    },
+    "restaurantProducts": {
+      "title": "Menü ve Reçeteler",
+      "s1": {
+        "t": "Yemek Oluşturun",
+        "d": "Fiyatı, kategorisi, mutfak istasyonu ve üretim yöntemiyle menüye yeni bir yemek ekleyin."
+      },
+      "s2": {
+        "t": "Reçete Bağlayın",
+        "d": "Siparişe göre veya hibrit hazırlanan bir yemek için doğru malzemelerin düşülmesi amacıyla bir servis reçetesi bağlayın."
+      },
+      "s3": {
+        "t": "Doğru Yöntemi Seçin",
+        "d": "Hazır bir ürün için 'önceden hazırlanmış', anlık hazırlık için 'siparişe göre', ikisi birden geçerliyse 'hibrit' seçeneğini kullanın."
+      },
+      "s4": {
+        "t": "Müsaitlik Durumunu Yönetin",
+        "d": "Mevcut olmayan veya hazırlığı yapılmamış bir yemeği devre dışı bırakarak menüyü mutfakla uyumlu tutun."
+      }
+    },
+    "restaurantPos": {
+      "title": "Restoran Kasası",
+      "s1": {
+        "t": "Masa Bağlayın",
+        "d": "Bir masa seçin veya paket servis için masasız bırakın. Açık sipariş doğru servise bağlı kalır."
+      },
+      "s2": {
+        "t": "Siparişi Oluşturun",
+        "d": "Menüdeki yemekleri sepete ekleyin. Daha önce gönderilen satırlar, geçmişi korumak amacıyla kilitli kalır."
+      },
+      "s3": {
+        "t": "Mutfağa Gönderin",
+        "d": "Açık bir sipariş oluşturun, ardından masayı veya kişi sayısını kaybetmeden servis boyunca yeni yemekler ekleyin."
+      },
+      "s4": {
+        "t": "Servis Notları",
+        "d": "Mutfağa talimat iletmek için satır bazlı («soğansız») veya genel notlar ekleyin."
+      },
+      "s5": {
+        "t": "Hesabı Kapatın",
+        "d": "Masayı boşaltmak ve stok düşümünü doğru şekilde tamamlamak için yemek sonunda siparişin ödemesini alın."
+      }
+    },
+    "restaurantHub": {
+      "title": "Servis Merkezi",
+      "s1": {
+        "t": "Genel Bakış",
+        "d": "Restoran merkezi; masalara, rezervasyonlara, mutfağa ve tezgâh satışına hızlı erişim sunar."
+      },
+      "s2": {
+        "t": "Masalar",
+        "d": "Salonu gerçek zamanlı yönetmek için boş, rezerve veya dolu masaları görüntüleyin."
+      },
+      "s3": {
+        "t": "Rezervasyonlar",
+        "d": "Gelişleri planlayın, masa atayın ve servis için gerekli notları saklayın."
+      },
+      "s4": {
+        "t": "Mutfak",
+        "d": "Mutfağa gönderilen fişler sırasıyla 'beklemede', 'hazır' ve 'servis edildi' aşamalarından geçer."
+      }
+    },
+    "restaurantTables": {
+      "title": "Masa Yönetimi",
+      "s1": {
+        "t": "Masa Durumları",
+        "d": "4 durum: Boş (yeşil), Rezerve (mavi), Dolu (turuncu), Temizleniyor (gri). Durumu değiştirmek için dokunun."
+      },
+      "s2": {
+        "t": "Kapasite",
+        "d": "Müşteri yerleşimini ve rezervasyonları kolaylaştırmak için her masanın kapasitesini girin."
+      },
+      "s3": {
+        "t": "Masa Oluşturun",
+        "d": "Üstteki '+' düğmesiyle bir ad ve kapasite girin. Masa hemen ızgarada görünür."
+      },
+      "s4": {
+        "t": "Servis Sonu",
+        "d": "Hesap ödendiğinde masa, çalışma düzeninize göre boş veya temizleniyor durumuna döner."
+      }
+    },
+    "restaurantReservations": {
+      "title": "Rezervasyonlar",
+      "s1": {
+        "t": "Geliş Planlayın",
+        "d": "Müşterinin adını, saati, kişi sayısını ve özel istekleri kaydedin."
+      },
+      "s2": {
+        "t": "Durumları Takip Edin",
+        "d": "Talep Edildi → Onaylandı → Geldi. Veya: İptal Edildi / Gelmedi. Her durumun kendi renkli etiketi vardır."
+      },
+      "s3": {
+        "t": "Salona Geçirin",
+        "d": "Müşteri geldiğinde masayı atayın ve servisi başlatmak için siparişi açın."
+      }
+    },
+    "restaurantKitchen": {
+      "title": "Mutfak",
+      "s1": {
+        "t": "Gelen Fişler",
+        "d": "Mutfak, kasadan gönderilen yemekleri masa bilgisi, miktarlar ve faydalı notlarla birlikte alır."
+      },
+      "s2": {
+        "t": "Hazır Olarak İşaretleyin",
+        "d": "Tabağın sunuma hazır olduğunu salona bildirmek için bir ürünü veya siparişi hazır durumuna getirin."
+      },
+      "s3": {
+        "t": "Servis Edildi Olarak İşaretleyin",
+        "d": "Sipariş müşteriye ulaştığında servis kaydını net tutmak için servis edildi olarak işaretleyin."
+      },
+      "s4": {
+        "t": "Yenileyin",
+        "d": "Kasadan gönderilen yeni fişleri görmek için sırayı güncelleyin."
+      }
+    },
+    "supplierDashboard": {
+      "title": "Tedarikçi Kontrol Paneli",
+      "s1": {
+        "t": "KPI'larınız",
+        "d": "8 gösterge: ürünler, siparişler, toplam ciro, ortalama puan, bekleyen siparişler, aylık ciro, ortalama sepet, aktif müşteriler. Ayrıntı için (i) simgesine dokunun."
+      },
+      "s2": {
+        "t": "Puanlar ve Yorumlar",
+        "d": "Ortalama puanınızı ve müşterilerinizin yorumlarını inceleyin. Her değerlendirme adı, puanı ve tarihi gösterir."
+      },
+      "s3": {
+        "t": "En Çok Sipariş Edilen Ürünler",
+        "d": "Satılan birim sayısıyla birlikte en çok sipariş edilen 5 ürününüzü keşfedin."
+      },
+      "s4": {
+        "t": "Aktif Müşteriler",
+        "d": "Sizden sipariş veren farklı işletme sayısını ve bu ay oluşturulan ciroyu görün."
+      },
+      "s5": {
+        "t": "Son Siparişler",
+        "d": "Durum, tutar ve tarih bilgisiyle son 5 sipariş. Her siparişi işlemek için ayrıntısına girin."
+      }
+    },
+    "supplierCatalog": {
+      "title": "Katalog Yönetimi",
+      "s1": {
+        "t": "Pratik Hızlı İşlemler",
+        "d": "Tedarikçi kataloğu artık beklenen gerçek kullanım senaryolarını sunar: CSV içe aktarma, metinle oluşturma, hızlı fiyat ve stok düzenleme, çoklu seçim ve silme."
+      },
+      "s2": {
+        "t": "CSV İçe Aktarın",
+        "d": "Katalog dosyanızı hazırlayın, sütunları eşleştirin ve içe aktarmayı onaylayın. Onay öncesinde içe aktarılan ürünlerin hemen görünür mü olacağını yoksa gizli mi tutulacağını seçin."
+      },
+      "s3": {
+        "t": "Metinle Oluşturun",
+        "d": "Hızla birden fazla ürün oluşturmak için ad ; fiyat ; stok ; birim ; kategori ; açıklama biçiminde birden fazla satır yapıştırın."
+      },
+      "s4": {
+        "t": "Hızlı Düzenleme ve Çoklu Seçim",
+        "d": "Hızlı düzenleme artık ad, fiyat, stok ve görünürlük için açık etiketler gösterir. Çoklu seçim ise silme işlemi dâhil aynı anda birden fazla ürün üzerinde işlem yapmanızı sağlar."
+      }
+    },
+    "supplierOrders": {
+      "title": "Alınan Siparişler",
+      "s1": {
+        "t": "Yeni Siparişler",
+        "d": "Bekleyen siparişler burada görünür. Kabul etmeden veya reddetmeden önce ayrıntıları (ürünler, miktarlar, tutar) inceleyin."
+      },
+      "s2": {
+        "t": "Onaylayın ve Gönderin",
+        "d": "Siparişi kabul edin, ardından teslimat yola çıktığında gönderildi olarak işaretleyin."
+      },
+      "s3": {
+        "t": "İşletme Gibi Fatura Oluşturun",
+        "d": "Faturalar sekmesinden artık bir siparişten doğrudan fatura oluşturabilir veya müşteri, ürün satırları, miktarlar ve birim fiyatlarla eksiksiz bir manuel fatura düzenleyebilirsiniz."
+      },
+      "s4": {
+        "t": "Takip ve Geçmiş",
+        "d": "Geçmiş tüm siparişlerinizi takip etmek için duruma veya döneme göre filtreleyin; ardından belge başlığını, müşteriyi, satırları, tutarları ve ödeme durumunu daha anlaşılır bir sırayla okumak için fatura ayrıntılarını açın."
+      }
+    },
+    "supplierSettings": {
+      "title": "Tedarikçi Ayarları",
+      "s1": {
+        "t": "Profiliniz",
+        "d": "Tedarikçi profilinizi tamamlayın: şirket adı, açıklama, iletişim bilgileri, teslimat bölgeleri, ortalama teslimat süresi ve minimum sipariş tutarı."
+      },
+      "s2": {
+        "t": "Belgeler ve Satış Koşulları",
+        "d": "Faturalarınızda ve diğer satış belgelerinizde kullanılacak görünen adı, üst bilgiyi, ön eki, genel satış koşullarınızı ve alt bilgiyi belirleyin."
+      },
+      "s3": {
+        "t": "Kullanım Koşulları ve Gizlilik",
+        "d": "Tedarikçi alanından ayrılmadan doğrudan bu ekrandan Stockman Kullanım Koşullarını ve Gizlilik Politikasını okuyabilirsiniz."
+      },
+      "s4": {
+        "t": "Bu Cihazdaki Hesaplar",
+        "d": "Bu telefona bir işletme, personel veya başka bir tedarikçi hesabı da ekleyin. Böylece her seferinde yeniden giriş yapmadan hesaplar arasında geçiş yapabilirsiniz."
+      },
+      "s5": {
+        "t": "Yardım, Güvenlik ve Silme",
+        "d": "Yardım merkezi, destek iletişimi, şifre yönetimi ve hesap silme seçeneklerine doğrudan tedarikçi ayarlarından erişilebilir."
+      }
+    },
+    "login": {
+      "title": "Giriş Yap",
+      "s1": {
+        "t": "Oturum Açın",
+        "d": "E-posta adresinizi ve şifrenizi girin. Uygulama sizi rolünüze göre otomatik olarak doğru alana ve personel hesapları için yetkili olunan ilk modüle yönlendirir."
+      },
+      "s2": {
+        "t": "Sosyal Hesapla Giriş",
+        "d": "Cihazınıza bağlı olarak Google veya Apple ile devam edebilirsiniz. Mobilde Google, uygulamanın yerel akışı üzerinden açılır. Bu ilk sosyal kaydınızsa Stockman, uygulamaya girmeden önce ülkenizi, telefon numaranızı ve sektörünüzü onaylamanızı ister."
+      },
+      "s3": {
+        "t": "Şifremi Unuttum",
+        "d": "Şifre sıfırlama e-postası almak için 'Şifremi unuttum' seçeneğine dokunun."
+      },
+      "s4": {
+        "t": "Demo Modu",
+        "d": "Kayıt olmadan, hazır verilerle uygulamayı deneyin. Oturum belirli bir süre sonunda sona erer."
+      }
+    },
+    "register": {
+      "title": "Kayıt Ol",
+      "s1": {
+        "t": "Hesap Oluşturun",
+        "d": "Ad, e-posta, şifre ve telefon bilgilerinizi girin. Profilinizi seçin: İşletme veya Tedarikçi."
+      },
+      "s2": {
+        "t": "Faaliyet Sektörü",
+        "d": "21 sektör arasından seçim yapın (Bakkal, Eczane, Restoran vb.). Bu seçim varsayılan kategorileri ve görünür modülleri belirler."
+      },
+      "s3": {
+        "t": "Ülke",
+        "d": "Faaliyet gösterdiğiniz ülkeyi seçin. Para birimi ve bölgesel ayarlar otomatik olarak uyarlanır."
+      },
+      "s4": {
+        "t": "Google ile Kayıt",
+        "d": "Mobilde hesabınızı Google üzerinden oluşturduğunuzda Stockman, doğru para birimini uygulamak ve klasik akıştaki gibi SMS doğrulamasına geçmek için girişten hemen sonra ülkenizi, telefonunuzu ve sektörünüzü onaylamanızı ister."
+      }
+    },
+    "pin": {
+      "title": "PIN Kodu ve Biyometri",
+      "s1": {
+        "t": "PIN Kodu",
+        "d": "Uygulamaya erişimi güvence altına almak için 4 haneli bir kod oluşturun. Her açılışta bu kodu girin."
+      },
+      "s2": {
+        "t": "Biyometri",
+        "d": "Kilidi daha hızlı açmak için parmak izi veya Face ID'yi etkinleştirin (PIN kodunun etkin olması gerekir)."
+      },
+      "s3": {
+        "t": "Çıkış Yap",
+        "d": "Giriş ekranına dönmek için PIN ekranından 'Çıkış Yap' seçeneğine dokunun. Biyometri etkinse parmak izi veya Face ID ile hızla tekrar giriş yapabilirsiniz."
+      }
+    },
+    "storeSelector": {
+      "title": "Mağaza Seçici",
+      "s1": {
+        "t": "Aktif Mağaza",
+        "d": "Aktif mağazanızın adı üst kısımda görünür. Görüntülenen tüm veriler bu mağazaya aittir."
+      },
+      "s2": {
+        "t": "Mağaza Değiştirin",
+        "d": "Yetkili olduğunuz mağazaların listesini görmek için mağaza adına dokunun. Geçiş yapmak için başka bir mağaza seçin."
+      },
+      "s3": {
+        "t": "Ayrılmış Veriler",
+        "d": "Her mağazanın kendi stoğu, kendi satışları ve kendi müşterileri vardır. Hiçbir veri birbirine karışmaz."
+      }
+    },
+    "offlineMode": {
+      "title": "Çevrimdışı Mod",
+      "s1": {
+        "t": "Önceden Yüklenmiş Verileri Görüntüleyin",
+        "d": "Bağlantı kesildiğinde uygulama, temel bilgilere erişmeye devam edebilmeniz için cihazda önbelleğe alınmış verileri göstermeyi sürdürür."
+      },
+      "s2": {
+        "t": "Beklemeye Alınan İşlemler",
+        "d": "Bir senkronizasyon şeridi, kaç işlemin hâlâ ağ bağlantısı beklediğini gösterir. Uyumlu satışlar, bazı muhasebe kayıtları, müşteri kartları ve müşteri ödemeleri otomatik olarak gönderilir."
+      },
+      "s3": {
+        "t": "Bilmeniz Gereken Sınırlar",
+        "d": "Çevrimdışı mod tüm işlemleri kapsamaz. Kimlik doğrulama, abonelik, yapay zekâ, dosya yükleme ve bazı gelişmiş işlemler aktif internet bağlantısı gerektirir."
+      }
+    },
+    "helpCenter": {
+      "title": "Yardım Merkezi",
+      "s1": {
+        "t": "Sormadan Önce Arayın",
+        "d": "Önce arama yaparak veya ilgili modülün rehberine bakarak başlayın. Bu genellikle işinizden kopmadan bir düğmeyi, ekranı veya işlemi anlamanın en hızlı yoludur."
+      },
+      "s2": {
+        "t": "Doğru Modülün Rehberini Açın",
+        "d": "Her modülün kendi rehberi vardır. Genel bir yanıt yerine daha somut ve faydalı bir açıklama almak için bulunduğunuz ekrana ait rehberi açın."
+      },
+      "s3": {
+        "t": "Asistana Soru Sorun",
+        "d": "Belirli bir kullanım, bir sorun veya izlenecek bir adım hakkında sorunuz olduğunda asistanı kullanın. Daha faydalı bir yanıt almak için durumu açıkça ifade edin."
+      },
+      "s4": {
+        "t": "Gerekirse Destekle İletişime Geçin",
+        "d": "Sorunu kendiniz çözmeyi denedikten sonra insan desteğine ihtiyaç duyarsanız bir destek talebi oluşturun. Uzaktan destek için ilgili düğmeyi kullanın; destek ekibi hesabınızda kayıtlı bir yardım oturumu açabilir."
+      },
+      "s5": {
+        "t": "Önemli Bir Sorunu Bildirin",
+        "d": "Faturalandırma, teknik bir engel veya ciddi bir tutarsızlık gibi hassas konularda sorun bildirimini kullanın. Açıklamanız ne kadar net olursa çözüm de o kadar hızlı olur."
+      }
+    }
+  },
+  "help_content": {
+    "dashboard": {
+      "f1": {
+        "t": "Bildirim Merkezi",
+        "d": "Kontrol paneli artık gerçek okunmamış mesaj sayısını gösterir. Dahili duyurularınızı okumak, bir bildirimi okundu olarak işaretlemek veya hepsini tek dokunuşla temizlemek için bildirim merkezini açın."
+      }
+    },
+    "products": {
+      "f1": {
+        "t": "Başlangıç Rehberi",
+        "d": "Mağazanızda henüz hiç ürün yokken uygulama size adım adım animasyonlu bir rehber sunar: sekme çubuğunu tanıma, tek tek ve ardından metinle içe aktararak deneme ürünü oluşturma, toplu taramayı, CSV içe aktarmayı ve katalogdan içe aktarmayı keşfetme, deneme müşterisiyle Kasada tam bir satış yapma ve sonucu Muhasebe ile müşteri kartında inceleme. Işıklı bir çerçeve dokunulacak alana doğru hareket eder ve bir baloncuk her öğeyi açıklar; hata yaparsanız tekrar denemeniz yeterlidir. Sonunda deneme ürünü, müşterisi ve satışı silinir (ürün gerçekse saklayabilirsiniz); ardından eski yazılımınızdan verilerinizi aktarabilir veya ürünlerinizi oluşturmak için ekibimizden yardım isteyebilirsiniz."
+      },
+      "f2": {
+        "t": "Eski Bir Yazılımdan Verilerinizi Aktarma",
+        "d": "Ürünler > Ekle > Verilerimi Aktar (yalnızca hesap sahibi tarafından kullanılabilir). Eski yazılımınızdan dışa aktarılmış bir Excel (.xlsx), CSV veya PDF dosyasını ya da bir defter sayfasının fotoğrafını yükleyin. Yapay zekâ her sayfadaki ürünlerinizi, müşterilerinizi ve borçlarını, satış geçmişinizi veya giderlerinizi tanıyıp sütunları eşleştirir; önizlemeyi (ürün, müşteri, satış veya gider sayısı, dönem, toplam) kontrol eder, gerekirse bir sütunu düzeltir ve içe aktarırsınız. Zaten mevcut olan ürünler ve daha önce aktarılmış satışlar çift olarak oluşturulmaz. Aktarılan satışlar kontrol paneline, Muhasebe'ye ve tahminlere dâhil edilir; ancak stoğu etkilemez, iptal edilemez veya faturalandırılamaz ve kasa kayıt defterine girmez. Aynı müşteriyi birden fazla kez içeren bir borç defteri, müşteriyi toplam borcuyla tek bir kart hâlinde oluşturur ve hesabında «Aktarılan borç» olarak gösterir; aktarılan satışlar aynı addaki müşterilerle ilişkilendirilir. Giderler Muhasebe kategorilerinize yerleştirilir (açıklama net değilse yapay zekâ tarafından); mal alımları Muhasebe'de görünmeye devam eder ancak maliyetleri satılan ürünlerin kâr marjında zaten hesaplandığı için kârdan düşülmez. Bir içe aktarma işlemi aynı pencereden 30 gün boyunca tamamen geri alınabilir."
+      },
+      "f3": {
+        "t": "Her Stok Değişikliğinin Nedeni",
+        "d": "+ ve - düğmeleriyle veya ürün kartında miktarı değiştirerek (giriş tamamlandığında bir pencere açılır; seçim yapmadan kapatmak ilk miktarı geri yükler) değişikliğin nedenini seçersiniz. Stok artıyorsa: Yeniden Stoklama, Müşteri İadesi veya Sayım Düzeltmesi. Stok azalıyorsa: Kasa Dışı Satış, Kayıp veya Kırılma, Son Kullanma Tarihi Geçmiş Ürün, Hırsızlık, İç Kullanım, Sayım Düzeltmesi veya Diğer. Kasa dışı satış gerçek bir satış olarak kaydedilir (Muhasebe'de ciro ve kâr marjı olarak işlenir); kayıp, hırsızlık, son kullanma tarihi geçmiş ürün, iç kullanım ve «Diğer» ise Muhasebe'de kayıplar altında sayılır."
+      },
+      "f4": {
+        "t": "Ürün Fotoğrafları",
+        "d": "Mobilden eklenen fotoğraflar sıkıştırılır ve doğrudan ürün kartıyla birlikte kaydedilir. Artık sunucudaki geçici bir dosyaya bağlı değildir."
+      },
+      "f5": {
+        "t": "Rehberli Veri Taşıma",
+        "d": "Shopify, Odoo ve WooCommerce dışa aktarımları otomatik olarak tanınır. Farklı bir şablon için yapay zekâ, içe aktarma öncesinde sütunları Stockman biçimine uyarlayabilir."
+      },
+      "f6": {
+        "t": "E-ticaret Sitesi",
+        "d": "Stockman varsayılan olarak devre dışı bırakılmış herkese açık bir site hazırlar. Yönetici bu siteyi etkinleştirebilir, bağlı mağazayı seçebilir; site adını, ana sayfayı, iletişim bilgilerini, teslimatı, WhatsApp'ı, sipariş ödemelerini özelleştirebilir ve alan adını yapılandırabilir. Ayarlar altı açılır kapanır bölüm hâlinde düzenlenmiştir (Gösterilen Ürünler, Görünüm, İletişim Bilgileri, Teslimat, Ödeme ve Alan Adı); her biri güncel durumunu gösterir ve «Kaydet» yalnızca bekleyen bir değişiklik olduğunda görünür. «Ödeme» bölümünde müşterilerinize size nasıl ödeme yapacaklarını belirtin. Ödemeyi doğruladıktan sonra sipariş içinde onaylayın. Her E-ticaret siparişi ödeme durumunu ve tek bir «Sonraki Adım» gösterir. Site her zaman app.stockman.pro/shop/magaza-adi biçimindeki Stockman adresinde çevrimiçidir. Kendi alan adınızda açmak için «Alan Adı» bölümü üç adım izler: alan adınızı girin (örneğin alanadiniz.com), gösterilen DNS kayıtlarını (tek dokunuşla kopyalanabilen tür, ad ve değer) alan adı sağlayıcınızda oluşturun ve doğrulamayı başlatın. alanadiniz.com ile site www.alanadiniz.com adresinde açılır ve alanadiniz.com buraya yönlenir; magaza.alanadiniz.com gibi bir alt alan adı da kabul edilir. Site yalnızca DNS, alan adı sahipliği ve HTTPS sertifikası hazır olduğunda alan adınıza geçer; Stockman adresi de etkin kalır. Cloudflare, OVHcloud, GoDaddy ve Namecheap için yönlendirmeler sunulur. Site Görünümü, seçmeden önce gerçek ürünlerinizle önizlenebilen yedi şablon (Stockman Basic, Atelier, Marché, Vitrine, Éclat, Prestige ve Bazar) sunar; yeni bir şablon hiçbir şeyi uydurmadan mevcut metinlerinizi, logonuzu ve renginizi devralır. Bölümlü her şablon; metinlerinize, görsellerinize ve marka renginize dokunmadan atmosferi, tipografiyi, biçimi ve animasyonları tek hamlede değiştiren üç hazır stil sunar. Animasyonlar (Yok, Sade veya Belirgin) daha az hareket talep eden ziyaretçiler için her zaman kapatılır. Siteler öncelikle telefonlar düşünülerek tasarlanmıştır: parmakla kaydırılan satırlar, aşağı kaydırırken gizlenen üst çubuk, «Sepete eklendi» onayı ve miktar seçimi. Logo, site adı, karşılama metinleri, marka rengi (hazır kutucuklar veya özel kod) ve şablona göre atmosfer, tipografi ve bölümler (kayan duyuru şeridi, gerçek bir kategori koleksiyonu, galeri ve müşterilerinizin gerçek yorumları dâhil) Site Görünümü içinde hazırlanır: herkese açık siteyi değiştirmeden taslak kaydedilir, site devre dışı olsa bile sipariş ve mesajlar kapalı olarak 30 dakika geçerli özel bir önizleme açılır ve değişiklikler doğrulandıktan sonra yayınlanır. Görsel renk kutucuklarıyla seçilen renk sitenin düğmelerini, rozetlerini ve vurgularını belirler. Logo sitenin görsel kitaplığından alınır: her görsel doğrulanır, üst verilerinden arındırılır ve optimize edilir; site veya taslak tarafından kullanılan bir görsel silinemez. Web'de görünüm düzenleme, sürüm geçmişi (ilk yayından önceki görünüme dönmek için sitenin orijinal sürümü dâhil) ve görsel düzenleyici (site ayarları, listeden veya önizlemedeki «+ Bölüm» ile eklenen, sürükle-bırak ile taşınan, silmeden gizlenebilen veya silinebilen açıklamalı bölümler, açılır kapanır bölüm öğeleri, Yayınla düğmesi, mobil, tablet ve bilgisayarda canlı önizleme içinde doğrudan düzenlenebilen metinler, başlığı, #/… adresi ve ana menü, alt bilgi veya doğrudan bağlantı konumuyla özel sayfalar) Enterprise planına özeldir. Starter veya Pro planına geçildiğinde yayınlanmış özel sayfalar görünmeye devam eder ve metinleri mobilden düzenlenebilir. Vitrin, en üst çubuktan itibaren görünür bir mağaza kimliği, gerçek bir Bize Ulaşın bölümü ve talebi işletmeye ileten herkese açık bir iletişim formu gösterir. Pro ve Enterprise'da mevcut E-ticaret düğmesi site, siparişler, istatistikler ve ayarlara erişimi bir araya getirir. Mobil Starter'da E-ticaret sekmesi günlük operasyon yönetimi içindir; site yapılandırması Ayarlar > Online Mağaza bölümünde kalır. Mevcut site Stockman Basic şablonuna karşılık gelir. İsteğe bağlı ve yalnızca bir kez gösterilen ilk yapılandırma önerisi mobilde tüm aboneliklere, web'de ise Enterprise hesaplarına sunulur. E-ticaret siparişleri Stockman'a anlık, uygulama içi ve e-posta bildirimleriyle ulaşır. Bir e-posta adresi girilmişse müşteri de onay e-postası ve ardından durum güncellemeleri alır. E-ticaret bildirimleri doğrudan yalnızca online siparişlere ayrılmış Siparişler ekranını veya ilgili CRM kartını açar. İletişim formları da E-ticaret iletişim kişisine ve ilgili gruplara bildirim ve e-posta gönderir; müşteri e-postası girildiyse doğrudan yanıt verme olanağı sunar. Müşteri iletişim bilgileri CRM'i otomatik olarak besler, E-ticaret müşterileri fiziksel mağaza müşterilerinden ayırt edilebilir ve teslim edilen siparişler kayıp olarak değil satış olarak sayılır."
+      },
+      "f7": {
+        "t": "Ürün Paylaşma",
+        "d": "Yayınlanan her ürünün kendi adresi vardır: app.stockman.pro/shop/magaza-adi/produit/… veya doğrulanmış bir alan adında www.alanadiniz.com/produit/…. Sitenizi açın, bir ürüne girin ve «Paylaş» seçeneğine dokunun: telefonunuz WhatsApp, Messenger veya SMS seçeneklerini sunar; aksi hâlde «WhatsApp ile Gönder» ve «Bağlantıyı Kopyala» görünür. Bağlantı önizlemede ürünün fotoğrafını, adını ve fiyatını gösterir ve siteyi doğrudan ürün kartıyla açar. Google da site haritası sayesinde her ürünü dizine ekler. Müşterilerinizin sepeti telefonlarında saklanır; sayfayı kapatsalar bile onları bekler. Ürün fotoğrafları ayrı olarak sunulduğu için site daha hızlı çalışır ve 5.000 ürüne kadar görüntüleyebilir."
+      },
+      "f8": {
+        "t": "Online Siparişleri Bulma",
+        "d": "Mobilde Starter, Pro ve Enterprise hesapları, herkese açık site devre dışı olsa veya henüz yapılandırılmasa bile aynı E-ticaret alanına sahiptir. Siparişleri görüntülemek, bir müşteriyi veya siparişi aramak, duruma göre filtrelemek, ayrıntıları açmak, siparişleri işlemek ve istatistiklere bakmak için E-ticaret sekmesini açın. Tüm geçmiş herhangi bir süre sınırı olmadan kullanılabilir; «Daha fazla sipariş göster» daha eski siparişleri yükler ve arama yüklenen siparişler üzerinde çalışır. Bir istatistik hatası siparişlerin görüntülenmesini engellemez. Bildirimler ve bir siparişe giden bağlantılar çalışmaya devam eder. Herkese açık vitrin bu alandan ayrıdır: etkinleştirme, renkler, alan adı ve diğer ayarlar Ayarlar > Online Mağaza bölümündedir. Web'de mevcut erişim ve yetkiler değişmeden kalır. E-ticaret veya Ayarlar bölümüne ilk girişinizde isteğe bağlı «Online mağazanıza hoş geldiniz!» önerisi bir kez görünebilir: mağazanız özelleştirmeye hazır Stockman Basic şablonuna zaten sahiptir. «Sitemi Yapılandır» siteyi etkinleştirmeden Ayarlar > Online Mağaza bölümünü açar; «Daha Sonra» bu tercihi tüm cihazlarınızda kaydeder. Siteyi istediğiniz zaman daha sonra yapılandırabilirsiniz. Bir bölüm izinler veya devre dışı bırakılmış bir modül nedeniyle erişilemez durumdaysa uygulama yetkili bir bölüme yönlendirmeyi sürdürür."
+      },
+      "f9": {
+        "t": "Otomatik AOM",
+        "d": "Mevcut bir ürünün alış maliyeti artık Ağırlıklı Ortalama Maliyet'e (AOM) karşılık gelir. Bunu güncellemek için bir stok girişi açın ve gerçekten ödenen birim alış fiyatını girin."
+      },
+      "f10": {
+        "t": "Ürün Adı Zaten Kullanılıyor",
+        "d": "Aynı mağazadaki iki aktif ürün kartı aynı adı taşımamalıdır. Mevcut kartı yeniden kullanın veya diğer ürüne, örneğin ambalaj boyutunu belirterek farklı bir ad verin. Stockman mevcut kartları otomatik olarak birleştirmez."
+      },
+      "f11": {
+        "t": "Katalogdan Ekleme",
+        "d": "İşletmenizin faaliyet sektörü tanımlandığında Ekle menüsünde «Katalogdan Ekle» seçeneği görünür. Liste, Stockman ekibi tarafından sektörünüz ve ülkeniz için gözden geçirilmiş ürünleri gösterir: arama yapın, yalnızca sattığınız ürünleri işaretleyin ve «Ekle» düğmesine dokunun. Seçiminiz olmadan hiçbir şey eklenmez ve hâlihazırda sahip olduğunuz ürünler belirtilir. Eklenen ürünler sıfır stok ve sıfır fiyatla gelir; bunları sonrasında tamamlayın."
+      },
+      "f12": {
+        "t": "Oluşturma Sırasında Olası Çift Kayıt",
+        "d": "Çevrimiçi ürün eklerken Stockman, mağazada adı benzer olan mevcut kartları bildirir. Mevcut kartı kullanmak için iptal edin ya da ürünler gerçekten farklıysa oluşturmayı onaylayın. Birebir aynı ad veya hâlihazırda kullanılan bir barkod engellenmeye devam eder."
+      }
+    },
+    "locations": {
+      "title": "Depolama konumları",
+      "f1": {
+        "t": "Yapınızı Kurun",
+        "d": "Kendi terimlerinizle net bir yerleşim düzeni oluşturun: bölge, koridor, reyon, seviye, raf veya işletmeniz için faydalı başka herhangi bir işaret."
+      },
+      "f2": {
+        "t": "Rehberli Oluşturma",
+        "d": "Konumları tek tek girmek yerine tek seferde birden fazla konum oluşturun, ardından onaylamadan önce önizlemeyi inceleyin."
+      },
+      "f3": {
+        "t": "Ürün Ataması",
+        "d": "Yerleştirme, sayım ve ürün bulma süreçlerini hızlandırmak için ardından her ürünü doğru konuma bağlayın."
+      },
+      "f4": {
+        "t": "Yapının Güncellenmesi",
+        "d": "Stok yerleşiminiz değiştiğinde konumları düzeltin, arşivleyin, yeniden etkinleştirin veya düzenleyin."
+      }
+    },
+    "orders": {
+      "f1": {
+        "t": "Tedarikçi Siparişleri Nerede Bulunur",
+        "d": "Tedarikçi siparişleri ve iadeleri Tedarikçiler ekranındadır: mobilde «Tedarikçi siparişleri» düğmesi, web'de «Satın alma siparişleri» sekmesi. Siparişler sekmesi artık yalnızca müşterilerinizin online mağazanızdan verdiği siparişleri gösterir. Bildirimler ve yeniden stoklama hatırlatıcıları doğrudan doğru ekranı açar."
+      },
+      "f2": {
+        "t": "Gerçek Faturalanan Fiyat",
+        "d": "Kısmi teslim alım sırasında, teslimat veya nihai fatura sipariş fiyatıyla birebir uyuşmuyorsa gerçek fatura fiyatını girebilirsiniz."
+      }
+    },
+    "suppliers": {
+      "f1": {
+        "t": "Stockman Tarafından Etkinleştirilen Modül",
+        "d": "Tedarikçiler modülü hesabınız, planınız veya faaliyet türünüze göre Stockman ekibi tarafından etkinleştirilir ve varsayılan olarak kapalıdır. Kapalı olduğu sürece Tedarikçiler sekmesi, tedarikçi siparişleri ve bunlarla ilgili tüm öğeler (ürün tedarik durumu, Muhasebe'deki tedarikçi alımları, teslimat hatırlatıcıları) görünmez. Ürünlerinizi tedarikçi olmadan normal şekilde oluşturabilirsiniz. Etkinleştirmek için destek ekibiyle iletişime geçin."
+      },
+      "f2": {
+        "t": "Tedarikçi Siparişleri ve İadeleri",
+        "d": "Mobilde Tedarikçiler ekranının üst kısmındaki «Tedarikçi siparişleri» düğmesi satın alma siparişlerini, teslim alımları, iadeleri ve alacak dekontlarını açar. Web'de bunlar «Satın alma siparişleri» sekmesinde yer alır."
+      }
+    },
+    "accounting": {
+      "f1": {
+        "t": "Dönem Filtresi",
+        "d": "Satışlar ve giderler artık Tümünü Gör, Ay ve Yıl seçenekleriyle yönetilir. Yıl modunda, görüntülenen yıla ait bir ayı da doğrudan seçebilirsiniz."
+      },
+      "f2": {
+        "t": "Mağaza, E-ticaret ve Nakit Akışı",
+        "d": "Ekranın üstünde dört görünüm yer alır: Genel Bakış, Fiziksel Mağaza, E-ticaret ve Nakit Akışı. E-ticaret görünümü sipariş akışını izler (tahsil edilen, devam eden, iptal edilen veya reddedilen, yoldaki teslimatlar; teslim edilen ciro göstergelerde yer alır); Nakit Akışı görünümü ise alınan tutarları, müşteri alacaklarını ve asla ciroya dâhil edilmeyen, aktarılacak Denkma teslimat ücretlerini gösterir."
+      },
+      "f3": {
+        "t": "Satış Kayıt Defteri",
+        "d": "Ekranın alt kısmında (ticari işletmeler için): her satış ve her iptal değiştirilemez biçimde, numaralandırılarak ve zincirlenerek kaydedilir. Tamamlanan günler, aylar ve yıllar otomatik olarak kapatılır; «Bütünlüğü doğrula» kayıt defterini denetler ve «Arşiv» kapanmış bir dönemi indirir."
+      }
+    },
+    "alerts": {
+      "f0": {
+        "d": "Üst çubukta sayaç, anlık bildirimler ve uyarı bir ürüne bağlıysa doğrudan ilgili ürün kartına açılış."
+      }
+    },
+    "activity": {
+      "f1": {
+        "t": "Günlüğü Dışa Aktarma",
+        "d": "Bir kontrolü paylaşmanız, bir dönemi arşivlemeniz veya olayları bir elektronik tabloda ya da PDF'de incelemeniz gerektiğinde geçmişi dışa aktarın."
+      },
+      "f2": {
+        "t": "Doğru Bağlamı Koruma",
+        "d": "Çok mağazalı bir hesapta, bir işlemi doğru yorumlamak için geçmişi her zaman doğru aktif mağaza seçiliyken okuyun."
+      }
+    },
+    "settings": {
+      "f1": {
+        "t": "E-ticaret sitemi nereden ayarlayabilirim?",
+        "d": "Yetkili hesaplar için Ayarlar ekranındaki ilk bölümdür. Starter ve Enterprise mobil sürümlerinde Online Mağaza, Pro ve web sürümlerinde ise E-ticaret Sitesi olarak adlandırılır. Satış noktası ayarlarından ayrıdır."
+      },
+      "f2": {
+        "t": "Mobilde Enterprise Ayarları",
+        "d": "Kullanıcılar ve İzinler, faturalar, fişler ve KDV ayarları Mağazam bölümündedir. Modüller yetkilerinize göre Hesabım bölümünde yer alır. Mutfak ve Rezervasyonlar yalnızca restoran işletmeleri için gösterilir. Bildirimler bölümü kanalları, e-posta alıcılarını ve eşikleri bir araya getirir."
+      },
+      "f3": {
+        "t": "Mobilde Starter Ayarları",
+        "d": "Yedi bölüm şunlardır: Online Mağaza, Mağazam, Yardım, Hesabım, Bildirimler, Aboneliğim ve Bilgiler. Mağazam, Kullanıcılar ve İzinler ile başlar. Kullanıcı eklemek için Pro veya Enterprise gerekir. Faturalar, fişler ve KDV Mağazam bölümünde kalır. «Daha Fazla Seçenek» belge özelleştirmelerini açar. Online Mağaza, site ayarlarını altı açılır kapanır bölümde toplar (Gösterilen Ürünler, Görünüm, İletişim Bilgileri, Teslimat, Ödeme ve Alan Adı) ve siteyi yayına almanızı, görünümünü taslak olarak hazırlayıp önizledikten sonra yayınlamanızı ve site devre dışı olsa bile siparişlere ulaşmanızı sağlar. Hesabım; güvenlik, dil, tema ve cihazdaki hesapları barındırır. Yardım, destek ve sorun bildirimini toplar; Bilgiler ise senkronizasyon durumunu ve yasal bilgileri gösterir. Yasal bilgiler ve Stockman sürümü Bilgiler bölümündedir. Veri dışa aktarma ve hesap silme Hesabım > Veriler ve Silme altındadır. Daha önce kaydedilmiş modül tercihleri ve gelişmiş alıcılar korunur. Ana Sayfa sekmesi olmadığından yönetici mesajları (mesajınız olduğunda görünen megafon simgesi) ve açık/koyu tema düğmesi tüm sekmelerde üst çubukta yer alır. Tüm planlarda, yeni bir yönetici mesajı uygulamaya girildiğinde ilk olarak bir pencerede açılır; kapatıldığında okundu olarak işaretlenir ve daha sonra tekrar okunabilir."
+      },
+      "f4": {
+        "t": "Hesap ve Uygulama",
+        "d": "Görünüm, dil, hesap tercihleri, abonelik ve cihazınıza bağlı seçenekleri buradan ayarlayın. Bir hesap tam kayıt akışından geçmeden Google ile oluşturulduysa uygulama artık normal erişimden önce ülke, telefon ve sektör bilgilerini onaylamanızı ister."
+      },
+      "f5": {
+        "t": "Aktif Mağaza",
+        "d": "Şu anda seçili olan satış noktasının adını, belgelerini ve bilgilerini burada bulabilirsiniz."
+      },
+      "f6": {
+        "t": "Uyarılar ve Hatırlatıcılar",
+        "d": "Uyarı kanallarını, ilgili alıcıları ve eşikleri seçin; anlık bildirim bağlantısını doğrulamak için bir test bildirimi gönderin. Expo veya FCM hatalı yapılandırılmışsa test artık sahte bir başarı yerine gerçek hatayı gösterir. Aynı ürüne ait çok yakın tarihli stok uyarıları da gereksiz kalabalığı azaltmak için gruplanır. Hesap oluşturulmadan önce izinli bir mobil kurulum, kaydı tamamlamak için günlük bir hatırlatıcı alabilir; hesap oluşturulduktan sonra etkinleştirme hatırlatıcıları bir sonraki adıma geçer."
+      },
+      "f7": {
+        "t": "Abonelik ve Faturalandırma",
+        "d": "Starter, Pro ve Enterprise planları Aboneliğim ekranının en üstünde görüntülenir. «Starter'a Ek Olarak» bloğu, Pro ve Enterprise'ın ek özelliklerinden bir seçki sunar. Katalog çift kayıt denetimi, Starter'da da kullanılabilen ürün oluşturma sırasındaki kontrolden ayrıdır. Ülke ve para birimi sayfanın alt kısmındadır. Mobilden alınan Starter ve Pro abonelikleri uygulama mağazası üzerinden yönetilir. «Enterprise'ı Keşfet» düğmesi, telefonda oturumu açık hesapla Stockman Web'deki kontrol panelini açar. Enterprise aboneliği web üzerinden bağımsız olarak başlatılır ve yönetilir. «Aboneliğimi geri yükle» mobilde yapılan satın alımları yeniden senkronize eder."
+      },
+      "f8": {
+        "t": "Onaylar ve Kolay Geri Dönüş",
+        "d": "Önemli ayarlar kaydedildikten sonra artık görsel bir onay gösterir. Buradan açılan Kullanım Koşulları veya Gizlilik Politikası sayfalarından geri döndüğünüzde doğrudan Ayarlar ekranına gelirsiniz."
+      },
+      "f9": {
+        "t": "Senkronizasyon",
+        "d": "Senkronizasyon otomatiktir. Ayarlar > Bilgiler ekranından bağlantı durumunu, son senkronizasyonu ve bekleyen işlemleri kontrol edin. Satışlar, uyumlu kayıtlar, müşteriler, müşteri ödemeleri ve yeni oluşturulan tedarikçiler otomatik olarak gönderilir: internet geri gelir gelmez, uygulama açıldığında, uygulamaya geri dönüldüğünde ve bekleyen işlem kaldığı sürece her dakika, aynı işlemi tekrar etmeden gönderilir. Sunucu kesintisi hiçbir işlemin kaybolmasına yol açmaz. «Şimdi senkronize et» düğmesi yalnızca hâlâ bekleyen işlemler olduğunda yedek olarak görünür. Mağaza değiştirmek artık bekleyen yerel işlem kuyruğunu temizlemez."
+      },
+      "f10": {
+        "t": "Destek ve Sorunlar",
+        "d": "Yardım merkezi, asistan, destek iletişimi ve uzaktan yardım talebi tek yerde toplanmıştır. Bir yardım talebi, destek ekibinin ilgili hesapta kayıtlı bir oturum açmasına yetki verir."
+      },
+      "f11": {
+        "t": "Sorun Bildirme",
+        "d": "Önemli bir sorunu veya aksaklığı iletmeniz gerektiğinde bu formu kullanın."
+      },
+      "f12": {
+        "t": "Güvenlik ve Veriler",
+        "d": "PIN kodu, biyometri, veri dışa aktarma ve hesap silme bu hassas alanda yer alır. Çıkış yaptıktan sonra biyometrik yeniden giriş etkinse kullanılabilir kalır; ancak uygulama bir sonraki açılışta son hesabı artık otomatik olarak açmaz."
+      },
+      "f13": {
+        "t": "Yardım Merkezi",
+        "d": "Uygulama içinde desteğe ihtiyacınız olduğunda yerleşik rehberleri ve faydalı kısayolları burada bulabilirsiniz."
+      }
+    },
+    "subscription": {
+      "f1": {
+        "t": "Vade Öncesi Hatırlatıcılar",
+        "d": "Dönem bitmeden önce gönderilen hatırlatıcıları anlamak ve erişim kesintisi yaşamamak için bu ekranı inceleyin."
+      },
+      "f2": {
+        "t": "Koşullar ve Gizlilik",
+        "d": "Herhangi bir satın alma veya plan değişikliği öncesinde Kullanım Koşullarını ve Gizlilik Politikasını doğrudan bu ekrandan okuyun."
+      },
+      "f3": {
+        "t": "Faturalandırma İletişimi",
+        "d": "Fatura ve yenileme bilgilerini alması gereken kişiyi ve e-posta adresini kontrol edin."
+      },
+      "f4": {
+        "t": "Plana Göre Yapay Zekâ Özellikleri",
+        "d": "Bazı yapay zekâ özellikleri planınıza bağlıdır. Günlük özet günde bir kez ile sınırlı kalırken anomali tespiti, fiyat önerisi veya açıklama oluşturma gibi özellikler aktif planınıza göre değişir."
+      }
+    }
   }
 }

@@ -2,517 +2,517 @@
 
 export const GUIDES: Record<string, { title: string; steps: GuideStep[] }> = {
     dashboard: {
-        title: "Tableau de Bord",
+        title: 'guide_content.dashboard.title',
         steps: [
             {
                 icon: "storefront-outline",
-                title: "Vue d'ensemble",
-                description: "Votre tableau de bord affiche l'activité de la boutique sélectionnée. Changez de boutique via le sélecteur en haut à gauche."
+                title: 'guide_content.dashboard.s1.t',
+                description: 'guide_content.dashboard.s1.d'
             },
             {
                 icon: "trending-up-outline",
-                title: "Indicateurs Clés (KPIs)",
-                description: "4 cartes KPI : CA du jour, Ventes du jour, Valeur du stock et CA du mois. Appuyez sur l'icône (i) de chaque carte pour comprendre le calcul."
+                title: 'guide_content.dashboard.s2.t',
+                description: 'guide_content.dashboard.s2.d'
             },
             {
                 icon: "options-outline",
-                title: "Personnaliser l'affichage",
-                description: "Appuyez sur l'icône d'options dans le header pour choisir quelles sections afficher : KPIs, santé du stock, rappels, prévisions IA."
+                title: 'guide_content.dashboard.s3.t',
+                description: 'guide_content.dashboard.s3.d'
             },
             {
                 icon: "swap-horizontal-outline",
-                title: "Changer de compte",
-                description: "Une icône Multi-compte est visible sous le message d'accueil. Utilisez-la pour ouvrir la modale de bascule sans surcharger la rangée d'actions du header."
+                title: 'guide_content.dashboard.s4.t',
+                description: 'guide_content.dashboard.s4.d'
             },
             {
                 icon: "layers-outline",
-                title: "Vue simplifiée selon le plan",
-                description: "Sur mobile, un compte Starter démarre dans Produits, sans onglet Accueil : les chiffres clés sont dans la Compta. Il garde la Caisse, la Compta, les Clients et les Paramètres, ainsi que l'onglet E-com, même si le site public est désactivé. Les commandes déjà reçues restent accessibles. Les messages de l'administrateur (icône mégaphone, affichée quand vous en avez) et le bouton clair/sombre se trouvent dans l'en-tête, sur tous les onglets ; un nouveau message s'ouvre d'abord dans une fenêtre. Les blocs d'analyse avancée, l'inventaire tournant et les briques IA du dashboard restent réservés au plan Enterprise."
+                title: 'guide_content.dashboard.s5.t',
+                description: 'guide_content.dashboard.s5.d'
             },
             {
                 icon: "pie-chart-outline",
-                title: "Santé du Stock",
-                description: "Les statuts de stock apparaissent juste après les cartes principales. Touchez une carte pour ouvrir Produits avec le bon filtre : rupture, stock bas ou surstock."
+                title: 'guide_content.dashboard.s6.t',
+                description: 'guide_content.dashboard.s6.d'
             },
             {
                 icon: "alert-circle-outline",
-                title: "Alertes Péremption",
-                description: "Les lots arrivant à expiration dans les 30 jours s'affichent ici. Gérez vos produits périssables avant qu'il ne soit trop tard."
+                title: 'guide_content.dashboard.s7.t',
+                description: 'guide_content.dashboard.s7.d'
             },
             {
                 icon: "repeat-outline",
-                title: "Réapprovisionnement Intelligent",
-                description: "Le système analyse vos ventes et suggère les produits à commander. Si un fournisseur est déjà lié au produit, vous pouvez créer directement une commande. Sinon, ouvrez la fiche produit pour associer le bon fournisseur avant de commander."
+                title: 'guide_content.dashboard.s8.t',
+                description: 'guide_content.dashboard.s8.d'
             },
             {
                 icon: "bar-chart-outline",
-                title: "Statistiques & Historique",
-                description: "Boutons en bas de page : 'Statistiques' ouvre les graphiques (CA, paiements, top produits) et 'Historique' affiche tous les mouvements de stock."
+                title: 'guide_content.dashboard.s9.t',
+                description: 'guide_content.dashboard.s9.d'
             },
             {
                 icon: "share-outline",
-                title: "Partager le Rapport",
-                description: "L'icône de partage dans le header génère un rapport HTML de la journée que vous pouvez envoyer par WhatsApp, Email ou toute autre app."
+                title: 'guide_content.dashboard.s10.t',
+                description: 'guide_content.dashboard.s10.d'
             },
             {
                 icon: "megaphone-outline",
-                title: "Centre de notifications",
-                description: "Le bouton Notifications ouvre maintenant un vrai centre de messages. Le badge affiche les non lues, vous pouvez ouvrir un message pour le marquer comme lu ou tout marquer d'un coup."
+                title: 'guide_content.dashboard.s11.t',
+                description: 'guide_content.dashboard.s11.d'
             }
         ]
     },
     products: {
-        title: "Gestion des Produits",
+        title: 'guide_content.products.title',
         steps: [
             {
                 icon: "search-outline",
-                title: "Commencer par la bonne boutique",
-                description: "Avant de créer, modifier ou compter un produit, vérifiez toujours la boutique active affichée en haut de l'application. Tous les produits, quantités et mouvements visibles dans cet écran dépendent de cette boutique."
+                title: 'guide_content.products.s1.t',
+                description: 'guide_content.products.s1.d'
             },
             {
                 icon: "pricetag-outline",
-                title: "Trouver rapidement un article",
-                description: "Utilisez la recherche par nom, SKU ou code-barres, puis complétez avec les catégories. Cette méthode est la plus rapide pour retrouver un article précis avant une correction, une vente ou un contrôle."
+                title: 'guide_content.products.s2.t',
+                description: 'guide_content.products.s2.d'
             },
             {
                 icon: "settings-outline",
-                title: "Catégories selon votre secteur",
-                description: "Le bouton engrenage reste visible en haut. Ouvrez-le pour créer vos catégories et importer des catégories adaptées à votre secteur (pharmacie, épicerie, supermarché, etc.)."
+                title: 'guide_content.products.s3.t',
+                description: 'guide_content.products.s3.d'
             },
             {
                 icon: "add-circle-outline",
-                title: "Lire l'état du stock",
-                description: "Chaque carte ou ligne vous aide à repérer l'urgence : rupture si la quantité est à zéro, stock bas sous le seuil, surstock si la quantité devient trop élevée, stock normal si tout est équilibré."
+                title: 'guide_content.products.s4.t',
+                description: 'guide_content.products.s4.d'
             },
             {
                 icon: "swap-horizontal-outline",
-                title: "Reprendre vos données",
-                description: "Vous venez d'un autre logiciel, d'un fichier Excel ou d'un cahier ? Ouvrez Ajouter > Reprendre mes données : l'IA lit votre fichier (Excel, CSV, PDF ou photo), retrouve vos produits, vos clients et leurs dettes, votre historique de ventes et vos dépenses, et vous montre un aperçu avant tout enregistrement. Un import peut être annulé pendant 30 jours."
+                title: 'guide_content.products.s5.t',
+                description: 'guide_content.products.s5.d'
             },
             {
                 icon: "create-outline",
-                title: "Créer ou modifier une fiche produit",
-                description: "Ouvrez la fiche pour renseigner le nom, le SKU, la quantité initiale, l'unité, les prix, les seuils, la catégorie, les fournisseurs liés et les informations utiles au suivi. Depuis une réception fournisseur, le nom, le prix d'achat et la quantité peuvent déjà être préremplis : vérifiez-les puis concentrez l'édition manuelle sur le prix de vente. Le coût d'achat affiché sur une fiche existante correspond au CMP et ne se modifie plus directement : utilisez une entrée de stock pour le recalculer. Si vous retirez une photo, enregistrez la fiche pour supprimer aussi l'image du produit."
+                title: 'guide_content.products.s6.t',
+                description: 'guide_content.products.s6.d'
             },
             {
                 icon: "link-outline",
-                title: "Préparer l'approvisionnement",
-                description: "Quand un produit doit être réapprovisionné, cherchez d'abord le bon fournisseur ou gérez les fournisseurs déjà liés. Cette étape permet ensuite de commander plus vite et d'améliorer les suggestions intelligentes."
+                title: 'guide_content.products.s7.t',
+                description: 'guide_content.products.s7.d'
             },
             {
                 icon: "swap-vertical-outline",
-                title: "Ajuster le stock sans quitter l'écran",
-                description: "Les actions rapides servent à enregistrer une entrée, une sortie, une correction ou un autre mouvement simple. Lors d'une entrée, vous pouvez renseigner le prix d'achat unitaire réellement payé pour mettre à jour automatiquement le CMP. Utilisez-les pour les livraisons, les pertes, la casse ou une correction d'inventaire."
+                title: 'guide_content.products.s8.t',
+                description: 'guide_content.products.s8.d'
             },
             {
                 icon: "cloud-upload-outline",
-                title: "Importer plusieurs produits d'un coup",
-                description: "Dans Produits, ouvrez le menu « Ajouter » en haut de la liste. Quand l'écran affiche « Aucun produit », le bouton « Ajouter un produit » ouvre le même menu. Choisissez « Import texte » pour coller une liste issue d'un message, d'un bon ou d'une note. Vérifiez ensuite les produits créés. Choisissez « Import CSV » pour charger un fichier CSV ou Excel, puis vérifiez l'aperçu avant de valider. Les unités comme kg, g, L ou ml peuvent être reprises automatiquement si elles sont bien indiquées. Un même code-barres ne peut pas être utilisé par deux produits dans la même boutique."
+                title: 'guide_content.products.s9.t',
+                description: 'guide_content.products.s9.d'
             },
             {
                 icon: "scan-outline",
-                title: "Utiliser le scan par lot",
-                description: "Le scan en série est utile quand vous recevez de nombreux articles ou quand vous comptez le stock. Scannez plusieurs codes-barres à la suite pour gagner du temps sans rouvrir chaque fiche."
+                title: 'guide_content.products.s10.t',
+                description: 'guide_content.products.s10.d'
             },
             {
                 icon: "time-outline",
-                title: "Relire l'historique d'un produit",
-                description: "Servez-vous de l'historique pour comprendre pourquoi une quantité a changé, qui a fait l'action et à quel moment. Sur Starter, les fenêtres Historique et Statistiques du menu Produits reviennent à une rubrique autorisée à leur fermeture, y compris avec le retour arrière Android."
+                title: 'guide_content.products.s11.t',
+                description: 'guide_content.products.s11.d'
             },
             {
                 icon: "location-outline",
-                title: "Organiser le rangement physique",
-                description: "Si cet écran est disponible sur votre compte, vous pouvez rattacher chaque produit à un emplacement précis. Cela aide à ranger, retrouver, compter et transférer plus facilement vos articles."
+                title: 'guide_content.products.s12.t',
+                description: 'guide_content.products.s12.d'
             },
             {
                 icon: "download-outline",
-                title: "Exporter pour vérifier ou partager",
-                description: "Utilisez l'export pour contrôler votre catalogue, préparer un partage ou garder une copie de travail. Revenez toujours dans l'application pour vérifier que les dernières modifications ont bien été prises en compte."
+                title: 'guide_content.products.s13.t',
+                description: 'guide_content.products.s13.d'
             },
             {
                 icon: "checkbox-outline",
-                title: "Utiliser la sélection multiple",
-                description: "Utilisez la barre d'actions en bas pour modifier les prix ou les stocks des produits sélectionnés, exporter le catalogue ou envoyer des produits dans la corbeille. Dans la modale Prix et stock, vous pouvez rechercher rapidement les produits sélectionnés, corriger leur nom, en retirer et créer un nouveau produit avec son nom, ses prix et son stock. Le bouton Tout sélectionner prend en compte toute la liste visible, même si les produits se chargent en plusieurs pages. Pour le stock, saisissez le stock réel : Stockman enregistre seulement les écarts sous forme de mouvements."
+                title: 'guide_content.products.s14.t',
+                description: 'guide_content.products.s14.d'
             }
         ]
     },
     locations: {
-        title: "Emplacements de Stockage",
+        title: 'guide_content.locations.title',
         steps: [
             {
                 icon: "map-outline",
-                title: "À quoi sert cet écran",
-                description: "Cet écran sert à reproduire l'organisation réelle de votre réserve, de votre magasin ou de votre entrepôt. Il vous aide à savoir où se trouve chaque produit et à gagner du temps pendant le rangement, l'inventaire ou la préparation."
+                title: 'guide_content.locations.s1.t',
+                description: 'guide_content.locations.s1.d'
             },
             {
                 icon: "albums-outline",
-                title: "Partir d'une structure simple",
-                description: "Commencez par choisir le type d'organisation qui vous ressemble le plus : allées, zones, rayons, niveaux, étagères ou toute autre structure de votre choix. Vous n'avez pas besoin d'utiliser les mêmes mots qu'un autre commerce."
+                title: 'guide_content.locations.s2.t',
+                description: 'guide_content.locations.s2.d'
             },
             {
                 icon: "layers-outline",
-                title: "Configurer les niveaux",
-                description: "Chaque niveau représente une couche de votre rangement. Par exemple : zone, puis rayon, puis étagère. Ajoutez uniquement les niveaux réellement utiles pour éviter une structure trop lourde à gérer."
+                title: 'guide_content.locations.s3.t',
+                description: 'guide_content.locations.s3.d'
             },
             {
                 icon: "list-outline",
-                title: "Créer plusieurs emplacements d'un coup",
-                description: "Au lieu de créer les emplacements un par un, utilisez la génération guidée pour définir une série complète. Vous pouvez choisir une numérotation ou des noms libres selon votre façon de travailler."
+                title: 'guide_content.locations.s4.t',
+                description: 'guide_content.locations.s4.d'
             },
             {
                 icon: "eye-outline",
-                title: "Relire avant de générer",
-                description: "Vérifiez toujours l'aperçu et le nombre d'emplacements prévus avant validation. Cette étape évite de créer une structure trop grande, mal nommée ou inutilement compliquée."
+                title: 'guide_content.locations.s5.t',
+                description: 'guide_content.locations.s5.d'
             },
             {
                 icon: "cube-outline",
-                title: "Affecter un produit au bon emplacement",
-                description: "Une fois la structure créée, utilisez la fiche produit pour associer chaque article au bon emplacement. Cela permet ensuite de filtrer vos produits, de mieux compter le stock et de retrouver plus vite un article."
+                title: 'guide_content.locations.s6.t',
+                description: 'guide_content.locations.s6.d'
             },
             {
                 icon: "swap-horizontal-outline",
-                title: "Faire évoluer l'organisation",
-                description: "Si votre rangement change, vous pouvez corriger, archiver, réactiver ou transférer l'affectation d'un produit vers un autre emplacement. Faites-le au fil de l'évolution du magasin pour garder une structure fiable."
+                title: 'guide_content.locations.s7.t',
+                description: 'guide_content.locations.s7.d'
             }
         ]
     },
     pos: {
-        title: "Point de Vente",
+        title: 'guide_content.pos.title',
         steps: [
             {
                 icon: "barcode-outline",
-                title: "Scanner & Ajouter",
-                description: "Le bouton Scanner reste visible dans la caisse mobile, même sans ouvrir la liste produits. Chaque scan ajoute une seule unité, avec vibration de confirmation. Si un code-barres est partagé par plusieurs produits de la même boutique, Stockman bloque l'ajout pour éviter une erreur de caisse."
+                title: 'guide_content.pos.s1.t',
+                description: 'guide_content.pos.s1.d'
             },
             {
                 icon: "cart-outline",
-                title: "Gestion du Panier",
-                description: "Ajustez les quantités avec +/−, supprimez une ligne, ou videz tout le panier. Le total se calcule en temps réel et le panneau reste lisible en mode clair."
+                title: 'guide_content.pos.s2.t',
+                description: 'guide_content.pos.s2.d'
             },
             {
                 icon: "layers-outline",
-                title: "Multi-Sessions",
-                description: "Gérez plusieurs paniers en parallèle via les onglets en haut (Client 1, Client 2...). Le bouton '+' crée un nouveau panier."
+                title: 'guide_content.pos.s3.t',
+                description: 'guide_content.pos.s3.d'
             },
             {
                 icon: "pricetag-outline",
-                title: "Remise par Ligne",
-                description: "Utilisez le bouton Remise visible sur chaque ligne du panier pour appliquer une remise en pourcentage ou en montant fixe sur cet article."
+                title: 'guide_content.pos.s4.t',
+                description: 'guide_content.pos.s4.d'
             },
             {
                 icon: "person-add-outline",
-                title: "Client & Fidélité",
-                description: "Associez un client existant ou créez-en un nouveau en 2 secondes. Les points de fidélité se cumulent automatiquement."
+                title: 'guide_content.pos.s5.t',
+                description: 'guide_content.pos.s5.d'
             },
             {
                 icon: "cash-outline",
-                title: "Encaissement",
-                description: "Enregistrez la méthode utilisée par le client : espèces, mobile money, carte, virement ou crédit client. Cette information sert au suivi des ventes, de la caisse et de la comptabilité."
+                title: 'guide_content.pos.s6.t',
+                description: 'guide_content.pos.s6.d'
             },
             {
                 icon: "calculator-outline",
-                title: "Calculateur de Monnaie",
-                description: "En paiement espèces, saisissez le montant reçu. L'app calcule la monnaie à rendre et suggère les billets."
+                title: 'guide_content.pos.s7.t',
+                description: 'guide_content.pos.s7.d'
             },
             {
                 icon: "receipt-outline",
-                title: "Reçu Digital",
-                description: "Après validation, le ticket local reste visible même hors ligne. L'impression utilise une mise en page dédiée pour garder un rendu propre sur le web."
+                title: 'guide_content.pos.s8.t',
+                description: 'guide_content.pos.s8.d'
             }
         ]
     },
     accounting: {
-        title: "Gestion Financière",
+        title: 'guide_content.accounting.title',
         steps: [
             {
                 icon: "calendar-outline",
-                title: "Périodes & Filtres",
-                description: "Analysez vos performances sur 7j, 30j, 90j, 365j ou une période personnalisée via le sélecteur en haut. Sur Starter mobile, le filtre « Aujourd'hui » affiche le chiffre de la journée en cours, depuis minuit."
+                title: 'guide_content.accounting.s1.t',
+                description: 'guide_content.accounting.s1.d'
             },
             {
                 icon: "information-circle-outline",
-                title: "KPIs avec explications",
-                description: "Les cartes KPI résument vos chiffres (CA, marges, dépenses, stock, pertes). Les ratios affichés sont déjà en %, et chaque carte ouvre un détail complet."
+                title: 'guide_content.accounting.s2.t',
+                description: 'guide_content.accounting.s2.d'
             },
             {
                 icon: "wallet-outline",
-                title: "Dépenses",
-                description: "Ajoutez vos dépenses par catégorie (Loyer, Salaire, Transport, etc.). Utilisez ensuite le filtre Voir tout, Mois ou Année pour lire la bonne période sans dupliquer l'historique. Hors ligne, la dépense reste visible comme écriture en attente, puis se synchronise automatiquement."
+                title: 'guide_content.accounting.s3.t',
+                description: 'guide_content.accounting.s3.d'
             },
             {
                 icon: "document-text-outline",
-                title: "Factures PDF",
-                description: "Créez des factures pro avec TVA depuis une vente existante ou manuellement. Si vous êtes hors ligne, la facture est préparée localement puis finalisée lors de la synchronisation."
+                title: 'guide_content.accounting.s4.t',
+                description: 'guide_content.accounting.s4.d'
             },
             {
                 icon: "pie-chart-outline",
-                title: "Graphiques",
-                description: "Visualisez l'évolution du CA par jour et la répartition par mode de paiement (Espèces, Mobile Money, Carte, etc.)."
+                title: 'guide_content.accounting.s5.t',
+                description: 'guide_content.accounting.s5.d'
             },
             {
                 icon: "albums-outline",
-                title: "Filtre de période",
-                description: "Chaque bloc ventes ou dépenses propose maintenant Voir tout, Mois et Année. En mode année, vous pouvez aussi choisir directement un mois rattaché à l'année affichée."
+                title: 'guide_content.accounting.s6.t',
+                description: 'guide_content.accounting.s6.d'
             },
             {
                 icon: "trophy-outline",
-                title: "Performances",
-                description: "Découvrez vos top produits (ventes + CA), top catégories et les produits les plus rentables par marge."
+                title: 'guide_content.accounting.s7.t',
+                description: 'guide_content.accounting.s7.d'
             },
             {
                 icon: "download-outline",
-                title: "Export CSV",
-                description: "Exportez toutes vos données comptables en CSV pour votre comptabilité externe ou votre déclaration fiscale."
+                title: 'guide_content.accounting.s8.t',
+                description: 'guide_content.accounting.s8.d'
             }
         ]
     },
     crm: {
-        title: "Clients & Fidélité",
+        title: 'guide_content.crm.title',
         steps: [
             {
                 icon: "people",
-                title: "Fichier Client",
-                description: "Créez une fiche par client (nom, téléphone, email, catégorie, anniversaire). Recherchez par nom ou téléphone, filtrez par palier."
+                title: 'guide_content.crm.s1.t',
+                description: 'guide_content.crm.s1.d'
             },
             {
                 icon: "shield-outline",
-                title: "Paliers de Fidélité",
-                description: "4 niveaux automatiques selon les achats : Bronze, Argent, Or, Platine. Les points se cumulent à chaque vente associée."
+                title: 'guide_content.crm.s2.t',
+                description: 'guide_content.crm.s2.d'
             },
             {
                 icon: "card-outline",
-                title: "Dettes & Crédits",
-                description: "Dans l'onglet Compte, ajoutez une dette manuelle ou enregistrez un paiement. Hors ligne, l'opération est gardée en attente puis synchronisée automatiquement, avec un rappel visuel dans la fiche client."
+                title: 'guide_content.crm.s3.t',
+                description: 'guide_content.crm.s3.d'
             },
             {
                 icon: "megaphone",
-                title: "Campagnes Marketing",
-                description: "Depuis les cartes d'actions rapides du CRM, lancez des campagnes ciblées : tous les clients, par palier, par catégorie ou sélection manuelle."
+                title: 'guide_content.crm.s4.t',
+                description: 'guide_content.crm.s4.d'
             },
             {
                 icon: "gift",
-                title: "Promotions",
-                description: "Depuis les cartes d'actions rapides du CRM, créez des promotions (% ou montant fixe) et mettez-les à jour facilement."
+                title: 'guide_content.crm.s5.t',
+                description: 'guide_content.crm.s5.d'
             },
             {
                 icon: "call-outline",
-                title: "Contact Direct",
-                description: "Depuis la fiche client : appelez, envoyez un SMS, ouvrez WhatsApp ou envoyez un email en un seul toucher."
+                title: 'guide_content.crm.s6.t',
+                description: 'guide_content.crm.s6.d'
             },
             {
                 icon: "document-text-outline",
-                title: "Notes client reliées",
-                description: "Quand vous enregistrez une note depuis la fiche client, elle reste dans le CRM, s'ajoute a l'historique du client et cree aussi une note liee dans Notes et rappels."
+                title: 'guide_content.crm.s7.t',
+                description: 'guide_content.crm.s7.d'
             },
             {
                 icon: "download-outline",
-                title: "Export PDF & CSV",
-                description: "Exportez la liste complète de vos clients en PDF (rapport) ou CSV (données brutes) depuis les icônes du header."
+                title: 'guide_content.crm.s8.t',
+                description: 'guide_content.crm.s8.d'
             }
         ]
     },
     suppliers: {
-        title: "Relations Fournisseurs",
+        title: 'guide_content.suppliers.title',
         steps: [
             {
                 icon: "people-outline",
-                title: "Annuaire interactif",
-                description: "Appelez, écrivez ou ouvrez rapidement la fiche d'un fournisseur. Chaque fiche regroupe les produits liés, le journal, les factures et l'historique des commandes."
+                title: 'guide_content.suppliers.s1.t',
+                description: 'guide_content.suppliers.s1.d'
             },
             {
                 icon: "globe-outline",
-                title: "Marketplace et filtres",
-                description: "Recherchez un fournisseur par produit, ville, catégorie ou prix. Les filtres servent à trouver un vendeur plus pertinent avant de commander ou de lier durablement un produit."
+                title: 'guide_content.suppliers.s2.t',
+                description: 'guide_content.suppliers.s2.d'
             },
             {
                 icon: "link-outline",
-                title: "Produits liés et fournisseur principal",
-                description: "Liez un ou plusieurs fournisseurs à un produit pour sécuriser votre approvisionnement. Définissez ensuite un principal pour faciliter le réapprovisionnement et les commandes futures."
+                title: 'guide_content.suppliers.s3.t',
+                description: 'guide_content.suppliers.s3.d'
             },
             {
                 icon: "cart-outline",
-                title: "Commandes et réception",
-                description: "Créez des bons de commande, relisez les lignes, puis confirmez la réception complète ou partielle quand la livraison arrive. Si un article reçu n'existe pas encore dans votre stock, le bouton de création ouvre maintenant une fiche préremplie avant de revenir l'associer à la réception."
+                title: 'guide_content.suppliers.s4.t',
+                description: 'guide_content.suppliers.s4.d'
             },
             {
                 icon: "sparkles-outline",
-                title: "Réapprovisionnement intelligent",
-                description: "Les suggestions intelligentes vous aident à voir quel produit commander et auprès de quel fournisseur agir. Elles sont plus fiables quand vos produits sont bien liés et que vos ventes sont correctement enregistrées."
+                title: 'guide_content.suppliers.s5.t',
+                description: 'guide_content.suppliers.s5.d'
             },
             {
                 icon: "document-text-outline",
-                title: "Factures fournisseur",
-                description: "Ajoutez une facture liée au fournisseur ou à une commande pour garder un historique d'achat plus propre et retrouver plus facilement ce qui a été reçu ou payé."
+                title: 'guide_content.suppliers.s6.t',
+                description: 'guide_content.suppliers.s6.d'
             }
         ]
     },
     onlineOrders: {
-        title: "Commandes en ligne",
+        title: 'guide_content.onlineOrders.title',
         steps: [
             {
                 icon: "globe-outline",
-                title: "Commandes de vos clients",
-                description: "Cet onglet regroupe les commandes passées par vos clients sur votre boutique en ligne. Les commandes et retours fournisseurs se trouvent dans Fournisseurs, bouton « Commandes fournisseurs »."
+                title: 'guide_content.onlineOrders.s1.t',
+                description: 'guide_content.onlineOrders.s1.d'
             },
             {
                 icon: "checkmark-circle-outline",
-                title: "Traiter une commande",
-                description: "Chaque commande met en avant la prochaine étape : confirmer le paiement, préparer, marquer prête, puis livrer. « Paiement reçu » réserve le stock de la commande."
+                title: 'guide_content.onlineOrders.s2.t',
+                description: 'guide_content.onlineOrders.s2.d'
             },
             {
                 icon: "cash-outline",
-                title: "Livrer sans paiement confirmé",
-                description: "Au moment de livrer, indiquez si le client a payé à la réception. Sinon, la vente est enregistrée à crédit et sera soldée au paiement."
+                title: 'guide_content.onlineOrders.s3.t',
+                description: 'guide_content.onlineOrders.s3.d'
             }
         ]
     },
     orders: {
-        title: "Commandes Fournisseurs",
+        title: 'guide_content.orders.title',
         steps: [
             {
                 icon: "people-outline",
-                title: "Où trouver cet écran",
-                description: "Les commandes fournisseurs s'ouvrent depuis l'écran Fournisseurs, bouton « Commandes fournisseurs ». L'onglet Commandes est réservé aux commandes de vos clients en ligne."
+                title: 'guide_content.orders.s1.t',
+                description: 'guide_content.orders.s1.d'
             },
             {
                 icon: "search-outline",
-                title: "Recherche et filtres",
-                description: "Recherchez une commande par référence, fournisseur, note ou produit. Les commandes principales restent visibles en haut et le panneau « Filtres » permet d'affiner par statut, période et fournisseur."
+                title: 'guide_content.orders.s2.t',
+                description: 'guide_content.orders.s2.d'
             },
             {
                 icon: "add-circle",
-                title: "Nouvelle commande",
-                description: "Créez une commande en choisissant le fournisseur, puis ajoutez les articles avec quantités et prix. Relisez la date de livraison prévue et les notes avant de valider."
+                title: 'guide_content.orders.s3.t',
+                description: 'guide_content.orders.s3.d'
             },
             {
                 icon: "time",
-                title: "Suivi par statut",
-                description: "Le statut vous dit où en est la commande : en attente, confirmée, expédiée, livrée ou annulée. Utilisez-le pour relancer, réceptionner ou traiter un retard."
+                title: 'guide_content.orders.s4.t',
+                description: 'guide_content.orders.s4.d'
             },
             {
                 icon: "checkbox",
-                title: "Réception et stock",
-                description: "Validez la réception complète ou partielle selon ce qui a réellement été livré. Si vous créez un nouveau produit depuis la réception, Stockman préremplit les informations connues puis évite de compter deux fois la même quantité au moment de la validation. En réception partielle, vous pouvez aussi renseigner un prix réel facturé si la facture finale diffère du prix commandé."
+                title: 'guide_content.orders.s5.t',
+                description: 'guide_content.orders.s5.d'
             },
             {
                 icon: "arrow-undo-outline",
-                title: "Retours et avoirs",
-                description: "Basculez sur l'onglet de retours pour renvoyer des marchandises, suivre le statut du retour et consulter l'avoir généré après finalisation."
+                title: 'guide_content.orders.s6.t',
+                description: 'guide_content.orders.s6.d'
             },
             {
                 icon: "camera-outline",
-                title: "Importer une facture",
-                description: "Importez une image de facture depuis la caméra ou la galerie pour l'archiver et préremplir certaines informations utiles au suivi de commande."
+                title: 'guide_content.orders.s7.t',
+                description: 'guide_content.orders.s7.d'
             }
         ]
     },
     alerts: {
-        title: "Alertes de Stock",
+        title: 'guide_content.alerts.title',
         steps: [
             {
                 icon: "color-palette-outline",
-                title: "Types d'Alertes",
-                description: "Rouge (rupture = 0), Orange (stock bas ≤ seuil), Bleu (surstock > 3× seuil), Gris (dormant 30j+ sans vente), Jaune (péremption proche). Pour un même produit, la rupture remplace désormais le stock bas afin d'éviter les alertes redondantes."
+                title: 'guide_content.alerts.s1.t',
+                description: 'guide_content.alerts.s1.d'
             },
             {
                 icon: "sparkles-outline",
-                title: "Anomalies IA",
-                description: "L'intelligence artificielle détecte les mouvements suspects et les tendances inhabituelles. Les alertes violettes signalent ces anomalies."
+                title: 'guide_content.alerts.s2.t',
+                description: 'guide_content.alerts.s2.d'
             },
             {
                 icon: "options",
-                title: "Règles Personnalisables",
-                description: "Définissez vos seuils : stock bas, surstock, jours dormant et alerte péremption. Chaque boutique peut avoir ses propres règles."
+                title: 'guide_content.alerts.s3.t',
+                description: 'guide_content.alerts.s3.d'
             },
             {
                 icon: "notifications",
-                title: "Notifications Push",
-                description: "Les alertes non lues remontent sur l'icône d'alertes. Les notifications liées à un produit ouvrent directement la fiche du produit concerné avec le bon contexte."
+                title: 'guide_content.alerts.s4.t',
+                description: 'guide_content.alerts.s4.d'
             },
             {
                 icon: "checkmark-done",
-                title: "Résolution",
-                description: "Marquez les alertes comme lues ou passez directement à l'action (commander, ajuster le stock) depuis la liste."
+                title: 'guide_content.alerts.s5.t',
+                description: 'guide_content.alerts.s5.d'
             }
         ]
     },
     activity: {
-        title: "Flux d'Activité",
+        title: 'guide_content.activity.title',
         steps: [
             {
                 icon: "time-outline",
-                title: "Comprendre le rôle du journal",
-                description: "Cet écran rassemble les actions importantes enregistrées sur votre compte et sur la boutique active. Utilisez-le pour vérifier une opération récente, comprendre un incident ou reconstituer ce qui s'est passé à un moment précis."
+                title: 'guide_content.activity.s1.t',
+                description: 'guide_content.activity.s1.d'
             },
             {
                 icon: "filter-outline",
-                title: "Lire une ligne dans le bon ordre",
-                description: "Commencez par le module, puis l'heure, puis le texte principal de la ligne. Cette lecture rapide vous permet de comprendre d'abord la zone concernée, puis l'action et enfin le contexte détaillé."
+                title: 'guide_content.activity.s2.t',
+                description: 'guide_content.activity.s2.d'
             },
             {
                 icon: "people-outline",
-                title: "Identifier qui a agi",
-                description: "Le nom affiché sur la ligne permet de savoir quel utilisateur a réalisé l'action. Servez-vous-en pour vos vérifications d'équipe, vos contrôles internes et le suivi après une anomalie."
+                title: 'guide_content.activity.s3.t',
+                description: 'guide_content.activity.s3.d'
             },
             {
                 icon: "business-outline",
-                title: "Tenir compte du contexte boutique",
-                description: "Sur un compte qui gère plusieurs boutiques, relisez toujours l'historique avec la bonne boutique active. Une même action n'a pas la même signification si vous n'êtes pas dans le bon contexte."
+                title: 'guide_content.activity.s4.t',
+                description: 'guide_content.activity.s4.d'
             },
             {
                 icon: "download-outline",
-                title: "Exporter quand un contrôle le demande",
-                description: "Utilisez l'export si vous devez partager un suivi, archiver une période ou vérifier plusieurs événements à tête reposée dans un autre support."
+                title: 'guide_content.activity.s5.t',
+                description: 'guide_content.activity.s5.d'
             },
             {
                 icon: "refresh-outline",
-                title: "Actualiser avant de conclure",
-                description: "Tirez vers le bas avant de valider une hypothèse. Cela vous permet de vérifier que vous regardez bien le journal le plus récent et pas une version déjà dépassée."
+                title: 'guide_content.activity.s6.t',
+                description: 'guide_content.activity.s6.d'
             }
         ]
     },
     users: {
-        title: "Gestion des Utilisateurs",
+        title: 'guide_content.users.title',
         steps: [
             {
                 icon: "person-add-outline",
-                title: "Créer un compte avec la bonne mission",
-                description: "Avant d'ajouter une personne, définissez ce qu'elle doit réellement faire : vendre, gérer le stock, suivre la comptabilité, piloter une ou plusieurs boutiques. Cela vous aide à attribuer le bon niveau d'accès dès le départ."
+                title: 'guide_content.users.s1.t',
+                description: 'guide_content.users.s1.d'
             },
             {
                 icon: "shield-checkmark-outline",
-                title: "Régler les permissions module par module",
-                description: "Pour chaque espace de travail, choisissez si la personne ne voit rien, peut seulement consulter ou peut aussi modifier. Procédez module par module pour éviter un accès trop large."
+                title: 'guide_content.users.s2.t',
+                description: 'guide_content.users.s2.d'
             },
             {
                 icon: "briefcase-outline",
-                title: "Différencier responsable et employé",
-                description: "Un profil de responsable peut superviser davantage d'éléments selon les droits que vous lui accordez. Un employé simple doit rester limité aux actions utiles à son poste pour garder un contrôle clair."
+                title: 'guide_content.users.s3.t',
+                description: 'guide_content.users.s3.d'
             },
             {
                 icon: "business-outline",
-                title: "Limiter l'accès aux bonnes boutiques",
-                description: "Choisissez les boutiques autorisées pour chaque membre de l'équipe. Un utilisateur ne doit voir que les boutiques sur lesquelles il doit réellement travailler."
+                title: 'guide_content.users.s4.t',
+                description: 'guide_content.users.s4.d'
             },
             {
                 icon: "share-social-outline",
-                title: "Transmettre les accès proprement",
-                description: "Une fois le compte créé, partagez immédiatement l'email, le mot de passe initial, le lien mobile d'ouverture ou de téléchargement et le lien web de secours. Si le mot de passe est perdu plus tard, faites-le redéfinir avant une nouvelle tentative de connexion."
+                title: 'guide_content.users.s5.t',
+                description: 'guide_content.users.s5.d'
             },
             {
                 icon: "briefcase-outline",
-                title: "Accorder les responsabilités sensibles avec prudence",
-                description: "Les rôles les plus élevés doivent rester réservés aux personnes de confiance, car ils peuvent influencer l'organisation, l'abonnement ou la structure des boutiques selon les droits disponibles."
+                title: 'guide_content.users.s6.t',
+                description: 'guide_content.users.s6.d'
             },
             {
                 icon: "trash-outline",
-                title: "Corriger ou retirer un accès",
-                description: "Si une personne change de poste, quitte l'équipe ou reçoit trop d'accès, revenez dans sa fiche pour corriger les autorisations ou supprimer le compte. Faites cette vérification régulièrement."
+                title: 'guide_content.users.s7.t',
+                description: 'guide_content.users.s7.d'
             }
         ]
     },
     ecommerce: {
-        title: "E-com",
+        title: 'guide_content.ecommerce.title',
         steps: [
             { icon: "receipt-outline", title: "screen_guide.ecommerce.orders_title", description: "screen_guide.ecommerce.orders_description" },
             { icon: "wallet-outline", title: "screen_guide.ecommerce.payment_title", description: "screen_guide.ecommerce.payment_description" },
@@ -524,295 +524,295 @@ export const GUIDES: Record<string, { title: string; steps: GuideStep[] }> = {
         ]
     },
     mobileSettings: {
-        title: "Paramètres",
+        title: 'guide_content.mobileSettings.title',
         steps: [
-            { icon: "globe-outline", title: "Première configuration", description: "Stockman Basic conserve votre site actuel. Lors de la proposition initiale, Configurer mon site ouvre Boutique en ligne sans activer le site. Plus tard enregistre votre choix pour ce site, sur tous vos appareils. Vous pouvez toujours configurer le site ensuite depuis les Paramètres." },
-            { icon: "globe-outline", title: "Boutique en ligne", description: "Mettez le site en ligne lorsque vous êtes prêt. Les réglages sont rangés en six rubriques repliables : Produits affichés, Apparence, Coordonnées, Livraison, Paiement et Nom de domaine. Chacune affiche son état actuel, et « Enregistrer » n'apparaît que lorsqu'une modification est en attente. Dans la rubrique Apparence, choisissez un modèle, modifiez le logo, le nom, les textes d'accueil et la couleur, enregistrez un brouillon, vérifiez-le avec Prévisualiser, puis publiez : le site public ne change qu'à la publication. Les commandes reçues restent accessibles quand le site est désactivé. Dans la rubrique Nom de domaine, saisissez votre domaine, créez chez votre fournisseur les enregistrements affichés, puis lancez la vérification. Le site passe sur votre domaine dès que tout est prêt ; l'adresse Stockman reste active." },
-            { icon: "storefront-outline", title: "Ma boutique", description: "Utilisateurs et permissions se trouve en tête de cette rubrique. L’ajout d’utilisateurs nécessite Pro ou Enterprise. Retrouvez aussi le nom et l’adresse de la boutique active, les reçus, les factures et la TVA. Plus d’options affiche les pieds de page, le préfixe et les conditions de paiement." },
-            { icon: "help-circle-outline", title: "Aide", description: "Vérifiez la connexion et les données en attente, synchronisez, contactez le support ou signalez un problème." },
-            { icon: "person-outline", title: "Mon compte", description: "Retrouvez la sécurité, la langue, le thème, les comptes enregistrés et la déconnexion. Dans Données et suppression, vous pouvez exporter vos données ou demander la suppression du compte." },
-            { icon: "notifications-outline", title: "Notifications", description: "Activez ou désactivez les notifications. Plus d'options permet d'ajuster les préférences de réception existantes. Les réglages avancés déjà enregistrés sont conservés." },
-            { icon: "card-outline", title: "Mon abonnement", description: "Consultez votre formule et comparez directement Starter, Pro et Enterprise. Les actions disponibles figurent sous l'offre sélectionnée. Les coordonnées de facturation sont en bas de la rubrique." },
-            { icon: "information-circle-outline", title: "Informations", description: "Consultez la version de Stockman, les conditions d'utilisation et la politique de confidentialité." },
+            { icon: "globe-outline", title: 'guide_content.mobileSettings.s1.t', description: 'guide_content.mobileSettings.s1.d' },
+            { icon: "globe-outline", title: 'guide_content.mobileSettings.s2.t', description: 'guide_content.mobileSettings.s2.d' },
+            { icon: "storefront-outline", title: 'guide_content.mobileSettings.s3.t', description: 'guide_content.mobileSettings.s3.d' },
+            { icon: "help-circle-outline", title: 'guide_content.mobileSettings.s4.t', description: 'guide_content.mobileSettings.s4.d' },
+            { icon: "person-outline", title: 'guide_content.mobileSettings.s5.t', description: 'guide_content.mobileSettings.s5.d' },
+            { icon: "notifications-outline", title: 'guide_content.mobileSettings.s6.t', description: 'guide_content.mobileSettings.s6.d' },
+            { icon: "card-outline", title: 'guide_content.mobileSettings.s7.t', description: 'guide_content.mobileSettings.s7.d' },
+            { icon: "information-circle-outline", title: 'guide_content.mobileSettings.s8.t', description: 'guide_content.mobileSettings.s8.d' },
         ]
     },
     settings: {
-        title: "Paramètres",
+        title: 'guide_content.settings.title',
         steps: [
-            { icon: "globe-outline", title: "Site e-commerce", description: "Sur mobile, Boutique en ligne est la première rubrique des Paramètres pour Starter, Pro et Enterprise. Sur le web, les libellés et les droits existants sont conservés. Les réglages du point de vente restent dans une rubrique séparée." },
-            { icon: "globe-outline", title: "Première configuration du site", description: "La proposition initiale est partagée avec E-com. Configurer mon site ouvre Boutique en ligne ; Plus tard n'active rien et permet de continuer normalement. Stockman Basic reste le modèle actuel. Starter et Pro configurent depuis le mobile et conservent la consultation web ; Enterprise peut aussi configurer depuis ses Paramètres web selon ses droits." },
-            { icon: "color-palette-outline", title: "Apparence du site", description: "Dans Boutique en ligne, rubrique Apparence, le bloc Apparence du site propose les modèles Stockman Basic, Atelier, Marché, Vitrine, Éclat, Prestige et Bazar : Aperçu les montre avec vos vrais produits, Choisir ce modèle crée un brouillon avec vos textes, votre logo et votre couleur. Apparence du site regroupe aussi le logo, le nom, les textes d'accueil, la couleur de marque (pastilles ou code personnalisé) et, selon le modèle, trois styles prêts à l'emploi, l'ambiance, la typographie, les animations (Aucune, Discrètes ou Expressives, toujours coupées pour les visiteurs qui demandent moins de mouvement) et chaque section : bandeau défilant, collection d'une de vos catégories, bannière, galerie, avis réels de vos clients, questions fréquentes. Sur téléphone, les rangées de produits, de catégories et d'avis défilent au doigt. Le logo se choisit dans la bibliothèque d'images du site : JPEG, PNG ou WebP, 8 Mo au maximum, optimisé automatiquement. Enregistrez un brouillon, ouvrez un aperçu privé valable 30 minutes, même si le site est désactivé, puis publiez après avoir vérifié les changements. La publication n'active pas le site. Sur le web, ces actions, l'historique des versions (dont la version d'origine du site) et l'éditeur visuel (sections et pages personnalisées) sont réservés à Enterprise. Les sections d'une page personnalisée apparaissent ici sous le titre de leur page : leurs textes se modifient comme les autres. Une section masquée depuis l'éditeur visuel est signalée par « (masquée sur le site) » : ses textes restent modifiables, mais elle ne s'affiche pas sur le site." },
+            { icon: "globe-outline", title: 'guide_content.settings.s1.t', description: 'guide_content.settings.s1.d' },
+            { icon: "globe-outline", title: 'guide_content.settings.s2.t', description: 'guide_content.settings.s2.d' },
+            { icon: "color-palette-outline", title: 'guide_content.settings.s3.t', description: 'guide_content.settings.s3.d' },
             {
                 icon: "help-circle-outline",
-                title: "Support et incidents",
-                description: "Retrouvez le centre d'aide, l'assistant, le contact support, l'assistance à distance et le signalement d'un problème."
+                title: 'guide_content.settings.s4.t',
+                description: 'guide_content.settings.s4.d'
             },
             {
                 icon: "person-outline",
-                title: "Commencer par la bonne rubrique",
-                description: "Sur mobile, l'organisation des Paramètres est cohérente entre Starter, Pro et Enterprise. Ma boutique commence par Utilisateurs et permissions lorsque votre rôle y donne accès, puis regroupe les factures, les reçus et la TVA. Aide rassemble le support et le signalement de problèmes ; l'état de la synchronisation, automatique, se trouve dans Informations. Selon vos droits, retrouvez les modules dans Mon compte et les canaux, les destinataires e-mail et les seuils dans Notifications. Cuisine et Réservations sont réservées aux activités de restauration."
+                title: 'guide_content.settings.s5.t',
+                description: 'guide_content.settings.s5.d'
             },
             {
                 icon: "language-outline",
-                title: "Compte et application",
-                description: "Cette rubrique sert à régler l'apparence, la langue, les préférences de votre compte et certains paramètres de fonctionnement de l'application sur votre appareil. Les comptes créés via Google y finalisent aussi leur contexte métier si le pays ou le secteur n'ont pas encore été confirmés."
+                title: 'guide_content.settings.s6.t',
+                description: 'guide_content.settings.s6.d'
             },
             {
                 icon: "swap-horizontal-outline",
-                title: "Comptes sur cet appareil",
-                description: "Ajoutez plusieurs comptes sur le même téléphone avec leur adresse e-mail et leur mot de passe. Vous pourrez ensuite passer d'un espace commerçant, staff ou fournisseur à un autre sans vous reconnecter complètement à chaque fois. Le téléphone reçoit les notifications de chaque compte mémorisé : le nom du compte précède alors le titre, et toucher la notification ouvre le bon compte. « Se déconnecter » ou « Retirer ce compte » arrête ses notifications sur ce téléphone."
+                title: 'guide_content.settings.s7.t',
+                description: 'guide_content.settings.s7.d'
             },
             {
                 icon: "storefront-outline",
-                title: "Boutique active",
-                description: "Retrouvez ici les réglages liés au point de vente sélectionné : identité, documents de vente et informations pratiques de la boutique active."
+                title: 'guide_content.settings.s8.t',
+                description: 'guide_content.settings.s8.d'
             },
             {
                 icon: "notifications-outline",
-                title: "Alertes, rappels et facturation",
-                description: "Définissez ici comment vous recevez les alertes, à qui elles sont envoyées, quelles règles automatiques sont actives et testez l'envoi d'une notification push depuis votre appareil. L'installation mobile conserve aussi la langue et le pays de l'application pour préparer des notifications localisées, y compris les rappels système avant création de compte et l'orientation vers l'assistance au démarrage. Côté admin, l'aide IA peut proposer un titre, un message et une destination, mais l'envoi reste toujours validé manuellement. Les messages in-app et les e-mails affichent aussi un bouton d'ouverture quand une destination est définie."
+                title: 'guide_content.settings.s9.t',
+                description: 'guide_content.settings.s9.d'
             },
             {
                 icon: "lock-closed-outline",
-                title: "Sécurité et données",
-                description: "Le code PIN, la biométrie, les informations légales, l'export et la suppression du compte sont réunis ici. Prenez toujours le temps de relire avant une action sensible."
+                title: 'guide_content.settings.s10.t',
+                description: 'guide_content.settings.s10.d'
             },
             {
                 icon: "checkmark-circle-outline",
-                title: "Confirmer vos sauvegardes",
-                description: "Quand vous modifiez un réglage, Stockman affiche maintenant une confirmation discrète dans l'écran. Les pages légales ouvertes depuis Paramètres reviennent aussi directement vers cet écran pour éviter de vous renvoyer inutilement au tableau de bord."
+                title: 'guide_content.settings.s11.t',
+                description: 'guide_content.settings.s11.d'
             }
         ]
     },
     planner: {
-        title: "Notes, calendrier et rappels",
+        title: 'guide_content.planner.title',
         steps: [
             {
                 icon: "alarm-outline",
-                title: "Un espace personnel bien visible",
-                description: "Le module regroupe vos notes privées et vos rappels personnels. Il reste distinct des alertes automatiques générées par Stockman."
+                title: 'guide_content.planner.s1.t',
+                description: 'guide_content.planner.s1.d'
             },
             {
                 icon: "calendar-number-outline",
-                title: "Le calendrier crée les rappels",
-                description: "Touchez directement un jour du calendrier pour ouvrir un nouveau rappel avec cette date déjà préremplie."
+                title: 'guide_content.planner.s2.t',
+                description: 'guide_content.planner.s2.d'
             },
             {
                 icon: "document-text-outline",
-                title: "Les notes restent séparées",
-                description: "Les notes sans date sont visibles dans leur propre section. Une note creee depuis le CRM affiche aussi le nom du client pour rester compréhensible."
+                title: 'guide_content.planner.s3.t',
+                description: 'guide_content.planner.s3.d'
             },
             {
                 icon: "time-outline",
-                title: "Choisir l'heure sans la taper",
-                description: "Après avoir choisi une date, sélectionnez simplement l'heure voulue avec le sélecteur natif du téléphone. Les canaux dans l'application et push sont activés par défaut."
+                title: 'guide_content.planner.s4.t',
+                description: 'guide_content.planner.s4.d'
             },
             {
                 icon: "checkmark-done-outline",
-                title: "Terminer ou rouvrir un élément",
-                description: "Marquez une tâche comme terminée quand elle est faite. Vous pouvez la rouvrir plus tard si vous devez la reprendre."
+                title: 'guide_content.planner.s5.t',
+                description: 'guide_content.planner.s5.d'
             }
         ]
     },
     subscription: {
-        title: "Abonnement",
+        title: 'guide_content.subscription.title',
         steps: [
             {
                 icon: "diamond-outline",
-                title: "Lire d'abord votre statut",
-                description: "Commencez par vérifier si votre accès est actif, en essai, limité ou expiré. Ce bloc vous dit immédiatement si vous devez agir maintenant ou si votre compte fonctionne normalement."
+                title: 'guide_content.subscription.s1.t',
+                description: 'guide_content.subscription.s1.d'
             },
             {
                 icon: "card-outline",
-                title: "Comparer les formules avec votre usage réel",
-                description: "Ne choisissez pas seulement en regardant le prix. Comparez surtout les limites, le nombre de boutiques, l'équipe autorisée et les outils disponibles afin de prendre une formule adaptée à votre activité."
+                title: 'guide_content.subscription.s2.t',
+                description: 'guide_content.subscription.s2.d'
             },
             {
                 icon: "open-outline",
-                title: "Découvrir Enterprise",
-                description: "Sélectionnez Enterprise et touchez Découvrir Enterprise pour ouvrir le tableau de bord sur Stockman Web avec le compte déjà connecté sur votre téléphone."
+                title: 'guide_content.subscription.s3.t',
+                description: 'guide_content.subscription.s3.d'
             },
             {
                 icon: "phone-portrait-outline",
-                title: "Enregistrer la méthode de paiement",
-                description: "Le mode de paiement sert uniquement à noter comment le client a réglé la vente. Il n'ouvre pas de lien de paiement et ne déclenche aucun encaissement externe."
+                title: 'guide_content.subscription.s4.t',
+                description: 'guide_content.subscription.s4.d'
             },
               {
                   icon: "refresh-outline",
-                  title: "Récupérer un abonnement existant",
-                  description: "Après une réinstallation, un changement d'appareil ou une reconnexion, utilisez l'option de récupération si vous avez déjà payé. L'application reconnaît maintenant le plan plus largement puis recharge automatiquement votre statut pour éviter de rester bloqué sur Starter."
+                  title: 'guide_content.subscription.s5.t',
+                  description: 'guide_content.subscription.s5.d'
               },
             {
                 icon: "mail-outline",
-                title: "Suivre les rappels et le renouvellement",
-                description: "Avant l'échéance, des rappels peuvent être envoyés pour éviter une coupure. Revenez dans cet écran si vous avez un doute après un paiement ou si vous devez confirmer la date du prochain renouvellement."
+                title: 'guide_content.subscription.s6.t',
+                description: 'guide_content.subscription.s6.d'
             },
             {
                 icon: "shield-checkmark-outline",
-                title: "Vérifier les liens légaux",
-                description: "Depuis l'écran d'abonnement, ouvrez toujours les conditions d'utilisation et la politique de confidentialité si vous voulez relire les règles de renouvellement, d'annulation et de traitement des données."
+                title: 'guide_content.subscription.s7.t',
+                description: 'guide_content.subscription.s7.d'
             },
             {
                 icon: "sparkles-outline",
-                title: "Comprendre les limites IA",
-                description: "Certaines fonctions IA dépendent du plan actif. Le résumé quotidien reste limité à une fois par jour, tandis que la détection d'anomalies, la suggestion de prix ou la génération de description peuvent être réservées à des formules supérieures."
+                title: 'guide_content.subscription.s8.t',
+                description: 'guide_content.subscription.s8.d'
             }
         ]
     },
     // ============ RESTAURANT ============
     restaurantDashboard: {
-        title: "Pilotage Restaurant",
+        title: 'guide_content.restaurantDashboard.title',
         steps: [
-            { icon: "speedometer-outline", title: "Service du jour", description: "Suivez le chiffre d'affaires du jour, les couverts servis, le ticket moyen et l'occupation de salle." },
-            { icon: "restaurant-outline", title: "Salle et cuisine", description: "Le tableau de bord restaurant réunit les tables en cours, les tickets cuisine et les réservations attendues." },
-            { icon: "bar-chart-outline", title: "Heures de pointe", description: "Le graphique horaire aide à repérer les pics de service pour ajuster votre mise en place." },
-            { icon: "calendar-outline", title: "Réservations du jour", description: "Suivez les arrivées et transformez une réservation en service sans ressaisie inutile." }
+            { icon: "speedometer-outline", title: 'guide_content.restaurantDashboard.s1.t', description: 'guide_content.restaurantDashboard.s1.d' },
+            { icon: "restaurant-outline", title: 'guide_content.restaurantDashboard.s2.t', description: 'guide_content.restaurantDashboard.s2.d' },
+            { icon: "bar-chart-outline", title: 'guide_content.restaurantDashboard.s3.t', description: 'guide_content.restaurantDashboard.s3.d' },
+            { icon: "calendar-outline", title: 'guide_content.restaurantDashboard.s4.t', description: 'guide_content.restaurantDashboard.s4.d' }
         ]
     },
     restaurantProducts: {
-        title: "Carte et Recettes",
+        title: 'guide_content.restaurantProducts.title',
         steps: [
-            { icon: "book-outline", title: "Créer un plat", description: "Ajoutez un plat au menu avec son prix, sa catégorie, sa station cuisine et son mode de production." },
-            { icon: "flask-outline", title: "Lier une recette", description: "Pour un plat à la commande ou hybride, reliez une recette de service pour consommer les bons ingrédients." },
-            { icon: "layers-outline", title: "Choisir le bon mode", description: "Utilisez 'à l'avance' pour un produit fini, 'à la commande' pour une préparation minute, et 'hybride' pour les deux." },
-            { icon: "time-outline", title: "Piloter la disponibilité", description: "Gardez la carte alignée avec la cuisine en désactivant un plat indisponible ou sans préparation." }
+            { icon: "book-outline", title: 'guide_content.restaurantProducts.s1.t', description: 'guide_content.restaurantProducts.s1.d' },
+            { icon: "flask-outline", title: 'guide_content.restaurantProducts.s2.t', description: 'guide_content.restaurantProducts.s2.d' },
+            { icon: "layers-outline", title: 'guide_content.restaurantProducts.s3.t', description: 'guide_content.restaurantProducts.s3.d' },
+            { icon: "time-outline", title: 'guide_content.restaurantProducts.s4.t', description: 'guide_content.restaurantProducts.s4.d' }
         ]
     },
     restaurantPos: {
-        title: "Caisse Restaurant",
+        title: 'guide_content.restaurantPos.title',
         steps: [
-            { icon: "restaurant-outline", title: "Associer une table", description: "Choisissez une table ou laissez sans table pour l'emporté. La commande ouverte reste attachée au bon service." },
-            { icon: "cart-outline", title: "Construire la commande", description: "Ajoutez les plats du menu au panier. Les lignes déjà envoyées restent verrouillées pour garder l'historique." },
-            { icon: "send-outline", title: "Envoyer en cuisine", description: "Créez une commande ouverte puis ajoutez de nouveaux plats au fil du service sans perdre la table ni les couverts." },
-            { icon: "chatbubble-outline", title: "Notes de service", description: "Ajoutez des notes par ligne (« sans oignons ») ou globales pour transmettre des instructions à la cuisine." },
-            { icon: "cash-outline", title: "Clôturer l'addition", description: "Encaissez la commande en fin de repas pour libérer la table et finaliser correctement le stock." }
+            { icon: "restaurant-outline", title: 'guide_content.restaurantPos.s1.t', description: 'guide_content.restaurantPos.s1.d' },
+            { icon: "cart-outline", title: 'guide_content.restaurantPos.s2.t', description: 'guide_content.restaurantPos.s2.d' },
+            { icon: "send-outline", title: 'guide_content.restaurantPos.s3.t', description: 'guide_content.restaurantPos.s3.d' },
+            { icon: "chatbubble-outline", title: 'guide_content.restaurantPos.s4.t', description: 'guide_content.restaurantPos.s4.d' },
+            { icon: "cash-outline", title: 'guide_content.restaurantPos.s5.t', description: 'guide_content.restaurantPos.s5.d' }
         ]
     },
     restaurantHub: {
-        title: "Centre de Service",
+        title: 'guide_content.restaurantHub.title',
         steps: [
-            { icon: "restaurant-outline", title: "Vue d'ensemble", description: "Le hub restaurant regroupe les accès rapides vers les tables, réservations, cuisine et vente comptoir." },
-            { icon: "grid-outline", title: "Tables", description: "Consultez les tables libres, réservées ou occupées pour guider la salle en temps réel." },
-            { icon: "calendar-outline", title: "Réservations", description: "Planifiez les arrivées, affectez une table et gardez les notes utiles au service." },
-            { icon: "flame-outline", title: "Cuisine", description: "Les tickets envoyés en cuisine passent de 'en attente' à 'prêt' puis 'servi'." }
+            { icon: "restaurant-outline", title: 'guide_content.restaurantHub.s1.t', description: 'guide_content.restaurantHub.s1.d' },
+            { icon: "grid-outline", title: 'guide_content.restaurantHub.s2.t', description: 'guide_content.restaurantHub.s2.d' },
+            { icon: "calendar-outline", title: 'guide_content.restaurantHub.s3.t', description: 'guide_content.restaurantHub.s3.d' },
+            { icon: "flame-outline", title: 'guide_content.restaurantHub.s4.t', description: 'guide_content.restaurantHub.s4.d' }
         ]
     },
     restaurantTables: {
-        title: "Gestion des Tables",
+        title: 'guide_content.restaurantTables.title',
         steps: [
-            { icon: "grid-outline", title: "Statuts de table", description: "4 statuts : Libre (vert), Réservée (bleu), Occupée (orange), Nettoyage (gris). Touchez pour changer le statut." },
-            { icon: "people-outline", title: "Capacité", description: "Renseignez la capacité de chaque table pour aider le placement des clients et les réservations." },
-            { icon: "add-outline", title: "Créer une table", description: "Bouton '+' en haut : donnez un nom et une capacité. La table apparaît dans la grille." },
-            { icon: "checkmark-done-outline", title: "Fin de service", description: "Quand l'addition est réglée, la table revient à l'état libre ou nettoyage selon votre organisation." }
+            { icon: "grid-outline", title: 'guide_content.restaurantTables.s1.t', description: 'guide_content.restaurantTables.s1.d' },
+            { icon: "people-outline", title: 'guide_content.restaurantTables.s2.t', description: 'guide_content.restaurantTables.s2.d' },
+            { icon: "add-outline", title: 'guide_content.restaurantTables.s3.t', description: 'guide_content.restaurantTables.s3.d' },
+            { icon: "checkmark-done-outline", title: 'guide_content.restaurantTables.s4.t', description: 'guide_content.restaurantTables.s4.d' }
         ]
     },
     restaurantReservations: {
-        title: "Réservations",
+        title: 'guide_content.restaurantReservations.title',
         steps: [
-            { icon: "calendar-outline", title: "Planifier une arrivée", description: "Enregistrez le nom du client, l'heure, le nombre de couverts et les demandes spéciales." },
-            { icon: "time-outline", title: "Suivre les statuts", description: "Demandée → Confirmée → Arrivée. Ou bien : Annulée / No-show. Chaque statut a son badge couleur." },
-            { icon: "swap-horizontal-outline", title: "Basculer en salle", description: "Quand le client arrive, assignez la table et ouvrez la commande pour lancer le service." }
+            { icon: "calendar-outline", title: 'guide_content.restaurantReservations.s1.t', description: 'guide_content.restaurantReservations.s1.d' },
+            { icon: "time-outline", title: 'guide_content.restaurantReservations.s2.t', description: 'guide_content.restaurantReservations.s2.d' },
+            { icon: "swap-horizontal-outline", title: 'guide_content.restaurantReservations.s3.t', description: 'guide_content.restaurantReservations.s3.d' }
         ]
     },
     restaurantKitchen: {
-        title: "Cuisine",
+        title: 'guide_content.restaurantKitchen.title',
         steps: [
-            { icon: "receipt-outline", title: "Tickets entrants", description: "La cuisine reçoit les plats envoyés depuis la caisse avec table, quantités et notes utiles." },
-            { icon: "checkmark-circle-outline", title: "Marquer prêt", description: "Passez un item ou une commande à l'état prêt pour informer la salle que le dressage est terminé." },
-            { icon: "walk-outline", title: "Marquer servi", description: "Une fois livrée au client, marquez la commande servie pour garder une trace claire du service." },
-            { icon: "refresh-outline", title: "Rafraîchir", description: "Actualisez la file d'attente pour voir les nouveaux tickets envoyés depuis la caisse." }
+            { icon: "receipt-outline", title: 'guide_content.restaurantKitchen.s1.t', description: 'guide_content.restaurantKitchen.s1.d' },
+            { icon: "checkmark-circle-outline", title: 'guide_content.restaurantKitchen.s2.t', description: 'guide_content.restaurantKitchen.s2.d' },
+            { icon: "walk-outline", title: 'guide_content.restaurantKitchen.s3.t', description: 'guide_content.restaurantKitchen.s3.d' },
+            { icon: "refresh-outline", title: 'guide_content.restaurantKitchen.s4.t', description: 'guide_content.restaurantKitchen.s4.d' }
         ]
     },
     // ============ FOURNISSEUR ============
     supplierDashboard: {
-        title: "Dashboard Fournisseur",
+        title: 'guide_content.supplierDashboard.title',
         steps: [
-            { icon: "stats-chart-outline", title: "Vos KPIs", description: "8 indicateurs : produits, commandes, CA total, note moyenne, commandes en attente, CA du mois, panier moyen, clients actifs. Touchez (i) pour le détail." },
-            { icon: "star-outline", title: "Notes & Avis", description: "Consultez la note moyenne et les commentaires de vos clients. Chaque avis affiche le nom, la note et la date." },
-            { icon: "trophy-outline", title: "Top Produits", description: "Découvrez vos 5 produits les plus commandés avec le nombre d'unités vendues." },
-            { icon: "people-outline", title: "Clients Actifs", description: "Voyez combien de commerçants différents commandent chez vous et le CA généré ce mois." },
-            { icon: "receipt-outline", title: "Commandes Récentes", description: "Les 5 dernières commandes avec statut, montant et date. Accédez au détail pour traiter chaque commande." }
+            { icon: "stats-chart-outline", title: 'guide_content.supplierDashboard.s1.t', description: 'guide_content.supplierDashboard.s1.d' },
+            { icon: "star-outline", title: 'guide_content.supplierDashboard.s2.t', description: 'guide_content.supplierDashboard.s2.d' },
+            { icon: "trophy-outline", title: 'guide_content.supplierDashboard.s3.t', description: 'guide_content.supplierDashboard.s3.d' },
+            { icon: "people-outline", title: 'guide_content.supplierDashboard.s4.t', description: 'guide_content.supplierDashboard.s4.d' },
+            { icon: "receipt-outline", title: 'guide_content.supplierDashboard.s5.t', description: 'guide_content.supplierDashboard.s5.d' }
         ]
     },
     supplierCatalog: {
-        title: "Gestion du Catalogue",
+        title: 'guide_content.supplierCatalog.title',
         steps: [
-            { icon: "flash-outline", title: "Actions rapides utiles", description: "Le catalogue fournisseur reprend maintenant les vrais usages attendus : import CSV, création par texte, édition rapide du prix et du stock, sélection multiple et suppression." },
-            { icon: "cloud-upload-outline", title: "Importer un CSV", description: "Préparez votre fichier catalogue, mappez les colonnes puis validez l'import. Avant confirmation, choisissez si les produits importés doivent être visibles tout de suite ou gardés masqués." },
-            { icon: "document-text-outline", title: "Créer par texte", description: "Collez plusieurs lignes au format nom ; prix ; stock ; unité ; catégorie ; description pour créer rapidement plusieurs produits." },
-            { icon: "create-outline", title: "Édition rapide et sélection multiple", description: "L'édition rapide affiche maintenant des libellés clairs pour le nom, le prix, le stock et la visibilité. La sélection multiple permet ensuite d'agir sur plusieurs produits à la fois, y compris pour les supprimer." }
+            { icon: "flash-outline", title: 'guide_content.supplierCatalog.s1.t', description: 'guide_content.supplierCatalog.s1.d' },
+            { icon: "cloud-upload-outline", title: 'guide_content.supplierCatalog.s2.t', description: 'guide_content.supplierCatalog.s2.d' },
+            { icon: "document-text-outline", title: 'guide_content.supplierCatalog.s3.t', description: 'guide_content.supplierCatalog.s3.d' },
+            { icon: "create-outline", title: 'guide_content.supplierCatalog.s4.t', description: 'guide_content.supplierCatalog.s4.d' }
         ]
     },
     supplierOrders: {
-        title: "Commandes Reçues",
+        title: 'guide_content.supplierOrders.title',
         steps: [
-            { icon: "list-outline", title: "Nouvelles Commandes", description: "Les commandes en attente apparaissent ici. Consultez le détail (articles, quantités, montant) avant d'accepter ou refuser." },
-            { icon: "checkmark-circle-outline", title: "Confirmer & Expédier", description: "Acceptez la commande puis marquez-la comme expédiée quand la livraison est en route." },
-            { icon: "document-text-outline", title: "Créer une facture comme un commerçant", description: "Depuis l'onglet Factures, vous pouvez désormais créer une facture à partir d'une commande ou créer une facture manuelle complète avec client, lignes d'articles, quantités et prix unitaires." },
-            { icon: "analytics-outline", title: "Suivi & Historique", description: "Filtrez par statut ou par période pour suivre toutes vos commandes passées, puis ouvrez les détails de facture pour relire l'en-tête du document, le client, les lignes, les montants et le statut de paiement dans un ordre de lecture plus clair." }
+            { icon: "list-outline", title: 'guide_content.supplierOrders.s1.t', description: 'guide_content.supplierOrders.s1.d' },
+            { icon: "checkmark-circle-outline", title: 'guide_content.supplierOrders.s2.t', description: 'guide_content.supplierOrders.s2.d' },
+            { icon: "document-text-outline", title: 'guide_content.supplierOrders.s3.t', description: 'guide_content.supplierOrders.s3.d' },
+            { icon: "analytics-outline", title: 'guide_content.supplierOrders.s4.t', description: 'guide_content.supplierOrders.s4.d' }
         ]
     },
     supplierSettings: {
-        title: "Paramètres Fournisseur",
+        title: 'guide_content.supplierSettings.title',
         steps: [
-            { icon: "person-circle-outline", title: "Votre Profil", description: "Complétez votre profil fournisseur : nom d'entreprise, description, coordonnées, zones de livraison, délai moyen et montant minimum de commande." },
-            { icon: "document-outline", title: "Documents et CGV", description: "Définissez le nom affiché sur vos documents, l'en-tête, le préfixe, vos CGV et le pied de page utilisés dans vos factures et autres documents de vente." },
-            { icon: "information-circle-outline", title: "CGU et confidentialité", description: "Relisez directement depuis cet écran les CGU Stockman et la politique de confidentialité sans quitter l'espace fournisseur." },
-            { icon: "swap-horizontal-outline", title: "Comptes sur cet appareil", description: "Ajoutez aussi un compte commerçant, staff ou un autre fournisseur sur ce téléphone. Vous pourrez ensuite basculer entre ces comptes sans refaire toute la connexion." },
-            { icon: "help-circle-outline", title: "Aide, sécurité et suppression", description: "Le centre d'aide, le contact support, la gestion du mot de passe et la suppression du compte sont accessibles directement depuis les paramètres fournisseur." }
+            { icon: "person-circle-outline", title: 'guide_content.supplierSettings.s1.t', description: 'guide_content.supplierSettings.s1.d' },
+            { icon: "document-outline", title: 'guide_content.supplierSettings.s2.t', description: 'guide_content.supplierSettings.s2.d' },
+            { icon: "information-circle-outline", title: 'guide_content.supplierSettings.s3.t', description: 'guide_content.supplierSettings.s3.d' },
+            { icon: "swap-horizontal-outline", title: 'guide_content.supplierSettings.s4.t', description: 'guide_content.supplierSettings.s4.d' },
+            { icon: "help-circle-outline", title: 'guide_content.supplierSettings.s5.t', description: 'guide_content.supplierSettings.s5.d' }
         ]
     },
     // ============ TRANSVERSES ============
     login: {
-        title: "Connexion",
+        title: 'guide_content.login.title',
         steps: [
-            { icon: "log-in-outline", title: "Se connecter", description: "Saisissez votre email et mot de passe. L'app vous redirige automatiquement vers votre espace selon votre rôle et, pour un compte staff, vers le premier module réellement autorisé." },
-            { icon: "logo-google", title: "Connexion sociale", description: "Selon votre appareil, vous pouvez continuer avec Google ou Apple. Sur mobile, Google s'ouvre via le flux natif de l'app. Si c'est votre première inscription sociale, Stockman vous demande maintenant de confirmer votre pays, votre téléphone et votre secteur avant d'entrer dans l'application." },
-            { icon: "eye-outline", title: "Mot de passe oublié", description: "Touchez 'Mot de passe oublié' pour recevoir un email de réinitialisation." },
-            { icon: "flask-outline", title: "Mode Démo", description: "Testez l'app sans inscription avec des données pré-remplies. La session expire après un délai limité." }
+            { icon: "log-in-outline", title: 'guide_content.login.s1.t', description: 'guide_content.login.s1.d' },
+            { icon: "logo-google", title: 'guide_content.login.s2.t', description: 'guide_content.login.s2.d' },
+            { icon: "eye-outline", title: 'guide_content.login.s3.t', description: 'guide_content.login.s3.d' },
+            { icon: "flask-outline", title: 'guide_content.login.s4.t', description: 'guide_content.login.s4.d' }
         ]
     },
     register: {
-        title: "Inscription",
+        title: 'guide_content.register.title',
         steps: [
-            { icon: "person-add-outline", title: "Créer un compte", description: "Renseignez nom, email, mot de passe et téléphone. Choisissez votre profil : Commerçant ou Fournisseur." },
-            { icon: "business-outline", title: "Secteur d'activité", description: "Choisissez parmi 21 secteurs (Épicerie, Pharmacie, Restaurant, etc.). Ce choix détermine les catégories par défaut et les modules visibles." },
-            { icon: "globe-outline", title: "Pays", description: "Sélectionnez votre pays d'activité. La devise et les paramètres régionaux s'ajustent automatiquement." },
-            { icon: "logo-google", title: "Inscription avec Google", description: "Si vous créez votre compte via Google sur mobile, Stockman vous fait maintenant confirmer le pays, le téléphone et le secteur juste après la connexion afin d'appliquer la bonne devise puis d'enchaîner sur la vérification SMS comme dans le flux classique." }
+            { icon: "person-add-outline", title: 'guide_content.register.s1.t', description: 'guide_content.register.s1.d' },
+            { icon: "business-outline", title: 'guide_content.register.s2.t', description: 'guide_content.register.s2.d' },
+            { icon: "globe-outline", title: 'guide_content.register.s3.t', description: 'guide_content.register.s3.d' },
+            { icon: "logo-google", title: 'guide_content.register.s4.t', description: 'guide_content.register.s4.d' }
         ]
     },
     pin: {
-        title: "Code PIN & Biométrie",
+        title: 'guide_content.pin.title',
         steps: [
-            { icon: "keypad-outline", title: "Code PIN", description: "Créez un code à 4 chiffres pour sécuriser l'accès à l'app. Saisissez-le à chaque ouverture." },
-            { icon: "finger-print-outline", title: "Biométrie", description: "Activez l'empreinte digitale ou Face ID pour déverrouiller plus rapidement (nécessite le PIN actif)." },
-            { icon: "log-out-outline", title: "Déconnexion", description: "Depuis l'écran PIN, touchez 'Déconnexion' pour revenir à l'écran de connexion. Si la biométrie est activée, vous pourrez vous reconnecter rapidement avec l'empreinte ou Face ID." }
+            { icon: "keypad-outline", title: 'guide_content.pin.s1.t', description: 'guide_content.pin.s1.d' },
+            { icon: "finger-print-outline", title: 'guide_content.pin.s2.t', description: 'guide_content.pin.s2.d' },
+            { icon: "log-out-outline", title: 'guide_content.pin.s3.t', description: 'guide_content.pin.s3.d' }
         ]
     },
     storeSelector: {
-        title: "Sélecteur de Boutique",
+        title: 'guide_content.storeSelector.title',
         steps: [
-            { icon: "business-outline", title: "Boutique Active", description: "Le nom de votre boutique active s'affiche en haut. Toutes les données affichées concernent cette boutique." },
-            { icon: "swap-horizontal-outline", title: "Changer de Boutique", description: "Touchez le nom pour voir la liste de vos boutiques autorisées. Sélectionnez-en une autre pour basculer." },
-            { icon: "lock-closed-outline", title: "Données Isolées", description: "Chaque boutique a son propre stock, ses propres ventes et ses propres clients. Rien n'est mélangé." }
+            { icon: "business-outline", title: 'guide_content.storeSelector.s1.t', description: 'guide_content.storeSelector.s1.d' },
+            { icon: "swap-horizontal-outline", title: 'guide_content.storeSelector.s2.t', description: 'guide_content.storeSelector.s2.d' },
+            { icon: "lock-closed-outline", title: 'guide_content.storeSelector.s3.t', description: 'guide_content.storeSelector.s3.d' }
         ]
     },
     offlineMode: {
-        title: "Mode Hors Ligne",
+        title: 'guide_content.offlineMode.title',
         steps: [
-            { icon: "cloud-offline-outline", title: "Lire les données déjà chargées", description: "Quand la connexion tombe, l'application continue d'afficher les données déjà mises en cache sur l'appareil pour vous laisser consulter l'essentiel." },
-            { icon: "sync-outline", title: "Actions mises en attente", description: "Un bandeau de synchronisation vous indique combien d'actions attendent encore le réseau. Les ventes compatibles, certaines écritures comptables, les fiches clients et les paiements clients sont renvoyés automatiquement." },
-            { icon: "checkmark-done-outline", title: "Limites à connaître", description: "Le mode hors ligne n'est pas total. Les flux d'authentification, d'abonnement, d'IA, d'upload et certaines actions avancées restent dépendants d'une connexion active." }
+            { icon: "cloud-offline-outline", title: 'guide_content.offlineMode.s1.t', description: 'guide_content.offlineMode.s1.d' },
+            { icon: "sync-outline", title: 'guide_content.offlineMode.s2.t', description: 'guide_content.offlineMode.s2.d' },
+            { icon: "checkmark-done-outline", title: 'guide_content.offlineMode.s3.t', description: 'guide_content.offlineMode.s3.d' }
         ]
     },
     helpCenter: {
-        title: "Centre d'Aide",
+        title: 'guide_content.helpCenter.title',
         steps: [
-            { icon: "search-outline", title: "Chercher avant de demander", description: "Commencez par la recherche ou par le guide du module concerné. C'est souvent le moyen le plus rapide de comprendre un bouton, un écran ou une action sans quitter votre travail." },
-            { icon: "book-outline", title: "Lancer le guide du bon module", description: "Chaque module a son propre parcours. Ouvrez le guide lié à l'écran où vous êtes pour obtenir une explication plus concrète et plus utile qu'une réponse générale." },
-            { icon: "sparkles-outline", title: "Poser une question à l'assistant", description: "Utilisez l'assistant quand votre question porte sur un usage précis, une anomalie ou une marche à suivre. Formulez la situation clairement pour obtenir une réponse plus utile." },
-            { icon: "chatbubble-outline", title: "Contacter le support si nécessaire", description: "Créez un ticket quand vous avez déjà essayé de comprendre le problème mais qu'une aide humaine reste nécessaire. Pour une prise en charge à distance, utilisez le bouton dédié : le support pourra ouvrir une session d'assistance tracée sur votre compte." },
-            { icon: "warning-outline", title: "Signaler un problème important", description: "Utilisez le signalement quand il s'agit d'un sujet sensible comme la facturation, un blocage technique ou une incohérence sérieuse. Plus votre description est précise, plus la résolution sera rapide." }
+            { icon: "search-outline", title: 'guide_content.helpCenter.s1.t', description: 'guide_content.helpCenter.s1.d' },
+            { icon: "book-outline", title: 'guide_content.helpCenter.s2.t', description: 'guide_content.helpCenter.s2.d' },
+            { icon: "sparkles-outline", title: 'guide_content.helpCenter.s3.t', description: 'guide_content.helpCenter.s3.d' },
+            { icon: "chatbubble-outline", title: 'guide_content.helpCenter.s4.t', description: 'guide_content.helpCenter.s4.d' },
+            { icon: "warning-outline", title: 'guide_content.helpCenter.s5.t', description: 'guide_content.helpCenter.s5.d' }
         ]
     }
 };
