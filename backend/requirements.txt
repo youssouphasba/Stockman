@@ -14,5 +14,6 @@ pydantic[email]
 python-multipart
 stripe
 Pillow
+reportlab
 redis[hiredis]
 openpyxl

@@ -145,6 +145,22 @@ export default function Home() {
   const pendingPaymentPlanRef = useRef<string | null>(null);
 
   const [showSignup, setShowSignup] = useState(false);
+  const [academyAvailable, setAcademyAvailable] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    import('../services/api')
+      .then((m) => m.academy.status())
+      .then((res) => {
+        if (active) setAcademyAvailable(Boolean(res?.available));
+      })
+      .catch(() => {
+        if (active) setAcademyAvailable(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.user_id, user?.plan]);
   const [showDemoCurrencyPicker, setShowDemoCurrencyPicker] = useState(false);
   const [pendingDemoType, setPendingDemoType] = useState<string | null>(null);
   const [demoCountrySearch, setDemoCountrySearch] = useState('');
@@ -781,6 +797,14 @@ export default function Home() {
               >
                 <Package size={16} /> {t('home.upsell.cta_mobile')}
               </a>
+              {academyAvailable && (
+                <a
+                  href="/academy"
+                  className="inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 font-bold rounded-xl transition-all text-sm"
+                >
+                  Stockman Academy
+                </a>
+              )}
               <a
                 href="/pricing"
                 target="_blank"
@@ -1373,6 +1397,12 @@ export default function Home() {
                 </span>
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs">
                   <a href="/pricing" className="text-slate-400 hover:text-white transition-colors">{t('home.login.compare_plans')}</a>
+                  {academyAvailable && (
+                    <>
+                      <span className="text-white/10">|</span>
+                      <a href="/academy" className="text-emerald-400 hover:text-emerald-300 transition-colors">Stockman Academy</a>
+                    </>
+                  )}
                   <span className="text-white/10">|</span>
                   <a href={MOBILE_APP_URL} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-white transition-colors">{t('home.login.open_mobile')}</a>
                   {validRequestedPaymentPlan && (

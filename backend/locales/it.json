@@ -6938,6 +6938,10 @@
       "f13": {
         "t": "Centro assistenza",
         "d": "Qui trovi le guide integrate e gli accessi utili quando hai bisogno di essere accompagnato nell'applicazione."
+      },
+      "f14": {
+        "t": "Stockman Academy (formazione certificata)",
+        "d": "Segui i 5 moduli pratici di gestione commerciale (catalogo e margini, cassa, scorte e CMP, clienti e credito, redditività e tesoreria), completa le missioni reali nel tuo negozio e supera l'esame a tempo per ottenere il certificato PDF con codice QR verificabile online. Disponibile per Starter, Pro ed Enterprise."
       }
     },
     "subscription": {

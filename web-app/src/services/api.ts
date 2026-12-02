@@ -3431,3 +3431,86 @@ export const supplierCatalog = {
     update: (id: string, data: CatalogProductCreate) => request<CatalogProductData>(`/supplier/catalog/${id}`, { method: 'PUT', body: data }),
     delete: (id: string) => request<{ message: string }>(`/supplier/catalog/${id}`, { method: 'DELETE' }),
 };
+
+
+export const academy = {
+    status: () => request<any>('/academy/status'),
+    publicOverview: () => request<any>('/academy/public/overview'),
+    dashboard: (trackId = 'fondamentaux_commerce') =>
+        request<any>(`/academy/dashboard?track_id=${encodeURIComponent(trackId)}`),
+    completeLesson: (lessonId: string) =>
+        request<any>(`/academy/lessons/${encodeURIComponent(lessonId)}/complete`, { method: 'POST' }),
+    submitModuleQuiz: (moduleId: string, answers: Record<string, number>) =>
+        request<any>(`/academy/modules/${encodeURIComponent(moduleId)}/quiz`, {
+            method: 'POST',
+            body: { answers },
+        }),
+    redeemAccessCode: (code: string, trackId = 'fondamentaux_commerce') =>
+        request<any>('/academy/access-codes/redeem', {
+            method: 'POST',
+            body: { code, track_id: trackId },
+        }),
+    startExam: (trackId = 'fondamentaux_commerce') =>
+        request<any>('/academy/exams/start', {
+            method: 'POST',
+            body: { track_id: trackId },
+        }),
+    submitExam: (
+        attemptId: string,
+        data: {
+            answers: Record<string, number>;
+            recipient_name?: string;
+            store_name?: string;
+            show_store_name?: boolean;
+        },
+    ) =>
+        request<any>(`/academy/exams/${encodeURIComponent(attemptId)}/submit`, {
+            method: 'POST',
+            body: data,
+        }),
+    verifyCertificate: (code: string) =>
+        request<any>(`/academy/certificates/verify/${encodeURIComponent(code)}`),
+    certificatePdfUrl: (code: string) =>
+        `${API_URL}/api/academy/certificates/${encodeURIComponent(code)}/pdf`,
+    adminSummary: (limit = 100, trackId?: string) => {
+        const params = new URLSearchParams({ limit: String(limit) });
+        if (trackId) params.set('track_id', trackId);
+        return request<any>(`/admin/academy/summary?${params.toString()}`);
+    },
+    adminUpdateSettings: (data: {
+        enabled?: boolean;
+        enabled_plans?: string[];
+        exam_enabled?: boolean;
+        exam_access_mode?: string;
+        signatory?: string;
+        passing_score_percent?: number;
+        exam_duration_minutes?: number;
+        partner_name?: string | null;
+        partner_signatory?: string | null;
+    }) =>
+        request<any>('/admin/academy/settings', {
+            method: 'PUT',
+            body: data,
+        }),
+    adminCreateCode: (data: {
+        code?: string;
+        label: string;
+        max_uses: number;
+        partner_name?: string;
+        partner_signatory?: string;
+    }) =>
+        request<any>('/admin/academy/access-codes', {
+            method: 'POST',
+            body: data,
+        }),
+    adminToggleCode: (code: string, active: boolean) =>
+        request<any>(`/admin/academy/access-codes/${encodeURIComponent(code)}`, {
+            method: 'PATCH',
+            body: { active },
+        }),
+    adminUpdateCertificate: (code: string, status: 'valid' | 'revoked', reason?: string) =>
+        request<any>(`/admin/academy/certificates/${encodeURIComponent(code)}`, {
+            method: 'PATCH',
+            body: { status, reason },
+        }),
+};

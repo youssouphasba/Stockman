@@ -16,6 +16,7 @@ const contentSecurityPolicy = (frameAncestors: string) => [
 ].join('; ');
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ['*.trycloudflare.com', '192.168.1.141'],
   experimental: {
     externalDir: true,
   },
@@ -23,10 +24,11 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
   async rewrites() {
+    const apiOrigin = (process.env.API_PROXY_TARGET || 'https://stockman-production-149d.up.railway.app').replace(/\/$/, '');
     return [
       {
         source: '/api/:path*',
-        destination: 'https://stockman-production-149d.up.railway.app/api/:path*',
+        destination: `${apiOrigin}/api/:path*`,
       },
       {
         source: '/__/auth/:path*',

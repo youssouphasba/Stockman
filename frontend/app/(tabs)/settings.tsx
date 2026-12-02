@@ -26,6 +26,8 @@ import { hasPlatformModule } from '../../utils/access';
 import * as FileSystem from 'expo-file-system/legacy';
 const { documentDirectory } = FileSystem;
 import * as Sharing from 'expo-sharing';
+import Constants from 'expo-constants';
+import * as WebBrowser from 'expo-web-browser';
 import { ecommerce as ecommerceApi, notifications as notificationsApi, settings as settingsApi, UserSettings, profile, stores as storesApi, Store, type EcommerceSite } from '../../services/api';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -344,6 +346,22 @@ export default function SettingsScreen() {
   const ecommerceLoadVersionRef = useRef(0);
   const [showAiModal, setShowAiModal] = useState(false);
   const [showHelpCenter, setShowHelpCenter] = useState(false);
+  const [academyAvailable, setAcademyAvailable] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    import('../../services/api')
+      .then((m) => m.academy.status())
+      .then((res) => {
+        if (active) setAcademyAvailable(Boolean(res?.available));
+      })
+      .catch(() => {
+        if (active) setAcademyAvailable(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.user_id, user?.plan]);
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -947,6 +965,24 @@ export default function SettingsScreen() {
             <Text style={styles.settingDesc}>{t('settings.ai_assistant_desc')}</Text>
           </View>
         </TouchableOpacity>
+        {academyAvailable && (
+          <TouchableOpacity
+            style={styles.supportRow}
+            onPress={() => {
+              const webAppUrl = (Constants.expoConfig?.extra?.webAppUrl || 'https://app.stockman.pro').replace(/\/$/, '');
+              void WebBrowser.openBrowserAsync(`${webAppUrl}/academy`);
+            }}
+          >
+            <View style={[styles.supportIconWrapper, { backgroundColor: colors.success }]}>
+              <Ionicons name="school-outline" size={20} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Stockman Academy</Text>
+              <Text style={styles.settingDesc}>Formation certifiante en ligne (lien web)</Text>
+            </View>
+            <Ionicons name="open-outline" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={styles.supportRow} onPress={() => setShowHelpCenter(true)}>
           <View style={[styles.supportIconWrapper, { backgroundColor: colors.info }]}>
             <Ionicons name="book-outline" size={20} color="#fff" />

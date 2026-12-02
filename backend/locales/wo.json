@@ -7136,6 +7136,10 @@
       "f13": {
         "t": "Centre d'aide",
         "d": "Retrouvez ici les guides embarqués et les accès utiles quand vous avez besoin d'être accompagné dans l'application."
+      },
+      "f14": {
+        "t": "Stockman Academy (formation certifiante)",
+        "d": "Suivez les 5 modules pratiques de gestion de commerce (catalogue et marges, caisse, stock et CMP, clients et crédit, rentabilité et trésorerie), validez les missions réelles sur votre boutique, puis passez l'examen chronométré pour obtenir votre certificat PDF avec QR code vérifiable en ligne. Accessible dès Starter, Pro et Enterprise."
       }
     },
     "subscription": {

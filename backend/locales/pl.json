@@ -6938,6 +6938,10 @@
       "f13": {
         "t": "Centrum pomocy",
         "d": "Znajdziesz tu wbudowane przewodniki oraz przydatne skróty, gdy potrzebujesz wsparcia podczas korzystania z aplikacji."
+      },
+      "f14": {
+        "t": "Stockman Academy (szkolenie z certyfikatem)",
+        "d": "Ukończ 5 praktycznych modułów zarządzania sklepem (katalog i marże, kasa, magazyn i CMP, klienci i kredyt, rentowność i płynność), zrealizuj rzeczywiste misje w swoim sklepie, a następnie zdaj egzamin na czas, aby otrzymać certyfikat PDF z kodem QR do weryfikacji online. Dostępne w Starter, Pro i Enterprise."
       }
     },
     "subscription": {

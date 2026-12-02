@@ -283,6 +283,7 @@ export const HELP_MODULES: HelpModule[] = [
       { icon: 'lock-closed-outline', title: 'help_content.settings.f12.t', description: 'help_content.settings.f12.d' },
       { icon: 'download-outline', title: 'help.modules.settings.f10.t', description: 'help.modules.settings.f10.d' },
       { icon: 'help-circle-outline', title: 'help_content.settings.f13.t', description: 'help_content.settings.f13.d' },
+      { icon: 'school-outline', title: 'help_content.settings.f14.t', description: 'help_content.settings.f14.d' },
     ],
   },
   {

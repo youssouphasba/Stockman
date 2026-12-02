@@ -788,3 +788,45 @@ R: **Tableau de bord** → section **Alertes Péremption**, ou **Alertes** → f
 - **Usage et prix** : pour chaque fiche, le nombre de boutiques qui l'ont (produit ajouté depuis le catalogue, ou même code-barres, ou même nom), dont les ajouts suivis, le nombre de boutiques qui l'ont vendue sur 30 jours et les quantités, le prix de référence et le prix médian pratiqué par pays. Filtres : les plus utilisées, jamais utilisées, écart de prix, en attente de relecture. L'écart de prix n'est calculé que pour une fiche liée à un seul pays, avec au moins 3 prix observés ; il est signalé au-delà de 30 %. Les produits ajoutés depuis le catalogue gardent désormais le lien vers leur fiche.
 - **Couverture** : tableau secteur × pays avec, pour chaque case, le nombre de fiches proposées et le nombre de commerçants ; les cases avec des commerçants mais moins de 10 fiches sont signalées et listées dans « À compléter en priorité ».
 - **Comptes supprimés** : la liste **Utilisateurs** de l'admin affiche aussi les comptes supprimés, barrés, avec le statut « Supprimé ». Les colonnes **Inscription** et **Suppression** donnent la date de création du compte et la date de suppression, avec son origine : par l'utilisateur lui-même ou depuis l'admin (avec le nom de l'admin). Le filtre de statut « Supprimés » n'affiche qu'eux. Pour chaque compte supprimé, l'admin garde seulement le nom, l'e-mail, le téléphone, le pays, le forfait, le fait qu'il payait ou non, le nombre de boutiques et les dates ; les ventes, produits et clients sont effacés. Pour les comptes supprimés avant cette évolution, seuls le nom, l'e-mail et la date de suppression sont connus. L'export CSV inclut ces colonnes.
+
+
+---
+
+## Stockman Academy — Formation certifiante en gestion de commerce
+
+Stockman Academy est la plateforme de formation certifiante intégrée à Stockman, conçue pour aider les commerçants à maîtriser la gestion moderne de leur boutique et à obtenir un certificat de compétences vérifiable.
+
+### Accès selon les plans
+- **Tous les plans (Starter, Pro et Enterprise)** : la formation se déroule sur le **portail web dédié `/academy`** (sans ouvrir le tableau de bord web ERP réservé à Enterprise). Sur l'application mobile (**Paramètres > Stockman Academy**), un lien direct ouvre `/academy` dans le navigateur lorsque l'académie est activée dans l'admin. Sur le web Enterprise, un raccourci est également disponible dans la barre latérale.
+- **Passerelle d'évolution** : le **Niveau 1** (Fondamentaux) est 100 % réalisable dès **Starter** ; les **Niveaux 2 et 3** (Pilotage, CA & Marges, Compta complète, Fournisseurs & stock, Alertes & Équipe pour le N2 ; Multi-boutiques, E-com, Fidélisation CRM, Fiscalité B2B, Bancabilité & IA pour le N3) sont inclus avec **Enterprise** (ou déblocables par code cohorte) et constituent une passerelle directe **Starter → Enterprise** et **Pro → Enterprise** (pas de passerelle Starter → Pro).
+
+### Parcours Niveau 1 : Fondamentaux de la Gestion Commerciale
+Le Niveau 1 comprend **5 modules** (15 leçons interactives pas à pas avec simulateurs, 20 questions de quiz et **5 missions pratiques réelles** vérifiées sur le compte du commerçant) :
+1. **Produits, prix et marges** (noms clairs, calcul du gain réel, remises et prix moyen CMP) — Mission : structurer au moins 3 produits actifs avec prix d'achat et prix de vente renseignés.
+2. **Caisse et encaissements** — Mission : enregistrer au moins 1 vente réelle en Caisse.
+3. **Stock, ruptures et inventaire** (suivi des pertes, stock minimum et comptage rapide en 15 minutes) — Mission : tracer au moins 1 mouvement de stock motivé.
+4. **Clients et ventes à crédit** — Mission : créer au moins 1 fiche client.
+5. **Rentabilité et trésorerie** — Mission : définir le solde de départ (Argent disponible) ou enregistrer au moins 1 dépense en Compta.
+
+### Parcours Niveau 2 : Pilotage, CA & Marges, Compta complète, Fournisseurs, Alertes & Équipe (Enterprise)
+Le Niveau 2 comprend **6 modules** (18 leçons interactives avec 5 simulateurs métier, 24 questions de quiz et **6 missions pratiques réelles**) :
+1. **Pilotage & KPIs** : lire son tableau de bord en 3 minutes, repérer ses produits stars et dormants (simulateur de rotation), comparer ses périodes et exploiter les analyses IA.
+2. **CA, marges & pertes** : distinguer chiffre d'affaires, marge brute et bénéfice net, chiffrer l'impact des fuites (pertes de stock, remises, hausses non répercutées, simulateur fuites de marge) et améliorer la rentabilité par rayon.
+3. **Comptabilité complète & conformité** : les 4 vues (Vue d'ensemble, Boutique physique, E-com, Trésorerie), compte de résultat complet et seuil de rentabilité (simulateur), registre inaltérable, clôtures, factures et exports PDF/Excel.
+4. **Fournisseurs, commandes & stock avancé** : calcul de la juste quantité à commander et du budget fournisseur (simulateur), contrôle à la réception, bons de commande, édition rapide en lot, scan en lot et étiquettes QR Code.
+5. **Alertes intelligentes & routine anti-pertes** : codes couleur (Rupture, Stock bas, Péremption < 30 jours, Produit dormant, Surstock), promo anti-gaspillage avant péremption (simulateur) et routine quotidienne de 5 minutes.
+6. **Équipe, permissions & contrôle interne** : rôles Propriétaire / Manager / Employé, permissions par module (Aucun / Lecture / Écriture), partage WhatsApp des identifiants, PIN de sécurité et revue hebdomadaire du Flux d'activité.
+
+### Parcours Niveau 3 : Multi-boutiques, E-com, Fidélisation CRM, Fiscalité B2B, Bancabilité & IA (Enterprise)
+Le Niveau 3 comprend **6 modules** (18 leçons interactives avec 5 simulateurs métier, 24 questions de quiz et **6 missions pratiques réelles**) :
+1. **Multi-boutiques & expansion** : les 4 feux verts avant d'ouvrir une 2e boutique, comparaison de rentabilité réelle entre boutiques (simulateur) et pilotage à distance sur Stockman Web Enterprise.
+2. **Boutique en ligne (E-com) & livraisons** : vitrine `/shop/...`, domaine personnalisé vérifié, traitement pas à pas des commandes (`Paiement reçu → Confirmer → En préparation → Prête → Livrer`), frais de livraison tiers isolés du CA et statistiques de conversion (simulateur entonnoir E-com).
+3. **Fidélisation avancée, CRM & campagnes** : paramétrage des points et paliers rentables, segmentation (VIP, anniversaires, clients inactifs), campagnes SMS/E-mail et mesure du gain net fidélité (simulateur).
+4. **Fiscalité, facturation B2B & TVA** : distinction HT/TVA/TTC (simulateur), encadrement des délais de paiement B2B, factures PDF avec TVA et archivage du registre inaltérable.
+5. **Dossier financier & bancabilité** : critères des banques/microfinances, règle de prudence des 30–35 % du bénéfice net (simulateur capacité de remboursement) et constitution d'un dossier complet avec exports Stockman et certificat QR.
+6. **Prévisions, stratégie & pilotage par l'IA** : analyses automatiques sans quota (prévisions, dormants, saisonnalité, doublons, score de santé), assistant IA + résumé du jour et plan d'action chiffré sur 90 jours.
+
+### Examen final et certificat vérifiable
+- Une fois toutes les leçons, les quiz de module (seuil 75 %) et les missions réelles validés, le commerçant peut lancer l'**examen final chronométré** : **25 questions** en **30 minutes** pour le Niveau 1 (5 par module) ou **30 questions** en **35 minutes** pour les Niveaux 2 et 3 (5 par module), seuil de réussite **80 %** (mention *Bien* dès 85 %, *Très bien* dès 92 %).
+- En cas de réussite, Stockman délivre immédiatement un **Certificat de compétences** au format **PDF A4 imprimable** signé par le **Fondateur de Stockman**, muni d'un identifiant unique (`STK-ACAD-AAAA-XXXXXX`) et d'un **QR code** pointant vers la page publique de vérification `/certificat/<CODE>`.
+- **Administration (Admin > Academy)** : Stockman Academy est **désactivée par défaut** jusqu'à son activation explicite dans **Admin > Academy** (avec un mode aperçu permanent pour les administrateurs). L'onglet permet d'activer ou de désactiver globalement la formation, de choisir les plans autorisés (**Starter**, **Pro**, **Enterprise**), d'ouvrir ou mettre en pause l'examen final, de choisir son mode d'accès (*gratuit*, *Enterprise uniquement* ou *code d'accès / cohorte*), de modifier le signataire, le seuil de réussite, la durée et un éventuel partenaire co-signataire, de créer et gérer des codes de cohortes, de suivre l'entonnoir par module et la progression de chaque apprenant, ainsi que de consulter, télécharger ou révoquer/réactiver les certificats délivrés.

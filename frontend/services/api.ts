@@ -4030,3 +4030,7 @@ export const restaurantOrders = {
     cancel: (saleId: string, reason?: string) =>
         request<any>(`/sales/${saleId}/cancel`, { method: 'POST', body: reason ? { reason } : {} }),
 };
+
+export const academy = {
+    status: () => request<{ enabled: boolean; available: boolean; admin_preview: boolean; reason?: string | null }>('/academy/status'),
+};

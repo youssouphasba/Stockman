@@ -6938,6 +6938,10 @@
       "f13": {
         "t": "Yardım Merkezi",
         "d": "Uygulama içinde desteğe ihtiyacınız olduğunda yerleşik rehberleri ve faydalı kısayolları burada bulabilirsiniz."
+      },
+      "f14": {
+        "t": "Stockman Academy (sertifikalı eğitim)",
+        "d": "5 pratik ticaret yönetimi modülünü (katalog ve kâr marjları, kasa, stok ve ortalama maliyet, müşteriler ve veresiye, kârlılık ve nakit akışı) tamamlayın, mağazanızdaki gerçek görevleri yerine getirin ve çevrimiçi doğrulanabilir QR kodlu PDF sertifikanızı almak için süreli sınavı geçin. Starter, Pro ve Enterprise planlarında kullanılabilir."
       }
     },
     "subscription": {

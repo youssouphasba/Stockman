@@ -35,12 +35,13 @@ import {
     MapPin,
     Sun,
     Moon,
+    GraduationCap,
 } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslation } from 'react-i18next';
 import { getAccessContext, hasPlatformModule } from '../utils/access';
 import type { UserPermissions } from '../services/api';
-import { ecommerce as ecommerceApi, stores as storesApi, type EcommerceStats, type Store as StoreRecord } from '../services/api';
+import { academy as academyApi, ecommerce as ecommerceApi, stores as storesApi, type EcommerceStats, type Store as StoreRecord } from '../services/api';
 import { useTheme } from '../contexts/ThemeContext';
 
 interface SidebarProps {
@@ -109,6 +110,17 @@ export default function Sidebar({
 }: SidebarProps) {
     const { t } = useTranslation();
     const { isDark, toggleTheme } = useTheme();
+    const [academyAvailable, setAcademyAvailable] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+        academyApi.status().then((res) => {
+            if (active) setAcademyAvailable(Boolean(res?.available));
+        }).catch(() => {
+            if (active) setAcademyAvailable(false);
+        });
+        return () => { active = false; };
+    }, [user?.user_id, user?.plan]);
 
     const isRestaurant = features?.is_restaurant || ['restaurant', 'traiteur'].includes(features?.sector || '');
     const isProductionOnly = features?.has_production && !isRestaurant;
@@ -808,6 +820,18 @@ export default function Sidebar({
                             </span>
                         )}
                     </button>
+
+                    {/* Stockman Academy link (uniquement quand activé dans l'admin ou en aperçu admin) */}
+                    {academyAvailable && (
+                        <a
+                            href="/academy"
+                            onClick={() => onMobileClose()}
+                            className="w-full flex items-center gap-3 p-3 rounded-xl text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300 transition-all group"
+                        >
+                            <GraduationCap size={16} className="shrink-0" />
+                            <span className="font-medium text-sm flex-1 text-left">Stockman Academy</span>
+                        </a>
+                    )}
 
                     {/* Support button */}
                     <button

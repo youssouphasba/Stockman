@@ -12,7 +12,7 @@ import {
     Shield, Activity, Users, Store, AlertCircle, CheckCircle2,
     RefreshCw, TrendingUp, Globe, Search, MessageSquare,
     Lock, Unlock, Trash2, Crown, Clock, Package, Download, Filter,
-    BarChart2, Zap, Bell, ChevronDown, X, CreditCard, Wallet, AlertTriangle, Mail, Newspaper, Brain, Rocket, Link2, ExternalLink, ScrollText, UserCog
+    BarChart2, Zap, Bell, ChevronDown, X, CreditCard, Wallet, AlertTriangle, Mail, Newspaper, Brain, Rocket, Link2, ExternalLink, ScrollText, UserCog, GraduationCap
 } from 'lucide-react';
 import { admin as adminApi, setRefreshToken, setToken, type AdminAccessView, type AdminMessageActionLink } from '../services/api';
 import { ADMIN_MESSAGE_ACTION_LABEL_LIMIT, ADMIN_MESSAGE_ACTION_URL_LIMIT, isAdminMessageActionUrl } from '../lib/adminMessageActionLink';
@@ -30,6 +30,7 @@ import AdminAccessCard from './admin/AdminAccessCard';
 import AdminTeamPanel from './admin/AdminTeamPanel';
 import AdminTrialExtensionCard from './admin/AdminTrialExtensionCard';
 import AdminSignupTrialCard from './admin/AdminSignupTrialCard';
+import AdminAcademyPanel from './admin/AdminAcademyPanel';
 
 function ActionCard({ title, value, detail, tone, onClick }: { title: string; value: any; detail: string; tone: string; onClick: () => void }) {
     return (
@@ -317,7 +318,7 @@ function formatRemainingDuration(seconds: number | null) {
     return `${hours}h ${minutes}m`;
 }
 
-type AdminSection = 'overview' | 'modules' | 'notifications' | 'app_updates' | 'finance' | 'subscriptions' | 'demos' | 'users' | 'stores' | 'products' | 'catalog' | 'disputes' | 'security' | 'broadcast' | 'support' | 'crm' | 'leads' | 'legal' | 'ai_usage' | 'logs' | 'anomalies' | 'mrr' | 'retention' | 'catalog_adoption' | 'monitoring' | 'audit' | 'team';
+type AdminSection = 'overview' | 'modules' | 'notifications' | 'app_updates' | 'finance' | 'subscriptions' | 'demos' | 'users' | 'stores' | 'products' | 'catalog' | 'disputes' | 'security' | 'broadcast' | 'support' | 'crm' | 'leads' | 'legal' | 'ai_usage' | 'logs' | 'anomalies' | 'mrr' | 'retention' | 'catalog_adoption' | 'monitoring' | 'audit' | 'team' | 'academy';
 
 export default function AdminDashboard() {
     const { confirm: confirmDialog } = useFeedback();
@@ -1502,6 +1503,7 @@ export default function AdminDashboard() {
         { id: 'mrr', icon: TrendingUp, label: 'MRR' },
         { id: 'retention', icon: Users, label: 'Rétention' },
         { id: 'monitoring', icon: BarChart2, label: 'Monitoring' },
+        { id: 'academy', icon: GraduationCap, label: 'Academy' },
     ];
 
     const TICKET_TEMPLATES = [
@@ -5327,6 +5329,8 @@ export default function AdminDashboard() {
                     )}
                 </div>
             )}
+
+            {activeSection === 'academy' && <AdminAcademyPanel />}
         </div>
     );
 }

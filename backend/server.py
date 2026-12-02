@@ -1248,6 +1248,8 @@ async def create_indexes_and_init():
                 await db.customers.create_index([("user_id", 1), ("current_debt", -1)])
                 await db.customers.create_index([("user_id", 1), ("import_batch_id", 1)], sparse=True)
                 await db.opening_cash.create_index([("user_id", 1), ("store_id", 1)], unique=True)
+                from services.academy_service import ensure_academy_indexes
+                await ensure_academy_indexes(db)
                 await db.customers.create_index("demo_session_id")
                 await db.customer_payments.create_index("demo_session_id")
                 await db.sales.create_index("demo_session_id")
@@ -36484,6 +36486,18 @@ async def payment_cancel():
 
 app.include_router(api_router)
 app.include_router(admin_router, prefix="/api", dependencies=[Depends(require_admin_access), Depends(audit_admin_request)])
+from routes.academy import create_academy_routers as _create_academy_routers
+_academy_router, _admin_academy_router = _create_academy_routers(
+    db=db,
+    require_auth=require_auth,
+    require_admin_or_superadmin=require_admin_or_superadmin,
+    get_current_user=get_current_user,
+)
+app.include_router(_academy_router)
+app.include_router(
+    _admin_academy_router,
+    dependencies=[Depends(require_admin_access), Depends(audit_admin_request)],
+)
 app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 
 _is_production = os.environ.get("ENV", os.environ.get("ENVIRONMENT", "development")) == "production"
