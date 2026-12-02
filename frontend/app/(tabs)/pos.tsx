@@ -68,7 +68,6 @@ import GuideTarget from '../../onboarding/GuideTarget';
 import { useGuide } from '../../onboarding/GuideProvider';
 import { getGuideRunState, guideSignal } from '../../onboarding/guideStore';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
-import KeyboardOverlay from '../../components/KeyboardOverlay';
 
 export type CartItem = {
     cartKey: string;
