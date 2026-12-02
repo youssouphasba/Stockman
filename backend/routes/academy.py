@@ -44,6 +44,7 @@ class AdminAcademySettingsUpdate(BaseModel):
     exam_duration_minutes: Optional[int] = None
     partner_name: Optional[str] = None
     partner_signatory: Optional[str] = None
+    track_settings: Optional[Dict[str, Dict[str, Any]]] = None
 
 
 class AdminAccessCodeCreate(BaseModel):
@@ -52,6 +53,7 @@ class AdminAccessCodeCreate(BaseModel):
     max_uses: int = 50
     partner_name: Optional[str] = None
     partner_signatory: Optional[str] = None
+    allowed_tracks: Optional[List[str]] = None
 
 
 class AdminAccessCodeToggle(BaseModel):
@@ -228,6 +230,7 @@ def create_academy_routers(
                 max_uses=payload.max_uses,
                 partner_name=payload.partner_name,
                 partner_signatory=payload.partner_signatory,
+                allowed_tracks=payload.allowed_tracks,
                 admin_user=admin_user,
             )
         except ValueError as exc:

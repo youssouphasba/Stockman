@@ -31,10 +31,21 @@ type Props = {
   activeSection: StarterSettingsGroup | null;
   onSectionChange: (section: StarterSettingsGroup | null) => void;
   pendingCount: number;
+  showAcademy?: boolean;
+  onOpenAcademy?: () => void;
   children: React.ReactNode;
 };
 
-export default function StarterSettingsLayout({ enabled, managed = false, activeSection, onSectionChange, pendingCount, children }: Props) {
+export default function StarterSettingsLayout({
+  enabled,
+  managed = false,
+  activeSection,
+  onSectionChange,
+  pendingCount,
+  showAcademy = false,
+  onOpenAcademy,
+  children,
+}: Props) {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const sections = enabled ? collectSettingsSections(children) : null;
@@ -51,6 +62,20 @@ export default function StarterSettingsLayout({ enabled, managed = false, active
   if (!sections) return <>{children}</>;
   if (!group) {
     return <View>
+      {showAcademy && onOpenAcademy ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={onOpenAcademy}
+          style={{ minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.divider }}
+        >
+          <Ionicons name="school-outline" size={24} color={colors.success} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>Stockman Academy</Text>
+            <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2 }}>Formation certifiante en ligne</Text>
+          </View>
+          <Ionicons name="open-outline" size={18} color={colors.success} />
+        </TouchableOpacity>
+      ) : null}
       {groups.map((item) => <TouchableOpacity
         key={item.id}
         accessibilityRole="button"

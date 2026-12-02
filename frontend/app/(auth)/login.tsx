@@ -16,12 +16,13 @@ import { Link, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
+import Constants from 'expo-constants';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
-import { ApiError, demo as demoApi, removeRefreshToken, removeToken, setToken, setRefreshToken } from '../../services/api';
+import { ApiError, academy as academyApi, demo as demoApi, removeRefreshToken, removeToken, setToken, setRefreshToken } from '../../services/api';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useTheme } from '../../contexts/ThemeContext';
 import auth from '@react-native-firebase/auth';
@@ -93,6 +94,22 @@ export default function LoginScreen() {
   const [demoType, setDemoType] = useState<string | null>(null);
   const [isBiometricAvailable, setIsBiometricAvailable] = useState(false);
   const [isAppleAvailable, setIsAppleAvailable] = useState(false);
+  const [academyAvailable, setAcademyAvailable] = useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    academyApi
+      .status()
+      .then((res) => {
+        if (active) setAcademyAvailable(Boolean(res?.available));
+      })
+      .catch(() => {
+        if (active) setAcademyAvailable(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function toggleThemeQuick() {
     void setTheme(isDark ? 'light' : 'dark');
@@ -609,6 +626,21 @@ export default function LoginScreen() {
               <Text style={styles.demoEnterpriseText} numberOfLines={1} ellipsizeMode="tail">{t('auth.login.demoEnterprise')}</Text>
               <Ionicons name="open-outline" size={14} color={colors.textMuted} />
             </TouchableOpacity>
+            {academyAvailable ? (
+              <TouchableOpacity
+                style={styles.academyButton}
+                onPress={() => {
+                  const webAppUrl = (Constants.expoConfig?.extra?.webAppUrl || 'https://app.stockman.pro').replace(/\/$/, '');
+                  void WebBrowser.openBrowserAsync(`${webAppUrl}/academy`);
+                }}
+              >
+                <Ionicons name="school-outline" size={18} color={colors.success} />
+                <Text style={styles.academyButtonText} numberOfLines={1} ellipsizeMode="tail">
+                  Stockman Academy
+                </Text>
+                <Ionicons name="open-outline" size={14} color={colors.success} />
+              </TouchableOpacity>
+            ) : null}
             <Text style={styles.demoHint}>{authText.demoHint}</Text>
           </View>
         </ScrollView>
@@ -882,6 +914,24 @@ const createStyles = (colors: any, glassStyle: any, compact: boolean) =>
       color: colors.text,
       fontSize: FontSize.sm,
       fontWeight: '600',
+      flexShrink: 1,
+    },
+    academyButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: Spacing.sm,
+      borderWidth: 1,
+      borderColor: colors.success,
+      borderRadius: BorderRadius.md,
+      paddingVertical: Spacing.sm + 2,
+      backgroundColor: `${colors.success}15`,
+      marginTop: Spacing.sm,
+    },
+    academyButtonText: {
+      color: colors.success,
+      fontSize: FontSize.sm,
+      fontWeight: '700',
       flexShrink: 1,
     },
     demoHint: {

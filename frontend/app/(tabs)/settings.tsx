@@ -347,7 +347,12 @@ export default function SettingsScreen() {
   const [showHelpCenter, setShowHelpCenter] = useState(false);
   const [academyAvailable, setAcademyAvailable] = useState(false);
 
-  useEffect(() => {
+  const openStockmanAcademy = useCallback(() => {
+    const webAppUrl = (Constants.expoConfig?.extra?.webAppUrl || 'https://app.stockman.pro').replace(/\/$/, '');
+    void WebBrowser.openBrowserAsync(`${webAppUrl}/academy`);
+  }, []);
+
+  const refreshAcademyAvailability = useCallback(() => {
     let active = true;
     import('../../services/api')
       .then((m) => m.academy.status())
@@ -360,7 +365,13 @@ export default function SettingsScreen() {
     return () => {
       active = false;
     };
-  }, [user?.user_id, user?.plan]);
+  }, []);
+
+  useEffect(() => refreshAcademyAvailability(), [refreshAcademyAvailability, user?.user_id, user?.plan]);
+
+  useFocusEffect(
+    useCallback(() => refreshAcademyAvailability(), [refreshAcademyAvailability]),
+  );
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -964,24 +975,6 @@ export default function SettingsScreen() {
             <Text style={styles.settingDesc}>{t('settings.ai_assistant_desc')}</Text>
           </View>
         </TouchableOpacity>
-        {academyAvailable && (
-          <TouchableOpacity
-            style={styles.supportRow}
-            onPress={() => {
-              const webAppUrl = (Constants.expoConfig?.extra?.webAppUrl || 'https://app.stockman.pro').replace(/\/$/, '');
-              void WebBrowser.openBrowserAsync(`${webAppUrl}/academy`);
-            }}
-          >
-            <View style={[styles.supportIconWrapper, { backgroundColor: colors.success }]}>
-              <Ionicons name="school-outline" size={20} color="#fff" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Stockman Academy</Text>
-              <Text style={styles.settingDesc}>Formation certifiante en ligne (lien web)</Text>
-            </View>
-            <Ionicons name="open-outline" size={18} color={colors.textMuted} />
-          </TouchableOpacity>
-        )}
         <TouchableOpacity style={styles.supportRow} onPress={() => setShowHelpCenter(true)}>
           <View style={[styles.supportIconWrapper, { backgroundColor: colors.info }]}>
             <Ionicons name="book-outline" size={20} color="#fff" />
@@ -1113,7 +1106,33 @@ export default function SettingsScreen() {
             <Text style={styles.outlineButtonText}>{t('settings_screen.reessayer')}</Text>
           </TouchableOpacity>
         </View>}
-        <StarterSettingsLayout enabled={usesGroupedSettings} managed={usesManagedSettings} activeSection={starterSection} onSectionChange={changeStarterSection} pendingCount={pendingCount}>
+        <StarterSettingsLayout enabled={usesGroupedSettings} managed={usesManagedSettings} activeSection={starterSection} onSectionChange={changeStarterSection} pendingCount={pendingCount} showAcademy={academyAvailable} onOpenAcademy={openStockmanAcademy}>
+        {!usesGroupedSettings && academyAvailable && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={openStockmanAcademy}
+            style={[
+              styles.supportRow,
+              {
+                marginBottom: Spacing.md,
+                borderRadius: BorderRadius.lg,
+                borderWidth: 1,
+                borderColor: `${colors.success}55`,
+                backgroundColor: `${colors.success}14`,
+                paddingHorizontal: Spacing.md,
+              },
+            ]}
+          >
+            <View style={[styles.supportIconWrapper, { backgroundColor: colors.success }]}>
+              <Ionicons name="school-outline" size={20} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Stockman Academy</Text>
+              <Text style={styles.settingDesc}>Formation certifiante en ligne (lien web)</Text>
+            </View>
+            <Ionicons name="open-outline" size={18} color={colors.success} />
+          </TouchableOpacity>
+        )}
         {isOrgAdmin && (
         <SettingsAccordionSection
           title={t('settings_screen.site_e_commerce')}

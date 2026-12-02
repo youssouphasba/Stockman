@@ -3487,6 +3487,17 @@ export const academy = {
         exam_duration_minutes?: number;
         partner_name?: string | null;
         partner_signatory?: string | null;
+        track_settings?: Record<
+            string,
+            {
+                enabled?: boolean;
+                enabled_plans?: string[];
+                exam_enabled?: boolean;
+                exam_access_mode?: string;
+                passing_score_percent?: number;
+                exam_duration_minutes?: number;
+            }
+        >;
     }) =>
         request<any>('/admin/academy/settings', {
             method: 'PUT',
@@ -3498,6 +3509,7 @@ export const academy = {
         max_uses: number;
         partner_name?: string;
         partner_signatory?: string;
+        allowed_tracks?: string[];
     }) =>
         request<any>('/admin/academy/access-codes', {
             method: 'POST',

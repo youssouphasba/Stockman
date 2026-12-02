@@ -3,7 +3,7 @@
 import Button from '../components/ui/Button';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Package, LogIn, LayoutDashboard, LineChart, ShoppingCart, ShieldCheck, AlertCircle as AlertIcon, Menu, Monitor, Users, Truck, Store, Settings2, BarChart3, Bell, ClipboardList, ScanBarcode, ArrowLeftRight, Star, CheckCircle2, XCircle, Zap, LogOut, Sparkles, HelpCircle, Chrome } from "lucide-react";
+import { Package, LogIn, LayoutDashboard, LineChart, ShoppingCart, ShieldCheck, AlertCircle as AlertIcon, Menu, Monitor, Users, Truck, Store, Settings2, BarChart3, Bell, ClipboardList, ScanBarcode, ArrowLeftRight, Star, CheckCircle2, XCircle, Zap, LogOut, Sparkles, HelpCircle, Chrome, GraduationCap } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import Sidebar from "../components/Sidebar";
@@ -1029,6 +1029,16 @@ export default function Home() {
                 </button>
                 <img src="/icon.png" alt="" className="size-7 shrink-0 rounded-lg" />
                 <span className="min-w-0 flex-1 truncate font-bold text-gradient">Stockman</span>
+                {academyAvailable && (
+                  <a
+                    href="/academy"
+                    aria-label="Stockman Academy"
+                    title="Stockman Academy"
+                    className="grid size-11 shrink-0 place-items-center rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25"
+                  >
+                    <GraduationCap size={20} />
+                  </a>
+                )}
                 {activeGuideKey && (
                   <button type="button" aria-label={t('home.current_tab_guide')} onClick={openActiveTabGuide}
                     className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-200 hover:bg-white/10">
@@ -1228,6 +1238,15 @@ export default function Home() {
           <div className="flex items-center gap-3 lg:col-span-2">
             <img src="/icon.png" alt="" className="h-9 w-9 rounded-lg" />
             <h1 className="text-2xl font-bold text-gradient">Stockman</h1>
+            {academyAvailable && (
+              <a
+                href="/academy"
+                className="ml-auto inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-bold text-emerald-400 hover:bg-emerald-500/25 transition-colors"
+              >
+                <GraduationCap size={16} />
+                Stockman Academy
+              </a>
+            )}
           </div>
 
           <div className="row-start-3 flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-start-2">
@@ -1388,6 +1407,17 @@ export default function Home() {
                   {t('home.login.demoEnterprise', { defaultValue: 'Démo Web (Enterprise)' })}
                 </button>
               </div>
+              {academyAvailable && (
+                <div className="grid grid-cols-1 gap-3 mb-2">
+                  <a
+                    href="/academy"
+                    className="w-full py-3 rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-400 font-bold flex items-center justify-center gap-3 hover:bg-emerald-500/25 transition-colors"
+                  >
+                    <GraduationCap size={18} />
+                    Stockman Academy
+                  </a>
+                </div>
+              )}
               <div className="text-center">
                 <span className="text-sm text-muted">{t('home.login.create_account')}{' '}
                   <button

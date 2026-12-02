@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
+import * as WebBrowser from 'expo-web-browser';
+import Constants from 'expo-constants';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { alerts as alertsApi, demo as demoApi, ecommerce as ecommerceApi, settings as settingsApi, DemoSessionInfo, EcommerceStats, UserSettings } from '../../services/api';
+import { academy as academyApi, alerts as alertsApi, demo as demoApi, ecommerce as ecommerceApi, settings as settingsApi, DemoSessionInfo, EcommerceStats, UserSettings } from '../../services/api';
 
 import StoreSelector from '../../components/StoreSelector';
 import EcommerceSetupInvitation from '../../components/EcommerceSetupInvitation';
@@ -49,6 +51,31 @@ function TabLayoutInner() {
   const [showEcommerceStats, setShowEcommerceStats] = useState(false);
   const [ecommerceStats, setEcommerceStats] = useState<EcommerceStats | null>(null);
   const [ecommerceStatsLoading, setEcommerceStatsLoading] = useState(false);
+  const [academyAvailable, setAcademyAvailable] = useState(false);
+
+  const refreshAcademyStatus = useCallback(async () => {
+    try {
+      const res = await academyApi.status();
+      setAcademyAvailable(Boolean(res?.available));
+    } catch {
+      setAcademyAvailable(false);
+    }
+  }, []);
+
+  const openStockmanAcademy = useCallback(() => {
+    const webAppUrl = (Constants.expoConfig?.extra?.webAppUrl || 'https://app.stockman.pro').replace(/\/$/, '');
+    void WebBrowser.openBrowserAsync(`${webAppUrl}/academy`);
+  }, []);
+
+  useEffect(() => {
+    void refreshAcademyStatus();
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshAcademyStatus();
+    });
+    return () => {
+      appState.remove();
+    };
+  }, [refreshAcademyStatus, user?.user_id, user?.plan]);
 
   const refreshAlertCount = useCallback(async () => {
     if (!user?.user_id || !hasOperationalAccess || isRestaurant || !hasPermission('stock', 'read')) {
@@ -641,6 +668,22 @@ function TabLayoutInner() {
                   style={{ padding: compactHeader ? 3 : 4 }}
                 >
                   <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} size={compactHeader ? 22 : 24} color={colors.text} />
+                </TouchableOpacity>
+              )}
+              {academyAvailable && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Stockman Academy"
+                  onPress={openStockmanAcademy}
+                  style={{
+                    padding: compactHeader ? 3 : 4,
+                    borderRadius: 999,
+                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.16)' : 'rgba(5, 150, 105, 0.12)',
+                    borderWidth: 1,
+                    borderColor: isDark ? 'rgba(16, 185, 129, 0.28)' : 'rgba(5, 150, 105, 0.24)',
+                  }}
+                >
+                  <Ionicons name="school-outline" size={compactHeader ? 20 : 22} color={colors.success} />
                 </TouchableOpacity>
               )}
               <TouchableOpacity onPress={() => setShowAiModal(true)} style={{ padding: compactHeader ? 3 : 4 }}>

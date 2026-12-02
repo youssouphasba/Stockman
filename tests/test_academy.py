@@ -665,3 +665,96 @@ def test_admin_curriculum_editor_save_and_reset():
         assert overview_after["tracks"][0]["total_lessons"] == 15
 
     asyncio.run(_run())
+
+
+def test_per_level_admin_settings_and_code_scope():
+    async def _run():
+        db = FakeDatabase()
+        await academy_service.ensure_academy_indexes(db)
+        admin = _make_user(user_id="u_admin", plan="enterprise", role="superadmin")
+        pro_user = _make_user(user_id="u_pro", plan="pro", name="Ibrahima Fall")
+        starter_user = _make_user(user_id="u_starter", plan="starter", name="Fatou Diop")
+
+        # Configuration différenciée :
+        # - N1 : Starter/Pro/Enterprise, examen ouvert, seuil 75 %, 25 min
+        # - N2 : Ouvert aussi à Pro, examen en pause, seuil 85 %, 40 min
+        # - N3 : Désactivé temporairement
+        updated = await academy_service.update_academy_settings(
+            db,
+            {
+                "enabled": True,
+                "track_settings": {
+                    "fondamentaux_commerce": {
+                        "enabled": True,
+                        "enabled_plans": ["starter", "pro", "enterprise"],
+                        "exam_enabled": True,
+                        "exam_access_mode": "free",
+                        "passing_score_percent": 75,
+                        "exam_duration_minutes": 25,
+                    },
+                    "pilotage_enterprise": {
+                        "enabled": True,
+                        "enabled_plans": ["pro", "enterprise"],
+                        "exam_enabled": False,
+                        "exam_access_mode": "free",
+                        "passing_score_percent": 85,
+                        "exam_duration_minutes": 40,
+                    },
+                    "expansion_enterprise": {
+                        "enabled": False,
+                        "enabled_plans": ["enterprise"],
+                        "exam_enabled": True,
+                        "exam_access_mode": "free",
+                        "passing_score_percent": 90,
+                        "exam_duration_minutes": 45,
+                    },
+                },
+            },
+            admin_user=admin,
+        )
+        assert updated["track_settings"]["pilotage_enterprise"]["passing_score_percent"] == 85
+        assert updated["track_settings"]["expansion_enterprise"]["enabled"] is False
+
+        # Utilisateur Pro : N1 débloqué (examen ouvert), N2 débloqué (examen en pause), N3 désactivé
+        n1_pro = await academy_service.get_user_dashboard(db, pro_user, track_id="fondamentaux_commerce")
+        assert n1_pro["track_locked"] is False
+        assert n1_pro["track"]["passing_score_percent"] == 75
+        assert n1_pro["track"]["exam_duration_minutes"] == 25
+        assert n1_pro["track"]["exam_enabled"] is True
+
+        n2_pro = await academy_service.get_user_dashboard(db, pro_user, track_id="pilotage_enterprise")
+        assert n2_pro["track_locked"] is False
+        assert n2_pro["track"]["passing_score_percent"] == 85
+        assert n2_pro["track"]["exam_duration_minutes"] == 40
+        assert n2_pro["track"]["exam_enabled"] is False
+        assert "pause" in (n2_pro["progress"]["exam_policy_reason"] or "")
+
+        n3_pro = await academy_service.get_user_dashboard(db, pro_user, track_id="expansion_enterprise")
+        assert n3_pro["track_locked"] is True
+        assert "désactivé" in (n3_pro["track_lock_reason"] or "")
+
+        # Code cohorte ciblé uniquement sur N2
+        code = await academy_service.create_access_code(
+            db,
+            code="COHORTEN2",
+            label="Cohorte Pilotage N2",
+            max_uses=10,
+            partner_name="CCI Dakar",
+            partner_signatory="Directeur Formation",
+            allowed_tracks=["pilotage_enterprise"],
+            admin_user=admin,
+        )
+        assert code["allowed_tracks"] == ["pilotage_enterprise"]
+        assert code["partner_signatory"] == "Directeur Formation"
+
+        # Rejeté sur N3, accepté sur N2
+        with pytest.raises(ValueError):
+            await academy_service.redeem_access_code(db, starter_user, "COHORTEN2", track_id="expansion_enterprise")
+
+        redeemed = await academy_service.redeem_access_code(db, starter_user, "COHORTEN2", track_id="pilotage_enterprise")
+        assert redeemed["redeemed"] is True
+
+        n2_starter = await academy_service.get_user_dashboard(db, starter_user, track_id="pilotage_enterprise")
+        assert n2_starter["track_locked"] is False
+
+    asyncio.run(_run())

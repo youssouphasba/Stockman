@@ -76,11 +76,68 @@ def certificate_verify_url(certificate_code: str) -> str:
     return f"{_public_base_url()}/certificat/{certificate_code}"
 
 
+def _default_track_settings(global_settings: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    n1_plans = [p for p in (global_settings.get("enabled_plans") or []) if p in VALID_PLANS]
+    exam_enabled = bool(global_settings.get("exam_enabled", True))
+    exam_mode = str(global_settings.get("exam_access_mode") or "free").strip().lower()
+    if exam_mode not in VALID_EXAM_ACCESS_MODES:
+        exam_mode = "free"
+    passing = max(50, min(100, int(global_settings.get("passing_score_percent") or 80)))
+    global_dur = max(10, min(120, int(global_settings.get("exam_duration_minutes") or 30)))
+
+    out: Dict[str, Dict[str, Any]] = {}
+    for t in ACADEMY_TRACKS:
+        tid = t["track_id"]
+        default_plans = list(n1_plans) if t.get("required_plan") != "enterprise" else ["enterprise"]
+        track_dur = int(t.get("exam_duration_minutes") or 30)
+        eff_dur = track_dur if global_dur == 30 else global_dur
+        out[tid] = {
+            "enabled": True,
+            "enabled_plans": default_plans,
+            "exam_enabled": exam_enabled,
+            "exam_access_mode": exam_mode,
+            "passing_score_percent": passing,
+            "exam_duration_minutes": eff_dur,
+        }
+    return out
+
+
+def get_track_settings(settings: Optional[Dict[str, Any]], track_id: str) -> Dict[str, Any]:
+    base_settings = settings or _default_settings()
+    defaults = _default_track_settings(base_settings)
+    fallback = defaults.get(
+        track_id,
+        {
+            "enabled": True,
+            "enabled_plans": ["starter", "pro", "enterprise"],
+            "exam_enabled": bool(base_settings.get("exam_enabled", True)),
+            "exam_access_mode": base_settings.get("exam_access_mode", "free"),
+            "passing_score_percent": int(base_settings.get("passing_score_percent") or 80),
+            "exam_duration_minutes": int(base_settings.get("exam_duration_minutes") or 30),
+        },
+    )
+    stored = (base_settings.get("track_settings") or {}).get(track_id)
+    if not isinstance(stored, dict):
+        return fallback
+    plans = [p for p in (stored.get("enabled_plans") if isinstance(stored.get("enabled_plans"), list) else fallback["enabled_plans"]) if p in VALID_PLANS]
+    mode = str(stored.get("exam_access_mode") or fallback["exam_access_mode"]).strip().lower()
+    if mode not in VALID_EXAM_ACCESS_MODES:
+        mode = fallback["exam_access_mode"]
+    return {
+        "enabled": bool(stored.get("enabled", fallback["enabled"])),
+        "enabled_plans": list(dict.fromkeys(plans)),
+        "exam_enabled": bool(stored.get("exam_enabled", fallback["exam_enabled"])),
+        "exam_access_mode": mode,
+        "passing_score_percent": max(50, min(100, int(stored.get("passing_score_percent") or fallback["passing_score_percent"]))),
+        "exam_duration_minutes": max(10, min(120, int(stored.get("exam_duration_minutes") or fallback["exam_duration_minutes"]))),
+    }
+
+
 def _default_settings() -> Dict[str, Any]:
     env_mode = (os.environ.get("ACADEMY_EXAM_ACCESS_MODE") or "free").strip().lower()
     if env_mode not in VALID_EXAM_ACCESS_MODES:
         env_mode = "free"
-    return {
+    base = {
         "settings_id": SETTINGS_DOC_ID,
         # Désactivée par défaut jusqu'à activation explicite dans Admin > Academy
         "enabled": False,
@@ -95,6 +152,8 @@ def _default_settings() -> Dict[str, Any]:
         "updated_at": None,
         "updated_by": None,
     }
+    base["track_settings"] = _default_track_settings(base)
+    return base
 
 
 async def get_academy_settings(db: Any) -> Dict[str, Any]:
@@ -113,6 +172,9 @@ async def get_academy_settings(db: Any) -> Dict[str, Any]:
     merged["exam_duration_minutes"] = max(10, min(120, int(merged.get("exam_duration_minutes") or 30)))
     merged["signatory"] = (merged.get("signatory") or ACADEMY_DEFAULT_SIGNATORY).strip()
     merged["updated_at"] = _iso(merged.get("updated_at"))
+    merged["track_settings"] = {
+        t["track_id"]: get_track_settings(merged, t["track_id"]) for t in ACADEMY_TRACKS
+    }
     return merged
 
 
@@ -154,6 +216,67 @@ async def update_academy_settings(db: Any, updates: Dict[str, Any], admin_user: 
         ps = (updates["partner_signatory"] or "").strip()
         next_doc["partner_signatory"] = ps or None
 
+    next_track_settings = copy.deepcopy(current.get("track_settings") or _default_track_settings(current))
+    if "track_settings" in updates and updates["track_settings"] is not None:
+        raw_ts = updates["track_settings"]
+        if not isinstance(raw_ts, dict):
+            raise ValueError("Format des réglages par niveau invalide.")
+        for tid, raw_cfg in raw_ts.items():
+            if not get_track(tid):
+                raise ValueError(f"Niveau inconnu dans les réglages : '{tid}'.")
+            if not isinstance(raw_cfg, dict):
+                raise ValueError(f"Réglages invalides pour le niveau '{tid}'.")
+            prev_cfg = next_track_settings.get(tid) or get_track_settings(current, tid)
+            t_enabled = bool(raw_cfg.get("enabled", prev_cfg["enabled"]))
+            raw_plans = raw_cfg.get("enabled_plans")
+            if raw_plans is not None:
+                if not isinstance(raw_plans, list):
+                    raise ValueError(f"Plans invalides pour le niveau '{tid}'.")
+                t_plans = list(dict.fromkeys([str(p).strip().lower() for p in raw_plans if str(p).strip().lower() in VALID_PLANS]))
+            else:
+                t_plans = list(prev_cfg["enabled_plans"])
+            t_exam_enabled = bool(raw_cfg.get("exam_enabled", prev_cfg["exam_enabled"]))
+            t_mode = str(raw_cfg.get("exam_access_mode") or prev_cfg["exam_access_mode"]).strip().lower()
+            if t_mode not in VALID_EXAM_ACCESS_MODES:
+                raise ValueError("Mode d'accès examen invalide (free, enterprise_only, invite_code).")
+            t_score = int(raw_cfg.get("passing_score_percent", prev_cfg["passing_score_percent"]))
+            if t_score < 50 or t_score > 100:
+                raise ValueError("Le seuil de réussite doit être compris entre 50 et 100 %.")
+            t_dur = int(raw_cfg.get("exam_duration_minutes", prev_cfg["exam_duration_minutes"]))
+            if t_dur < 10 or t_dur > 120:
+                raise ValueError("La durée de l'examen doit être comprise entre 10 et 120 minutes.")
+            next_track_settings[tid] = {
+                "enabled": t_enabled,
+                "enabled_plans": t_plans,
+                "exam_enabled": t_exam_enabled,
+                "exam_access_mode": t_mode,
+                "passing_score_percent": t_score,
+                "exam_duration_minutes": t_dur,
+            }
+        # Synchroniser les champs globaux hérités sur le Niveau 1 pour compatibilité
+        if DEFAULT_TRACK_ID in next_track_settings:
+            n1_cfg = next_track_settings[DEFAULT_TRACK_ID]
+            next_doc["enabled_plans"] = list(n1_cfg["enabled_plans"])
+            next_doc["exam_enabled"] = n1_cfg["exam_enabled"]
+            next_doc["exam_access_mode"] = n1_cfg["exam_access_mode"]
+            next_doc["passing_score_percent"] = n1_cfg["passing_score_percent"]
+            next_doc["exam_duration_minutes"] = n1_cfg["exam_duration_minutes"]
+    else:
+        # Compatibilité avec les appels hérités mettant à jour les champs globaux directement
+        if "enabled_plans" in updates and updates["enabled_plans"] is not None and DEFAULT_TRACK_ID in next_track_settings:
+            next_track_settings[DEFAULT_TRACK_ID]["enabled_plans"] = list(next_doc["enabled_plans"])
+        for tid in list(next_track_settings.keys()):
+            if "exam_enabled" in updates and updates["exam_enabled"] is not None:
+                next_track_settings[tid]["exam_enabled"] = next_doc["exam_enabled"]
+            if "exam_access_mode" in updates and updates["exam_access_mode"] is not None:
+                next_track_settings[tid]["exam_access_mode"] = next_doc["exam_access_mode"]
+            if "passing_score_percent" in updates and updates["passing_score_percent"] is not None:
+                next_track_settings[tid]["passing_score_percent"] = next_doc["passing_score_percent"]
+            if "exam_duration_minutes" in updates and updates["exam_duration_minutes"] is not None:
+                next_track_settings[tid]["exam_duration_minutes"] = next_doc["exam_duration_minutes"]
+
+    next_doc["track_settings"] = next_track_settings
+
     now = _utc_now()
     next_doc["settings_id"] = SETTINGS_DOC_ID
     next_doc["updated_at"] = now
@@ -171,7 +294,23 @@ async def update_academy_settings(db: Any, updates: Dict[str, Any], admin_user: 
 def evaluate_user_access(settings: Dict[str, Any], user: Optional[Any]) -> Dict[str, Any]:
     """Détermine si un utilisateur (ou visiteur) a accès à Stockman Academy."""
     enabled = bool(settings.get("enabled", False))
-    enabled_plans = settings.get("enabled_plans") or []
+    track_settings = settings.get("track_settings") or {}
+    if track_settings:
+        active_plans = list(
+            dict.fromkeys(
+                [
+                    p
+                    for cfg in track_settings.values()
+                    if isinstance(cfg, dict) and cfg.get("enabled", True)
+                    for p in (cfg.get("enabled_plans") or [])
+                    if p in VALID_PLANS
+                ]
+            )
+        )
+    else:
+        active_plans = settings.get("enabled_plans") or []
+
+    enabled_plans = active_plans
     is_admin = _is_admin_user(user) if user is not None else False
     plan = _effective_plan(user) if user is not None else None
 
@@ -268,28 +407,41 @@ def _enterprise_gateway_info(plan: str) -> Dict[str, Any]:
 
 
 def _track_exam_duration(settings: Dict[str, Any], track: Dict[str, Any]) -> int:
-    admin_duration = int(settings.get("exam_duration_minutes") or 30)
-    track_default = int(track.get("exam_duration_minutes") or 30)
-    if admin_duration == 30:
-        return track_default
-    return admin_duration
+    t_cfg = get_track_settings(settings, track["track_id"])
+    return int(t_cfg.get("exam_duration_minutes") or track.get("exam_duration_minutes") or 30)
 
 
-def _track_plan_unlocked(track: Dict[str, Any], user: Any, progress: Optional[Dict[str, Any]] = None) -> tuple[bool, Optional[str]]:
-    required_plan = track.get("required_plan")
-    if required_plan != "enterprise":
-        return True, None
+def _track_plan_unlocked(
+    track: Dict[str, Any],
+    user: Any,
+    progress: Optional[Dict[str, Any]] = None,
+    settings: Optional[Dict[str, Any]] = None,
+) -> tuple[bool, Optional[str]]:
     if _is_admin_user(user):
         return True, None
+    level = int(track.get("level") or 1)
+    t_cfg = get_track_settings(settings, track["track_id"]) if settings is not None else None
+    if t_cfg is not None and not t_cfg.get("enabled", True):
+        return False, f"Le Niveau {level} est temporairement désactivé par l'administrateur."
+
+    if t_cfg is not None:
+        allowed_plans = t_cfg.get("enabled_plans") or []
+    elif track.get("required_plan") == "enterprise":
+        allowed_plans = ["enterprise"]
+    else:
+        allowed_plans = list(VALID_PLANS)
+
     plan = _effective_plan(user)
-    if plan == "enterprise":
+    if plan in allowed_plans:
         return True, None
     if progress and progress.get("redeemed_access_code"):
         return True, None
-    level = int(track.get("level") or 2)
-    if plan == "pro":
-        return False, f"Le Niveau {level} est inclus avec le plan Enterprise. Passez de Pro à Enterprise (ou utilisez un code cohorte) pour y accéder."
-    return False, f"Le Niveau {level} est inclus avec le plan Enterprise. Passez de Starter à Enterprise (ou utilisez un code cohorte) pour y accéder."
+
+    if allowed_plans == ["enterprise"]:
+        if plan == "pro":
+            return False, f"Le Niveau {level} est inclus avec le plan Enterprise. Passez de Pro à Enterprise (ou utilisez un code cohorte) pour y accéder."
+        return False, f"Le Niveau {level} est inclus avec le plan Enterprise. Passez de Starter à Enterprise (ou utilisez un code cohorte) pour y accéder."
+    return False, f"Le Niveau {level} n'est pas activé pour le plan {plan} actuellement (ou utilisez un code cohorte)."
 
 
 VALID_STEP_KINDS = {"story", "explain", "calculator", "check", "practice"}
@@ -603,26 +755,29 @@ async def get_public_overview(db: Optional[Any] = None) -> Dict[str, Any]:
                     "lesson_titles": [l["title"] for l in vis_lessons],
                 }
             )
+        t_cfg = get_track_settings(settings, track["track_id"])
         tracks_out.append(
             {
                 "track_id": track["track_id"],
                 "level": track["level"],
                 "code": track["code"],
                 "required_plan": track.get("required_plan"),
+                "track_enabled": t_cfg["enabled"],
+                "enabled_plans": t_cfg["enabled_plans"],
                 "title": track["title"],
                 "certificate_title": track["certificate_title"],
                 "subtitle": track["subtitle"],
                 "language": track["language"],
                 "estimated_hours": track["estimated_hours"],
-                "passing_score_percent": settings["passing_score_percent"],
+                "passing_score_percent": t_cfg["passing_score_percent"],
                 "exam_question_count": track["exam_question_count"],
                 "exam_duration_minutes": _track_exam_duration(settings, track),
                 "signatory": settings["signatory"],
                 "competencies": track["competencies"],
                 "total_lessons": total_lessons,
                 "total_modules": len(vis_mods),
-                "exam_enabled": settings["exam_enabled"],
-                "exam_access_mode": settings["exam_access_mode"],
+                "exam_enabled": t_cfg["exam_enabled"],
+                "exam_access_mode": t_cfg["exam_access_mode"],
                 "modules": modules_out,
             }
         )
@@ -828,12 +983,18 @@ def _serialize_certificate(cert: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _check_exam_access_policy(settings: Dict[str, Any], user: Any, progress: Dict[str, Any]) -> tuple[bool, Optional[str]]:
+def _check_exam_access_policy(
+    settings: Dict[str, Any],
+    user: Any,
+    progress: Dict[str, Any],
+    track_id: str = DEFAULT_TRACK_ID,
+) -> tuple[bool, Optional[str]]:
     if _is_admin_user(user):
         return True, None
-    if not settings.get("exam_enabled", True):
-        return False, "Le passage de l'examen final est temporairement en pause."
-    mode = settings.get("exam_access_mode", "free")
+    t_cfg = get_track_settings(settings, track_id)
+    if not t_cfg.get("exam_enabled", True):
+        return False, "Le passage de l'examen final est temporairement en pause pour ce niveau."
+    mode = t_cfg.get("exam_access_mode", "free")
     plan = _effective_plan(user)
     if mode == "free":
         return True, None
@@ -928,8 +1089,8 @@ async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_I
     all_quizzes_passed = passed_quizzes == total_modules
     all_missions_done = done_missions == total_modules
     pedagogical_eligible = all_lessons_done and all_quizzes_passed and all_missions_done
-    track_unlocked, track_lock_reason = _track_plan_unlocked(track, user, progress)
-    exam_policy_ok, exam_policy_reason = _check_exam_access_policy(settings, user, progress)
+    track_unlocked, track_lock_reason = _track_plan_unlocked(track, user, progress, settings=settings)
+    exam_policy_ok, exam_policy_reason = _check_exam_access_policy(settings, user, progress, track_id=track_id)
     if not track_unlocked:
         exam_policy_ok = False
         exam_policy_reason = track_lock_reason
@@ -974,7 +1135,8 @@ async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_I
     available_tracks = []
     for t in await list_effective_tracks(db):
         t_prog = progress if t["track_id"] == track_id else await _get_or_init_progress(db, user_id, t["track_id"])
-        t_unlocked, t_lock_reason = _track_plan_unlocked(t, user, t_prog)
+        t_unlocked, t_lock_reason = _track_plan_unlocked(t, user, t_prog, settings=settings)
+        t_track_cfg = get_track_settings(settings, t["track_id"])
         t_vis_mods = _visible_modules(t)
         t_vis_lesson_ids = {l["lesson_id"] for m in t_vis_mods for l in _visible_lessons(m)}
         t_total_lessons = len(t_vis_lesson_ids)
@@ -986,6 +1148,8 @@ async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_I
                 "code": t["code"],
                 "title": t["title"],
                 "required_plan": t.get("required_plan"),
+                "track_enabled": t_track_cfg["enabled"],
+                "enabled_plans": t_track_cfg["enabled_plans"],
                 "unlocked": t_unlocked,
                 "lock_reason": t_lock_reason,
                 "total_modules": len(t_vis_mods),
@@ -996,6 +1160,7 @@ async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_I
             }
         )
 
+    t_cfg = get_track_settings(settings, track["track_id"])
     return {
         "admin_preview": access["admin_preview"],
         "available_tracks": available_tracks,
@@ -1014,17 +1179,19 @@ async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_I
             "level": track["level"],
             "code": track["code"],
             "required_plan": track.get("required_plan"),
+            "track_enabled": t_cfg["enabled"],
+            "enabled_plans": t_cfg["enabled_plans"],
             "title": track["title"],
             "certificate_title": track["certificate_title"],
             "subtitle": track["subtitle"],
             "estimated_hours": track["estimated_hours"],
-            "passing_score_percent": settings["passing_score_percent"],
+            "passing_score_percent": t_cfg["passing_score_percent"],
             "exam_question_count": track["exam_question_count"],
             "exam_duration_minutes": _track_exam_duration(settings, track),
             "signatory": settings["signatory"],
             "competencies": track["competencies"],
-            "exam_enabled": settings["exam_enabled"],
-            "exam_access_mode": settings["exam_access_mode"],
+            "exam_enabled": t_cfg["exam_enabled"],
+            "exam_access_mode": t_cfg["exam_access_mode"],
         },
         "progress": {
             "overall_percent": overall_percent,
@@ -1051,7 +1218,7 @@ async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_I
 
 
 async def complete_lesson(db: Any, user: Any, lesson_id: str) -> Dict[str, Any]:
-    await _assert_academy_access(db, user)
+    settings = await _assert_academy_access(db, user)
     track, mod, lesson = await find_effective_lesson(db, lesson_id)
     if not track or not mod or not lesson:
         raise ValueError("Leçon introuvable.")
@@ -1060,7 +1227,7 @@ async def complete_lesson(db: Any, user: Any, lesson_id: str) -> Dict[str, Any]:
     track_id = track["track_id"]
     now = _utc_now()
     existing = await db.academy_progress.find_one({"user_id": user_id, "track_id": track_id})
-    unlocked, lock_reason = _track_plan_unlocked(track, user, existing)
+    unlocked, lock_reason = _track_plan_unlocked(track, user, existing, settings=settings)
     if not unlocked:
         raise PermissionError(lock_reason or "Ce parcours est réservé au plan Enterprise.")
     completed = list(dict.fromkeys([*(existing.get("completed_lessons") or []), lesson_id])) if existing else [lesson_id]
@@ -1094,7 +1261,7 @@ async def complete_lesson(db: Any, user: Any, lesson_id: str) -> Dict[str, Any]:
 
 
 async def submit_module_quiz(db: Any, user: Any, module_id: str, answers: Dict[str, int]) -> Dict[str, Any]:
-    await _assert_academy_access(db, user)
+    settings = await _assert_academy_access(db, user)
     track, mod = await find_effective_module(db, module_id)
     if not track or not mod:
         raise ValueError("Module introuvable.")
@@ -1102,7 +1269,7 @@ async def submit_module_quiz(db: Any, user: Any, module_id: str, answers: Dict[s
     user_id = getattr(user, "user_id", "")
     track_id = track["track_id"]
     existing = await db.academy_progress.find_one({"user_id": user_id, "track_id": track_id})
-    unlocked, lock_reason = _track_plan_unlocked(track, user, existing)
+    unlocked, lock_reason = _track_plan_unlocked(track, user, existing, settings=settings)
     if not unlocked:
         raise PermissionError(lock_reason or "Ce parcours est réservé au plan Enterprise.")
 
@@ -1184,6 +1351,11 @@ async def redeem_access_code(db: Any, user: Any, raw_code: str, track_id: str = 
     if not doc or not doc.get("active", True):
         raise ValueError("Code d'accès introuvable ou désactivé.")
 
+    allowed_tracks = [t for t in (doc.get("allowed_tracks") or []) if get_track(t)]
+    if allowed_tracks and track_id not in allowed_tracks:
+        allowed_codes = [get_track(t)["code"] for t in allowed_tracks if get_track(t)]
+        raise ValueError(f"Ce code d'accès est réservé aux niveaux : {', '.join(allowed_codes)}.")
+
     max_uses = int(doc.get("max_uses") or 0)
     used_count = int(doc.get("used_count") or 0)
     if max_uses > 0 and used_count >= max_uses:
@@ -1262,7 +1434,9 @@ async def start_exam(db: Any, user: Any, track_id: str = DEFAULT_TRACK_ID) -> Di
 
     user_id = getattr(user, "user_id", "")
     now = _utc_now()
+    t_cfg = get_track_settings(settings, track_id)
     duration_min = _track_exam_duration(settings, track)
+    passing_score = int(t_cfg["passing_score_percent"])
     expires_at = now + timedelta(minutes=duration_min)
 
     questions = _draw_exam_questions(track)
@@ -1277,7 +1451,7 @@ async def start_exam(db: Any, user: Any, track_id: str = DEFAULT_TRACK_ID) -> Di
         "question_ids": [q["question_id"] for q in questions],
         "total_questions": len(questions),
         "duration_minutes": duration_min,
-        "passing_score_percent": settings["passing_score_percent"],
+        "passing_score_percent": passing_score,
         "started_at": now,
         "expires_at": expires_at,
         "submitted_at": None,
@@ -1290,7 +1464,7 @@ async def start_exam(db: Any, user: Any, track_id: str = DEFAULT_TRACK_ID) -> Di
         "attempt_id": attempt_id,
         "track_id": track_id,
         "duration_minutes": duration_min,
-        "passing_score_percent": settings["passing_score_percent"],
+        "passing_score_percent": passing_score,
         "started_at": now.isoformat(),
         "expires_at": expires_at.isoformat(),
         "questions": _sanitize_quiz_questions(questions),
@@ -1339,7 +1513,8 @@ async def submit_exam(
     else:
         timed_out = False
 
-    passing_score = int(attempt.get("passing_score_percent") or settings["passing_score_percent"])
+    t_cfg = get_track_settings(settings, attempt["track_id"])
+    passing_score = int(attempt.get("passing_score_percent") or t_cfg["passing_score_percent"])
     bank_map = {q["question_id"]: q for q in track["exam_bank"]}
     module_titles = {m["module_id"]: m["short_title"] for m in track["modules"]}
 
@@ -1519,6 +1694,7 @@ async def create_access_code(
     max_uses: int = 50,
     partner_name: Optional[str] = None,
     partner_signatory: Optional[str] = None,
+    allowed_tracks: Optional[List[str]] = None,
     admin_user: Any = None,
 ) -> Dict[str, Any]:
     cleaned = (code or "").strip().upper().replace(" ", "")
@@ -1530,6 +1706,10 @@ async def create_access_code(
     if exists:
         raise ValueError("Ce code d'accès existe déjà.")
 
+    valid_allowed_tracks: List[str] = []
+    if allowed_tracks:
+        valid_allowed_tracks = list(dict.fromkeys([str(t).strip() for t in allowed_tracks if get_track(str(t).strip())]))
+
     now = _utc_now()
     doc = {
         "code": cleaned,
@@ -1538,6 +1718,7 @@ async def create_access_code(
         "used_count": 0,
         "partner_name": (partner_name or "").strip() or None,
         "partner_signatory": (partner_signatory or "").strip() or None,
+        "allowed_tracks": valid_allowed_tracks,
         "active": True,
         "created_at": now,
         "created_by": getattr(admin_user, "email", None) if admin_user is not None else None,
