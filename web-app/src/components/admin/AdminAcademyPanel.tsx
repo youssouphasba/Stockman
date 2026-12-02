@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     Award,
+    BookOpen,
     CheckCircle2,
     Download,
     ExternalLink,
@@ -18,8 +19,9 @@ import {
     Users,
 } from 'lucide-react';
 import { academy } from '@/services/api';
+import AdminAcademyCurriculumEditor from '@/components/admin/AdminAcademyCurriculumEditor';
 
-type SubTab = 'settings' | 'learners' | 'certificates' | 'codes';
+type SubTab = 'settings' | 'curriculum' | 'learners' | 'certificates' | 'codes';
 
 const PLAN_LABELS: Record<string, string> = {
     starter: 'Starter (mobile)',
@@ -324,6 +326,7 @@ export default function AdminAcademyPanel() {
             <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3">
                 {[
                     { id: 'settings' as SubTab, label: 'Activation & Réglages', icon: Settings2 },
+                    { id: 'curriculum' as SubTab, label: 'Programme & Leçons', icon: BookOpen },
                     { id: 'learners' as SubTab, label: `Suivi & Apprenants (${learners.length})`, icon: Users },
                     { id: 'certificates' as SubTab, label: `Certificats (${certs.length})`, icon: Award },
                     { id: 'codes' as SubTab, label: `Codes & Cohortes (${accessCodes.length})`, icon: KeyRound },
@@ -869,6 +872,9 @@ export default function AdminAcademyPanel() {
                     </div>
                 </div>
             )}
+
+            {/* ================= SOUS-ONGLET 2 : ÉDITEUR PROGRAMME & LEÇONS ================= */}
+            {subTab === 'curriculum' && <AdminAcademyCurriculumEditor onCurriculumSaved={loadSummary} />}
         </div>
     );
 }

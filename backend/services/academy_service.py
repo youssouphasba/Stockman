@@ -10,16 +10,16 @@ Service métier de Stockman Academy :
 """
 
 from datetime import datetime, timedelta, timezone
+import copy
 import os
 import random
+import re
 import secrets
 from typing import Any, Dict, List, Optional
 
 from constants.academy_curriculum import (
     ACADEMY_DEFAULT_SIGNATORY,
     ACADEMY_TRACKS,
-    find_lesson,
-    find_module,
     get_track,
 )
 from services.certificate_pdf import generate_certificate_pdf
@@ -292,8 +292,256 @@ def _track_plan_unlocked(track: Dict[str, Any], user: Any, progress: Optional[Di
     return False, f"Le Niveau {level} est inclus avec le plan Enterprise. Passez de Starter à Enterprise (ou utilisez un code cohorte) pour y accéder."
 
 
+VALID_STEP_KINDS = {"story", "explain", "calculator", "check", "practice"}
+
+CALCULATOR_CATALOG: List[Dict[str, str]] = [
+    {"id": "margin_discount", "label": "Marge nette & impact d'une remise"},
+    {"id": "min_stock", "label": "Stock minimum & alerte de rupture"},
+    {"id": "cash_close", "label": "Clôture & contrôle de caisse"},
+    {"id": "avg_cost", "label": "Coût moyen pondéré (CMP)"},
+    {"id": "credit_impact", "label": "Impact des crédits clients sur la trésorerie"},
+    {"id": "profit_cash", "label": "Vrai bénéfice vs ventes & charges"},
+    {"id": "stock_rotation", "label": "Rotation du stock & capital immobilisé"},
+    {"id": "margin_leaks", "label": "Fuites de marge (pertes & remises)"},
+    {"id": "full_pnl", "label": "Compte de résultat complet & seuil de rentabilité"},
+    {"id": "reorder_qty", "label": "Quantité exacte à commander fournisseur"},
+    {"id": "expiry_promo", "label": "Promo anti-gaspillage avant péremption"},
+    {"id": "store_compare", "label": "Comparateur de rentabilité multi-boutiques"},
+    {"id": "ecom_funnel", "label": "Entonnoir boutique en ligne (E-com)"},
+    {"id": "loyalty_roi", "label": "Retour sur investissement fidélisation / CRM"},
+    {"id": "vat_b2b", "label": "TVA & facturation B2B (HT / TVA / TTC)"},
+    {"id": "loan_capacity", "label": "Capacité de remboursement & dossier bancaire"},
+]
+VALID_CALCULATOR_IDS = {c["id"] for c in CALCULATOR_CATALOG}
+
+MISSION_CATALOG: List[Dict[str, Any]] = [
+    {
+        "mission_id": "none",
+        "label": "Aucune mission pratique obligatoire (validée automatiquement)",
+        "level": 0,
+        "default_target": 1,
+        "default_unit_label": "étape validée",
+        "default_app_hint": "Aucune action requise dans l'application pour ce module.",
+    },
+    {
+        "mission_id": "catalog_structured",
+        "label": "N1 · Enregistrer au moins 3 produits complets (prix achat + vente)",
+        "level": 1,
+        "default_target": 3,
+        "default_unit_label": "produits complets",
+        "default_app_hint": "Onglet Produits > Ajouter ou modifier un produit (prix d'achat > 0 et prix de vente > 0).",
+    },
+    {
+        "mission_id": "first_sale_recorded",
+        "label": "N1 · Enregistrer au moins 1 vente en caisse",
+        "level": 1,
+        "default_target": 1,
+        "default_unit_label": "vente enregistrée",
+        "default_app_hint": "Onglet Caisse (POS) > Enregistrer une vente.",
+    },
+    {
+        "mission_id": "stock_movement_tracked",
+        "label": "N1 · Enregistrer au moins 1 mouvement de stock (entrée ou ajustement)",
+        "level": 1,
+        "default_target": 1,
+        "default_unit_label": "mouvement de stock",
+        "default_app_hint": "Onglet Stock / Produits > Ajouter une entrée de stock ou un ajustement.",
+    },
+    {
+        "mission_id": "customer_created",
+        "label": "N1 · Créer au moins 1 fiche client",
+        "level": 1,
+        "default_target": 1,
+        "default_unit_label": "client créé",
+        "default_app_hint": "Onglet Clients > Nouveau client.",
+    },
+    {
+        "mission_id": "finance_initialized",
+        "label": "N1 · Initialiser la caisse ou saisir une dépense",
+        "level": 1,
+        "default_target": 1,
+        "default_unit_label": "opération finance",
+        "default_app_hint": "Onglet Finances / Caisse > Ouvrir la caisse ou enregistrer une dépense.",
+    },
+    {
+        "mission_id": "n2_pilotage_ready",
+        "label": "N2 · 5 produits complets et 3 ventes enregistrées",
+        "level": 2,
+        "default_target": 8,
+        "default_unit_label": "éléments actifs",
+        "default_app_hint": "Complétez au moins 5 fiches produits et enregistrez 3 ventes réelles.",
+    },
+    {
+        "mission_id": "n2_profitability_tracked",
+        "label": "N2 · 5 produits complets avec prix d'achat/vente et mouvements ou ventes",
+        "level": 2,
+        "default_target": 5,
+        "default_unit_label": "produits rentables suivis",
+        "default_app_hint": "Renseignez les prix d'achat et de vente d'au moins 5 produits puis passez une vente ou un mouvement.",
+    },
+    {
+        "mission_id": "n2_compta_complete",
+        "label": "N2 · Ouverture de caisse et au moins 1 dépense ou facture",
+        "level": 2,
+        "default_target": 2,
+        "default_unit_label": "pièces comptables",
+        "default_app_hint": "Finances > Ouverture de caisse + Dépenses ou Factures.",
+    },
+    {
+        "mission_id": "n2_stock_replenishment",
+        "label": "N2 · Seuils min_stock sur 3 produits ou commande/fournisseur",
+        "level": 2,
+        "default_target": 3,
+        "default_unit_label": "seuils ou commandes",
+        "default_app_hint": "Définissez un stock minimum sur 3 articles ou créez un fournisseur/une commande.",
+    },
+    {
+        "mission_id": "n2_alerts_active",
+        "label": "N2 · 3 produits avec stock minimum ou 1 règle d'alerte",
+        "level": 2,
+        "default_target": 3,
+        "default_unit_label": "alertes configurées",
+        "default_app_hint": "Paramètres / Alertes ou seuils min_stock sur 3 produits.",
+    },
+    {
+        "mission_id": "n2_team_control",
+        "label": "N2 · 1 membre d'équipe ou 5 actions tracées",
+        "level": 2,
+        "default_target": 1,
+        "default_unit_label": "contrôle actif",
+        "default_app_hint": "Équipe > Inviter un collaborateur ou accumuler 5 ventes/mouvements tracés.",
+    },
+    {
+        "mission_id": "n3_multi_store_ready",
+        "label": "N3 · Multi-boutiques (2 boutiques ou 1 boutique + 5 produits)",
+        "level": 3,
+        "default_target": 1,
+        "default_unit_label": "structure prête",
+        "default_app_hint": "Paramètres > Boutiques / Multi-sites.",
+    },
+    {
+        "mission_id": "n3_ecom_ready",
+        "label": "N3 · Boutique en ligne activée ou catalogue structuré (5 produits)",
+        "level": 3,
+        "default_target": 1,
+        "default_unit_label": "boutique prête",
+        "default_app_hint": "Module E-commerce > Activer la vitrine ou compléter 5 produits.",
+    },
+    {
+        "mission_id": "n3_crm_ready",
+        "label": "N3 · Base CRM active (au moins 1 fiche client)",
+        "level": 3,
+        "default_target": 1,
+        "default_unit_label": "client CRM",
+        "default_app_hint": "Onglet Clients > Enregistrer un client.",
+    },
+    {
+        "mission_id": "n3_b2b_fiscal_ready",
+        "label": "N3 · Suivi fiscal B2B (caisse + dépense ou facture)",
+        "level": 3,
+        "default_target": 2,
+        "default_unit_label": "justificatifs",
+        "default_app_hint": "Enregistrez une ouverture de caisse et une dépense ou facture.",
+    },
+    {
+        "mission_id": "n3_bankability_ready",
+        "label": "N3 · Dossier bancable (caisse + dépense + 5 ventes)",
+        "level": 3,
+        "default_target": 3,
+        "default_unit_label": "piliers validés",
+        "default_app_hint": "Caisse initialisée, dépense notée et au moins 5 ventes enregistrées.",
+    },
+    {
+        "mission_id": "n3_growth_ready",
+        "label": "N3 · Pilotage croissance (5 produits + 1 client + 3 ventes)",
+        "level": 3,
+        "default_target": 3,
+        "default_unit_label": "indicateurs actifs",
+        "default_app_hint": "5 produits actifs, 1 fiche client et 3 ventes enregistrées.",
+    },
+]
+VALID_MISSION_IDS = {m["mission_id"] for m in MISSION_CATALOG}
+
+
+def _visible_modules(track: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return [m for m in (track.get("modules") or []) if not m.get("hidden")]
+
+
+def _visible_lessons(mod: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return [l for l in (mod.get("lessons") or []) if not l.get("hidden")]
+
+
+def _merge_track_override(base: Dict[str, Any], override: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    merged = copy.deepcopy(base)
+    if not override:
+        merged["customized"] = False
+        merged["updated_at"] = None
+        merged["updated_by"] = None
+        return merged
+
+    editable_scalar_keys = (
+        "title",
+        "certificate_title",
+        "subtitle",
+        "estimated_hours",
+        "module_quiz_passing_percent",
+        "exam_questions_per_module",
+        "exam_question_count",
+        "exam_duration_minutes",
+        "competencies",
+        "modules",
+        "exam_bank",
+    )
+    for key in editable_scalar_keys:
+        if key in override and override[key] is not None:
+            merged[key] = copy.deepcopy(override[key])
+    merged["customized"] = True
+    merged["updated_at"] = _iso(override.get("updated_at"))
+    merged["updated_by"] = override.get("updated_by")
+    return merged
+
+
+async def list_effective_tracks(db: Optional[Any]) -> List[Dict[str, Any]]:
+    overrides_by_id: Dict[str, Dict[str, Any]] = {}
+    if db is not None:
+        docs = await db.academy_curricula.find({}, {"_id": 0}).to_list(50)
+        for doc in docs:
+            tid = doc.get("track_id")
+            if tid:
+                overrides_by_id[tid] = doc
+    return [_merge_track_override(base, overrides_by_id.get(base["track_id"])) for base in ACADEMY_TRACKS]
+
+
+async def get_effective_track(db: Optional[Any], track_id: str) -> Optional[Dict[str, Any]]:
+    base = get_track(track_id)
+    if not base:
+        return None
+    override = None
+    if db is not None:
+        override = await db.academy_curricula.find_one({"track_id": track_id}, {"_id": 0})
+    return _merge_track_override(base, override)
+
+
+async def find_effective_module(db: Optional[Any], module_id: str) -> tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    for track in await list_effective_tracks(db):
+        for mod in _visible_modules(track):
+            if mod["module_id"] == module_id:
+                return track, mod
+    return None, None
+
+
+async def find_effective_lesson(db: Optional[Any], lesson_id: str) -> tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    for track in await list_effective_tracks(db):
+        for mod in _visible_modules(track):
+            for lesson in _visible_lessons(mod):
+                if lesson["lesson_id"] == lesson_id:
+                    return track, mod, lesson
+    return None, None, None
+
+
 async def ensure_academy_indexes(db: Any) -> None:
     await db.academy_settings.create_index("settings_id", unique=True)
+    await db.academy_curricula.create_index("track_id", unique=True)
     await db.academy_access_codes.create_index("code", unique=True)
     await db.academy_progress.create_index([("user_id", 1), ("track_id", 1)], unique=True)
     await db.academy_exam_attempts.create_index([("user_id", 1), ("track_id", 1), ("started_at", -1)])
@@ -334,23 +582,25 @@ def _sanitize_quiz_questions(questions: List[Dict[str, Any]]) -> List[Dict[str, 
 async def get_public_overview(db: Optional[Any] = None) -> Dict[str, Any]:
     settings = await get_academy_settings(db) if db is not None else _default_settings()
     tracks_out = []
-    for track in ACADEMY_TRACKS:
+    for track in await list_effective_tracks(db):
         modules_out = []
         total_lessons = 0
-        for mod in track["modules"]:
-            total_lessons += len(mod["lessons"])
+        vis_mods = _visible_modules(track)
+        for idx, mod in enumerate(vis_mods, start=1):
+            vis_lessons = _visible_lessons(mod)
+            total_lessons += len(vis_lessons)
             modules_out.append(
                 {
                     "module_id": mod["module_id"],
-                    "order": mod["order"],
+                    "order": idx,
                     "title": mod["title"],
                     "short_title": mod["short_title"],
                     "summary": mod["summary"],
                     "estimated_minutes": mod["estimated_minutes"],
-                    "lessons_count": len(mod["lessons"]),
-                    "quiz_count": len(mod["quiz"]),
+                    "lessons_count": len(vis_lessons),
+                    "quiz_count": len(mod.get("quiz") or []),
                     "mission": mod["mission"],
-                    "lesson_titles": [l["title"] for l in mod["lessons"]],
+                    "lesson_titles": [l["title"] for l in vis_lessons],
                 }
             )
         tracks_out.append(
@@ -370,7 +620,7 @@ async def get_public_overview(db: Optional[Any] = None) -> Dict[str, Any]:
                 "signatory": settings["signatory"],
                 "competencies": track["competencies"],
                 "total_lessons": total_lessons,
-                "total_modules": len(track["modules"]),
+                "total_modules": len(vis_mods),
                 "exam_enabled": settings["exam_enabled"],
                 "exam_access_mode": settings["exam_access_mode"],
                 "modules": modules_out,
@@ -496,6 +746,7 @@ async def evaluate_practical_missions(db: Any, user: Any) -> Dict[str, Dict[str,
     n3_growth_done = n3_growth_current >= 3
 
     return {
+        "none": {"current": 1, "target": 1, "completed": True},
         # Niveau 1
         "catalog_structured": {"current": int(products_count), "target": 3, "completed": products_count >= 3},
         "first_sale_recorded": {"current": int(sales_count), "target": 1, "completed": sales_count >= 1},
@@ -598,7 +849,7 @@ def _check_exam_access_policy(settings: Dict[str, Any], user: Any, progress: Dic
 
 
 async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_ID) -> Dict[str, Any]:
-    track = get_track(track_id)
+    track = await get_effective_track(db, track_id)
     if not track:
         raise ValueError("Parcours introuvable.")
 
@@ -611,21 +862,28 @@ async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_I
     completed_lessons = set(progress.get("completed_lessons") or [])
     module_quizzes = progress.get("module_quizzes") or {}
 
+    vis_modules = _visible_modules(track)
     modules_out = []
     total_lessons = 0
     done_lessons = 0
     passed_quizzes = 0
     done_missions = 0
 
-    for mod in track["modules"]:
+    for mod_idx, mod in enumerate(vis_modules, start=1):
         mid = mod["module_id"]
-        lessons_out = [_sanitize_lesson(lesson, completed_lessons) for lesson in mod["lessons"]]
+        vis_lessons = _visible_lessons(mod)
+        lessons_out = []
+        for l_idx, lesson in enumerate(vis_lessons, start=1):
+            sanitized = _sanitize_lesson(lesson, completed_lessons)
+            sanitized["order"] = l_idx
+            lessons_out.append(sanitized)
         mod_done_lessons = sum(1 for l in lessons_out if l["completed"])
         total_lessons += len(lessons_out)
         done_lessons += mod_done_lessons
 
+        mod_quiz_questions = mod.get("quiz") or []
         quiz_record = module_quizzes.get(mid) or {}
-        quiz_passed = bool(quiz_record.get("passed"))
+        quiz_passed = True if len(mod_quiz_questions) == 0 else bool(quiz_record.get("passed"))
         if quiz_passed:
             passed_quizzes += 1
 
@@ -637,7 +895,7 @@ async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_I
         modules_out.append(
             {
                 "module_id": mid,
-                "order": mod["order"],
+                "order": mod_idx,
                 "title": mod["title"],
                 "short_title": mod["short_title"],
                 "summary": mod["summary"],
@@ -646,7 +904,7 @@ async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_I
                 "lessons_completed": mod_done_lessons,
                 "lessons_total": len(lessons_out),
                 "quiz": {
-                    "questions": _sanitize_quiz_questions(mod["quiz"]),
+                    "questions": _sanitize_quiz_questions(mod_quiz_questions),
                     "passing_score_percent": track["module_quiz_passing_percent"],
                     "passed": quiz_passed,
                     "best_score_percent": quiz_record.get("best_score_percent"),
@@ -661,7 +919,7 @@ async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_I
             }
         )
 
-    total_modules = len(track["modules"])
+    total_modules = len(vis_modules)
     total_steps = total_lessons + total_modules * 2
     done_steps = done_lessons + passed_quizzes + done_missions
     overall_percent = int(round((done_steps / total_steps) * 100)) if total_steps else 0
@@ -714,11 +972,13 @@ async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_I
     store_name = await _get_active_store_name(db, user)
 
     available_tracks = []
-    for t in ACADEMY_TRACKS:
+    for t in await list_effective_tracks(db):
         t_prog = progress if t["track_id"] == track_id else await _get_or_init_progress(db, user_id, t["track_id"])
         t_unlocked, t_lock_reason = _track_plan_unlocked(t, user, t_prog)
-        t_total_lessons = sum(len(m["lessons"]) for m in t["modules"])
-        t_done_lessons = len(set(t_prog.get("completed_lessons") or []))
+        t_vis_mods = _visible_modules(t)
+        t_vis_lesson_ids = {l["lesson_id"] for m in t_vis_mods for l in _visible_lessons(m)}
+        t_total_lessons = len(t_vis_lesson_ids)
+        t_done_lessons = len(set(t_prog.get("completed_lessons") or []) & t_vis_lesson_ids)
         available_tracks.append(
             {
                 "track_id": t["track_id"],
@@ -728,7 +988,7 @@ async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_I
                 "required_plan": t.get("required_plan"),
                 "unlocked": t_unlocked,
                 "lock_reason": t_lock_reason,
-                "total_modules": len(t["modules"]),
+                "total_modules": len(t_vis_mods),
                 "total_lessons": t_total_lessons,
                 "lessons_completed": t_done_lessons,
                 "estimated_hours": t["estimated_hours"],
@@ -792,7 +1052,7 @@ async def get_user_dashboard(db: Any, user: Any, track_id: str = DEFAULT_TRACK_I
 
 async def complete_lesson(db: Any, user: Any, lesson_id: str) -> Dict[str, Any]:
     await _assert_academy_access(db, user)
-    track, mod, lesson = find_lesson(lesson_id)
+    track, mod, lesson = await find_effective_lesson(db, lesson_id)
     if not track or not mod or not lesson:
         raise ValueError("Leçon introuvable.")
 
@@ -835,7 +1095,7 @@ async def complete_lesson(db: Any, user: Any, lesson_id: str) -> Dict[str, Any]:
 
 async def submit_module_quiz(db: Any, user: Any, module_id: str, answers: Dict[str, int]) -> Dict[str, Any]:
     await _assert_academy_access(db, user)
-    track, mod = find_module(module_id)
+    track, mod = await find_effective_module(db, module_id)
     if not track or not mod:
         raise ValueError("Module introuvable.")
 
@@ -975,7 +1235,7 @@ def _draw_exam_questions(track: Dict[str, Any]) -> List[Dict[str, Any]]:
         by_mod.setdefault(q["module_id"], []).append(q)
 
     selected: List[Dict[str, Any]] = []
-    for mod in track["modules"]:
+    for mod in _visible_modules(track):
         pool = list(by_mod.get(mod["module_id"], []))
         random.shuffle(pool)
         selected.extend(pool[:per_mod])
@@ -984,7 +1244,7 @@ def _draw_exam_questions(track: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 async def start_exam(db: Any, user: Any, track_id: str = DEFAULT_TRACK_ID) -> Dict[str, Any]:
-    track = get_track(track_id)
+    track = await get_effective_track(db, track_id)
     if not track:
         raise ValueError("Parcours introuvable.")
 
@@ -993,7 +1253,7 @@ async def start_exam(db: Any, user: Any, track_id: str = DEFAULT_TRACK_ID) -> Di
     if dashboard.get("track_locked"):
         raise PermissionError(dashboard.get("track_lock_reason") or "Ce parcours est réservé au plan Enterprise.")
     if not dashboard["progress"]["pedagogical_eligible"]:
-        mod_count = len(track["modules"])
+        mod_count = len(_visible_modules(track))
         raise PermissionError(
             f"Terminez toutes les leçons, validez les {mod_count} quiz de module et accomplissez les {mod_count} missions pratiques avant de lancer l'examen."
         )
@@ -1066,7 +1326,7 @@ async def submit_exam(
     if attempt.get("status") == "submitted":
         raise ValueError("Cet examen a déjà été soumis.")
 
-    track = get_track(attempt["track_id"])
+    track = await get_effective_track(db, attempt["track_id"])
     if not track:
         raise ValueError("Parcours introuvable.")
 
@@ -1306,8 +1566,9 @@ async def set_access_code_active(db: Any, code: str, active: bool) -> Optional[D
 async def get_admin_summary(db: Any, limit: int = 100, track_id: Optional[str] = None) -> Dict[str, Any]:
     settings = await get_academy_settings(db)
     selected_track_id = track_id or DEFAULT_TRACK_ID
-    track = get_track(selected_track_id) or get_track(DEFAULT_TRACK_ID)
-    tracks_by_id = {t["track_id"]: t for t in ACADEMY_TRACKS}
+    effective_tracks = await list_effective_tracks(db)
+    tracks_by_id = {t["track_id"]: t for t in effective_tracks}
+    track = tracks_by_id.get(selected_track_id) or tracks_by_id.get(DEFAULT_TRACK_ID) or (effective_tracks[0] if effective_tracks else None)
 
     progress_query = {"track_id": track_id} if track_id else {}
     progress_docs = (
@@ -1341,9 +1602,9 @@ async def get_admin_summary(db: Any, limit: int = 100, track_id: Optional[str] =
     module_funnel = []
     if track:
         funnel_progress = [p for p in progress_docs if (p.get("track_id") or DEFAULT_TRACK_ID) == track["track_id"]]
-        for mod in track["modules"]:
+        for mod in _visible_modules(track):
             mid = mod["module_id"]
-            mod_lesson_ids = {l["lesson_id"] for l in mod["lessons"]}
+            mod_lesson_ids = {l["lesson_id"] for l in _visible_lessons(mod)}
             lessons_done_learners = 0
             quiz_passed_learners = 0
             for p in funnel_progress:
@@ -1368,8 +1629,9 @@ async def get_admin_summary(db: Any, limit: int = 100, track_id: Optional[str] =
         uid = p.get("user_id")
         p_track_id = p.get("track_id") or DEFAULT_TRACK_ID
         p_track = tracks_by_id.get(p_track_id) or track
-        p_total_lessons = sum(len(m["lessons"]) for m in p_track["modules"]) if p_track else 15
-        p_total_modules = len(p_track["modules"]) if p_track else 5
+        p_vis_mods = _visible_modules(p_track) if p_track else []
+        p_total_lessons = sum(len(_visible_lessons(m)) for m in p_vis_mods) if p_track else 15
+        p_total_modules = len(p_vis_mods) if p_track else 5
 
         user_doc = await db.users.find_one({"user_id": uid}, {"_id": 0, "name": 1, "email": 1, "plan": 1, "effective_plan": 1})
         plan = (
@@ -1440,10 +1702,11 @@ async def get_admin_summary(db: Any, limit: int = 100, track_id: Optional[str] =
                 "level": t["level"],
                 "code": t["code"],
                 "title": t["title"],
-                "modules_count": len(t["modules"]),
-                "lessons_count": sum(len(m["lessons"]) for m in t["modules"]),
+                "customized": bool(t.get("customized")),
+                "modules_count": len(_visible_modules(t)),
+                "lessons_count": sum(len(_visible_lessons(m)) for m in _visible_modules(t)),
             }
-            for t in ACADEMY_TRACKS
+            for t in effective_tracks
         ],
         "stats": {
             "active_learners": learners_count,
@@ -1490,3 +1753,337 @@ async def set_certificate_status(
     )
     updated = await db.academy_certificates.find_one({"certificate_code": normalized}, {"_id": 0})
     return _serialize_certificate(updated)
+
+
+# ==============================================================================
+# Éditeur de programme (CMS Admin > Academy)
+# ==============================================================================
+
+
+def _slugify_id(raw: str, prefix: str, used: set[str]) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_]+", "_", (raw or "").strip().lower()).strip("_")
+    base = cleaned or f"{prefix}_{secrets.token_hex(3)}"
+    candidate = base
+    idx = 2
+    while candidate in used:
+        candidate = f"{base}_{idx}"
+        idx += 1
+    used.add(candidate)
+    return candidate
+
+
+def _clean_str_list(values: Any) -> List[str]:
+    if not isinstance(values, list):
+        return []
+    return [str(v).strip() for v in values if str(v).strip()]
+
+
+def _sanitize_step(raw: Any, lesson_id: str, idx: int, used_step_ids: set[str]) -> Dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise ValueError(f"Étape {idx} de la leçon '{lesson_id}' invalide.")
+    kind = str(raw.get("kind") or "explain").strip().lower()
+    if kind not in VALID_STEP_KINDS:
+        raise ValueError(f"Type d'étape invalide ({kind}). Valeurs autorisées : {', '.join(sorted(VALID_STEP_KINDS))}.")
+    sid = _slugify_id(str(raw.get("step_id") or f"{lesson_id}_s{idx}"), f"{lesson_id}_s{idx}", used_step_ids)
+    title = str(raw.get("title") or "").strip()
+    if not title:
+        raise ValueError(f"Le titre de l'étape {idx} ({lesson_id}) ne peut pas être vide.")
+
+    step_out: Dict[str, Any] = {
+        "step_id": sid,
+        "kind": kind,
+        "badge": str(raw.get("badge") or "Étape").strip(),
+        "title": title,
+    }
+    paragraphs = _clean_str_list(raw.get("paragraphs"))
+    if paragraphs:
+        step_out["paragraphs"] = paragraphs
+    bullets = _clean_str_list(raw.get("bullets"))
+    if bullets:
+        step_out["bullets"] = bullets
+    highlight = str(raw.get("highlight") or "").strip()
+    if highlight:
+        step_out["highlight"] = highlight
+    memo = _clean_str_list(raw.get("memo"))
+    if memo:
+        step_out["memo"] = memo
+
+    comp = raw.get("comparison")
+    if isinstance(comp, dict):
+        bad_items = _clean_str_list(comp.get("bad_items"))
+        good_items = _clean_str_list(comp.get("good_items"))
+        if bad_items or good_items or str(comp.get("bad_label") or "").strip() or str(comp.get("good_label") or "").strip():
+            step_out["comparison"] = {
+                "bad_label": str(comp.get("bad_label") or "À éviter").strip(),
+                "bad_items": bad_items,
+                "good_label": str(comp.get("good_label") or "Recommandé").strip(),
+                "good_items": good_items,
+            }
+
+    if kind == "calculator":
+        calc_type = str(raw.get("calculator_type") or "").strip()
+        if calc_type not in VALID_CALCULATOR_IDS:
+            raise ValueError(f"Calculateur inconnu '{calc_type}' dans l'étape '{title}'.")
+        step_out["calculator_type"] = calc_type
+        intro = str(raw.get("intro") or "").strip()
+        if intro:
+            step_out["intro"] = intro
+
+    if kind == "check":
+        prompt = str(raw.get("prompt") or "").strip()
+        options = _clean_str_list(raw.get("options"))
+        if not prompt:
+            raise ValueError(f"La question de l'étape interactive '{title}' ne peut pas être vide.")
+        if len(options) < 2:
+            raise ValueError(f"L'étape interactive '{title}' doit contenir au moins 2 choix de réponse.")
+        try:
+            correct_index = int(raw.get("correct_index", 0))
+        except (TypeError, ValueError):
+            raise ValueError(f"Indice de bonne réponse invalide pour '{title}'.")
+        if correct_index < 0 or correct_index >= len(options):
+            raise ValueError(f"La bonne réponse de '{title}' doit correspondre à l'une des options.")
+        step_out["prompt"] = prompt
+        step_out["options"] = options
+        step_out["correct_index"] = correct_index
+        step_out["feedback_correct"] = str(raw.get("feedback_correct") or "Bonne réponse !").strip()
+        step_out["feedback_wrong"] = str(raw.get("feedback_wrong") or "Vérifiez bien ce point et réessayez.").strip()
+
+    return step_out
+
+
+def _sanitize_question(raw: Any, fallback_prefix: str, module_id: str, used_qids: set[str]) -> Dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise ValueError("Format de question invalide.")
+    qid = _slugify_id(str(raw.get("question_id") or ""), fallback_prefix, used_qids)
+    prompt = str(raw.get("prompt") or "").strip()
+    if not prompt:
+        raise ValueError(f"L'énoncé de la question '{qid}' ne peut pas être vide.")
+    options = _clean_str_list(raw.get("options"))
+    if len(options) < 2:
+        raise ValueError(f"La question '{prompt[:40]}' doit contenir au moins 2 options.")
+    try:
+        correct_index = int(raw.get("correct_index", 0))
+    except (TypeError, ValueError):
+        raise ValueError(f"Indice de réponse invalide sur la question '{prompt[:40]}'.")
+    if correct_index < 0 or correct_index >= len(options):
+        raise ValueError(f"La bonne réponse de '{prompt[:40]}' est hors limites.")
+    explanation = str(raw.get("explanation") or "").strip() or "Voir la leçon associée dans Stockman Academy."
+    return {
+        "question_id": qid,
+        "module_id": module_id,
+        "prompt": prompt,
+        "options": options,
+        "correct_index": correct_index,
+        "explanation": explanation,
+    }
+
+
+def _sanitize_and_validate_track_payload(base_track: Dict[str, Any], payload: Dict[str, Any]) -> Dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("Charge utile de programme invalide.")
+
+    title = str(payload.get("title") or base_track["title"]).strip()
+    if not title:
+        raise ValueError("Le titre du parcours ne peut pas être vide.")
+    certificate_title = str(payload.get("certificate_title") or base_track["certificate_title"]).strip()
+    if not certificate_title:
+        raise ValueError("L'intitulé du certificat ne peut pas être vide.")
+    subtitle = str(payload.get("subtitle") or base_track["subtitle"]).strip()
+
+    try:
+        estimated_hours = max(1, min(100, int(payload.get("estimated_hours", base_track.get("estimated_hours", 4)))))
+        quiz_passing = max(50, min(100, int(payload.get("module_quiz_passing_percent", base_track.get("module_quiz_passing_percent", 75)))))
+        per_mod = max(1, min(20, int(payload.get("exam_questions_per_module", base_track.get("exam_questions_per_module", 5)))))
+        exam_dur = max(10, min(120, int(payload.get("exam_duration_minutes", base_track.get("exam_duration_minutes", 30)))))
+    except (TypeError, ValueError):
+        raise ValueError("Les paramètres numériques du parcours sont invalides.")
+
+    competencies = _clean_str_list(payload.get("competencies")) or list(base_track.get("competencies") or [])
+
+    raw_modules = payload.get("modules")
+    if not isinstance(raw_modules, list) or len(raw_modules) == 0:
+        raise ValueError("Le parcours doit contenir au moins un module.")
+
+    mission_catalog_map = {m["mission_id"]: m for m in MISSION_CATALOG}
+    used_module_ids: set[str] = set()
+    used_lesson_ids: set[str] = set()
+    used_quiz_ids: set[str] = set()
+    sanitized_modules: List[Dict[str, Any]] = []
+
+    for m_idx, raw_mod in enumerate(raw_modules, start=1):
+        if not isinstance(raw_mod, dict):
+            raise ValueError(f"Module #{m_idx} invalide.")
+        mid = _slugify_id(str(raw_mod.get("module_id") or ""), f"{base_track['code'].lower()}_mod_{m_idx}", used_module_ids)
+        m_title = str(raw_mod.get("title") or "").strip()
+        if not m_title:
+            raise ValueError(f"Le titre du module #{m_idx} ne peut pas être vide.")
+        m_short = str(raw_mod.get("short_title") or m_title[:32]).strip()
+        m_summary = str(raw_mod.get("summary") or "").strip()
+        try:
+            m_minutes = max(5, min(600, int(raw_mod.get("estimated_minutes") or 30)))
+        except (TypeError, ValueError):
+            m_minutes = 30
+        m_hidden = bool(raw_mod.get("hidden", False))
+
+        raw_mission = raw_mod.get("mission") if isinstance(raw_mod.get("mission"), dict) else {}
+        mission_id = str(raw_mission.get("mission_id") or "none").strip()
+        if mission_id not in VALID_MISSION_IDS:
+            raise ValueError(f"Type de mission Stockman invalide : '{mission_id}'.")
+        cat_m = mission_catalog_map[mission_id]
+        try:
+            m_target = max(1, int(raw_mission.get("target") or cat_m["default_target"] or 1))
+        except (TypeError, ValueError):
+            m_target = int(cat_m["default_target"] or 1)
+        mission_out = {
+            "mission_id": mission_id,
+            "title": str(raw_mission.get("title") or cat_m["label"]).strip(),
+            "description": str(raw_mission.get("description") or cat_m["default_app_hint"]).strip(),
+            "target": m_target,
+            "unit_label": str(raw_mission.get("unit_label") or cat_m["default_unit_label"]).strip(),
+            "app_hint": str(raw_mission.get("app_hint") or cat_m["default_app_hint"]).strip(),
+        }
+
+        raw_lessons = raw_mod.get("lessons") if isinstance(raw_mod.get("lessons"), list) else []
+        sanitized_lessons: List[Dict[str, Any]] = []
+        for l_idx, raw_lesson in enumerate(raw_lessons, start=1):
+            if not isinstance(raw_lesson, dict):
+                raise ValueError(f"Leçon #{l_idx} du module '{m_title}' invalide.")
+            lid = _slugify_id(str(raw_lesson.get("lesson_id") or ""), f"{mid}_l{l_idx}", used_lesson_ids)
+            l_title = str(raw_lesson.get("title") or "").strip()
+            if not l_title:
+                raise ValueError(f"Le titre de la leçon #{l_idx} dans '{m_title}' ne peut pas être vide.")
+            try:
+                l_duration = max(1, min(180, int(raw_lesson.get("duration_minutes") or 5)))
+            except (TypeError, ValueError):
+                l_duration = 5
+            raw_steps = raw_lesson.get("steps") if isinstance(raw_lesson.get("steps"), list) else []
+            used_step_ids: set[str] = set()
+            steps_out = [_sanitize_step(s, lid, s_idx, used_step_ids) for s_idx, s in enumerate(raw_steps, start=1)]
+            if not steps_out:
+                steps_out = [
+                    {
+                        "step_id": f"{lid}_s1",
+                        "kind": "explain",
+                        "badge": "Essentiel",
+                        "title": l_title,
+                        "paragraphs": [str(raw_lesson.get("summary") or l_title).strip()],
+                    }
+                ]
+            video_url = str(raw_lesson.get("video_url") or "").strip() or None
+            sanitized_lessons.append(
+                {
+                    "lesson_id": lid,
+                    "order": l_idx,
+                    "title": l_title,
+                    "duration_minutes": l_duration,
+                    "summary": str(raw_lesson.get("summary") or "").strip(),
+                    "objectives": _clean_str_list(raw_lesson.get("objectives")),
+                    "video_url": video_url,
+                    "hidden": bool(raw_lesson.get("hidden", False)),
+                    "steps": steps_out,
+                    "sections": raw_lesson.get("sections") if isinstance(raw_lesson.get("sections"), list) else [],
+                    "memo": _clean_str_list(raw_lesson.get("memo")),
+                }
+            )
+
+        raw_quiz = raw_mod.get("quiz") if isinstance(raw_mod.get("quiz"), list) else []
+        sanitized_quiz = [
+            _sanitize_question(q, f"qz_{mid}_{q_idx}", mid, used_quiz_ids)
+            for q_idx, q in enumerate(raw_quiz, start=1)
+        ]
+
+        sanitized_modules.append(
+            {
+                "module_id": mid,
+                "order": m_idx,
+                "title": m_title,
+                "short_title": m_short,
+                "summary": m_summary,
+                "estimated_minutes": m_minutes,
+                "hidden": m_hidden,
+                "mission": mission_out,
+                "lessons": sanitized_lessons,
+                "quiz": sanitized_quiz,
+            }
+        )
+
+    visible_mods = [m for m in sanitized_modules if not m.get("hidden")]
+    if not visible_mods:
+        raise ValueError("Au moins un module doit rester visible dans le parcours.")
+
+    valid_module_ids = {m["module_id"] for m in sanitized_modules}
+    raw_exam_bank = payload.get("exam_bank") if isinstance(payload.get("exam_bank"), list) else []
+    used_exam_ids: set[str] = set()
+    sanitized_exam_bank: List[Dict[str, Any]] = []
+    for e_idx, raw_eq in enumerate(raw_exam_bank, start=1):
+        if not isinstance(raw_eq, dict):
+            raise ValueError(f"Question d'examen #{e_idx} invalide.")
+        eq_mid = str(raw_eq.get("module_id") or "").strip()
+        if eq_mid not in valid_module_ids:
+            raise ValueError(f"La question d'examen #{e_idx} pointe vers un module inexistant ('{eq_mid}').")
+        sanitized_exam_bank.append(_sanitize_question(raw_eq, f"ex_{eq_mid}_{e_idx}", eq_mid, used_exam_ids))
+
+    bank_counts: Dict[str, int] = {}
+    for q in sanitized_exam_bank:
+        bank_counts[q["module_id"]] = bank_counts.get(q["module_id"], 0) + 1
+    computed_exam_count = sum(min(per_mod, bank_counts.get(m["module_id"], 0)) for m in visible_mods)
+
+    return {
+        "track_id": base_track["track_id"],
+        "title": title,
+        "certificate_title": certificate_title,
+        "subtitle": subtitle,
+        "estimated_hours": estimated_hours,
+        "module_quiz_passing_percent": quiz_passing,
+        "exam_questions_per_module": per_mod,
+        "exam_question_count": computed_exam_count,
+        "exam_duration_minutes": exam_dur,
+        "competencies": competencies,
+        "modules": sanitized_modules,
+        "exam_bank": sanitized_exam_bank,
+    }
+
+
+async def get_admin_curriculum(db: Any) -> Dict[str, Any]:
+    return {
+        "tracks": await list_effective_tracks(db),
+        "calculators": CALCULATOR_CATALOG,
+        "missions": MISSION_CATALOG,
+    }
+
+
+async def save_track_curriculum(
+    db: Any,
+    track_id: str,
+    payload: Dict[str, Any],
+    admin_user: Any = None,
+) -> Dict[str, Any]:
+    base = get_track(track_id)
+    if not base:
+        raise ValueError("Parcours introuvable.")
+
+    cleaned = _sanitize_and_validate_track_payload(base, payload)
+    now = _utc_now()
+    cleaned["updated_at"] = now
+    cleaned["updated_by"] = (
+        getattr(admin_user, "email", None) or getattr(admin_user, "user_id", None)
+        if admin_user is not None
+        else None
+    )
+
+    await db.academy_curricula.update_one(
+        {"track_id": track_id},
+        {"$set": cleaned},
+        upsert=True,
+    )
+    saved = await get_effective_track(db, track_id)
+    return saved
+
+
+async def reset_track_curriculum(db: Any, track_id: str) -> Dict[str, Any]:
+    base = get_track(track_id)
+    if not base:
+        raise ValueError("Parcours introuvable.")
+    await db.academy_curricula.delete_one({"track_id": track_id})
+    restored = await get_effective_track(db, track_id)
+    return restored

@@ -263,4 +263,29 @@ def create_academy_routers(
             raise HTTPException(status_code=404, detail="Certificat introuvable.")
         return updated
 
+    @admin_router.get("/curriculum")
+    async def admin_academy_get_curriculum(_admin: Any = Depends(require_admin_or_superadmin)):
+        return await academy_service.get_admin_curriculum(db)
+
+    @admin_router.put("/curriculum/{track_id}")
+    async def admin_academy_save_curriculum(
+        track_id: str,
+        payload: Dict[str, Any],
+        admin_user: Any = Depends(require_admin_or_superadmin),
+    ):
+        try:
+            return await academy_service.save_track_curriculum(db, track_id, payload, admin_user=admin_user)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @admin_router.delete("/curriculum/{track_id}")
+    async def admin_academy_reset_curriculum(
+        track_id: str,
+        _admin: Any = Depends(require_admin_or_superadmin),
+    ):
+        try:
+            return await academy_service.reset_track_curriculum(db, track_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
     return router, admin_router

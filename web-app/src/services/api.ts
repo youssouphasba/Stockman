@@ -3513,4 +3513,14 @@ export const academy = {
             method: 'PATCH',
             body: { status, reason },
         }),
+    adminGetCurriculum: () => request<any>('/admin/academy/curriculum'),
+    adminSaveCurriculum: (trackId: string, payload: any) =>
+        request<any>(`/admin/academy/curriculum/${encodeURIComponent(trackId)}`, {
+            method: 'PUT',
+            body: payload,
+        }),
+    adminResetCurriculum: (trackId: string) =>
+        request<any>(`/admin/academy/curriculum/${encodeURIComponent(trackId)}`, {
+            method: 'DELETE',
+        }),
 };

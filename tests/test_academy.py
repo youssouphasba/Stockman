@@ -519,3 +519,149 @@ def test_level3_certification_flow():
         assert summary_n3["learners"][0]["certified"] is True
 
     asyncio.run(_run())
+
+
+def test_admin_curriculum_editor_save_and_reset():
+    async def _run():
+        import copy
+
+        db = FakeDatabase()
+        await academy_service.ensure_academy_indexes(db)
+        admin = _make_user(user_id="u_admin", plan="enterprise", role="superadmin")
+        learner = _make_user(user_id="u_learner", plan="starter", name="Oumar Ba")
+
+        await academy_service.update_academy_settings(
+            db,
+            {"enabled": True, "enabled_plans": ["starter", "pro", "enterprise"]},
+            admin_user=admin,
+        )
+
+        cms = await academy_service.get_admin_curriculum(db)
+        assert len(cms["tracks"]) == 3
+        assert len(cms["calculators"]) == 16
+        assert len(cms["missions"]) == 18
+        assert cms["tracks"][0]["customized"] is False
+
+        edited = copy.deepcopy(cms["tracks"][0])
+        # Modifier le titre du premier module, masquer le dernier module, et ajouter un module custom
+        edited["modules"][0]["title"] = "Module 1 personnalisé sur mesure"
+        edited["modules"][4]["hidden"] = True
+        edited["modules"].append(
+            {
+                "module_id": "m_custom_bonus",
+                "title": "Module Bonus Terrain",
+                "short_title": "Bonus terrain",
+                "summary": "Module ajouté en direct depuis Admin > Academy.",
+                "estimated_minutes": 20,
+                "hidden": False,
+                "mission": {
+                    "mission_id": "none",
+                    "title": "Aucune mission requise",
+                    "description": "Validation automatique.",
+                    "target": 1,
+                    "unit_label": "étape",
+                    "app_hint": "",
+                },
+                "lessons": [
+                    {
+                        "lesson_id": "l_custom_1",
+                        "title": "Ma leçon personnalisée",
+                        "duration_minutes": 5,
+                        "summary": "Résumé personnalisé.",
+                        "objectives": ["Appliquer la méthode"],
+                        "steps": [
+                            {
+                                "step_id": "l_custom_1_s1",
+                                "kind": "calculator",
+                                "badge": "Simulateur",
+                                "title": "Calculer sa marge",
+                                "calculator_type": "margin_discount",
+                                "intro": "Test rapide",
+                            },
+                            {
+                                "step_id": "l_custom_1_s2",
+                                "kind": "check",
+                                "badge": "Test",
+                                "title": "Vérification",
+                                "prompt": "Une remise diminue-t-elle votre marge ?",
+                                "options": ["Oui", "Non"],
+                                "correct_index": 0,
+                                "feedback_correct": "Exact.",
+                                "feedback_wrong": "Si, elle réduit votre marge.",
+                            },
+                        ],
+                    }
+                ],
+                "quiz": [
+                    {
+                        "question_id": "qz_custom_1",
+                        "module_id": "m_custom_bonus",
+                        "prompt": "Question quiz personnalisée ?",
+                        "options": ["Vrai", "Faux"],
+                        "correct_index": 0,
+                        "explanation": "C'est exact.",
+                    }
+                ],
+            }
+        )
+        edited["exam_bank"].append(
+            {
+                "question_id": "ex_custom_1",
+                "module_id": "m_custom_bonus",
+                "prompt": "Question examen custom ?",
+                "options": ["Choix 1", "Choix 2"],
+                "correct_index": 1,
+                "explanation": "Choix 2 justifié.",
+            }
+        )
+
+        # Validation d'erreurs sur payload invalide
+        bad_empty = copy.deepcopy(edited)
+        bad_empty["modules"] = []
+        with pytest.raises(ValueError):
+            await academy_service.save_track_curriculum(db, "fondamentaux_commerce", bad_empty, admin_user=admin)
+
+        bad_calc = copy.deepcopy(edited)
+        bad_calc["modules"][-1]["lessons"][0]["steps"][0]["calculator_type"] = "inconnu"
+        with pytest.raises(ValueError):
+            await academy_service.save_track_curriculum(db, "fondamentaux_commerce", bad_calc, admin_user=admin)
+
+        bad_all_hidden = copy.deepcopy(edited)
+        for m in bad_all_hidden["modules"]:
+            m["hidden"] = True
+        with pytest.raises(ValueError):
+            await academy_service.save_track_curriculum(db, "fondamentaux_commerce", bad_all_hidden, admin_user=admin)
+
+        # Sauvegarde valide
+        saved = await academy_service.save_track_curriculum(db, "fondamentaux_commerce", edited, admin_user=admin)
+        assert saved["customized"] is True
+        assert saved["updated_by"] == admin.email
+        assert len(saved["modules"]) == 6
+
+        # Visibilité immédiate côté public overview & apprenant (module masqué exclu)
+        overview = await academy_service.get_public_overview(db)
+        n1_overview = overview["tracks"][0]
+        assert n1_overview["total_modules"] == 5  # 4 visibles + 1 nouveau visible (1 masqué)
+        assert n1_overview["modules"][0]["title"] == "Module 1 personnalisé sur mesure"
+        assert any(m["module_id"] == "m_custom_bonus" for m in n1_overview["modules"])
+
+        dash_before = await academy_service.get_user_dashboard(db, learner, track_id="fondamentaux_commerce")
+        custom_mod_view = next(m for m in dash_before["modules"] if m["module_id"] == "m_custom_bonus")
+        assert custom_mod_view["mission"]["completed"] is True  # mission "none" auto-validée
+
+        # Complétion de la leçon ajoutée et du quiz ajouté
+        done_lesson = await academy_service.complete_lesson(db, learner, "l_custom_1")
+        assert done_lesson["completed"] is True
+        quiz_res = await academy_service.submit_module_quiz(db, learner, "m_custom_bonus", {"qz_custom_1": 0})
+        assert quiz_res["passed"] is True
+
+        # Réinitialisation vers le programme d'origine
+        restored = await academy_service.reset_track_curriculum(db, "fondamentaux_commerce")
+        assert restored["customized"] is False
+        assert len(restored["modules"]) == 5
+        assert restored["modules"][0]["title"] == "Bien préparer ses produits et fixer ses prix"
+
+        overview_after = await academy_service.get_public_overview(db)
+        assert overview_after["tracks"][0]["total_lessons"] == 15
+
+    asyncio.run(_run())
