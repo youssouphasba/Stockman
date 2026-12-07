@@ -210,6 +210,7 @@ function buildEcommerceDraft(next: any) {
         wave_link: next?.wave_link || '',
         orange_money_phone: next?.orange_money_phone || '',
         orange_money_name: next?.orange_money_name || '',
+        orange_money_merchant_code: next?.orange_money_merchant_code || '',
         pay_on_delivery: next?.pay_on_delivery !== false,
         show_out_of_stock_products: Boolean(next?.show_out_of_stock_products),
     };
@@ -336,7 +337,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
             : `${ecommerceContactCount} sur 4 ${ecommerceContactCount > 1 ? 'renseignées' : 'renseignée'}`;
     const ecommerceWallets = ecommerceSite?.mobile_money_available === false ? [] : [
         (ecommerceDraft.wave_phone || '').trim() ? 'Wave' : '',
-        (ecommerceDraft.orange_money_phone || '').trim() ? 'Orange Money' : '',
+        (ecommerceDraft.orange_money_phone || '').trim() || (ecommerceDraft.orange_money_merchant_code || '').trim() ? 'Orange Money' : '',
     ].filter(Boolean);
     const ecommercePaymentSummary = ecommerceWallets.length
         ? `${ecommerceWallets.join(', ')}${ecommerceDraft.pay_on_delivery !== false ? ', à la livraison' : ''}`

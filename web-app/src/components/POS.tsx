@@ -41,7 +41,12 @@ import DigitalReceiptModal from './DigitalReceiptModal';
 import ChangeCalculatorModal from './ChangeCalculatorModal';
 import LineDiscountModal from './LineDiscountModal';
 import { syncService } from '../services/syncService';
-import { WifiOff, HelpCircle } from 'lucide-react';
+import { WifiOff, HelpCircle, QrCode, ExternalLink, RefreshCw } from 'lucide-react';
+import {
+    orangeMoney as orangeMoneyApi,
+    type OrangeMoneyIntent,
+    type OrangeMoneyStatus,
+} from '../services/api';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 import {
     buildSaleMeasurementPayload,
@@ -82,6 +87,15 @@ export default function POS() {
     const [cancellingLastSale, setCancellingLastSale] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [omStatus, setOmStatus] = useState<OrangeMoneyStatus | null>(null);
+    const [omIntent, setOmIntent] = useState<OrangeMoneyIntent | null>(null);
+    const [omLoading, setOmLoading] = useState(false);
+    const [omSimulating, setOmSimulating] = useState(false);
+    const omCompletedRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        void orangeMoneyApi.status().then(setOmStatus).catch(() => null);
+    }, []);
 
     // Discount state (cart-level)
     const [discountType, setDiscountType] = useState<'%' | 'F'>('F');
@@ -450,6 +464,70 @@ export default function POS() {
         }
         await handleCheckout(splitPayments[0].method, splitPayments);
     };
+
+    const openOrangeMoneyQr = async () => {
+        if (cart.length === 0 || submitting || omLoading) return;
+        const amount = Math.round(calculateGrandTotal());
+        if (amount <= 0) {
+            setError('Montant invalide pour Orange Money.');
+            return;
+        }
+        setOmLoading(true);
+        setError(null);
+        omCompletedRef.current = null;
+        try {
+            const intent = await orangeMoneyApi.createPosQr({
+                amount,
+                store_name: storeSettings?.receipt_business_name || 'Caisse Stockman',
+            });
+            setOmIntent(intent);
+        } catch (err: any) {
+            setError(err?.message || 'Impossible de générer le QR code Orange Money.');
+        } finally {
+            setOmLoading(false);
+        }
+    };
+
+    const simulateOrangeMoneyPos = async () => {
+        if (!omIntent || omIntent.environment !== 'sandbox' || omSimulating) return;
+        setOmSimulating(true);
+        try {
+            const res = await orangeMoneyApi.simulateSandboxPayment(omIntent.payment_ref, 'SUCCESS');
+            setOmIntent(res.payment);
+            if (res.payment.status === 'paid' && omCompletedRef.current !== res.payment.payment_ref) {
+                omCompletedRef.current = res.payment.payment_ref;
+                setOmIntent(null);
+                await handleCheckout('mobile_money');
+            }
+        } catch (err: any) {
+            setError(err?.message || 'Erreur lors de la simulation Orange Money.');
+        } finally {
+            setOmSimulating(false);
+        }
+    };
+
+    useEffect(() => {
+        if (!omIntent || omIntent.status !== 'pending') return undefined;
+        let cancelled = false;
+        const timer = window.setInterval(async () => {
+            try {
+                const updated = await orangeMoneyApi.getPaymentStatus(omIntent.payment_ref);
+                if (cancelled) return;
+                setOmIntent(updated);
+                if (updated.status === 'paid' && omCompletedRef.current !== updated.payment_ref) {
+                    omCompletedRef.current = updated.payment_ref;
+                    setOmIntent(null);
+                    await handleCheckout('mobile_money');
+                }
+            } catch {
+                // Retry on next tick
+            }
+        }, 3000);
+        return () => {
+            cancelled = true;
+            window.clearInterval(timer);
+        };
+    }, [omIntent?.payment_ref, omIntent?.status]);
 
     const handleCheckout = async (method: string, payments?: { method: string; amount: number }[]) => {
         if (cart.length === 0 || submitting) return;
@@ -1254,6 +1332,17 @@ export default function POS() {
                             </div>
                         ) : (
                         <div className="space-y-3" id="pos-checkout">
+                            {omStatus?.merchant_code_configured && (
+                                <button
+                                    type="button"
+                                    onClick={() => void openOrangeMoneyQr()}
+                                    disabled={cart.length === 0 || submitting || omLoading}
+                                    className="w-full py-3 rounded-2xl bg-[#FF7900] text-white font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-[#e56d00] transition-all disabled:opacity-50 shadow-lg shadow-[#FF7900]/20"
+                                >
+                                    {omLoading ? <RefreshCw size={16} className="animate-spin" /> : <QrCode size={16} />}
+                                    QR Orange Money ({omStatus.merchant_code})
+                                </button>
+                            )}
                             <div className="grid grid-cols-3 gap-3">
                                 <button
                                     onClick={() => cart.length > 0 && setShowChangeCalc(true)}
@@ -1445,6 +1534,77 @@ export default function POS() {
                     footer: storeSettings?.receipt_footer,
                 }}
             />
+
+            {omIntent && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+                    <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#0F172A] p-6 text-white shadow-2xl space-y-4">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <p className="text-[11px] font-black uppercase tracking-widest text-[#FF7900]">Caisse Orange Money</p>
+                                <h3 className="text-lg font-black mt-1">
+                                    {omIntent.amount.toLocaleString('fr-FR')} {omIntent.currency}
+                                </h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setOmIntent(null)}
+                                className="rounded-xl border border-white/10 p-2 text-slate-400 hover:text-white"
+                                aria-label="Fermer"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div className="flex flex-col items-center gap-2 rounded-2xl bg-white p-4 text-slate-900">
+                            {omIntent.qr_code ? (
+                                <img
+                                    src={`data:image/png;base64,${omIntent.qr_code}`}
+                                    alt="QR Code Orange Money"
+                                    className="h-52 w-52 object-contain"
+                                />
+                            ) : (
+                                <p className="text-sm text-slate-500">QR Code indisponible</p>
+                            )}
+                            <p className="text-xs font-semibold text-slate-600">
+                                Code marchand : <span className="font-mono font-bold">{omIntent.merchant_code}</span>
+                            </p>
+                        </div>
+
+                        <div className="flex items-center justify-center gap-2 text-xs text-slate-400">
+                            <RefreshCw size={14} className={omIntent.status === 'pending' ? 'animate-spin text-[#FF7900]' : ''} />
+                            <span>
+                                {omIntent.status === 'pending'
+                                    ? 'Faites scanner par le client. La vente sera encaissée automatiquement.'
+                                    : `Statut : ${omIntent.status}`}
+                            </span>
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                            {(omIntent.deep_links?.MAXIT || omIntent.deep_link) && (
+                                <a
+                                    href={omIntent.deep_links?.MAXIT || omIntent.deep_link || '#'}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="w-full rounded-xl bg-[#FF7900] py-2.5 text-center text-xs font-bold text-white flex items-center justify-center gap-2"
+                                >
+                                    <ExternalLink size={15} />
+                                    Ouvrir lien Max It / Orange Money
+                                </a>
+                            )}
+                            {omIntent.environment === 'sandbox' && omIntent.status === 'pending' && (
+                                <button
+                                    type="button"
+                                    onClick={() => void simulateOrangeMoneyPos()}
+                                    disabled={omSimulating}
+                                    className="w-full rounded-xl border border-amber-400/40 bg-amber-500/15 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-500/25 disabled:opacity-50"
+                                >
+                                    {omSimulating ? 'Simulation en cours...' : 'Simuler encaissement (Sandbox)'}
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <ChangeCalculatorModal
                 isOpen={showChangeCalc}

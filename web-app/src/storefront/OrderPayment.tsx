@@ -6,9 +6,16 @@
 // Avant la commande : le choix du mode. Après : le montant, le numéro à copier, « J'ai payé »,
 // puis la confirmation de la boutique, qui s'affiche toute seule.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, ExternalLink, Loader2 } from 'lucide-react';
+import { Check, Copy, ExternalLink, Loader2, QrCode, RefreshCw } from 'lucide-react';
 
-export type PaymentWallet = { id: string; label: string; phone: string; name?: string | null; link?: string | null };
+export type PaymentWallet = {
+    id: string;
+    label: string;
+    phone?: string | null;
+    name?: string | null;
+    link?: string | null;
+    has_qr_api?: boolean;
+};
 export type PaymentOptions = { wallets: PaymentWallet[]; on_delivery: boolean };
 export type PaymentStatus = 'awaiting' | 'declared' | 'paid';
 
@@ -90,13 +97,15 @@ export function defaultPaymentMethod(options: PaymentOptions | null | undefined)
 }
 
 // Numéro lisible : +221 77 123 45 67.
-export function displayPhone(phone: string): string {
+export function displayPhone(phone?: string | null): string {
+    if (!phone) return '';
     const match = /^\+221(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(phone);
     return match ? `+221 ${match[1]} ${match[2]} ${match[3]} ${match[4]}` : phone;
 }
 
 // Numéro tel qu'on le saisit dans l'application de l'opérateur au Sénégal : sans indicatif.
-export function localPhone(phone: string): string {
+export function localPhone(phone?: string | null): string {
+    if (!phone) return '';
     return phone.startsWith('+221') ? phone.slice(4) : phone;
 }
 
@@ -181,7 +190,21 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
         }
     }, [merge, orderId, slug, token]);
 
-    return { placed, place: save, dismiss: () => save(null), declare, declaring, error };
+    const refresh = useCallback(async () => {
+        if (!orderId || !token || !slug) return;
+        try {
+            const response = await fetch(`/api/public/ecommerce/${slug}/orders/${orderId}/payment`, { headers: { 'X-Order-Token': token } });
+            if (response.status === 404) {
+                save(null);
+                return;
+            }
+            if (response.ok) merge(await response.json());
+        } catch {
+            // Réseau instable : le prochain passage réessaiera.
+        }
+    }, [merge, orderId, save, slug, token]);
+
+    return { placed, place: save, dismiss: () => save(null), declare, declaring, error, slug, refresh };
 }
 
 export type PlacedOrderState = ReturnType<typeof usePlacedOrder>;
@@ -233,7 +256,14 @@ export function PaymentChoice({ options, value, onChange, variant }: {
 }) {
     const s = STYLES[variant];
     const choices = [
-        ...options.wallets.map((wallet) => ({ id: wallet.id, wallet: wallet.label as string | null, label: `Payer avec ${wallet.label}`, text: 'Vous payez la boutique juste après la commande : le numéro et le montant exact s’affichent.' })),
+        ...options.wallets.map((wallet) => ({
+            id: wallet.id,
+            wallet: wallet.label as string | null,
+            label: `Payer avec ${wallet.label}`,
+            text: wallet.has_qr_api
+                ? 'Un QR code dynamique et un lien Max It seront générés juste après la commande.'
+                : 'Vous payez la boutique juste après la commande : le numéro et le montant exact s’affichent.',
+        })),
         ...(options.on_delivery ? [{ id: 'on_delivery', wallet: null as string | null, label: 'Payer à la livraison', text: 'Vous payez la boutique à la réception de votre commande.' }] : []),
     ];
     return (
@@ -259,10 +289,194 @@ export function PaymentChoice({ options, value, onChange, variant }: {
     );
 }
 
+function OrangeMoneyQrSection({
+    slug,
+    placed,
+    amount,
+    variant,
+    onRefreshOrder,
+}: {
+    slug: string;
+    placed: PlacedOrder;
+    amount: string;
+    variant: Variant;
+    onRefreshOrder: () => Promise<void>;
+}) {
+    const s = STYLES[variant];
+    const [loading, setLoading] = useState(false);
+    const [simulating, setSimulating] = useState(false);
+    const [qrError, setQrError] = useState<string | null>(null);
+    const [intent, setIntent] = useState<{
+        payment_ref: string;
+        qr_code?: string | null;
+        deep_link?: string | null;
+        deep_links?: { MAXIT?: string; OM?: string } | null;
+        merchant_code?: string;
+        status: string;
+        environment?: string;
+    } | null>(null);
+
+    const generateQr = useCallback(async () => {
+        if (!slug || !placed.orderId || !placed.token) return;
+        setLoading(true);
+        setQrError(null);
+        try {
+            const response = await fetch(
+                `/api/public/ecommerce/${encodeURIComponent(slug)}/orders/${encodeURIComponent(placed.orderId)}/orange-money-qr`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token: placed.token }),
+                }
+            );
+            const data = await response.json().catch(() => null);
+            if (!response.ok) {
+                throw new Error(typeof data?.detail === 'string' ? data.detail : 'Impossible de générer le QR Orange Money.');
+            }
+            setIntent(data);
+        } catch (err) {
+            setQrError(err instanceof Error && err.message ? err.message : 'Impossible de générer le QR Orange Money.');
+        } finally {
+            setLoading(false);
+        }
+    }, [placed.orderId, placed.token, slug]);
+
+    useEffect(() => {
+        void generateQr();
+    }, [generateQr]);
+
+    useEffect(() => {
+        if (!intent || intent.status !== 'pending') return undefined;
+        let stopped = false;
+        const timer = window.setInterval(async () => {
+            try {
+                const res = await fetch(
+                    `/api/orange-money/payments/${encodeURIComponent(intent.payment_ref)}?token=${encodeURIComponent(placed.token)}`
+                );
+                if (!res.ok || stopped) return;
+                const data = await res.json();
+                setIntent(data);
+                if (data.status === 'paid') {
+                    await onRefreshOrder();
+                }
+            } catch {
+                // Retry next interval
+            }
+        }, 3000);
+        return () => {
+            stopped = true;
+            window.clearInterval(timer);
+        };
+    }, [intent?.payment_ref, intent?.status, onRefreshOrder, placed.token]);
+
+    const simulateSandbox = async () => {
+        if (!intent || intent.environment !== 'sandbox' || simulating) return;
+        setSimulating(true);
+        setQrError(null);
+        try {
+            const res = await fetch(
+                `/api/orange-money/sandbox/simulate/${encodeURIComponent(intent.payment_ref)}`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: 'SUCCESS', token: placed.token }),
+                }
+            );
+            const data = await res.json().catch(() => null);
+            if (!res.ok) {
+                throw new Error(typeof data?.detail === 'string' ? data.detail : 'Échec de la simulation.');
+            }
+            if (data?.payment) setIntent(data.payment);
+            await onRefreshOrder();
+        } catch (err) {
+            setQrError(err instanceof Error ? err.message : 'Échec de la simulation.');
+        } finally {
+            setSimulating(false);
+        }
+    };
+
+    return (
+        <div className={s.box}>
+            <div className="flex items-center justify-between gap-2">
+                <p className={`flex items-center gap-2 font-semibold`}>
+                    <WalletMark id="orange_money" label="Orange Money" size={32} />
+                    Payer {amount} par QR Orange Money
+                </p>
+                <button type="button" onClick={() => void generateQr()} disabled={loading} className={s.ghost}>
+                    <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                    Actualiser
+                </button>
+            </div>
+
+            {loading && !intent && (
+                <div className="mt-4 flex items-center gap-2 text-sm">
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>Génération du QR code Orange Money...</span>
+                </div>
+            )}
+
+            {qrError && <p className={`mt-3 ${s.error}`}>{qrError}</p>}
+
+            {intent && (
+                <div className="mt-4 space-y-3">
+                    {intent.qr_code && (
+                        <div className="flex flex-col items-center gap-2 rounded-xl bg-white p-4">
+                            <img
+                                src={`data:image/png;base64,${intent.qr_code}`}
+                                alt="QR Code Orange Money"
+                                className="h-48 w-48 object-contain"
+                            />
+                            {intent.merchant_code && (
+                                <p className="text-xs text-slate-600">
+                                    Code marchand : <span className="font-mono font-semibold">{intent.merchant_code}</span>
+                                </p>
+                            )}
+                        </div>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                        {(intent.deep_links?.MAXIT || intent.deep_link) && (
+                            <a
+                                href={intent.deep_links?.MAXIT || intent.deep_link || '#'}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={s.button}
+                            >
+                                <QrCode className="h-4 w-4" aria-hidden="true" />
+                                Ouvrir Max It / Orange Money
+                            </a>
+                        )}
+                        {intent.status === 'expired' && (
+                            <button type="button" onClick={() => void generateQr()} className={s.ghost}>
+                                Générer un nouveau QR
+                            </button>
+                        )}
+                        {intent.environment === 'sandbox' && intent.status === 'pending' && (
+                            <button
+                                type="button"
+                                onClick={() => void simulateSandbox()}
+                                disabled={simulating}
+                                className={s.ghost}
+                            >
+                                {simulating ? 'Simulation...' : 'Simuler paiement Sandbox'}
+                            </button>
+                        )}
+                    </div>
+                    <p className={`text-xs ${s.muted}`}>
+                        {intent.status === 'pending'
+                            ? 'En attente de confirmation automatique dès validation dans votre application Orange Money / Max It.'
+                            : `Statut : ${intent.status}`}
+                    </p>
+                </div>
+            )}
+        </div>
+    );
+}
+
 function WalletDetails({ wallet, amount, variant }: { wallet: PaymentWallet; amount: string; variant: Variant }) {
     const s = STYLES[variant];
     const [copied, setCopied] = useState(false);
     const copy = async () => {
+        if (!wallet.phone) return;
         try {
             await navigator.clipboard.writeText(localPhone(wallet.phone));
             setCopied(true);
@@ -271,6 +485,7 @@ function WalletDetails({ wallet, amount, variant }: { wallet: PaymentWallet; amo
             setCopied(false);
         }
     };
+    if (!wallet.phone) return null;
     return (
         <div className={s.box}>
             <p className={`flex items-center gap-3 ${s.muted}`}><WalletMark id={wallet.id} label={wallet.label} size={36} />Numéro {wallet.label} de la boutique</p>
@@ -331,10 +546,24 @@ export function OrderPaymentPanel({ state, options, variant, format }: {
                         <li className="flex gap-3">
                             <span className={s.step} aria-hidden="true">1</span>
                             <div className="min-w-0 flex-1 space-y-3">
-                                <p className="font-semibold">Envoyez {amount} avec {chosen.label}</p>
+                                <p className="font-semibold">
+                                    {chosen.id === 'orange_money' && chosen.has_qr_api
+                                        ? `Payez ${amount} avec Orange Money`
+                                        : `Envoyez ${amount} avec ${chosen.label}`}
+                                </p>
+                                {chosen.id === 'orange_money' && chosen.has_qr_api && (
+                                    <OrangeMoneyQrSection
+                                        slug={state.slug}
+                                        placed={placed}
+                                        amount={amount}
+                                        variant={variant}
+                                        onRefreshOrder={state.refresh}
+                                    />
+                                )}
                                 <WalletDetails wallet={chosen} amount={amount} variant={variant} />
                             </div>
                         </li>
+                        {chosen.phone && (
                         <li className="flex gap-3">
                             <span className={s.step} aria-hidden="true">2</span>
                             <div className="min-w-0 flex-1 space-y-3">
@@ -345,6 +574,7 @@ export function OrderPaymentPanel({ state, options, variant, format }: {
                                 </button>
                             </div>
                         </li>
+                        )}
                     </ol>
                     {wallets.length > 1 && (
                         <p className={s.muted}>

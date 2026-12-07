@@ -1213,6 +1213,7 @@ async def create_indexes_and_init():
                 await db.ecommerce_events.create_index([("site_slug", 1), ("created_at", -1)])
                 try:
                     await ecommerce_theme_service.ensure_indexes()
+                    await orange_money_service.ensure_orange_money_indexes(db)
                 except Exception as exc:
                     logger.warning(f"E-commerce theme indexes deferred: {exc}")
                 await db.sales.create_index([("store_id", 1), ("created_at", -1)])
@@ -1694,6 +1695,7 @@ class EcommerceSiteInfo(BaseModel):
     wave_link: Optional[str] = None
     orange_money_phone: Optional[str] = None
     orange_money_name: Optional[str] = None
+    orange_money_merchant_code: Optional[str] = None
     pay_on_delivery: bool = True
     # Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
     mobile_money_available: bool = True
@@ -1722,6 +1724,7 @@ class EcommerceSiteUpdate(BaseModel):
     wave_link: Optional[str] = Field(default=None, max_length=300)
     orange_money_phone: Optional[str] = Field(default=None, max_length=40)
     orange_money_name: Optional[str] = Field(default=None, max_length=80)
+    orange_money_merchant_code: Optional[str] = Field(default=None, max_length=16)
     pay_on_delivery: Optional[bool] = None
     show_out_of_stock_products: Optional[bool] = None
 
@@ -2606,10 +2609,15 @@ async def create_public_ecommerce_order(
     if wallet:
         message += f" Paiement choisi : {wallet['label']}."
         wallet_holder = f" ({wallet['name']})" if wallet.get("name") else ""
-        payment_text = (
-            f"Pour payer avec {wallet['label']} : envoyez {format_order_amount(amount_due)} {account_doc.get('currency') or 'XOF'} "
-            f"au {wallet['phone']}{wallet_holder}."
-        )
+        if wallet.get("phone"):
+            payment_text = (
+                f"Pour payer avec {wallet['label']} : envoyez {format_order_amount(amount_due)} {account_doc.get('currency') or 'XOF'} "
+                f"au {wallet['phone']}{wallet_holder}."
+            )
+        elif wallet.get("has_qr_api"):
+            payment_text = (
+                f"Pour payer avec {wallet['label']} : scannez le QR code dynamique ou ouvrez le lien Max It sur votre page de suivi de commande."
+            )
     elif payment_method == ecommerce_payment.ON_DELIVERY:
         message += " Paiement choisi : à la livraison."
         payment_text = "Vous paierez la boutique à la réception de votre commande."
@@ -36496,6 +36504,136 @@ _academy_router, _admin_academy_router = _create_academy_routers(
 app.include_router(_academy_router)
 app.include_router(
     _admin_academy_router,
+    dependencies=[Depends(require_admin_access), Depends(audit_admin_request)],
+)
+
+from services import orange_money_service
+from routes.orange_money import create_orange_money_routers as _create_orange_money_routers
+
+
+async def _om_activate_subscription_cb(payment_doc: Dict[str, Any]) -> None:
+    owner_id = str(payment_doc.get("owner_user_id") or "").strip()
+    if not owner_id:
+        return
+    meta = payment_doc.get("metadata") or {}
+    plan = normalize_plan(meta.get("plan") or payment_doc.get("reference_id") or "starter")
+    now = datetime.now(timezone.utc)
+    account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
+    current_end = account_doc.get("subscription_end")
+    if isinstance(current_end, datetime):
+        if current_end.tzinfo is None:
+            current_end = current_end.replace(tzinfo=timezone.utc)
+    else:
+        current_end = None
+    base_date = current_end if (account_doc.get("subscription_status") == "active" and current_end and current_end > now) else now
+    sub_end = base_date + timedelta(days=30)
+    await update_business_account_for_owner(
+        owner_id,
+        {
+            "plan": plan,
+            "subscription_status": "active",
+            "subscription_provider": "orange_money",
+            "subscription_provider_id": payment_doc.get("payment_ref"),
+            "subscription_end": sub_end,
+        },
+    )
+    await log_subscription_event(
+        event_type="payment_succeeded",
+        provider="orange_money",
+        source="web",
+        owner_user_id=owner_id,
+        account_id=account_doc.get("account_id"),
+        plan=plan,
+        status="active",
+        currency="XOF",
+        provider_reference=payment_doc.get("payment_ref"),
+        message="Paiement Orange Money confirmé",
+        metadata={
+            "transaction_id": payment_doc.get("transaction_id"),
+            "subscription_end": _iso_or_none(sub_end),
+        },
+    )
+
+
+async def _om_confirm_ecommerce_order_cb(payment_doc: Dict[str, Any]) -> None:
+    order_id = str(payment_doc.get("reference_id") or "").strip()
+    owner_id = str(payment_doc.get("owner_user_id") or "").strip()
+    if not order_id or not owner_id:
+        return
+    order = await db.ecommerce_orders.find_one({"order_id": order_id, "user_id": owner_id}, {"_id": 0})
+    if not order:
+        raise ValueError(f"Commande e-commerce introuvable pour Orange Money: {order_id}")
+
+    owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
+    if owner_doc:
+        try:
+            owner_user = User(**owner_doc)
+        except Exception:
+            owner_user = User(user_id=owner_id, email=owner_doc.get("email") or "", name=owner_doc.get("name") or "Boutique", role=owner_doc.get("role") or "shopkeeper")
+    else:
+        owner_user = User(user_id=owner_id, email="", name="Boutique", role="shopkeeper")
+
+    result = await run_payment_operation(
+        ecommerce_payment_service.mark(order, paid=True, actor_id="orange_money", confirmed_by="orange_money")
+    )
+    updated = result["order"]
+    if result["changed"]:
+        if updated.get("status") == "delivered":
+            await settle_ecommerce_credit(updated, owner_user)
+        if updated.get("status") == "pending":
+            confirmed = await db.ecommerce_orders.find_one_and_update(
+                {"order_id": order_id, "user_id": owner_id, "status": "pending"},
+                {"$set": {"status": "confirmed", "updated_at": datetime.now(timezone.utc)}},
+                projection={"_id": 0},
+                return_document=ReturnDocument.AFTER,
+            )
+            updated = confirmed or updated
+        if updated.get("status") not in {"delivered", "cancelled", "rejected"}:
+            await reserve_ecommerce_order_stock(updated, owner_user)
+        if (updated.get("delivery") or {}).get("provider") == "denkma" and updated.get("status") in {"confirmed", "preparing"}:
+            denkma_account = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
+            await ecommerce_denkma_service.validated(denkma_account, updated)
+
+        updated = await db.ecommerce_orders.find_one({"order_id": order_id, "user_id": owner_id}, {"_id": 0}) or updated
+        customer_email = str(updated.get("customer_email") or "").strip().lower()
+        if customer_email:
+            try:
+                reference = updated.get("order_number") or order_id
+                preparing = updated.get("status") != "delivered"
+                await notification_service.send_email_notification(
+                    [customer_email],
+                    f"Paiement reçu pour la commande {reference}",
+                    (
+                        f"<p>Bonjour {html.escape(str(updated.get('customer_name') or ''))},</p>"
+                        f"<p>Votre paiement Orange Money pour la commande <strong>{html.escape(str(reference))}</strong> est confirmé."
+                        + (" La boutique prépare maintenant votre commande.</p>" if preparing else " Merci.</p>")
+                    ),
+                    text_body=(
+                        f"Bonjour {updated.get('customer_name') or ''},\n"
+                        f"Votre paiement Orange Money pour la commande {reference} est confirmé."
+                        + (" La boutique prépare maintenant votre commande." if preparing else " Merci.")
+                    ),
+                )
+            except Exception as email_err:
+                logger.warning(f"Orange Money e-commerce confirmation email failed: {email_err}")
+
+
+_om_router, _admin_om_router = _create_orange_money_routers(
+    db=db,
+    require_auth=require_auth,
+    get_current_user=get_current_user,
+    get_owner_id=get_owner_id,
+    is_billable_owner_doc=is_billable_owner_doc,
+    ensure_business_account_for_user_doc=ensure_business_account_for_user_doc,
+    merge_billing_user_payload=merge_billing_user_payload,
+    log_subscription_event=log_subscription_event,
+    ecommerce_payment_service=ecommerce_payment_service,
+    activate_subscription_cb=_om_activate_subscription_cb,
+    confirm_ecommerce_order_cb=_om_confirm_ecommerce_order_cb,
+)
+app.include_router(_om_router)
+app.include_router(
+    _admin_om_router,
     dependencies=[Depends(require_admin_access), Depends(audit_admin_request)],
 )
 app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")

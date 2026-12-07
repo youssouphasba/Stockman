@@ -893,7 +893,7 @@ export default function SettingsScreen() {
       : t('settings_screen.contact_count', { count: ecommerceContactCount });
   const ecommerceWallets = ecommerceSite?.mobile_money_available === false ? [] : [
     (ecommerceDraft.wave_phone || '').trim() ? 'Wave' : '',
-    (ecommerceDraft.orange_money_phone || '').trim() ? 'Orange Money' : '',
+    (ecommerceDraft.orange_money_phone || '').trim() || (ecommerceDraft.orange_money_merchant_code || '').trim() ? 'Orange Money' : '',
   ].filter(Boolean);
   const ecommercePaymentSummary = ecommerceWallets.length
     ? `${ecommerceWallets.join(', ')}${ecommerceDraft.pay_on_delivery !== false ? t('settings_screen.a_la_livraison') : ''}`

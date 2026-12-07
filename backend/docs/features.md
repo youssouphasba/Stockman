@@ -830,3 +830,26 @@ Le Niveau 3 comprend **6 modules** (18 leçons interactives avec 5 simulateurs m
 - Une fois toutes les leçons, les quiz de module (seuil 75 %) et les missions réelles validés, le commerçant peut lancer l'**examen final chronométré** : **25 questions** en **30 minutes** pour le Niveau 1 (5 par module) ou **30 questions** en **35 minutes** pour les Niveaux 2 et 3 (5 par module), seuil de réussite **80 %** (mention *Bien* dès 85 %, *Très bien* dès 92 %).
 - En cas de réussite, Stockman délivre immédiatement un **Certificat de compétences** au format **PDF A4 imprimable** signé par le **Fondateur de Stockman**, muni d'un identifiant unique (`STK-ACAD-AAAA-XXXXXX`) et d'un **QR code** pointant vers la page publique de vérification `/certificat/<CODE>`.
 - **Administration (Admin > Academy)** : Stockman Academy est **désactivée par défaut** jusqu'à son activation explicite dans **Admin > Academy** (avec un mode aperçu permanent pour les administrateurs). L'onglet permet d'activer ou de désactiver globalement la formation et de régler **par niveau (N1, N2, N3)** l'activation du niveau, les plans autorisés (**Starter**, **Pro**, **Enterprise**), l'ouverture ou mise en pause de l'examen final, son mode d'accès (*gratuit*, *Enterprise uniquement* ou *code d'accès / cohorte*), le seuil de réussite et la durée. Il permet aussi de modifier le signataire et la co-signature partenaire, de créer et gérer des codes de cohortes ciblés sur un ou plusieurs niveaux, de suivre l'entonnoir par module et la progression de chaque apprenant, ainsi que de filtrer par niveau, consulter, télécharger ou révoquer/réactiver les certificats délivrés. Un sous-onglet **Programme & Leçons** permet également de modifier, ajouter, réordonner, masquer/supprimer en direct les modules, leçons, étapes interactives (simulateurs et mini-exercices), quiz de modules, missions pratiques et questions d'examen de chaque niveau (N1, N2, N3) sans redéploiement, avec restauration possible vers le programme d'origine.
+
+## Paiements Orange Money Sénégal (QR dynamique, Max It & Webhooks)
+
+Stockman intègre l'API officielle **Orange Money Sénégal (Sonatel)** sur trois parcours distincts, en respectant strictement la séparation des encaissements :
+
+1. **Abonnements Stockman (`Starter`, `Pro`, `Enterprise` en `XOF`)** :
+   - Le commerçant clique sur **« Payer par Orange Money (QR / Max It) »** dans **Abonnement**.
+   - Stockman génère un QR code dynamique (valable 5 minutes) et un lien profond **Max It / Orange Money** via le code marchand de Stockman (`ORANGE_MONEY_MERCHANT_CODE`).
+   - Dès réception de la notification webhook, l'abonnement est automatiquement activé pour **30 jours** et journalisé dans l'historique de facturation.
+
+2. **Boutique en ligne e-commerce (`/shop/{slug}` + Denkma Pro)** :
+   - Chaque commerçant au Sénégal renseigne son propre **code marchand Orange Money à 6 chiffres** dans **Paramètres > Boutique en ligne > Paiement** (`orange_money_merchant_code`).
+   - Le client paie **en une seule fois le total de sa commande (articles + livraison)** directement vers le code marchand du commerçant ; Stockman ne collecte jamais ces fonds.
+   - Sur la page de suivi de commande, si le commerçant a configuré un code marchand, un QR code dynamique et un lien **Max It** sont générés automatiquement (tout en conservant l'affichage du numéro manuel et du bouton « J'ai payé » en repli si un numéro téléphone est aussi renseigné).
+   - Dès confirmation par webhook Orange Money, Stockman passe automatiquement le paiement à **`paid`** (`confirmed_by="orange_money"`), confirme la commande (`pending` → `confirmed`), réserve le stock et déclenche `ecommerce_denkma_service.validated(...)` si la livraison est assurée par **Denkma Pro** (réservation du transport sur le compte prépayé Denkma Pro du commerçant).
+
+3. **Caisse physique (POS Web & Mobile)** :
+   - Si le commerçant dispose d'un code marchand à 6 chiffres dans ses réglages, le bouton **« QR Orange Money »** s'affiche sur la caisse web et mobile.
+   - Le QR code généré pour le montant exact du panier permet au client de scanner ou d'ouvrir Max It ; la caisse interroge automatiquement le statut toutes les 3 secondes et clôture la vente dès que le paiement est confirmé.
+
+4. **Sécurité & Mode Sandbox** :
+   - Les webhooks (`POST /api/webhooks/orange-money`) sont vérifiés via `ORANGE_MONEY_WEBHOOK_SECRET` et traités de façon **idempotente** sur `db.orange_money_payments`.
+   - En environnement `ORANGE_MONEY_ENV=sandbox`, un bouton et l'endpoint `POST /api/orange-money/sandbox/simulate/{payment_ref}` permettent de tester les 3 flux de bout en bout (strictement bloqués en **HTTP 403** en production).

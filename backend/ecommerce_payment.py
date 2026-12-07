@@ -90,6 +90,16 @@ def wave_link(value: Optional[str]) -> Optional[str]:
     return raw
 
 
+def merchant_code(value: Optional[str]) -> Optional[str]:
+    """Code marchand Orange Money Sénégal du commerçant : exactement 6 chiffres."""
+    raw = re.sub(r"\s+", "", value or "")
+    if not raw:
+        return None
+    if not re.fullmatch(r"\d{6}", raw):
+        raise PaymentError(422, "orange_money_merchant_code_invalid", "Le code marchand Orange Money doit contenir exactement 6 chiffres.")
+    return raw
+
+
 def mobile_money_offered(account: Mapping[str, Any]) -> bool:
     """Wave et Orange Money sont proposés aux commerces du Sénégal, en XOF. Ailleurs, la boutique en
     ligne fonctionne sans eux : le client lit les consignes de paiement écrites par le commerçant.
@@ -120,7 +130,10 @@ def wallet_label(method: Optional[str]) -> Optional[str]:
 def settings_updates(data: Mapping[str, Any], account: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     """Champs du compte à enregistrer à partir du réglage « Paiement » ; seuls les champs fournis changent."""
     updates: Dict[str, Any] = {}
-    if account is not None and not mobile_money_offered(account) and any(str(data.get(f"{wallet}_phone") or "").strip() for wallet in WALLETS):
+    if account is not None and not mobile_money_offered(account) and (
+        any(str(data.get(f"{wallet}_phone") or "").strip() for wallet in WALLETS)
+        or str(data.get("orange_money_merchant_code") or "").strip()
+    ):
         raise PaymentError(422, "mobile_money_unavailable", "Wave et Orange Money sont proposés aux boutiques du Sénégal. Écrivez vos consignes de paiement dans le champ prévu.")
     for wallet, label in WALLETS.items():
         if data.get(f"{wallet}_phone") is not None:
@@ -133,12 +146,14 @@ def settings_updates(data: Mapping[str, Any], account: Optional[Mapping[str, Any
             updates[f"ecommerce_{wallet}_name"] = str(data[f"{wallet}_name"]).strip()[:80] or None
     if data.get("wave_link") is not None:
         updates["ecommerce_wave_link"] = wave_link(str(data["wave_link"]))
+    if data.get("orange_money_merchant_code") is not None:
+        updates["ecommerce_orange_money_merchant_code"] = merchant_code(str(data["orange_money_merchant_code"]))
     if data.get("pay_on_delivery") is not None:
         updates["ecommerce_pay_on_delivery"] = bool(data["pay_on_delivery"])
     return updates
 
 
-SETTINGS_FIELDS = frozenset({*(f"{wallet}_{part}" for wallet in WALLETS for part in ("phone", "name")), "wave_link", "pay_on_delivery"})
+SETTINGS_FIELDS = frozenset({*(f"{wallet}_{part}" for wallet in WALLETS for part in ("phone", "name")), "wave_link", "orange_money_merchant_code", "pay_on_delivery"})
 
 
 def settings_view(account: Mapping[str, Any]) -> Dict[str, Any]:
@@ -148,6 +163,7 @@ def settings_view(account: Mapping[str, Any]) -> Dict[str, Any]:
         view[f"{wallet}_phone"] = account.get(f"ecommerce_{wallet}_phone")
         view[f"{wallet}_name"] = account.get(f"ecommerce_{wallet}_name")
     view["wave_link"] = account.get("ecommerce_wave_link")
+    view["orange_money_merchant_code"] = account.get("ecommerce_orange_money_merchant_code")
     view["pay_on_delivery"] = account.get("ecommerce_pay_on_delivery") is not False
     # Faux : l'écran de réglage ne montre pas les comptes Wave et Orange Money.
     view["mobile_money_available"] = mobile_money_offered(account)
@@ -166,12 +182,13 @@ def public_options(account: Mapping[str, Any], *, denkma_delivery: bool = False)
         {
             "id": wallet,
             "label": label,
-            "phone": account[f"ecommerce_{wallet}_phone"],
+            "phone": account.get(f"ecommerce_{wallet}_phone"),
             "name": account.get(f"ecommerce_{wallet}_name"),
             "link": account.get("ecommerce_wave_link") if wallet == WAVE else None,
+            **({"has_qr_api": True} if wallet == ORANGE_MONEY and account.get("ecommerce_orange_money_merchant_code") else {}),
         }
         for wallet, label in WALLETS.items()
-        if account.get(f"ecommerce_{wallet}_phone")
+        if account.get(f"ecommerce_{wallet}_phone") or (wallet == ORANGE_MONEY and account.get("ecommerce_orange_money_merchant_code"))
     ]
     if not wallets:
         return None
@@ -274,7 +291,7 @@ class EcommercePaymentService:
         fresh = await self.orders.find_one({"order_id": order_id, "site_slug": slug}, {"_id": 0}) or order
         return {"state": public_state(fresh), "changed": False, "order": fresh}
 
-    async def mark(self, order: Mapping[str, Any], *, paid: bool, actor_id: str) -> Dict[str, Any]:
+    async def mark(self, order: Mapping[str, Any], *, paid: bool, actor_id: str, confirmed_by: str = "merchant") -> Dict[str, Any]:
         """Le commerçant confirme avoir reçu le paiement, ou corrige une confirmation faite par erreur.
         Renvoie la commande à jour et « changed » (faux si elle était déjà dans cet état)."""
         status = order.get("status")
@@ -291,7 +308,7 @@ class EcommercePaymentService:
         if "method" not in current:
             changes["payment.method"] = OTHER
         if paid:
-            changes.update({"payment.status": PAID, "payment.paid_at": now, "payment.paid_by": actor_id, "payment.confirmed_by": "merchant"})
+            changes.update({"payment.status": PAID, "payment.paid_at": now, "payment.paid_by": actor_id, "payment.confirmed_by": confirmed_by})
             unset: Dict[str, Any] = {}
         else:
             # Retour à l'état précédent : le client garde sa déclaration s'il en avait fait une.

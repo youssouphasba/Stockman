@@ -14,6 +14,8 @@ import {
     useWindowDimensions,
     Modal,
     Platform,
+    Image,
+    Linking,
     } from 'react-native';
 import Constants from 'expo-constants';
 import DigitalReceiptModal from '../../components/DigitalReceiptModal';
@@ -36,6 +38,9 @@ import {
     restaurantOrders,
     userFeatures,
     settings as settingsApi,
+    orangeMoney as orangeMoneyApi,
+    OrangeMoneyIntent,
+    OrangeMoneyStatus,
     Product,
     Sale,
     Customer,
@@ -211,6 +216,11 @@ function POSWorkspace() {
     const [showReceiptModal, setShowReceiptModal] = useState(false);
     const [lastSale, setLastSale] = useState<Sale | null>(null);
     const [currentStore, setCurrentStore] = useState<Store | null>(null);
+    const [omStatus, setOmStatus] = useState<OrangeMoneyStatus | null>(null);
+    const [omIntent, setOmIntent] = useState<OrangeMoneyIntent | null>(null);
+    const [omLoading, setOmLoading] = useState(false);
+    const [omSimulating, setOmSimulating] = useState(false);
+    const omCompletedRef = useRef<string | null>(null);
 
     // Terminal selection (enterprise)
     const [selectedTerminal, setSelectedTerminal] = useState<string | null>(null);
@@ -390,6 +400,7 @@ function POSWorkspace() {
         void loadCustomers();
         void loadStore();
         void loadTaxSettings(reconnected);
+        void orangeMoneyApi.status().then(setOmStatus).catch(() => null);
     }, [isConnected, loadCustomers, loadProducts, loadStore, loadTaxSettings, user?.user_id]));
 
     const normalizeSearchText = (value: unknown) =>
@@ -1107,6 +1118,74 @@ function POSWorkspace() {
         }
     };
 
+    const handleOpenOrangeMoneyQr = async () => {
+        if (!checkoutConfigReady || cart.length === 0 || omLoading || checkoutLoading) return;
+        const amount = Math.round(
+            restaurantMode
+                ? calculateGrandTotal()
+                : (taxMode === 'ht' && effectiveTaxEnabled ? total + calculateTaxAmount() : total)
+        );
+        if (amount <= 0) return;
+        setOmLoading(true);
+        omCompletedRef.current = null;
+        try {
+            const intent = await orangeMoneyApi.createPosQr({
+                amount,
+                store_name: currentStore?.name || 'Caisse Stockman',
+            });
+            setOmIntent(intent);
+        } catch (err: any) {
+            const msg = err?.message || 'Impossible de générer le QR code Orange Money.';
+            if (Platform.OS === 'web') window.alert(msg);
+            else Alert.alert('Orange Money', msg);
+        } finally {
+            setOmLoading(false);
+        }
+    };
+
+    const handleSimulateOrangeMoneyQr = async () => {
+        if (!omIntent || omIntent.environment !== 'sandbox' || omSimulating) return;
+        setOmSimulating(true);
+        try {
+            const res = await orangeMoneyApi.simulateSandboxPayment(omIntent.payment_ref, 'SUCCESS');
+            setOmIntent(res.payment);
+            if (res.payment.status === 'paid' && omCompletedRef.current !== res.payment.payment_ref) {
+                omCompletedRef.current = res.payment.payment_ref;
+                setOmIntent(null);
+                await handleCheckout('mobile_money');
+            }
+        } catch (err: any) {
+            const msg = err?.message || 'Échec de la simulation Orange Money.';
+            if (Platform.OS === 'web') window.alert(msg);
+            else Alert.alert('Orange Money', msg);
+        } finally {
+            setOmSimulating(false);
+        }
+    };
+
+    useEffect(() => {
+        if (!omIntent || omIntent.status !== 'pending') return undefined;
+        let cancelled = false;
+        const timer = setInterval(async () => {
+            try {
+                const updated = await orangeMoneyApi.getPaymentStatus(omIntent.payment_ref);
+                if (cancelled) return;
+                setOmIntent(updated);
+                if (updated.status === 'paid' && omCompletedRef.current !== updated.payment_ref) {
+                    omCompletedRef.current = updated.payment_ref;
+                    setOmIntent(null);
+                    await handleCheckout('mobile_money');
+                }
+            } catch {
+                // Retry next interval
+            }
+        }, 3000);
+        return () => {
+            cancelled = true;
+            clearInterval(timer);
+        };
+    }, [omIntent?.payment_ref, omIntent?.status]);
+
     const handleCheckout = async (method: string) => {
         if (!checkoutConfigReady || cart.length === 0) return;
 
@@ -1606,6 +1685,16 @@ function POSWorkspace() {
                     <Text style={styles.payButtonText}>{t('pos.payment_credit')}</Text>
                 </TouchableOpacity>
             </View>
+            {omStatus?.merchant_code_configured && (
+                <TouchableOpacity
+                    style={[styles.payButton, { backgroundColor: '#FF7900', marginTop: 8, flex: undefined }, (paymentDisabled || omLoading) && { opacity: 0.5 }]}
+                    onPress={() => void handleOpenOrangeMoneyQr()}
+                    disabled={paymentDisabled || omLoading}
+                >
+                    {omLoading ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="qr-code-outline" size={20} color="#fff" />}
+                    <Text style={styles.payButtonText}>QR Orange Money</Text>
+                </TouchableOpacity>
+            )}
         </View>
     );
 
@@ -2026,6 +2115,74 @@ function POSWorkspace() {
                 sale={lastSale}
                 store={currentStore}
             />
+
+            <Modal
+                visible={!!omIntent}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setOmIntent(null)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={[styles.modalContent, { paddingBottom: insets.bottom + 16, gap: 14 }]}>
+                        <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>
+                                Orange Money · {omIntent ? `${omIntent.amount.toLocaleString()} ${omIntent.currency}` : ''}
+                            </Text>
+                            <TouchableOpacity onPress={() => setOmIntent(null)}>
+                                <Ionicons name="close" size={24} color={colors.text} />
+                            </TouchableOpacity>
+                        </View>
+
+                        <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 16, alignItems: 'center', gap: 8 }}>
+                            {omIntent?.qr_code ? (
+                                <Image
+                                    source={{ uri: `data:image/png;base64,${omIntent.qr_code}` }}
+                                    style={{ width: 210, height: 210 }}
+                                    resizeMode="contain"
+                                />
+                            ) : (
+                                <Text style={{ color: '#64748b' }}>QR Code indisponible</Text>
+                            )}
+                            {omIntent?.merchant_code && (
+                                <Text style={{ color: '#334155', fontSize: 12, fontWeight: '600' }}>
+                                    Code marchand : {omIntent.merchant_code}
+                                </Text>
+                            )}
+                        </View>
+
+                        <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: 'center' }}>
+                            {omIntent?.status === 'pending'
+                                ? 'Faites scanner ce QR code par le client. La vente sera validée automatiquement.'
+                                : `Statut : ${omIntent?.status || ''}`}
+                        </Text>
+
+                        {(omIntent?.deep_links?.MAXIT || omIntent?.deep_link) && (
+                            <TouchableOpacity
+                                style={[styles.payButton, { backgroundColor: '#FF7900', flex: undefined }]}
+                                onPress={() => {
+                                    const url = omIntent.deep_links?.MAXIT || omIntent.deep_link;
+                                    if (url) void Linking.openURL(url);
+                                }}
+                            >
+                                <Ionicons name="open-outline" size={18} color="#fff" />
+                                <Text style={styles.payButtonText}>Ouvrir Max It / Orange Money</Text>
+                            </TouchableOpacity>
+                        )}
+
+                        {omIntent?.environment === 'sandbox' && omIntent?.status === 'pending' && (
+                            <TouchableOpacity
+                                style={[styles.payButton, { backgroundColor: '#d97706', flex: undefined }, omSimulating && { opacity: 0.5 }]}
+                                onPress={() => void handleSimulateOrangeMoneyQr()}
+                                disabled={omSimulating}
+                            >
+                                <Text style={styles.payButtonText}>
+                                    {omSimulating ? 'Simulation en cours...' : 'Simuler encaissement (Sandbox)'}
+                                </Text>
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                </View>
+            </Modal>
 
             <BarcodeScanner
                 visible={isScannerVisible}

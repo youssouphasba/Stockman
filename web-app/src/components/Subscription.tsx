@@ -18,9 +18,12 @@ import {
     ShieldCheck,
     Smartphone,
     Star,
+    ExternalLink,
+    QrCode,
+    X,
     Zap,
 } from 'lucide-react';
-import { settings as settingsApi, subscription as subApi, type SubscriptionData } from '../services/api';
+import { orangeMoney as orangeMoneyApi, settings as settingsApi, subscription as subApi, type OrangeMoneyIntent, type OrangeMoneyStatus, type SubscriptionData } from '../services/api';
 import { COUNTRIES, getCountryName } from '@/data/countries';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 
@@ -106,7 +109,14 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
     const enterpriseOfferRef = useRef<HTMLDivElement>(null);
     const [subDetails, setSubDetails] = useState<SubscriptionData | null>(null);
     const [loading, setLoading] = useState(true);
-    const [purchasing, setPurchasing] = useState<'stripe' | null>(null);
+    const [purchasing, setPurchasing] = useState<'stripe' | 'orange_money' | null>(null);
+    const [omStatus, setOmStatus] = useState<OrangeMoneyStatus | null>(null);
+    const [omIntent, setOmIntent] = useState<OrangeMoneyIntent | null>(null);
+    const [omSimulating, setOmSimulating] = useState(false);
+
+    useEffect(() => {
+        void orangeMoneyApi.status().then(setOmStatus).catch(() => null);
+    }, []);
     const [error, setError] = useState<string | null>(null);
     const [billingContactName, setBillingContactName] = useState('');
     const [billingContactEmail, setBillingContactEmail] = useState('');
@@ -154,6 +164,60 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
             setPurchasing(null);
         }
     };
+
+    const handleOrangeMoney = async (plan: PlanId) => {
+        setPurchasing('orange_money');
+        try {
+            const intent = await orangeMoneyApi.createSubscriptionCheckout(plan);
+            setOmIntent(intent);
+        } catch (err: any) {
+            console.error('Orange Money init error', err);
+            notify(err?.message || "Erreur lors de l'initialisation du paiement Orange Money.", 'error');
+        } finally {
+            setPurchasing(null);
+        }
+    };
+
+    const handleSimulateOrangeMoney = async () => {
+        if (!omIntent || omIntent.environment !== 'sandbox' || omSimulating) return;
+        setOmSimulating(true);
+        try {
+            const res = await orangeMoneyApi.simulateSandboxPayment(omIntent.payment_ref, 'SUCCESS');
+            setOmIntent(res.payment);
+            if (res.payment.status === 'paid') {
+                notify('Paiement Orange Money confirmé ! Abonnement activé.', 'success');
+                await loadSubDetails();
+            }
+        } catch (err: any) {
+            notify(err?.message || 'Échec de la simulation Orange Money.', 'error');
+        } finally {
+            setOmSimulating(false);
+        }
+    };
+
+    useEffect(() => {
+        if (!omIntent || omIntent.status !== 'pending') return undefined;
+        let cancelled = false;
+        const timer = window.setInterval(async () => {
+            try {
+                const updated = await orangeMoneyApi.getPaymentStatus(omIntent.payment_ref);
+                if (cancelled) return;
+                setOmIntent(updated);
+                if (updated.status === 'paid') {
+                    notify('Paiement Orange Money confirmé ! Votre abonnement est activé.', 'success');
+                    await loadSubDetails();
+                } else if (updated.status === 'failed' || updated.status === 'cancelled' || updated.status === 'expired') {
+                    notify('Le paiement Orange Money a expiré ou été annulé.', 'error');
+                }
+            } catch {
+                // Réessayer au prochain cycle
+            }
+        }, 3000);
+        return () => {
+            cancelled = true;
+            window.clearInterval(timer);
+        };
+    }, [omIntent?.payment_ref, omIntent?.status]);
 
     const handleBillingContactSave = async () => {
         setSavingBillingContact(true);
@@ -471,6 +535,17 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
                                         ? t('home.web_read_only.upgrade_card', { currency })
                                         : `Payer par carte bancaire (${currency})`} <ArrowRight size={16} />
                                 </button>
+                                {currency === 'XOF' && omStatus?.stockman_configured && (
+                                    <button
+                                        type="button"
+                                        onClick={() => void handleOrangeMoney(plan.id)}
+                                        disabled={!!purchasing}
+                                        className="w-full py-3 rounded-xl flex items-center justify-center gap-3 font-bold bg-[#FF7900] text-white hover:bg-[#e56d00] shadow-xl shadow-[#FF7900]/20 active:scale-95 transition-all disabled:opacity-50"
+                                    >
+                                        {purchasing === 'orange_money' ? <RefreshCw className="animate-spin" size={18} /> : <QrCode size={18} />}
+                                        Payer par Orange Money (QR / Max It)
+                                    </button>
+                                )}
                             </div>
                         )}
                     </div>
@@ -533,6 +608,94 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
                     </div>
                 </div>
             </div>
+
+            {omIntent && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+                    <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#0F172A] p-6 text-white shadow-2xl space-y-5">
+                        <div className="flex items-start justify-between gap-4">
+                            <div>
+                                <p className="text-xs font-bold uppercase tracking-wider text-[#FF7900]">Orange Money Sénégal</p>
+                                <h3 className="text-xl font-black mt-1">
+                                    Abonnement {omIntent.reference_id.toUpperCase()} — {omIntent.amount.toLocaleString('fr-FR')} {omIntent.currency}
+                                </h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setOmIntent(null)}
+                                className="rounded-xl border border-white/10 p-2 text-slate-400 hover:text-white"
+                                aria-label="Fermer"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        {omIntent.status === 'paid' ? (
+                            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 text-center space-y-2">
+                                <CheckCircle2 size={40} className="mx-auto text-emerald-400" />
+                                <p className="font-bold text-emerald-300">Paiement confirmé !</p>
+                                <p className="text-xs text-slate-300">Votre abonnement est maintenant actif pour 30 jours.</p>
+                                <button
+                                    type="button"
+                                    onClick={() => setOmIntent(null)}
+                                    className="mt-2 w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white"
+                                >
+                                    Continuer
+                                </button>
+                            </div>
+                        ) : (
+                            <>
+                                <div className="flex flex-col items-center gap-3 rounded-2xl bg-white p-5 text-slate-900">
+                                    {omIntent.qr_code ? (
+                                        <img
+                                            src={`data:image/png;base64,${omIntent.qr_code}`}
+                                            alt="QR Code Orange Money"
+                                            className="h-56 w-56 object-contain"
+                                        />
+                                    ) : (
+                                        <p className="text-sm text-slate-500">QR Code indisponible</p>
+                                    )}
+                                    <p className="text-xs font-semibold text-slate-600">
+                                        Code marchand Stockman : <span className="font-mono font-bold">{omIntent.merchant_code}</span>
+                                    </p>
+                                </div>
+
+                                <div className="flex items-center justify-center gap-2 text-xs text-slate-400">
+                                    <RefreshCw size={14} className={omIntent.status === 'pending' ? 'animate-spin text-[#FF7900]' : ''} />
+                                    <span>
+                                        {omIntent.status === 'pending'
+                                            ? 'Scannez avec Orange Money / Max It. Confirmation automatique en cours...'
+                                            : `Statut actuel : ${omIntent.status}`}
+                                    </span>
+                                </div>
+
+                                <div className="flex flex-col gap-2.5">
+                                    {(omIntent.deep_links?.MAXIT || omIntent.deep_link) && (
+                                        <a
+                                            href={omIntent.deep_links?.MAXIT || omIntent.deep_link || '#'}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="w-full rounded-xl bg-[#FF7900] py-3 text-center text-sm font-bold text-white flex items-center justify-center gap-2"
+                                        >
+                                            <ExternalLink size={16} />
+                                            Ouvrir dans Max It / Orange Money
+                                        </a>
+                                    )}
+                                    {omIntent.environment === 'sandbox' && omIntent.status === 'pending' && (
+                                        <button
+                                            type="button"
+                                            onClick={() => void handleSimulateOrangeMoney()}
+                                            disabled={omSimulating}
+                                            className="w-full rounded-xl border border-amber-400/40 bg-amber-500/15 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-500/25 disabled:opacity-50"
+                                        >
+                                            {omSimulating ? 'Simulation en cours...' : 'Simuler le paiement réussi (Sandbox)'}
+                                        </button>
+                                    )}
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </div>
+            )}
 
             <div className="mt-12 glass-card overflow-hidden">
                 <div className="p-6 border-b border-white/5 bg-white/5 flex items-center gap-2">

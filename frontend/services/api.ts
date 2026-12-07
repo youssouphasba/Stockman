@@ -956,6 +956,7 @@ export type EcommerceSite = {
   wave_link?: string | null;
   orange_money_phone?: string | null;
   orange_money_name?: string | null;
+  orange_money_merchant_code?: string | null;
   pay_on_delivery?: boolean;
   // Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
   mobile_money_available?: boolean;
@@ -995,7 +996,7 @@ export type DenkmaSignup = {
 };
 
 export type EcommerceSiteUpdate = Partial<Pick<EcommerceSite,
-  'enabled' | 'store_id' | 'custom_domain' | 'domain_mode' | 'domain_requested_name' | 'domain_request_notes' | 'hero_title' | 'site_name' | 'welcome_message' | 'brand_color' | 'contact_email' | 'contact_phone' | 'contact_address' | 'delivery_info' | 'whatsapp_phone' | 'payment_instructions' | 'wave_phone' | 'wave_name' | 'wave_link' | 'orange_money_phone' | 'orange_money_name' | 'pay_on_delivery' | 'show_out_of_stock_products'
+  'enabled' | 'store_id' | 'custom_domain' | 'domain_mode' | 'domain_requested_name' | 'domain_request_notes' | 'hero_title' | 'site_name' | 'welcome_message' | 'brand_color' | 'contact_email' | 'contact_phone' | 'contact_address' | 'delivery_info' | 'whatsapp_phone' | 'payment_instructions' | 'wave_phone' | 'wave_name' | 'wave_link' | 'orange_money_phone' | 'orange_money_name' | 'orange_money_merchant_code' | 'pay_on_delivery' | 'show_out_of_stock_products'
 >>;
 
 export type EcommerceStats = {
@@ -4033,4 +4034,54 @@ export const restaurantOrders = {
 
 export const academy = {
     status: () => request<{ enabled: boolean; available: boolean; admin_preview: boolean; reason?: string | null }>('/academy/status'),
+};
+
+
+export type OrangeMoneyStatus = {
+  environment: 'sandbox' | 'production' | string;
+  api_configured: boolean;
+  stockman_configured: boolean;
+  merchant_code_configured: boolean;
+  merchant_code?: string | null;
+};
+
+export type OrangeMoneyIntent = {
+  payment_ref: string;
+  flow_type: 'subscription' | 'ecommerce' | 'pos' | string;
+  merchant_code: string;
+  amount: number;
+  currency: string;
+  reference_id: string;
+  status: 'pending' | 'paid' | 'failed' | 'cancelled' | 'expired' | string;
+  qr_id?: string | null;
+  qr_code?: string | null;
+  deep_link?: string | null;
+  deep_links?: { MAXIT?: string; OM?: string } | null;
+  expires_at?: string | null;
+  environment?: string;
+  transaction_id?: string | null;
+};
+
+export const orangeMoney = {
+  status: () => request<OrangeMoneyStatus>('/orange-money/status'),
+  createSubscriptionCheckout: (plan: string) =>
+    request<OrangeMoneyIntent>('/billing/orange-money/checkout', {
+      method: 'POST',
+      body: { plan },
+    }),
+  createPosQr: (data: { amount: number; reference_id?: string; store_name?: string }) =>
+    request<OrangeMoneyIntent>('/pos/orange-money/qr', {
+      method: 'POST',
+      body: data,
+    }),
+  getPaymentStatus: (paymentRef: string) =>
+    request<OrangeMoneyIntent>(`/orange-money/payments/${encodeURIComponent(paymentRef)}`),
+  simulateSandboxPayment: (paymentRef: string, status: 'SUCCESS' | 'FAILED' | 'CANCELLED' = 'SUCCESS') =>
+    request<{ ok: boolean; idempotent: boolean; payment: OrangeMoneyIntent }>(
+      `/orange-money/sandbox/simulate/${encodeURIComponent(paymentRef)}`,
+      {
+        method: 'POST',
+        body: { status },
+      }
+    ),
 };

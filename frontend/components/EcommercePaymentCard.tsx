@@ -11,6 +11,7 @@ export type PaymentDraft = {
   wave_link?: string | null;
   orange_money_phone?: string | null;
   orange_money_name?: string | null;
+  orange_money_merchant_code?: string | null;
   pay_on_delivery?: boolean;
   payment_instructions?: string | null;
 };
@@ -31,7 +32,7 @@ export default function EcommercePaymentCard({ draft, canEdit, styles, onChange,
   const { t } = useTranslation();
   const { colors } = useTheme();
   const wave = Boolean((draft.wave_phone || '').trim());
-  const orange = Boolean((draft.orange_money_phone || '').trim());
+  const orange = Boolean((draft.orange_money_phone || '').trim() || (draft.orange_money_merchant_code || '').trim());
   const mobile = wave || orange;
   const mobileMoney = mobileMoneyAvailable !== false;
 
@@ -113,6 +114,18 @@ export default function EcommercePaymentCard({ draft, canEdit, styles, onChange,
           editable={canEdit}
           accessibilityLabel={t('ecommerce_payment.nom_affiche_dans_orange_money')}
         />
+        <TextInput
+          style={styles.input}
+          value={draft.orange_money_merchant_code || ''}
+          onChangeText={(value) => onChange({ orange_money_merchant_code: value })}
+          placeholder="Code marchand Orange Money (6 chiffres)"
+          placeholderTextColor={colors.textMuted}
+          keyboardType="number-pad"
+          maxLength={6}
+          editable={canEdit}
+          accessibilityLabel="Code marchand Orange Money"
+        />
+        {hint('Sert à générer les QR codes dynamiques Orange Money en boutique en ligne et en caisse physique.')}
       </>)}
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48 }}>

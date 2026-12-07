@@ -13,6 +13,7 @@ export type PaymentDraft = {
     wave_link?: string | null;
     orange_money_phone?: string | null;
     orange_money_name?: string | null;
+    orange_money_merchant_code?: string | null;
     pay_on_delivery?: boolean;
     payment_instructions?: string | null;
 };
@@ -59,7 +60,7 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
     disabled?: boolean;
 }) {
     const wave = Boolean((draft.wave_phone || '').trim());
-    const orange = Boolean((draft.orange_money_phone || '').trim());
+    const orange = Boolean((draft.orange_money_phone || '').trim() || (draft.orange_money_merchant_code || '').trim());
     const mobile = wave || orange;
     const mobileMoney = mobileMoneyAvailable !== false;
     return (
@@ -85,6 +86,16 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
             <Wallet title="Orange Money" active={orange}>
                 <Input label="Votre numéro Orange Money" type="tel" placeholder="77 123 45 67" value={draft.orange_money_phone || ''} onChange={(value) => onChange({ orange_money_phone: value })} disabled={disabled} />
                 <Input label="Nom affiché dans Orange Money" hint="Le client vérifie ce nom avant de payer." value={draft.orange_money_name || ''} onChange={(value) => onChange({ orange_money_name: value })} disabled={disabled} />
+                <div className="md:col-span-2">
+                    <Input
+                        label="Code marchand Orange Money (6 chiffres — QR dynamique & caisse)"
+                        hint="Utilisé pour générer les QR codes dynamiques de votre boutique en ligne et de votre caisse physique."
+                        placeholder="Code marchand à 6 chiffres"
+                        value={draft.orange_money_merchant_code || ''}
+                        onChange={(value) => onChange({ orange_money_merchant_code: value })}
+                        disabled={disabled}
+                    />
+                </div>
             </Wallet>
 
             <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
