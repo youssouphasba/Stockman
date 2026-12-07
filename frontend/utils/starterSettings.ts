@@ -2,7 +2,7 @@ import type { EcommerceSite, EcommerceSiteUpdate } from '../services/api';
 
 export const STARTER_SETTINGS_GROUPS = [
   { id: 'online', icon: 'globe-outline', sections: ['storeEcommerce'] },
-  { id: 'store', icon: 'storefront-outline', sections: ['team', 'storeIdentity', 'storeDocuments', 'tax', 'storeEmpty'] },
+  { id: 'store', icon: 'storefront-outline', sections: ['team', 'storeIdentity', 'orangeMoneyPos', 'storeDocuments', 'tax', 'storeEmpty'] },
   { id: 'help', icon: 'help-circle-outline', sections: ['support', 'incident'] },
   { id: 'account', icon: 'person-outline', sections: ['identity', 'profile', 'security', 'accounts', 'data', 'logout'] },
   { id: 'notifications', icon: 'notifications-outline', sections: ['notificationsToggle', 'notifications'] },

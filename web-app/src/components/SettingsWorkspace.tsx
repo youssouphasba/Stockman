@@ -23,6 +23,7 @@ import {
     Phone,
     Plus,
     Printer,
+    QrCode,
     Save,
     Settings as SettingsIcon,
     Shield,
@@ -31,7 +32,7 @@ import {
     Truck,
     User,
 } from 'lucide-react';
-import { auth as authApi, ecommerce as ecommerceApi, settings as settingsApi, stores as storesApi, userFeatures as userFeaturesApi } from '../services/api';
+import { auth as authApi, ecommerce as ecommerceApi, orangeMoney as orangeMoneyApi, settings as settingsApi, stores as storesApi, userFeatures as userFeaturesApi } from '../services/api';
 import type { NotificationContactMap, NotificationPreferences, User as AppUser } from '../services/api';
 import ReminderRulesSettings, { ReminderRuleSettings } from './ReminderRulesSettings';
 import { getAccessContext, hasPlatformModule } from '../utils/access';
@@ -237,6 +238,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const [settings, setSettings] = useState<any>(null);
     const [storeList, setStoreList] = useState<any[]>([]);
     const [editingStore, setEditingStore] = useState<any>(null);
+    const [omMerchantCode, setOmMerchantCode] = useState('');
     const [ecommerceSite, setEcommerceSite] = useState<any>(null);
     const [ecommerceDraft, setEcommerceDraft] = useState<any>({});
     const [ecommerceStep, setEcommerceStep] = useState<EcommerceStepId | null>(null);
@@ -414,6 +416,13 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
             setStoreList(storesRes || []);
             syncEcommerceState(ecommerceRes);
             setSector(features?.sector || '');
+            orangeMoneyApi.status()
+                .then((om) => setOmMerchantCode(om?.merchant_code || ecommerceRes?.orange_money_merchant_code || ''))
+                .catch(() => {
+                    if (ecommerceRes?.orange_money_merchant_code) {
+                        setOmMerchantCode(ecommerceRes.orange_money_merchant_code);
+                    }
+                });
         } catch (error: any) {
             setBanner({ tone: 'error', message: error?.message || t('settings_workspace.feedback.load_error') });
         } finally {
@@ -976,6 +985,46 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 
                 {activeTab === 'stores' ? (
                     <>
+                        {canManageOrgSettings && currency === 'XOF' && ecommerceSite?.mobile_money_available !== false && (
+                            <SectionCard
+                                icon={<QrCode size={24} className="text-[#FF7900]" />}
+                                title="Encaissement Orange Money (Caisse & Boutique)"
+                                scope={t('settings_workspace.scopes.organization')}
+                                description="Branchez votre code marchand Orange Money Sénégal à 6 chiffres pour encaisser par QR dynamique en caisse physique (POS) et sur votre boutique en ligne."
+                                actionHint="Synchronisé avec le réglage de paiement de votre boutique en ligne."
+                            >
+                                <div className="space-y-4">
+                                    <Field
+                                        label="Code marchand Orange Money (6 chiffres)"
+                                        hint="Saisissez uniquement les 6 chiffres de votre code marchand Sonatel (laissez vide pour le retirer)."
+                                    >
+                                        <input
+                                            type="text"
+                                            inputMode="numeric"
+                                            maxLength={6}
+                                            value={omMerchantCode}
+                                            onChange={(event) => setOmMerchantCode(event.target.value)}
+                                            placeholder="Code marchand à 6 chiffres"
+                                            className={inputClass}
+                                        />
+                                    </Field>
+                                    <button
+                                        type="button"
+                                        onClick={() => void runSave('om-merchant-code', async () => {
+                                            const saved = await orangeMoneyApi.updateMerchantCode(omMerchantCode.trim() || null);
+                                            setOmMerchantCode(saved.merchant_code || '');
+                                            setEcommerceDraft((current: any) => ({ ...current, orange_money_merchant_code: saved.merchant_code || '' }));
+                                            setEcommerceSite((current: any) => (current ? { ...current, orange_money_merchant_code: saved.merchant_code || null } : current));
+                                        }, 'Code marchand Orange Money enregistré.')}
+                                        disabled={savingKey === 'om-merchant-code'}
+                                        className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
+                                    >
+                                        <Save size={18} />
+                                        {savingKey === 'om-merchant-code' ? t('settings_workspace.actions.saving') : 'Enregistrer le code marchand'}
+                                    </button>
+                                </div>
+                            </SectionCard>
+                        )}
                         {canManageOrgSettings && storeList.length ? (
                             <SectionCard
                                 icon={<Store size={24} className="text-primary" />}

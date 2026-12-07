@@ -359,3 +359,43 @@ def test_pos_flow_security_and_sandbox_guard(monkeypatch):
     poll = client.get(f"/api/orange-money/payments/{intent['payment_ref']}")
     assert poll.status_code == 200
     assert poll.json()["status"] == "paid"
+
+
+def test_put_merchant_code_route(monkeypatch):
+    monkeypatch.setenv("ORANGE_MONEY_ENV", "sandbox")
+    db = FakeDatabase()
+    user = _make_user(user_id="merchant_cfg_1")
+    asyncio.run(db.business_accounts.insert_one({
+        "account_id": "acc_cfg_1",
+        "owner_user_id": "merchant_cfg_1",
+        "currency": "XOF",
+        "country_code": "SN",
+    }))
+
+    app, _ = _build_test_app(db, current_user=user)
+    client = TestClient(app)
+
+    ok = client.put("/api/orange-money/merchant-code", json={"merchant_code": "654321"})
+    assert ok.status_code == 200
+    assert ok.json() == {"ok": True, "merchant_code": "654321", "merchant_code_configured": True}
+    acc = asyncio.run(db.business_accounts.find_one({"owner_user_id": "merchant_cfg_1"}))
+    assert acc["ecommerce_orange_money_merchant_code"] == "654321"
+
+    bad = client.put("/api/orange-money/merchant-code", json={"merchant_code": "123"})
+    assert bad.status_code == 422
+
+    cleared = client.put("/api/orange-money/merchant-code", json={"merchant_code": ""})
+    assert cleared.status_code == 200
+    assert cleared.json() == {"ok": True, "merchant_code": None, "merchant_code_configured": False}
+
+    # Boutique hors Sénégal / XOF -> 422
+    non_sn_user = _make_user(user_id="merchant_fr_1")
+    asyncio.run(db.business_accounts.insert_one({
+        "account_id": "acc_fr_1",
+        "owner_user_id": "merchant_fr_1",
+        "currency": "EUR",
+        "country_code": "FR",
+    }))
+    app_fr, _ = _build_test_app(db, current_user=non_sn_user)
+    res_fr = TestClient(app_fr).put("/api/orange-money/merchant-code", json={"merchant_code": "654321"})
+    assert res_fr.status_code == 422

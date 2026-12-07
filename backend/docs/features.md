@@ -841,7 +841,7 @@ Stockman intègre l'API officielle **Orange Money Sénégal (Sonatel)** sur troi
    - Dès réception de la notification webhook, l'abonnement est automatiquement activé pour **30 jours** et journalisé dans l'historique de facturation.
 
 2. **Boutique en ligne e-commerce (`/shop/{slug}` + Denkma Pro)** :
-   - Chaque commerçant au Sénégal renseigne son propre **code marchand Orange Money à 6 chiffres** dans **Paramètres > Boutique en ligne > Paiement** (`orange_money_merchant_code`).
+   - Chaque commerçant au Sénégal renseigne son propre **code marchand Orange Money à 6 chiffres** directement dans **Paramètres > Ma boutique > Encaissement Orange Money** (Web et Mobile, également synchronisé dans **Paramètres > Boutique en ligne > Paiement** (`orange_money_merchant_code`)), sans avoir besoin d'activer la boutique en ligne pour encaisser en caisse physique.
    - Le client paie **en une seule fois le total de sa commande (articles + livraison)** directement vers le code marchand du commerçant ; Stockman ne collecte jamais ces fonds.
    - Sur la page de suivi de commande, si le commerçant a configuré un code marchand, un QR code dynamique et un lien **Max It** sont générés automatiquement (tout en conservant l'affichage du numéro manuel et du bouton « J'ai payé » en repli si un numéro téléphone est aussi renseigné).
    - Dès confirmation par webhook Orange Money, Stockman passe automatiquement le paiement à **`paid`** (`confirmed_by="orange_money"`), confirme la commande (`pending` → `confirmed`), réserve le stock et déclenche `ecommerce_denkma_service.validated(...)` si la livraison est assurée par **Denkma Pro** (réservation du transport sur le compte prépayé Denkma Pro du commerçant).

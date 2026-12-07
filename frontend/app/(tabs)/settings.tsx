@@ -27,7 +27,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 const { documentDirectory } = FileSystem;
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
-import { ecommerce as ecommerceApi, notifications as notificationsApi, settings as settingsApi, UserSettings, profile, stores as storesApi, Store, type EcommerceSite } from '../../services/api';
+import { ecommerce as ecommerceApi, notifications as notificationsApi, orangeMoney as orangeMoneyApi, settings as settingsApi, UserSettings, profile, stores as storesApi, Store, type EcommerceSite } from '../../services/api';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTheme } from '../../contexts/ThemeContext';
 import AiSupportModal from '../../components/AiSupportModal';
@@ -97,6 +97,7 @@ type SettingsSectionKey =
   | 'enterpriseHub'
   | 'organization'
   | 'storeIdentity'
+  | 'orangeMoneyPos'
   | 'storeEcommerce'
   | 'storeDocuments'
   | 'storeEmpty'
@@ -116,7 +117,7 @@ const SETTINGS_SECTION_GROUPS: SettingsSectionKey[][] = [
   ['storeEcommerce', 'accountAppGroup', 'storeGroup', 'organizationGroup', 'alertsGroup', 'supportGroup', 'securityGroup'],
   ['billing', 'profile'],
   ['team', 'enterpriseHub', 'organization'],
-  ['storeIdentity', 'storeDocuments', 'storeEmpty'],
+  ['storeIdentity', 'orangeMoneyPos', 'storeDocuments', 'storeEmpty'],
   ['accountAlerts', 'storeAlerts', 'tax', 'reminders', 'sync'],
   ['support', 'incident'],
   ['security', 'legal', 'data'],
@@ -130,6 +131,7 @@ const SETTINGS_SECTION_PARENT: Partial<Record<SettingsSectionKey, SettingsSectio
   enterpriseHub: 'organizationGroup',
   organization: 'organizationGroup',
   storeIdentity: 'storeGroup',
+  orangeMoneyPos: 'storeGroup',
   storeDocuments: 'storeGroup',
   storeEmpty: 'storeGroup',
   notifications: 'alertsGroup',
@@ -391,6 +393,7 @@ export default function SettingsScreen() {
     enterpriseHub: false,
     organization: false,
     storeIdentity: isStarterSettings,
+    orangeMoneyPos: false,
     storeEcommerce: false,
     storeDocuments: false,
     storeEmpty: isStarterSettings,
@@ -416,6 +419,8 @@ export default function SettingsScreen() {
   const [storeList, setStoreList] = useState<Store[]>([]);
   const [storeName, setStoreName] = useState('');
   const [storeAddress, setStoreAddress] = useState('');
+  const [omMerchantCode, setOmMerchantCode] = useState('');
+  const [savingOmMerchantCode, setSavingOmMerchantCode] = useState(false);
   const [ecommerceSite, setEcommerceSite] = useState<any | null>(null);
   const [ecommerceDraft, setEcommerceDraft] = useState<any>({});
   const [ecommerceSaving, setEcommerceSaving] = useState(false);
@@ -587,11 +592,15 @@ export default function SettingsScreen() {
     const isCurrent = () => version === loadVersionRef.current && settingsContextRef.current === settingsContext;
     setLoadError(null);
     try {
-      const [result, storesList] = await Promise.all([
+      const [result, storesList, omStatusRes] = await Promise.all([
         settingsApi.get(),
         storesApi.list().catch(() => null),
+        orangeMoneyApi.status().catch(() => null),
       ]);
       if (!isCurrent()) return;
+      if (omStatusRes) {
+        setOmMerchantCode(omStatusRes.merchant_code || '');
+      }
       if (storesList || !user?.active_store_id) loadedSettingsRef.current = settingsContext;
       setLoadedSettingsContext(settingsContext);
       setSettingsData(result);
@@ -813,6 +822,26 @@ export default function SettingsScreen() {
       showFeedback(t('settings_screen.e_mails_de_notification_de_la'));
     } catch {
       showFeedback(t('settings_screen.impossible_de_mettre_a_jour_les_4'), 'error');
+    }
+  }
+
+  async function saveOmMerchantCode() {
+    setSavingOmMerchantCode(true);
+    try {
+      const saved = await orangeMoneyApi.updateMerchantCode(omMerchantCode.trim() || null);
+      setOmMerchantCode(saved.merchant_code || '');
+      setEcommerceDraft((draft: any) => ({ ...draft, orange_money_merchant_code: saved.merchant_code || '' }));
+      setEcommerceSite((site: any) => (site ? { ...site, orange_money_merchant_code: saved.merchant_code || null } : site));
+      showFeedback(
+        saved.merchant_code
+          ? 'Code marchand Orange Money enregistré pour la caisse et la boutique.'
+          : 'Code marchand Orange Money supprimé.',
+        'success'
+      );
+    } catch (error: any) {
+      showFeedback(error?.message || "Impossible d'enregistrer le code marchand Orange Money.", 'error');
+    } finally {
+      setSavingOmMerchantCode(false);
     }
   }
 
@@ -1724,6 +1753,58 @@ export default function SettingsScreen() {
             <Ionicons name="save-outline" size={18} color={colors.primary} />
             <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '600' }}>
               {t('settings.save_store')}
+            </Text>
+          </TouchableOpacity>
+        </SettingsAccordionSection>
+        )}
+
+        {isOrgAdmin && (user?.currency || 'XOF') === 'XOF' && ecommerceSite?.mobile_money_available !== false && (
+        <SettingsAccordionSection
+          title="Encaissement Orange Money"
+          description="Code marchand à 6 chiffres pour la caisse physique et la boutique en ligne"
+          icon="qr-code-outline"
+          accentColor="#FF7900"
+          expanded={expandedSections.orangeMoneyPos}
+          onToggle={() => toggleSection('orangeMoneyPos')}
+          sectionKey="orangeMoneyPos"
+          styles={styles}
+          colors={colors}
+          variant="nested"
+        >
+          <Text style={styles.settingDesc}>
+            Renseignez votre code marchand Orange Money Sénégal (6 chiffres) pour générer des QR codes dynamiques directement en caisse physique (POS) et sur votre boutique en ligne.
+          </Text>
+
+          <View style={{ gap: Spacing.sm, marginTop: Spacing.md }}>
+            <TextInput
+              style={styles.input}
+              value={omMerchantCode}
+              onChangeText={setOmMerchantCode}
+              placeholder="Code marchand Orange Money (6 chiffres)"
+              placeholderTextColor={colors.textMuted}
+              keyboardType="number-pad"
+              maxLength={6}
+              accessibilityLabel="Code marchand Orange Money (caisse)"
+            />
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.syncButton,
+              {
+                backgroundColor: '#FF7900' + '18',
+                borderColor: '#FF7900' + '40',
+                alignSelf: 'stretch',
+                marginTop: Spacing.lg,
+                opacity: savingOmMerchantCode ? 0.6 : 1,
+              },
+            ]}
+            onPress={() => void saveOmMerchantCode()}
+            disabled={savingOmMerchantCode}
+          >
+            <Ionicons name="save-outline" size={18} color="#FF7900" />
+            <Text style={{ color: '#FF7900', fontSize: FontSize.sm, fontWeight: '700' }}>
+              {savingOmMerchantCode ? 'Enregistrement...' : 'Enregistrer le code marchand'}
             </Text>
           </TouchableOpacity>
         </SettingsAccordionSection>

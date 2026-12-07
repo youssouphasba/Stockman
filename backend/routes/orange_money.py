@@ -12,6 +12,7 @@ Webhook Sonatel idempotent (`POST /api/webhooks/orange-money`) + polling (`GET /
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import logging
 import os
 import uuid
@@ -20,6 +21,7 @@ from typing import Any, Awaitable, Callable, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from pydantic import BaseModel, Field
 
+import ecommerce_payment
 from services import orange_money_service
 from services.orange_money_service import OrangeMoneyError
 from services.pricing import resolve_plan_amount
@@ -29,6 +31,10 @@ logger = logging.getLogger("stockman.orange_money.routes")
 
 class SubscriptionOrangeMoneyRequest(BaseModel):
     plan: str = Field(..., min_length=2, max_length=32)
+
+
+class MerchantCodeUpdateRequest(BaseModel):
+    merchant_code: Optional[str] = Field(default=None, max_length=16)
 
 
 class PosOrangeMoneyQrRequest(BaseModel):
@@ -103,6 +109,48 @@ def create_orange_money_routers(
             "stockman_configured": orange_money_service.is_stockman_om_configured(),
             "merchant_code_configured": bool(merchant_code),
             "merchant_code": merchant_code,
+        }
+
+    @router.put("/api/orange-money/merchant-code")
+    async def update_merchant_orange_money_code(
+        payload: MerchantCodeUpdateRequest,
+        user: Any = Depends(require_auth),
+    ):
+        if getattr(user, "role", "") == "supplier":
+            raise HTTPException(status_code=403, detail="Accès réservé aux commerçants.")
+        owner_id = get_owner_id(user)
+        account_roles = getattr(user, "account_roles", None) or []
+        if (
+            owner_id != user.user_id
+            and getattr(user, "role", "") not in {"admin", "superadmin"}
+            and "org_admin" not in account_roles
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Seuls le propriétaire ou un administrateur de la boutique peuvent modifier le code marchand.",
+            )
+        account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0})
+        if not account_doc:
+            owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0}) or {"user_id": owner_id}
+            account_doc = await ensure_business_account_for_user_doc(owner_doc)
+        if not ecommerce_payment.mobile_money_offered(account_doc):
+            raise HTTPException(
+                status_code=422,
+                detail="Orange Money Sénégal est disponible uniquement pour les boutiques au Sénégal en XOF.",
+            )
+        try:
+            code = ecommerce_payment.merchant_code(payload.merchant_code)
+        except ecommerce_payment.PaymentError as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.message)
+
+        await db.business_accounts.update_one(
+            {"owner_user_id": owner_id},
+            {"$set": {"ecommerce_orange_money_merchant_code": code, "updated_at": datetime.now(timezone.utc)}},
+        )
+        return {
+            "ok": True,
+            "merchant_code": code,
+            "merchant_code_configured": bool(code),
         }
 
     @router.post("/api/billing/orange-money/checkout")

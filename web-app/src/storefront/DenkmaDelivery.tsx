@@ -134,7 +134,7 @@ const STYLES = {
         muted: 'text-[var(--sf-muted)]',
         summary: 'rounded-[var(--sf-radius)] bg-[var(--sf-surface)] p-4 text-sm leading-6',
         link: 'text-sm font-semibold underline underline-offset-4',
-        panel: 'relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[var(--sf-radius-lg)] bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-2xl sm:rounded-[var(--sf-radius-lg)]',
+        panel: 'relative flex h-[96dvh] w-full flex-col overflow-hidden rounded-t-[var(--sf-radius-lg)] bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:max-w-2xl sm:rounded-[var(--sf-radius-lg)]',
         button: 'inline-flex min-h-11 items-center justify-center rounded-[var(--sf-radius-pill)] bg-[var(--sf-accent)] px-6 text-sm font-semibold text-[var(--sf-on-accent)]',
         error: 'rounded-[var(--sf-radius)] border border-[var(--sf-text)] p-3 text-sm font-medium',
     },
@@ -144,7 +144,7 @@ const STYLES = {
         muted: 'text-slate-500',
         summary: 'rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-950',
         link: 'text-sm font-bold text-emerald-700 underline underline-offset-4',
-        panel: 'relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white text-slate-950 shadow-2xl sm:rounded-2xl',
+        panel: 'relative flex h-[96dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white text-slate-950 shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:max-w-2xl sm:rounded-2xl',
         button: 'inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-600 px-6 text-sm font-black text-white',
         error: 'rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700',
     },
@@ -182,14 +182,14 @@ export default function DenkmaDeliveryPicker({ delivery, variant, format }: {
                 <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
                     <div className="absolute inset-0 bg-black/50" onClick={delivery.cancel} aria-hidden="true" />
                     <div role="dialog" aria-modal="true" aria-label="Choisir le lieu de livraison avec Denkma" className={s.panel}>
-                        <div className="flex items-center justify-between gap-3 border-b border-black/10 px-5 py-3">
+                        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-black/10 px-4 py-2.5">
                             <p className="text-sm font-semibold">{pending.mode === 'home_to_relay' ? 'Choisissez votre point relais' : 'Indiquez votre position'}</p>
                             <button type="button" onClick={delivery.cancel} className={s.link}>Fermer</button>
                         </div>
                         {pending.embedded ? (
                             <>
-                                <iframe src={pending.url} title="Carte Denkma" allow="geolocation" className="h-[60vh] w-full border-0" />
-                                <div className="px-5 py-3 text-sm">
+                                <iframe src={pending.url} title="Carte Denkma" allow="geolocation" className="min-h-0 w-full flex-1 border-0 sm:h-[78vh] sm:flex-none" />
+                                <div className="shrink-0 border-t border-black/10 px-4 py-2 text-xs">
                                     <a href={pending.url} target="_blank" rel="noopener noreferrer" className={s.link}>Carte ou GPS bloqué ? Ouvrir dans un nouvel onglet</a>
                                 </div>
                             </>

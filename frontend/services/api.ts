@@ -4064,6 +4064,14 @@ export type OrangeMoneyIntent = {
 
 export const orangeMoney = {
   status: () => request<OrangeMoneyStatus>('/orange-money/status'),
+  updateMerchantCode: (merchantCode: string | null) =>
+    request<{ ok: boolean; merchant_code: string | null; merchant_code_configured: boolean }>(
+      '/orange-money/merchant-code',
+      {
+        method: 'PUT',
+        body: { merchant_code: merchantCode },
+      }
+    ),
   createSubscriptionCheckout: (plan: string) =>
     request<OrangeMoneyIntent>('/billing/orange-money/checkout', {
       method: 'POST',
