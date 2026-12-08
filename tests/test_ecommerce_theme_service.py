@@ -343,7 +343,7 @@ class PreviewTests(ThemeServiceTestCase):
         token, _ = run(self.service.create_preview(ACCOUNT, SLUG, source="published", capabilities=MOBILE, author_id="owner_a"))
         for bad in ("", "court", "x" * 300, None, 123, token[:-1] + ("A" if token[-1] != "A" else "B")):
             expect(self, ThemeServiceError, "preview_not_found", self.service.resolve_preview(bad))
-        self.clock.advance(minutes=31)
+        self.clock.advance(hours=25)
         expect(self, ThemeServiceError, "preview_not_found", self.service.resolve_preview(token))
 
     def test_naive_expiry_dates_from_mongo_are_compared_in_utc(self):

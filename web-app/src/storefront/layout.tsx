@@ -263,12 +263,10 @@ export function Footer({ settings, site, items, onNavigate }: { settings: ThemeS
     );
 }
 
-export function PreviewBanner({ expiresAt, siteEnabled }: { expiresAt?: string | null; siteEnabled?: boolean }) {
-    const date = expiresAt ? new Date(expiresAt) : null;
-    const time = date && !Number.isNaN(date.getTime()) ? `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}` : null;
+export function PreviewBanner({ siteEnabled }: { expiresAt?: string | null; siteEnabled?: boolean }) {
     return (
         <div role="status" className="border-b border-[#F59E0B] bg-[#FFFBEB] px-4 py-3 text-center text-sm font-semibold leading-6 text-[#78350F]">
-            Aperçu privé : ce rendu n'est visible qu'avec ce lien{time ? `, jusqu'à ${time}` : ''}. Les commandes et les messages sont désactivés.
+            Aperçu privé de votre boutique. Les commandes et les messages sont désactivés dans cet aperçu.
             {siteEnabled === false ? ' Le site public est actuellement désactivé.' : ''}
         </div>
     );

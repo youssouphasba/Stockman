@@ -1,6 +1,7 @@
 'use client';
 
 import { useFeedback } from './ui/Feedback';
+import { inputClass } from './ui/Field';
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Eye, History, LayoutTemplate, Palette, RefreshCw, RotateCcw, Save, Send, Shuffle, Sparkles, Trash2 } from 'lucide-react';
 import { ecommerce as ecommerceApi } from '../services/api';
@@ -57,6 +58,7 @@ export default function EcommerceAppearancePanel({
     // Images importées pendant la session, affichées avant même l'enregistrement du brouillon.
     const [mediaCache, setMediaCache] = useState<Record<string, ThemeMediaItem>>({});
     const [editorOpen, setEditorOpen] = useState(false);
+    const [modelsOpen, setModelsOpen] = useState(false);
     const [aiPrompt, setAiPrompt] = useState('');
     const [aiExtractLogo, setAiExtractLogo] = useState(true);
     const [aiBusy, setAiBusy] = useState(false);
@@ -207,76 +209,45 @@ export default function EcommerceAppearancePanel({
 
             {state && (
                 <div className="mt-5 space-y-5">
-                    {canEdit && (
-                        <div className="rounded-2xl border border-amber-400/30 bg-amber-500/[0.06] p-4 space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="flex items-center gap-2 text-sm font-black text-white">
-                                    <Sparkles size={16} className="text-amber-300" />
-                                    Relooker ma boutique avec l'IA
-                                </p>
-                                {aiQuota && (
-                                    <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-xs font-bold text-slate-300">
-                                        {aiQuota.remaining} / {aiQuota.limit} restants ce mois
-                                    </span>
-                                )}
-                            </div>
-                            <p className="text-xs leading-5 text-slate-300">
-                                Décrivez votre style en une phrase : l'IA choisit le modèle, les couleurs (en reprenant votre logo si coché), les titres et la réassurance, puis prépare un brouillon sans publier tout de suite.
+                    <div className="flex flex-col gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4 md:flex-row md:items-center md:justify-between">
+                        <div>
+                            <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                                Modèle {hasDraft ? 'du brouillon' : 'publié'} : {state.model.name}
                             </p>
-                            <div className="flex flex-wrap gap-1.5">
-                                {[
-                                    'Boutique mode chic, photos portrait, tons crème et élégants',
-                                    'Cosmétiques naturels chaleureux, tons sable doux',
-                                    'Épicerie / restaurant rapide, clair, catégories visibles',
-                                    'High-Tech moderne sombre, style net et contrasté',
-                                ].map((presetText) => (
-                                    <button
-                                        key={presetText}
-                                        type="button"
-                                        disabled={aiBusy || busy}
-                                        onClick={() => setAiPrompt(presetText)}
-                                        className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-50"
-                                    >
-                                        {presetText.split(',')[0]}
-                                    </button>
-                                ))}
-                            </div>
-                            <div className="flex flex-col gap-2 sm:flex-row">
-                                <input
-                                    type="text"
-                                    value={aiPrompt}
-                                    onChange={(e) => setAiPrompt(e.target.value)}
-                                    placeholder="Ex. Boutique de vêtements à Dakar, style éditorial sobre et chic"
-                                    disabled={aiBusy || busy}
-                                    className="flex-1 rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-primary outline-none"
-                                />
+                            <p className="mt-1 text-sm leading-6 text-slate-300">
+                                Personnalisez vos sections, couleurs, polices et aperçu mobile, tablette ou ordinateur dans le Studio visuel.
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap shrink-0 gap-2">
+                            {capabilities?.change_model && state.models.length > 1 && (
                                 <button
                                     type="button"
-                                    disabled={aiBusy || busy || aiPrompt.trim().length < 3 || (aiQuota !== null && aiQuota.remaining <= 0)}
-                                    onClick={() => void runAiThemeGeneration()}
-                                    className={primaryButton}
+                                    className={secondaryButton}
+                                    onClick={() => setModelsOpen((open) => !open)}
+                                    aria-expanded={modelsOpen}
                                 >
-                                    <Sparkles size={16} />
-                                    {aiBusy ? 'Génération...' : 'Générer un brouillon'}
+                                    <Shuffle size={16} />
+                                    {modelsOpen ? 'Masquer les modèles' : `Changer de modèle (${state.models.length})`}
                                 </button>
-                            </div>
-                            <label className="inline-flex items-center gap-2 text-xs text-slate-300">
-                                <input
-                                    type="checkbox"
-                                    checked={aiExtractLogo}
-                                    onChange={(e) => setAiExtractLogo(e.target.checked)}
-                                    disabled={aiBusy}
-                                    className="h-4 w-4 rounded border-white/20 bg-white/10"
-                                />
-                                Extraire automatiquement les couleurs depuis mon logo (sans surcoût)
-                            </label>
-                            {aiError && <p role="alert" className="text-xs font-bold text-rose-300">{aiError}</p>}
-                            {aiNotice && <p role="status" className="text-xs font-bold text-emerald-300">{aiNotice}</p>}
+                            )}
+                            {capabilities?.structure_edit && isStructureEditable(state.model.id) && (
+                                <button
+                                    type="button"
+                                    className={primaryButton}
+                                    disabled={busy || dirty}
+                                    title={dirty ? "Enregistrez ou annulez d'abord vos modifications" : undefined}
+                                    onClick={() => setEditorOpen(true)}
+                                >
+                                    <LayoutTemplate size={16} />
+                                    Ouvrir le Studio visuel
+                                </button>
+                            )}
                         </div>
-                    )}
-                    {capabilities?.change_model && state.models.length > 1 && (
-                        <div>
-                            <p className="text-sm font-black text-white">Modèles</p>
+                    </div>
+
+                    {capabilities?.change_model && state.models.length > 1 && modelsOpen && (
+                        <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+                            <p className="text-sm font-black text-white">Bibliothèque de modèles</p>
                             <div className="mt-3 grid gap-3 md:grid-cols-2">
                                 {state.models.map((model) => {
                                     const current = model.id === state.model.id;
@@ -309,14 +280,71 @@ export default function EcommerceAppearancePanel({
                         </div>
                     )}
 
-                    <p className="text-sm text-slate-300">Modèle {hasDraft ? 'du brouillon' : 'publié'} : <span className="font-black text-white">{state.model.name}</span></p>
-
-                    {capabilities?.structure_edit && isStructureEditable(state.model.id) && (
-                        <div className="flex flex-col gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4 md:flex-row md:items-center md:justify-between">
-                            <p className="text-sm leading-6 text-slate-300">Éditeur visuel : ajoutez, supprimez et réorganisez les sections et leurs éléments, réglez chaque section et vérifiez le rendu sur mobile, tablette et ordinateur.</p>
-                            <button type="button" className={primaryButton} disabled={busy || dirty} title={dirty ? "Enregistrez ou annulez d'abord vos modifications" : undefined} onClick={() => setEditorOpen(true)}>
-                                <LayoutTemplate size={16} />Ouvrir le Studio visuel
-                            </button>
+                    {canEdit && (
+                        <div className="rounded-2xl border border-amber-400/30 bg-amber-500/[0.06] p-4 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="flex items-center gap-2 text-sm font-black text-white">
+                                    <Sparkles size={16} className="text-amber-300" />
+                                    Relooker ma boutique avec l'IA
+                                </p>
+                                {aiQuota && (
+                                    <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-xs font-bold text-slate-300">
+                                        {aiQuota.remaining} / {aiQuota.limit} restants ce mois
+                                    </span>
+                                )}
+                            </div>
+                            <p className="text-xs leading-5 text-slate-300">
+                                Décrivez votre style en une phrase : l'IA choisit le modèle, harmonise les couleurs, rédige les titres et prépare un brouillon prêt à prévisualiser.
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                                {[
+                                    'Boutique mode chic, photos portrait, tons crème et élégants',
+                                    'Cosmétiques naturels chaleureux, tons sable doux',
+                                    'Épicerie / restaurant rapide, clair, catégories visibles',
+                                    'High-Tech moderne sombre, style net et contrasté',
+                                ].map((presetText) => (
+                                    <button
+                                        key={presetText}
+                                        type="button"
+                                        disabled={aiBusy || busy}
+                                        onClick={() => setAiPrompt(presetText)}
+                                        className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-50"
+                                    >
+                                        {presetText.split(',')[0]}
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="flex flex-col gap-2 sm:flex-row">
+                                <input
+                                    type="text"
+                                    value={aiPrompt}
+                                    onChange={(e) => setAiPrompt(e.target.value)}
+                                    placeholder="Ex. Boutique de vêtements à Dakar, style éditorial sobre et chic"
+                                    disabled={aiBusy || busy}
+                                    className={`${inputClass} flex-1`}
+                                />
+                                <button
+                                    type="button"
+                                    disabled={aiBusy || busy || aiPrompt.trim().length < 3 || (aiQuota !== null && aiQuota.remaining <= 0)}
+                                    onClick={() => void runAiThemeGeneration()}
+                                    className={primaryButton}
+                                >
+                                    <Sparkles size={16} />
+                                    {aiBusy ? 'Génération...' : 'Générer un brouillon'}
+                                </button>
+                            </div>
+                            <label className="inline-flex items-center gap-2 text-xs text-slate-300">
+                                <input
+                                    type="checkbox"
+                                    checked={aiExtractLogo}
+                                    onChange={(e) => setAiExtractLogo(e.target.checked)}
+                                    disabled={aiBusy}
+                                    className="h-4 w-4 rounded border-white/20 bg-white/10"
+                                />
+                                Reprendre automatiquement les couleurs de mon logo
+                            </label>
+                            {aiError && <p role="alert" className="text-xs font-bold text-rose-300">{aiError}</p>}
+                            {aiNotice && <p role="status" className="text-xs font-bold text-emerald-300">{aiNotice}</p>}
                         </div>
                     )}
 

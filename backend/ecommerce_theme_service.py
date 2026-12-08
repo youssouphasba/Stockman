@@ -51,7 +51,7 @@ from ecommerce_themes import (
 
 logger = logging.getLogger(__name__)
 
-PREVIEW_TTL = timedelta(minutes=30)
+PREVIEW_TTL = timedelta(hours=24)
 HISTORY_LIMIT = 50
 PREVIEW_SOURCES = ("draft", "published", "model")
 # Catégories proposées dans les réglages : longueur alignée sur le champ « Catégorie » du registre.
