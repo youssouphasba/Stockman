@@ -68,12 +68,123 @@ import ScreenGuide, { GuideStep } from './ScreenGuide';
 import { mergeAccountingOfflineState } from '../services/offlineState';
 import { hasModulePermission, getAccessContext } from '../utils/access';
 
-const PERIODS = [
-    { label: '7j', value: 7 },
-    { label: '30j', value: 30 },
-    { label: '90j', value: 90 },
-    { label: '1an', value: 365 },
-];
+type PeriodMode = '7d' | 'month' | 'quarter' | 'year' | 'custom';
+
+type ResolvedPeriodRange = {
+    startDate: string;
+    endDate: string;
+    previousStartDate: string;
+    previousEndDate: string;
+    label: string;
+    daysCount: number;
+};
+
+function toYmd(year: number, month: number, day: number): string {
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function localDateToYmd(date: Date): string {
+    return toYmd(date.getFullYear(), date.getMonth() + 1, date.getDate());
+}
+
+function daysInCalendarMonth(year: number, month: number): number {
+    return new Date(year, month, 0).getDate();
+}
+
+function resolveAccountingRange(
+    mode: PeriodMode,
+    monthRef: { year: number; month: number },
+    quarterRef: { year: number; quarter: number },
+    yearRef: number,
+    customStart: string,
+    customEnd: string,
+    locale: string,
+): ResolvedPeriodRange {
+    const now = new Date();
+    if (mode === '7d') {
+        const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const start = new Date(end);
+        start.setDate(start.getDate() - 6);
+        const prevEnd = new Date(start);
+        prevEnd.setDate(prevEnd.getDate() - 1);
+        const prevStart = new Date(prevEnd);
+        prevStart.setDate(prevStart.getDate() - 6);
+        return {
+            startDate: localDateToYmd(start),
+            endDate: localDateToYmd(end),
+            previousStartDate: localDateToYmd(prevStart),
+            previousEndDate: localDateToYmd(prevEnd),
+            label: '7 derniers jours',
+            daysCount: 7,
+        };
+    }
+
+    if (mode === 'quarter') {
+        const { year, quarter } = quarterRef;
+        const startMonth = (quarter - 1) * 3 + 1;
+        const endMonth = quarter * 3;
+        const endDay = daysInCalendarMonth(year, endMonth);
+        const prev = quarter === 1 ? { year: year - 1, quarter: 4 } : { year, quarter: quarter - 1 };
+        const prevStartMonth = (prev.quarter - 1) * 3 + 1;
+        const prevEndMonth = prev.quarter * 3;
+        const prevEndDay = daysInCalendarMonth(prev.year, prevEndMonth);
+        const daysCount = Math.max(
+            1,
+            Math.round((new Date(year, endMonth - 1, endDay).getTime() - new Date(year, startMonth - 1, 1).getTime()) / 86400000) + 1,
+        );
+        return {
+            startDate: toYmd(year, startMonth, 1),
+            endDate: toYmd(year, endMonth, endDay),
+            previousStartDate: toYmd(prev.year, prevStartMonth, 1),
+            previousEndDate: toYmd(prev.year, prevEndMonth, prevEndDay),
+            label: `T${quarter} ${year}`,
+            daysCount,
+        };
+    }
+
+    if (mode === 'year') {
+        return {
+            startDate: toYmd(yearRef, 1, 1),
+            endDate: toYmd(yearRef, 12, 31),
+            previousStartDate: toYmd(yearRef - 1, 1, 1),
+            previousEndDate: toYmd(yearRef - 1, 12, 31),
+            label: String(yearRef),
+            daysCount: yearRef % 4 === 0 && (yearRef % 100 !== 0 || yearRef % 400 === 0) ? 366 : 365,
+        };
+    }
+
+    if (mode === 'custom' && customStart && customEnd) {
+        const start = new Date(`${customStart}T00:00:00`);
+        const end = new Date(`${customEnd}T00:00:00`);
+        const daysCount = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000) + 1);
+        const prevEnd = new Date(start);
+        prevEnd.setDate(prevEnd.getDate() - 1);
+        const prevStart = new Date(prevEnd);
+        prevStart.setDate(prevStart.getDate() - daysCount + 1);
+        return {
+            startDate: customStart,
+            endDate: customEnd,
+            previousStartDate: localDateToYmd(prevStart),
+            previousEndDate: localDateToYmd(prevEnd),
+            label: `${customStart} - ${customEnd}`,
+            daysCount,
+        };
+    }
+
+    const { year, month } = monthRef;
+    const endDay = daysInCalendarMonth(year, month);
+    const prev = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+    const prevEndDay = daysInCalendarMonth(prev.year, prev.month);
+    const formatted = new Intl.DateTimeFormat(locale || 'fr-FR', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1));
+    return {
+        startDate: toYmd(year, month, 1),
+        endDate: toYmd(year, month, endDay),
+        previousStartDate: toYmd(prev.year, prev.month, 1),
+        previousEndDate: toYmd(prev.year, prev.month, prevEndDay),
+        label: formatted.charAt(0).toUpperCase() + formatted.slice(1),
+        daysCount: endDay,
+    };
+}
 
 const EXPENSE_CATEGORY_KEYS = [
     { value: 'rent', labelKey: 'accounting.cat_rent' },
@@ -83,19 +194,6 @@ const EXPENSE_CATEGORY_KEYS = [
     { value: 'merchandise', labelKey: 'accounting.cat_purchases' },
     { value: 'other', labelKey: 'accounting.cat_other' },
 ];
-
-type MonthlyGroup<T> = {
-    key: string;
-    label: string;
-    shortLabel: string;
-    total: number;
-    itemCount: number;
-    year: number;
-    month: number;
-    items: T[];
-};
-
-type ReviewMode = 'all' | 'month' | 'year';
 
 type ConsolidatedStoreStat = {
     store_id: string;
@@ -125,122 +223,6 @@ type AccountingRange = {
     endDate: string;
 };
 
-function getPreviousAccountingRange(period: number, startDate?: string, endDate?: string) {
-    if (startDate && endDate) {
-        const start = new Date(`${startDate}T00:00:00`);
-        const end = new Date(`${endDate}T00:00:00`);
-        const durationDays = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000) + 1);
-        const previousEnd = new Date(start);
-        previousEnd.setDate(previousEnd.getDate() - 1);
-        const previousStart = new Date(previousEnd);
-        previousStart.setDate(previousStart.getDate() - durationDays + 1);
-        return {
-            startDate: previousStart.toISOString().slice(0, 10),
-            endDate: previousEnd.toISOString().slice(0, 10),
-        };
-    }
-
-    const previousEnd = new Date();
-    previousEnd.setDate(previousEnd.getDate() - period);
-    const previousStart = new Date(previousEnd);
-    previousStart.setDate(previousStart.getDate() - period + 1);
-    return {
-        startDate: previousStart.toISOString().slice(0, 10),
-        endDate: previousEnd.toISOString().slice(0, 10),
-    };
-}
-
-function getCurrentAccountingRange(period: number, startDate?: string, endDate?: string): AccountingRange {
-    if (startDate && endDate) {
-        return { startDate, endDate };
-    }
-
-    const end = new Date();
-    const start = new Date(end);
-    start.setDate(start.getDate() - period + 1);
-    return {
-        startDate: start.toISOString().slice(0, 10),
-        endDate: end.toISOString().slice(0, 10),
-    };
-}
-
-function buildMonthlyGroups<T>(
-    items: T[],
-    getDate: (item: T) => string | undefined,
-    getAmount: (item: T) => number,
-    locale: string,
-): MonthlyGroup<T>[] {
-    const formatter = new Intl.DateTimeFormat(locale || 'fr-FR', { month: 'long', year: 'numeric' });
-    const shortFormatter = new Intl.DateTimeFormat(locale || 'fr-FR', { month: 'short' });
-    const groups = new Map<string, MonthlyGroup<T>>();
-    const makeGroup = (year: number, month: number): MonthlyGroup<T> => {
-        const key = `${year}-${String(month).padStart(2, '0')}`;
-        const monthDate = new Date(year, month - 1, 1);
-        const baseLabel = formatter.format(monthDate);
-        const label = baseLabel.charAt(0).toUpperCase() + baseLabel.slice(1);
-        const baseShortLabel = shortFormatter.format(monthDate).replace('.', '');
-        const shortLabel = baseShortLabel.charAt(0).toUpperCase() + baseShortLabel.slice(1);
-        return {
-            key,
-            label,
-            shortLabel,
-            total: 0,
-            itemCount: 0,
-            year,
-            month,
-            items: [],
-        };
-    };
-    const years = new Set<number>([new Date().getFullYear()]);
-
-    items.forEach((item) => {
-        const rawDate = getDate(item);
-        if (!rawDate) return;
-
-        const parsedDate = new Date(rawDate);
-        if (Number.isNaN(parsedDate.getTime())) return;
-
-        const year = parsedDate.getFullYear();
-        const month = parsedDate.getMonth() + 1;
-        const key = `${year}-${String(month).padStart(2, '0')}`;
-        const amount = getAmount(item) || 0;
-        years.add(year);
-        const current = groups.get(key);
-
-        if (current) {
-            current.total += amount;
-            current.itemCount += 1;
-            current.items.push(item);
-            return;
-        }
-
-        const nextGroup = makeGroup(year, month);
-        nextGroup.total = amount;
-        nextGroup.itemCount = 1;
-        nextGroup.items = [item];
-        groups.set(key, nextGroup);
-    });
-
-    const now = new Date();
-    Array.from(years).forEach((year) => {
-        const maxMonth = year === now.getFullYear() ? now.getMonth() + 1 : 12;
-        for (let month = 1; month <= maxMonth; month += 1) {
-            const key = `${year}-${String(month).padStart(2, '0')}`;
-            if (!groups.has(key)) groups.set(key, makeGroup(year, month));
-        }
-    });
-
-    return Array.from(groups.values()).sort((a, b) => b.key.localeCompare(a.key));
-}
-
-function getAvailableYears<T>(groups: MonthlyGroup<T>[]) {
-    return Array.from(new Set(groups.map((group) => group.year))).sort((a, b) => b - a);
-}
-
-function getMonthGroupsForYear<T>(groups: MonthlyGroup<T>[], year: number) {
-    return groups.filter((group) => group.year === year);
-}
-
 export default function Accounting() {
     const { confirm: confirmDialog, notify } = useFeedback();
     // Solde de départ de la caisse : sert à estimer l'argent disponible (finance_report.cash_position).
@@ -248,7 +230,7 @@ export default function Accounting() {
     const [openingCashAmount, setOpeningCashAmount] = useState('');
     const [openingCashDate, setOpeningCashDate] = useState('');
     const [savingOpeningCash, setSavingOpeningCash] = useState(false);
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const { formatDate, formatCurrency } = useDateFormatter();
     const [stats, setStats] = useState<AccountingStats | null>(null);
     const [comparisonStats, setComparisonStats] = useState<AccountingStats | null>(null);
@@ -259,15 +241,24 @@ export default function Accounting() {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [expenses, setExpenses] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    const [period, setPeriod] = useState(30);
+    const [periodMode, setPeriodMode] = useState<PeriodMode>('month');
+    const [selectedMonthDate, setSelectedMonthDate] = useState(() => {
+        const now = new Date();
+        return { year: now.getFullYear(), month: now.getMonth() + 1 };
+    });
+    const [selectedQuarter, setSelectedQuarter] = useState(() => {
+        const now = new Date();
+        return { year: now.getFullYear(), quarter: Math.floor(now.getMonth() / 3) + 1 };
+    });
+    const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
     const [accountingGoals, setAccountingGoals] = useState<AccountingGoals>({});
     const [goalDraft, setGoalDraft] = useState({ revenue: '', netMargin: '', maxExpenseRatio: '' });
     const [savingGoals, setSavingGoals] = useState(false);
 
     // Custom date range
-    const [useCustomRange, setUseCustomRange] = useState(false);
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
+    const [appliedCustomRange, setAppliedCustomRange] = useState({ startDate: '', endDate: '' });
 
     // Modals
     const [showExpenseModal, setShowExpenseModal] = useState(false);
@@ -276,7 +267,7 @@ export default function Accounting() {
 
     // Expense form
     const [editingExpense, setEditingExpense] = useState<any>(null);
-    const [newExpense, setNewExpense] = useState({ category: 'other', amount: '', description: '' });
+    const [newExpense, setNewExpense] = useState({ category: 'other', amount: '', description: '', date: localDateToYmd(new Date()) });
     const [saving, setSaving] = useState(false);
     const [customCategories, setCustomCategories] = useState<string[]>([]);
     const [categorySuggestion, setCategorySuggestion] = useState<{ category: string; label: string; confidence: number } | null>(null);
@@ -309,16 +300,6 @@ export default function Accounting() {
     const [invoiceBusyId, setInvoiceBusyId] = useState<string | null>(null);
     const [cancellingSaleId, setCancellingSaleId] = useState<string | null>(null);
     const [pendingSummary, setPendingSummary] = useState({ pendingInvoices: 0, pendingExpenses: 0, pendingSaleCancellations: 0, pendingTotal: 0 });
-    const [expandedExpenseMonths, setExpandedExpenseMonths] = useState<Record<string, boolean>>({});
-    const [expandedSalesMonths, setExpandedSalesMonths] = useState<Record<string, boolean>>({});
-    const [expenseReviewMode, setExpenseReviewMode] = useState<ReviewMode>('month');
-    const [salesReviewMode, setSalesReviewMode] = useState<ReviewMode>('month');
-    const [selectedExpenseMonthKey, setSelectedExpenseMonthKey] = useState<string | null>(null);
-    const [selectedSalesMonthKey, setSelectedSalesMonthKey] = useState<string | null>(null);
-    const [selectedExpenseYear, setSelectedExpenseYear] = useState<number | null>(null);
-    const [selectedSalesYear, setSelectedSalesYear] = useState<number | null>(null);
-    const [selectedExpenseYearMonthKey, setSelectedExpenseYearMonthKey] = useState<string>('all');
-    const [selectedSalesYearMonthKey, setSelectedSalesYearMonthKey] = useState<string>('all');
     const rightPanelRef = useRef<HTMLDivElement>(null);
 
     // Free invoice creation
@@ -343,7 +324,18 @@ export default function Accounting() {
     const [monthlyReport, setMonthlyReport] = useState('');
     const [reportLoading, setReportLoading] = useState(false);
 
-    const { i18n } = useTranslation();
+    const activeRange = React.useMemo(
+        () => resolveAccountingRange(
+            periodMode,
+            selectedMonthDate,
+            selectedQuarter,
+            selectedYear,
+            appliedCustomRange.startDate,
+            appliedCustomRange.endDate,
+            i18n.language,
+        ),
+        [periodMode, selectedMonthDate, selectedQuarter, selectedYear, appliedCustomRange, i18n.language],
+    );
 
     const confirmDiscardChanges = async (onConfirm: () => void) => {
         const title = t('common.unsaved_changes_title', { defaultValue: 'Modifications non enregistrées' });
@@ -357,6 +349,7 @@ export default function Accounting() {
         category: newExpense.category,
         amount: newExpense.amount,
         description: newExpense.description,
+        date: newExpense.date,
         newCategoryDraft,
         editingId: editingExpense?.expense_id || '',
     });
@@ -386,9 +379,9 @@ export default function Accounting() {
     };
 
     useEffect(() => {
-        if (!useCustomRange) loadData();
-        else if (startDate && endDate) loadData(startDate, endDate);
-    }, [period, useCustomRange, salesChannel]);
+        if (periodMode === 'custom' && (!appliedCustomRange.startDate || !appliedCustomRange.endDate)) return;
+        loadData();
+    }, [activeRange.startDate, activeRange.endDate, salesChannel]);
 
     useEffect(() => {
         Promise.allSettled([settingsApi.get(), authApi.me(), storesApi.list()]).then(([settingsRes, userRes, storesRes]) => {
@@ -408,27 +401,19 @@ export default function Accounting() {
         }).catch(() => {});
     }, []);
 
-    const loadData = async (sd: string = '', ed: string = '') => {
+    const loadData = async (rangeOverride?: ResolvedPeriodRange) => {
+        const target = rangeOverride || activeRange;
         setLoading(true);
         try {
-            const currentRange = getCurrentAccountingRange(period, sd, ed);
-            const previousRange = getPreviousAccountingRange(period, sd, ed);
-            const currentYear = new Date().getFullYear();
-            const monthlyStartDate = `${currentYear}-01-01`;
-            const monthlyEndDate = new Date().toISOString().slice(0, 10);
+            const currentRange = { startDate: target.startDate, endDate: target.endDate };
+            const previousRange = { startDate: target.previousStartDate, endDate: target.previousEndDate };
             const [statsRes, expensesRes, salesHistoryRes, invoicesRes, comparisonRes, consolidatedRes] = await Promise.allSettled([
-                sd || ed
-                    ? accountingApi.getStats(undefined, sd, ed, salesChannel)
-                    : accountingApi.getStats(period, undefined, undefined, salesChannel),
-                expensesApi.list(undefined, monthlyStartDate, monthlyEndDate, 0, 1000),
-                accountingApi.getSalesHistory(undefined, monthlyStartDate, monthlyEndDate, 0, 1000),
-                sd || ed
-                    ? accountingApi.getInvoices(undefined, sd, ed, 0, 30)
-                    : accountingApi.getInvoices(period, undefined, undefined, 0, 30),
+                accountingApi.getStats(undefined, target.startDate, target.endDate, salesChannel),
+                expensesApi.list(undefined, target.startDate, target.endDate, 0, 1000),
+                accountingApi.getSalesHistory(undefined, target.startDate, target.endDate, 0, 1000),
+                accountingApi.getInvoices(undefined, target.startDate, target.endDate, 0, 100),
                 accountingApi.getStats(undefined, previousRange.startDate, previousRange.endDate, salesChannel),
-                storesApi.getConsolidatedStats(sd || ed
-                    ? Math.max(1, Math.round((new Date(ed).getTime() - new Date(sd).getTime()) / 86400000) + 1)
-                    : period),
+                storesApi.getConsolidatedStats(target.daysCount),
             ]);
             const merged = mergeAccountingOfflineState({
                 recentSales: salesHistoryRes.status === 'fulfilled' && Array.isArray(salesHistoryRes.value.items) ? salesHistoryRes.value.items : [],
@@ -459,8 +444,7 @@ export default function Accounting() {
     const handleGenerateAnalysis = async () => {
         setAiLoading(true);
         try {
-            const days = useCustomRange ? Math.max(1, Math.round((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000) + 1) : period;
-            const res = await aiApi.plAnalysis(i18n.language, days);
+            const res = await aiApi.plAnalysis(i18n.language, activeRange.daysCount);
             setAiAnalysis(res.analysis);
         } catch (err) {
             console.error('AI analysis error', err);
@@ -515,13 +499,14 @@ export default function Accounting() {
 
     const handleApplyCustomRange = () => {
         if (startDate && endDate) {
-            loadData(startDate, endDate);
+            setAppliedCustomRange({ startDate, endDate });
         }
     };
 
     const handleOpenAddExpense = () => {
         setEditingExpense(null);
-        const baseline = { category: 'other', amount: '', description: '' };
+        const defaultDate = activeRange.endDate < localDateToYmd(new Date()) ? activeRange.endDate : localDateToYmd(new Date());
+        const baseline = { category: 'other', amount: '', description: '', date: defaultDate };
         setNewExpense(baseline);
         setNewCategoryDraft('');
         setCategorySuggestion(null);
@@ -531,7 +516,10 @@ export default function Accounting() {
 
     const handleOpenEditExpense = (exp: any) => {
         setEditingExpense(exp);
-        const baseline = { category: exp.category, amount: String(exp.amount), description: exp.description || '' };
+        const existingDate = typeof exp.created_at === 'string' && exp.created_at.length >= 10
+            ? exp.created_at.slice(0, 10)
+            : localDateToYmd(new Date());
+        const baseline = { category: exp.category, amount: String(exp.amount), description: exp.description || '', date: existingDate };
         setNewExpense(baseline);
         setNewCategoryDraft('');
         setCategorySuggestion(null);
@@ -577,14 +565,19 @@ export default function Accounting() {
         if (!newExpense.amount) return;
         setSaving(true);
         try {
-            const payload = { ...newExpense, amount: parseFloat(newExpense.amount) };
+            const payload = {
+                category: newExpense.category,
+                amount: parseFloat(newExpense.amount),
+                description: newExpense.description,
+                date: newExpense.date ? `${newExpense.date}T12:00:00Z` : undefined,
+            };
             if (editingExpense) {
                 await expensesApi.update(editingExpense.expense_id, payload);
             } else {
                 await expensesApi.create(payload);
             }
             setShowExpenseModal(false);
-            loadData(useCustomRange ? startDate : undefined, useCustomRange ? endDate : undefined);
+            loadData();
         } catch (err) {
             console.error("Save expense error", err);
         } finally {
@@ -596,7 +589,7 @@ export default function Accounting() {
         if (!(await confirmDialog(t('accounting.confirm_delete_expense')))) return;
         try {
             await expensesApi.delete(id);
-            loadData(useCustomRange ? startDate : undefined, useCustomRange ? endDate : undefined);
+            loadData();
         } catch (err) {
             console.error("Delete expense error", err);
         }
@@ -623,7 +616,7 @@ export default function Accounting() {
                 setSelectedInvoice(invoice);
             }
             setRightTab('invoices');
-            await loadData(useCustomRange ? startDate : undefined, useCustomRange ? endDate : undefined);
+            await loadData();
         } catch (err) {
             console.error('Invoice creation error', err);
         } finally {
@@ -697,7 +690,7 @@ export default function Accounting() {
             }
             setShowFreeInvoiceModal(false);
             setRightTab('invoices');
-            await loadData(useCustomRange ? startDate : undefined, useCustomRange ? endDate : undefined);
+            await loadData();
         } catch (err) {
             console.error('Free invoice error', err);
         } finally {
@@ -712,7 +705,7 @@ export default function Accounting() {
         setCancellingSaleId(saleId);
         try {
             await salesApi.cancel(saleId);
-            await loadData(useCustomRange ? startDate : undefined, useCustomRange ? endDate : undefined);
+            await loadData();
         } catch (err: any) {
             notify(err.message || t('accounting.cancel_sale_error', { defaultValue: "Impossible d'annuler cette vente pour le moment." }), 'error');
         } finally {
@@ -742,9 +735,9 @@ export default function Accounting() {
         try {
             const response = await accountingApi.getKpiDetails(
                 metric,
-                useCustomRange ? undefined : period,
-                useCustomRange ? startDate : undefined,
-                useCustomRange ? endDate : undefined,
+                undefined,
+                activeRange.startDate,
+                activeRange.endDate,
             );
             setDetail(response);
         } catch (err) {
@@ -766,113 +759,15 @@ export default function Accounting() {
         () => expenses.filter(e => filterExpenseCategory === 'all' || e.category === filterExpenseCategory),
         [expenses, filterExpenseCategory],
     );
-    const monthlyExpenseGroups = React.useMemo(
-        () => buildMonthlyGroups(
-            filteredExpenses,
-            (expense) => expense.created_at,
-            (expense) => Number(expense.amount || 0),
-            i18n.language,
-        ),
-        [filteredExpenses, i18n.language],
+    const totalFilteredExpenses = React.useMemo(
+        () => filteredExpenses.reduce((sum, exp) => sum + Number(exp.amount || 0), 0),
+        [filteredExpenses],
     );
     // Historique des ventes limité au canal de la vue choisie.
     const channelSales = React.useMemo(
         () => (isChannelView ? salesHistory.filter((sale) => (sale.source === 'ecommerce' ? 'ecommerce' : 'physical') === salesChannel) : salesHistory),
         [salesHistory, salesChannel, isChannelView],
     );
-    const monthlySalesGroups = React.useMemo(
-        () => buildMonthlyGroups(
-            channelSales,
-            (sale) => sale.created_at,
-            (sale) => sale.total_amount,
-            i18n.language,
-        ),
-        [channelSales, i18n.language],
-    );
-    const expenseYears = React.useMemo(() => getAvailableYears(monthlyExpenseGroups), [monthlyExpenseGroups]);
-    const salesYears = React.useMemo(() => getAvailableYears(monthlySalesGroups), [monthlySalesGroups]);
-    const expenseYearGroups = React.useMemo(
-        () => (selectedExpenseYear == null ? [] : getMonthGroupsForYear(monthlyExpenseGroups, selectedExpenseYear)),
-        [monthlyExpenseGroups, selectedExpenseYear],
-    );
-    const salesYearGroups = React.useMemo(
-        () => (selectedSalesYear == null ? [] : getMonthGroupsForYear(monthlySalesGroups, selectedSalesYear)),
-        [monthlySalesGroups, selectedSalesYear],
-    );
-
-    useEffect(() => {
-        if (!selectedExpenseMonthKey && monthlyExpenseGroups.length > 0) {
-            setSelectedExpenseMonthKey(monthlyExpenseGroups[0].key);
-        }
-        if (selectedExpenseMonthKey && !monthlyExpenseGroups.some((group) => group.key === selectedExpenseMonthKey)) {
-            setSelectedExpenseMonthKey(monthlyExpenseGroups[0]?.key ?? null);
-        }
-        if (selectedExpenseYear == null && expenseYears.length > 0) {
-            setSelectedExpenseYear(expenseYears[0]);
-        }
-        if (selectedExpenseYear != null && !expenseYears.includes(selectedExpenseYear)) {
-            setSelectedExpenseYear(expenseYears[0] ?? null);
-        }
-    }, [monthlyExpenseGroups, selectedExpenseMonthKey, selectedExpenseYear, expenseYears]);
-
-    useEffect(() => {
-        if (!selectedSalesMonthKey && monthlySalesGroups.length > 0) {
-            setSelectedSalesMonthKey(monthlySalesGroups[0].key);
-        }
-        if (selectedSalesMonthKey && !monthlySalesGroups.some((group) => group.key === selectedSalesMonthKey)) {
-            setSelectedSalesMonthKey(monthlySalesGroups[0]?.key ?? null);
-        }
-        if (selectedSalesYear == null && salesYears.length > 0) {
-            setSelectedSalesYear(salesYears[0]);
-        }
-        if (selectedSalesYear != null && !salesYears.includes(selectedSalesYear)) {
-            setSelectedSalesYear(salesYears[0] ?? null);
-        }
-    }, [monthlySalesGroups, selectedSalesMonthKey, selectedSalesYear, salesYears]);
-
-    useEffect(() => {
-        if (
-            selectedExpenseYearMonthKey !== 'all'
-            && !expenseYearGroups.some((group) => group.key === selectedExpenseYearMonthKey)
-        ) {
-            setSelectedExpenseYearMonthKey('all');
-        }
-    }, [expenseYearGroups, selectedExpenseYearMonthKey]);
-
-    useEffect(() => {
-        if (
-            selectedSalesYearMonthKey !== 'all'
-            && !salesYearGroups.some((group) => group.key === selectedSalesYearMonthKey)
-        ) {
-            setSelectedSalesYearMonthKey('all');
-        }
-    }, [salesYearGroups, selectedSalesYearMonthKey]);
-
-    const visibleExpenseGroups = React.useMemo(() => {
-        if (expenseReviewMode === 'month') {
-            return monthlyExpenseGroups.filter((group) => group.key === selectedExpenseMonthKey);
-        }
-        if (expenseReviewMode === 'year') {
-            if (selectedExpenseYearMonthKey !== 'all') {
-                return expenseYearGroups.filter((group) => group.key === selectedExpenseYearMonthKey);
-            }
-            return expenseYearGroups;
-        }
-        return [];
-    }, [expenseReviewMode, monthlyExpenseGroups, selectedExpenseMonthKey, expenseYearGroups, selectedExpenseYearMonthKey]);
-
-    const visibleSalesGroups = React.useMemo(() => {
-        if (salesReviewMode === 'month') {
-            return monthlySalesGroups.filter((group) => group.key === selectedSalesMonthKey);
-        }
-        if (salesReviewMode === 'year') {
-            if (selectedSalesYearMonthKey !== 'all') {
-                return salesYearGroups.filter((group) => group.key === selectedSalesYearMonthKey);
-            }
-            return salesYearGroups;
-        }
-        return [];
-    }, [salesReviewMode, monthlySalesGroups, selectedSalesMonthKey, salesYearGroups, selectedSalesYearMonthKey]);
 
     const accessContext = React.useMemo(() => getAccessContext(currentUser), [currentUser]);
     const canReadAccounting = React.useMemo(
@@ -935,7 +830,40 @@ export default function Accounting() {
         .slice(0, 8);
 
     const marginPct = stats.revenue > 0 ? ((stats.gross_profit / stats.revenue) * 100) : 0;
-    const reloadAccounting = () => loadData(useCustomRange ? startDate : undefined, useCustomRange ? endDate : undefined);
+    const reloadAccounting = () => loadData();
+
+    const nowDate = new Date();
+    const currentCalendarYear = nowDate.getFullYear();
+    const currentCalendarMonth = nowDate.getMonth() + 1;
+    const currentCalendarQuarter = Math.floor(nowDate.getMonth() / 3) + 1;
+    const canGoNextPeriod = periodMode === 'month'
+        ? (selectedMonthDate.year < currentCalendarYear || (selectedMonthDate.year === currentCalendarYear && selectedMonthDate.month < currentCalendarMonth))
+        : periodMode === 'quarter'
+            ? (selectedQuarter.year < currentCalendarYear || (selectedQuarter.year === currentCalendarYear && selectedQuarter.quarter < currentCalendarQuarter))
+            : periodMode === 'year'
+                ? selectedYear < currentCalendarYear
+                : false;
+
+    const stepPeriod = (delta: -1 | 1) => {
+        if (delta > 0 && !canGoNextPeriod) return;
+        if (periodMode === 'month') {
+            setSelectedMonthDate((prev) => {
+                const nextMonth = prev.month + delta;
+                if (nextMonth < 1) return { year: prev.year - 1, month: 12 };
+                if (nextMonth > 12) return { year: prev.year + 1, month: 1 };
+                return { year: prev.year, month: nextMonth };
+            });
+        } else if (periodMode === 'quarter') {
+            setSelectedQuarter((prev) => {
+                const nextQ = prev.quarter + delta;
+                if (nextQ < 1) return { year: prev.year - 1, quarter: 4 };
+                if (nextQ > 4) return { year: prev.year + 1, quarter: 1 };
+                return { year: prev.year, quarter: nextQ };
+            });
+        } else if (periodMode === 'year') {
+            setSelectedYear((prev) => prev + delta);
+        }
+    };
 
     const openOpeningCash = () => {
         const position = stats.cash_position;
@@ -987,9 +915,9 @@ export default function Accounting() {
         },
         {
             title: t('guide.accounting.filters_title', "Filtres de période"),
-            content: t('guide.accounting.filters_content', "Toutes les données s'adaptent à la période sélectionnée."),
+            content: t('guide.accounting.filters_content', "Un sélecteur unique pilote l'ensemble de l'écran : KPI, graphiques, dépenses, ventes et factures."),
             details: [
-                { label: t('guide.accounting.filter_periods', "Boutons de période"), description: t('guide.accounting.filter_periods_desc', "7 jours, 30 jours, 90 jours ou 1 an. Cliquez pour changer la période d'analyse."), type: 'filter' },
+                { label: t('guide.accounting.filter_periods', "Mode calendaire (Mois, Trimestre, Année, 7j)"), description: t('guide.accounting.filter_periods_desc', "Par défaut sur le mois en cours avec flèches ‹ › pour naviguer mois par mois, ou bascule sur 7 jours, Trimestre et Année."), type: 'filter' },
                 { label: t('guide.accounting.filter_custom', "Icône calendrier à plage personnalisée"), description: t('guide.accounting.filter_custom_desc', "Active les champs de dates pour définir une période sur mesure (ex : du 1er au 31 mars). Cliquez sur OK pour appliquer."), type: 'filter' },
             ],
         },
@@ -1024,11 +952,10 @@ export default function Accounting() {
         },
         {
             title: t('guide.accounting.expenses_title', "Gestion des dépenses"),
-            content: t('guide.accounting.expenses_content', "La colonne gauche liste les dépenses enregistrées par catégorie et les regroupe désormais par mois pour relire rapidement chaque période comptable."),
+            content: t('guide.accounting.expenses_content', "La colonne gauche liste les dépenses de la période active avec filtre par catégorie."),
             details: [
-                { label: t('guide.accounting.btn_add_expense', "Ajouter une dépense"), description: t('guide.accounting.btn_add_expense_desc', "Saisissez une dépense avec sa catégorie, son montant, sa date et son contexte pour améliorer la lecture comptable."), type: 'button' },
-                { label: t('guide.accounting.expense_tip', "Astuce"), description: t('guide.accounting.expense_tip_desc', "Enregistrez vos dépenses récurrentes chaque mois pour éviter de surestimer artificiellement votre résultat net."), type: 'tip' },
-                { label: t('guide.accounting.monthly_reading', "Filtre de période"), description: t('guide.accounting.monthly_reading_desc', "Passez de Voir tout à Mois ou Année pour lire la bonne période. En mode année, vous pouvez aussi choisir directement un mois lié à l'année affichée."), type: 'info' },
+                { label: t('guide.accounting.btn_add_expense', "Ajouter une dépense"), description: t('guide.accounting.btn_add_expense_desc', "Saisissez une dépense avec sa catégorie, son montant, sa date comptable et sa description."), type: 'button' },
+                { label: t('guide.accounting.expense_tip', "Astuce"), description: t('guide.accounting.expense_tip_desc', "Renseignez la vraie date de paiement (loyer, salaires, facture) pour que vos résultats mensuels restent fidèles."), type: 'tip' },
             ],
         },
         {
@@ -1054,158 +981,6 @@ export default function Accounting() {
         },
     ];
 
-    const renderReviewFilterCard = (
-        mode: ReviewMode,
-        setMode: (mode: ReviewMode) => void,
-        monthGroups: MonthlyGroup<any>[],
-        selectedMonthKey: string | null,
-        setSelectedMonthKey: (key: string | null) => void,
-        years: number[],
-        selectedYear: number | null,
-        setSelectedYear: (year: number | null) => void,
-        selectedYearMonthKey: string,
-        setSelectedYearMonthKey: (key: string) => void,
-    ) => {
-        const currentMonthIndex = monthGroups.findIndex((group) => group.key === selectedMonthKey);
-        const monthCanGoOlder = currentMonthIndex >= 0 && currentMonthIndex < monthGroups.length - 1;
-        const monthCanGoNewer = currentMonthIndex > 0;
-        const currentYearGroups = selectedYear == null ? [] : getMonthGroupsForYear(monthGroups, selectedYear);
-        const currentYearIndex = selectedYear == null ? -1 : years.findIndex((year) => year === selectedYear);
-        const yearCanGoOlder = currentYearIndex >= 0 && currentYearIndex < years.length - 1;
-        const yearCanGoNewer = currentYearIndex > 0;
-
-        return (
-            <div className="mb-4 rounded-3xl border border-white/10 bg-white/[0.03] p-4">
-                <p className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-500">
-                    {t('accounting.period_review_title', { defaultValue: 'Lecture par période' })}
-                </p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                    {(['all', 'month', 'year'] as ReviewMode[]).map((option) => {
-                        const isActive = mode === option;
-                        const label = option === 'all'
-                            ? t('accounting.review_mode_all', { defaultValue: 'Voir tout' })
-                            : option === 'month'
-                                ? t('accounting.review_mode_month', { defaultValue: 'Mois' })
-                                : t('accounting.review_mode_year', { defaultValue: 'Année' });
-                        return (
-                            <button
-                                key={option}
-                                type="button"
-                                onClick={() => setMode(option)}
-                                className={`rounded-full border px-4 py-2 text-xs font-black transition-all ${isActive ? 'border-primary bg-primary/15 text-primary' : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'}`}
-                            >
-                                {label}
-                            </button>
-                        );
-                    })}
-                </div>
-
-                {mode === 'month' && monthGroups.length > 0 && (
-                    <>
-                        <div className="mt-4 flex items-center gap-3">
-                            <button
-                                type="button"
-                                disabled={!monthCanGoOlder}
-                                onClick={() => {
-                                    if (!monthCanGoOlder || currentMonthIndex < 0) return;
-                                    setSelectedMonthKey(monthGroups[currentMonthIndex + 1].key);
-                                }}
-                                className={`flex h-10 w-10 items-center justify-center rounded-full border ${monthCanGoOlder ? 'border-white/10 bg-white/[0.03] text-white' : 'border-white/5 bg-white/[0.02] text-slate-600'}`}
-                            >
-                                <ChevronLeft />
-                            </button>
-                            <div className="flex-1 rounded-2xl border border-white/10 bg-slate-950/30 px-4 py-3 text-center text-sm font-black text-white">
-                                {monthGroups.find((group) => group.key === selectedMonthKey)?.label || monthGroups[0]?.label}
-                            </div>
-                            <button
-                                type="button"
-                                disabled={!monthCanGoNewer}
-                                onClick={() => {
-                                    if (!monthCanGoNewer || currentMonthIndex <= 0) return;
-                                    setSelectedMonthKey(monthGroups[currentMonthIndex - 1].key);
-                                }}
-                                className={`flex h-10 w-10 items-center justify-center rounded-full border ${monthCanGoNewer ? 'border-white/10 bg-white/[0.03] text-white' : 'border-white/5 bg-white/[0.02] text-slate-600'}`}
-                            >
-                                <ChevronRight />
-                            </button>
-                        </div>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                            {monthGroups.map((group) => {
-                                const isActive = group.key === selectedMonthKey;
-                                return (
-                                    <button
-                                        key={group.key}
-                                        type="button"
-                                        onClick={() => setSelectedMonthKey(group.key)}
-                                        className={`rounded-full border px-4 py-2 text-xs font-bold transition-all ${isActive ? 'border-primary bg-primary/12 text-primary' : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'}`}
-                                    >
-                                        {group.label}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </>
-                )}
-
-                {mode === 'year' && years.length > 0 && (
-                    <>
-                        <div className="mt-4 flex items-center gap-3">
-                            <button
-                                type="button"
-                                disabled={!yearCanGoOlder}
-                                onClick={() => {
-                                    if (!yearCanGoOlder || currentYearIndex < 0) return;
-                                    setSelectedYear(years[currentYearIndex + 1]);
-                                    setSelectedYearMonthKey('all');
-                                }}
-                                className={`flex h-10 w-10 items-center justify-center rounded-full border ${yearCanGoOlder ? 'border-white/10 bg-white/[0.03] text-white' : 'border-white/5 bg-white/[0.02] text-slate-600'}`}
-                            >
-                                <ChevronLeft />
-                            </button>
-                            <div className="flex-1 rounded-2xl border border-white/10 bg-slate-950/30 px-4 py-3 text-center text-sm font-black text-white">
-                                {selectedYear ?? years[0]}
-                            </div>
-                            <button
-                                type="button"
-                                disabled={!yearCanGoNewer}
-                                onClick={() => {
-                                    if (!yearCanGoNewer || currentYearIndex <= 0) return;
-                                    setSelectedYear(years[currentYearIndex - 1]);
-                                    setSelectedYearMonthKey('all');
-                                }}
-                                className={`flex h-10 w-10 items-center justify-center rounded-full border ${yearCanGoNewer ? 'border-white/10 bg-white/[0.03] text-white' : 'border-white/5 bg-white/[0.02] text-slate-600'}`}
-                            >
-                                <ChevronRight />
-                            </button>
-                        </div>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                            <button
-                                type="button"
-                                onClick={() => setSelectedYearMonthKey('all')}
-                                className={`rounded-full border px-4 py-2 text-xs font-bold transition-all ${selectedYearMonthKey === 'all' ? 'border-primary bg-primary/12 text-primary' : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'}`}
-                            >
-                                {t('accounting.review_mode_all_months', { defaultValue: 'Tous les mois' })}
-                            </button>
-                            {currentYearGroups.map((group) => {
-                                const isActive = selectedYearMonthKey === group.key;
-                                return (
-                                    <button
-                                        key={group.key}
-                                        type="button"
-                                        onClick={() => setSelectedYearMonthKey(group.key)}
-                                        className={`rounded-full border px-4 py-2 text-xs font-bold transition-all ${isActive ? 'border-primary bg-primary/12 text-primary' : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'}`}
-                                    >
-                                        {group.shortLabel}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </>
-                )}
-            </div>
-        );
-    };
-
     return (
         <div className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto bg-background custom-scrollbar">
             <ScreenGuide steps={accountingSteps} guideKey="accounting_tour" />
@@ -1213,34 +988,72 @@ export default function Accounting() {
             <header className="flex flex-col md:flex-row md:justify-between md:items-start gap-4 mb-10">
                 <div>
                     <h1 className="text-3xl font-bold text-white mb-2">Finance & Comptabilité</h1>
-                    <p className="text-slate-400">Analyse P&L, dépenses et performance produits.</p>
+                    <p className="text-slate-400">
+                        Analyse P&amp;L, dépenses et performance produits · <span className="font-semibold text-white">{activeRange.label}</span>
+                    </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
-                    {/* Period selector */}
-                    {!useCustomRange && (
-                        <div className="bg-white/5 p-1 rounded-xl flex gap-1 border border-white/10">
-                            {PERIODS.map((p) => (
-                                <button
-                                    key={p.value}
-                                    onClick={() => setPeriod(p.value)}
-                                    className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${period === p.value ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'text-slate-400 hover:text-white'}`}
-                                >
-                                    {p.label}
-                                </button>
-                            ))}
+                    {/* Unified calendar-first period selector */}
+                    <div className="bg-white/5 p-1 rounded-xl flex items-center gap-1 border border-white/10">
+                        {([
+                            { id: '7d', label: '7j' },
+                            { id: 'month', label: 'Mois' },
+                            { id: 'quarter', label: 'Trimestre' },
+                            { id: 'year', label: 'Année' },
+                        ] as const).map((opt) => (
+                            <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => setPeriodMode(opt.id)}
+                                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${periodMode === opt.id ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'text-slate-400 hover:text-white'}`}
+                            >
+                                {opt.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {(periodMode === 'month' || periodMode === 'quarter' || periodMode === 'year') && (
+                        <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-1">
+                            <button
+                                type="button"
+                                onClick={() => stepPeriod(-1)}
+                                aria-label="Période précédente"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white"
+                            >
+                                <ChevronLeft size={16} />
+                            </button>
+                            <span className="min-w-[120px] px-2 text-center text-xs font-bold text-white">{activeRange.label}</span>
+                            <button
+                                type="button"
+                                disabled={!canGoNextPeriod}
+                                onClick={() => stepPeriod(1)}
+                                aria-label="Période suivante"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
+                            >
+                                <ChevronRight size={16} />
+                            </button>
                         </div>
                     )}
 
                     {/* Custom date range toggle */}
                     <button
-                        onClick={() => { setUseCustomRange(v => !v); }}
-                        className={`p-2 rounded-xl border transition-all ${useCustomRange ? 'bg-primary/20 border-primary/40 text-primary' : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'}`}
+                        type="button"
+                        onClick={() => {
+                            if (periodMode === 'custom') {
+                                setPeriodMode('month');
+                            } else {
+                                if (!startDate) setStartDate(activeRange.startDate);
+                                if (!endDate) setEndDate(activeRange.endDate);
+                                setPeriodMode('custom');
+                            }
+                        }}
+                        className={`p-2 rounded-xl border transition-all ${periodMode === 'custom' ? 'bg-primary/20 border-primary/40 text-primary' : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'}`}
                         title="Plage de dates personnalisée"
                     >
                         <Calendar size={18} />
                     </button>
 
-                    {useCustomRange && (
+                    {periodMode === 'custom' && (
                         <div className="flex items-center gap-2">
                             <input
                                 type="date"
@@ -1302,6 +1115,12 @@ export default function Accounting() {
             </header>
 
             <FinanceViewTabs view={financeView} onViewChange={setFinanceView} />
+
+            {periodMode === '7d' && !isChannelView && (
+                <p className="mb-6 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+                    Vue 7 jours : les charges mensuelles (loyer, salaires, factures) tombant sur cette semaine peuvent déséquilibrer le résultat net. Utilisez la vue <strong>Mois</strong> pour une lecture comptable fiable.
+                </p>
+            )}
 
             {/* Monthly Report Modal */}
             {showMonthlyReport && (
@@ -1408,7 +1227,7 @@ export default function Accounting() {
             )}
 
             {/* Argent disponible estimé depuis le solde de départ de la boutique. */}
-            {!isChannelView && (
+            {!isChannelView && (financeView === 'treasury' || !!stats.cash_position) && (
                 <div className="mb-6 rounded-2xl border border-primary/30 bg-primary/10 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
@@ -1480,7 +1299,10 @@ export default function Accounting() {
                             <Package size={20} className="text-violet-400" />
                         </div>
                         <div>
-                            <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Valeur Stock (Cout)</p>
+                            <div className="flex items-center gap-2">
+                                <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Valeur Stock (Coût)</p>
+                                <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Instantané actuel</span>
+                            </div>
                             <p className="text-white font-black text-xl">{formatCurrency(stats.stock_value)}</p>
                             <p className="mt-1 text-[11px] font-black uppercase tracking-[0.16em] text-primary">Voir le détail</p>
                         </div>
@@ -1494,7 +1316,10 @@ export default function Accounting() {
                             <BarChart2 size={20} className="text-emerald-400" />
                         </div>
                         <div>
-                            <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Valeur Stock (Vente)</p>
+                            <div className="flex items-center gap-2">
+                                <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Valeur Stock (Vente)</p>
+                                <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Instantané actuel</span>
+                            </div>
                             <p className="text-white font-black text-xl">{formatCurrency(stats.stock_selling_value)}</p>
                             <p className="mt-1 text-[11px] font-black uppercase tracking-[0.16em] text-primary">Voir le détail</p>
                         </div>
@@ -1554,7 +1379,7 @@ export default function Accounting() {
                                     <p className="mt-4 text-2xl font-black text-white">{consolidatedStats?.stores?.length ?? storeList.length}</p>
                                     <p className="mt-1 text-xs text-slate-400">magasins suivis</p>
                                     <p className="mt-4 text-sm font-bold text-primary">{formatCurrency(consolidatedStats?.total_revenue || 0)}</p>
-                                    <p className="text-xs text-slate-500">CA consolidé sur {consolidatedStats?.days || period} jours</p>
+                                    <p className="text-xs text-slate-500">CA consolidé sur {consolidatedStats?.days || activeRange.daysCount} jours</p>
                                 </div>
 
                                 <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-5">
@@ -1892,10 +1717,15 @@ export default function Accounting() {
                     {/* Expense History */}
                     <div className="glass-card p-6">
                         <div className="flex justify-between items-center mb-6">
-                            <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                                <Wallet size={18} className="text-primary" />
-                                Historique des Dépenses
-                            </h3>
+                            <div>
+                                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                                    <Wallet size={18} className="text-primary" />
+                                    Historique des Dépenses
+                                </h3>
+                                <p className="text-xs text-slate-400 mt-1">
+                                    {activeRange.label} · {filteredExpenses.length} dépense(s) · {formatCurrency(totalFilteredExpenses)}
+                                </p>
+                            </div>
                             <div className="relative">
                                 <button
                                     onClick={() => setIsExpenseFilterOpen(prev => !prev)}
@@ -1933,113 +1763,51 @@ export default function Accounting() {
                                         : `${pendingSummary.pendingTotal} écritures comptables sont en attente de synchronisation.`}
                                 </div>
                             )}
-                            {renderReviewFilterCard(
-                                expenseReviewMode,
-                                setExpenseReviewMode,
-                                monthlyExpenseGroups,
-                                selectedExpenseMonthKey,
-                                setSelectedExpenseMonthKey,
-                                expenseYears,
-                                selectedExpenseYear,
-                                setSelectedExpenseYear,
-                                selectedExpenseYearMonthKey,
-                                setSelectedExpenseYearMonthKey,
-                            )}
-                            {expenseReviewMode === 'all' ? (
-                                filteredExpenses.length === 0 ? (
-                                    <div className="text-center py-10 text-slate-500 font-medium">Aucune dépense sur cette période.</div>
-                                ) : (
-                                    filteredExpenses.map((exp: any) => (
-                                        <div key={exp.expense_id} className="group flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-2xl hover:border-white/10 transition-all">
-                                            <div className="flex items-center gap-4">
-                                                <div className="w-10 h-10 rounded-xl bg-rose-500/10 flex items-center justify-center text-rose-400 text-xs font-black">
-                                                    {exp.category.substring(0, 3).toUpperCase()}
-                                                </div>
-                                                <div>
-                                                    <h4 className="text-white font-bold text-sm">{exp.description || exp.category}</h4>
-                                                    <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest">
-                                                        {formatDate(exp.created_at)} - {(() => { const c = EXPENSE_CATEGORY_KEYS.find(c => c.value === exp.category); return c ? t(c.labelKey) : exp.category; })()}
-                                                    </p>
-                                                    {exp.offline_pending && (
-                                                        <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-amber-400">En attente de synchronisation</p>
-                                                    )}
-                                                </div>
+                            {filteredExpenses.length === 0 ? (
+                                <div className="text-center py-10 text-slate-500 font-medium">Aucune dépense sur cette période ({activeRange.label}).</div>
+                            ) : (
+                                filteredExpenses.map((exp: any) => (
+                                    <div key={exp.expense_id} className="group flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-2xl hover:border-white/10 transition-all">
+                                        <div className="flex items-center gap-4">
+                                            <div className="w-10 h-10 rounded-xl bg-rose-500/10 flex items-center justify-center text-rose-400 text-xs font-black">
+                                                {exp.category.substring(0, 3).toUpperCase()}
                                             </div>
-                                            <div className="flex items-center gap-3">
-                                                <span className="text-rose-400 font-black text-lg">-{formatCurrency(exp.amount)}</span>
-                                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-all">
-                                                    <button onClick={() => handleOpenEditExpense(exp)} className="p-2 text-slate-500 hover:text-primary transition-colors">
-                                                        <Edit2 size={14} />
-                                                    </button>
-                                                    <button onClick={() => handleDeleteExpense(exp.expense_id)} className="p-2 text-slate-500 hover:text-rose-500 transition-colors">
-                                                        <Trash2 size={14} />
-                                                    </button>
-                                                </div>
+                                            <div>
+                                                <h4 className="text-white font-bold text-sm">{exp.description || exp.category}</h4>
+                                                <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest">
+                                                    {formatDate(exp.created_at)} - {(() => { const c = EXPENSE_CATEGORY_KEYS.find(c => c.value === exp.category); return c ? t(c.labelKey) : exp.category; })()}
+                                                </p>
+                                                {exp.offline_pending && (
+                                                    <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-amber-400">En attente de synchronisation</p>
+                                                )}
                                             </div>
                                         </div>
-                                    ))
-                                )
-                            ) : (
-                                <div className="space-y-3">
-                                    {visibleExpenseGroups.map((group) => {
-                                        const expanded = !!expandedExpenseMonths[group.key];
-                                        const visibleItems = expanded ? group.items : group.items.slice(0, 3);
-
-                                        return (
-                                            <div key={group.key} className="rounded-2xl border border-white/8 bg-slate-950/30 p-4">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setExpandedExpenseMonths((prev) => ({ ...prev, [group.key]: !prev[group.key] }))}
-                                                    className="flex w-full items-start justify-between gap-3 text-left"
-                                                >
-                                                    <div>
-                                                        <p className="text-sm font-black text-white">{group.label}</p>
-                                                        <p className="mt-1 text-[11px] font-bold text-slate-400">
-                                                            {t('accounting.expense_lines', { count: group.itemCount })} • {formatCurrency(group.total)}
-                                                        </p>
-                                                    </div>
-                                                    <span className="text-xs font-black uppercase tracking-[0.18em] text-primary">
-                                                        {expanded
-                                                            ? t('common.see_less', { defaultValue: 'Voir moins' })
-                                                            : t('accounting.monthly_show_all_entries', { defaultValue: 'Voir tout le mois' })}
-                                                    </span>
+                                        <div className="flex items-center gap-3">
+                                            <span className="text-rose-400 font-black text-lg">-{formatCurrency(exp.amount)}</span>
+                                            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-all">
+                                                <button onClick={() => handleOpenEditExpense(exp)} className="p-2 text-slate-500 hover:text-primary transition-colors">
+                                                    <Edit2 size={14} />
                                                 </button>
-                                                <div className="mt-4 space-y-2">
-                                                    {visibleItems.map((exp: any) => (
-                                                        <div key={exp.expense_id} className="flex items-center justify-between gap-4 rounded-2xl border border-white/5 bg-white/[0.03] px-4 py-3">
-                                                            <div className="min-w-0">
-                                                                <p className="truncate text-sm font-bold text-white">
-                                                                    {(() => {
-                                                                        const category = EXPENSE_CATEGORY_KEYS.find((item) => item.value === exp.category);
-                                                                        return category ? t(category.labelKey) : exp.category;
-                                                                    })()}
-                                                                </p>
-                                                                <p className="mt-1 text-[11px] text-slate-500">
-                                                                    {formatDate(exp.created_at)}
-                                                                    {exp.description ? ` • ${exp.description}` : ''}
-                                                                </p>
-                                                            </div>
-                                                            <span className="shrink-0 text-sm font-black text-rose-400">-{formatCurrency(exp.amount)}</span>
-                                                        </div>
-                                                    ))}
-                                                    {visibleItems.length === 0 && (
-                                                        <div className="rounded-2xl border border-white/5 bg-white/[0.03] px-4 py-3 text-sm font-medium text-slate-500">Aucune dépense ce mois-ci.</div>
-                                                    )}
-                                                </div>
+                                                <button onClick={() => handleDeleteExpense(exp.expense_id)} className="p-2 text-slate-500 hover:text-rose-500 transition-colors">
+                                                    <Trash2 size={14} />
+                                                </button>
                                             </div>
-                                        );
-                                    })}
-                                </div>
+                                        </div>
+                                    </div>
+                                ))
                             )}
                         </div>
                     </div>
 
                     <div className="glass-card p-6">
                         <div className="flex justify-between items-center mb-6">
-                            <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                                <FileClock size={18} className="text-primary" />
-                                Historique des ventes
-                            </h3>
+                            <div>
+                                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                                    <FileClock size={18} className="text-primary" />
+                                    Historique des ventes
+                                </h3>
+                                <p className="text-xs text-slate-400 mt-1">{activeRange.label}</p>
+                            </div>
                             <span className="text-xs font-black uppercase tracking-[0.18em] text-emerald-400">
                                 {channelSales.length} vente(s)
                             </span>
@@ -2052,22 +1820,9 @@ export default function Accounting() {
                             </div>
                         )}
                         <div className="flex flex-col gap-2">
-                            {renderReviewFilterCard(
-                                salesReviewMode,
-                                setSalesReviewMode,
-                                monthlySalesGroups,
-                                selectedSalesMonthKey,
-                                setSelectedSalesMonthKey,
-                                salesYears,
-                                selectedSalesYear,
-                                setSelectedSalesYear,
-                                selectedSalesYearMonthKey,
-                                setSelectedSalesYearMonthKey,
-                            )}
-                            {salesReviewMode === 'all' ? (
-                                channelSales.length === 0 ? (
-                                    <div className="text-center py-10 text-slate-500 font-medium">Aucune vente sur cette période.</div>
-                                ) : (
+                            {channelSales.length === 0 ? (
+                                <div className="text-center py-10 text-slate-500 font-medium">Aucune vente sur cette période ({activeRange.label}).</div>
+                            ) : (
                                     channelSales.map((sale) => (
                                         <div key={sale.sale_id} className="p-4 bg-white/5 rounded-2xl border border-white/5 hover:border-white/10 transition-all">
                                             <div className="flex items-start justify-between gap-4">
@@ -2131,55 +1886,6 @@ export default function Accounting() {
                                             ) : null}
                                         </div>
                                     ))
-                                )
-                            ) : (
-                                <div className="space-y-3">
-                                    {visibleSalesGroups.map((group) => {
-                                        const expanded = !!expandedSalesMonths[group.key];
-                                        const visibleItems = expanded ? group.items : group.items.slice(0, 3);
-
-                                        return (
-                                            <div key={group.key} className="rounded-2xl border border-white/8 bg-slate-950/30 p-4">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setExpandedSalesMonths((prev) => ({ ...prev, [group.key]: !prev[group.key] }))}
-                                                    className="flex w-full items-start justify-between gap-3 text-left"
-                                                >
-                                                    <div>
-                                                        <p className="text-sm font-black text-white">{group.label}</p>
-                                                        <p className="mt-1 text-[11px] font-bold text-slate-400">
-                                                            {t('accounting.sales_count_value', { count: group.itemCount })} • {formatCurrency(group.total)}
-                                                        </p>
-                                                    </div>
-                                                    <span className="text-xs font-black uppercase tracking-[0.18em] text-primary">
-                                                        {expanded
-                                                            ? t('common.see_less', { defaultValue: 'Voir moins' })
-                                                            : t('accounting.monthly_show_all_entries', { defaultValue: 'Voir tout le mois' })}
-                                                    </span>
-                                                </button>
-                                                <div className="mt-4 space-y-2">
-                                                    {visibleItems.map((sale) => (
-                                                        <div key={sale.sale_id} className="flex items-center justify-between gap-4 rounded-2xl border border-white/5 bg-white/[0.03] px-4 py-3">
-                                                            <div className="min-w-0">
-                                                                <p className="truncate text-sm font-bold text-white">{sale.customer_name || t('accounting.client_diverse')}</p>
-                                                                <p className="mt-1 text-[11px] text-slate-500">
-                                                                    {formatDate(sale.created_at)} • {t('accounting.articles_short', { count: sale.item_count || sale.items.length })}
-                                                                </p>
-                                                            </div>
-                                                            <span className="shrink-0 text-sm font-black text-emerald-400">{formatCurrency(sale.total_amount)}</span>
-                                                        </div>
-                                                    ))}
-                                                    {visibleItems.length === 0 && (
-                                                        <div className="rounded-2xl border border-white/5 bg-white/[0.03] px-4 py-3 text-sm font-medium text-slate-500">Aucune vente ce mois-ci.</div>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                    {visibleSalesGroups.length === 0 && (
-                                        <div className="text-center py-10 text-slate-500 font-medium">Aucune vente sur cette période.</div>
-                                    )}
-                                </div>
                             )}
                         </div>
                     </div>
@@ -2349,22 +2055,9 @@ export default function Accounting() {
                                 </div>
                             )}
                             <div className="space-y-3">
-                                {renderReviewFilterCard(
-                                    salesReviewMode,
-                                    setSalesReviewMode,
-                                    monthlySalesGroups,
-                                    selectedSalesMonthKey,
-                                    setSelectedSalesMonthKey,
-                                    salesYears,
-                                    selectedSalesYear,
-                                    setSelectedSalesYear,
-                                    selectedSalesYearMonthKey,
-                                    setSelectedSalesYearMonthKey,
-                                )}
-                                {salesReviewMode === 'all' ? (
-                                    channelSales.length === 0 ? (
-                                        <p className="text-xs text-slate-500 italic text-center py-6">Aucune vente sur cette periode.</p>
-                                    ) : (
+                                {channelSales.length === 0 ? (
+                                    <p className="text-xs text-slate-500 italic text-center py-6">Aucune vente sur cette période ({activeRange.label}).</p>
+                                ) : (
                                         channelSales.map((sale) => (
                                             <div key={sale.sale_id} className="p-4 bg-white/5 rounded-2xl border border-white/5">
                                                 <div className="flex items-start justify-between gap-3">
@@ -2433,52 +2126,6 @@ export default function Accounting() {
                                                 ) : null}
                                             </div>
                                         ))
-                                    )
-                                ) : (
-                                    <div className="space-y-3">
-                                        {visibleSalesGroups.map((group) => {
-                                            const expanded = !!expandedSalesMonths[group.key];
-                                            const visibleItems = expanded ? group.items : group.items.slice(0, 3);
-
-                                            return (
-                                                <div key={group.key} className="rounded-2xl border border-white/8 bg-slate-950/30 p-4">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setExpandedSalesMonths((prev) => ({ ...prev, [group.key]: !prev[group.key] }))}
-                                                        className="flex w-full items-start justify-between gap-3 text-left"
-                                                    >
-                                                        <div>
-                                                            <p className="text-sm font-black text-white">{group.label}</p>
-                                                            <p className="mt-1 text-[11px] font-bold text-slate-400">
-                                                                {t('accounting.sales_count_value', { count: group.itemCount })} • {formatCurrency(group.total)}
-                                                            </p>
-                                                        </div>
-                                                        <span className="text-xs font-black uppercase tracking-[0.18em] text-primary">
-                                                            {expanded
-                                                                ? t('common.see_less', { defaultValue: 'Voir moins' })
-                                                                : t('accounting.monthly_show_all_entries', { defaultValue: 'Voir tout le mois' })}
-                                                        </span>
-                                                    </button>
-                                                    <div className="mt-4 space-y-2">
-                                                        {visibleItems.map((sale) => (
-                                                            <div key={sale.sale_id} className="flex items-center justify-between gap-4 rounded-2xl border border-white/5 bg-white/[0.03] px-4 py-3">
-                                                                <div className="min-w-0">
-                                                                    <p className="truncate text-sm font-bold text-white">{sale.customer_name || t('accounting.client_diverse')}</p>
-                                                                    <p className="mt-1 text-[11px] text-slate-500">
-                                                                        {formatDate(sale.created_at)} • {t('accounting.articles_short', { count: sale.item_count || sale.items.length })}
-                                                                    </p>
-                                                                </div>
-                                                                <span className="shrink-0 text-sm font-black text-emerald-400">{formatCurrency(sale.total_amount)}</span>
-                                                            </div>
-                                                        ))}
-                                                        {visibleItems.length === 0 && (
-                                                            <div className="rounded-2xl border border-white/5 bg-white/[0.03] px-4 py-3 text-sm font-medium text-slate-500">Aucune vente ce mois-ci.</div>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
                                 )}
                             </div>
                         </div>
@@ -2545,7 +2192,7 @@ export default function Accounting() {
             <FiscalLedgerCard formatCurrency={formatCurrency} />
 
             {/* Modals */}
-            <AccountingReportModal isOpen={showReportModal} onClose={() => setShowReportModal(false)} stats={stats} expenses={expenses} period={period} startDate={startDate} endDate={endDate} />
+            <AccountingReportModal isOpen={showReportModal} onClose={() => setShowReportModal(false)} stats={stats} expenses={expenses} period={activeRange.daysCount} startDate={activeRange.startDate} endDate={activeRange.endDate} />
             <InvoiceModal isOpen={!!selectedInvoice} onClose={() => setSelectedInvoice(null)} invoice={selectedInvoice} />
 
             {/* Free Invoice Creation Modal */}
@@ -2744,16 +2391,28 @@ export default function Accounting() {
                                     </button>
                                 </div>
                             </div>
-                            <div className="flex flex-col gap-2">
-                                <label className="text-[10px] uppercase font-bold text-slate-500 tracking-widest">Montant</label>
-                                <input
-                                    type="number"
-                                    placeholder="0"
-                                    className="bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:outline-none focus:border-primary/50 text-xl font-black"
-                                    value={newExpense.amount}
-                                    onChange={(e) => setNewExpense({ ...newExpense, amount: e.target.value })}
-                                    required
-                                />
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="flex flex-col gap-2">
+                                    <label className="text-[10px] uppercase font-bold text-slate-500 tracking-widest">Montant</label>
+                                    <input
+                                        type="number"
+                                        placeholder="0"
+                                        className="bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:outline-none focus:border-primary/50 text-xl font-black"
+                                        value={newExpense.amount}
+                                        onChange={(e) => setNewExpense({ ...newExpense, amount: e.target.value })}
+                                        required
+                                    />
+                                </div>
+                                <div className="flex flex-col gap-2">
+                                    <label className="text-[10px] uppercase font-bold text-slate-500 tracking-widest">Date</label>
+                                    <input
+                                        type="date"
+                                        max={localDateToYmd(new Date())}
+                                        className="bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:outline-none focus:border-primary/50 text-sm font-bold"
+                                        value={newExpense.date}
+                                        onChange={(e) => setNewExpense({ ...newExpense, date: e.target.value })}
+                                    />
+                                </div>
                             </div>
                             <div className="flex flex-col gap-2">
                                 <label className="text-[10px] uppercase font-bold text-slate-500 tracking-widest">Description</label>

@@ -2485,12 +2485,12 @@ export const expenses = {
         qs.set('limit', limit.toString());
         return request<any>(`/expenses?${qs.toString()}`);
     },
-    create: (data: { category: string; amount: number; description?: string }) =>
+    create: (data: { category: string; amount: number; description?: string; date?: string }) =>
         request<any>('/expenses', {
             method: 'POST',
             body: data,
         }),
-    update: (id: string, data: { category: string; amount: number; description?: string }) =>
+    update: (id: string, data: { category: string; amount: number; description?: string; date?: string }) =>
         request<any>(`/expenses/${id}`, { method: 'PUT', body: data }),
     delete: (id: string) => request<any>(`/expenses/${id}`, { method: 'DELETE' }),
 };

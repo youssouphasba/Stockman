@@ -55,7 +55,6 @@ import FiscalLedgerPanel from '../../components/FiscalLedgerPanel';
 import { useDrawer } from '../../contexts/DrawerContext';
 import PremiumGate from '../../components/PremiumGate';
 import AccessDenied from '../../components/AccessDenied';
-import PeriodSelector from '../../components/PeriodSelector';
 import { formatCurrency as globalFormatCurrency, getCurrencySymbol } from '../../utils/format';
 import {
     generateSalePdf,
@@ -97,18 +96,82 @@ const DEFAULT_EXPENSE_CATEGORIES = [
     'rent', 'salary', 'transport', 'merchandise', 'electricity', 'water', 'internet', 'other'
 ];
 
-type MonthlyGroup<T> = {
-    key: string;
+type PeriodMode = 'today' | '7d' | 'month' | 'quarter' | 'year' | 'custom';
+
+type ResolvedPeriodRange = {
+    startDate: string;
+    endDate: string;
     label: string;
-    shortLabel: string;
-    total: number;
-    itemCount: number;
-    year: number;
-    month: number;
-    items: T[];
 };
 
-type ReviewMode = 'all' | 'month' | 'year';
+function toYmd(year: number, month: number, day: number): string {
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function localDateToYmd(date: Date): string {
+    return toYmd(date.getFullYear(), date.getMonth() + 1, date.getDate());
+}
+
+function daysInCalendarMonth(year: number, month: number): number {
+    return new Date(year, month, 0).getDate();
+}
+
+function resolveAccountingRange(
+    mode: PeriodMode,
+    monthRef: { year: number; month: number },
+    quarterRef: { year: number; quarter: number },
+    yearRef: number,
+    customStart: string,
+    customEnd: string,
+    locale: string,
+): ResolvedPeriodRange {
+    const now = new Date();
+    if (mode === '7d') {
+        const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const start = new Date(end);
+        start.setDate(start.getDate() - 6);
+        return {
+            startDate: localDateToYmd(start),
+            endDate: localDateToYmd(end),
+            label: '7 derniers jours',
+        };
+    }
+
+    if (mode === 'quarter') {
+        const { year, quarter } = quarterRef;
+        const startMonth = (quarter - 1) * 3 + 1;
+        const endMonth = quarter * 3;
+        return {
+            startDate: toYmd(year, startMonth, 1),
+            endDate: toYmd(year, endMonth, daysInCalendarMonth(year, endMonth)),
+            label: `T${quarter} ${year}`,
+        };
+    }
+
+    if (mode === 'year') {
+        return {
+            startDate: toYmd(yearRef, 1, 1),
+            endDate: toYmd(yearRef, 12, 31),
+            label: String(yearRef),
+        };
+    }
+
+    if (mode === 'custom' && customStart && customEnd) {
+        return {
+            startDate: customStart,
+            endDate: customEnd,
+            label: `${customStart} - ${customEnd}`,
+        };
+    }
+
+    const { year, month } = monthRef;
+    const formatted = new Intl.DateTimeFormat(locale || 'fr-FR', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1));
+    return {
+        startDate: toYmd(year, month, 1),
+        endDate: toYmd(year, month, daysInCalendarMonth(year, month)),
+        label: formatted.charAt(0).toUpperCase() + formatted.slice(1),
+    };
+}
 
 function normalizeExpenseCategory(category: string) {
     return category.trim().replace(/\s+/g, ' ');
@@ -128,84 +191,6 @@ function buildExpenseCategories(savedCategories: string[] = [], expenses: Expens
     });
 
     return merged;
-}
-
-function buildMonthlyGroups<T>(
-    items: T[],
-    getDate: (item: T) => string | undefined,
-    getAmount: (item: T) => number,
-    locale: string,
-): MonthlyGroup<T>[] {
-    const formatter = new Intl.DateTimeFormat(locale || 'fr-FR', { month: 'long', year: 'numeric' });
-    const shortFormatter = new Intl.DateTimeFormat(locale || 'fr-FR', { month: 'short' });
-    const groups = new Map<string, MonthlyGroup<T>>();
-
-    const makeGroup = (year: number, month: number): MonthlyGroup<T> => {
-        const key = `${year}-${String(month).padStart(2, '0')}`;
-        const monthDate = new Date(year, month - 1, 1);
-        const baseLabel = formatter.format(monthDate);
-        const label = baseLabel.charAt(0).toUpperCase() + baseLabel.slice(1);
-        const baseShortLabel = shortFormatter.format(monthDate).replace('.', '');
-        const shortLabel = baseShortLabel.charAt(0).toUpperCase() + baseShortLabel.slice(1);
-        return {
-            key,
-            label,
-            shortLabel,
-            total: 0,
-            itemCount: 0,
-            year,
-            month,
-            items: [],
-        };
-    };
-    const years = new Set<number>([new Date().getFullYear()]);
-
-    items.forEach((item) => {
-        const rawDate = getDate(item);
-        if (!rawDate) return;
-
-        const parsedDate = new Date(rawDate);
-        if (Number.isNaN(parsedDate.getTime())) return;
-
-        const year = parsedDate.getFullYear();
-        const month = parsedDate.getMonth() + 1;
-        const key = `${year}-${String(month).padStart(2, '0')}`;
-        const amount = getAmount(item) || 0;
-        years.add(year);
-        const current = groups.get(key);
-
-        if (current) {
-            current.total += amount;
-            current.itemCount += 1;
-            current.items.push(item);
-            return;
-        }
-
-        const nextGroup = makeGroup(year, month);
-        nextGroup.total = amount;
-        nextGroup.itemCount = 1;
-        nextGroup.items = [item];
-        groups.set(key, nextGroup);
-    });
-
-    const now = new Date();
-    Array.from(years).forEach((year) => {
-        const maxMonth = year === now.getFullYear() ? now.getMonth() + 1 : 12;
-        for (let month = 1; month <= maxMonth; month += 1) {
-            const key = `${year}-${String(month).padStart(2, '0')}`;
-            if (!groups.has(key)) groups.set(key, makeGroup(year, month));
-        }
-    });
-
-    return Array.from(groups.values()).sort((a, b) => b.key.localeCompare(a.key));
-}
-
-function getAvailableYears<T>(groups: MonthlyGroup<T>[]) {
-    return Array.from(new Set(groups.map((group) => group.year))).sort((a, b) => b - a);
-}
-
-function getMonthGroupsForYear<T>(groups: MonthlyGroup<T>[], year: number) {
-    return groups.filter((group) => group.year === year);
 }
 
 export default function AccountingScreen() {
@@ -246,8 +231,16 @@ function AccountingWorkspace() {
     const [refreshing, setRefreshing] = useState(false);
     const handledInvoiceLinkRef = useRef<string | null>(null);
 
-    const [selectedPeriod, setSelectedPeriod] = useState<number | 'custom'>(30);
-    const [lastPresetPeriod, setLastPresetPeriod] = useState(30);
+    const [periodMode, setPeriodMode] = useState<PeriodMode>('month');
+    const [selectedMonthDate, setSelectedMonthDate] = useState(() => {
+        const now = new Date();
+        return { year: now.getFullYear(), month: now.getMonth() + 1 };
+    });
+    const [selectedQuarter, setSelectedQuarter] = useState(() => {
+        const now = new Date();
+        return { year: now.getFullYear(), quarter: Math.floor(now.getMonth() / 3) + 1 };
+    });
+    const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
     const [startDate, setStartDate] = useState<string>('');
     const [endDate, setEndDate] = useState<string>('');
     // Applied dates: only updated when user clicks "Appliquer", not on every keystroke
@@ -255,11 +248,22 @@ function AccountingWorkspace() {
     const [appliedEnd, setAppliedEnd] = useState<string>('');
     // « Aujourd'hui » (Starter mobile) : de minuit à 23 h 59 dans le fuseau du téléphone, et non les dernières 24 heures.
     const [todayRange, setTodayRange] = useState<{ start: string; end: string } | null>(null);
-    const activePeriod = selectedPeriod === 'custom' && (!appliedStart || !appliedEnd) ? lastPresetPeriod : selectedPeriod;
-    const reportDays = !todayRange && typeof activePeriod === 'number' ? activePeriod : undefined;
-    const reportStart = todayRange ? todayRange.start : activePeriod === 'custom' ? appliedStart : undefined;
-    const reportEnd = todayRange ? todayRange.end : activePeriod === 'custom' ? appliedEnd : undefined;
-    const invoiceKey = JSON.stringify([reportDays, reportStart, reportEnd]);
+    const activeRange = React.useMemo(
+        () => resolveAccountingRange(
+            periodMode,
+            selectedMonthDate,
+            selectedQuarter,
+            selectedYear,
+            appliedStart,
+            appliedEnd,
+            i18n.language,
+        ),
+        [periodMode, selectedMonthDate, selectedQuarter, selectedYear, appliedStart, appliedEnd, i18n.language],
+    );
+    const reportDays: number | undefined = undefined;
+    const reportStart = periodMode === 'today' && todayRange ? todayRange.start : activeRange.startDate;
+    const reportEnd = periodMode === 'today' && todayRange ? todayRange.end : activeRange.endDate;
+    const invoiceKey = JSON.stringify([reportStart, reportEnd]);
     const statsKey = JSON.stringify([invoiceKey, salesChannel]);
     const stats = statsSnapshot?.key === statsKey ? statsSnapshot.data : null;
     const invoicesStatus = historyStatus.invoiceKey === invoiceKey ? historyStatus.invoices : 'loading';
@@ -267,7 +271,7 @@ function AccountingWorkspace() {
     latestQuery.current = { reportDays, reportStart, reportEnd, invoiceKey, statsKey, salesChannel };
     const { user, isSuperAdmin } = useAuth();
     const canSelectToday = Platform.OS !== 'web' && isStarterShopkeeper(user);
-    const periodLabel = todayRange ? t('common.today') : stats?.period_label;
+    const periodLabel = periodMode === 'today' ? t('common.today') : activeRange.label;
     const suppliersModuleOn = hasPlatformModule(user, 'suppliers');
     const { setDrawerContent } = useDrawer();
     const [currentStore, setCurrentStore] = useState<Store | null>(null);
@@ -319,16 +323,6 @@ function AccountingWorkspace() {
     const [showAllPerf, setShowAllPerf] = useState(false);
     const [showAllExpenses, setShowAllExpenses] = useState(false);
     const [showAllSales, setShowAllSales] = useState(false);
-    const [expandedExpenseMonths, setExpandedExpenseMonths] = useState<Record<string, boolean>>({});
-    const [expandedSalesMonths, setExpandedSalesMonths] = useState<Record<string, boolean>>({});
-    const [expenseReviewMode, setExpenseReviewMode] = useState<ReviewMode>('month');
-    const [salesReviewMode, setSalesReviewMode] = useState<ReviewMode>('month');
-    const [selectedExpenseMonthKey, setSelectedExpenseMonthKey] = useState<string | null>(null);
-    const [selectedSalesMonthKey, setSelectedSalesMonthKey] = useState<string | null>(null);
-    const [selectedExpenseYear, setSelectedExpenseYear] = useState<number | null>(null);
-    const [selectedSalesYear, setSelectedSalesYear] = useState<number | null>(null);
-    const [selectedExpenseYearMonthKey, setSelectedExpenseYearMonthKey] = useState<string>('all');
-    const [selectedSalesYearMonthKey, setSelectedSalesYearMonthKey] = useState<string>('all');
     const [activeKpiDetail, setActiveKpiDetail] = useState<
         'revenue' | 'gross_profit' | 'expenses' | 'net_profit' | 'stock' | 'losses' | 'items' | 'purchases' | 'tax' | null
     >(null);
@@ -404,12 +398,10 @@ function AccountingWorkspace() {
                 invoices: status.invoiceKey === query.invoiceKey && status.invoices === 'ready' ? 'ready' : 'loading',
                 invoiceKey: query.invoiceKey,
             }));
-            const yearStart = `${new Date().getFullYear()}-01-01`;
-            const today = new Date().toISOString().slice(0, 10);
             const [sales, invoices, expenses] = await Promise.allSettled([
-                accountingApi.getSalesHistory(undefined, yearStart, today, 0, 1000),
-                accountingApi.getInvoices(query.reportDays, query.reportStart, query.reportEnd, 0, 100),
-                expensesApi.list(undefined, yearStart, today, 0, 1000),
+                accountingApi.getSalesHistory(undefined, query.reportStart, query.reportEnd, 0, 1000),
+                accountingApi.getInvoices(undefined, query.reportStart, query.reportEnd, 0, 100),
+                expensesApi.list(undefined, query.reportStart, query.reportEnd, 0, 1000),
             ]);
             const current = () => isCurrent() && latestQuery.current.invoiceKey === query.invoiceKey;
             if (!current()) return false;
@@ -458,7 +450,7 @@ function AccountingWorkspace() {
     const onRefresh = () => {
         setRefreshing(true);
         // Après minuit, « Aujourd'hui » passe au nouveau jour ; le changement de période relance le chargement.
-        const nextToday = todayRange ? buildTodayRange() : null;
+        const nextToday = periodMode === 'today' ? buildTodayRange() : null;
         if (nextToday && nextToday.start !== todayRange?.start) {
             setTodayRange(nextToday);
             return;
@@ -469,19 +461,17 @@ function AccountingWorkspace() {
     const selectToday = () => {
         setActiveKpiDetail(null);
         setTodayRange(buildTodayRange());
+        setPeriodMode('today');
     };
 
-    const changePeriod = (period: number | 'custom') => {
+    const changePeriodMode = (nextMode: Exclude<PeriodMode, 'today'>) => {
         setTodayRange(null);
-        if (period !== 'custom') {
-            setLastPresetPeriod(period);
-            setStartDate('');
-            setEndDate('');
-            setAppliedStart('');
-            setAppliedEnd('');
-        }
         setActiveKpiDetail(null);
-        setSelectedPeriod(period);
+        if (nextMode === 'custom') {
+            if (!startDate) setStartDate(activeRange.startDate);
+            if (!endDate) setEndDate(activeRange.endDate);
+        }
+        setPeriodMode(nextMode);
     };
 
     const applyCustomDates = (nextStart = startDate, nextEnd = endDate) => {
@@ -489,6 +479,40 @@ function AccountingWorkspace() {
         setActiveKpiDetail(null);
         setAppliedStart(nextStart);
         setAppliedEnd(nextEnd);
+    };
+
+    const nowCal = new Date();
+    const currentCalYear = nowCal.getFullYear();
+    const currentCalMonth = nowCal.getMonth() + 1;
+    const currentCalQuarter = Math.floor(nowCal.getMonth() / 3) + 1;
+    const canGoNextPeriod = periodMode === 'month'
+        ? (selectedMonthDate.year < currentCalYear || (selectedMonthDate.year === currentCalYear && selectedMonthDate.month < currentCalMonth))
+        : periodMode === 'quarter'
+            ? (selectedQuarter.year < currentCalYear || (selectedQuarter.year === currentCalYear && selectedQuarter.quarter < currentCalQuarter))
+            : periodMode === 'year'
+                ? selectedYear < currentCalYear
+                : false;
+
+    const stepPeriod = (delta: -1 | 1) => {
+        if (delta > 0 && !canGoNextPeriod) return;
+        setActiveKpiDetail(null);
+        if (periodMode === 'month') {
+            setSelectedMonthDate((prev) => {
+                const nextMonth = prev.month + delta;
+                if (nextMonth < 1) return { year: prev.year - 1, month: 12 };
+                if (nextMonth > 12) return { year: prev.year + 1, month: 1 };
+                return { year: prev.year, month: nextMonth };
+            });
+        } else if (periodMode === 'quarter') {
+            setSelectedQuarter((prev) => {
+                const nextQ = prev.quarter + delta;
+                if (nextQ < 1) return { year: prev.year - 1, quarter: 4 };
+                if (nextQ > 4) return { year: prev.year + 1, quarter: 1 };
+                return { year: prev.year, quarter: nextQ };
+            });
+        } else if (periodMode === 'year') {
+            setSelectedYear((prev) => prev + delta);
+        }
     };
 
     const buildInvoiceStore = (invoice: CustomerInvoice): Store => ({
@@ -964,8 +988,6 @@ function AccountingWorkspace() {
         if (reportStart && reportEnd) {
             params.set('start_date', reportStart);
             params.set('end_date', reportEnd);
-        } else if (reportDays !== undefined) {
-            params.set('days', reportDays.toString());
         }
 
         try {
@@ -1114,7 +1136,7 @@ function AccountingWorkspace() {
 
         const storeName = currentStore?.name || t('accounting.default_store_name');
         const storeAddress = currentStore?.address || t('accounting.default_address');
-        const reportPeriodLabel = (todayRange ? t('common.today') : stats.period_label) || (reportDays !== undefined ? t('accounting.last_days_label', { count: reportDays }) : t('common.periods.custom'));
+        const reportPeriodLabel = periodLabel || stats.period_label || t('common.periods.custom');
 
         const html = `
             <html>
@@ -1281,113 +1303,15 @@ function AccountingWorkspace() {
     const canOpenDuringBillingFollowUp = ['active', 'grace', 'restricted', 'read_only'].includes(accessPhase);
     const isLocked = !isSuperAdmin && user?.role !== 'supplier' && (!['starter', 'pro', 'enterprise'].includes(effectivePlan) || !canOpenDuringBillingFollowUp);
 
-    const monthlyExpenseGroups = React.useMemo(
-        () => buildMonthlyGroups(
-            expensesList,
-            (expense) => expense.created_at,
-            (expense) => expense.amount,
-            i18n.language,
-        ),
-        [expensesList, i18n.language],
+    const totalExpensesSum = React.useMemo(
+        () => expensesList.reduce((sum, expense) => sum + Number(expense.amount || 0), 0),
+        [expensesList],
     );
     // Ventes récentes limitées au canal de la vue choisie.
     const channelSales = React.useMemo(
         () => (isChannelView ? recentSales.filter((sale) => (sale.source === 'ecommerce' ? 'ecommerce' : 'physical') === salesChannel) : recentSales),
         [recentSales, salesChannel, isChannelView],
     );
-    const monthlySalesGroups = React.useMemo(
-        () => buildMonthlyGroups(
-            channelSales,
-            (sale) => sale.created_at,
-            (sale) => sale.total_amount,
-            i18n.language,
-        ),
-        [channelSales, i18n.language],
-    );
-    const expenseYears = React.useMemo(() => getAvailableYears(monthlyExpenseGroups), [monthlyExpenseGroups]);
-    const salesYears = React.useMemo(() => getAvailableYears(monthlySalesGroups), [monthlySalesGroups]);
-    const expenseYearGroups = React.useMemo(
-        () => (selectedExpenseYear == null ? [] : getMonthGroupsForYear(monthlyExpenseGroups, selectedExpenseYear)),
-        [monthlyExpenseGroups, selectedExpenseYear],
-    );
-    const salesYearGroups = React.useMemo(
-        () => (selectedSalesYear == null ? [] : getMonthGroupsForYear(monthlySalesGroups, selectedSalesYear)),
-        [monthlySalesGroups, selectedSalesYear],
-    );
-
-    React.useEffect(() => {
-        if (!selectedExpenseMonthKey && monthlyExpenseGroups.length > 0) {
-            setSelectedExpenseMonthKey(monthlyExpenseGroups[0].key);
-        }
-        if (selectedExpenseMonthKey && !monthlyExpenseGroups.some((group) => group.key === selectedExpenseMonthKey)) {
-            setSelectedExpenseMonthKey(monthlyExpenseGroups[0]?.key ?? null);
-        }
-        if (selectedExpenseYear == null && expenseYears.length > 0) {
-            setSelectedExpenseYear(expenseYears[0]);
-        }
-        if (selectedExpenseYear != null && !expenseYears.includes(selectedExpenseYear)) {
-            setSelectedExpenseYear(expenseYears[0] ?? null);
-        }
-    }, [monthlyExpenseGroups, selectedExpenseMonthKey, selectedExpenseYear, expenseYears]);
-
-    React.useEffect(() => {
-        if (!selectedSalesMonthKey && monthlySalesGroups.length > 0) {
-            setSelectedSalesMonthKey(monthlySalesGroups[0].key);
-        }
-        if (selectedSalesMonthKey && !monthlySalesGroups.some((group) => group.key === selectedSalesMonthKey)) {
-            setSelectedSalesMonthKey(monthlySalesGroups[0]?.key ?? null);
-        }
-        if (selectedSalesYear == null && salesYears.length > 0) {
-            setSelectedSalesYear(salesYears[0]);
-        }
-        if (selectedSalesYear != null && !salesYears.includes(selectedSalesYear)) {
-            setSelectedSalesYear(salesYears[0] ?? null);
-        }
-    }, [monthlySalesGroups, selectedSalesMonthKey, selectedSalesYear, salesYears]);
-
-    React.useEffect(() => {
-        if (
-            selectedExpenseYearMonthKey !== 'all'
-            && !expenseYearGroups.some((group) => group.key === selectedExpenseYearMonthKey)
-        ) {
-            setSelectedExpenseYearMonthKey('all');
-        }
-    }, [expenseYearGroups, selectedExpenseYearMonthKey]);
-
-    React.useEffect(() => {
-        if (
-            selectedSalesYearMonthKey !== 'all'
-            && !salesYearGroups.some((group) => group.key === selectedSalesYearMonthKey)
-        ) {
-            setSelectedSalesYearMonthKey('all');
-        }
-    }, [salesYearGroups, selectedSalesYearMonthKey]);
-
-    const visibleExpenseGroups = React.useMemo(() => {
-        if (expenseReviewMode === 'month') {
-            return monthlyExpenseGroups.filter((group) => group.key === selectedExpenseMonthKey);
-        }
-        if (expenseReviewMode === 'year') {
-            if (selectedExpenseYearMonthKey !== 'all') {
-                return expenseYearGroups.filter((group) => group.key === selectedExpenseYearMonthKey);
-            }
-            return expenseYearGroups;
-        }
-        return [];
-    }, [expenseReviewMode, monthlyExpenseGroups, selectedExpenseMonthKey, expenseYearGroups, selectedExpenseYearMonthKey]);
-
-    const visibleSalesGroups = React.useMemo(() => {
-        if (salesReviewMode === 'month') {
-            return monthlySalesGroups.filter((group) => group.key === selectedSalesMonthKey);
-        }
-        if (salesReviewMode === 'year') {
-            if (selectedSalesYearMonthKey !== 'all') {
-                return salesYearGroups.filter((group) => group.key === selectedSalesYearMonthKey);
-            }
-            return salesYearGroups;
-        }
-        return [];
-    }, [salesReviewMode, monthlySalesGroups, selectedSalesMonthKey, salesYearGroups, selectedSalesYearMonthKey]);
 
     if (accessDenied) {
         return <AccessDenied onRetry={() => { setAccessDenied(false); void loadData(); }} />;
@@ -1422,160 +1346,6 @@ function AccountingWorkspace() {
         '#8B5CF6', // Violet
         '#EC4899', // Pink
     ];
-    const renderReviewFilterCard = (
-        mode: ReviewMode,
-        setMode: (mode: ReviewMode) => void,
-        monthGroups: MonthlyGroup<any>[],
-        selectedMonthKey: string | null,
-        setSelectedMonthKey: (key: string | null) => void,
-        years: number[],
-        selectedYear: number | null,
-        setSelectedYear: (year: number | null) => void,
-        selectedYearMonthKey: string,
-        setSelectedYearMonthKey: (key: string) => void,
-        title: string,
-    ) => {
-        const currentMonthIndex = monthGroups.findIndex((group) => group.key === selectedMonthKey);
-        const monthCanGoOlder = currentMonthIndex >= 0 && currentMonthIndex < monthGroups.length - 1;
-        const monthCanGoNewer = currentMonthIndex > 0;
-        const currentYearGroups = selectedYear == null ? [] : getMonthGroupsForYear(monthGroups, selectedYear);
-        const currentYearIndex = selectedYear == null ? -1 : years.findIndex((year) => year === selectedYear);
-        const yearCanGoOlder = currentYearIndex >= 0 && currentYearIndex < years.length - 1;
-        const yearCanGoNewer = currentYearIndex > 0;
-
-        return (
-            <View style={styles.reviewFilterCard}>
-                <Text style={styles.reviewFilterTitle}>{title}</Text>
-                <View style={styles.reviewModeRow}>
-                    {(['all', 'month', 'year'] as ReviewMode[]).map((option) => {
-                        const isActive = mode === option;
-                        const label = option === 'all'
-                            ? t('accounting.review_mode_all', { defaultValue: 'Voir tout' })
-                            : option === 'month'
-                                ? t('accounting.review_mode_month', { defaultValue: 'Mois' })
-                                : t('accounting.review_mode_year', { defaultValue: 'Année' });
-                        return (
-                            <TouchableOpacity
-                                key={option}
-                                activeOpacity={0.9}
-                                style={[styles.reviewModeChip, isActive && styles.reviewModeChipActive]}
-                                onPress={() => setMode(option)}
-                            >
-                                <Text style={[styles.reviewModeChipText, isActive && styles.reviewModeChipTextActive]}>{label}</Text>
-                            </TouchableOpacity>
-                        );
-                    })}
-                </View>
-
-                {mode === 'month' && monthGroups.length > 0 && (
-                    <>
-                        <View style={styles.reviewNavigatorRow}>
-                            <TouchableOpacity
-                                activeOpacity={0.85}
-                                style={[styles.reviewNavButton, !monthCanGoOlder && styles.reviewNavButtonDisabled]}
-                                disabled={!monthCanGoOlder}
-                                onPress={() => {
-                                    if (!monthCanGoOlder || currentMonthIndex < 0) return;
-                                    setSelectedMonthKey(monthGroups[currentMonthIndex + 1].key);
-                                }}
-                            >
-                                <Ionicons name="chevron-back-outline" size={18} color={monthCanGoOlder ? colors.text : colors.textMuted} />
-                            </TouchableOpacity>
-                            <View style={styles.reviewNavigatorLabelWrap}>
-                                <Text style={styles.reviewNavigatorLabel}>
-                                    {monthGroups.find((group) => group.key === selectedMonthKey)?.label || monthGroups[0]?.label}
-                                </Text>
-                            </View>
-                            <TouchableOpacity
-                                activeOpacity={0.85}
-                                style={[styles.reviewNavButton, !monthCanGoNewer && styles.reviewNavButtonDisabled]}
-                                disabled={!monthCanGoNewer}
-                                onPress={() => {
-                                    if (!monthCanGoNewer || currentMonthIndex <= 0) return;
-                                    setSelectedMonthKey(monthGroups[currentMonthIndex - 1].key);
-                                }}
-                            >
-                                <Ionicons name="chevron-forward-outline" size={18} color={monthCanGoNewer ? colors.text : colors.textMuted} />
-                            </TouchableOpacity>
-                        </View>
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.reviewChipList}>
-                            {monthGroups.map((group) => {
-                                const isActive = group.key === selectedMonthKey;
-                                return (
-                                    <TouchableOpacity
-                                        key={group.key}
-                                        activeOpacity={0.9}
-                                        style={[styles.reviewValueChip, isActive && styles.reviewValueChipActive]}
-                                        onPress={() => setSelectedMonthKey(group.key)}
-                                    >
-                                        <Text style={[styles.reviewValueChipText, isActive && styles.reviewValueChipTextActive]}>{group.label}</Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </ScrollView>
-                    </>
-                )}
-
-                {mode === 'year' && years.length > 0 && (
-                    <>
-                        <View style={styles.reviewNavigatorRow}>
-                            <TouchableOpacity
-                                activeOpacity={0.85}
-                                style={[styles.reviewNavButton, !yearCanGoOlder && styles.reviewNavButtonDisabled]}
-                                disabled={!yearCanGoOlder}
-                                onPress={() => {
-                                    if (!yearCanGoOlder || currentYearIndex < 0) return;
-                                    setSelectedYear(years[currentYearIndex + 1]);
-                                    setSelectedYearMonthKey('all');
-                                }}
-                            >
-                                <Ionicons name="chevron-back-outline" size={18} color={yearCanGoOlder ? colors.text : colors.textMuted} />
-                            </TouchableOpacity>
-                            <View style={styles.reviewNavigatorLabelWrap}>
-                                <Text style={styles.reviewNavigatorLabel}>{selectedYear ?? years[0]}</Text>
-                            </View>
-                            <TouchableOpacity
-                                activeOpacity={0.85}
-                                style={[styles.reviewNavButton, !yearCanGoNewer && styles.reviewNavButtonDisabled]}
-                                disabled={!yearCanGoNewer}
-                                onPress={() => {
-                                    if (!yearCanGoNewer || currentYearIndex <= 0) return;
-                                    setSelectedYear(years[currentYearIndex - 1]);
-                                    setSelectedYearMonthKey('all');
-                                }}
-                            >
-                                <Ionicons name="chevron-forward-outline" size={18} color={yearCanGoNewer ? colors.text : colors.textMuted} />
-                            </TouchableOpacity>
-                        </View>
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.reviewChipList}>
-                            <TouchableOpacity
-                                activeOpacity={0.9}
-                                style={[styles.reviewValueChip, selectedYearMonthKey === 'all' && styles.reviewValueChipActive]}
-                                onPress={() => setSelectedYearMonthKey('all')}
-                            >
-                                <Text style={[styles.reviewValueChipText, selectedYearMonthKey === 'all' && styles.reviewValueChipTextActive]}>
-                                    {t('accounting.review_mode_all_months', { defaultValue: 'Tous les mois' })}
-                                </Text>
-                            </TouchableOpacity>
-                            {currentYearGroups.map((group) => {
-                                const isActive = selectedYearMonthKey === group.key;
-                                return (
-                                    <TouchableOpacity
-                                        key={group.key}
-                                        activeOpacity={0.9}
-                                        style={[styles.reviewValueChip, isActive && styles.reviewValueChipActive]}
-                                        onPress={() => setSelectedYearMonthKey(group.key)}
-                                    >
-                                        <Text style={[styles.reviewValueChipText, isActive && styles.reviewValueChipTextActive]}>{group.shortLabel}</Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </ScrollView>
-                    </>
-                )}
-            </View>
-        );
-    };
 
     return (
         <PremiumGate
@@ -1614,24 +1384,96 @@ function AccountingWorkspace() {
                                 </TouchableOpacity>
                             </ScrollView>
 
-                            <View style={{ marginTop: Spacing.md, marginBottom: Spacing.sm }}>
-                                <PeriodSelector
-                                    selectedPeriod={selectedPeriod}
-                                    onSelectPeriod={changePeriod}
-                                    todaySelected={Boolean(todayRange)}
-                                    onSelectToday={canSelectToday ? selectToday : undefined}
-                                    startDate={startDate}
-                                    endDate={endDate}
-                                    onApplyCustomDate={(s, e) => {
-                                        setStartDate(s);
-                                        setEndDate(e);
-                                        applyCustomDates(s, e);
-                                    }}
-                                />
+                            <View style={{ marginTop: Spacing.md, marginBottom: Spacing.sm, gap: Spacing.sm }}>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.xs }}>
+                                    {canSelectToday && (
+                                        <TouchableOpacity
+                                            style={[styles.actionBtn, periodMode === 'today' && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                                            onPress={selectToday}
+                                        >
+                                            <Text style={[styles.actionBtnText, periodMode === 'today' && { color: '#fff' }]}>{t('common.today')}</Text>
+                                        </TouchableOpacity>
+                                    )}
+                                    {([
+                                        { id: '7d', label: '7j' },
+                                        { id: 'month', label: 'Mois' },
+                                        { id: 'quarter', label: 'Trimestre' },
+                                        { id: 'year', label: 'Année' },
+                                        { id: 'custom', label: t('common.periods.custom', { defaultValue: 'Perso' }) },
+                                    ] as const).map((opt) => {
+                                        const isActive = periodMode === opt.id;
+                                        return (
+                                            <TouchableOpacity
+                                                key={opt.id}
+                                                style={[styles.actionBtn, isActive && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                                                onPress={() => changePeriodMode(opt.id)}
+                                            >
+                                                <Text style={[styles.actionBtnText, isActive && { color: '#fff' }]}>{opt.label}</Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </ScrollView>
+
+                                {(periodMode === 'month' || periodMode === 'quarter' || periodMode === 'year') && (
+                                    <View style={styles.reviewNavigatorRow}>
+                                        <TouchableOpacity
+                                            activeOpacity={0.85}
+                                            style={styles.reviewNavButton}
+                                            onPress={() => stepPeriod(-1)}
+                                        >
+                                            <Ionicons name="chevron-back-outline" size={18} color={colors.text} />
+                                        </TouchableOpacity>
+                                        <View style={styles.reviewNavigatorLabelWrap}>
+                                            <Text style={styles.reviewNavigatorLabel}>{activeRange.label}</Text>
+                                        </View>
+                                        <TouchableOpacity
+                                            activeOpacity={0.85}
+                                            style={[styles.reviewNavButton, !canGoNextPeriod && styles.reviewNavButtonDisabled]}
+                                            disabled={!canGoNextPeriod}
+                                            onPress={() => stepPeriod(1)}
+                                        >
+                                            <Ionicons name="chevron-forward-outline" size={18} color={canGoNextPeriod ? colors.text : colors.textMuted} />
+                                        </TouchableOpacity>
+                                    </View>
+                                )}
+
+                                {periodMode === 'custom' && (
+                                    <View style={styles.customDateRow}>
+                                        <TextInput
+                                            style={styles.dateInput}
+                                            value={startDate}
+                                            onChangeText={setStartDate}
+                                            placeholder="AAAA-MM-JJ"
+                                            placeholderTextColor={colors.textMuted}
+                                        />
+                                        <TextInput
+                                            style={styles.dateInput}
+                                            value={endDate}
+                                            onChangeText={setEndDate}
+                                            placeholder="AAAA-MM-JJ"
+                                            placeholderTextColor={colors.textMuted}
+                                        />
+                                        <TouchableOpacity
+                                            style={styles.applyBtn}
+                                            onPress={() => applyCustomDates(startDate, endDate)}
+                                        >
+                                            <Ionicons name="checkmark" size={18} color="#fff" />
+                                        </TouchableOpacity>
+                                    </View>
+                                )}
                             </View>
                         </View>
 
                         <FinanceViewTabs view={financeView} onViewChange={(view) => { setActiveKpiDetail(null); setFinanceView(view); }} />
+
+                        {(periodMode === '7d' || periodMode === 'today') && !isChannelView && (
+                            <View style={[styles.offlineBanner, { borderColor: colors.warning + '35', backgroundColor: colors.warning + '12' }]}>
+                                <Ionicons name="information-circle-outline" size={18} color={colors.warning} />
+                                <Text style={[styles.offlineBannerText, { color: colors.textSecondary, fontWeight: '500' }]}>
+                                    Vue courte : les charges mensuelles (loyer, salaires) peuvent déséquilibrer le résultat net. Utilisez la vue Mois pour un bilan équilibré.
+                                </Text>
+                            </View>
+                        )}
                         {stats ? <FinanceViewPanel view={financeView} stats={stats} formatCurrency={formatCurrency} /> : renderLoadStatus(
                             statsErrorKey === statsKey ? 'error' : 'loading',
                             t('accounting.stats_loading'),
@@ -1733,6 +1575,7 @@ function AccountingWorkspace() {
                         )}
 
                         {/* Argent disponible estimé depuis le solde de départ de la boutique. */}
+                        {!isChannelView && (financeView === 'treasury' || !!stats?.cash_position) && (
                         <View style={[styles.offlineBanner, { borderColor: colors.primary + '35', backgroundColor: colors.primary + '10', alignItems: 'flex-start' }]}>
                             <Ionicons name="wallet-outline" size={18} color={colors.primary} />
                             <View style={{ flex: 1, gap: 4 }}>
@@ -1761,6 +1604,7 @@ function AccountingWorkspace() {
                                 </TouchableOpacity>
                             </View>
                         </View>
+                        )}
 
                         {pendingSummary.pendingTotal > 0 && (
                             <View style={[styles.offlineBanner, { borderColor: colors.warning + '35', backgroundColor: colors.warning + '14' }]}>
@@ -1776,6 +1620,9 @@ function AccountingWorkspace() {
                             <View style={styles.sectionHeader}>
                                 <View>
                                     <Text style={styles.sectionTitle}>{t('accounting.expenses')}</Text>
+                                    <Text style={styles.sectionSubtitle}>
+                                        {periodLabel} • {t('accounting.expense_lines', { count: expensesList.length })} • {formatCurrency(totalExpensesSum)}
+                                    </Text>
                                 </View>
                                 <TouchableOpacity style={styles.addExpenseBtn} onPress={openExpenseModal}>
                                     <Ionicons name="add-circle" size={24} color={colors.primary} />
@@ -1784,126 +1631,42 @@ function AccountingWorkspace() {
 
                             {historyStatus.expenses !== 'ready' && expensesList.length === 0 ? renderLoadStatus(
                                 historyStatus.expenses, t('accounting.history_loading'), t('accounting.history_unavailable'),
-                            ) : expensesList.length === 0 && expenseReviewMode === 'all' ? (
+                            ) : expensesList.length === 0 ? (
                                 <View style={styles.emptyState}>
                                     <Text style={styles.emptyStateText}>{t('accounting.no_expenses')}</Text>
                                 </View>
                             ) : (
                                 <View>
-                                    {renderReviewFilterCard(
-                                        expenseReviewMode,
-                                        setExpenseReviewMode,
-                                        monthlyExpenseGroups,
-                                        selectedExpenseMonthKey,
-                                        setSelectedExpenseMonthKey,
-                                        expenseYears,
-                                        selectedExpenseYear,
-                                        setSelectedExpenseYear,
-                                        selectedExpenseYearMonthKey,
-                                        setSelectedExpenseYearMonthKey,
-                                        t('accounting.period_review_title', { defaultValue: 'Lecture par période' }),
-                                    )}
-
-                                    {expenseReviewMode === 'all' ? (
-                                        <>
-                                            <View style={styles.expensesList}>
-                                                {(showAllExpenses ? expensesList : expensesList.slice(0, 5)).map((exp) => (
-                                                    <View key={exp.expense_id} style={styles.expenseItem}>
-                                                        <View style={styles.expenseInfo}>
-                                                            <Text style={styles.expenseCategory}>
-                                                                {t(`accounting.expenses_categories.${exp.category}`, { defaultValue: exp.category })}
-                                                                {(exp as any).offline_pending ? ` • ${t('common.pending', { defaultValue: 'En attente' })}` : ''}
-                                                            </Text>
-                                                            <Text style={styles.expenseDate}>{formatDate(exp.created_at)}</Text>
-                                                            {exp.description && <Text style={styles.expenseDesc}>{exp.description}</Text>}
-                                                        </View>
-                                                        <View style={styles.expenseAction}>
-                                                            <Text style={styles.expenseAmount}>-{formatCurrency(exp.amount)}</Text>
-                                                            <TouchableOpacity onPress={() => deleteExpense(exp.expense_id)}>
-                                                                <Ionicons name="trash-outline" size={20} color={colors.danger} />
-                                                            </TouchableOpacity>
-                                                        </View>
-                                                    </View>
-                                                ))}
-                                            </View>
-                                            {expensesList.length > 5 && (
-                                                <TouchableOpacity
-                                                    style={styles.seeMoreBtn}
-                                                    onPress={() => setShowAllExpenses(!showAllExpenses)}
-                                                >
-                                                    <Text style={styles.seeMoreText}>
-                                                        {showAllExpenses ? t('common.see_less') : t('accounting.see_other_expenses', { count: expensesList.length - 5 })}
+                                    <View style={styles.expensesList}>
+                                        {(showAllExpenses ? expensesList : expensesList.slice(0, 5)).map((exp) => (
+                                            <View key={exp.expense_id} style={styles.expenseItem}>
+                                                <View style={styles.expenseInfo}>
+                                                    <Text style={styles.expenseCategory}>
+                                                        {t(`accounting.expenses_categories.${exp.category}`, { defaultValue: exp.category })}
+                                                        {(exp as any).offline_pending ? ` • ${t('common.pending', { defaultValue: 'En attente' })}` : ''}
                                                     </Text>
-                                                    <Ionicons name={showAllExpenses ? "chevron-up" : "chevron-down"} size={16} color={colors.primary} />
-                                                </TouchableOpacity>
-                                            )}
-                                        </>
-                                    ) : (
-                                        <View style={[styles.tableContainer, { marginTop: Spacing.md }]}>
-                                            <View style={styles.monthlyGroupList}>
-                                                {visibleExpenseGroups.map((group) => {
-                                                    const expanded = !!expandedExpenseMonths[group.key];
-                                                    const visibleItems = expanded ? group.items : group.items.slice(0, 3);
-
-                                                    return (
-                                                        <View key={group.key} style={styles.monthlyGroupCard}>
-                                                            <TouchableOpacity
-                                                                activeOpacity={0.85}
-                                                                style={styles.monthlyGroupHeader}
-                                                                onPress={() => setExpandedExpenseMonths((prev) => ({ ...prev, [group.key]: !prev[group.key] }))}
-                                                            >
-                                                                <View style={{ flex: 1, gap: 4 }}>
-                                                                    <Text style={styles.monthlyGroupTitle}>{group.label}</Text>
-                                                                    <Text style={styles.monthlyGroupMeta}>
-                                                                        {t('accounting.expense_lines', { count: group.itemCount })} • {formatCurrency(group.total)}
-                                                                    </Text>
-                                                                </View>
-                                                                <Ionicons
-                                                                    name={expanded ? 'chevron-up-outline' : 'chevron-down-outline'}
-                                                                    size={18}
-                                                                    color={colors.textSecondary}
-                                                                />
-                                                            </TouchableOpacity>
-
-                                                            <View style={styles.monthlyGroupItems}>
-                                                                {visibleItems.map((expense) => (
-                                                                    <View key={expense.expense_id} style={styles.monthlyGroupRow}>
-                                                                        <View style={{ flex: 1 }}>
-                                                                            <Text style={styles.monthlyGroupRowTitle}>
-                                                                                {t(`accounting.expenses_categories.${expense.category}`, { defaultValue: expense.category })}
-                                                                            </Text>
-                                                                            <Text style={styles.monthlyGroupRowMeta}>
-                                                                                {formatDate(expense.created_at)}
-                                                                                {expense.description ? ` • ${expense.description}` : ''}
-                                                                            </Text>
-                                                                        </View>
-                                                                        <Text style={[styles.monthlyGroupAmount, { color: colors.danger }]}>
-                                                                            -{formatCurrency(expense.amount)}
-                                                                        </Text>
-                                                                    </View>
-                                                                ))}
-                                                                {visibleItems.length === 0 && (
-                                                                    <Text style={styles.emptyText}>{t('accounting.no_expenses_for_month', { defaultValue: 'Aucune dépense ce mois-ci.' })}</Text>
-                                                                )}
-                                                            </View>
-
-                                                            {group.itemCount > 3 && (
-                                                                <TouchableOpacity
-                                                                    style={styles.monthlyGroupToggle}
-                                                                    onPress={() => setExpandedExpenseMonths((prev) => ({ ...prev, [group.key]: !prev[group.key] }))}
-                                                                >
-                                                                    <Text style={styles.monthlyGroupToggleText}>
-                                                                        {expanded
-                                                                            ? t('common.see_less')
-                                                                            : t('accounting.monthly_show_all_entries', { defaultValue: 'Voir tout le mois' })}
-                                                                    </Text>
-                                                                </TouchableOpacity>
-                                                            )}
-                                                        </View>
-                                                    );
-                                                })}
+                                                    <Text style={styles.expenseDate}>{formatDate(exp.created_at)}</Text>
+                                                    {exp.description && <Text style={styles.expenseDesc}>{exp.description}</Text>}
+                                                </View>
+                                                <View style={styles.expenseAction}>
+                                                    <Text style={styles.expenseAmount}>-{formatCurrency(exp.amount)}</Text>
+                                                    <TouchableOpacity onPress={() => deleteExpense(exp.expense_id)}>
+                                                        <Ionicons name="trash-outline" size={20} color={colors.danger} />
+                                                    </TouchableOpacity>
+                                                </View>
                                             </View>
-                                        </View>
+                                        ))}
+                                    </View>
+                                    {expensesList.length > 5 && (
+                                        <TouchableOpacity
+                                            style={styles.seeMoreBtn}
+                                            onPress={() => setShowAllExpenses(!showAllExpenses)}
+                                        >
+                                            <Text style={styles.seeMoreText}>
+                                                {showAllExpenses ? t('common.see_less') : t('accounting.see_other_expenses', { count: expensesList.length - 5 })}
+                                            </Text>
+                                            <Ionicons name={showAllExpenses ? "chevron-up" : "chevron-down"} size={16} color={colors.primary} />
+                                        </TouchableOpacity>
                                     )}
                                 </View>
                             )}
@@ -1917,7 +1680,7 @@ function AccountingWorkspace() {
                                     <Ionicons name="cube-outline" size={20} color={colors.warning} />
                                     <Ionicons name="chevron-forward-outline" size={16} color={colors.textMuted} />
                                 </View>
-                                <Text style={styles.kpiLabel}>{t('accounting.stock_value_purchase')}</Text>
+                                <Text style={styles.kpiLabel}>{t('accounting.stock_value_purchase')} (Instantané actuel)</Text>
                                 <Text style={[styles.kpiValue, { color: colors.warning }]}>
                                     {formatCurrency(stats?.stock_value ?? 0)}
                                 </Text>
@@ -2151,34 +1914,23 @@ function AccountingWorkspace() {
                         <View ref={historyStatus.sales === 'ready' ? sectionRefs.recentSales : undefined}
                             collapsable={false} style={styles.section}
                             onLayout={(event) => onGuideSectionLayout('recentSales', event.nativeEvent.layout.y)}>
-                            <Text style={styles.sectionTitle}>{t('accounting.recent_sales')}</Text>
+                            <View style={{ marginBottom: Spacing.md }}>
+                                <Text style={styles.sectionTitle}>{t('accounting.recent_sales')}</Text>
+                                <Text style={styles.sectionSubtitle}>
+                                    {periodLabel} • {t('accounting.sales_count_value', { count: channelSales.length })}
+                                </Text>
+                            </View>
                             {historyStatus.sales !== 'ready' && channelSales.length === 0 ? renderLoadStatus(
                                 historyStatus.sales, t('accounting.history_loading'), t('accounting.history_unavailable'),
-                            ) : channelSales.length === 0 && salesReviewMode === 'all' ? (
+                            ) : channelSales.length === 0 ? (
                                 <View style={styles.emptyState}>
                                     <Ionicons name="receipt-outline" size={40} color={colors.textMuted} />
                                     <Text style={styles.emptyText}>{t('accounting.no_sales')}</Text>
                                 </View>
                             ) : (
                                 <View style={{ gap: Spacing.md }}>
-                                    {renderReviewFilterCard(
-                                        salesReviewMode,
-                                        setSalesReviewMode,
-                                        monthlySalesGroups,
-                                        selectedSalesMonthKey,
-                                        setSelectedSalesMonthKey,
-                                        salesYears,
-                                        selectedSalesYear,
-                                        setSelectedSalesYear,
-                                        selectedSalesYearMonthKey,
-                                        setSelectedSalesYearMonthKey,
-                                        t('accounting.period_review_title', { defaultValue: 'Lecture par période' }),
-                                    )}
-
-                                    {salesReviewMode === 'all' ? (
-                                        <>
-                                            <View style={styles.tableContainer}>
-                                                {(showAllSales ? channelSales : channelSales.slice(0, 10)).map((sale) => (
+                                    <View style={styles.tableContainer}>
+                                        {(showAllSales ? channelSales : channelSales.slice(0, 10)).map((sale) => (
                                                     <View key={sale.sale_id} style={styles.saleRow}>
                                                         <View style={{ flex: 1 }}>
                                                             <Text style={styles.saleDate}>
@@ -2287,73 +2039,6 @@ function AccountingWorkspace() {
                                                     <Ionicons name={showAllSales ? "chevron-up" : "chevron-down"} size={16} color={colors.primary} />
                                                 </TouchableOpacity>
                                             )}
-                                        </>
-                                    ) : (
-                                        <View style={styles.tableContainer}>
-                                            <View style={styles.monthlyGroupList}>
-                                                {visibleSalesGroups.map((group) => {
-                                                    const expanded = !!expandedSalesMonths[group.key];
-                                                    const visibleItems = expanded ? group.items : group.items.slice(0, 3);
-
-                                                    return (
-                                                        <View key={group.key} style={styles.monthlyGroupCard}>
-                                                            <TouchableOpacity
-                                                                activeOpacity={0.85}
-                                                                style={styles.monthlyGroupHeader}
-                                                                onPress={() => setExpandedSalesMonths((prev) => ({ ...prev, [group.key]: !prev[group.key] }))}
-                                                            >
-                                                                <View style={{ flex: 1, gap: 4 }}>
-                                                                    <Text style={styles.monthlyGroupTitle}>{group.label}</Text>
-                                                                    <Text style={styles.monthlyGroupMeta}>
-                                                                        {t('accounting.sales_count_value', { count: group.itemCount })} • {formatCurrency(group.total)}
-                                                                    </Text>
-                                                                </View>
-                                                                <Ionicons
-                                                                    name={expanded ? 'chevron-up-outline' : 'chevron-down-outline'}
-                                                                    size={18}
-                                                                    color={colors.textSecondary}
-                                                                />
-                                                            </TouchableOpacity>
-
-                                                            <View style={styles.monthlyGroupItems}>
-                                                                {visibleItems.map((sale) => (
-                                                                    <View key={sale.sale_id} style={styles.monthlyGroupRow}>
-                                                                        <View style={{ flex: 1 }}>
-                                                                            <Text style={styles.monthlyGroupRowTitle}>
-                                                                                {sale.customer_name || t('accounting.client_diverse')}
-                                                                            </Text>
-                                                                            <Text style={styles.monthlyGroupRowMeta}>
-                                                                                {formatDate(sale.created_at)} • {t('accounting.articles_short', { count: sale.item_count || sale.items.length })}
-                                                                            </Text>
-                                                                        </View>
-                                                                        <Text style={[styles.monthlyGroupAmount, { color: colors.success }]}>
-                                                                            {formatCurrency(sale.total_amount)}
-                                                                        </Text>
-                                                                    </View>
-                                                                ))}
-                                                                {visibleItems.length === 0 && (
-                                                                    <Text style={styles.emptyText}>{t('accounting.no_sales_for_month', { defaultValue: 'Aucune vente ce mois-ci.' })}</Text>
-                                                                )}
-                                                            </View>
-
-                                                            {group.itemCount > 3 && (
-                                                                <TouchableOpacity
-                                                                    style={styles.monthlyGroupToggle}
-                                                                    onPress={() => setExpandedSalesMonths((prev) => ({ ...prev, [group.key]: !prev[group.key] }))}
-                                                                >
-                                                                    <Text style={styles.monthlyGroupToggleText}>
-                                                                        {expanded
-                                                                            ? t('common.see_less')
-                                                                            : t('accounting.monthly_show_all_entries', { defaultValue: 'Voir tout le mois' })}
-                                                                    </Text>
-                                                                </TouchableOpacity>
-                                                            )}
-                                                        </View>
-                                                    );
-                                                })}
-                                            </View>
-                                        </View>
-                                    )}
                                 </View>
                             )}
                         </View>

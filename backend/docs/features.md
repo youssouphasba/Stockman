@@ -401,7 +401,7 @@ La Marketplace connecte les commerçants à un réseau de fournisseurs vérifié
 - Aller dans l'onglet **Comptabilité** (web) ou **Bilan** (mobile)
 
 ### Comment voir le chiffre d'affaires du jour sur Starter ?
-- Starter n'a pas d'écran d'accueil : sur mobile, l'onglet **Compta** propose le filtre **Aujourd'hui** avant 7j, 30j, 90j et 1 an.
+- Starter n'a pas d'écran d'accueil : sur mobile, l'onglet **Compta** propose le filtre **Aujourd'hui** en plus des vues **7j**, **Mois** (par défaut), **Trimestre**, **Année** et **Perso**.
 - **Aujourd'hui** couvre la journée en cours, de minuit à 23 h 59 selon l'heure du téléphone, et non les dernières 24 heures. Après minuit, tirer l'écran vers le bas passe au nouveau jour.
 
 ### Comment séparer les ventes en boutique et les ventes E-com ?
@@ -423,10 +423,12 @@ La Marketplace connecte les commerçants à un réseau de fournisseurs vérifié
 - **Bénéfice Net** : Bénéfice Brut - Pertes de stock - Dépenses
 - **Achats de marchandise** : affichés à part sous les indicateurs, comme argent sorti de la caisse. Ils ne sont pas déduits du bénéfice, parce que leur coût y entre déjà par le COGS au moment où les produits sont vendus ; les déduire aussi les compterait deux fois. Le même calcul s'applique partout : Compta mobile et web, détail du KPI Dépenses, comparaison de périodes et de boutiques, analyses et rapports de l'IA, conseils du tableau de bord, alerte de hausse des dépenses.
 - **Produits sans prix d'achat** : si des produits vendus sur la période n'ont pas de prix d'achat, un avertissement indique le montant de ces ventes et le nom des produits. Ces ventes comptent entièrement comme marge, ce qui gonfle le résultat : il faut renseigner leur prix d'achat dans la fiche produit.
-- **Argent disponible (estimation)** : le commerçant saisit une fois, par boutique, l'argent qu'il avait (caisse, Mobile Money, banque) à une date donnée, avec **Définir le solde de départ** (Compta mobile et web). Stockman estime ensuite l'argent disponible : solde de départ + encaissements depuis cette date (part payée des ventes et remboursements de dettes) − dépenses payées depuis (achats de marchandise compris, puisque c'est de l'argent sorti) − commandes fournisseurs reçues depuis. C'est une estimation : elle suppose que les dépenses et les commandes reçues ont été payées. Le solde de départ peut être modifié ou supprimé à tout moment ; il est propre à chaque boutique.
+- **Argent disponible (estimation)** : le commerçant saisit une fois, par boutique, l'argent qu'il avait (caisse, Mobile Money, banque) à une date donnée, avec **Définir le solde de départ** (dans la vue **Trésorerie** sur mobile et web, puis visible aussi en **Vue d'ensemble** une fois configuré). Stockman estime ensuite l'argent disponible : solde de départ + encaissements depuis cette date (part payée des ventes et remboursements de dettes) − dépenses payées depuis (achats de marchandise compris, puisque c'est de l'argent sorti) − commandes fournisseurs reçues depuis. C'est une estimation : elle suppose que les dépenses et les commandes reçues ont été payées. Le solde de départ peut être modifié ou supprimé à tout moment ; il est propre à chaque boutique.
+- **Valeur du stock** : affichée comme **Instantané actuel** (valeur au coût d'achat et potentiel de vente du stock présent à l'instant T, indépendant de la période sélectionnée).
 
 ### Comment filtrer par période ?
-- Boutons en haut : Aujourd'hui, Cette semaine, Ce mois, Personnalisé (choisir les dates)
+- Un sélecteur maître unique en haut (web et mobile) pilote **tout** l'écran (indicateurs, graphiques, comparaison N-1, historique des dépenses, historique des ventes et factures) : **Mois** par défaut (avec navigation `‹ ›` d'un mois à l'autre), **Trimestre**, **Année**, **7j** (et **Aujourd'hui** sur mobile Starter) ou **Personnalisé**.
+- Sur le web, la création et la modification d'une dépense permettent de choisir sa **date comptable** réelle (ex. loyer payé en début de mois ou facture antérieure).
 
 ### Comment exporter les rapports financiers ?
 - Bouton **Exporter** → PDF ou Excel
