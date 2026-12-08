@@ -2060,6 +2060,15 @@ export const ecommerce = {
         request<import('../lib/ecommerceAppearance').ThemeState>(`/ecommerce/site/theme/revisions/${encodeURIComponent(revisionId)}/restore`, { method: 'POST', body: data }),
     createThemePreview: (data: { site_slug: string; source: 'draft' | 'published' | 'model'; model_id?: string }) =>
         request<import('../lib/ecommerceAppearance').ThemePreview>('/ecommerce/site/theme/preview', { method: 'POST', body: data }),
+    getAiThemeQuota: () =>
+        request<{ used: number; limit: number; remaining: number; month: string }>('/ecommerce/site/theme/ai-quota'),
+    generateAiTheme: (data: { site_slug: string; prompt: string; extract_logo_colors?: boolean; preferred_model_id?: string }) =>
+        request<{
+            state: import('../lib/ecommerceAppearance').ThemeState;
+            summary: { model_id: string; color_scheme: string; font_pairing: string; brand_color: string; secondary_color: string; source: string };
+            extracted_colors?: { brand_color: string; secondary_color: string } | null;
+            quota: { used: number; limit: number; remaining: number; month: string };
+        }>('/ecommerce/site/theme/ai-generate', { method: 'POST', body: data }),
     listMedia: (kind?: 'logo' | 'image') => request<{ media: import('../lib/ecommerceAppearance').ThemeMediaItem[]; total: number; limit: number }>(`/ecommerce/site/media${kind ? `?kind=${kind}` : ''}`),
     uploadMedia: (data: { site_slug: string; kind: 'logo' | 'image'; data: string; alt?: string }) =>
         request<import('../lib/ecommerceAppearance').ThemeMediaItem>('/ecommerce/site/media', { method: 'POST', body: data }),

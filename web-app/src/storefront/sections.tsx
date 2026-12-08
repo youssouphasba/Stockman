@@ -6,10 +6,10 @@ import {
     ArrowRight, Clock, CreditCard, Gift, ImageIcon, Leaf, Mail, MapPin, MessageCircle, MessagesSquare, Pause, Phone, Play, Quote, Search, Send, ShieldCheck, Sparkles, Store, Truck,
 } from 'lucide-react';
 import { THEME_CONTRACT } from '../lib/ecommerceThemes';
-import { accentButtonClass, ProductCard, ProductImage, type CardStyle } from './commerce-ui';
+import { accentButtonClass, ProductCard, ProductImage, unitLabel, type CardStyle } from './commerce-ui';
 import { EditableText, type InlineEdit } from './editable';
 import { EmptySectionFrame } from './layout';
-import type { ContactForm, StorefrontCommerce } from './useStorefrontCommerce';
+import { formatAmount, type ContactForm, type StorefrontCommerce } from './useStorefrontCommerce';
 import {
     booleanSetting, enumSetting, numberSetting, textSetting,
     type StorefrontMedia, type StorefrontPageKind, type StorefrontProduct, type StorefrontSite, type ThemeBlockData, type ThemeSectionData,
@@ -397,13 +397,19 @@ function ImageBannerSection({ section, context }: { section: ThemeSectionData; c
     );
 }
 
+function sectionSurfaceClass(settings: Record<string, unknown>) {
+    const tone = enumSetting(settings, 'surface_tone', ['default', 'tinted', 'contrast'] as const, 'default');
+    const bg = tone === 'tinted' ? 'bg-[var(--sf-surface)]' : tone === 'contrast' ? 'bg-[var(--sf-accent-soft)]' : '';
+    return `py-[var(--sf-section-py,4rem)] ${bg}`.trim();
+}
+
 function ImageWithTextSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
     const settings = section.settings;
     const media = mediaOf(context, settings);
     if (!context.edit && !textSetting(settings, 'heading') && !textSetting(settings, 'text') && !media) return context.preview ? <EmptySectionFrame label="Image et texte" /> : null;
     const imageRight = enumSetting(settings, 'image_position', ['left', 'right'] as const, 'left') === 'right';
     return (
-        <section className="py-10 sm:py-16 lg:py-20">
+        <section className={sectionSurfaceClass(settings)}>
             <Container className={`grid items-center gap-10 ${media ? 'lg:grid-cols-2 lg:gap-16' : 'max-w-3xl text-center'}`}>
                 {media && (
                     <div data-sf-reveal className={`overflow-hidden rounded-[var(--sf-radius-lg)] bg-[var(--sf-surface)] ${imageRight ? 'lg:order-2' : ''}`}>
@@ -424,7 +430,7 @@ function RichTextSection({ section, context }: { section: ThemeSectionData; cont
     if (!hasText(context, section.settings, 'text')) return context.preview ? <EmptySectionFrame label={textSetting(section.settings, 'heading') || 'Texte'} /> : null;
     const centered = enumSetting(section.settings, 'alignment', ['left', 'center'] as const, 'left') === 'center';
     return (
-        <section className="py-10 sm:py-16 lg:py-20">
+        <section className={sectionSurfaceClass(section.settings)}>
             <Container className={`max-w-3xl ${centered ? 'text-center' : ''}`}>
                 <SectionHeading context={context} section={section} align={centered ? 'center' : 'left'} />
                 <div data-sf-reveal style={delay(1)}>
@@ -449,7 +455,7 @@ function FeaturesSection({ section, context }: { section: ThemeSectionData; cont
     const blocks = visibleBlocks(section, context, (block) => !!(textSetting(block.settings, 'title') || textSetting(block.settings, 'text')));
     if (blocks.length === 0) return context.preview ? <EmptySectionFrame label="Points forts" /> : null;
     return (
-        <section className="py-10 sm:py-16 lg:py-20">
+        <section className={sectionSurfaceClass(section.settings)}>
             <Container>
                 <SectionHeading context={context} section={section} />
                 <div className={`mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-4 ${blocks.length >= 3 ? 'lg:grid-cols-3' : ''}`}>
@@ -478,7 +484,7 @@ function FaqSection({ section, context }: { section: ThemeSectionData; context: 
     const blocks = visibleBlocks(section, context, (block) => !!(textSetting(block.settings, 'question') && textSetting(block.settings, 'answer')));
     if (blocks.length === 0) return context.preview ? <EmptySectionFrame label="Questions fréquentes" /> : null;
     return (
-        <section className="py-10 sm:py-16 lg:py-20">
+        <section className={sectionSurfaceClass(section.settings)}>
             <Container className="max-w-3xl">
                 <SectionHeading context={context} section={section} />
                 <div className="mt-6 sm:mt-8 divide-y divide-[var(--sf-border)] border-y border-[var(--sf-border)]">
@@ -590,7 +596,7 @@ function TestimonialsSection({ section, context }: { section: ThemeSectionData; 
     const blocks = visibleBlocks(section, context, (block) => !!textSetting(block.settings, 'quote'));
     if (blocks.length === 0) return context.preview ? <EmptySectionFrame label="Avis clients (uniquement des avis réels de vos clients)" /> : null;
     return (
-        <section className="py-10 sm:py-16 lg:py-20">
+        <section className={sectionSurfaceClass(section.settings)}>
             <Container>
                 <SectionHeading context={context} section={section} />
                 <div className={blocks.length === 1 ? 'mt-8 max-w-2xl' : `mt-8 ${SCROLLER} gap-3 sm:grid-cols-2 sm:gap-4 ${blocks.length >= 3 ? 'md:grid-cols-3' : ''}`}>
@@ -729,6 +735,111 @@ function CatalogSection({ section, context, first }: { section: ThemeSectionData
     );
 }
 
+const TRUST_ICONS = {
+    truck: Truck,
+    shield: ShieldCheck,
+    clock: Clock,
+    sparkles: Sparkles,
+    card: CreditCard,
+    whatsapp: MessageCircle,
+} as const;
+
+function TrustBarSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
+    const blocks = visibleBlocks(section, context, (block) => !!(textSetting(block.settings, 'title') || textSetting(block.settings, 'text')));
+    if (blocks.length === 0) return context.preview ? <EmptySectionFrame label="Barre de réassurance" /> : null;
+    return (
+        <section className={sectionSurfaceClass(section.settings)}>
+            <Container>
+                <SectionHeading context={context} section={section} />
+                <div className={`grid gap-4 sm:grid-cols-2 ${blocks.length >= 3 ? 'lg:grid-cols-3' : ''} ${blocks.length >= 4 ? 'xl:grid-cols-4' : ''} ${hasText(context, section.settings, 'heading') ? 'mt-6' : ''}`}>
+                    {blocks.map((block, index) => {
+                        const Icon = TRUST_ICONS[enumSetting(block.settings, 'icon', Object.keys(TRUST_ICONS) as Array<keyof typeof TRUST_ICONS>, 'shield')];
+                        return (
+                            <div key={block.id} data-sf-reveal style={delay(index)} className="flex items-start gap-3 rounded-[var(--sf-radius)] border border-[var(--sf-border)] bg-[var(--sf-bg)] p-4">
+                                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--sf-accent-soft)] text-[var(--sf-accent)]">
+                                    <Icon className="h-5 w-5" aria-hidden="true" />
+                                </span>
+                                <div className="min-w-0">
+                                    {hasText(context, block.settings, 'title') && (
+                                        <Text context={context} section={section} block={block} settingKey="title" as="h3" className="block text-sm font-semibold text-[var(--sf-text)] [font-family:var(--sf-font-heading)]" />
+                                    )}
+                                    {hasText(context, block.settings, 'text') && (
+                                        <Text context={context} section={section} block={block} settingKey="text" as="p" className="mt-1 block text-xs leading-5 text-[var(--sf-muted)]" />
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </Container>
+        </section>
+    );
+}
+
+function FeaturedProductSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
+    const query = textSetting(section.settings, 'product_query').toLowerCase();
+    const available = context.products.filter((p) => p.available);
+    const pool = available.length > 0 ? available : context.products;
+    const product = (query
+        ? pool.find((p) => [p.name, p.category].filter(Boolean).some((v) => String(v).toLowerCase().includes(query)))
+        : null) || pool[0] || null;
+    if (!product) return context.preview ? <EmptySectionFrame label="Produit vedette" /> : null;
+    const badge = textSetting(section.settings, 'badge');
+    const customHeading = textSetting(section.settings, 'heading');
+    const buttonLabel = textSetting(section.settings, 'button_label') || 'Ajouter au panier';
+    const price = formatAmount(product.selling_price, context.site.currency);
+    const unit = unitLabel(product.unit);
+
+    return (
+        <section className={sectionSurfaceClass(section.settings)}>
+            <Container className="grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
+                <button
+                    type="button"
+                    onClick={() => context.openProduct(product)}
+                    className="group overflow-hidden rounded-[var(--sf-radius-lg)] bg-[var(--sf-surface)] text-left"
+                    style={{ aspectRatio: 'var(--sf-card-ratio, 1 / 1)' }}
+                    aria-label={`Voir ${product.name}`}
+                >
+                    <ProductImage product={product} className="transition duration-700 group-hover:scale-105" />
+                </button>
+                <div data-sf-reveal style={delay(1)}>
+                    {badge && (
+                        <span className="inline-flex rounded-[var(--sf-radius-pill)] bg-[var(--sf-secondary,var(--sf-accent))] px-3 py-1 text-xs font-semibold text-[var(--sf-on-secondary,var(--sf-on-accent))]">
+                            {badge}
+                        </span>
+                    )}
+                    <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[var(--sf-text)] [font-family:var(--sf-font-heading)] sm:text-4xl">
+                        {customHeading || product.name}
+                    </h2>
+                    {product.category && <p className="mt-2 text-xs font-medium uppercase tracking-wide text-[var(--sf-muted)]">{product.category}</p>}
+                    <p className="mt-4 text-2xl font-semibold text-[var(--sf-text)]">
+                        {price}
+                        {unit !== 'pièce' && <span className="text-sm font-normal text-[var(--sf-muted)]"> / {unit}</span>}
+                    </p>
+                    {product.description && <p className="mt-4 whitespace-pre-line text-sm leading-7 text-[var(--sf-muted)]">{product.description}</p>}
+                    <div className="mt-7 flex flex-wrap gap-3">
+                        <button
+                            type="button"
+                            disabled={!product.available}
+                            onClick={() => context.commerce.addToCart(product, 1)}
+                            className={accentButtonClass(context.outline)}
+                        >
+                            {product.available ? buttonLabel : 'Indisponible'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => context.openProduct(product)}
+                            className="inline-flex min-h-11 items-center rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] px-5 text-sm font-medium text-[var(--sf-text)] hover:border-[var(--sf-text)]"
+                        >
+                            Voir la fiche
+                        </button>
+                    </div>
+                </div>
+            </Container>
+        </section>
+    );
+}
+
 export function sectionLabel(type: string) {
     return (SECTION_SPECS[type] as { label?: string } | undefined)?.label || type;
 }
@@ -748,6 +859,8 @@ export function renderSection(section: ThemeSectionData, context: SectionContext
         case 'marquee': return <MarqueeSection key={section.id} section={section} context={context} />;
         case 'image-gallery': return <ImageGallerySection key={section.id} section={section} context={context} />;
         case 'testimonials': return <TestimonialsSection key={section.id} section={section} context={context} />;
+        case 'trust-bar': return <TrustBarSection key={section.id} section={section} context={context} />;
+        case 'featured-product': return <FeaturedProductSection key={section.id} section={section} context={context} />;
         case 'contact': return <ContactSection key={section.id} section={section} context={context} first={first} />;
         case 'catalog': return <CatalogSection key={`${section.id}:${context.catalogQuery}:${context.catalogCategory || ''}`} section={section} context={context} first={first} />;
         default: return null;

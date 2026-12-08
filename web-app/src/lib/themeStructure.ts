@@ -44,6 +44,8 @@ export const SECTION_DESCRIPTIONS: Record<string, string> = {
     marquee: 'Un bandeau de messages courts qui défile.',
     'image-gallery': 'Plusieurs photos en grille ou en mosaïque.',
     testimonials: "Les avis réels de vos clients, avec leur accord.",
+    'trust-bar': "Barre de réassurance : livraison, paiement sécurisé et service client.",
+    'featured-product': "Mise en avant d'un produit phare avec ajout direct au panier.",
     contact: 'Vos coordonnées et un formulaire de contact.',
     catalog: 'Le catalogue complet avec recherche et filtres.',
 };

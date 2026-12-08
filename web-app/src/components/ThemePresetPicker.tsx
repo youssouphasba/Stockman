@@ -9,7 +9,9 @@ import type { ThemeField, ThemePreset } from '../lib/ecommerceAppearance';
 const SCHEMES: Record<string, { bg: string; surface: string; text: string; muted: string }> = {
     light: { bg: '#FFFFFF', surface: '#F5F6F8', text: '#111827', muted: '#9CA3AF' },
     cream: { bg: '#FBF8F3', surface: '#F2ECE2', text: '#1F1A14', muted: '#A39684' },
+    sand: { bg: '#F7F1E8', surface: '#ECE2D2', text: '#231C15', muted: '#857767' },
     dark: { bg: '#0F1217', surface: '#181C23', text: '#F3F4F6', muted: '#6B7280' },
+    midnight: { bg: '#0B1020', surface: '#141B31', text: '#F3F6FF', muted: '#7A8BB0' },
 };
 
 export default function ThemePresetPicker({ presets, fields, active, brandColor, disabled, onApply }: {

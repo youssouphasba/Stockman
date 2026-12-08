@@ -63,7 +63,7 @@ function useHeaderScroll() {
     return state;
 }
 
-export function Header({ settings, site, logoUrl, items, currentPageId, cartCount, onNavigate, onSearch, onOpenCart }: {
+export function Header({ settings, site, logoUrl, items, currentPageId, cartCount, onNavigate, onSearch, onOpenCart, isHome }: {
     settings: ThemeSettings;
     site: StorefrontSite;
     logoUrl?: string | null;
@@ -74,6 +74,7 @@ export function Header({ settings, site, logoUrl, items, currentPageId, cartCoun
     onNavigate: (route: StorefrontRoute) => void;
     onSearch: (query: string) => void;
     onOpenCart: () => void;
+    isHome?: boolean;
 }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const [query, setQuery] = useState('');
@@ -92,6 +93,7 @@ export function Header({ settings, site, logoUrl, items, currentPageId, cartCoun
         };
     }, [menuOpen]);
     const centered = enumSetting(settings, 'header_layout', ['logo-left', 'logo-center'] as const, 'logo-left') === 'logo-center';
+    const transparentTop = booleanSetting(settings, 'transparent_header', false) && !!isHome && !scroll.scrolled && !menuOpen;
     const showSearch = booleanSetting(settings, 'show_search', true);
     const name = siteDisplayName(settings, site);
     const navigate = (target: StorefrontRoute) => { setMenuOpen(false); onNavigate(target); };
@@ -131,7 +133,7 @@ export function Header({ settings, site, logoUrl, items, currentPageId, cartCoun
         <header
             data-scrolled={scroll.scrolled ? 'true' : undefined}
             data-hidden={scroll.hidden && !menuOpen ? 'true' : undefined}
-            className="sticky top-0 z-40 border-b border-[var(--sf-border)] bg-[var(--sf-bg)]/95 backdrop-blur supports-[backdrop-filter]:bg-[var(--sf-bg)]/85"
+            className={`sticky top-0 z-40 border-b transition-colors ${transparentTop ? 'border-transparent bg-[var(--sf-bg)]/60 backdrop-blur-md' : 'border-[var(--sf-border)] bg-[var(--sf-bg)]/95 backdrop-blur supports-[backdrop-filter]:bg-[var(--sf-bg)]/85'}`}
         >
             <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:h-20 sm:gap-4 sm:px-6 lg:px-8">
                 <button type="button" onClick={() => setMenuOpen(true)} aria-label="Ouvrir le menu" aria-expanded={menuOpen} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--sf-text)] hover:bg-[var(--sf-surface)] lg:hidden">
@@ -190,15 +192,43 @@ export function Header({ settings, site, logoUrl, items, currentPageId, cartCoun
     );
 }
 
+function safeExternalUrl(raw: string): string | null {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    return trimmed.startsWith('https://') ? trimmed : null;
+}
+
 export function Footer({ settings, site, items, onNavigate }: { settings: ThemeSettings; site: StorefrontSite; items: NavigationItem[]; onNavigate: (route: StorefrontRoute) => void }) {
     const text = textSetting(settings, 'footer_text');
     const name = siteDisplayName(settings, site);
+    const socials = [
+        { label: 'Instagram', url: safeExternalUrl(textSetting(settings, 'instagram_url')) },
+        { label: 'TikTok', url: safeExternalUrl(textSetting(settings, 'tiktok_url')) },
+        { label: 'Facebook', url: safeExternalUrl(textSetting(settings, 'facebook_url')) },
+    ].filter((s): s is { label: string; url: string } => !!s.url);
+    const showBadges = booleanSetting(settings, 'show_payment_badges', true);
+    const wallets = site.payment?.wallets || [];
+    const paymentBadges = showBadges ? [
+        ...(wallets.some((w) => w.id === 'orange_money') ? ['Orange Money'] : []),
+        ...(wallets.some((w) => w.id === 'wave') ? ['Wave'] : []),
+        ...(site.payment?.on_delivery ? ['À la livraison'] : []),
+        ...(site.denkma_delivery ? ['Livraison Denkma'] : []),
+    ] : [];
     return (
         <footer className="mt-20 border-t border-[var(--sf-border)] bg-[var(--sf-surface)] text-[var(--sf-text)]">
             <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-3 lg:px-8">
                 <div>
                     <p className="text-lg font-semibold [font-family:var(--sf-font-heading)]">{name}</p>
                     {text && <p className="mt-3 max-w-sm whitespace-pre-line text-sm leading-6 text-[var(--sf-muted)]">{text}</p>}
+                    {socials.length > 0 && (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                            {socials.map((item) => (
+                                <a key={item.label} href={item.url} target="_blank" rel="noopener noreferrer" className="rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] bg-[var(--sf-bg)] px-3 py-1.5 text-xs font-medium text-[var(--sf-text)] hover:border-[var(--sf-text)]">
+                                    {item.label}
+                                </a>
+                            ))}
+                        </div>
+                    )}
                 </div>
                 <nav aria-label="Pied de page">
                     <p className="text-sm font-semibold">Navigation</p>
@@ -215,6 +245,15 @@ export function Footer({ settings, site, items, onNavigate }: { settings: ThemeS
                         {site.phone && <li className="flex gap-2"><Phone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><a href={`tel:${site.phone.replace(/\s+/g, '')}`} className="hover:text-[var(--sf-text)]">{site.phone}</a></li>}
                         {site.email && <li className="flex gap-2"><Mail className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><a href={`mailto:${site.email}`} className="break-all hover:text-[var(--sf-text)]">{site.email}</a></li>}
                     </ul>
+                    {paymentBadges.length > 0 && (
+                        <div className="mt-4 flex flex-wrap gap-1.5">
+                            {paymentBadges.map((badge) => (
+                                <span key={badge} className="rounded-[var(--sf-radius)] border border-[var(--sf-border)] bg-[var(--sf-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sf-text)]">
+                                    {badge}
+                                </span>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
             <div className="border-t border-[var(--sf-border)] px-4 py-5 text-center text-xs text-[var(--sf-muted)]">

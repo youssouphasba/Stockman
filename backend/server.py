@@ -1767,6 +1767,13 @@ class EcommerceThemeModelRequest(EcommerceThemeLockRequest):
     model_id: str = Field(min_length=2, max_length=64)
 
 
+class EcommerceThemeAiGenerateRequest(BaseModel):
+    site_slug: str = Field(min_length=2, max_length=80)
+    prompt: str = Field(min_length=3, max_length=600)
+    extract_logo_colors: bool = True
+    preferred_model_id: Optional[str] = Field(default=None, min_length=2, max_length=64)
+
+
 class PublicEcommercePreviewRequest(BaseModel):
     token: str = Field(min_length=1, max_length=256)
 
@@ -20525,6 +20532,138 @@ async def create_ecommerce_site_theme_preview(data: EcommerceThemePreviewRequest
     ))
     # Le jeton est placé dans le fragment : il n'est transmis ni au serveur web, ni aux statistiques.
     return {"preview_url": f"{get_web_app_base_url()}/preview#{token}", "expires_at": expires_at.isoformat()}
+
+
+from services import ecommerce_ai_theme_service
+
+
+@api_router.get("/ecommerce/site/theme/ai-quota")
+async def get_ecommerce_site_theme_ai_quota(user: User = Depends(require_auth)):
+    await get_ecommerce_theme_context(user)
+    owner_id = get_owner_id(user)
+    plan = ecommerce_theme_plan(user)
+    return await ecommerce_ai_theme_service.get_ai_theme_quota(db, owner_id, plan)
+
+
+@api_router.post("/ecommerce/site/theme/ai-generate")
+async def generate_ecommerce_site_theme_ai(
+    data: EcommerceThemeAiGenerateRequest,
+    request: Request,
+    user: User = Depends(require_auth),
+):
+    ensure_subscription_write_allowed(user, request=request)
+    capabilities = ecommerce_theme_capabilities(user, request)
+    if not capabilities.get("guided_edit") and not capabilities.get("structure_edit"):
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "forbidden", "message": "La personnalisation du thème n'est pas autorisée depuis ce canal."},
+        )
+    account, site = await get_ecommerce_theme_context(user, data.site_slug)
+    owner_id = get_owner_id(user)
+    plan = ecommerce_theme_plan(user)
+    quota = await ecommerce_ai_theme_service.get_ai_theme_quota(db, owner_id, plan)
+    if quota["remaining"] <= 0:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "ai_quota_exceeded",
+                "message": f"Votre quota mensuel de {quota['limit']} générations IA est atteint pour ce mois.",
+            },
+        )
+
+    state = await run_ecommerce_theme_operation(
+        ecommerce_theme_service.view(account, site["slug"], capabilities, plan=plan)
+    )
+    current_doc = ((state.get("draft") or state.get("published") or {}).get("document")) or {}
+    logo_asset_id = (current_doc.get("global_settings") or {}).get("logo_asset_id")
+
+    extracted_colors = None
+    if data.extract_logo_colors and isinstance(logo_asset_id, str) and logo_asset_id:
+        for width in (192, 96, 384):
+            file_doc = await ecommerce_media_library.read_file(logo_asset_id, width)
+            if file_doc and file_doc.get("data"):
+                extracted_colors = ecommerce_ai_theme_service.extract_dominant_colors_from_bytes(bytes(file_doc["data"]))
+                if extracted_colors:
+                    break
+
+    product_query: Dict[str, Any] = {"user_id": owner_id, "is_active": {"$ne": False}}
+    if site.get("store_id"):
+        product_query["store_id"] = site["store_id"]
+    real_products = await db.products.find(
+        product_query,
+        {"_id": 0, "name": 1, "category": 1},
+    ).limit(20).to_list(length=20)
+    product_names = [str(p.get("name") or "").strip() for p in real_products if p.get("name")]
+    categories = list(dict.fromkeys(str(p.get("category") or "").strip() for p in real_products if p.get("category")))
+
+    account_info = await db.business_accounts.find_one(
+        {"owner_user_id": owner_id},
+        {"_id": 0, "ecommerce_site_name": 1, "business_name": 1},
+    ) or {}
+    store_name = str(
+        (current_doc.get("global_settings") or {}).get("site_name")
+        or account_info.get("ecommerce_site_name")
+        or account_info.get("business_name")
+        or site.get("name")
+        or site["slug"]
+    )
+
+    ai_plan = await ecommerce_ai_theme_service.generate_ai_theme_plan(
+        store_name=store_name,
+        prompt=data.prompt,
+        product_names=product_names,
+        categories=categories,
+        gemini_model=gemini_model,
+        extracted_colors=extracted_colors,
+        preferred_model_id=data.preferred_model_id,
+    )
+
+    base_doc = current_doc
+    lock_version = int(state["lock_version"])
+    if capabilities.get("change_model") and ai_plan["model_id"] != current_doc.get("model_id"):
+        switched = await run_ecommerce_theme_operation(
+            ecommerce_theme_service.change_model(
+                account,
+                site["slug"],
+                model_id=ai_plan["model_id"],
+                expected_lock_version=lock_version,
+                capabilities=capabilities,
+                plan=plan,
+                author_id=user.user_id,
+            )
+        )
+        base_doc = switched["draft"]["document"]
+        lock_version = int(switched["lock_version"])
+
+    updated_doc = ecommerce_ai_theme_service.apply_ai_plan_to_document(
+        base_doc,
+        ai_plan,
+        can_edit_structure=bool(capabilities.get("structure_edit")),
+    )
+    saved_state = await run_ecommerce_theme_operation(
+        ecommerce_theme_service.save_draft(
+            account,
+            site["slug"],
+            document=updated_doc,
+            expected_lock_version=lock_version,
+            capabilities=capabilities,
+            author_id=user.user_id,
+        )
+    )
+    updated_quota = await ecommerce_ai_theme_service.record_ai_theme_usage(db, owner_id, site["slug"], plan)
+    return {
+        "state": saved_state,
+        "summary": {
+            "model_id": ai_plan["model_id"],
+            "color_scheme": ai_plan["color_scheme"],
+            "font_pairing": ai_plan["font_pairing"],
+            "brand_color": ai_plan["brand_color"],
+            "secondary_color": ai_plan["secondary_color"],
+            "source": ai_plan["source"],
+        },
+        "extracted_colors": extracted_colors,
+        "quota": updated_quota,
+    }
 
 
 @api_router.get("/ecommerce/site/media")

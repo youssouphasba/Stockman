@@ -2,7 +2,7 @@
 
 import { useFeedback } from './ui/Feedback';
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Eye, History, LayoutTemplate, Palette, RefreshCw, RotateCcw, Save, Send, Shuffle, Trash2 } from 'lucide-react';
+import { ChevronDown, Eye, History, LayoutTemplate, Palette, RefreshCw, RotateCcw, Save, Send, Shuffle, Sparkles, Trash2 } from 'lucide-react';
 import { ecommerce as ecommerceApi } from '../services/api';
 import EcommerceMediaPicker from './EcommerceMediaPicker';
 import EcommerceThemeEditor from './EcommerceThemeEditor';
@@ -57,6 +57,12 @@ export default function EcommerceAppearancePanel({
     // Images importées pendant la session, affichées avant même l'enregistrement du brouillon.
     const [mediaCache, setMediaCache] = useState<Record<string, ThemeMediaItem>>({});
     const [editorOpen, setEditorOpen] = useState(false);
+    const [aiPrompt, setAiPrompt] = useState('');
+    const [aiExtractLogo, setAiExtractLogo] = useState(true);
+    const [aiBusy, setAiBusy] = useState(false);
+    const [aiError, setAiError] = useState<string | null>(null);
+    const [aiNotice, setAiNotice] = useState<string | null>(null);
+    const [aiQuota, setAiQuota] = useState<{ used: number; limit: number; remaining: number; month: string } | null>(null);
 
     useEffect(() => {
         const current = createAppearanceController(ecommerceApi, setView);
@@ -74,6 +80,34 @@ export default function EcommerceAppearancePanel({
     const groups = state ? groupThemeFields(state.fields) : [];
     const contrastWarning = state ? brandContrastWarning(view.values) : null;
     const modelChanged = !!state?.draft && state.draft.document.model_id !== state.published.model_id;
+
+    useEffect(() => {
+        if (!canEdit) return;
+        void ecommerceApi.getAiThemeQuota().then(setAiQuota).catch(() => null);
+    }, [canEdit]);
+
+    async function runAiThemeGeneration() {
+        if (!state || !aiPrompt.trim() || aiBusy) return;
+        setAiBusy(true);
+        setAiError(null);
+        setAiNotice(null);
+        try {
+            const res = await ecommerceApi.generateAiTheme({
+                site_slug: state.site_slug,
+                prompt: aiPrompt.trim(),
+                extract_logo_colors: aiExtractLogo,
+            });
+            setAiQuota(res.quota);
+            await controller.current?.load();
+            setAiNotice(
+                `Brouillon IA généré (modèle ${res.summary.model_id}, ambiance ${res.summary.color_scheme}). Ouvrez l'aperçu ou le Studio visuel pour vérifier avant de publier.`
+            );
+        } catch (err) {
+            setAiError(parseThemeError(err, "Impossible de générer le brouillon avec l'IA.").message);
+        } finally {
+            setAiBusy(false);
+        }
+    }
 
     // La fenêtre est ouverte pendant le clic pour ne pas être bloquée, puis dirigée vers l'aperçu.
     async function openPreview(load: () => Promise<string | null | undefined>) {
@@ -173,6 +207,73 @@ export default function EcommerceAppearancePanel({
 
             {state && (
                 <div className="mt-5 space-y-5">
+                    {canEdit && (
+                        <div className="rounded-2xl border border-amber-400/30 bg-amber-500/[0.06] p-4 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="flex items-center gap-2 text-sm font-black text-white">
+                                    <Sparkles size={16} className="text-amber-300" />
+                                    Relooker ma boutique avec l'IA
+                                </p>
+                                {aiQuota && (
+                                    <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-xs font-bold text-slate-300">
+                                        {aiQuota.remaining} / {aiQuota.limit} restants ce mois
+                                    </span>
+                                )}
+                            </div>
+                            <p className="text-xs leading-5 text-slate-300">
+                                Décrivez votre style en une phrase : l'IA choisit le modèle, les couleurs (en reprenant votre logo si coché), les titres et la réassurance, puis prépare un brouillon sans publier tout de suite.
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                                {[
+                                    'Boutique mode chic, photos portrait, tons crème et élégants',
+                                    'Cosmétiques naturels chaleureux, tons sable doux',
+                                    'Épicerie / restaurant rapide, clair, catégories visibles',
+                                    'High-Tech moderne sombre, style net et contrasté',
+                                ].map((presetText) => (
+                                    <button
+                                        key={presetText}
+                                        type="button"
+                                        disabled={aiBusy || busy}
+                                        onClick={() => setAiPrompt(presetText)}
+                                        className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-50"
+                                    >
+                                        {presetText.split(',')[0]}
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="flex flex-col gap-2 sm:flex-row">
+                                <input
+                                    type="text"
+                                    value={aiPrompt}
+                                    onChange={(e) => setAiPrompt(e.target.value)}
+                                    placeholder="Ex. Boutique de vêtements à Dakar, style éditorial sobre et chic"
+                                    disabled={aiBusy || busy}
+                                    className="flex-1 rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-primary outline-none"
+                                />
+                                <button
+                                    type="button"
+                                    disabled={aiBusy || busy || aiPrompt.trim().length < 3 || (aiQuota !== null && aiQuota.remaining <= 0)}
+                                    onClick={() => void runAiThemeGeneration()}
+                                    className={primaryButton}
+                                >
+                                    <Sparkles size={16} />
+                                    {aiBusy ? 'Génération...' : 'Générer un brouillon'}
+                                </button>
+                            </div>
+                            <label className="inline-flex items-center gap-2 text-xs text-slate-300">
+                                <input
+                                    type="checkbox"
+                                    checked={aiExtractLogo}
+                                    onChange={(e) => setAiExtractLogo(e.target.checked)}
+                                    disabled={aiBusy}
+                                    className="h-4 w-4 rounded border-white/20 bg-white/10"
+                                />
+                                Extraire automatiquement les couleurs depuis mon logo (sans surcoût)
+                            </label>
+                            {aiError && <p role="alert" className="text-xs font-bold text-rose-300">{aiError}</p>}
+                            {aiNotice && <p role="status" className="text-xs font-bold text-emerald-300">{aiNotice}</p>}
+                        </div>
+                    )}
                     {capabilities?.change_model && state.models.length > 1 && (
                         <div>
                             <p className="text-sm font-black text-white">Modèles</p>
@@ -214,7 +315,7 @@ export default function EcommerceAppearancePanel({
                         <div className="flex flex-col gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4 md:flex-row md:items-center md:justify-between">
                             <p className="text-sm leading-6 text-slate-300">Éditeur visuel : ajoutez, supprimez et réorganisez les sections et leurs éléments, réglez chaque section et vérifiez le rendu sur mobile, tablette et ordinateur.</p>
                             <button type="button" className={primaryButton} disabled={busy || dirty} title={dirty ? "Enregistrez ou annulez d'abord vos modifications" : undefined} onClick={() => setEditorOpen(true)}>
-                                <LayoutTemplate size={16} />Ouvrir l'éditeur visuel
+                                <LayoutTemplate size={16} />Ouvrir le Studio visuel
                             </button>
                         </div>
                     )}

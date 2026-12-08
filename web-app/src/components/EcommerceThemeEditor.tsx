@@ -67,6 +67,14 @@ const DEVICES: Array<{ id: Device; label: string; width: string; icon: React.Rea
 ];
 const HISTORY_LIMIT = 60;
 const SITE_FIELDS = globalFields();
+const QUICK_GLOBAL_KEYS = new Set([
+    'site_name', 'brand_color', 'secondary_color', 'logo_asset_id',
+    'color_scheme', 'font_pairing', 'button_style', 'announcement_text', 'footer_text',
+]);
+const QUICK_SECTION_KEYS = new Set([
+    'heading', 'subheading', 'text', 'image_asset_id', 'button_label',
+    'badge', 'product_query', 'title', 'quote', 'author', 'question', 'answer', 'caption', 'category',
+]);
 const iconButton = 'inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white transition-colors hover:bg-white/10 disabled:opacity-40';
 const button = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-bold text-white transition-colors hover:bg-white/10 disabled:opacity-50';
 // Actions compactes des rangées de la liste des sections.
@@ -96,6 +104,7 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
     // Création d'une page personnalisée : seul le titre est demandé, l'adresse en découle.
     const [newPageTitle, setNewPageTitle] = useState<string | null>(null);
     const [device, setDevice] = useState<Device>('desktop');
+    const [editorMode, setEditorMode] = useState<'quick' | 'advanced'>('quick');
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [busy, setBusy] = useState<null | 'save' | 'preview' | 'publish'>(null);
     const [error, setError] = useState<string | null>(null);
@@ -408,7 +417,15 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
     }
 
     const media = { ...server.media, ...mediaCache };
-    const groups = groupThemeFields(fields);
+    const allGroups = groupThemeFields(fields);
+    const groups = useMemo(() => {
+        if (editorMode === 'advanced') return allGroups;
+        const allowed = section ? QUICK_SECTION_KEYS : QUICK_GLOBAL_KEYS;
+        const filtered = allGroups
+            .map((g) => ({ ...g, fields: g.fields.filter((f) => allowed.has(f.key)) }))
+            .filter((g) => g.fields.length > 0);
+        return filtered.length > 0 ? filtered : allGroups;
+    }, [allGroups, editorMode, section]);
     const deviceWidth = DEVICES.find((item) => item.id === device)?.width || '100%';
     const canManagePages = !!server.capabilities?.custom_pages;
     const pathError = page?.kind === 'custom' ? pathProblem(document, page.id, page.path || '') : null;
@@ -444,6 +461,25 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                         {DEVICES.map((item) => (
                             <button key={item.id} type="button" aria-pressed={device === item.id} aria-label={`Aperçu ${item.label.toLowerCase()}`} title={item.label} onClick={() => setDevice(item.id)} className={`${iconButton} ${device === item.id ? 'border-primary bg-primary/20' : ''}`}>{item.icon}</button>
                         ))}
+                    </div>
+                    <span aria-hidden="true" className="mx-1 h-6 w-px bg-white/10" />
+                    <div className="flex rounded-xl border border-white/10 bg-white/5 p-0.5 text-xs font-bold" role="group" aria-label="Niveau de réglages">
+                        <button
+                            type="button"
+                            onClick={() => setEditorMode('quick')}
+                            aria-pressed={editorMode === 'quick'}
+                            className={`rounded-lg px-2.5 py-1 transition-colors ${editorMode === 'quick' ? 'bg-primary text-white' : 'text-slate-300 hover:text-white'}`}
+                        >
+                            Rapide
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setEditorMode('advanced')}
+                            aria-pressed={editorMode === 'advanced'}
+                            className={`rounded-lg px-2.5 py-1 transition-colors ${editorMode === 'advanced' ? 'bg-primary text-white' : 'text-slate-300 hover:text-white'}`}
+                        >
+                            Avancé
+                        </button>
                     </div>
                     <span aria-hidden="true" className="mx-1 h-6 w-px bg-white/10" />
                     <button type="button" className={iconButton} onClick={undo} disabled={!past.length} aria-label="Annuler la dernière action" title="Annuler (Ctrl+Z)"><Undo2 size={16} /></button>

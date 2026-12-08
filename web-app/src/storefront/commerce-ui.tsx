@@ -34,7 +34,7 @@ export function ProductImage({ product, className = '' }: { product: StorefrontP
 }
 
 export function accentButtonClass(outline: boolean) {
-    return `inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--sf-radius-pill)] bg-[var(--sf-accent)] px-6 text-sm font-semibold text-[var(--sf-on-accent)] transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sf-accent)] disabled:cursor-not-allowed disabled:opacity-50 ${outline ? 'ring-1 ring-[var(--sf-text)]' : ''}`;
+    return `inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--sf-radius-pill)] [background:var(--sf-btn-bg,var(--sf-accent))] [color:var(--sf-btn-text,var(--sf-on-accent))] [border:var(--sf-btn-border,none)] px-6 text-sm font-semibold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sf-accent)] disabled:cursor-not-allowed disabled:opacity-50 ${outline ? 'ring-1 ring-[var(--sf-text)]' : ''}`;
 }
 
 export function ProductCard({ product, cardStyle, currency, outline, onOpen, onAdd }: {
@@ -53,10 +53,18 @@ export function ProductCard({ product, cardStyle, currency, outline, onOpen, onA
     return (
         <article className={`sf-card group flex h-full flex-col ${bordered ? 'rounded-[var(--sf-radius)] border border-[var(--sf-border)] bg-[var(--sf-bg)] p-3' : ''}`}>
             <button type="button" onClick={() => onOpen(product)} className="text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--sf-accent)]" aria-label={`Voir ${product.name}`}>
-                <div className={`relative overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-surface)] ${portrait ? 'aspect-[3/4]' : 'aspect-square'}`}>
+                <div
+                    className="relative overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-surface)]"
+                    style={{ aspectRatio: portrait ? '3 / 4' : 'var(--sf-card-ratio, 1 / 1)' }}
+                >
                     <ProductImage product={product} className="transition duration-700 group-hover:scale-105" />
                     {!product.available && (
                         <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[var(--sf-bg)] px-3 py-1 text-xs font-semibold text-[var(--sf-text)] shadow-sm">Indisponible</span>
+                    )}
+                    {product.available && product.quantity > 0 && product.quantity <= 3 && (
+                        <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[var(--sf-secondary,var(--sf-accent))] px-2.5 py-1 text-[11px] font-semibold text-[var(--sf-on-secondary,var(--sf-on-accent))] shadow-sm">
+                            Plus que {product.quantity}
+                        </span>
                     )}
                 </div>
             </button>

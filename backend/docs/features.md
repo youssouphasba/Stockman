@@ -853,3 +853,20 @@ Stockman intègre l'API officielle **Orange Money Sénégal (Sonatel)** sur troi
 4. **Sécurité & Mode Sandbox** :
    - Les webhooks (`POST /api/webhooks/orange-money`) sont vérifiés via `ORANGE_MONEY_WEBHOOK_SECRET` et traités de façon **idempotente** sur `db.orange_money_payments`.
    - En environnement `ORANGE_MONEY_ENV=sandbox`, un bouton et l'endpoint `POST /api/orange-money/sandbox/simulate/{payment_ref}` permettent de tester les 3 flux de bout en bout (strictement bloqués en **HTTP 403** en production).
+
+## Studio Boutique avancé & Assistant IA e-commerce
+
+L'éditeur visuel de la boutique en ligne ([EcommerceThemeEditor.tsx](file:///c:/Users/Utilisateur/projet_stock/web-app/src/components/EcommerceThemeEditor.tsx)) combine la simplicité de prise en main et la personnalisation avancée :
+
+1. **Personnalisation visuelle complète** :
+   - **5 ambiances de couleurs** (`Clair`, `Crème`, `Sable chaud`, `Sombre`, `Nuit indigo`) complétées par une **couleur secondaire** (`secondary_color`) en plus de la couleur de marque.
+   - **Contrôle des boutons, espacements et photos** : style de bouton (`Plein`, `Contour`, `Doux`), espacement vertical des sections (`Compact`, `Équilibré`, `Aéré`), ratio photo produit (`Carré 1:1`, `Portrait 3:4`, `Paysage 4:3`), fond modulable par section (`Standard`, `Fond teinté`, `Contraste fort`), en-tête transparent sur la page d'accueil, liens sociaux (`Instagram`, `TikTok`, `Facebook`) et badges automatiques **Orange Money**, **Wave** et **Denkma** en pied de page.
+   - **Nouvelles sections** :
+     - **Barre de réassurance** (`trust-bar`) avec garanties et icônes (livraison, paiement Orange Money/Wave, support WhatsApp).
+     - **Produit vedette** (`featured-product`) permettant d'acheter le best-seller directement depuis la page d'accueil.
+     - Affichage automatique d'un badge de tension de stock (`Plus que X`) lorsque la quantité disponible est comprise entre 1 et 3.
+
+2. **Mode Rapide / Mode Avancé & Relooking IA économique** :
+   - Le Studio visuel propose un basculeur **Rapide** (identité, couleurs, polices, boutons et textes essentiels) / **Avancé** (marges, fonds par section, réseaux sociaux, pages sur mesure).
+   - La carte **« Relooker ma boutique avec l'IA »** extrait automatiquement les couleurs dominantes du logo en local (**0 appel IA**), puis interroge `gemini-2.5-flash` en un seul appel JSON compact (`POST /api/ecommerce/site/theme/ai-generate`) en s'appuyant sur les vrais produits du commerçant.
+   - Le résultat est enregistré uniquement en **brouillon** (jamais publié sans validation), dans la limite d'un quota mensuel de **5 générations / mois** (Starter / Pro) ou **15 / mois** (Enterprise).
