@@ -99,9 +99,11 @@ function OverviewPanel({ stats, formatCurrency }: { stats: AccountingStats; form
   const ecommerce = stats.channels?.ecommerce;
   if (!physical || !ecommerce) return null;
   const total = physical.revenue + ecommerce.revenue;
+  const physicalShare = total > 0 ? Math.round((physical.revenue / total) * 1000) / 10 : 0;
+  const ecommerceShare = total > 0 ? Math.round((100 - physicalShare) * 10) / 10 : 0;
   const rows = [
-    { key: 'physical', label: t('accounting.channel_physical', { defaultValue: 'Boutique physique' }), color: PHYSICAL_COLOR, figures: physical },
-    { key: 'ecommerce', label: t('accounting.channel_ecommerce', { defaultValue: 'E-com' }), color: ECOMMERCE_COLOR, figures: ecommerce },
+    { key: 'physical', label: t('accounting.channel_physical', { defaultValue: 'Boutique physique' }), color: PHYSICAL_COLOR, figures: physical, share: physicalShare },
+    { key: 'ecommerce', label: t('accounting.channel_ecommerce', { defaultValue: 'E-com' }), color: ECOMMERCE_COLOR, figures: ecommerce, share: ecommerceShare },
   ];
   return (
     <Section
@@ -119,7 +121,7 @@ function OverviewPanel({ stats, formatCurrency }: { stats: AccountingStats; form
             <View style={styles.channelHead}>
               <View style={[styles.dot, { backgroundColor: row.color }]} />
               <Text style={[styles.figureLabel, { color: colors.text, flex: 1 }]} numberOfLines={1}>{row.label}</Text>
-              <Text style={[styles.figureHint, { color: colors.textMuted }]}>{row.figures.share_pct.toFixed(1)} %</Text>
+              <Text style={[styles.figureHint, { color: colors.textMuted }]}>{row.share.toFixed(1)} %</Text>
             </View>
             <Text style={[styles.figureValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(row.figures.revenue)}</Text>
             <Text style={[styles.figureHint, { color: colors.textMuted }]}>

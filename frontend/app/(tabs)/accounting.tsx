@@ -2508,8 +2508,8 @@ function AccountingWorkspace() {
                                         <View style={styles.kpiDetailBlock}>
                                             {revenueSeries.slice().sort((a, b) => a.date.localeCompare(b.date)).map((entry) => (
                                                 <View key={entry.date} style={styles.tableRow}>
-                                                    <Text style={styles.tableLabel}>{new Date(entry.date).toLocaleDateString(i18n.language)}</Text>
-                                                    <Text style={[styles.tableLabel, { color: colors.success, fontWeight: '700' }]}>{formatCurrency(entry.revenue)}</Text>
+                                                    <Text style={styles.tableLabel} numberOfLines={1}>{new Date(entry.date).toLocaleDateString(i18n.language)}</Text>
+                                                    <Text style={[styles.tableValue, { color: colors.success }]} numberOfLines={1}>{formatCurrency(entry.revenue)}</Text>
                                                 </View>
                                             ))}
                                         </View>
@@ -2518,17 +2518,22 @@ function AccountingWorkspace() {
                                     {activeKpiDetail === 'gross_profit' && (stats?.product_performance?.length ?? 0) > 0 && (
                                         <View style={styles.kpiDetailBlock}>
                                             {stats?.product_performance?.slice()
-                                                .slice()
                                                 .sort((a, b) => (b.gross_profit ?? (b.revenue - b.cogs)) - (a.gross_profit ?? (a.revenue - a.cogs)))
                                                 .slice(0, 6)
-                                                .map((item) => (
-                                                    <View key={item.id} style={styles.tableRow}>
-                                                        <Text style={styles.tableLabel} numberOfLines={1}>{item.name}</Text>
-                                                        <Text style={[styles.tableLabel, { color: colors.primary, fontWeight: '700' }]}>
-                                                            {formatCurrency(item.gross_profit ?? (item.revenue - item.cogs))}
-                                                        </Text>
-                                                    </View>
-                                                ))}
+                                                .map((item) => {
+                                                    const margin = item.gross_profit ?? (item.revenue - item.cogs);
+                                                    return (
+                                                        <View key={item.id} style={styles.tableRow}>
+                                                            <Text style={styles.tableLabel} numberOfLines={1}>{item.name}</Text>
+                                                            <Text
+                                                                style={[styles.tableValue, { color: margin < 0 ? colors.danger : colors.primary }]}
+                                                                numberOfLines={1}
+                                                            >
+                                                                {formatCurrency(margin)}
+                                                            </Text>
+                                                        </View>
+                                                    );
+                                                })}
                                         </View>
                                     )}
 
@@ -2548,7 +2553,7 @@ function AccountingWorkspace() {
                                             ).map((item) => (
                                                 <View key={item.key} style={styles.tableRow}>
                                                     <Text style={styles.tableLabel} numberOfLines={1}>{item.label}</Text>
-                                                    <Text style={[styles.tableLabel, { color: colors.warning, fontWeight: '700' }]}>{formatCurrency(item.amount)}</Text>
+                                                    <Text style={[styles.tableValue, { color: colors.warning }]} numberOfLines={1}>{formatCurrency(item.amount)}</Text>
                                                 </View>
                                             ))}
                                         </View>
@@ -2557,20 +2562,20 @@ function AccountingWorkspace() {
                                     {activeKpiDetail === 'net_profit' && (
                                         <View style={styles.kpiDetailBlock}>
                                             <View style={styles.tableRow}>
-                                                <Text style={styles.tableLabel}>{t('accounting.label_revenue', "Chiffre d'affaires")}</Text>
-                                                <Text style={styles.tableLabel}>{formatCurrency(stats?.revenue ?? 0)}</Text>
+                                                <Text style={styles.tableLabel} numberOfLines={1}>{t('accounting.label_revenue', "Chiffre d'affaires")}</Text>
+                                                <Text style={styles.tableValue} numberOfLines={1}>{formatCurrency(stats?.revenue ?? 0)}</Text>
                                             </View>
                                             <View style={styles.tableRow}>
-                                                <Text style={styles.tableLabel}>{t('accounting.label_cogs', "Coût d'achat")}</Text>
-                                                <Text style={styles.tableLabel}>{formatCurrency(stats?.cogs ?? 0)}</Text>
+                                                <Text style={styles.tableLabel} numberOfLines={1}>{t('accounting.label_cogs', "Coût d'achat")}</Text>
+                                                <Text style={styles.tableValue} numberOfLines={1}>{formatCurrency(stats?.cogs ?? 0)}</Text>
                                             </View>
                                             <View style={styles.tableRow}>
-                                                <Text style={styles.tableLabel}>{t('accounting.label_expenses', 'Dépenses')}</Text>
-                                                <Text style={styles.tableLabel}>{formatCurrency(stats?.expenses ?? 0)}</Text>
+                                                <Text style={styles.tableLabel} numberOfLines={1}>{t('accounting.label_expenses', 'Dépenses')}</Text>
+                                                <Text style={styles.tableValue} numberOfLines={1}>{formatCurrency(stats?.expenses ?? 0)}</Text>
                                             </View>
                                             <View style={styles.tableRow}>
-                                                <Text style={styles.tableLabel}>{t('accounting.label_losses', 'Pertes')}</Text>
-                                                <Text style={styles.tableLabel}>{formatCurrency(stats?.total_losses ?? 0)}</Text>
+                                                <Text style={styles.tableLabel} numberOfLines={1}>{t('accounting.label_losses', 'Pertes')}</Text>
+                                                <Text style={styles.tableValue} numberOfLines={1}>{formatCurrency(stats?.total_losses ?? 0)}</Text>
                                             </View>
                                         </View>
                                     )}
@@ -2578,12 +2583,12 @@ function AccountingWorkspace() {
                                     {activeKpiDetail === 'stock' && (
                                         <View style={styles.kpiDetailBlock}>
                                             <View style={styles.tableRow}>
-                                                <Text style={styles.tableLabel}>{t('accounting.label_stock_value', "Valeur d'achat")}</Text>
-                                                <Text style={styles.tableLabel}>{formatCurrency(stats?.stock_value ?? 0)}</Text>
+                                                <Text style={styles.tableLabel} numberOfLines={1}>{t('accounting.label_stock_value', "Valeur d'achat")}</Text>
+                                                <Text style={styles.tableValue} numberOfLines={1}>{formatCurrency(stats?.stock_value ?? 0)}</Text>
                                             </View>
                                             <View style={styles.tableRow}>
-                                                <Text style={styles.tableLabel}>{t('accounting.label_selling_potential', 'Potentiel de vente')}</Text>
-                                                <Text style={styles.tableLabel}>{formatCurrency(stats?.stock_selling_value ?? 0)}</Text>
+                                                <Text style={styles.tableLabel} numberOfLines={1}>{t('accounting.label_selling_potential', 'Potentiel de vente')}</Text>
+                                                <Text style={styles.tableValue} numberOfLines={1}>{formatCurrency(stats?.stock_selling_value ?? 0)}</Text>
                                             </View>
                                         </View>
                                     )}
@@ -2602,13 +2607,12 @@ function AccountingWorkspace() {
                                     {activeKpiDetail === 'items' && (stats?.product_performance?.length ?? 0) > 0 && (
                                         <View style={styles.kpiDetailBlock}>
                                             {stats?.product_performance?.slice()
-                                                .slice()
                                                 .sort((a, b) => b.qty_sold - a.qty_sold)
                                                 .slice(0, 8)
                                                 .map((item) => (
                                                     <View key={item.id} style={styles.tableRow}>
                                                         <Text style={styles.tableLabel} numberOfLines={1}>{item.name}</Text>
-                                                        <Text style={[styles.tableLabel, { color: colors.success, fontWeight: '700' }]}>{item.qty_sold}</Text>
+                                                        <Text style={[styles.tableValue, { color: colors.success }]} numberOfLines={1}>{item.qty_sold}</Text>
                                                     </View>
                                                 ))}
                                         </View>
@@ -2617,16 +2621,16 @@ function AccountingWorkspace() {
                                     {activeKpiDetail === 'purchases' && (
                                         <View style={styles.kpiDetailBlock}>
                                             <View style={styles.tableRow}>
-                                                <Text style={styles.tableLabel}>{t('accounting.label_total_amount', 'Montant total')}</Text>
-                                                <Text style={styles.tableLabel}>{formatCurrency(stats?.total_purchases ?? 0)}</Text>
+                                                <Text style={styles.tableLabel} numberOfLines={1}>{t('accounting.label_total_amount', 'Montant total')}</Text>
+                                                <Text style={styles.tableValue} numberOfLines={1}>{formatCurrency(stats?.total_purchases ?? 0)}</Text>
                                             </View>
                                             <View style={styles.tableRow}>
-                                                <Text style={styles.tableLabel}>{t('accounting.label_restocks', 'Réapprovisionnements')}</Text>
-                                                <Text style={styles.tableLabel}>{stats?.purchases_count ?? 0}</Text>
+                                                <Text style={styles.tableLabel} numberOfLines={1}>{t('accounting.label_restocks', 'Réapprovisionnements')}</Text>
+                                                <Text style={styles.tableValue} numberOfLines={1}>{stats?.purchases_count ?? 0}</Text>
                                             </View>
                                             <View style={styles.tableRow}>
-                                                <Text style={styles.tableLabel}>{t('accounting.label_avg_purchase', 'Moyenne par achat')}</Text>
-                                                <Text style={styles.tableLabel}>{formatCurrency((stats?.total_purchases ?? 0) / Math.max(stats?.purchases_count ?? 1, 1))}</Text>
+                                                <Text style={styles.tableLabel} numberOfLines={1}>{t('accounting.label_avg_purchase', 'Moyenne par achat')}</Text>
+                                                <Text style={styles.tableValue} numberOfLines={1}>{formatCurrency((stats?.total_purchases ?? 0) / Math.max(stats?.purchases_count ?? 1, 1))}</Text>
                                             </View>
                                         </View>
                                     )}
@@ -2634,8 +2638,8 @@ function AccountingWorkspace() {
                                     {activeKpiDetail === 'tax' && (
                                         <View style={styles.kpiDetailBlock}>
                                             <View style={styles.tableRow}>
-                                                <Text style={styles.tableLabel}>{t('accounting.label_tax_collected', 'Taxes collectées')}</Text>
-                                                <Text style={styles.tableLabel}>{formatCurrency((stats as any)?.tax_collected ?? 0)}</Text>
+                                                <Text style={styles.tableLabel} numberOfLines={1}>{t('accounting.label_tax_collected', 'Taxes collectées')}</Text>
+                                                <Text style={styles.tableValue} numberOfLines={1}>{formatCurrency((stats as any)?.tax_collected ?? 0)}</Text>
                                             </View>
                                         </View>
                                     )}
@@ -2751,10 +2755,11 @@ const getStyles = (colors: any, glassStyle: any, screenWidth: number = 375) => S
     // Tables
     tableContainer: { ...glassStyle, padding: Spacing.md, backgroundColor: 'rgba(255,255,255,0.02)' },
     tableRow: {
-        flexDirection: 'row', justifyContent: 'space-between', paddingVertical: Spacing.sm,
+        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm,
         borderBottomWidth: 1, borderBottomColor: colors.divider,
     },
-    tableLabel: { color: colors.text, fontSize: FontSize.sm, flexShrink: 1 },
+    tableLabel: { color: colors.text, fontSize: FontSize.sm, flex: 1, flexShrink: 1 },
+    tableValue: { color: colors.text, fontSize: FontSize.sm, fontWeight: '700', flexShrink: 0, textAlign: 'right' },
     tableDanger: { color: colors.danger, fontSize: FontSize.sm, fontWeight: '600' },
     kpiLossRow: {
         alignItems: 'center',
