@@ -282,13 +282,58 @@ function CategoryListSection({ section, context }: { section: ThemeSectionData; 
     );
 }
 
-function sortProducts(products: StorefrontProduct[], sort: 'name' | 'price_asc' | 'price_desc') {
+const PRODUCT_SORTS = ['featured', 'newest', 'best_sellers', 'price_asc', 'price_desc', 'name'] as const;
+type ProductSort = typeof PRODUCT_SORTS[number];
+
+function productTimestamp(product: StorefrontProduct): number {
+    if (!product.created_at) return 0;
+    const ms = Date.parse(product.created_at);
+    return Number.isFinite(ms) ? ms : 0;
+}
+
+function sortProducts(products: StorefrontProduct[], sort: ProductSort, pinnedRaw = '') {
     const sorted = [...products];
     if (sort === 'price_asc') sorted.sort((a, b) => a.selling_price - b.selling_price);
     else if (sort === 'price_desc') sorted.sort((a, b) => b.selling_price - a.selling_price);
+    else if (sort === 'newest') sorted.sort((a, b) => (
+        productTimestamp(b) - productTimestamp(a)
+        || (b.available ? 1 : 0) - (a.available ? 1 : 0)
+        || a.name.localeCompare(b.name, 'fr', { numeric: true, sensitivity: 'base' })
+    ));
+    else if (sort === 'best_sellers') sorted.sort((a, b) => (
+        (b.sales_count || 0) - (a.sales_count || 0)
+        || (b.available ? 1 : 0) - (a.available ? 1 : 0)
+        || (b.image ? 1 : 0) - (a.image ? 1 : 0)
+        || a.name.localeCompare(b.name, 'fr', { numeric: true, sensitivity: 'base' })
+    ));
+    else if (sort === 'featured') sorted.sort((a, b) => (
+        (b.available ? 1 : 0) - (a.available ? 1 : 0)
+        || (b.image ? 1 : 0) - (a.image ? 1 : 0)
+        || (b.sales_count || 0) - (a.sales_count || 0)
+        || productTimestamp(b) - productTimestamp(a)
+        || a.name.localeCompare(b.name, 'fr', { numeric: true, sensitivity: 'base' })
+    ));
     // Tri naturel : « Produit 2 » avant « Produit 10 ».
     else sorted.sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true, sensitivity: 'base' }));
-    return sorted;
+
+    const pins = pinnedRaw.split(',').map((token) => token.trim().toLowerCase()).filter(Boolean);
+    if (pins.length === 0) return sorted;
+
+    const pinnedList: StorefrontProduct[] = [];
+    const seen = new Set<string>();
+    for (const pin of pins) {
+        const exact = sorted.filter((item) => !seen.has(item.product_id) && (
+            item.name.trim().toLowerCase() === pin || item.product_id.toLowerCase() === pin
+        ));
+        const matches = exact.length > 0
+            ? exact
+            : sorted.filter((item) => !seen.has(item.product_id) && item.name.toLowerCase().includes(pin));
+        for (const item of matches) {
+            seen.add(item.product_id);
+            pinnedList.push(item);
+        }
+    }
+    return [...pinnedList, ...sorted.filter((item) => !seen.has(item.product_id))];
 }
 
 // Sur téléphone, une rangée peut défiler au doigt (la carte suivante dépasse pour inviter au geste) ;
@@ -328,9 +373,10 @@ function SeeAll({ onClick, label }: { onClick: () => void; label: string }) {
 
 function ProductGridSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
     const settings = section.settings;
-    const sort = enumSetting(settings, 'sort', ['name', 'price_asc', 'price_desc'] as const, 'name');
+    const sort = enumSetting(settings, 'sort', PRODUCT_SORTS, 'featured');
+    const pinned = textSetting(settings, 'pinned_products');
     const max = numberSetting(settings, 'max_items', 4, 48, 8);
-    const products = useMemo(() => sortProducts(context.products, sort).slice(0, max), [context.products, sort, max]);
+    const products = useMemo(() => sortProducts(context.products, sort, pinned).slice(0, max), [context.products, sort, pinned, max]);
     if (products.length === 0) return context.preview ? <EmptySectionFrame label="Sélection de produits (aucun produit publié)" /> : null;
     return (
         <section className="py-10 sm:py-16 lg:py-20">
@@ -349,11 +395,12 @@ function ProductGridSection({ section, context }: { section: ThemeSectionData; c
 function FeaturedCollectionSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
     const settings = section.settings;
     const category = textSetting(settings, 'category');
+    const sort = enumSetting(settings, 'sort', PRODUCT_SORTS, 'featured');
     const max = numberSetting(settings, 'max_items', 4, 24, 8);
     const products = useMemo(() => {
         const wanted = category.toLocaleLowerCase('fr');
-        return sortProducts(context.products.filter((product) => wanted && (product.category || '').trim().toLocaleLowerCase('fr') === wanted), 'name');
-    }, [category, context.products]);
+        return sortProducts(context.products.filter((product) => wanted && (product.category || '').trim().toLocaleLowerCase('fr') === wanted), sort);
+    }, [category, context.products, sort]);
     if (products.length === 0) {
         return context.preview ? <EmptySectionFrame label={category ? `Collection mise en avant (aucun produit dans « ${category} »)` : 'Collection mise en avant (choisissez une catégorie)'} /> : null;
     }
@@ -679,7 +726,8 @@ function CatalogSection({ section, context, first }: { section: ThemeSectionData
     const categories = useCategories(context.products);
     const [query, setQuery] = useState(context.catalogQuery);
     const [category, setCategory] = useState<string | null>(context.catalogCategory);
-    const [sort, setSort] = useState<'name' | 'price_asc' | 'price_desc'>('name');
+    const defaultSort = enumSetting(settings, 'default_sort', PRODUCT_SORTS, 'featured');
+    const [sort, setSort] = useState<ProductSort>(defaultSort);
     const [page, setPage] = useState(1);
     const filtered = useMemo(() => {
         const normalized = query.trim().toLowerCase();
@@ -702,10 +750,13 @@ function CatalogSection({ section, context, first }: { section: ThemeSectionData
                         <input id={`${section.id}-query`} value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Rechercher un produit" className="h-12 w-full bg-transparent text-sm text-[var(--sf-text)] outline-none placeholder:text-[var(--sf-muted)]" />
                     </div>
                     <label htmlFor={`${section.id}-sort`} className="sr-only">Trier les produits</label>
-                    <select id={`${section.id}-sort`} value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="h-12 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] bg-[var(--sf-bg)] px-4 text-sm text-[var(--sf-text)]">
-                        <option value="name">Ordre alphabétique</option>
+                    <select id={`${section.id}-sort`} value={sort} onChange={(event) => setSort(event.target.value as ProductSort)} className="h-12 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] bg-[var(--sf-bg)] px-4 text-sm text-[var(--sf-text)]">
+                        <option value="featured">Recommandés</option>
+                        <option value="newest">Nouveautés</option>
+                        <option value="best_sellers">Meilleures ventes</option>
                         <option value="price_asc">Prix croissant</option>
                         <option value="price_desc">Prix décroissant</option>
+                        <option value="name">Ordre alphabétique</option>
                     </select>
                 </div>
                 {booleanSetting(settings, 'show_filters', true) && categories.length > 0 && (
@@ -781,7 +832,8 @@ function FeaturedProductSection({ section, context }: { section: ThemeSectionDat
     const available = context.products.filter((p) => p.available);
     const pool = available.length > 0 ? available : context.products;
     const product = (query
-        ? pool.find((p) => [p.name, p.category].filter(Boolean).some((v) => String(v).toLowerCase().includes(query)))
+        ? pool.find((p) => p.name.trim().toLowerCase() === query)
+            || pool.find((p) => [p.name, p.category].filter(Boolean).some((v) => String(v).toLowerCase().includes(query)))
         : null) || pool[0] || null;
     if (!product) return context.preview ? <EmptySectionFrame label="Produit vedette" /> : null;
     const badge = textSetting(section.settings, 'badge');

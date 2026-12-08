@@ -11,6 +11,8 @@ export type StorefrontProduct = {
     image?: string | null;
     category?: string | null;
     available: boolean;
+    created_at?: string | null;
+    sales_count?: number;
 };
 
 export type StorefrontSite = {

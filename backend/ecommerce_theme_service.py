@@ -57,6 +57,7 @@ PREVIEW_SOURCES = ("draft", "published", "model")
 # Catégories proposées dans les réglages : longueur alignée sur le champ « Catégorie » du registre.
 MAX_CATEGORIES = 100
 MAX_CATEGORY_LENGTH = 120
+MAX_THEME_PRODUCTS = 250
 EDITABLE_FIELD_TYPES = ("text", "color", "media_id", "enum", "boolean", "integer")
 _PUBLIC_SPEC_KEYS = ("type", "label", "hint", "max_length", "multiline", "nullable", "media_kind", "min", "max", "source")
 # Largeur minimale du logo publié : net jusqu'à trois fois la taille affichée.
@@ -440,6 +441,46 @@ class EcommerceThemeService:
         categories = await self._categories(live)
         return categories[0] if categories else None
 
+    async def _products(self, live: Mapping[str, Any]) -> List[Dict[str, Any]]:
+        """Produits actifs réels de la boutique liée, pour la sélection manuelle dans le studio."""
+        try:
+            query: Dict[str, Any] = {"user_id": live.get("owner_user_id"), "is_active": {"$ne": False}}
+            if live.get("ecommerce_default_store_id"):
+                query["store_id"] = live["ecommerce_default_store_id"]
+            docs = await self.db.products.find(
+                query,
+                {"_id": 0, "product_id": 1, "name": 1, "selling_price": 1, "category_id": 1, "quantity": 1},
+            ).limit(MAX_THEME_PRODUCTS * 2).to_list(MAX_THEME_PRODUCTS * 2)
+            cat_ids = list({doc.get("category_id") for doc in docs if doc.get("category_id")})
+            cat_names: Dict[str, str] = {}
+            if cat_ids:
+                categories = await self.db.categories.find(
+                    {"category_id": {"$in": cat_ids}, "user_id": live.get("owner_user_id")},
+                    {"_id": 0, "category_id": 1, "name": 1},
+                ).to_list(len(cat_ids))
+                for category in categories:
+                    cname = category.get("name")
+                    if isinstance(cname, str) and cname.strip():
+                        cat_names[category["category_id"]] = cname.strip()[:MAX_CATEGORY_LENGTH]
+            items: List[Dict[str, Any]] = []
+            for doc in docs:
+                raw_name = doc.get("name")
+                if not isinstance(raw_name, str) or not raw_name.strip():
+                    continue
+                name = raw_name.strip()[:120]
+                items.append({
+                    "product_id": str(doc.get("product_id") or ""),
+                    "name": name,
+                    "price": float(doc.get("selling_price") or 0),
+                    "category": cat_names.get(doc.get("category_id")) or None,
+                    "available": float(doc.get("quantity") or 0) > 0,
+                })
+            items.sort(key=lambda item: (not item["available"], item["name"].casefold()))
+            return items[:MAX_THEME_PRODUCTS]
+        except Exception:
+            logger.warning("Products unavailable for %s", live.get("account_id"))
+            return []
+
     # --- Lecture -------------------------------------------------------------
 
     async def view(self, account: Mapping[str, Any], slug: str, capabilities: Mapping[str, bool], plan: Optional[str] = None) -> Dict[str, Any]:
@@ -489,8 +530,9 @@ class EcommerceThemeService:
             "fields": guided_field_descriptors(edited, self.contract),
             # Styles prêts à l'emploi du modèle : ils ne touchent jamais à la couleur de marque.
             "presets": copy.deepcopy(model.get("presets", [])),
-            # Catégories réelles du catalogue, proposées pour la collection mise en avant.
+            # Catégories et produits réels du catalogue, proposés dans les réglages.
             "categories": await self._categories(live),
+            "products": await self._products(live),
             "published": {
                 "model_id": published_document["model_id"],
                 "document": published_document,

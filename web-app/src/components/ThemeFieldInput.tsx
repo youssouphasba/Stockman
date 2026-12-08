@@ -2,8 +2,8 @@
 
 import { inputClass } from './ui/Field';
 import React, { useState } from 'react';
-import { ImageIcon, Images, Minus, Plus } from 'lucide-react';
-import { THEME_COLOR_SWATCHES, normalizeHexColor, type ThemeField, type ThemeMediaItem } from '../lib/ecommerceAppearance';
+import { ArrowDown, ArrowUp, Check, ImageIcon, Images, Minus, Plus, Search, X } from 'lucide-react';
+import { THEME_COLOR_SWATCHES, normalizeHexColor, type ThemeField, type ThemeMediaItem, type ThemeProductItem } from '../lib/ecommerceAppearance';
 
 const secondaryButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 text-sm font-bold text-white transition-colors hover:bg-white/10 disabled:opacity-50';
 
@@ -41,14 +41,213 @@ function CustomColor({ label, value, disabled, onChange }: { label: string; valu
     );
 }
 
+function normalizeToken(text: string) {
+    return text.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// Sélection manuelle ordonnée de produits du catalogue (épinglage en tête de grille).
+function ProductMultiPicker({ field, value, disabled, products, onChange }: {
+    field: ThemeField;
+    value: string;
+    disabled: boolean;
+    products: ThemeProductItem[];
+    onChange: (value: string) => void;
+}) {
+    const [query, setQuery] = useState('');
+    const selected = value.split(',').map((token) => token.trim()).filter(Boolean);
+    const maxLen = field.max_length || 500;
+    const known = new Map<string, ThemeProductItem>();
+    for (const p of products) known.set(normalizeToken(p.name).toLowerCase(), p);
+
+    const commit = (next: string[]) => {
+        const cleaned = next.map(normalizeToken).filter(Boolean);
+        let joined = cleaned.join(', ');
+        while (joined.length > maxLen && cleaned.length > 0) {
+            cleaned.pop();
+            joined = cleaned.join(', ');
+        }
+        onChange(joined);
+    };
+
+    const move = (index: number, delta: number) => {
+        const target = index + delta;
+        if (target < 0 || target >= selected.length) return;
+        const copy = [...selected];
+        const [item] = copy.splice(index, 1);
+        copy.splice(target, 0, item);
+        commit(copy);
+    };
+
+    const selectedKeys = new Set(selected.map((s) => s.toLowerCase()));
+    const normalizedQuery = query.trim().toLowerCase();
+    const candidates = products.filter((p) => {
+        const token = normalizeToken(p.name);
+        if (!token || selectedKeys.has(token.toLowerCase())) return false;
+        if (!normalizedQuery) return true;
+        return token.toLowerCase().includes(normalizedQuery)
+            || (p.category || '').toLowerCase().includes(normalizedQuery);
+    });
+
+    if (!products.length && !selected.length) {
+        return <p className="text-sm leading-6 text-slate-400">Aucun produit actif dans votre catalogue pour le moment.</p>;
+    }
+
+    return (
+        <div className="space-y-2.5">
+            {selected.length > 0 && (
+                <ol className="space-y-1.5" aria-label="Produits sélectionnés dans l'ordre d'affichage">
+                    {selected.map((token, index) => {
+                        const match = known.get(token.toLowerCase());
+                        return (
+                            <li key={`${token}-${index}`} className="flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/10 px-2.5 py-1.5 text-sm text-white">
+                                <span className="w-5 shrink-0 text-xs font-black text-primary">{index + 1}.</span>
+                                <span className="min-w-0 flex-1 truncate font-semibold" title={match?.name || token}>{match?.name || token}</span>
+                                {!match && <span className="shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">introuvable</span>}
+                                {!disabled && (
+                                    <div className="flex shrink-0 items-center gap-0.5">
+                                        <button type="button" disabled={index === 0} onClick={() => move(index, -1)} aria-label={`Monter ${token}`} title="Monter" className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10 disabled:opacity-30"><ArrowUp size={13} /></button>
+                                        <button type="button" disabled={index === selected.length - 1} onClick={() => move(index, 1)} aria-label={`Descendre ${token}`} title="Descendre" className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10 disabled:opacity-30"><ArrowDown size={13} /></button>
+                                        <button type="button" onClick={() => commit(selected.filter((_, i) => i !== index))} aria-label={`Retirer ${token}`} title="Retirer" className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-200 hover:bg-rose-500/20 hover:text-rose-200"><X size={13} /></button>
+                                    </div>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ol>
+            )}
+            {!disabled && products.length > 0 && (
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2 space-y-2">
+                    <div className="relative">
+                        <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                        <input
+                            type="search"
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder="Rechercher un produit à ajouter..."
+                            aria-label={`${field.label} : rechercher un produit`}
+                            className={`${inputClass} py-2 pl-8 text-xs`}
+                        />
+                    </div>
+                    <div className="max-h-48 space-y-1 overflow-y-auto pr-0.5">
+                        {candidates.length === 0 ? (
+                            <p className="px-2 py-2 text-xs text-slate-400">
+                                {normalizedQuery ? 'Aucun produit ne correspond à cette recherche.' : 'Tous les produits disponibles sont déjà sélectionnés.'}
+                            </p>
+                        ) : candidates.map((product) => {
+                            const token = normalizeToken(product.name);
+                            const projected = selected.length ? `${selected.join(', ')}, ${token}` : token;
+                            const tooLong = projected.length > maxLen;
+                            return (
+                                <button
+                                    key={product.product_id || token}
+                                    type="button"
+                                    disabled={tooLong}
+                                    onClick={() => commit([...selected, token])}
+                                    title={tooLong ? 'Limite maximale de sélection atteinte' : `Ajouter ${product.name}`}
+                                    className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-200 transition hover:bg-white/10 disabled:opacity-40"
+                                >
+                                    <span className="min-w-0 flex-1 truncate font-medium">{product.name}</span>
+                                    <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-slate-400">
+                                        {product.category && <span className="max-w-[90px] truncate rounded bg-white/5 px-1.5 py-0.5">{product.category}</span>}
+                                        {product.available === false && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-300">Épuisé</span>}
+                                        <Plus size={14} className="text-primary" aria-hidden="true" />
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+// Sélection visuelle d'un seul produit du catalogue (Produit mis en avant).
+function ProductSinglePicker({ field, value, disabled, products, onChange }: {
+    field: ThemeField;
+    value: string;
+    disabled: boolean;
+    products: ThemeProductItem[];
+    onChange: (value: string) => void;
+}) {
+    const [query, setQuery] = useState('');
+    const maxLen = field.max_length || 120;
+    const normalizedQuery = query.trim().toLowerCase();
+    const currentLower = value.trim().toLowerCase();
+    const candidates = products.filter((p) => {
+        if (!normalizedQuery) return true;
+        return p.name.toLowerCase().includes(normalizedQuery)
+            || (p.category || '').toLowerCase().includes(normalizedQuery);
+    });
+
+    if (!products.length && !value) {
+        return <p className="text-sm leading-6 text-slate-400">Aucun produit actif dans votre catalogue pour le moment.</p>;
+    }
+
+    return (
+        <div className="space-y-2">
+            {value && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-white">
+                    <span className="min-w-0 flex-1 truncate font-semibold" title={value}>{value}</span>
+                    {!disabled && (
+                        <button type="button" onClick={() => onChange('')} aria-label="Revenir au choix automatique" className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-slate-200 hover:bg-white/10">
+                            <X size={13} />Automatique
+                        </button>
+                    )}
+                </div>
+            )}
+            {!disabled && products.length > 0 && (
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2 space-y-2">
+                    <div className="relative">
+                        <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                        <input
+                            type="search"
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder="Rechercher un produit..."
+                            aria-label={`${field.label} : rechercher un produit`}
+                            className={`${inputClass} py-2 pl-8 text-xs`}
+                        />
+                    </div>
+                    <div className="max-h-44 space-y-1 overflow-y-auto pr-0.5">
+                        {candidates.length === 0 ? (
+                            <p className="px-2 py-2 text-xs text-slate-400">Aucun produit ne correspond à cette recherche.</p>
+                        ) : candidates.map((product) => {
+                            const token = product.name.trim().slice(0, maxLen);
+                            const active = currentLower === token.toLowerCase();
+                            return (
+                                <button
+                                    key={product.product_id || token}
+                                    type="button"
+                                    onClick={() => onChange(active ? '' : token)}
+                                    aria-pressed={active}
+                                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${active ? 'bg-primary/20 text-white' : 'text-slate-200 hover:bg-white/10'}`}
+                                >
+                                    <span className="min-w-0 flex-1 truncate font-medium">{product.name}</span>
+                                    <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-slate-400">
+                                        {product.category && <span className="max-w-[90px] truncate rounded bg-white/5 px-1.5 py-0.5">{product.category}</span>}
+                                        {product.available === false && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-300">Épuisé</span>}
+                                        {active && <Check size={14} className="text-primary" aria-hidden="true" />}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
 // Champ de réglage commun au panneau d'apparence et à l'éditeur visuel, généré depuis le registre.
-export default function ThemeFieldInput({ field, value, disabled, media, categories, onChange, onPick }: {
+export default function ThemeFieldInput({ field, value, disabled, media, categories, products, onChange, onPick }: {
     field: ThemeField;
     value: string;
     disabled: boolean;
     media?: ThemeMediaItem | null;
-    // Catégories réelles du catalogue, pour les champs qui les proposent.
+    // Catégories et produits réels du catalogue, pour les champs qui les proposent.
     categories?: string[];
+    products?: ThemeProductItem[];
     onChange: (value: string) => void;
     onPick?: () => void;
 }) {
@@ -119,6 +318,12 @@ export default function ThemeFieldInput({ field, value, disabled, media, categor
                 {list.map((category) => <option key={category} value={category}>{category}</option>)}
             </select>
         );
+    }
+    if (field.source === 'products') {
+        return <ProductMultiPicker field={field} value={value} disabled={disabled} products={products || []} onChange={onChange} />;
+    }
+    if (field.source === 'product') {
+        return <ProductSinglePicker field={field} value={value} disabled={disabled} products={products || []} onChange={onChange} />;
     }
     if (field.type === 'boolean') {
         const checked = value === 'true';

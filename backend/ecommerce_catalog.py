@@ -14,7 +14,7 @@ import base64
 import binascii
 import hashlib
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 # Au-delà, le catalogue public est tronqué et le signale (« catalog.truncated »).
@@ -35,6 +35,7 @@ _LIST_FIELDS = {
     "quantity": 1,
     "unit": 1,
     "category_id": 1,
+    "created_at": 1,
     "updated_at": 1,
 }
 
@@ -107,7 +108,22 @@ def _number(value: Any) -> float:
         return 0.0
 
 
-def shape_product(doc: Dict[str, Any], category_name: Optional[str], image: Optional[str]) -> Dict[str, Any]:
+def _iso_dt(value: Any) -> Optional[str]:
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value.isoformat()
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def shape_product(
+    doc: Dict[str, Any],
+    category_name: Optional[str],
+    image: Optional[str],
+    sales_count: int = 0,
+) -> Dict[str, Any]:
     quantity = _number(doc.get("quantity"))
     return {
         "product_id": doc.get("product_id"),
@@ -119,6 +135,8 @@ def shape_product(doc: Dict[str, Any], category_name: Optional[str], image: Opti
         "image": image,
         "category": category_name,
         "available": quantity > 0,
+        "created_at": _iso_dt(doc.get("created_at")),
+        "sales_count": max(0, int(round(float(sales_count or 0)))),
     }
 
 
@@ -135,6 +153,45 @@ class PublicCatalog:
             {"_id": 0, "category_id": 1, "name": 1},
         ).to_list(len(ids))
         return {row.get("category_id"): row.get("name") for row in rows}
+
+    async def _sales_counts(self, owner_id: str, store_id: Optional[str], product_ids: List[str]) -> Dict[str, int]:
+        if not product_ids:
+            return {}
+        since = datetime.now(timezone.utc) - timedelta(days=90)
+        match_query: Dict[str, Any] = {
+            "user_id": owner_id,
+            "status": {"$nin": ["cancelled", "open"]},
+            "created_at": {"$gte": since},
+        }
+        if store_id:
+            match_query["store_id"] = store_id
+
+        counts: Dict[str, int] = {}
+        try:
+            if hasattr(self.db.sales, "aggregate"):
+                pipeline = [
+                    {"$match": match_query},
+                    {"$unwind": "$items"},
+                    {"$match": {"items.product_id": {"$in": product_ids}}},
+                    {"$group": {"_id": "$items.product_id", "qty": {"$sum": "$items.quantity"}}},
+                ]
+                rows = await self.db.sales.aggregate(pipeline).to_list(len(product_ids) or 1)
+                for row in rows:
+                    pid = row.get("_id")
+                    if pid:
+                        counts[str(pid)] = max(0, int(round(float(row.get("qty") or 0))))
+                return counts
+
+            allowed = set(product_ids)
+            sale_docs = await self.db.sales.find(match_query, {"_id": 0, "items": 1}).to_list(2000)
+            for sale in sale_docs:
+                for item in sale.get("items") or []:
+                    pid = item.get("product_id")
+                    if pid in allowed:
+                        counts[str(pid)] = counts.get(str(pid), 0) + max(0, int(round(float(item.get("quantity") or 1))))
+        except Exception:
+            return {}
+        return counts
 
     async def list_products(
         self,
@@ -176,7 +233,17 @@ class PublicCatalog:
                     images[doc.get("product_id")] = product_image_path(slug, doc.get("product_id"), doc.get("updated_at"))
 
         categories = await self._category_names(owner_id, docs)
-        products = [shape_product(doc, categories.get(doc.get("category_id")), images.get(doc.get("product_id"))) for doc in docs]
+        product_ids = [doc.get("product_id") for doc in docs if doc.get("product_id")]
+        sales_counts = await self._sales_counts(owner_id, store_id, product_ids)
+        products = [
+            shape_product(
+                doc,
+                categories.get(doc.get("category_id")),
+                images.get(doc.get("product_id")),
+                sales_count=sales_counts.get(str(doc.get("product_id") or ""), 0),
+            )
+            for doc in docs
+        ]
         return {"products": products, "total": total, "truncated": total > len(products)}
 
     async def get_product(

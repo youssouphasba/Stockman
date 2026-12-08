@@ -57,6 +57,13 @@ def test_enriched_contract_parity_and_validation():
         "settings": {"badge": "Coup de cœur", "product_query": "robe", "surface_tone": "contrast"},
         "blocks": [],
     })
+    for sec in doc["pages"][0]["sections"]:
+        if sec["type"] == "product-grid":
+            sec["settings"]["sort"] = "best_sellers"
+            sec["settings"]["pinned_products"] = "Sac, Robe"
+    for page in doc["pages"]:
+        if page["kind"] == "catalog":
+            page["sections"][0]["settings"]["default_sort"] = "newest"
     validated = ecommerce_themes.validate_theme_document(doc)
     assert validated["global_settings"]["color_scheme"] == "sand"
     assert validated["global_settings"]["button_style"] == "outline"

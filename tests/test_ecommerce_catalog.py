@@ -124,6 +124,32 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual([row["product_id"] for row in rows], ["prod_a", "prod_c", "prod_b"])
         self.assertEqual(rows[0]["updated_at"], UPDATED.isoformat())
 
+    def test_sales_count_and_created_at_exposed_without_changing_list_order(self):
+        now = datetime.now(timezone.utc)
+        run(self.db.sales.insert_many([
+            {
+                "sale_id": "s1",
+                "user_id": "owner",
+                "store_id": "store",
+                "status": "completed",
+                "created_at": now,
+                "items": [{"product_id": "prod_c", "quantity": 4}],
+            },
+            {
+                "sale_id": "s2",
+                "user_id": "owner",
+                "store_id": "store",
+                "status": "cancelled",
+                "created_at": now,
+                "items": [{"product_id": "prod_a", "quantity": 10}],
+            },
+        ]))
+        result = run(self.catalog.list_products("owner", "store", False, "ma-boutique"))
+        by_id = {item["product_id"]: item for item in result["products"]}
+        self.assertEqual(by_id["prod_c"]["sales_count"], 4)
+        self.assertEqual(by_id["prod_a"]["sales_count"], 0)
+        self.assertIn("created_at", by_id["prod_c"])
+
 
 class HelperTests(unittest.TestCase):
     def test_image_kind(self):

@@ -382,7 +382,7 @@ export default function EcommerceAppearancePanel({
                             </summary>
                             <div className="grid gap-4 px-4 pb-4 md:grid-cols-2">
                                 {group.fields.map((field) => (
-                                    <div key={field.id} className={field.multiline || (field.type !== 'text' && field.type !== 'boolean' && field.type !== 'integer') ? 'flex flex-col gap-2 md:col-span-2' : 'flex flex-col gap-2'}>
+                                    <div key={field.id} className={field.multiline || field.source === 'products' || field.source === 'product' || (field.type !== 'text' && field.type !== 'boolean' && field.type !== 'integer') ? 'flex flex-col gap-2 md:col-span-2' : 'flex flex-col gap-2'}>
                                         <span className="text-sm font-semibold text-white">{field.label}</span>
                                         {field.hint && <span className="text-xs leading-5 text-slate-500">{field.hint}</span>}
                                         <ThemeFieldInput
@@ -391,6 +391,7 @@ export default function EcommerceAppearancePanel({
                                             disabled={!canEdit || busy}
                                             media={view.values[field.id] ? mediaCache[view.values[field.id]] || state.media?.[view.values[field.id]] : null}
                                             categories={state.categories}
+                                            products={state.products}
                                             onChange={(value) => controller.current?.setValue(field.id, value)}
                                             onPick={() => setPickerField(field)}
                                         />

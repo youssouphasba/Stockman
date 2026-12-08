@@ -367,6 +367,46 @@ class ModelLifecycleTests(unittest.TestCase):
         item = run(self.service.history(ACCOUNT, SLUG, ENTERPRISE_WEB))["revisions"][0]
         self.assertEqual((item["kind"], item["model_name"], item["is_draft"]), ("model", "Atelier", True))
 
+    def test_theme_view_exposes_active_products_and_picker_sources(self):
+        self.account()["owner_user_id"] = "owner_a"
+        run(self.db.categories.insert_one({"category_id": "cat_a", "user_id": "owner_a", "name": "Soins"}))
+        run(self.db.products.insert_one({
+            "product_id": "p_savon", "user_id": "owner_a", "name": "Savon Karité",
+            "selling_price": 2500, "category_id": "cat_a", "quantity": 5, "is_active": True,
+        }))
+        run(self.db.products.insert_one({
+            "product_id": "p_huile", "user_id": "owner_a", "name": "Huile d'Argan",
+            "selling_price": 4500, "category_id": "cat_a", "quantity": 0, "is_active": True,
+        }))
+        run(self.db.products.insert_one({
+            "product_id": "p_off", "user_id": "owner_a", "name": "Produit masqué",
+            "selling_price": 1000, "category_id": "cat_a", "quantity": 10, "is_active": False,
+        }))
+        state = self.change("marche", self.view(ENTERPRISE_WEB), ENTERPRISE_WEB, plan="enterprise")
+        self.assertEqual(
+            state["products"],
+            [
+                {"product_id": "p_savon", "name": "Savon Karité", "price": 2500.0, "category": "Soins", "available": True},
+                {"product_id": "p_huile", "name": "Huile d'Argan", "price": 4500.0, "category": "Soins", "available": False},
+            ],
+        )
+        pinned_field = next(field for field in state["fields"] if field["key"] == "pinned_products")
+        self.assertEqual(pinned_field["source"], "products")
+        doc = copy.deepcopy(state["draft"]["document"])
+        doc["pages"][0]["sections"].append({
+            "id": "vedette",
+            "type": "featured-product",
+            "type_version": 1,
+            "settings": {"product_query": "Savon Karité"},
+            "blocks": [],
+        })
+        state = run(self.service.save_draft(
+            ACCOUNT, SLUG, document=doc, expected_lock_version=state["lock_version"],
+            capabilities=ENTERPRISE_WEB, author_id="owner_a",
+        ))
+        featured_field = next(field for field in state["fields"] if field["key"] == "product_query")
+        self.assertEqual(featured_field["source"], "product")
+
 
 if __name__ == "__main__":
     unittest.main()

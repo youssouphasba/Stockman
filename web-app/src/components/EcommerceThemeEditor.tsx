@@ -73,7 +73,8 @@ const QUICK_GLOBAL_KEYS = new Set([
 ]);
 const QUICK_SECTION_KEYS = new Set([
     'heading', 'subheading', 'text', 'image_asset_id', 'button_label',
-    'badge', 'product_query', 'title', 'quote', 'author', 'question', 'answer', 'caption', 'category',
+    'badge', 'product_query', 'sort', 'default_sort', 'pinned_products',
+    'title', 'quote', 'author', 'question', 'answer', 'caption', 'category',
 ]);
 const iconButton = 'inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white transition-colors hover:bg-white/10 disabled:opacity-40';
 const button = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-bold text-white transition-colors hover:bg-white/10 disabled:opacity-50';
@@ -745,6 +746,7 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                                                     disabled={busy !== null}
                                                     media={values[field.id] ? media[values[field.id]] : null}
                                                     categories={server.categories}
+                                                    products={server.products}
                                                     onChange={(value) => setField(field, value)}
                                                     onPick={() => setPickerField(field)}
                                                 />

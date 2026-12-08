@@ -865,6 +865,7 @@ L'éditeur visuel de la boutique en ligne ([EcommerceThemeEditor.tsx](file:///c:
      - **Barre de réassurance** (`trust-bar`) avec garanties et icônes (livraison, paiement Orange Money/Wave, support WhatsApp).
      - **Produit vedette** (`featured-product`) permettant d'acheter le best-seller directement depuis la page d'accueil.
      - Affichage automatique d'un badge de tension de stock (`Plus que X`) lorsque la quantité disponible est comprise entre 1 et 3.
+   - **Classement intelligent et sélection manuelle des produits** : tri des sections produits, collections et du catalogue par **Recommandés** (avec photo et populaires en tête), **Nouveautés**, **Meilleures ventes** (volume vendu sur 90 jours), **Prix croissant/décroissant**, **Ordre alphabétique**, ainsi qu'un **sélecteur visuel de produits** (recherche dans le catalogue réel, sélection par clic et réordonnancement par flèches ↑/↓) pour fixer l'ordre des produits phares (`pinned_products`) et choisir le produit mis en avant (`product_query`).
 
 2. **Mode Rapide / Mode Avancé & Relooking IA économique** :
    - Le Studio visuel propose un basculeur **Rapide** (identité, couleurs, polices, boutons et textes essentiels) / **Avancé** (marges, fonds par section, réseaux sociaux, pages sur mesure).

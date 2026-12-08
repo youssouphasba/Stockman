@@ -465,14 +465,20 @@
         "sort": {
           "type": "enum",
           "values": [
-            "name",
+            "featured",
+            "newest",
+            "best_sellers",
             "price_asc",
-            "price_desc"
+            "price_desc",
+            "name"
           ],
           "labels": {
-            "name": "Ordre alphabétique",
+            "featured": "Recommandés (avec photo & populaires)",
+            "newest": "Nouveautés",
+            "best_sellers": "Meilleures ventes",
             "price_asc": "Prix croissant",
-            "price_desc": "Prix décroissant"
+            "price_desc": "Prix décroissant",
+            "name": "Ordre alphabétique"
           },
           "nullable": true,
           "label": "Ordre des produits"
@@ -519,6 +525,14 @@
           "nullable": true,
           "label": "Présentation sur téléphone",
           "hint": "Laissé vide : grille de deux colonnes."
+        },
+        "pinned_products": {
+          "type": "text",
+          "max_length": 500,
+          "nullable": true,
+          "source": "products",
+          "label": "Produits épinglés en premier",
+          "hint": "Choisissez les produits à afficher en premier et ordonnez-les avec les flèches."
         }
       },
       "blocks": {}
@@ -986,6 +1000,27 @@
           "nullable": true,
           "label": "Présentation sur téléphone",
           "hint": "Laissé vide : défilement au doigt."
+        },
+        "sort": {
+          "type": "enum",
+          "values": [
+            "featured",
+            "newest",
+            "best_sellers",
+            "price_asc",
+            "price_desc",
+            "name"
+          ],
+          "labels": {
+            "featured": "Recommandés (avec photo & populaires)",
+            "newest": "Nouveautés",
+            "best_sellers": "Meilleures ventes",
+            "price_asc": "Prix croissant",
+            "price_desc": "Prix décroissant",
+            "name": "Ordre alphabétique"
+          },
+          "nullable": true,
+          "label": "Ordre des produits"
         }
       },
       "blocks": {}
@@ -1127,6 +1162,27 @@
           },
           "nullable": true,
           "label": "Style des fiches"
+        },
+        "default_sort": {
+          "type": "enum",
+          "values": [
+            "featured",
+            "newest",
+            "best_sellers",
+            "price_asc",
+            "price_desc",
+            "name"
+          ],
+          "labels": {
+            "featured": "Recommandés (avec photo & populaires)",
+            "newest": "Nouveautés",
+            "best_sellers": "Meilleures ventes",
+            "price_asc": "Prix croissant",
+            "price_desc": "Prix décroissant",
+            "name": "Ordre alphabétique"
+          },
+          "nullable": true,
+          "label": "Tri par défaut du catalogue"
         }
       },
       "blocks": {}
@@ -1218,10 +1274,11 @@
         },
         "product_query": {
           "type": "text",
-          "max_length": 80,
+          "max_length": 120,
           "nullable": true,
-          "label": "Produit ciblé (nom ou catégorie)",
-          "hint": "Laissez vide pour mettre en avant le premier produit disponible."
+          "source": "product",
+          "label": "Produit mis en avant",
+          "hint": "Choisissez un produit de votre catalogue. Laissez vide pour afficher le premier produit disponible."
         },
         "button_label": {
           "type": "text",
@@ -1536,7 +1593,8 @@
             "max_items",
             "columns",
             "card_style",
-            "mobile_layout"
+            "mobile_layout",
+            "pinned_products"
           ],
           "image-with-text": [
             "image_asset_id",
@@ -1571,7 +1629,8 @@
             "heading",
             "show_filters",
             "columns",
-            "card_style"
+            "card_style",
+            "default_sort"
           ],
           "marquee": [
             "speed",
@@ -1592,7 +1651,8 @@
             "max_items",
             "columns",
             "card_style",
-            "mobile_layout"
+            "mobile_layout",
+            "sort"
           ],
           "image-gallery": [
             "heading",
@@ -1908,7 +1968,8 @@
             "max_items",
             "columns",
             "card_style",
-            "mobile_layout"
+            "mobile_layout",
+            "pinned_products"
           ],
           "image-with-text": [
             "image_asset_id",
@@ -1943,7 +2004,8 @@
             "heading",
             "show_filters",
             "columns",
-            "card_style"
+            "card_style",
+            "default_sort"
           ],
           "marquee": [
             "speed",
@@ -1964,7 +2026,8 @@
             "max_items",
             "columns",
             "card_style",
-            "mobile_layout"
+            "mobile_layout",
+            "sort"
           ],
           "image-gallery": [
             "heading",
@@ -2257,7 +2320,8 @@
             "max_items",
             "columns",
             "card_style",
-            "mobile_layout"
+            "mobile_layout",
+            "pinned_products"
           ],
           "image-with-text": [
             "image_asset_id",
@@ -2292,7 +2356,8 @@
             "heading",
             "show_filters",
             "columns",
-            "card_style"
+            "card_style",
+            "default_sort"
           ],
           "marquee": [
             "speed",
@@ -2313,7 +2378,8 @@
             "max_items",
             "columns",
             "card_style",
-            "mobile_layout"
+            "mobile_layout",
+            "sort"
           ],
           "image-gallery": [
             "heading",
@@ -2651,7 +2717,8 @@
             "max_items",
             "columns",
             "card_style",
-            "mobile_layout"
+            "mobile_layout",
+            "pinned_products"
           ],
           "image-with-text": [
             "image_asset_id",
@@ -2686,7 +2753,8 @@
             "heading",
             "show_filters",
             "columns",
-            "card_style"
+            "card_style",
+            "default_sort"
           ],
           "marquee": [
             "speed",
@@ -2707,7 +2775,8 @@
             "max_items",
             "columns",
             "card_style",
-            "mobile_layout"
+            "mobile_layout",
+            "sort"
           ],
           "image-gallery": [
             "heading",
@@ -3000,7 +3069,8 @@
             "max_items",
             "columns",
             "card_style",
-            "mobile_layout"
+            "mobile_layout",
+            "pinned_products"
           ],
           "image-with-text": [
             "image_asset_id",
@@ -3035,7 +3105,8 @@
             "heading",
             "show_filters",
             "columns",
-            "card_style"
+            "card_style",
+            "default_sort"
           ],
           "marquee": [
             "speed",
@@ -3056,7 +3127,8 @@
             "max_items",
             "columns",
             "card_style",
-            "mobile_layout"
+            "mobile_layout",
+            "sort"
           ],
           "image-gallery": [
             "heading",
@@ -3339,7 +3411,8 @@
             "max_items",
             "columns",
             "card_style",
-            "mobile_layout"
+            "mobile_layout",
+            "pinned_products"
           ],
           "image-with-text": [
             "image_asset_id",
@@ -3374,7 +3447,8 @@
             "heading",
             "show_filters",
             "columns",
-            "card_style"
+            "card_style",
+            "default_sort"
           ],
           "marquee": [
             "speed",
@@ -3395,7 +3469,8 @@
             "max_items",
             "columns",
             "card_style",
-            "mobile_layout"
+            "mobile_layout",
+            "sort"
           ],
           "image-gallery": [
             "heading",

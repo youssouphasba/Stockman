@@ -23,8 +23,16 @@ export type ThemeField = {
   options?: Array<{ value: string; label: string }>;
   min?: number;
   max?: number;
-  // « categories » : la valeur se choisit parmi les catégories réelles du catalogue.
+  // « categories », « products » ou « product » : la valeur se choisit parmi les données réelles du catalogue.
   source?: string;
+};
+
+export type ThemeProductItem = {
+  product_id: string;
+  name: string;
+  price?: number;
+  category?: string | null;
+  available?: boolean;
 };
 
 // Style prêt à l'emploi : ambiance, typographie, forme et animations, jamais la couleur de marque.
@@ -78,6 +86,7 @@ export type ThemeState = {
   fields: ThemeField[];
   presets?: ThemePreset[];
   categories?: string[];
+  products?: ThemeProductItem[];
   published: {
     model_id: string;
     document: ThemeDocument;
