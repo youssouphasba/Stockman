@@ -405,8 +405,9 @@ La Marketplace connecte les commerçants à un réseau de fournisseurs vérifié
 - **Aujourd'hui** couvre la journée en cours, de minuit à 23 h 59 selon l'heure du téléphone, et non les dernières 24 heures. Après minuit, tirer l'écran vers le bas passe au nouveau jour.
 
 ### Comment séparer les ventes en boutique et les ventes E-com ?
-- L'écran Finances (web et mobile) propose quatre vues en haut : **Vue d'ensemble**, **Boutique physique**, **E-com** et **Trésorerie**. La période choisie s'applique aux quatre.
-- Sur le web, les résultats s'affichent en premier, juste sous les vues : détail de la vue choisie, cartes d'indicateurs (chiffre d'affaires, marge brute, charges, résultat net, panier moyen, pertes) et valeur du stock. Viennent ensuite le **Pilotage financier** (Enterprise), le diagnostic IA et la vue rentabilité. Le Pilotage est replié par défaut : son en-tête montre l'évolution du CA et du résultat net par rapport à la période précédente, et un clic l'ouvre. Le navigateur mémorise s'il est ouvert ou fermé.
+- Sur le web, l'écran Comptabilité est organisé en trois onglets principaux : **Résultat (P&L)**, **Trésorerie & Stock** et **Opérations** (dépenses, ventes, factures et journal fiscal), avec un menu compact **Rapports & Exports** dans l'en-tête (rapport mensuel IA, exports PDF/Excel, accès direct aux factures).
+- L'onglet **Résultat (P&L)** (et l'écran Finances mobile) propose trois vues d'analyse par canal : **Vue d'ensemble**, **Boutique physique** et **E-com**. La **Trésorerie** dispose de son propre onglet **Trésorerie & Stock** sur le web (et reste accessible parmi les vues sur mobile). La période choisie s'applique à toutes les vues.
+- Sur le web, dans **Résultat (P&L)**, les résultats s'affichent en premier, juste sous les vues : détail de la vue choisie et cartes d'indicateurs (chiffre d'affaires, marge brute, charges, résultat net, panier moyen, pertes). Viennent ensuite le **Pilotage financier** (Enterprise), le diagnostic IA, le graphique d'évolution, les meilleurs produits et le panneau P&L / Pertes / Charges. La valeur du stock (**Instantané actuel**) et le solde de départ de caisse sont regroupés dans **Trésorerie & Stock**.
 - **Vue d'ensemble** : tous les canaux réunis, avec la part de la boutique et celle de l'E-com dans le chiffre d'affaires, la marge brute de chacune et, sur le web, le CA par jour en deux couleurs.
 - **Boutique physique** : chiffre d'affaires, marge, panier moyen et ventes de la caisse uniquement.
 - **E-com** : circuit des commandes en ligne, en quatre cartes : « Encaissé » (montant reçu sur les commandes livrées de la période), « En cours » (commandes pas encore livrées ni annulées, toutes dates), « Annulées ou refusées » et « Livraison en transit » (frais de livraison payés par les clients, à reverser à Denkma ; une livraison Denkma annulée n'y figure pas). Le chiffre d'affaires livré n'est pas répété dans le circuit : il figure dans la carte « Chiffre d'affaires » des indicateurs.
@@ -428,7 +429,12 @@ La Marketplace connecte les commerçants à un réseau de fournisseurs vérifié
 
 ### Comment filtrer par période ?
 - Un sélecteur maître unique en haut (web et mobile) pilote **tout** l'écran (indicateurs, graphiques, comparaison N-1, historique des dépenses, historique des ventes et factures) : **Mois** par défaut (avec navigation `‹ ›` d'un mois à l'autre), **Trimestre**, **Année**, **7j** (et **Aujourd'hui** sur mobile Starter) ou **Personnalisé**.
+- Sur le web, en mode **Année**, le graphique d'évolution bascule automatiquement sur une comparaison mensuelle en barres (**CA**, **Charges**, **Résultat net**) grâce à l'agrégation `monthly_summary`.
 - Sur le web, la création et la modification d'une dépense permettent de choisir sa **date comptable** réelle (ex. loyer payé en début de mois ou facture antérieure).
+
+### Comment gérer les charges fixes mensuelles (loyer, électricité, salaires) ?
+- Une case **Enregistrer aussi comme charge fixe mensuelle** (web) ou **Répéter chaque mois (charge fixe)** (mobile) permet de mémoriser une dépense en tant que modèle récurrent. Sur le web, le bouton **Charges fixes** dans l'onglet **Opérations** permet également de consulter, ajouter ou supprimer des modèles de charges mensuelles.
+- Lorsqu'un mois civil est sélectionné (**Mois**) et que des modèles ne sont pas encore enregistrés pour ce mois, un bandeau affiche exactement le nombre de charges fixes en attente et leur total estimé, avec un bouton **Tout enregistrer** (idempotent, en un clic). Stockman ne crée jamais d'écriture comptable automatique en arrière-plan sans validation de l'utilisateur.
 
 ### Comment exporter les rapports financiers ?
 - Bouton **Exporter** → PDF ou Excel

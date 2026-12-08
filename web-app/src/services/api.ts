@@ -849,9 +849,34 @@ export type AccountingStats = {
     channels?: Partial<Record<'physical' | 'ecommerce', AccountingChannelFigures>>;
     ecommerce?: AccountingEcommerceFlow;
     treasury?: AccountingTreasury;
+    monthly_summary?: AccountingMonthlySummary[];
 };
 
 export type SalesChannel = 'all' | 'physical' | 'ecommerce';
+
+export type AccountingMonthlySummary = {
+    month: string;
+    revenue: number;
+    gross_profit: number;
+    expenses: number;
+    net_profit: number;
+};
+
+export type RecurringExpenseItem = {
+    recurring_id: string;
+    category: string;
+    amount: number;
+    description?: string;
+    day_of_month: number;
+    applied_for_month?: boolean;
+};
+
+export type RecurringExpenseListResponse = {
+    month: string;
+    items: RecurringExpenseItem[];
+    pending_count: number;
+    pending_total: number;
+};
 
 export type AccountingChannelFigures = {
     revenue: number;
@@ -2493,6 +2518,18 @@ export const expenses = {
     update: (id: string, data: { category: string; amount: number; description?: string; date?: string }) =>
         request<any>(`/expenses/${id}`, { method: 'PUT', body: data }),
     delete: (id: string) => request<any>(`/expenses/${id}`, { method: 'DELETE' }),
+    listRecurring: (month?: string) => {
+        const qs = month ? `?month=${encodeURIComponent(month)}` : '';
+        return request<RecurringExpenseListResponse>(`/expenses/recurring${qs}`);
+    },
+    createRecurring: (data: { category: string; amount: number; description?: string; day_of_month?: number }) =>
+        request<RecurringExpenseItem>('/expenses/recurring', { method: 'POST', body: data }),
+    deleteRecurring: (id: string) => request<any>(`/expenses/recurring/${id}`, { method: 'DELETE' }),
+    applyRecurring: (month: string, recurringIds?: string[]) =>
+        request<{ created: number; month: string }>('/expenses/recurring/apply', {
+            method: 'POST',
+            body: { month, recurring_ids: recurringIds },
+        }),
 };
 
 const listCustomersPage = (skip = 0, limit = 50, sortBy = 'name') => request<any>(`/customers?skip=${skip}&limit=${limit}&sort_by=${sortBy}`);

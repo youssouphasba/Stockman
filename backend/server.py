@@ -4171,6 +4171,7 @@ class AccountingStats(BaseModel):
     channels: Dict[str, Dict[str, Any]] = {}  # chiffres de chaque canal sur la période
     ecommerce: Dict[str, Any] = {}  # circuit E-com : commandé, livré, encaissé, en cours, transit
     treasury: Dict[str, Any] = {}  # encaissements, créances et livraison en transit
+    monthly_summary: List[Dict[str, Any]] = []
 
 class DashboardData(BaseModel):
     total_products: int
@@ -4261,6 +4262,8 @@ class ActivityLog(BaseModel):
 
 class Expense(BaseModel):
     expense_id: str = Field(default_factory=lambda: f"exp_{uuid.uuid4().hex[:12]}")
+    recurring_id: Optional[str] = None
+    recurring_month: Optional[str] = None
     user_id: str
     store_id: Optional[str] = None
     category: str # Loyer, Salaire, Transport, Electricité, etc.
@@ -4274,6 +4277,17 @@ class ExpenseCreate(BaseModel):
     description: Optional[str] = None
     store_id: Optional[str] = None
     date: Optional[datetime] = None
+
+class RecurringExpenseCreate(BaseModel):
+    category: str
+    amount: float = Field(..., gt=0)
+    description: Optional[str] = None
+    day_of_month: int = Field(1, ge=1, le=28)
+    store_id: Optional[str] = None
+
+class RecurringExpenseApply(BaseModel):
+    month: str
+    recurring_ids: Optional[List[str]] = None
 
 # ===================== SUPPORT MODELS =====================
 
@@ -25285,6 +25299,140 @@ async def delete_expense(expense_id: str, user: User = Depends(require_permissio
     return {"message": i18n.t("accounting.expense_deleted", user.language)}
 
 
+_RECURRING_MONTH_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
+
+
+def _normalize_recurring_month(month: Optional[str]) -> str:
+    if not month:
+        now = datetime.now(timezone.utc)
+        return f"{now.year:04d}-{now.month:02d}"
+    match = _RECURRING_MONTH_RE.match(month.strip())
+    if not match:
+        raise HTTPException(status_code=400, detail="Format de mois invalide (attendu AAAA-MM).")
+    return f"{match.group(1)}-{match.group(2)}"
+
+
+async def apply_recurring_templates_for_month(
+    database: Any,
+    owner_id: str,
+    templates: List[Dict[str, Any]],
+    month: str,
+) -> int:
+    """Enregistre en base les charges fixes mensuelles non encore appliquées pour ``month`` (idempotent)."""
+    match = _RECURRING_MONTH_RE.match(month)
+    if not match:
+        raise ValueError("Invalid month format")
+    year, month_num = int(match.group(1)), int(match.group(2))
+    existing = await database.expenses.find(
+        {"user_id": owner_id, "recurring_month": month, "recurring_id": {"$ne": None}},
+        {"_id": 0, "recurring_id": 1},
+    ).to_list(500)
+    already_ids = {doc.get("recurring_id") for doc in existing if doc.get("recurring_id")}
+    created = 0
+    for tpl in templates:
+        rec_id = tpl.get("recurring_id")
+        if not rec_id or rec_id in already_ids:
+            continue
+        day = max(1, min(28, int(tpl.get("day_of_month") or 1)))
+        expense = Expense(
+            user_id=owner_id,
+            store_id=tpl.get("store_id"),
+            category=tpl.get("category") or "other",
+            amount=float(tpl.get("amount") or 0),
+            description=tpl.get("description"),
+            recurring_id=rec_id,
+            recurring_month=month,
+            created_at=datetime(year, month_num, day, 12, 0, 0, tzinfo=timezone.utc),
+        )
+        await database.expenses.insert_one(expense.model_dump())
+        already_ids.add(rec_id)
+        created += 1
+    return created
+
+
+@api_router.get("/expenses/recurring")
+async def list_recurring_expenses(
+    month: Optional[str] = None,
+    user: User = Depends(require_permission("accounting", "read")),
+):
+    target_month = _normalize_recurring_month(month)
+    owner_id = get_owner_id(user)
+    query = apply_accessible_store_scope({"user_id": owner_id, "is_active": {"$ne": False}}, user, user.active_store_id)
+    templates = await db.recurring_expenses.find(query, {"_id": 0}).sort("day_of_month", 1).to_list(200)
+    existing = await db.expenses.find(
+        {"user_id": owner_id, "recurring_month": target_month, "recurring_id": {"$ne": None}},
+        {"_id": 0, "recurring_id": 1},
+    ).to_list(500)
+    applied_ids = {doc.get("recurring_id") for doc in existing if doc.get("recurring_id")}
+    items = []
+    pending_count = 0
+    pending_total = 0.0
+    for tpl in templates:
+        applied = tpl.get("recurring_id") in applied_ids
+        if not applied:
+            pending_count += 1
+            pending_total += float(tpl.get("amount") or 0)
+        items.append({**tpl, "applied_for_month": applied})
+    return {
+        "month": target_month,
+        "items": items,
+        "pending_count": pending_count,
+        "pending_total": round(pending_total, 2),
+    }
+
+
+@api_router.post("/expenses/recurring")
+async def create_recurring_expense(
+    payload: RecurringExpenseCreate,
+    user: User = Depends(require_permission("accounting", "write")),
+):
+    ensure_subscription_advanced_allowed(user, detail="Les ecritures comptables manuelles sont indisponibles tant que le compte n'est pas regularise.")
+    owner_id = get_owner_id(user)
+    doc = {
+        "recurring_id": f"rec_{uuid.uuid4().hex[:12]}",
+        "user_id": owner_id,
+        "store_id": payload.store_id or user.active_store_id,
+        "category": payload.category,
+        "amount": float(payload.amount),
+        "description": payload.description,
+        "day_of_month": int(payload.day_of_month),
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc),
+    }
+    await db.recurring_expenses.insert_one(dict(doc))
+    return doc
+
+
+@api_router.delete("/expenses/recurring/{recurring_id}")
+async def delete_recurring_expense(
+    recurring_id: str,
+    user: User = Depends(require_permission("accounting", "write")),
+):
+    ensure_subscription_advanced_allowed(user, detail="Les ecritures comptables manuelles sont indisponibles tant que le compte n'est pas regularise.")
+    result = await db.recurring_expenses.delete_one({"recurring_id": recurring_id, "user_id": get_owner_id(user)})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Charge fixe introuvable")
+    return {"message": "Charge fixe supprimée"}
+
+
+@api_router.post("/expenses/recurring/apply")
+async def apply_recurring_expenses(
+    payload: RecurringExpenseApply,
+    user: User = Depends(require_permission("accounting", "write")),
+):
+    ensure_subscription_advanced_allowed(user, detail="Les ecritures comptables manuelles sont indisponibles tant que le compte n'est pas regularise.")
+    target_month = _normalize_recurring_month(payload.month)
+    owner_id = get_owner_id(user)
+    query = apply_accessible_store_scope({"user_id": owner_id, "is_active": {"$ne": False}}, user, user.active_store_id)
+    if payload.recurring_ids:
+        query["recurring_id"] = {"$in": payload.recurring_ids}
+    templates = await db.recurring_expenses.find(query, {"_id": 0}).to_list(200)
+    created = await apply_recurring_templates_for_month(db, owner_id, templates, target_month)
+    if created > 0:
+        _invalidate_dashboard_ai_caches(owner_id, user.active_store_id)
+    return {"created": created, "month": target_month}
+
+
 EXPENSE_CATEGORY_LABELS = {
     "rent": "Loyer",
     "salary": "Salaires",
@@ -25428,6 +25576,8 @@ async def get_accounting_stats(
     # Les achats de marchandise ne sont pas des charges : ils sont affichés à part (voir finance_report).
     expenses_breakdown, merchandise_purchases = finance_report.split_expenses(all_expenses)
     total_expenses = round(sum(expenses_breakdown.values()), 2)
+    monthly_expenses = await finance_report.monthly_operating_expenses(db, expense_match)
+    monthly_summary = finance_report.build_monthly_summary(selected["daily"], monthly_expenses, start_date, end_date)
     missing_cost = await finance_report.missing_cost(db, sales_query)
 
     # 4. Commandes fournisseurs livrées sur la période
@@ -25570,6 +25720,7 @@ async def get_accounting_stats(
         channels=report["channels"],
         ecommerce=ecommerce_summary,
         treasury=treasury,
+        monthly_summary=monthly_summary,
     )
 
 

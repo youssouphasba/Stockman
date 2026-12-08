@@ -31,6 +31,7 @@ import {
     Building2,
     Target,
     ArrowUpRight,
+    Repeat,
 } from 'lucide-react';
 import {
     AreaChart,
@@ -55,6 +56,7 @@ import {
     type AccountingStats,
     type AnalyticsKpiDetail,
     type CustomerInvoice,
+    type RecurringExpenseListResponse,
     type Store,
     type User,
 } from '../services/api';
@@ -280,10 +282,18 @@ export default function Accounting() {
 
     // Tab for right panel
     const [rightTab, setRightTab] = useState<'profitability' | 'payments' | 'losses' | 'products' | 'sales' | 'invoices'>('profitability');
-    // Vue d'ensemble, Boutique physique, E-com ou Trésorerie : fixe le canal des chiffres de ventes.
+    const [workspaceTab, setWorkspaceTab] = useState<'result' | 'treasury' | 'operations'>('result');
+    const [showReportsMenu, setShowReportsMenu] = useState(false);
+    // Vue d'ensemble, Boutique physique, E-com : fixe le canal des chiffres de ventes dans Résultat (P&L).
     const [financeView, setFinanceView] = useState<FinanceView>('overview');
-    const salesChannel = FINANCE_VIEW_CHANNEL[financeView];
+    const salesChannel = workspaceTab === 'result' ? FINANCE_VIEW_CHANNEL[financeView] : 'all';
     const isChannelView = salesChannel !== 'all';
+    const [recurringData, setRecurringData] = useState<RecurringExpenseListResponse | null>(null);
+    const [applyingRecurring, setApplyingRecurring] = useState(false);
+    const [showRecurringModal, setShowRecurringModal] = useState(false);
+    const [saveAsRecurring, setSaveAsRecurring] = useState(false);
+    const [newRecurring, setNewRecurring] = useState({ category: 'rent', amount: '', description: '', day_of_month: '1' });
+    const [savingRecurring, setSavingRecurring] = useState(false);
     // Bloc Pilotage replié par défaut ; le choix est mémorisé sur ce navigateur.
     const [showPilotage, setShowPilotage] = useState(false);
     useEffect(() => {
@@ -336,6 +346,9 @@ export default function Accounting() {
         ),
         [periodMode, selectedMonthDate, selectedQuarter, selectedYear, appliedCustomRange, i18n.language],
     );
+    const activeMonthKey = periodMode === 'month'
+        ? `${selectedMonthDate.year}-${String(selectedMonthDate.month).padStart(2, '0')}`
+        : localDateToYmd(new Date()).slice(0, 7);
 
     const confirmDiscardChanges = async (onConfirm: () => void) => {
         const title = t('common.unsaved_changes_title', { defaultValue: 'Modifications non enregistrées' });
@@ -381,7 +394,7 @@ export default function Accounting() {
     useEffect(() => {
         if (periodMode === 'custom' && (!appliedCustomRange.startDate || !appliedCustomRange.endDate)) return;
         loadData();
-    }, [activeRange.startDate, activeRange.endDate, salesChannel]);
+    }, [activeRange.startDate, activeRange.endDate, salesChannel, activeMonthKey]);
 
     useEffect(() => {
         Promise.allSettled([settingsApi.get(), authApi.me(), storesApi.list()]).then(([settingsRes, userRes, storesRes]) => {
@@ -407,13 +420,14 @@ export default function Accounting() {
         try {
             const currentRange = { startDate: target.startDate, endDate: target.endDate };
             const previousRange = { startDate: target.previousStartDate, endDate: target.previousEndDate };
-            const [statsRes, expensesRes, salesHistoryRes, invoicesRes, comparisonRes, consolidatedRes] = await Promise.allSettled([
+            const [statsRes, expensesRes, salesHistoryRes, invoicesRes, comparisonRes, consolidatedRes, recurringRes] = await Promise.allSettled([
                 accountingApi.getStats(undefined, target.startDate, target.endDate, salesChannel),
                 expensesApi.list(undefined, target.startDate, target.endDate, 0, 1000),
                 accountingApi.getSalesHistory(undefined, target.startDate, target.endDate, 0, 1000),
                 accountingApi.getInvoices(undefined, target.startDate, target.endDate, 0, 100),
                 accountingApi.getStats(undefined, previousRange.startDate, previousRange.endDate, salesChannel),
                 storesApi.getConsolidatedStats(target.daysCount),
+                expensesApi.listRecurring(activeMonthKey),
             ]);
             const merged = mergeAccountingOfflineState({
                 recentSales: salesHistoryRes.status === 'fulfilled' && Array.isArray(salesHistoryRes.value.items) ? salesHistoryRes.value.items : [],
@@ -429,6 +443,7 @@ export default function Accounting() {
             setPreviousComparisonRange(previousRange);
             setComparisonStats(comparisonRes.status === 'fulfilled' ? comparisonRes.value : null);
             setConsolidatedStats(consolidatedRes.status === 'fulfilled' ? consolidatedRes.value as ConsolidatedStats : null);
+            setRecurringData(recurringRes.status === 'fulfilled' ? recurringRes.value : null);
             setExpenses(merged.expensesList);
             setSalesHistory(merged.recentSales);
             setInvoiceHistory(merged.invoiceHistory);
@@ -508,6 +523,7 @@ export default function Accounting() {
         const defaultDate = activeRange.endDate < localDateToYmd(new Date()) ? activeRange.endDate : localDateToYmd(new Date());
         const baseline = { category: 'other', amount: '', description: '', date: defaultDate };
         setNewExpense(baseline);
+        setSaveAsRecurring(false);
         setNewCategoryDraft('');
         setCategorySuggestion(null);
         expenseFormBaselineRef.current = JSON.stringify({ ...baseline, newCategoryDraft: '', editingId: '' });
@@ -521,6 +537,7 @@ export default function Accounting() {
             : localDateToYmd(new Date());
         const baseline = { category: exp.category, amount: String(exp.amount), description: exp.description || '', date: existingDate };
         setNewExpense(baseline);
+        setSaveAsRecurring(false);
         setNewCategoryDraft('');
         setCategorySuggestion(null);
         expenseFormBaselineRef.current = JSON.stringify({ ...baseline, newCategoryDraft: '', editingId: exp.expense_id || '' });
@@ -575,6 +592,15 @@ export default function Accounting() {
                 await expensesApi.update(editingExpense.expense_id, payload);
             } else {
                 await expensesApi.create(payload);
+                if (saveAsRecurring) {
+                    const dayNum = Math.min(28, Math.max(1, Number((newExpense.date || '').slice(8, 10)) || 1));
+                    await expensesApi.createRecurring({
+                        category: payload.category,
+                        amount: payload.amount,
+                        description: payload.description,
+                        day_of_month: dayNum,
+                    });
+                }
             }
             setShowExpenseModal(false);
             loadData();
@@ -624,7 +650,54 @@ export default function Accounting() {
         }
     };
 
+    const handleApplyRecurring = async (recurringIds?: string[]) => {
+        setApplyingRecurring(true);
+        try {
+            const res = await expensesApi.applyRecurring(activeMonthKey, recurringIds);
+            if (res.created > 0) {
+                notify(`${res.created} charge(s) fixe(s) enregistrée(s) pour ${activeRange.label}.`, 'success');
+                await loadData();
+            }
+        } catch (err: any) {
+            notify(err?.message || "Impossible d'appliquer les charges fixes.", 'error');
+        } finally {
+            setApplyingRecurring(false);
+        }
+    };
+
+    const handleCreateRecurringTemplate = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const amount = parseFloat(newRecurring.amount);
+        if (Number.isNaN(amount) || amount <= 0) return;
+        setSavingRecurring(true);
+        try {
+            const day = Math.min(28, Math.max(1, parseInt(newRecurring.day_of_month, 10) || 1));
+            await expensesApi.createRecurring({
+                category: newRecurring.category,
+                amount,
+                description: newRecurring.description.trim() || undefined,
+                day_of_month: day,
+            });
+            setNewRecurring({ category: 'rent', amount: '', description: '', day_of_month: '1' });
+            await loadData();
+        } catch (err: any) {
+            notify(err?.message || "Impossible d'ajouter cette charge fixe.", 'error');
+        } finally {
+            setSavingRecurring(false);
+        }
+    };
+
+    const handleDeleteRecurringTemplate = async (recurringId: string) => {
+        try {
+            await expensesApi.deleteRecurring(recurringId);
+            await loadData();
+        } catch (err: any) {
+            notify(err?.message || "Impossible de supprimer cette charge fixe.", 'error');
+        }
+    };
+
     const handleScrollToInvoices = () => {
+        setWorkspaceTab('operations');
         setRightTab('invoices');
         setTimeout(() => {
             rightPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -823,6 +896,17 @@ export default function Accounting() {
     if (!stats) return null;
     // Chart data: backend returns daily_revenue array; filter out items with missing date
     const chartData = stats.daily_revenue.filter((d: any) => d.date != null);
+    const monthlyChartData = (stats.monthly_summary || []).map((row) => {
+        const [y, m] = row.month.split('-').map(Number);
+        const rawLabel = y && m
+            ? new Intl.DateTimeFormat(i18n.language || 'fr-FR', { month: 'short' }).format(new Date(y, m - 1, 1)).replace('.', '')
+            : row.month;
+        return {
+            ...row,
+            label: rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1),
+        };
+    });
+    const useMonthlyBarChart = periodMode === 'year' && monthlyChartData.length > 0;
     // Product performance: top 8 by revenue
     const topProducts = stats.product_performance
         .filter((p: any) => p.revenue > 0)
@@ -1078,25 +1162,43 @@ export default function Accounting() {
                         </div>
                     )}
 
-                    <button
-                        onClick={handleGenerateReport}
-                        className="bg-purple-500/10 border border-purple-500/30 rounded-xl px-4 py-2 flex items-center gap-2 text-sm text-purple-300 hover:text-white hover:bg-purple-500/20 transition-all font-bold"
-                    >
-                        <BarChart2 size={18} className="text-purple-400" /> Rapport mensuel IA
-                    </button>
-                    <button
-                        onClick={() => setShowReportModal(true)}
-                        disabled={!canWriteAccounting}
-                        className="bg-white/5 border border-white/10 rounded-xl px-4 py-2 flex items-center gap-2 text-sm text-slate-300 hover:text-white hover:bg-white/10 transition-all font-bold"
-                    >
-                        <FileText size={18} className="text-primary" /> Rapports PDF
-                    </button>
-                    <button
-                        onClick={handleScrollToInvoices}
-                        className="bg-white/5 border border-white/10 rounded-xl px-4 py-2 flex items-center gap-2 text-sm text-slate-300 hover:text-white hover:bg-white/10 transition-all font-bold"
-                    >
-                        <Files size={18} className="text-primary" /> Historique factures
-                    </button>
+                    <div className="relative">
+                        <button
+                            type="button"
+                            onClick={() => setShowReportsMenu((v) => !v)}
+                            className="bg-white/5 border border-white/10 rounded-xl px-4 py-2 flex items-center gap-2 text-sm text-slate-200 hover:text-white hover:bg-white/10 transition-all font-bold"
+                        >
+                            <BarChart2 size={18} className="text-purple-400" />
+                            Rapports &amp; Exports
+                            <ChevronDown size={16} className={`transition-transform ${showReportsMenu ? 'rotate-180' : ''}`} />
+                        </button>
+                        {showReportsMenu && (
+                            <div className="absolute right-0 top-full mt-2 w-60 rounded-2xl border border-white/10 bg-surface-raised p-2 shadow-2xl z-50 space-y-1">
+                                <button
+                                    type="button"
+                                    onClick={() => { setShowReportsMenu(false); void handleGenerateReport(); }}
+                                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-purple-300 hover:bg-purple-500/15 hover:text-white transition"
+                                >
+                                    <BarChart2 size={16} /> Rapport mensuel IA
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={!canWriteAccounting}
+                                    onClick={() => { setShowReportsMenu(false); setShowReportModal(true); }}
+                                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/10 transition disabled:opacity-40"
+                                >
+                                    <FileText size={16} className="text-primary" /> Rapports PDF / Excel
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => { setShowReportsMenu(false); handleScrollToInvoices(); }}
+                                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/10 transition"
+                                >
+                                    <Files size={16} className="text-primary" /> Historique factures
+                                </button>
+                            </div>
+                        )}
+                    </div>
                     <button
                         onClick={handleOpenFreeInvoice}
                         disabled={!canWriteAccounting}
@@ -1114,12 +1216,64 @@ export default function Accounting() {
                 </div>
             </header>
 
-            <FinanceViewTabs view={financeView} onViewChange={setFinanceView} />
+            {/* Navigation principale en 3 espaces : Résultat / Trésorerie & Stock / Opérations */}
+            <div role="tablist" aria-label="Espaces financiers" className="mb-6 flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5">
+                {([
+                    { id: 'result', label: 'Résultat (P&L)', icon: TrendingUp },
+                    { id: 'treasury', label: 'Trésorerie & Stock', icon: Wallet },
+                    { id: 'operations', label: 'Opérations (Dépenses, Ventes, Factures)', icon: Files },
+                ] as const).map(({ id, label, icon: Icon }) => {
+                    const active = workspaceTab === id;
+                    const badgeCount = id === 'operations'
+                        ? (periodMode === 'month' ? (recurringData?.pending_count || 0) : 0) + (pendingSummary.pendingTotal || 0)
+                        : 0;
+                    return (
+                        <button
+                            key={id}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setWorkspaceTab(id)}
+                            className={`flex flex-1 min-w-[180px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-all ${active ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
+                        >
+                            <Icon size={16} />
+                            <span>{label}</span>
+                            {badgeCount > 0 && (
+                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${active ? 'bg-white/20 text-white' : 'bg-amber-500/20 text-amber-300'}`}>
+                                    {badgeCount}
+                                </span>
+                            )}
+                        </button>
+                    );
+                })}
+            </div>
 
-            {periodMode === '7d' && !isChannelView && (
-                <p className="mb-6 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
-                    Vue 7 jours : les charges mensuelles (loyer, salaires, factures) tombant sur cette semaine peuvent déséquilibrer le résultat net. Utilisez la vue <strong>Mois</strong> pour une lecture comptable fiable.
-                </p>
+            {periodMode === 'month' && recurringData && recurringData.pending_count > 0 && workspaceTab !== 'treasury' && (
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/35 bg-amber-500/10 px-4 py-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <Repeat size={18} className="shrink-0 text-amber-300" />
+                        <p className="text-sm text-amber-100">
+                            <strong>{recurringData.pending_count}</strong> charge{recurringData.pending_count > 1 ? 's' : ''} fixe{recurringData.pending_count > 1 ? 's' : ''} habituelle{recurringData.pending_count > 1 ? 's' : ''} à enregistrer pour <strong>{activeRange.label}</strong> ({formatCurrency(recurringData.pending_total)}).
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setShowRecurringModal(true)}
+                            className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-white/10"
+                        >
+                            Gérer
+                        </button>
+                        <button
+                            type="button"
+                            disabled={applyingRecurring || !canWriteAccounting}
+                            onClick={() => void handleApplyRecurring()}
+                            className="rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-black text-slate-950 hover:bg-amber-300 disabled:opacity-50"
+                        >
+                            {applyingRecurring ? 'Enregistrement…' : 'Tout enregistrer'}
+                        </button>
+                    </div>
+                </div>
             )}
 
             {/* Monthly Report Modal */}
@@ -1147,7 +1301,53 @@ export default function Accounting() {
                 </div>
             )}
 
-            <FinanceViewPanel view={financeView} stats={stats} formatCurrency={formatCurrency} />
+            <Modal isOpen={showOpeningCash} onClose={() => setShowOpeningCash(false)} title="Solde de départ" maxWidth="md">
+                <div className="space-y-4">
+                    <label className="block text-sm font-semibold text-slate-300">
+                        Argent disponible ce jour-là (caisse, Mobile Money, banque)
+                        <input
+                            type="text"
+                            inputMode="decimal"
+                            value={openingCashAmount}
+                            onChange={(event) => setOpeningCashAmount(event.target.value)}
+                            className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white"
+                        />
+                    </label>
+                    <label className="block text-sm font-semibold text-slate-300">
+                        Date
+                        <input
+                            type="date"
+                            value={openingCashDate}
+                            max={new Date().toISOString().slice(0, 10)}
+                            onChange={(event) => setOpeningCashDate(event.target.value)}
+                            className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white"
+                        />
+                    </label>
+                    <div className="flex flex-wrap justify-end gap-2">
+                        {stats.cash_position && (
+                            <button type="button" onClick={() => void deleteOpeningCash()} className="mr-auto text-sm font-semibold text-rose-300 hover:text-rose-200">
+                                Supprimer le solde de départ
+                            </button>
+                        )}
+                        <button type="button" onClick={() => setShowOpeningCash(false)} className="rounded-xl border border-white/10 px-4 py-2 text-sm text-white hover:bg-white/10">Annuler</button>
+                        <button type="button" disabled={savingOpeningCash} onClick={() => void saveOpeningCash()} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-60">
+                            {savingOpeningCash ? 'Enregistrement…' : 'Enregistrer'}
+                        </button>
+                    </div>
+                </div>
+            </Modal>
+
+            {workspaceTab === 'result' && (
+                <>
+                    <FinanceViewTabs view={financeView === 'treasury' ? 'overview' : financeView} onViewChange={setFinanceView} hideTreasury />
+
+                    {periodMode === '7d' && !isChannelView && (
+                        <p className="mb-6 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+                            Vue 7 jours : les charges mensuelles (loyer, salaires, factures) tombant sur cette semaine peuvent déséquilibrer le résultat net. Utilisez la vue <strong>Mois</strong> pour une lecture comptable fiable.
+                        </p>
+                    )}
+
+                    <FinanceViewPanel view={financeView === 'treasury' ? 'overview' : financeView} stats={stats} formatCurrency={formatCurrency} />
 
             {/* KPI Cards */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4 mb-8">
@@ -1226,106 +1426,7 @@ export default function Accounting() {
                 </div>
             )}
 
-            {/* Argent disponible estimé depuis le solde de départ de la boutique. */}
-            {!isChannelView && (financeView === 'treasury' || !!stats.cash_position) && (
-                <div className="mb-6 rounded-2xl border border-primary/30 bg-primary/10 p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold uppercase tracking-wide text-primary">Argent disponible (estimation)</p>
-                            {stats.cash_position ? (
-                                <>
-                                    <p className="mt-1 text-2xl font-black text-white">{formatCurrency(stats.cash_position.estimate)}</p>
-                                    <p className="mt-1 text-xs leading-5 text-slate-400">
-                                        Départ : {formatCurrency(stats.cash_position.opening_amount)} le {formatDate(stats.cash_position.opening_date)} · encaissé depuis : {formatCurrency(stats.cash_position.collected)} · dépenses payées : {formatCurrency(stats.cash_position.expenses)} · commandes fournisseurs reçues : {formatCurrency(stats.cash_position.purchases)}
-                                    </p>
-                                    <p className="text-xs leading-5 text-slate-500">Estimation : elle suppose que toutes les dépenses et les commandes fournisseurs reçues ont été payées.</p>
-                                </>
-                            ) : (
-                                <p className="mt-1 text-sm leading-6 text-slate-300">Indiquez l&apos;argent que vous aviez (caisse, Mobile Money, banque) le jour où vous commencez avec Stockman : l&apos;application estimera ensuite l&apos;argent disponible.</p>
-                            )}
-                        </div>
-                        <button type="button" onClick={openOpeningCash} className="rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/10">
-                            {stats.cash_position ? 'Modifier le solde de départ' : 'Définir le solde de départ'}
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            <Modal isOpen={showOpeningCash} onClose={() => setShowOpeningCash(false)} title="Solde de départ" maxWidth="md">
-                <div className="space-y-4">
-                    <label className="block text-sm font-semibold text-slate-300">
-                        Argent disponible ce jour-là (caisse, Mobile Money, banque)
-                        <input
-                            type="text"
-                            inputMode="decimal"
-                            value={openingCashAmount}
-                            onChange={(event) => setOpeningCashAmount(event.target.value)}
-                            className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white"
-                        />
-                    </label>
-                    <label className="block text-sm font-semibold text-slate-300">
-                        Date
-                        <input
-                            type="date"
-                            value={openingCashDate}
-                            max={new Date().toISOString().slice(0, 10)}
-                            onChange={(event) => setOpeningCashDate(event.target.value)}
-                            className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white"
-                        />
-                    </label>
-                    <div className="flex flex-wrap justify-end gap-2">
-                        {stats.cash_position && (
-                            <button type="button" onClick={() => void deleteOpeningCash()} className="mr-auto text-sm font-semibold text-rose-300 hover:text-rose-200">
-                                Supprimer le solde de départ
-                            </button>
-                        )}
-                        <button type="button" onClick={() => setShowOpeningCash(false)} className="rounded-xl border border-white/10 px-4 py-2 text-sm text-white hover:bg-white/10">Annuler</button>
-                        <button type="button" disabled={savingOpeningCash} onClick={() => void saveOpeningCash()} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-60">
-                            {savingOpeningCash ? 'Enregistrement…' : 'Enregistrer'}
-                        </button>
-                    </div>
-                </div>
-            </Modal>
-
-            {/* Stock value row */}
-            {(stats.stock_value > 0 || stats.stock_selling_value > 0) && (
-                <div className="grid grid-cols-2 gap-4 mb-8">
-                    <button
-                        type="button"
-                        onClick={() => handleOpenFinanceDetail('stock_value')}
-                        className="glass-card p-4 flex items-center gap-4 text-left hover:border-primary/30 transition-all"
-                    >
-                        <div className="w-10 h-10 rounded-xl bg-violet-500/20 flex items-center justify-center">
-                            <Package size={20} className="text-violet-400" />
-                        </div>
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Valeur Stock (Coût)</p>
-                                <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Instantané actuel</span>
-                            </div>
-                            <p className="text-white font-black text-xl">{formatCurrency(stats.stock_value)}</p>
-                            <p className="mt-1 text-[11px] font-black uppercase tracking-[0.16em] text-primary">Voir le détail</p>
-                        </div>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => handleOpenFinanceDetail('stock_selling_value')}
-                        className="glass-card p-4 flex items-center gap-4 text-left hover:border-primary/30 transition-all"
-                    >
-                        <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center">
-                            <BarChart2 size={20} className="text-emerald-400" />
-                        </div>
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Valeur Stock (Vente)</p>
-                                <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Instantané actuel</span>
-                            </div>
-                            <p className="text-white font-black text-xl">{formatCurrency(stats.stock_selling_value)}</p>
-                            <p className="mt-1 text-[11px] font-black uppercase tracking-[0.16em] text-primary">Voir le détail</p>
-                        </div>
-                    </button>
-                </div>
-            )}
+            {/* Argent disponible, solde de départ et valeur stock ont été déplacés dans l'onglet Trésorerie & Stock. */}
 
             {/* Pilotage Enterprise : replié par défaut pour laisser les résultats en premier. */}
             {isEnterpriseAccounting && (
@@ -1631,20 +1732,48 @@ export default function Accounting() {
                 <div className="lg:col-span-2 flex flex-col gap-6">
                     {/* Evolution Chart */}
                     <div className="glass-card p-6">
-                        <div className="flex justify-between items-center mb-6">
+                        <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
                             <h3 className="text-lg font-bold text-white flex items-center gap-2">
                                 <TrendingUp size={18} className="text-primary" />
-                                Evolution Financiere
+                                {useMonthlyBarChart ? 'Évolution mensuelle' : 'Évolution financière'}
                                 <span className="text-xs text-slate-500 font-normal ml-1">{stats.period_label}</span>
                             </h3>
                             <div className="flex gap-4 text-xs">
-                                <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>Revenus</span>
-                                <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>Profit</span>
+                                {useMonthlyBarChart ? (
+                                    <>
+                                        <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>CA</span>
+                                        <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>Charges</span>
+                                        <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>Résultat net</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>Revenus</span>
+                                        <span className="flex items-center gap-1.5 text-slate-400"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>Profit</span>
+                                    </>
+                                )}
                             </div>
                         </div>
                         <div className="h-64">
-                            {chartData.length > 0 ? (
-                            <SafeResponsiveContainer width="100%" height={256} minWidth={0} minHeight={220}>
+                            {useMonthlyBarChart ? (
+                                <SafeResponsiveContainer width="100%" height={256} minWidth={0} minHeight={220}>
+                                    <BarChart data={monthlyChartData}>
+                                        <CartesianGrid strokeDasharray="3 3" stroke="#ffffff05" vertical={false} />
+                                        <XAxis dataKey="monthLabel" stroke="#64748B" fontSize={11} tickLine={false} axisLine={false} />
+                                        <YAxis stroke="#475569" fontSize={10} tickLine={false} axisLine={false}
+                                            tickFormatter={(val) => val == null ? '' : Math.abs(val) >= 1000 ? `${(val / 1000).toFixed(0)}k` : String(val)} />
+                                        <Tooltip
+                                            contentStyle={{ backgroundColor: '#1E293B', border: '1px solid #ffffff10', borderRadius: '12px' }}
+                                            itemStyle={{ color: '#fff', fontSize: '12px' }}
+                                            labelStyle={{ color: '#94A3B8', fontSize: '10px' }}
+                                            formatter={(value: any) => formatCurrency(Number(value || 0))}
+                                        />
+                                        <Bar dataKey="revenue" name="CA" fill="#3B82F6" radius={[4, 4, 0, 0]} />
+                                        <Bar dataKey="expenses" name="Charges" fill="#F43F5E" radius={[4, 4, 0, 0]} />
+                                        <Bar dataKey="net_profit" name="Résultat net" fill="#10B981" radius={[4, 4, 0, 0]} />
+                                    </BarChart>
+                                </SafeResponsiveContainer>
+                            ) : chartData.length > 0 ? (
+                                <SafeResponsiveContainer width="100%" height={256} minWidth={0} minHeight={220}>
                                     <AreaChart data={chartData}>
                                         <defs>
                                             <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
@@ -1669,7 +1798,7 @@ export default function Accounting() {
                                         <Area type="monotone" dataKey="revenue" name="Revenus" stroke="#3B82F6" strokeWidth={2.5} fillOpacity={1} fill="url(#colorRev)" />
                                         <Area type="monotone" dataKey="profit" name="Profit" stroke="#10B981" strokeWidth={2.5} fillOpacity={1} fill="url(#colorProfit)" />
                                     </AreaChart>
-                            </SafeResponsiveContainer>
+                                </SafeResponsiveContainer>
                             ) : (
                                 <div className="h-full flex items-center justify-center text-slate-600 text-sm">Aucune donnée sur cette période</div>
                             )}
@@ -1714,204 +1843,29 @@ export default function Accounting() {
                         </div>
                     )}
 
-                    {/* Expense History */}
-                    <div className="glass-card p-6">
-                        <div className="flex justify-between items-center mb-6">
-                            <div>
-                                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                                    <Wallet size={18} className="text-primary" />
-                                    Historique des Dépenses
-                                </h3>
-                                <p className="text-xs text-slate-400 mt-1">
-                                    {activeRange.label} · {filteredExpenses.length} dépense(s) · {formatCurrency(totalFilteredExpenses)}
-                                </p>
-                            </div>
-                            <div className="relative">
-                                <button
-                                    onClick={() => setIsExpenseFilterOpen(prev => !prev)}
-                                    className={`p-2 rounded-lg transition-all ${filterExpenseCategory !== 'all' ? 'text-primary bg-primary/10' : 'text-slate-400 hover:text-white'}`}
-                                >
-                                    <Filter size={18} />
-                                </button>
-                                {isExpenseFilterOpen && (
-                                    <div className="absolute top-full right-0 mt-2 w-48 bg-surface-raised border border-white/10 rounded-2xl shadow-2xl z-50 p-2">
-                                        <button onClick={() => { setFilterExpenseCategory('all'); setIsExpenseFilterOpen(false); }}
-                                            className={`w-full text-left px-3 py-2 rounded-xl text-sm font-bold transition-all ${filterExpenseCategory === 'all' ? 'bg-primary/10 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
-                                            Toutes catégories
-                                        </button>
-                                        {EXPENSE_CATEGORY_KEYS.map(cat => (
-                                            <button key={cat.value} onClick={() => { setFilterExpenseCategory(cat.value); setIsExpenseFilterOpen(false); }}
-                                                className={`w-full text-left px-3 py-2 rounded-xl text-sm font-bold transition-all ${filterExpenseCategory === cat.value ? 'bg-primary/10 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
-                                                {t(cat.labelKey)}
-                                            </button>
-                                        ))}
-                                        {customCategories.filter(c => !EXPENSE_CATEGORY_KEYS.some(k => k.value === c)).map(cat => (
-                                            <button key={cat} onClick={() => { setFilterExpenseCategory(cat); setIsExpenseFilterOpen(false); }}
-                                                className={`w-full text-left px-3 py-2 rounded-xl text-sm font-bold transition-all ${filterExpenseCategory === cat ? 'bg-primary/10 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
-                                                {cat}
-                                            </button>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                        <div className="flex flex-col gap-2">
-                            {pendingSummary.pendingTotal > 0 && (
-                                <div className="mb-2 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
-                                    {pendingSummary.pendingTotal === 1
-                                        ? '1 écriture comptable est en attente de synchronisation.'
-                                        : `${pendingSummary.pendingTotal} écritures comptables sont en attente de synchronisation.`}
-                                </div>
-                            )}
-                            {filteredExpenses.length === 0 ? (
-                                <div className="text-center py-10 text-slate-500 font-medium">Aucune dépense sur cette période ({activeRange.label}).</div>
-                            ) : (
-                                filteredExpenses.map((exp: any) => (
-                                    <div key={exp.expense_id} className="group flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-2xl hover:border-white/10 transition-all">
-                                        <div className="flex items-center gap-4">
-                                            <div className="w-10 h-10 rounded-xl bg-rose-500/10 flex items-center justify-center text-rose-400 text-xs font-black">
-                                                {exp.category.substring(0, 3).toUpperCase()}
-                                            </div>
-                                            <div>
-                                                <h4 className="text-white font-bold text-sm">{exp.description || exp.category}</h4>
-                                                <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest">
-                                                    {formatDate(exp.created_at)} - {(() => { const c = EXPENSE_CATEGORY_KEYS.find(c => c.value === exp.category); return c ? t(c.labelKey) : exp.category; })()}
-                                                </p>
-                                                {exp.offline_pending && (
-                                                    <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-amber-400">En attente de synchronisation</p>
-                                                )}
-                                            </div>
-                                        </div>
-                                        <div className="flex items-center gap-3">
-                                            <span className="text-rose-400 font-black text-lg">-{formatCurrency(exp.amount)}</span>
-                                            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-all">
-                                                <button onClick={() => handleOpenEditExpense(exp)} className="p-2 text-slate-500 hover:text-primary transition-colors">
-                                                    <Edit2 size={14} />
-                                                </button>
-                                                <button onClick={() => handleDeleteExpense(exp.expense_id)} className="p-2 text-slate-500 hover:text-rose-500 transition-colors">
-                                                    <Trash2 size={14} />
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="glass-card p-6">
-                        <div className="flex justify-between items-center mb-6">
-                            <div>
-                                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                                    <FileClock size={18} className="text-primary" />
-                                    Historique des ventes
-                                </h3>
-                                <p className="text-xs text-slate-400 mt-1">{activeRange.label}</p>
-                            </div>
-                            <span className="text-xs font-black uppercase tracking-[0.18em] text-emerald-400">
-                                {channelSales.length} vente(s)
-                            </span>
-                        </div>
-                        {pendingSummary.pendingSaleCancellations > 0 && (
-                            <div className="mb-4 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
-                                {pendingSummary.pendingSaleCancellations === 1
-                                    ? '1 annulation de vente est en attente de synchronisation.'
-                                    : `${pendingSummary.pendingSaleCancellations} annulations de vente sont en attente de synchronisation.`}
-                            </div>
-                        )}
-                        <div className="flex flex-col gap-2">
-                            {channelSales.length === 0 ? (
-                                <div className="text-center py-10 text-slate-500 font-medium">Aucune vente sur cette période ({activeRange.label}).</div>
-                            ) : (
-                                    channelSales.map((sale) => (
-                                        <div key={sale.sale_id} className="p-4 bg-white/5 rounded-2xl border border-white/5 hover:border-white/10 transition-all">
-                                            <div className="flex items-start justify-between gap-4">
-                                                <div className="min-w-0">
-                                                    <p className="text-white font-bold truncate">{sale.customer_name || 'Client divers'}</p>
-                                                    <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black mt-1">
-                                                        {formatDate(sale.created_at)} • {sale.item_count} article(s){sale.source === 'ecommerce' ? ' • E-com' : ''}
-                                                    </p>
-                                                    <p className="text-xs text-slate-400 mt-2 truncate">
-                                                        {sale.items.map((item) => item.product_name).filter(Boolean).join(', ') || 'Vente'}
-                                                    </p>
-                                                </div>
-                                                <div className="text-right shrink-0">
-                                                    <p className="text-white font-black text-lg">{formatCurrency(sale.total_amount)}</p>
-                                                    <div className="mt-2 flex flex-col items-end gap-2">
-                                                        <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black">
-                                                            {sale.payment_method.replace('_', ' ')}
-                                                        </p>
-                                                        <span className={`rounded-full border px-2 py-1 text-[10px] font-black uppercase tracking-[0.18em] ${getSaleStatusClassName(sale)}`}>
-                                                            {getSaleStatusLabel(sale)}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div className="flex gap-2 mt-4">
-                                                {sale.invoice_id ? (
-                                                    <button
-                                                        onClick={() => handleOpenInvoice(sale.invoice_id!, invoiceHistory.find((invoice) => invoice.invoice_id === sale.invoice_id))}
-                                                        className="flex-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 py-2 rounded-xl text-xs font-bold transition-all"
-                                                    >
-                                                        Voir {sale.invoice_label || 'facture'}
-                                                    </button>
-                                                ) : sale.status !== 'cancelled' ? (
-                                                    <button
-                                                        onClick={() => handleCreateInvoiceFromSale(sale.sale_id)}
-                                                        disabled={invoiceBusyId === sale.sale_id}
-                                                        className="flex-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-50"
-                                                    >
-                                                        {invoiceBusyId === sale.sale_id ? 'Création...' : 'Créer une facture'}
-                                                    </button>
-                                                ) : null}
-                                                {sale.status !== 'cancelled' && !sale.invoice_id ? (
-                                                    <button
-                                                        onClick={() => void handleCancelSale(sale.sale_id)}
-                                                        disabled={cancellingSaleId === sale.sale_id}
-                                                        className="bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/20 px-3 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-50"
-                                                    >
-                                                        {cancellingSaleId === sale.sale_id
-                                                            ? t('accounting.cancelling_sale', { defaultValue: 'Annulation...' })
-                                                            : t('accounting.cancel_sale', { defaultValue: 'Annuler la vente' })}
-                                                    </button>
-                                                ) : null}
-                                            </div>
-                                            {sale.status === 'cancelled' && sale.cancelled_at ? (
-                                                <p className="mt-3 text-[11px] text-rose-300">
-                                                    {t('accounting.cancelled_on', {
-                                                        defaultValue: 'Annulée le {{date}}',
-                                                        date: formatDate(sale.cancelled_at),
-                                                    })}
-                                                </p>
-                                            ) : null}
-                                        </div>
-                                    ))
-                            )}
-                        </div>
-                    </div>
                 </div>
 
-                {/* Right Panel: tabs */}
+                {/* Right Panel: P&L, Pertes & Charges */}
                 <div ref={rightPanelRef} className="flex flex-col gap-6">
                     {/* Tab selector */}
                     <div className="glass-card p-1.5 flex gap-1">
                         {([
                             { key: 'profitability', label: 'P&L' },
-                            { key: 'payments', label: 'Paiements' },
                             { key: 'losses', label: 'Pertes' },
                             { key: 'products', label: 'Charges' },
-                            { key: 'sales', label: 'Ventes' },
-                            { key: 'invoices', label: 'Factures' },
-                        ] as const).map(tab => (
-                            <button key={tab.key} onClick={() => setRightTab(tab.key)}
-                                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${rightTab === tab.key ? 'bg-primary text-white' : 'text-slate-400 hover:text-white'}`}>
-                                {tab.label}
-                            </button>
-                        ))}
+                        ] as const).map(tab => {
+                            const activeResultTab = (rightTab === 'losses' || rightTab === 'products') ? rightTab : 'profitability';
+                            return (
+                                <button key={tab.key} onClick={() => setRightTab(tab.key)}
+                                    className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${activeResultTab === tab.key ? 'bg-primary text-white' : 'text-slate-400 hover:text-white'}`}>
+                                    {tab.label}
+                                </button>
+                            );
+                        })}
                     </div>
 
                     {/* P&L Tab */}
-                    {rightTab === 'profitability' && (
+                    {((rightTab !== 'losses' && rightTab !== 'products')) && (
                         <div className="glass-card p-6 flex flex-col items-center">
                             <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest self-start mb-6">Rentabilité opérationnelle</h3>
                             {/* Marge brute circular */}
@@ -1955,36 +1909,6 @@ export default function Accounting() {
                         </div>
                     )}
 
-                    {/* Payments Tab */}
-                    {rightTab === 'payments' && (
-                        <div className="glass-card p-6">
-                            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-6">Méthodes de paiement</h3>
-                            <div className="space-y-4">
-                                {Object.keys(stats.payment_breakdown || {}).length === 0 ? (
-                                    <p className="text-xs text-slate-500 italic text-center py-4">Aucune vente sur cette période.</p>
-                                ) : (
-                                    Object.entries(stats.payment_breakdown || {}).map(([method, amount]: [string, any]) => (
-                                        <div key={method} className="p-4 bg-white/5 rounded-2xl border border-white/5">
-                                            <div className="flex justify-between items-center mb-2">
-                                                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                                                    {paymentMethodLabel(method, t)}
-                                                </span>
-                                                <span className="text-sm font-black text-white">{formatCurrency(amount)}</span>
-                                            </div>
-                                            <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
-                                                <div className={`h-full rounded-full ${method === 'cash' ? 'bg-emerald-500' : method === 'credit' ? 'bg-indigo-500' : 'bg-amber-500'}`}
-                                                    style={{ width: `${stats.revenue > 0 ? (amount / stats.revenue) * 100 : 0}%` }} />
-                                            </div>
-                                            <p className="text-[10px] text-slate-600 mt-1 text-right">
-                                                {stats.revenue > 0 ? ((amount / stats.revenue) * 100).toFixed(1) : 0}%
-                                            </p>
-                                        </div>
-                                    ))
-                                )}
-                            </div>
-                        </div>
-                    )}
-
                     {/* Losses Tab */}
                     {rightTab === 'losses' && (
                         <div className="glass-card p-6">
@@ -1993,7 +1917,7 @@ export default function Accounting() {
                             </h3>
                             <div className="space-y-3">
                                 {Object.keys(stats.loss_breakdown || {}).length === 0 ? (
-                                    <p className="text-xs text-slate-500 italic text-center py-6">Aucune perte enregistr?e. ??</p>
+                                    <p className="text-xs text-slate-500 italic text-center py-6">Aucune perte enregistrée.</p>
                                 ) : (
                                     Object.entries(stats.loss_breakdown || {}).map(([reason, amount]: [string, any]) => (
                                         <div key={reason} className="flex justify-between items-center p-3 bg-rose-500/5 rounded-xl border border-rose-500/10">
@@ -2042,25 +1966,259 @@ export default function Accounting() {
                             </div>
                         </div>
                     )}
-                    {rightTab === 'sales' && (
-                        <div className="glass-card p-6">
-                            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-6 flex items-center gap-2">
-                                <FileClock size={16} className="text-primary" /> Historique des ventes
-                            </h3>
-                            {pendingSummary.pendingSaleCancellations > 0 && (
-                                <div className="mb-4 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
-                                    {pendingSummary.pendingSaleCancellations === 1
-                                        ? '1 annulation de vente est en attente de synchronisation.'
-                                        : `${pendingSummary.pendingSaleCancellations} annulations de vente sont en attente de synchronisation.`}
+                </div>
+            </div>
+            </>
+            )}
+
+            {/* Onglet 2 : Trésorerie & Stock */}
+            {workspaceTab === 'treasury' && (
+                <div className="space-y-6">
+                    {!isChannelView && (
+                        <div className="rounded-2xl border border-primary/30 bg-primary/10 p-5">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-xs font-bold uppercase tracking-wide text-primary">Argent disponible (estimation)</p>
+                                    {stats.cash_position ? (
+                                        <>
+                                            <p className="mt-1 text-2xl font-black text-white">{formatCurrency(stats.cash_position.estimate)}</p>
+                                            <p className="mt-1 text-xs leading-5 text-slate-400">
+                                                Départ : {formatCurrency(stats.cash_position.opening_amount)} le {formatDate(stats.cash_position.opening_date)} · encaissé depuis : {formatCurrency(stats.cash_position.collected)} · dépenses payées : {formatCurrency(stats.cash_position.expenses)} · commandes fournisseurs reçues : {formatCurrency(stats.cash_position.purchases)}
+                                            </p>
+                                            <p className="text-xs leading-5 text-slate-500">Estimation : elle suppose que toutes les dépenses et les commandes fournisseurs reçues ont été payées.</p>
+                                        </>
+                                    ) : (
+                                        <p className="mt-1 text-sm leading-6 text-slate-300">Indiquez l&apos;argent que vous aviez (caisse, Mobile Money, banque) le jour où vous commencez avec Stockman : l&apos;application estimera ensuite l&apos;argent disponible.</p>
+                                    )}
                                 </div>
+                                <button type="button" onClick={openOpeningCash} className="rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/10">
+                                    {stats.cash_position ? 'Modifier le solde de départ' : 'Définir le solde de départ'}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    <FinanceViewPanel
+                        view="treasury"
+                        stats={stats}
+                        formatCurrency={formatCurrency}
+                    />
+
+                    {(stats.stock_value > 0 || stats.stock_selling_value > 0) && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <button
+                                type="button"
+                                onClick={() => handleOpenFinanceDetail('stock_value')}
+                                className="glass-card p-5 flex items-center gap-4 text-left hover:border-primary/30 transition-all"
+                            >
+                                <div className="w-11 h-11 rounded-xl bg-violet-500/20 flex items-center justify-center">
+                                    <Package size={20} className="text-violet-400" />
+                                </div>
+                                <div>
+                                    <div className="flex items-center gap-2">
+                                        <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Valeur Stock (Coût)</p>
+                                        <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Instantané actuel</span>
+                                    </div>
+                                    <p className="text-white font-black text-xl mt-0.5">{formatCurrency(stats.stock_value)}</p>
+                                    <p className="mt-1 text-[11px] font-black uppercase tracking-[0.16em] text-primary">Voir le détail</p>
+                                </div>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleOpenFinanceDetail('stock_selling_value')}
+                                className="glass-card p-5 flex items-center gap-4 text-left hover:border-primary/30 transition-all"
+                            >
+                                <div className="w-11 h-11 rounded-xl bg-emerald-500/20 flex items-center justify-center">
+                                    <BarChart2 size={20} className="text-emerald-400" />
+                                </div>
+                                <div>
+                                    <div className="flex items-center gap-2">
+                                        <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Valeur Stock (Vente)</p>
+                                        <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Instantané actuel</span>
+                                    </div>
+                                    <p className="text-white font-black text-xl mt-0.5">{formatCurrency(stats.stock_selling_value)}</p>
+                                    <p className="mt-1 text-[11px] font-black uppercase tracking-[0.16em] text-primary">Voir le détail</p>
+                                </div>
+                            </button>
+                        </div>
+                    )}
+
+                    <div className="glass-card p-6">
+                        <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-6">
+                            Méthodes de paiement · {activeRange.label}
+                        </h3>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {Object.keys(stats.payment_breakdown || {}).length === 0 ? (
+                                <p className="text-xs text-slate-500 italic text-center py-4 md:col-span-3">Aucune vente sur cette période.</p>
+                            ) : (
+                                Object.entries(stats.payment_breakdown || {}).map(([method, amount]: [string, any]) => (
+                                    <div key={method} className="p-4 bg-white/5 rounded-2xl border border-white/5">
+                                        <div className="flex justify-between items-center mb-2">
+                                            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                                {paymentMethodLabel(method, t)}
+                                            </span>
+                                            <span className="text-sm font-black text-white">{formatCurrency(amount)}</span>
+                                        </div>
+                                        <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
+                                            <div className={`h-full rounded-full ${method === 'cash' ? 'bg-emerald-500' : method === 'credit' ? 'bg-indigo-500' : 'bg-amber-500'}`}
+                                                style={{ width: `${stats.revenue > 0 ? (amount / stats.revenue) * 100 : 0}%` }} />
+                                        </div>
+                                        <p className="text-[10px] text-slate-600 mt-1 text-right">
+                                            {stats.revenue > 0 ? ((amount / stats.revenue) * 100).toFixed(1) : 0}%
+                                        </p>
+                                    </div>
+                                ))
                             )}
-                            <div className="space-y-3">
-                                {channelSales.length === 0 ? (
-                                    <p className="text-xs text-slate-500 italic text-center py-6">Aucune vente sur cette période ({activeRange.label}).</p>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Onglet 3 : Opérations (Dépenses, Ventes, Factures & Journal fiscal) */}
+            {workspaceTab === 'operations' && (
+                <div className="space-y-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        {/* Expense History */}
+                        <div className="glass-card p-6">
+                            <div className="flex justify-between items-center gap-3 mb-6">
+                                <div>
+                                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                                        <Wallet size={18} className="text-primary" />
+                                        Historique des Dépenses
+                                    </h3>
+                                    <p className="text-xs text-slate-400 mt-1">
+                                        {activeRange.label} · {filteredExpenses.length} dépense(s) · {formatCurrency(totalFilteredExpenses)}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    {!isChannelView && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowRecurringModal(true)}
+                                            className="px-3 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs font-bold text-slate-200 flex items-center gap-1.5 transition-all"
+                                        >
+                                            <Repeat size={14} className="text-amber-400" />
+                                            <span>Charges fixes</span>
+                                        </button>
+                                    )}
+                                    <div className="relative">
+                                        <button
+                                            onClick={() => setIsExpenseFilterOpen(prev => !prev)}
+                                            className={`p-2 rounded-lg transition-all ${filterExpenseCategory !== 'all' ? 'text-primary bg-primary/10' : 'text-slate-400 hover:text-white'}`}
+                                        >
+                                            <Filter size={18} />
+                                        </button>
+                                        {isExpenseFilterOpen && (
+                                            <div className="absolute top-full right-0 mt-2 w-48 bg-surface-raised border border-white/10 rounded-2xl shadow-2xl z-50 p-2">
+                                                <button onClick={() => { setFilterExpenseCategory('all'); setIsExpenseFilterOpen(false); }}
+                                                    className={`w-full text-left px-3 py-2 rounded-xl text-sm font-bold transition-all ${filterExpenseCategory === 'all' ? 'bg-primary/10 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+                                                    Toutes catégories
+                                                </button>
+                                                {EXPENSE_CATEGORY_KEYS.map(cat => (
+                                                    <button key={cat.value} onClick={() => { setFilterExpenseCategory(cat.value); setIsExpenseFilterOpen(false); }}
+                                                        className={`w-full text-left px-3 py-2 rounded-xl text-sm font-bold transition-all ${filterExpenseCategory === cat.value ? 'bg-primary/10 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+                                                        {t(cat.labelKey)}
+                                                    </button>
+                                                ))}
+                                                {customCategories.filter(c => !EXPENSE_CATEGORY_KEYS.some(k => k.value === c)).map(cat => (
+                                                    <button key={cat} onClick={() => { setFilterExpenseCategory(cat); setIsExpenseFilterOpen(false); }}
+                                                        className={`w-full text-left px-3 py-2 rounded-xl text-sm font-bold transition-all ${filterExpenseCategory === cat ? 'bg-primary/10 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+                                                        {cat}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="flex flex-col gap-2">
+                                {pendingSummary.pendingTotal > 0 && (
+                                    <div className="mb-2 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+                                        {pendingSummary.pendingTotal === 1
+                                            ? '1 écriture comptable est en attente de synchronisation.'
+                                            : `${pendingSummary.pendingTotal} écritures comptables sont en attente de synchronisation.`}
+                                    </div>
+                                )}
+                                {filteredExpenses.length === 0 ? (
+                                    <div className="text-center py-10 text-slate-500 font-medium">Aucune dépense sur cette période ({activeRange.label}).</div>
                                 ) : (
+                                    filteredExpenses.map((exp: any) => (
+                                        <div key={exp.expense_id} className="group flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-2xl hover:border-white/10 transition-all">
+                                            <div className="flex items-center gap-4">
+                                                <div className="w-10 h-10 rounded-xl bg-rose-500/10 flex items-center justify-center text-rose-400 text-xs font-black">
+                                                    {exp.category.substring(0, 3).toUpperCase()}
+                                                </div>
+                                                <div>
+                                                    <h4 className="text-white font-bold text-sm">{exp.description || exp.category}</h4>
+                                                    <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest">
+                                                        {formatDate(exp.created_at)} - {(() => { const c = EXPENSE_CATEGORY_KEYS.find(c => c.value === exp.category); return c ? t(c.labelKey) : exp.category; })()}
+                                                    </p>
+                                                    {exp.offline_pending && (
+                                                        <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-amber-400">En attente de synchronisation</p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-3">
+                                                <span className="text-rose-400 font-black text-lg">-{formatCurrency(exp.amount)}</span>
+                                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-all">
+                                                    <button onClick={() => handleOpenEditExpense(exp)} className="p-2 text-slate-500 hover:text-primary transition-colors">
+                                                        <Edit2 size={14} />
+                                                    </button>
+                                                    <button onClick={() => handleDeleteExpense(exp.expense_id)} className="p-2 text-slate-500 hover:text-rose-500 transition-colors">
+                                                        <Trash2 size={14} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Ventes & Factures */}
+                        <div ref={rightPanelRef} className="glass-card p-6">
+                            <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+                                <div className="bg-white/5 p-1 rounded-xl flex gap-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => setRightTab('sales')}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${rightTab !== 'invoices' ? 'bg-primary text-white' : 'text-slate-400 hover:text-white'}`}
+                                    >
+                                        Ventes ({channelSales.length})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setRightTab('invoices')}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${rightTab === 'invoices' ? 'bg-primary text-white' : 'text-slate-400 hover:text-white'}`}
+                                    >
+                                        Factures ({invoiceHistory.length})
+                                    </button>
+                                </div>
+                                {rightTab === 'invoices' && (
+                                    <button
+                                        onClick={handleOpenFreeInvoice}
+                                        className="bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1"
+                                    >
+                                        <Plus size={14} /> Nouvelle
+                                    </button>
+                                )}
+                            </div>
+
+                            {rightTab !== 'invoices' ? (
+                                <div className="space-y-3">
+                                    {pendingSummary.pendingSaleCancellations > 0 && (
+                                        <div className="mb-4 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+                                            {pendingSummary.pendingSaleCancellations === 1
+                                                ? '1 annulation de vente est en attente de synchronisation.'
+                                                : `${pendingSummary.pendingSaleCancellations} annulations de vente sont en attente de synchronisation.`}
+                                        </div>
+                                    )}
+                                    {channelSales.length === 0 ? (
+                                        <div className="text-center py-10 text-slate-500 font-medium">Aucune vente sur cette période ({activeRange.label}).</div>
+                                    ) : (
                                         channelSales.map((sale) => (
-                                            <div key={sale.sale_id} className="p-4 bg-white/5 rounded-2xl border border-white/5">
-                                                <div className="flex items-start justify-between gap-3">
+                                            <div key={sale.sale_id} className="p-4 bg-white/5 rounded-2xl border border-white/5 hover:border-white/10 transition-all">
+                                                <div className="flex items-start justify-between gap-4">
                                                     <div className="min-w-0">
                                                         <p className="text-white font-bold truncate">{sale.customer_name || 'Client divers'}</p>
                                                         <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black mt-1">
@@ -2071,19 +2229,14 @@ export default function Accounting() {
                                                         </p>
                                                     </div>
                                                     <div className="text-right shrink-0">
-                                                        <p className="text-white font-black">{formatCurrency(sale.total_amount)}</p>
-                                                        <div className="mt-1 flex flex-col items-end gap-2">
+                                                        <p className="text-white font-black text-lg">{formatCurrency(sale.total_amount)}</p>
+                                                        <div className="mt-2 flex flex-col items-end gap-2">
                                                             <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black">
                                                                 {sale.payment_method.replace('_', ' ')}
                                                             </p>
                                                             <span className={`rounded-full border px-2 py-1 text-[10px] font-black uppercase tracking-[0.18em] ${getSaleStatusClassName(sale)}`}>
                                                                 {getSaleStatusLabel(sale)}
                                                             </span>
-                                                            {(sale as any).offline_pending_invoice || (sale as any).offline_pending_cancellation ? (
-                                                                <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
-                                                                    En attente
-                                                                </span>
-                                                            ) : null}
                                                         </div>
                                                     </div>
                                                 </div>
@@ -2101,7 +2254,7 @@ export default function Accounting() {
                                                             disabled={invoiceBusyId === sale.sale_id}
                                                             className="flex-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-50"
                                                         >
-                                                            {invoiceBusyId === sale.sale_id ? 'Creation...' : 'Creer facture'}
+                                                            {invoiceBusyId === sale.sale_id ? 'Création...' : 'Créer une facture'}
                                                         </button>
                                                     ) : null}
                                                     {sale.status !== 'cancelled' && !sale.invoice_id ? (
@@ -2119,77 +2272,63 @@ export default function Accounting() {
                                                 {sale.status === 'cancelled' && sale.cancelled_at ? (
                                                     <p className="mt-3 text-[11px] text-rose-300">
                                                         {t('accounting.cancelled_on', {
-                                                            defaultValue: 'Annulee le {{date}}',
+                                                            defaultValue: 'Annulée le {{date}}',
                                                             date: formatDate(sale.cancelled_at),
                                                         })}
                                                     </p>
                                                 ) : null}
                                             </div>
                                         ))
-                                )}
-                            </div>
-                        </div>
-                    )}
-
-                    {rightTab === 'invoices' && (
-                        <div className="glass-card p-6">
-                            <div className="flex items-center justify-between mb-6">
-                                <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                                    <Files size={16} className="text-primary" /> Historique des factures
-                                </h3>
-                                <button
-                                    onClick={handleOpenFreeInvoice}
-                                    className="bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1"
-                                >
-                                    <Plus size={14} /> Nouvelle
-                                </button>
-                            </div>
-                            <div className="space-y-3">
-                                {pendingSummary.pendingInvoices > 0 && (
-                                    <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
-                                        {pendingSummary.pendingInvoices === 1
-                                            ? '1 facture est en attente de synchronisation.'
-                                            : `${pendingSummary.pendingInvoices} factures sont en attente de synchronisation.`}
-                                    </div>
-                                )}
-                                {invoiceHistory.length === 0 ? (
-                                    <p className="text-xs text-slate-500 italic text-center py-6">Aucune facture sur cette periode.</p>
-                                ) : (
-                                    invoiceHistory.map((invoice) => (
-                                        <div key={invoice.invoice_id} className="p-4 bg-white/5 rounded-2xl border border-white/5">
-                                            <div className="flex items-start justify-between gap-3">
-                                                <div className="min-w-0">
-                                                    <p className="text-white font-bold truncate">{invoice.invoice_number}</p>
-                                                    <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black mt-1">
-                                                        {(invoice.invoice_label || 'Facture').toUpperCase()} ? {formatDate(invoice.issued_at)}
-                                                    </p>
-                                                    <p className="text-xs text-slate-400 mt-2 truncate">{invoice.customer_name || 'Client divers'}</p>
-                                                </div>
-                                                <div className="text-right shrink-0">
-                                                    <p className="text-white font-black">{formatCurrency(invoice.total_amount)}</p>
-                                                    <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black mt-1">
-                                                        {(invoice as any).offline_pending ? 'EN ATTENTE' : invoice.status}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            <div className="flex gap-2 mt-4">
-                                                <button
-                                                    onClick={() => handleOpenInvoice(invoice.invoice_id, invoice)}
-                                                    className="flex-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 py-2 rounded-xl text-xs font-bold transition-all"
-                                                >
-                                                    Ouvrir
-                                                </button>
-                                            </div>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="space-y-3">
+                                    {pendingSummary.pendingInvoices > 0 && (
+                                        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+                                            {pendingSummary.pendingInvoices === 1
+                                                ? '1 facture est en attente de synchronisation.'
+                                                : `${pendingSummary.pendingInvoices} factures sont en attente de synchronisation.`}
                                         </div>
-                                    ))
-                                )}
-                            </div>
+                                    )}
+                                    {invoiceHistory.length === 0 ? (
+                                        <p className="text-xs text-slate-500 italic text-center py-6">Aucune facture sur cette période.</p>
+                                    ) : (
+                                        invoiceHistory.map((invoice) => (
+                                            <div key={invoice.invoice_id} className="p-4 bg-white/5 rounded-2xl border border-white/5">
+                                                <div className="flex items-start justify-between gap-3">
+                                                    <div className="min-w-0">
+                                                        <p className="text-white font-bold truncate">{invoice.invoice_number}</p>
+                                                        <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black mt-1">
+                                                            {(invoice.invoice_label || 'Facture').toUpperCase()} · {formatDate(invoice.issued_at)}
+                                                        </p>
+                                                        <p className="text-xs text-slate-400 mt-2 truncate">{invoice.customer_name || 'Client divers'}</p>
+                                                    </div>
+                                                    <div className="text-right shrink-0">
+                                                        <p className="text-white font-black">{formatCurrency(invoice.total_amount)}</p>
+                                                        <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black mt-1">
+                                                            {(invoice as any).offline_pending ? 'EN ATTENTE' : invoice.status}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="flex gap-2 mt-4">
+                                                    <button
+                                                        onClick={() => handleOpenInvoice(invoice.invoice_id, invoice)}
+                                                        className="flex-1 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 py-2 rounded-xl text-xs font-bold transition-all"
+                                                    >
+                                                        Ouvrir
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            )}
                         </div>
-                    )}
-                </div>
-            </div>
+                    </div>
 
-            <FiscalLedgerCard formatCurrency={formatCurrency} />
+                    <FiscalLedgerCard formatCurrency={formatCurrency} />
+                </div>
+            )}
 
             {/* Modals */}
             <AccountingReportModal isOpen={showReportModal} onClose={() => setShowReportModal(false)} stats={stats} expenses={expenses} period={activeRange.daysCount} startDate={activeRange.startDate} endDate={activeRange.endDate} />
@@ -2435,6 +2574,17 @@ export default function Accounting() {
                                     </button>
                                 )}
                             </div>
+                            {!editingExpense && (
+                                <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200 cursor-pointer hover:bg-white/10 transition-all">
+                                    <input
+                                        type="checkbox"
+                                        checked={saveAsRecurring}
+                                        onChange={(e) => setSaveAsRecurring(e.target.checked)}
+                                        className="h-4 w-4 rounded border-white/20 bg-slate-900 text-primary focus:ring-primary"
+                                    />
+                                    <span>Enregistrer aussi comme charge fixe mensuelle</span>
+                                </label>
+                            )}
                             <div className="flex gap-4 pt-4">
                                 <button type="button" onClick={requestCloseExpenseModal}
                                     className="flex-1 px-4 py-4 rounded-xl border border-white/10 text-white font-bold hover:bg-white/5 transition-all">
@@ -2449,6 +2599,114 @@ export default function Accounting() {
                     </div>
                 </div>
             )}
+
+            {/* Recurring Fixed Expenses Modal */}
+            <Modal
+                isOpen={showRecurringModal}
+                onClose={() => setShowRecurringModal(false)}
+                title="Charges fixes mensuelles"
+                maxWidth="lg"
+            >
+                <div className="space-y-6">
+                    <p className="text-xs leading-5 text-slate-400">
+                        Les modèles ci-dessous servent à enregistrer vos charges mensuelles (loyer, électricité, salaires, Internet…) en un clic pour chaque mois, sans création automatique fantôme.
+                    </p>
+
+                    <div className="space-y-2 max-h-64 overflow-y-auto custom-scrollbar pr-1">
+                        {!recurringData || recurringData.items.length === 0 ? (
+                            <p className="rounded-xl border border-white/10 bg-white/5 py-6 text-center text-xs text-slate-400">
+                                Aucune charge fixe configurée pour le moment.
+                            </p>
+                        ) : (
+                            recurringData.items.map((item) => {
+                                const catObj = EXPENSE_CATEGORY_KEYS.find((c) => c.value === item.category);
+                                const catLabel = catObj ? t(catObj.labelKey) : item.category;
+                                return (
+                                    <div key={item.recurring_id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 p-3">
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-bold text-white truncate">{item.description || catLabel}</p>
+                                            <p className="text-[11px] text-slate-400">
+                                                {catLabel} · Jour {item.day_of_month} ·{' '}
+                                                <span className={item.applied_for_month ? 'text-emerald-400 font-semibold' : 'text-amber-300 font-semibold'}>
+                                                    {item.applied_for_month ? `Enregistrée (${activeMonthKey})` : `À enregistrer (${activeMonthKey})`}
+                                                </span>
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-3 shrink-0">
+                                            <span className="text-sm font-black text-rose-400">{formatCurrency(item.amount)}</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => void handleDeleteRecurringTemplate(item.recurring_id)}
+                                                className="p-2 text-slate-400 hover:text-rose-400 transition-colors"
+                                                aria-label="Supprimer cette charge fixe"
+                                            >
+                                                <Trash2 size={15} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })
+                        )}
+                    </div>
+
+                    <form onSubmit={handleCreateRecurringTemplate} className="space-y-3 border-t border-white/10 pt-4">
+                        <h4 className="text-xs font-black uppercase tracking-widest text-slate-400">Ajouter une charge fixe</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <select
+                                className="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm font-semibold focus:outline-none focus:border-primary/50"
+                                value={newRecurring.category}
+                                onChange={(e) => setNewRecurring({ ...newRecurring, category: e.target.value })}
+                            >
+                                {EXPENSE_CATEGORY_KEYS.map((cat) => (
+                                    <option key={cat.value} value={cat.value}>{t(cat.labelKey)}</option>
+                                ))}
+                            </select>
+                            <input
+                                type="number"
+                                min="1"
+                                step="any"
+                                placeholder="Montant"
+                                className="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm font-bold focus:outline-none focus:border-primary/50"
+                                value={newRecurring.amount}
+                                onChange={(e) => setNewRecurring({ ...newRecurring, amount: e.target.value })}
+                                required
+                            />
+                            <input
+                                type="number"
+                                min="1"
+                                max="31"
+                                placeholder="Jour (1-31)"
+                                className="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm font-bold focus:outline-none focus:border-primary/50"
+                                value={newRecurring.day_of_month}
+                                onChange={(e) => setNewRecurring({ ...newRecurring, day_of_month: e.target.value })}
+                            />
+                        </div>
+                        <input
+                            type="text"
+                            placeholder="Libellé (ex. Loyer boutique)"
+                            className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-primary/50"
+                            value={newRecurring.description}
+                            onChange={(e) => setNewRecurring({ ...newRecurring, description: e.target.value })}
+                        />
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setShowRecurringModal(false)}
+                                className="rounded-xl border border-white/10 px-4 py-2 text-sm font-bold text-white hover:bg-white/10"
+                            >
+                                Fermer
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={savingRecurring}
+                                className="btn-primary rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-60"
+                            >
+                                {savingRecurring ? 'Enregistrement…' : 'Ajouter'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </Modal>
         </div>
     );
 }

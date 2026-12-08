@@ -35,16 +35,18 @@ export function paymentMethodLabel(method: string, t: (...args: any[]) => any): 
 type Props = {
     view: FinanceView;
     onViewChange: (view: FinanceView) => void;
+    hideTreasury?: boolean;
 };
 
-export function FinanceViewTabs({ view, onViewChange }: Props) {
+export function FinanceViewTabs({ view, onViewChange, hideTreasury = false }: Props) {
     const { t } = useTranslation();
-    const tabs: { key: FinanceView; label: string; icon: typeof LayoutGrid }[] = [
+    const allTabs: { key: FinanceView; label: string; icon: typeof LayoutGrid }[] = [
         { key: 'overview', label: t('accounting.view_overview', { defaultValue: "Vue d'ensemble" }), icon: LayoutGrid },
         { key: 'physical', label: t('accounting.view_physical', { defaultValue: 'Boutique physique' }), icon: StoreIcon },
         { key: 'ecommerce', label: t('accounting.view_ecommerce', { defaultValue: 'E-com' }), icon: Globe },
         { key: 'treasury', label: t('accounting.view_treasury', { defaultValue: 'Trésorerie' }), icon: Wallet },
     ];
+    const tabs = hideTreasury ? allTabs.filter((tab) => tab.key !== 'treasury') : allTabs;
     return (
         <div role="tablist" className="mb-8 flex gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-white/5 p-1">
             {tabs.map(({ key, label, icon: Icon }) => (

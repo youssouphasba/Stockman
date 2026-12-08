@@ -351,3 +351,70 @@ async def stock_value(db: Any, match: Mapping[str, Any]) -> Dict[str, float]:
     ]).to_list(1)
     found = rows[0] if rows else {}
     return {"cost": _money(found.get("cost")), "selling": _money(found.get("selling"))}
+
+
+def _month_key(value: Any) -> Optional[str]:
+    if isinstance(value, datetime):
+        return f"{value.year:04d}-{value.month:02d}"
+    if isinstance(value, str) and len(value) >= 7 and value[4] == "-":
+        return value[:7]
+    return None
+
+
+async def monthly_operating_expenses(db: Any, match: Mapping[str, Any]) -> Dict[str, float]:
+    """Total des charges de fonctionnement (hors achats de marchandise) regroupées par mois AAAA-MM."""
+    docs = await db.expenses.find(
+        dict(match),
+        {"_id": 0, "created_at": 1, "amount": 1, "category": 1},
+    ).to_list(None)
+    totals: Dict[str, float] = {}
+    for doc in docs:
+        if not is_operating_expense(doc.get("category")):
+            continue
+        key = _month_key(doc.get("created_at"))
+        if not key:
+            continue
+        totals[key] = totals.get(key, 0.0) + float(doc.get("amount") or 0)
+    return {key: _money(amount) for key, amount in totals.items()}
+
+
+def build_monthly_summary(
+    daily_rows: Iterable[Mapping[str, Any]],
+    expenses_by_month: Mapping[str, float],
+    start: datetime,
+    end: datetime,
+) -> List[Dict[str, Any]]:
+    """Série mensuelle ordonnée (CA, marge brute, charges, résultat net) entre ``start`` et ``end``."""
+    rev_by_month: Dict[str, float] = {}
+    gp_by_month: Dict[str, float] = {}
+    for row in daily_rows:
+        date_val = str(row.get("date") or "")
+        if len(date_val) < 7:
+            continue
+        key = date_val[:7]
+        rev_by_month[key] = rev_by_month.get(key, 0.0) + float(row.get("revenue") or 0)
+        gp_by_month[key] = gp_by_month.get(key, 0.0) + float(row.get("profit") or 0)
+
+    year, month = start.year, start.month
+    end_ym = (end.year, end.month)
+    summary: List[Dict[str, Any]] = []
+    for _ in range(24):
+        if (year, month) > end_ym:
+            break
+        key = f"{year:04d}-{month:02d}"
+        rev = _money(rev_by_month.get(key, 0.0))
+        gp = _money(gp_by_month.get(key, 0.0))
+        exp = _money(expenses_by_month.get(key, 0.0))
+        summary.append({
+            "month": key,
+            "revenue": rev,
+            "gross_profit": gp,
+            "expenses": exp,
+            "net_profit": _money(gp - exp),
+        })
+        if month == 12:
+            year += 1
+            month = 1
+        else:
+            month += 1
+    return summary

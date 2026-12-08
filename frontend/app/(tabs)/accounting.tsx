@@ -35,6 +35,7 @@ import {
     sales as salesApi,
     AccountingStats,
     AccountingSaleHistoryItem,
+    RecurringExpenseListResponse,
     Customer,
     Store,
     Expense,
@@ -263,12 +264,15 @@ function AccountingWorkspace() {
     const reportDays: number | undefined = undefined;
     const reportStart = periodMode === 'today' && todayRange ? todayRange.start : activeRange.startDate;
     const reportEnd = periodMode === 'today' && todayRange ? todayRange.end : activeRange.endDate;
+    const activeMonthKey = periodMode === 'month'
+        ? `${selectedMonthDate.year}-${String(selectedMonthDate.month).padStart(2, '0')}`
+        : null;
     const invoiceKey = JSON.stringify([reportStart, reportEnd]);
     const statsKey = JSON.stringify([invoiceKey, salesChannel]);
     const stats = statsSnapshot?.key === statsKey ? statsSnapshot.data : null;
     const invoicesStatus = historyStatus.invoiceKey === invoiceKey ? historyStatus.invoices : 'loading';
-    const latestQuery = useRef({ reportDays, reportStart, reportEnd, invoiceKey, statsKey, salesChannel });
-    latestQuery.current = { reportDays, reportStart, reportEnd, invoiceKey, statsKey, salesChannel };
+    const latestQuery = useRef({ reportDays, reportStart, reportEnd, invoiceKey, statsKey, salesChannel, activeMonthKey });
+    latestQuery.current = { reportDays, reportStart, reportEnd, invoiceKey, statsKey, salesChannel, activeMonthKey };
     const { user, isSuperAdmin } = useAuth();
     const canSelectToday = Platform.OS !== 'web' && isStarterShopkeeper(user);
     const periodLabel = periodMode === 'today' ? t('common.today') : activeRange.label;
@@ -316,6 +320,9 @@ function AccountingWorkspace() {
     const [savingOpeningCash, setSavingOpeningCash] = useState(false);
     const [expenseAmount, setExpenseAmount] = useState('');
     const [expenseDescription, setExpenseDescription] = useState('');
+    const [saveAsRecurring, setSaveAsRecurring] = useState(false);
+    const [recurringData, setRecurringData] = useState<RecurringExpenseListResponse | null>(null);
+    const [applyingRecurring, setApplyingRecurring] = useState(false);
     const [savingExpense, setSavingExpense] = useState(false);
     const [savingExpenseCategory, setSavingExpenseCategory] = useState(false);
 
@@ -428,6 +435,16 @@ function AccountingWorkspace() {
             setInvoiceHistory(merged.invoiceHistory);
             setExpensesList(merged.expensesList);
             setPendingSummary(merged.summary);
+            if (query.activeMonthKey) {
+                try {
+                    const rec = await expensesApi.listRecurring(query.activeMonthKey);
+                    if (current()) setRecurringData(rec);
+                } catch {
+                    // Conserve le mode hors ligne sans bloquer l'affichage.
+                }
+            } else {
+                setRecurringData(null);
+            }
             setHistoryStatus((status) => ({
                 sales: sales.status === 'fulfilled' || status.sales === 'ready' ? 'ready' : 'error',
                 expenses: expenses.status === 'fulfilled' || status.expenses === 'ready' ? 'ready' : 'error',
@@ -674,7 +691,28 @@ function AccountingWorkspace() {
         setExpenseCategoryDraft('');
         setExpenseAmount('');
         setExpenseDescription('');
+        setSaveAsRecurring(false);
         setShowExpenseModal(true);
+    };
+
+    const handleApplyRecurring = async () => {
+        if (!activeMonthKey || !recurringData || recurringData.pending_count === 0) return;
+        setApplyingRecurring(true);
+        try {
+            const res = await expensesApi.applyRecurring(activeMonthKey);
+            if (res.created > 0) {
+                Alert.alert(
+                    t('common.success', 'Succès'),
+                    `${res.created} charge${res.created > 1 ? 's' : ''} fixe${res.created > 1 ? 's' : ''} enregistrée${res.created > 1 ? 's' : ''} pour ${activeRange.label}.`,
+                );
+            }
+            await loadData(false, true);
+        } catch (error) {
+            console.error(error);
+            Alert.alert(t('common.error'), t('accounting.save_error'));
+        } finally {
+            setApplyingRecurring(false);
+        }
     };
 
     const hasExpenseChanges = () => {
@@ -755,6 +793,19 @@ function AccountingWorkspace() {
                     amount,
                     description: expenseDescription
                 });
+                if (saveAsRecurring) {
+                    try {
+                        await expensesApi.createRecurring({
+                            category: normalizedCategory,
+                            amount,
+                            description: expenseDescription,
+                            day_of_month: Math.min(28, new Date().getDate()),
+                        });
+                    } catch {
+                        // Ne bloque pas la dépense ponctuelle déjà créée.
+                    }
+                }
+                setSaveAsRecurring(false);
                 setShowExpenseModal(false);
                 void loadData();
             } catch (error) {
@@ -1629,6 +1680,49 @@ function AccountingWorkspace() {
                                 </TouchableOpacity>
                             </View>
 
+                            {periodMode === 'month' && recurringData && recurringData.pending_count > 0 && (
+                                <View
+                                    style={{
+                                        marginBottom: 12,
+                                        padding: 12,
+                                        borderRadius: 12,
+                                        borderWidth: 1,
+                                        borderColor: colors.warning + '40',
+                                        backgroundColor: colors.warning + '15',
+                                        flexDirection: 'row',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        gap: 10,
+                                    }}
+                                >
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={{ color: colors.text, fontWeight: '700', fontSize: 13 }}>
+                                            {recurringData.pending_count === 1
+                                                ? `1 charge fixe à enregistrer (${activeRange.label})`
+                                                : `${recurringData.pending_count} charges fixes à enregistrer (${activeRange.label})`}
+                                        </Text>
+                                        <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 2 }}>
+                                            Total estimé : {formatCurrency(recurringData.pending_total || 0)}
+                                        </Text>
+                                    </View>
+                                    <TouchableOpacity
+                                        onPress={() => void handleApplyRecurring()}
+                                        disabled={applyingRecurring}
+                                        style={{
+                                            backgroundColor: colors.primary,
+                                            paddingHorizontal: 12,
+                                            paddingVertical: 8,
+                                            borderRadius: 10,
+                                            opacity: applyingRecurring ? 0.6 : 1,
+                                        }}
+                                    >
+                                        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>
+                                            {applyingRecurring ? '...' : 'Tout enregistrer'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                </View>
+                            )}
+
                             {historyStatus.expenses !== 'ready' && expensesList.length === 0 ? renderLoadStatus(
                                 historyStatus.expenses, t('accounting.history_loading'), t('accounting.history_unavailable'),
                             ) : expensesList.length === 0 ? (
@@ -2302,6 +2396,31 @@ function AccountingWorkspace() {
                                     placeholder={t('accounting.details_placeholder')}
                                     placeholderTextColor={colors.textMuted}
                                 />
+
+                                <TouchableOpacity
+                                    activeOpacity={0.8}
+                                    onPress={() => setSaveAsRecurring((prev) => !prev)}
+                                    style={{
+                                        flexDirection: 'row',
+                                        alignItems: 'center',
+                                        gap: 10,
+                                        marginTop: 12,
+                                        padding: 12,
+                                        borderRadius: 12,
+                                        borderWidth: 1,
+                                        borderColor: saveAsRecurring ? colors.primary : colors.glassBorder,
+                                        backgroundColor: saveAsRecurring ? colors.primary + '15' : 'transparent',
+                                    }}
+                                >
+                                    <Ionicons
+                                        name={saveAsRecurring ? 'checkbox' : 'square-outline'}
+                                        size={20}
+                                        color={saveAsRecurring ? colors.primary : colors.textMuted}
+                                    />
+                                    <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600', flex: 1 }}>
+                                        Répéter chaque mois (charge fixe)
+                                    </Text>
+                                </TouchableOpacity>
 
                                 <View style={styles.modalFooter}>
                                     <TouchableOpacity style={styles.cancelBtn} onPress={requestCloseExpenseModal}>
