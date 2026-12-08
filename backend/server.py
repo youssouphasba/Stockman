@@ -3762,6 +3762,7 @@ class StockMovement(BaseModel):
     new_quantity: float
     purchase_price: Optional[float] = None  # Cost basis for this incoming batch (None for outflows or unspecified)
     new_purchase_price: Optional[float] = None  # Product WAC after this movement (only on "in" with WAC update)
+    new_selling_price: Optional[float] = None  # Optional updated selling price during "in" movement
     source_type: Optional[str] = None
     source_id: Optional[str] = None
     # Raison choisie dans la liste (voir STOCK_CHANGE_KINDS) ; « reason » en garde le libellé.
@@ -3777,6 +3778,7 @@ class StockMovementCreate(BaseModel):
     reason: str = ""
     batch_id: Optional[str] = None
     purchase_price: Optional[float] = None  # Unit cost of incoming batch; triggers WAC recalc when set
+    selling_price: Optional[float] = None  # Optional updated unit selling price applied on "in"
     source_type: Optional[str] = None
     source_id: Optional[str] = None
 
@@ -22375,6 +22377,7 @@ async def create_stock_movement(mov_data: StockMovementCreate, user: User = Depe
     new_wac = None
     if mov_data.type == "in":
         new_quantity = round_quantity(previous_quantity + mov_data.quantity)
+        new_selling_price = None
         # WAC: recalculate purchase price if an incoming unit price is provided
         if mov_data.purchase_price is not None and mov_data.purchase_price > 0:
             current_avg = float(product.get("purchase_price") or 0)
@@ -22390,7 +22393,14 @@ async def create_stock_movement(mov_data: StockMovementCreate, user: User = Depe
                 {"$inc": {"quantity": mov_data.quantity}, "$set": {"updated_at": datetime.now(timezone.utc)}}
             )
         # Atomic increment + optional WAC update
+        if mov_data.selling_price is not None and mov_data.selling_price > 0:
+            current_selling = float(product.get("selling_price") or 0)
+            rounded_selling = round(float(mov_data.selling_price), 2)
+            if abs(rounded_selling - current_selling) > 1e-6:
+                new_selling_price = rounded_selling
         update_set = {"updated_at": datetime.now(timezone.utc)}
+        if new_selling_price is not None:
+            update_set["selling_price"] = new_selling_price
         if new_wac is not None:
             update_set["purchase_price"] = new_wac
         await db.products.update_one(
@@ -22402,7 +22412,14 @@ async def create_stock_movement(mov_data: StockMovementCreate, user: User = Depe
                 product_id=mov_data.product_id,
                 user_id=owner_id,
                 purchase_price=new_wac,
-                selling_price=float(product.get("selling_price") or 0),
+                selling_price=new_selling_price if new_selling_price is not None else float(product.get("selling_price") or 0),
+            ).model_dump())
+        if new_selling_price is not None and new_wac is None:
+            await db.price_history.insert_one(PriceHistory(
+                product_id=mov_data.product_id,
+                user_id=owner_id,
+                purchase_price=float(product.get("purchase_price") or 0),
+                selling_price=new_selling_price,
             ).model_dump())
     else: # OUT
         # Atomic decrement with floor at 0 — prevents negative stock
@@ -22459,6 +22476,7 @@ async def create_stock_movement(mov_data: StockMovementCreate, user: User = Depe
         previous_quantity=previous_quantity,
         new_quantity=new_quantity,
         purchase_price=mov_data.purchase_price if mov_data.type == "in" else None,
+        new_selling_price=new_selling_price,
         new_purchase_price=new_wac,
         source_type=mov_data.source_type,
         source_id=mov_data.source_id,

@@ -803,7 +803,56 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   const [movBatchNumber, setMovBatchNumber] = useState('');
   const [movExpiryDate, setMovExpiryDate] = useState('');
   const [movPurchasePrice, setMovPurchasePrice] = useState('');
+  const [movSellingPrice, setMovSellingPrice] = useState('');
   const [showMovExpiryPicker, setShowMovExpiryPicker] = useState(false);
+
+  const stockInPreview = useMemo(() => {
+    if (!selectedProduct || movType !== 'in') return null;
+    const currentQty = Number(selectedProduct.quantity || 0);
+    const currentAvg = Number(selectedProduct.purchase_price || 0);
+    const currentSell = Number(selectedProduct.selling_price || 0);
+    const parsedQty = parseFloat(movQuantity.replace(',', '.'));
+    const incomingQty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 0;
+    const parsedBuy = parseFloat(movPurchasePrice.replace(',', '.'));
+    const incomingBuy = Number.isFinite(parsedBuy) && parsedBuy > 0 ? parsedBuy : 0;
+
+    let previewWac = currentAvg;
+    if (incomingQty > 0 && incomingBuy > 0) {
+      previewWac = currentQty <= 0 || currentAvg <= 0
+        ? incomingBuy
+        : (currentQty * currentAvg + incomingQty * incomingBuy) / (currentQty + incomingQty);
+    } else if (incomingBuy > 0 && (currentQty <= 0 || currentAvg <= 0)) {
+      previewWac = incomingBuy;
+    }
+    previewWac = Math.round(previewWac * 100) / 100;
+
+    const parsedSell = parseFloat(movSellingPrice.replace(',', '.'));
+    const effectiveSell = Number.isFinite(parsedSell) && parsedSell > 0 ? parsedSell : currentSell;
+    const marginAmount = effectiveSell - previewWac;
+    const marginPct = effectiveSell > 0 ? (marginAmount / effectiveSell) * 100 : 0;
+    const isLoss = effectiveSell > 0 && (previewWac > effectiveSell || (incomingBuy > 0 && incomingBuy > effectiveSell));
+    const isLowMargin = !isLoss && effectiveSell > 0 && marginPct < 10;
+
+    const currentMarginRatio = currentSell > 0 && currentAvg > 0 && currentSell > currentAvg
+      ? (currentSell - currentAvg) / currentSell
+      : 0;
+    const suggestedSell = currentMarginRatio > 0 && currentMarginRatio < 0.99 && previewWac > currentAvg
+      ? Math.round(previewWac / (1 - currentMarginRatio))
+      : null;
+
+    return {
+      currentAvg,
+      currentSell,
+      previewWac,
+      effectiveSell,
+      marginAmount,
+      marginPct,
+      isLoss,
+      isLowMargin,
+      currentMarginPct: currentMarginRatio * 100,
+      suggestedSell,
+    };
+  }, [selectedProduct, movType, movQuantity, movPurchasePrice, movSellingPrice]);
 
   // Scanner
   const [showScanner, setShowScanner] = useState(false);
@@ -885,6 +934,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     batch: movBatchNumber,
     expiry: movExpiryDate,
     purchasePrice: movPurchasePrice,
+    sellingPrice: movSellingPrice,
   });
 
   const getCategoryFormSnapshot = () => JSON.stringify({
@@ -2095,6 +2145,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setMovBatchNumber('');
     setMovExpiryDate('');
     setMovPurchasePrice(type === 'in' ? String(product.purchase_price || 0) : '');
+    setMovSellingPrice(type === 'in' ? String(product.selling_price || 0) : '');
     setShowStockModal(true);
   }
 
@@ -2514,7 +2565,13 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     try {
       if (isConnected) {
         const previousWac = selectedProduct.purchase_price || 0;
+        const previousSell = selectedProduct.selling_price || 0;
         const parsedPurchasePrice = parseFloat(movPurchasePrice.replace(',', '.'));
+        const parsedSellingPrice = parseFloat(movSellingPrice.replace(',', '.'));
+        const hasSellingChange = movType === 'in'
+          && Number.isFinite(parsedSellingPrice)
+          && parsedSellingPrice > 0
+          && Math.abs(parsedSellingPrice - previousSell) > 1e-6;
         let batch_id = undefined;
 
         // If adding stock and batch info provided, create batch first
@@ -2538,20 +2595,24 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
           purchase_price: movType === 'in' && Number.isFinite(parsedPurchasePrice)
             ? parsedPurchasePrice
             : undefined,
+          selling_price: hasSellingChange ? parsedSellingPrice : undefined,
         });
         await loadData();
         if (
           movType === 'in' &&
-          movement.new_purchase_price !== undefined &&
-          movement.new_purchase_price !== null
+          (movement.new_purchase_price != null || movement.new_selling_price != null)
         ) {
-          Alert.alert(
-            t('common.success'),
-            t('products.wac_updated_toast', {
+          const parts: string[] = [];
+          if (movement.new_purchase_price != null) {
+            parts.push(t('products.wac_updated_toast', {
               old: formatUserCurrency(previousWac, user),
               new: formatUserCurrency(movement.new_purchase_price, user),
-            })
-          );
+            }));
+          }
+          if (movement.new_selling_price != null) {
+            parts.push(`Prix de vente : ${formatUserCurrency(previousSell, user)} → ${formatUserCurrency(movement.new_selling_price, user)}`);
+          }
+          Alert.alert(t('common.success'), parts.join('\n'));
         }
       } else {
         Alert.alert(t('common.offline'), t('products.movements_offline'));
@@ -2563,6 +2624,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
       setMovBatchNumber('');
       setMovExpiryDate('');
       setMovPurchasePrice('');
+      setMovSellingPrice('');
       setSelectedProduct(null);
     } catch (error) {
       console.error(error);
@@ -5904,6 +5966,77 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                   keyboardType="numeric"
                   placeholder={String(selectedProduct?.purchase_price || 0)}
                   helperText={t('products.purchase_price_unit_hint')}
+                  colors={colors}
+                  styles={styles}
+                />
+                {stockInPreview && (
+                  <View
+                    style={{
+                      marginBottom: Spacing.md,
+                      padding: Spacing.sm + 4,
+                      borderRadius: BorderRadius.md,
+                      borderWidth: 1,
+                      borderColor: stockInPreview.isLoss ? colors.danger + '60' : stockInPreview.isLowMargin ? colors.warning + '60' : colors.glassBorder,
+                      backgroundColor: stockInPreview.isLoss ? colors.danger + '18' : stockInPreview.isLowMargin ? colors.warning + '18' : colors.bgMid,
+                      gap: 6,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ color: colors.textMuted, fontSize: FontSize.xs }}>Nouveau CMP estimé</Text>
+                      <Text style={{ color: colors.text, fontSize: FontSize.sm, fontWeight: '700' }}>
+                        {formatUserCurrency(stockInPreview.previewWac, user)}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ color: colors.textMuted, fontSize: FontSize.xs }}>Marge unitaire estimée</Text>
+                      <Text
+                        style={{
+                          color: stockInPreview.marginAmount < 0 ? colors.danger : stockInPreview.isLowMargin ? colors.warning : colors.success,
+                          fontSize: FontSize.sm,
+                          fontWeight: '700',
+                        }}
+                      >
+                        {formatUserCurrency(stockInPreview.marginAmount, user)} ({stockInPreview.marginPct.toFixed(1)} %)
+                      </Text>
+                    </View>
+                    {stockInPreview.isLoss && (
+                      <Text style={{ color: colors.danger, fontSize: FontSize.xs, fontWeight: '600', marginTop: 2 }}>
+                        {"Attention : le prix d'achat dépasse votre prix de vente actuel. Vous vendrez à perte si vous ne l'ajustez pas."}
+                      </Text>
+                    )}
+                    {stockInPreview.isLowMargin && (
+                      <Text style={{ color: colors.warning, fontSize: FontSize.xs, fontWeight: '600', marginTop: 2 }}>
+                        Marge faible (&lt; 10 %) : pensez à vérifier votre prix de vente ci-dessous.
+                      </Text>
+                    )}
+                  </View>
+                )}
+                {stockInPreview?.suggestedSell && stockInPreview.suggestedSell > stockInPreview.currentSell && stockInPreview.suggestedSell !== Math.round(stockInPreview.effectiveSell) && (
+                  <TouchableOpacity
+                    onPress={() => setMovSellingPrice(String(stockInPreview.suggestedSell))}
+                    style={{
+                      alignSelf: 'flex-start',
+                      marginBottom: Spacing.xs,
+                      paddingHorizontal: Spacing.sm,
+                      paddingVertical: 6,
+                      borderRadius: BorderRadius.sm,
+                      backgroundColor: colors.primary + '18',
+                      borderWidth: 1,
+                      borderColor: colors.primary + '40',
+                    }}
+                  >
+                    <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>
+                      Garder ma marge ({stockInPreview.currentMarginPct.toFixed(0)} %) → {formatUserCurrency(stockInPreview.suggestedSell, user)}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <FormField
+                  label="Prix de vente unitaire (optionnel)"
+                  value={movSellingPrice}
+                  onChangeText={setMovSellingPrice}
+                  keyboardType="numeric"
+                  placeholder={String(selectedProduct?.selling_price || 0)}
+                  helperText="Laissez tel quel pour conserver le prix actuel, ou ajustez-le directement ici."
                   colors={colors}
                   styles={styles}
                 />

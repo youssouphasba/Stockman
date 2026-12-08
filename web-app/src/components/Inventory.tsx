@@ -237,7 +237,56 @@ export default function Inventory() {
     // Le sens change (ou la quantité revient à l'identique) : la raison choisie ne vaut plus.
     useEffect(() => { setFormStockChangeKind(null); }, [formStockDirection, editingProduct?.product_id]);
     const [stockMovPurchasePrice, setStockMovPurchasePrice] = useState('');
+    const [stockMovSellingPrice, setStockMovSellingPrice] = useState('');
     const [stockMovLoading, setStockMovLoading] = useState(false);
+
+    const stockInPreview = useMemo(() => {
+        if (!stockModalProduct || stockMovType !== 'in') return null;
+        const currentQty = Number(stockModalProduct.quantity || 0);
+        const currentAvg = Number(stockModalProduct.purchase_price || 0);
+        const currentSell = Number(stockModalProduct.selling_price || 0);
+        const parsedQty = Number.parseFloat(stockMovQty);
+        const incomingQty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 0;
+        const parsedBuy = Number.parseFloat(stockMovPurchasePrice);
+        const incomingBuy = Number.isFinite(parsedBuy) && parsedBuy > 0 ? parsedBuy : 0;
+
+        let previewWac = currentAvg;
+        if (incomingQty > 0 && incomingBuy > 0) {
+            previewWac = currentQty <= 0 || currentAvg <= 0
+                ? incomingBuy
+                : (currentQty * currentAvg + incomingQty * incomingBuy) / (currentQty + incomingQty);
+        } else if (incomingBuy > 0 && (currentQty <= 0 || currentAvg <= 0)) {
+            previewWac = incomingBuy;
+        }
+        previewWac = Math.round(previewWac * 100) / 100;
+
+        const parsedSell = Number.parseFloat(stockMovSellingPrice);
+        const effectiveSell = Number.isFinite(parsedSell) && parsedSell > 0 ? parsedSell : currentSell;
+        const marginAmount = effectiveSell - previewWac;
+        const marginPct = effectiveSell > 0 ? (marginAmount / effectiveSell) * 100 : 0;
+        const isLoss = effectiveSell > 0 && (previewWac > effectiveSell || (incomingBuy > 0 && incomingBuy > effectiveSell));
+        const isLowMargin = !isLoss && effectiveSell > 0 && marginPct < 10;
+
+        const currentMarginRatio = currentSell > 0 && currentAvg > 0 && currentSell > currentAvg
+            ? (currentSell - currentAvg) / currentSell
+            : 0;
+        const suggestedSell = currentMarginRatio > 0 && currentMarginRatio < 0.99 && previewWac > currentAvg
+            ? Math.round(previewWac / (1 - currentMarginRatio))
+            : null;
+
+        return {
+            currentAvg,
+            currentSell,
+            previewWac,
+            effectiveSell,
+            marginAmount,
+            marginPct,
+            isLoss,
+            isLowMargin,
+            currentMarginPct: currentMarginRatio * 100,
+            suggestedSell,
+        };
+    }, [stockModalProduct, stockMovType, stockMovQty, stockMovPurchasePrice, stockMovSellingPrice]);
 
     const sanitizeRows = <T extends Record<string, any>>(rows: unknown): T[] =>
         (Array.isArray(rows) ? rows : []).filter((row): row is T => Boolean(row) && typeof row === 'object');
@@ -293,6 +342,12 @@ export default function Inventory() {
         setStockMovLoading(true);
         try {
             const previousPurchasePrice = Number(stockModalProduct?.purchase_price || 0);
+            const previousSellingPrice = Number(stockModalProduct?.selling_price || 0);
+            const parsedSellingPrice = stockMovType === 'in' ? Number.parseFloat(stockMovSellingPrice) : Number.NaN;
+            const hasSellingChange = stockMovType === 'in'
+                && Number.isFinite(parsedSellingPrice)
+                && parsedSellingPrice > 0
+                && Math.abs(parsedSellingPrice - previousSellingPrice) > 1e-6;
             const parsedPurchasePrice = stockMovType === 'in' ? Number.parseFloat(stockMovPurchasePrice) : Number.NaN;
             const movement = await stockApi.addMovement({
                 product_id: stockModalProduct.product_id,
@@ -301,6 +356,7 @@ export default function Inventory() {
                 kind: stockMovKind,
                 reason: stockMovReason || undefined,
                 purchase_price: stockMovType === 'in' && Number.isFinite(parsedPurchasePrice) ? parsedPurchasePrice : undefined,
+                selling_price: hasSellingChange ? parsedSellingPrice : undefined,
             });
             setProducts(prev => prev.map(p =>
                 p.product_id === stockModalProduct.product_id
@@ -308,6 +364,7 @@ export default function Inventory() {
                         ...p,
                         quantity: stockMovType === 'in' ? p.quantity + qty : Math.max(0, p.quantity - qty),
                         purchase_price: typeof movement?.new_purchase_price === 'number' ? movement.new_purchase_price : p.purchase_price,
+                        selling_price: typeof movement?.new_selling_price === 'number' ? movement.new_selling_price : p.selling_price,
                     }
                     : p
             ));
@@ -319,6 +376,11 @@ export default function Inventory() {
             setStockMovReason('');
             setStockMovKind(null);
             setStockMovPurchasePrice('');
+            setStockMovSellingPrice('');
+            if (stockMovType === 'in' && typeof movement?.new_selling_price === 'number') {
+                const formatCurrency = (value: number) => `${new Intl.NumberFormat(i18n.language || 'fr-FR').format(Number(value || 0))} F`;
+                notify(`Prix de vente mis à jour : ${formatCurrency(previousSellingPrice)} → ${formatCurrency(movement.new_selling_price)}`);
+            }
             if (stockMovType === 'in' && typeof movement?.new_purchase_price === 'number') {
                 const formatCurrency = (value: number) => `${new Intl.NumberFormat(i18n.language || 'fr-FR').format(Number(value || 0))} F`;
                 notify(t('inventory.wac_updated_toast', {
@@ -831,6 +893,7 @@ export default function Inventory() {
         setStockMovReason('');
         setStockMovKind(null);
         setStockMovPurchasePrice(type === 'in' ? String(product.purchase_price ?? 0) : '');
+        setStockMovSellingPrice(type === 'in' ? String(product.selling_price ?? 0) : '');
         setStockModalOpen(true);
     };
 
@@ -2882,6 +2945,7 @@ export default function Inventory() {
                     setStockMovQty('');
                     setStockMovReason('');
                     setStockMovPurchasePrice('');
+                    setStockMovSellingPrice('');
                 }}
                 title={stockMovType === 'in' ? ' Entrée de stock' : ' Sortie de stock'}
                 maxWidth="sm"
@@ -2953,6 +3017,66 @@ export default function Inventory() {
                             </div>
                         )}
 
+                        {stockMovType === 'in' && (
+                            <div className="space-y-4">
+                                {stockInPreview && (
+                                    <div className={`rounded-xl border p-3.5 space-y-2 ${stockInPreview.isLoss ? 'border-rose-500/40 bg-rose-500/10' : stockInPreview.isLowMargin ? 'border-amber-500/40 bg-amber-500/10' : 'border-white/10 bg-white/5'}`}>
+                                        <div className="flex items-center justify-between text-xs">
+                                            <span className="text-slate-400">Nouveau CMP estimé</span>
+                                            <span className="font-bold text-white">
+                                                {new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(stockInPreview.previewWac)} F
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center justify-between text-xs">
+                                            <span className="text-slate-400">Marge unitaire estimée</span>
+                                            <span className={`font-bold ${stockInPreview.marginAmount < 0 ? 'text-rose-400' : stockInPreview.isLowMargin ? 'text-amber-300' : 'text-emerald-400'}`}>
+                                                {new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(stockInPreview.marginAmount)} F ({stockInPreview.marginPct.toFixed(1)} %)
+                                            </span>
+                                        </div>
+                                        {stockInPreview.isLoss && (
+                                            <p className="text-xs font-semibold text-rose-300">
+                                                Attention : le prix d&apos;achat dépasse votre prix de vente actuel. Vous vendrez à perte si vous ne l&apos;ajustez pas.
+                                            </p>
+                                        )}
+                                        {stockInPreview.isLowMargin && (
+                                            <p className="text-xs font-semibold text-amber-200">
+                                                Marge faible (&lt; 10 %) : pensez à vérifier votre prix de vente ci-dessous.
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+
+                                <div>
+                                    <div className="flex items-center justify-between gap-2 mb-2">
+                                        <label className="block text-sm font-medium text-slate-300">
+                                            Prix de vente unitaire (optionnel)
+                                        </label>
+                                        {stockInPreview?.suggestedSell && stockInPreview.suggestedSell > stockInPreview.currentSell && stockInPreview.suggestedSell !== Math.round(stockInPreview.effectiveSell) && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setStockMovSellingPrice(String(stockInPreview.suggestedSell))}
+                                                className="text-xs font-bold text-primary hover:underline"
+                                            >
+                                                Garder ma marge ({stockInPreview.currentMarginPct.toFixed(0)} %) → {new Intl.NumberFormat(i18n.language || 'fr-FR').format(stockInPreview.suggestedSell)} F
+                                            </button>
+                                        )}
+                                    </div>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        value={stockMovSellingPrice}
+                                        onChange={e => setStockMovSellingPrice(e.target.value)}
+                                        placeholder={String(stockModalProduct.selling_price ?? 0)}
+                                        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
+                                    />
+                                    <p className="mt-1.5 text-xs text-slate-400">
+                                        Laissez tel quel pour conserver le prix actuel, ou ajustez-le directement ici.
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+
                         {/* Submit */}
                         <button
                             onClick={handleStockMovement}
@@ -2961,7 +3085,7 @@ export default function Inventory() {
                         >
                             {stockMovLoading
                                 ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                : stockMovType === 'in' ? <><Plus size={18} /> Valider l'entree</> : <><Minus size={18} /> Valider la sortie</>
+                                : stockMovType === 'in' ? <><Plus size={18} /> Valider l'entrée</> : <><Minus size={18} /> Valider la sortie</>
                             }
                         </button>
                     </div>

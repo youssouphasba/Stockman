@@ -2386,7 +2386,7 @@ export const stock = {
         qs.set('limit', limit.toString());
         return request<any>(`/stock/movements?${qs.toString()}`);
     },
-    addMovement: (data: { product_id: string; type: 'in' | 'out'; quantity: number; reason?: string; kind?: string; purchase_price?: number }) =>
+    addMovement: (data: { product_id: string; type: 'in' | 'out'; quantity: number; reason?: string; kind?: string; purchase_price?: number; selling_price?: number }) =>
         request<any>('/stock/movement', { method: 'POST', body: data }),
     reverseMovement: (movementId: string) =>
         request<any>(`/stock/movement/${movementId}/reverse`, { method: 'POST' }),

@@ -2742,6 +2742,7 @@ export type StockMovement = {
   new_quantity: number;
   purchase_price?: number;
   new_purchase_price?: number;
+  new_selling_price?: number;
   created_at: string;
 };
 
@@ -2753,6 +2754,7 @@ export type StockMovementCreate = {
   // Raison choisie dans la liste (restock, sale, loss_damage…) : une vente devient une vraie vente.
   kind?: string;
   batch_id?: string;
+  selling_price?: number;
   purchase_price?: number;
 };
 
