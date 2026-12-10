@@ -126,9 +126,9 @@ Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel ou d'un cahier
 - Un fichier trop gros pour un seul import doit être découpé (par année, par exemple) et importé en plusieurs fois.
 
 ### Comment se déroule une reprise ?
-1. Choisir un fichier, prendre une photo ou choisir une photo.
-2. Stockman analyse le fichier : les intitulés de colonnes courants (Désignation, Prix de vente, Stock, Date, N° ticket, Montant, Mode de paiement…) sont reconnus directement ; sinon l'IA reconnaît le type du tableau et associe les colonnes. Les PDF et les photos sont recopiés en tableau par l'IA.
-3. Pour chaque tableau, l'écran indique s'il contient **des produits**, **des clients**, **des ventes**, **des dépenses** ou s'il est **à ignorer** (modifiable), et montre un aperçu : produits à créer, ventes à reprendre avec la période et le total, lignes rejetées avec leur raison. **Vérifier les colonnes** permet de corriger l'association d'une colonne.
+1. Choisir un ou plusieurs fichiers, prendre plusieurs photos successives ou sélectionner jusqu'à 10 photos d'un coup (ex. plusieurs pages d'un cahier ou captures d'écran d'un ancien logiciel ou d'un écran récapitulatif comptable).
+2. Stockman analyse les documents : les intitulés de colonnes courants sont reconnus directement ; l'IA recopie aussi les captures d'écran (cartes produits, clients/dettes, ventes, dépenses et tableaux récapitulatifs comptables en signalant qu'il s'agit de totaux globaux).
+3. Pour chaque tableau, l'écran affiche les lignes lues dans un aperçu détaillé dépliable : vous pouvez **modifier** n'importe quelle valeur, **supprimer** une ligne, **ajouter** une ligne manquante, changer le type de tableau, vérifier les colonnes et même **ajouter d'autres photos ou fichiers** au même lot avant d'importer.
 4. Toucher **Importer**. Les produits et les clients sont créés d'abord, puis les ventes, qui sont rattachées aux produits par leur nom (même écrit un peu différemment) ou leur code-barres, et aux clients du même nom, puis les dépenses.
 5. Un compte rendu affiche ce qui a été créé, les lignes non reprises et les articles vendus absents du catalogue.
 Rien n'est enregistré avant **Importer**.

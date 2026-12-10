@@ -1805,6 +1805,9 @@ export type MigrationTable = {
     mapping: Record<string, string>;
     row_count: number;
     preview: Record<string, string>[];
+    editable_rows?: { row_index: number; values: Record<string, string> }[];
+    is_summary?: boolean;
+    note?: string | null;
     missing_fields: string[];
     errors?: { row?: number | null; error: string }[];
     error_count?: number;
@@ -1828,7 +1831,7 @@ export type MigrationTable = {
     debt_total?: number;
 };
 
-export type MigrationDraft = { draft_id: string; file_name: string; tables: MigrationTable[] };
+export type MigrationDraft = { draft_id: string; file_name: string; tables: MigrationTable[]; warnings?: string[] };
 
 export type MigrationReport = {
     batch_id: string;
@@ -1886,6 +1889,13 @@ function onlineOnlyRequest<T>(endpoint: string, options: RequestOptions = {}): P
 
 export const dataMigration = {
     analyze: (formData: FormData) => onlineOnlyRequest<MigrationDraft>('/data-migration/analyze', { method: 'POST', body: formData }),
+    append: (draftId: string, formData: FormData) => onlineOnlyRequest<MigrationDraft>(`/data-migration/drafts/${draftId}/append`, { method: 'POST', body: formData }),
+    updateRow: (draftId: string, index: number, rowIndex: number, values: Record<string, any>) =>
+        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/rows/${rowIndex}`, { method: 'PUT', body: { values } }),
+    deleteRow: (draftId: string, index: number, rowIndex: number) =>
+        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/rows/${rowIndex}`, { method: 'DELETE' }),
+    addRow: (draftId: string, index: number, values: Record<string, any>) =>
+        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/rows`, { method: 'POST', body: { values } }),
     setKind: (draftId: string, index: number, kind: MigrationKind) =>
         onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/kind`, { method: 'PUT', body: { kind } }),
     setMapping: (draftId: string, index: number, mapping: Record<string, string>) =>

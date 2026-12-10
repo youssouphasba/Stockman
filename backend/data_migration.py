@@ -43,6 +43,8 @@ MAX_FILE_SIZE = 10 * 1024 * 1024
 MAX_ROWS_PER_TABLE = 20000
 MAX_REPORTED_ERRORS = 200
 PREVIEW_ROWS = 5
+EDITABLE_PREVIEW_ROWS = 100
+MAX_FILES_PER_BATCH = 10
 # Un produit dont le nom ressemble à ce point à un produit existant est considéré comme le même.
 PRODUCT_MATCH_THRESHOLD = 0.84
 DRAFT_TTL = timedelta(days=2)
@@ -588,18 +590,30 @@ async def classify_table(table: Dict[str, Any], model: Any = None) -> Dict[str, 
 
 
 async def ai_read_document(content: bytes, mime_type: str, filename: str, model: Any) -> List[Dict[str, Any]]:
-    """PDF ou photo (cahier, état imprimé) : l'IA recopie les lignes dans un tableau."""
+    """PDF, photo de cahier ou capture d'écran (catalogue, clients, caisse, compta) : l'IA extrait des tableaux exploitables."""
     import base64
 
+    today_str = utc_now().date().isoformat()
     prompt = (
-        "Ce document vient d'un commerçant qui passe à Stockman : export PDF de son ancien logiciel, "
-        "inventaire imprimé ou page de cahier écrite à la main. Recopie fidèlement toutes ses lignes.\n\n"
+        "Tu aides un commerçant à reprendre ses données dans Stockman à partir d'un document : "
+        "export PDF, inventaire imprimé, page de cahier manuscrite OU capture d'écran d'un autre logiciel / application mobile "
+        "(liste de produits, fiche clients/dettes, historique des ventes, dépenses, ou écran récapitulatif comptable).\n"
+        f"Date du jour : {today_str}.\n\n"
         f"{_fields_description()}\n\n"
-        "Règles : ne devine pas une valeur illisible (mets null) ; les montants et quantités sont des "
-        "nombres sans devise ; les dates au format AAAA-MM-JJ (avec l'heure AAAA-MM-JJTHH:MM si elle "
-        "figure) ; ignore les lignes de total. Un document peut contenir plusieurs types de tableaux.\n"
+        "Règles d'extraction :\n"
+        "1. Recopie TOUS les articles/clients/lignes visibles sans en oublier (même sur les cartes ou lignes partiellement tronquées si le nom est lisible).\n"
+        "2. Montants et quantités : nombres purs sans devise ni unité ('650 FCFA' -> 650, '4 sachet' -> quantity: 4, unit: 'sachet').\n"
+        "3. Dates : format AAAA-MM-JJ (avec AAAA-MM-JJTHH:MM si l'heure figure). Pour une date relative ('Il y a 3 jours', 'Il y a 1 semaine') ou un mois affiché ('Décembre 2026'), déduis la date exacte AAAA-MM-JJ par rapport à la date du jour ou au dernier jour connu de la période affichée.\n"
+        "4. Cartes produits (capture d'appli) : extrais le nom, le prix de vente affiché, la quantité et l'unité ; mets null si le prix d'achat n'est pas visible.\n"
+        "5. Cartes clients : extrais nom, téléphone, catégorie/niveau ('Bronze', 'Physique'...), dette ('Dette: 5 160 FCFA' -> debt: 5160, sinon 0), notes (ex. visites ou infos utiles) et debt_date.\n"
+        "6. Écran récapitulatif / tableau de bord comptable (ex. Chiffre d'affaires, Total des charges, Bénéfice net, Répartition par canal sans liste de tickets) : "
+        "NE renvoie pas vide ! Crée un tableau récapitulatif exploitable avec is_summary: true et une courte note explicative :\n"
+        "   - une table 'sales' avec une ligne par canal ou total CA (ex: product_name: 'Reprise CA (bilan)', total: montant, date: date du bilan ou fin de période) ;\n"
+        "   - et, s'il y a des dépenses/charges affichées, une table 'expenses' avec une ligne (description: 'Reprise charges (bilan)', amount: montant, category: 'other', date: date du bilan).\n"
+        "7. Ignore les lignes 'Total' à l'intérieur d'un tableau détaillé, ainsi que les en-têtes/menus d'application.\n"
+        "8. Si vraiment rien n'est lisible (image floue, sans chiffres ni noms), explique brièvement pourquoi dans unreadable_reason.\n\n"
         "Réponds uniquement en JSON :\n"
-        '{"tables": [{"kind": "products" | "sales" | "expenses" | "customers", "title": "titre court", "rows": [{"champ": valeur}]}]}'
+        '{"tables": [{"kind": "products" | "sales" | "expenses" | "customers", "title": "titre court", "is_summary": false, "note": "note optionnelle", "rows": [{"champ": valeur}]}], "unreadable_reason": null}'
     )
     part = {"mime_type": mime_type, "data": base64.b64encode(content).decode("ascii")}
     response = await model.generate_content_async([prompt, part])
@@ -619,13 +633,23 @@ async def ai_read_document(content: bytes, mime_type: str, filename: str, model:
             continue
         columns = [field for field in allowed if any(field in row for row in rows)]
         mapping = {field: field for field in columns}
+        is_summary = bool(item.get("is_summary"))
+        note = str(item.get("note") or "").strip() or (
+            "Données extraites depuis un écran récapitulatif (totaux globaux). Vérifiez ou modifiez avant d'importer."
+            if is_summary else None
+        )
         tables.append({
             "name": item.get("title") or f"{filename} ({index + 1})",
             "columns": columns,
             "rows": rows,
-            "preset": {"kind": kind, "mapping": mapping, "confidence": 0.7, "method": "ai_document"},
+            "is_summary": is_summary,
+            "note": note,
+            "preset": {"kind": kind, "mapping": mapping, "confidence": 0.75, "method": "ai_document"},
         })
     if not tables:
+        reason = str((payload or {}).get("unreadable_reason") or "").strip()
+        if reason:
+            raise ValueError(f"Document non exploitable ({filename}) : {reason}")
         raise ValueError("L'IA n'a trouvé ni produits, ni ventes, ni dépenses, ni clients lisibles dans ce document.")
     return tables
 
@@ -1160,6 +1184,16 @@ def _normalized_preview(rows: List[Dict[str, Any]], mapping: Dict[str, str]) -> 
     return [{field: _cell_text(row.get(column)) for field, column in mapping.items()} for row in rows[:PREVIEW_ROWS]]
 
 
+def _editable_rows(rows: List[Dict[str, Any]], mapping: Dict[str, str], limit: int = EDITABLE_PREVIEW_ROWS) -> List[Dict[str, Any]]:
+    return [
+        {
+            "row_index": idx,
+            "values": {field: _cell_text(row.get(column)) for field, column in mapping.items()},
+        }
+        for idx, row in enumerate(rows[:limit])
+    ]
+
+
 async def summarize_table(db, table: Dict[str, Any], owner_id: str, store_id: str) -> Dict[str, Any]:
     kind, mapping = table.get("kind"), table.get("mapping") or {}
     summary: Dict[str, Any] = {
@@ -1172,6 +1206,9 @@ async def summarize_table(db, table: Dict[str, Any], owner_id: str, store_id: st
         "mapping": mapping,
         "row_count": len(table["rows"]),
         "preview": _normalized_preview(table["rows"], mapping) if kind in DATA_KINDS else [],
+        "editable_rows": _editable_rows(table["rows"], mapping) if kind in DATA_KINDS else [],
+        "is_summary": bool(table.get("is_summary")),
+        "note": table.get("note"),
         "missing_fields": [field for field in REQUIRED_FIELDS.get(kind, ()) if field not in mapping],
     }
     if kind == KIND_PRODUCTS and not summary["missing_fields"]:
@@ -1262,7 +1299,16 @@ async def _known_fingerprints(db, owner_id: str, store_id: str, fingerprints: Li
 MAX_DRAFT_BYTES = 12 * 1024 * 1024
 
 
-async def create_draft(db, owner_id: str, store_id: str, user_id: str, filename: str, tables: List[Dict[str, Any]], model: Any = None) -> Dict[str, Any]:
+async def create_draft(
+    db,
+    owner_id: str,
+    store_id: str,
+    user_id: str,
+    filename: str,
+    tables: List[Dict[str, Any]],
+    model: Any = None,
+    file_warnings: Optional[List[str]] = None,
+) -> Dict[str, Any]:
     size = len(json.dumps([table["rows"] for table in tables], default=str, ensure_ascii=False).encode("utf-8"))
     if size > MAX_DRAFT_BYTES:
         raise ValueError("Ce fichier contient trop de données pour un seul import : découpez-le (par année, par exemple) et importez les parties l'une après l'autre.")
@@ -1279,6 +1325,8 @@ async def create_draft(db, owner_id: str, store_id: str, user_id: str, filename:
             "mapping": result.get("mapping") or {},
             "confidence": result.get("confidence", 0),
             "method": result.get("method"),
+            "is_summary": bool(table.get("is_summary")),
+            "note": table.get("note"),
         })
         await ensure_expense_categories(db, stored[-1], model)
     draft = {
@@ -1288,6 +1336,7 @@ async def create_draft(db, owner_id: str, store_id: str, user_id: str, filename:
         "created_by": user_id,
         "file_name": filename,
         "tables": stored,
+        "warnings": list(file_warnings or []),
         "created_at": utc_now(),
         "expires_at": utc_now() + DRAFT_TTL,
     }
@@ -1297,7 +1346,157 @@ async def create_draft(db, owner_id: str, store_id: str, user_id: str, filename:
 
 async def draft_summary(db, draft: Dict[str, Any]) -> Dict[str, Any]:
     tables = [await summarize_table(db, table, draft["owner_id"], draft["store_id"]) for table in draft["tables"]]
-    return {"draft_id": draft["draft_id"], "file_name": draft["file_name"], "tables": tables}
+    return {
+        "draft_id": draft["draft_id"],
+        "file_name": draft["file_name"],
+        "tables": tables,
+        "warnings": list(draft.get("warnings") or []),
+    }
+
+
+def _apply_row_values(table: Dict[str, Any], row: Dict[str, Any], values: Dict[str, Any]) -> None:
+    kind = table.get("kind")
+    allowed = ALIASES_BY_KIND.get(kind) or {}
+    mapping = table.setdefault("mapping", {})
+    columns = table.setdefault("columns", [])
+    for field, val in (values or {}).items():
+        if field not in allowed:
+            continue
+        col = mapping.get(field)
+        if not col:
+            col = field
+            if col not in columns:
+                columns.append(col)
+            mapping[field] = col
+        if isinstance(val, str):
+            row[col] = val.strip() if val.strip() != "" else None
+        else:
+            row[col] = val
+
+
+async def update_table_row(
+    db,
+    draft: Dict[str, Any],
+    index: int,
+    row_index: int,
+    values: Dict[str, Any],
+    model: Any = None,
+) -> Dict[str, Any]:
+    tables = draft["tables"]
+    if not 0 <= index < len(tables):
+        raise ValueError("Tableau introuvable")
+    table = tables[index]
+    rows = table["rows"]
+    if not 0 <= row_index < len(rows):
+        raise ValueError("Ligne introuvable")
+    _apply_row_values(table, rows[row_index], values)
+    category_map = await ensure_expense_categories(db, table, model)
+    await db.migration_drafts.update_one(
+        {"draft_id": draft["draft_id"]},
+        {"$set": {
+            f"tables.{index}.rows": rows,
+            f"tables.{index}.columns": table["columns"],
+            f"tables.{index}.mapping": table["mapping"],
+            f"tables.{index}.category_map": category_map,
+        }},
+    )
+    return await summarize_table(db, table, draft["owner_id"], draft["store_id"])
+
+
+async def delete_table_row(db, draft: Dict[str, Any], index: int, row_index: int) -> Dict[str, Any]:
+    tables = draft["tables"]
+    if not 0 <= index < len(tables):
+        raise ValueError("Tableau introuvable")
+    table = tables[index]
+    rows = table["rows"]
+    if not 0 <= row_index < len(rows):
+        raise ValueError("Ligne introuvable")
+    rows.pop(row_index)
+    await db.migration_drafts.update_one(
+        {"draft_id": draft["draft_id"]},
+        {"$set": {f"tables.{index}.rows": rows}},
+    )
+    return await summarize_table(db, table, draft["owner_id"], draft["store_id"])
+
+
+async def add_table_row(
+    db,
+    draft: Dict[str, Any],
+    index: int,
+    values: Dict[str, Any],
+    model: Any = None,
+) -> Dict[str, Any]:
+    tables = draft["tables"]
+    if not 0 <= index < len(tables):
+        raise ValueError("Tableau introuvable")
+    table = tables[index]
+    new_row: Dict[str, Any] = {}
+    _apply_row_values(table, new_row, values)
+    if not any(_cell_text(v) for v in new_row.values()):
+        raise ValueError("Renseignez au moins un champ avant d'ajouter la ligne.")
+    table["rows"].append(new_row)
+    category_map = await ensure_expense_categories(db, table, model)
+    await db.migration_drafts.update_one(
+        {"draft_id": draft["draft_id"]},
+        {"$set": {
+            f"tables.{index}.rows": table["rows"],
+            f"tables.{index}.columns": table["columns"],
+            f"tables.{index}.mapping": table["mapping"],
+            f"tables.{index}.category_map": category_map,
+        }},
+    )
+    return await summarize_table(db, table, draft["owner_id"], draft["store_id"])
+
+
+async def append_tables_to_draft(
+    db,
+    draft: Dict[str, Any],
+    added_filename: str,
+    new_tables: List[Dict[str, Any]],
+    model: Any = None,
+    file_warnings: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    stored = list(draft.get("tables") or [])
+    for table in new_tables:
+        result = await classify_table(table, model)
+        entry = {
+            "index": len(stored),
+            "name": table["name"],
+            "columns": table["columns"],
+            "rows": table["rows"],
+            "kind": result.get("kind") or KIND_IGNORE,
+            "mapping": result.get("mapping") or {},
+            "confidence": result.get("confidence", 0),
+            "method": result.get("method"),
+            "is_summary": bool(table.get("is_summary")),
+            "note": table.get("note"),
+        }
+        await ensure_expense_categories(db, entry, model)
+        stored.append(entry)
+
+    size = len(json.dumps([t["rows"] for t in stored], default=str, ensure_ascii=False).encode("utf-8"))
+    if size > MAX_DRAFT_BYTES:
+        raise ValueError("Ce lot dépasse la capacité maximale d'un seul import : importez d'abord les éléments actuels.")
+
+    combined_name = draft.get("file_name") or ""
+    if added_filename and added_filename not in combined_name:
+        combined_name = f"{combined_name}, {added_filename}" if combined_name else added_filename
+    if len(combined_name) > 120:
+        combined_name = f"{len(stored)} documents sélectionnés"
+
+    warnings = list(draft.get("warnings") or [])
+    for warning in (file_warnings or []):
+        if warning not in warnings:
+            warnings.append(warning)
+
+    draft["tables"] = stored
+    draft["file_name"] = combined_name
+    draft["warnings"] = warnings
+    await db.migration_drafts.update_one(
+        {"draft_id": draft["draft_id"]},
+        {"$set": {"tables": stored, "file_name": combined_name, "warnings": warnings}},
+    )
+    return await draft_summary(db, draft)
 
 
 async def get_draft(db, draft_id: str, owner_id: str) -> Dict[str, Any]:

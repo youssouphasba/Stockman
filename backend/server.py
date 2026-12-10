@@ -7764,35 +7764,111 @@ class MigrationConfirm(BaseModel):
     unnamed_label: Optional[str] = None
 
 
+class MigrationRowValues(BaseModel):
+    values: Dict[str, Any] = {}
+
+
+async def _extract_migration_tables_from_uploads(
+    uploads: List[UploadFile],
+    user: User,
+    model: Any,
+) -> Tuple[List[Dict[str, Any]], List[str], str]:
+    valid_uploads = [u for u in uploads if u is not None]
+    if not valid_uploads:
+        raise HTTPException(status_code=400, detail="Aucun fichier reçu.")
+    if len(valid_uploads) > data_migration.MAX_FILES_PER_BATCH:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Maximum {data_migration.MAX_FILES_PER_BATCH} fichiers par analyse : envoyez les suivants juste après.",
+        )
+
+    all_tables: List[Dict[str, Any]] = []
+    warnings: List[str] = []
+    filenames: List[str] = []
+    ai_docs_used = 0
+    last_error: Optional[str] = None
+    last_status = 400
+
+    for upload in valid_uploads:
+        filename = upload.filename or "fichier"
+        filenames.append(filename)
+        content = await upload.read()
+        if len(content) > data_migration.MAX_FILE_SIZE:
+            msg = f"{filename} : fichier trop volumineux (10 Mo maximum)."
+            if len(valid_uploads) == 1:
+                raise HTTPException(status_code=413, detail=msg)
+            warnings.append(msg)
+            last_error = msg
+            last_status = 413
+            continue
+        if not content:
+            msg = f"{filename} : fichier vide."
+            if len(valid_uploads) == 1:
+                raise HTTPException(status_code=400, detail="Le fichier est vide.")
+            warnings.append(msg)
+            last_error = msg
+            continue
+        try:
+            if data_migration.is_document(filename, upload.content_type):
+                if model is None:
+                    msg = "La lecture des PDF et des photos est momentanément indisponible. Utilisez un fichier Excel ou CSV."
+                    if len(valid_uploads) == 1:
+                        raise HTTPException(status_code=503, detail=msg)
+                    warnings.append(f"{filename} : {msg}")
+                    last_error = msg
+                    last_status = 503
+                    continue
+                mime_type = data_migration.document_mime_type(filename, upload.content_type)
+                tables = await data_migration.ai_read_document(content, mime_type, filename, model)
+                ai_docs_used += 1
+            else:
+                tables = data_migration.read_tables(content, filename)
+            all_tables.extend(tables)
+        except HTTPException:
+            raise
+        except ValueError as exc:
+            msg = str(exc)
+            warnings.append(f"{filename} : {msg}" if filename not in msg else msg)
+            last_error = msg
+        except Exception as exc:
+            logger.error(f"Data migration analyze failed ({filename}): {exc}")
+            msg = f"{filename} : ce fichier n'a pas pu être lu. Vérifiez qu'il s'agit d'un fichier Excel, CSV, PDF ou d'une photo nette."
+            warnings.append(msg)
+            last_error = msg
+
+    for _ in range(ai_docs_used):
+        await track_ai_usage(user.user_id, "data_migration_document", plan=_resolve_ai_plan(user))
+
+    if not all_tables:
+        if len(warnings) > 1:
+            raise HTTPException(status_code=last_status, detail="\n".join(warnings[:4]))
+        raise HTTPException(status_code=last_status, detail=last_error or "Ce fichier n'a pas pu être lu.")
+
+    label = ", ".join(filenames)
+    if len(label) > 120:
+        label = f"{len(filenames)} fichiers ({filenames[0]}…)"
+    return all_tables, warnings, label
+
+
 @api_router.post("/data-migration/analyze")
 @limiter.limit("30/hour")
-async def analyze_migration_file(request: Request, file: UploadFile = File(...), user: User = Depends(require_auth)):
-    """Étape 1 : lit le fichier, reconnaît produits et ventes, renvoie l'aperçu sans rien enregistrer."""
+async def analyze_migration_file(
+    request: Request,
+    file: Optional[UploadFile] = File(None),
+    files: Optional[List[UploadFile]] = File(None),
+    user: User = Depends(require_auth),
+):
+    """Étape 1 : lit un ou plusieurs fichiers/photos, reconnaît produits/clients/ventes/dépenses, renvoie l'aperçu sans rien enregistrer."""
     owner_id, store_id = _migration_owner_context(user)
-    content = await file.read()
-    if len(content) > data_migration.MAX_FILE_SIZE:
-        raise HTTPException(status_code=413, detail="Fichier trop volumineux (10 Mo au maximum) : découpez-le et importez les parties l'une après l'autre.")
-    if not content:
-        raise HTTPException(status_code=400, detail="Le fichier est vide.")
-    filename = file.filename or "fichier"
     model = _migration_model()
+    uploads = [u for u in ([file] + list(files or [])) if u is not None]
+    tables, warnings, label = await _extract_migration_tables_from_uploads(uploads, user, model)
     try:
-        if data_migration.is_document(filename, file.content_type):
-            if model is None:
-                raise HTTPException(status_code=503, detail="La lecture des PDF et des photos est momentanément indisponible. Utilisez un fichier Excel ou CSV.")
-            mime_type = data_migration.document_mime_type(filename, file.content_type)
-            tables = await data_migration.ai_read_document(content, mime_type, filename, model)
-            await track_ai_usage(user.user_id, "data_migration_document", plan=_resolve_ai_plan(user))
-        else:
-            tables = data_migration.read_tables(content, filename)
-        return await data_migration.create_draft(db, owner_id, store_id, user.user_id, filename, tables, model)
-    except HTTPException:
-        raise
+        return await data_migration.create_draft(
+            db, owner_id, store_id, user.user_id, label, tables, model, file_warnings=warnings
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:
-        logger.error(f"Data migration analyze failed: {exc}")
-        raise HTTPException(status_code=400, detail="Ce fichier n'a pas pu être lu. Vérifiez qu'il s'agit d'un fichier Excel, CSV, PDF ou d'une photo nette.")
 
 
 async def _load_migration_draft(draft_id: str, user: User) -> dict:
@@ -7817,6 +7893,70 @@ async def change_migration_table_mapping(draft_id: str, index: int, data: Migrat
     draft = await _load_migration_draft(draft_id, user)
     try:
         return await data_migration.change_table_mapping(db, draft, index, data.mapping, _migration_model())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@api_router.post("/data-migration/drafts/{draft_id}/append")
+@limiter.limit("30/hour")
+async def append_migration_files(
+    request: Request,
+    draft_id: str,
+    file: Optional[UploadFile] = File(None),
+    files: Optional[List[UploadFile]] = File(None),
+    user: User = Depends(require_auth),
+):
+    draft = await _load_migration_draft(draft_id, user)
+    model = _migration_model()
+    uploads = [u for u in ([file] + list(files or [])) if u is not None]
+    tables, warnings, label = await _extract_migration_tables_from_uploads(uploads, user, model)
+    try:
+        return await data_migration.append_tables_to_draft(
+            db, draft, label, tables, model=model, file_warnings=warnings
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@api_router.put("/data-migration/drafts/{draft_id}/tables/{index}/rows/{row_index}")
+async def update_migration_table_row(
+    draft_id: str,
+    index: int,
+    row_index: int,
+    data: MigrationRowValues,
+    user: User = Depends(require_auth),
+):
+    draft = await _load_migration_draft(draft_id, user)
+    try:
+        return await data_migration.update_table_row(db, draft, index, row_index, data.values, _migration_model())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@api_router.delete("/data-migration/drafts/{draft_id}/tables/{index}/rows/{row_index}")
+async def delete_migration_table_row(
+    draft_id: str,
+    index: int,
+    row_index: int,
+    user: User = Depends(require_auth),
+):
+    draft = await _load_migration_draft(draft_id, user)
+    try:
+        return await data_migration.delete_table_row(db, draft, index, row_index)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@api_router.post("/data-migration/drafts/{draft_id}/tables/{index}/rows")
+async def add_migration_table_row(
+    draft_id: str,
+    index: int,
+    data: MigrationRowValues,
+    user: User = Depends(require_auth),
+):
+    draft = await _load_migration_draft(draft_id, user)
+    try:
+        return await data_migration.add_table_row(db, draft, index, data.values, _migration_model())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 

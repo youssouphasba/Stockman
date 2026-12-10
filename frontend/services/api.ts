@@ -2205,6 +2205,9 @@ export type MigrationTable = {
   mapping: Record<string, string>;
   row_count: number;
   preview: Record<string, string>[];
+  editable_rows?: { row_index: number; values: Record<string, string> }[];
+  is_summary?: boolean;
+  note?: string | null;
   missing_fields: string[];
   errors?: { row?: number | null; error: string }[];
   error_count?: number;
@@ -2230,7 +2233,7 @@ export type MigrationTable = {
   debt_total?: number;
 };
 
-export type MigrationDraft = { draft_id: string; file_name: string; tables: MigrationTable[] };
+export type MigrationDraft = { draft_id: string; file_name: string; tables: MigrationTable[]; warnings?: string[] };
 
 export type MigrationReport = {
   batch_id: string;
@@ -2270,6 +2273,14 @@ export type MigrationBatch = {
 export const dataMigration = {
   analyze: (formData: FormData) =>
     rawRequest<MigrationDraft>('/data-migration/analyze', { method: 'POST', body: formData, timeoutMs: 180000 }),
+  append: (draftId: string, formData: FormData) =>
+    rawRequest<MigrationDraft>(`/data-migration/drafts/${draftId}/append`, { method: 'POST', body: formData, timeoutMs: 180000 }),
+  updateRow: (draftId: string, index: number, rowIndex: number, values: Record<string, any>) =>
+    rawRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/rows/${rowIndex}`, { method: 'PUT', body: { values }, timeoutMs: 60000 }),
+  deleteRow: (draftId: string, index: number, rowIndex: number) =>
+    rawRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/rows/${rowIndex}`, { method: 'DELETE', timeoutMs: 60000 }),
+  addRow: (draftId: string, index: number, values: Record<string, any>) =>
+    rawRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/rows`, { method: 'POST', body: { values }, timeoutMs: 60000 }),
   setKind: (draftId: string, index: number, kind: MigrationKind) =>
     rawRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/kind`, { method: 'PUT', body: { kind }, timeoutMs: 90000 }),
   setMapping: (draftId: string, index: number, mapping: Record<string, string>) =>
