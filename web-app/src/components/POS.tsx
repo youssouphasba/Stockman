@@ -90,6 +90,7 @@ export default function POS() {
     const [omStatus, setOmStatus] = useState<OrangeMoneyStatus | null>(null);
     const [omIntent, setOmIntent] = useState<OrangeMoneyIntent | null>(null);
     const [omLoading, setOmLoading] = useState(false);
+    const [showMobileMoneyOptions, setShowMobileMoneyOptions] = useState(false);
     const [omSimulating, setOmSimulating] = useState(false);
     const omCompletedRef = useRef<string | null>(null);
 
@@ -1332,16 +1333,32 @@ export default function POS() {
                             </div>
                         ) : (
                         <div className="space-y-3" id="pos-checkout">
-                            {omStatus?.merchant_code_configured && (
-                                <button
-                                    type="button"
-                                    onClick={() => void openOrangeMoneyQr()}
-                                    disabled={cart.length === 0 || submitting || omLoading}
-                                    className="w-full py-3 rounded-2xl bg-[#FF7900] text-white font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-[#e56d00] transition-all disabled:opacity-50 shadow-lg shadow-[#FF7900]/20"
-                                >
-                                    {omLoading ? <RefreshCw size={16} className="animate-spin" /> : <QrCode size={16} />}
-                                    QR Orange Money ({omStatus.merchant_code})
-                                </button>
+                            {/* Options Mobile Money dépliées au-dessus des boutons de paiement.
+                                Quand l'API Wave sera disponible, ajouter ici le bouton QR Wave
+                                à côté d'Orange Money : les deux sortiront au-dessus de Mobile. */}
+                            {showMobileMoneyOptions && (
+                                <div className="space-y-2">
+                                    {omStatus?.merchant_code_configured && (
+                                        <button
+                                            type="button"
+                                            onClick={() => { setShowMobileMoneyOptions(false); void openOrangeMoneyQr(); }}
+                                            disabled={cart.length === 0 || submitting || omLoading}
+                                            className="w-full py-3 rounded-2xl bg-[#FF7900] text-white font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-[#e56d00] transition-all disabled:opacity-50 shadow-lg shadow-[#FF7900]/20"
+                                        >
+                                            {omLoading ? <RefreshCw size={16} className="animate-spin" /> : <QrCode size={16} />}
+                                            QR Orange Money ({omStatus.merchant_code})
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => { setShowMobileMoneyOptions(false); handleCheckout('mobile_money'); }}
+                                        disabled={cart.length === 0 || submitting}
+                                        className="w-full py-3 rounded-2xl bg-amber-500 text-white font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-amber-600 transition-all disabled:opacity-50"
+                                    >
+                                        <Smartphone size={16} />
+                                        Mobile Money (autre opérateur)
+                                    </button>
+                                </div>
                             )}
                             <div className="grid grid-cols-3 gap-3">
                                 <button
@@ -1353,12 +1370,12 @@ export default function POS() {
                                     <span className="text-[10px] font-black uppercase tracking-widest">Cash</span>
                                 </button>
                                 <button
-                                    onClick={() => handleCheckout('mobile_money')}
+                                    onClick={() => setShowMobileMoneyOptions(prev => !prev)}
                                     disabled={cart.length === 0 || submitting}
                                     className="flex flex-col items-center gap-2 p-4 bg-amber-500 text-white rounded-2xl hover:bg-amber-600 transition-all disabled:opacity-50 group shadow-lg shadow-amber-500/10"
                                 >
                                     <Smartphone size={24} className="group-hover:scale-110 transition-transform" />
-                                    <span className="text-[10px] font-black uppercase tracking-widest">Mobile</span>
+                                    <span className="text-[10px] font-black uppercase tracking-widest">Mobile {showMobileMoneyOptions ? '▾' : '▴'}</span>
                                 </button>
                                 <button
                                     onClick={() => handleCheckout('credit')}

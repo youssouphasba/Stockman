@@ -219,6 +219,7 @@ function POSWorkspace() {
     const [omStatus, setOmStatus] = useState<OrangeMoneyStatus | null>(null);
     const [omIntent, setOmIntent] = useState<OrangeMoneyIntent | null>(null);
     const [omLoading, setOmLoading] = useState(false);
+    const [showMobileMoneyOptions, setShowMobileMoneyOptions] = useState(false);
     const [omSimulating, setOmSimulating] = useState(false);
     const omCompletedRef = useRef<string | null>(null);
 
@@ -1655,6 +1656,31 @@ function POSWorkspace() {
                     )}
                 </View>
             )}
+            {/* Options Mobile Money dépliées au-dessus des boutons de paiement.
+                Quand l'API Wave sera disponible, ajouter ici le bouton QR Wave
+                à côté d'Orange Money : les deux sortiront au-dessus de Mobile. */}
+            {showMobileMoneyOptions && (
+                <View style={{ marginBottom: 8, gap: 8 }}>
+                    {omStatus?.merchant_code_configured && (
+                        <TouchableOpacity
+                            style={[styles.payButton, { backgroundColor: '#FF7900', flex: undefined }, (paymentDisabled || omLoading) && { opacity: 0.5 }]}
+                            onPress={() => { setShowMobileMoneyOptions(false); void handleOpenOrangeMoneyQr(); }}
+                            disabled={paymentDisabled || omLoading}
+                        >
+                            {omLoading ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="qr-code-outline" size={20} color="#fff" />}
+                            <Text style={styles.payButtonText}>QR Orange Money</Text>
+                        </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                        style={[styles.payButton, { backgroundColor: colors.primary, flex: undefined }, paymentDisabled && { opacity: 0.5 }]}
+                        onPress={() => { setShowMobileMoneyOptions(false); handleCheckout('mobile_money'); }}
+                        disabled={paymentDisabled}
+                    >
+                        <Ionicons name="phone-portrait-outline" size={20} color="#fff" />
+                        <Text style={styles.payButtonText}>{t('pos.payment_mobile_money', 'Mobile Money')} (autre opérateur)</Text>
+                    </TouchableOpacity>
+                </View>
+            )}
             <View style={styles.paymentMethods}>
                 <GuideTarget id="pos.payCash" style={{ flex: 1 }}>
                 <TouchableOpacity
@@ -1669,11 +1695,12 @@ function POSWorkspace() {
 
                 <TouchableOpacity
                     style={[styles.payButton, { backgroundColor: colors.primary }, paymentDisabled && { opacity: 0.5 }]}
-                    onPress={() => handleCheckout('mobile_money')}
+                    onPress={() => setShowMobileMoneyOptions(prev => !prev)}
                     disabled={paymentDisabled}
                 >
                     <Ionicons name="phone-portrait-outline" size={20} color="#fff" />
                     <Text style={styles.payButtonText}>{t('pos.payment_mobile')}</Text>
+                    <Ionicons name={showMobileMoneyOptions ? 'chevron-down-outline' : 'chevron-up-outline'} size={16} color="#fff" />
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -1685,16 +1712,6 @@ function POSWorkspace() {
                     <Text style={styles.payButtonText}>{t('pos.payment_credit')}</Text>
                 </TouchableOpacity>
             </View>
-            {omStatus?.merchant_code_configured && (
-                <TouchableOpacity
-                    style={[styles.payButton, { backgroundColor: '#FF7900', marginTop: 8, flex: undefined }, (paymentDisabled || omLoading) && { opacity: 0.5 }]}
-                    onPress={() => void handleOpenOrangeMoneyQr()}
-                    disabled={paymentDisabled || omLoading}
-                >
-                    {omLoading ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="qr-code-outline" size={20} color="#fff" />}
-                    <Text style={styles.payButtonText}>QR Orange Money</Text>
-                </TouchableOpacity>
-            )}
         </View>
     );
 
