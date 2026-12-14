@@ -40,7 +40,7 @@ NUMBER_WORDS = {
 }
 STOPWORDS = {
     "de", "du", "des", "d", "le", "la", "les", "l", "et", "avec", "puis", "plus",
-    "the", "and", "of", "a", "au", "aux", "en", "y", "el", "los", "las",
+    "and", "of", "a", "au", "aux", "en", "y", "el", "los", "las",
 }
 MULTIPLIERS = {"fois", "x"}
 # Mots qui peuvent séparer la quantité du nom : « deux boîtes de paracétamol ».
@@ -92,18 +92,46 @@ def _common_prefix(left: str, right: str) -> int:
     return length
 
 
+def _phonetic(token: str) -> str:
+    """Empreinte phonétique légère pour les homophones fréquents (« gas » / « gaz » / « gaze »)."""
+    value = token.replace("ph", "f").replace("qu", "c").replace("k", "c").replace("y", "i").replace("z", "s")
+    value = re.sub(r"([a-z])\1+", r"\1", value)
+    if len(value) >= 4:
+        value = re.sub(r"(?:es|e|s|x)$", "", value)
+    return value
+
+
+def _is_measure_token(token: str) -> bool:
+    """Dosage ou contenance accolée à son unité (« 5l », « 1kg », « 40mg », « 600mg »)."""
+    return bool(re.fullmatch(r"\d+[a-z]+", token))
+
+
+def _is_significant_name_token(token: str) -> bool:
+    return _is_measure_token(token) or (len(token) >= 3 and not token.isdigit())
+
+
 def _tokens_match(said: str, expected: str, loose: bool = False) -> bool:
     if said == expected:
         return True
-    # Les mots très courts et les nombres doivent être exacts (« 40 » n'est pas « 400 »).
-    if min(len(said), len(expected)) < 3 or said.isdigit() or expected.isdigit():
+    said_digits = re.findall(r"\d+", said)
+    expected_digits = re.findall(r"\d+", expected)
+    if said_digits or expected_digits:
+        # Un dosage ou format chiffré ne doit jamais se confondre avec un autre (« 60mg » != « 600mg »).
+        if said_digits != expected_digits:
+            return False
+        if said.isdigit() or expected.isdigit():
+            return False
+    # Les mots très courts doivent rester très proches.
+    if min(len(said), len(expected)) < 3:
         return False
     # Début du mot bien compris, fin déformée : « oxybupreakain » pour « oxybuprocaïne ».
     if _common_prefix(said, expected) >= (LOOSE_PREFIX_LENGTH if loose else PREFIX_LENGTH):
         return True
-    if loose and min(len(said), len(expected)) < 4:
-        return False
-    threshold = LOOSE_TOKEN_THRESHOLD if loose else TOKEN_THRESHOLD
+    if loose and not said_digits and not expected_digits:
+        phonetic_said = _phonetic(said)
+        if len(phonetic_said) >= 3 and phonetic_said == _phonetic(expected):
+            return True
+    threshold = LOOSE_TOKEN_THRESHOLD if (loose and min(len(said), len(expected)) >= 4) else TOKEN_THRESHOLD
     return _ratio(said, expected, threshold) >= threshold
 
 
@@ -117,6 +145,20 @@ def _partial_match(tokens: List[str], free: List[int], significant: List[str], l
                 matched_name.add(name_index)
                 matched_text.append(index)
                 break
+    # Dosage ou format dit juste après le nom sans unité accolée (« abacavir 600 » -> « 600mg », « huile 5 » -> « 5l »).
+    if matched_text:
+        next_index = matched_text[-1] + 1
+        if (
+            next_index < len(tokens)
+            and tokens[next_index].isdigit()
+            and (matched_text[-1] == 0 or tokens[matched_text[-1]] not in MULTIPLIERS)
+        ):
+            spoken_digits = [tokens[next_index]]
+            for name_index, expected in enumerate(significant):
+                if name_index not in matched_name and _is_measure_token(expected) and re.findall(r"\d+", expected) == spoken_digits:
+                    matched_name.add(name_index)
+                    matched_text.append(next_index)
+                    break
     return matched_text, matched_name
 
 
@@ -196,14 +238,15 @@ def analyze_text(text: str, products: List[Dict[str, Any]]) -> Dict[str, List[Di
     #    quand un seul produit correspond : un doute ne doit pas remplir le panier.
     free = [
         index for index, token in enumerate(tokens)
-        if index not in taken and token not in STOPWORDS and token not in MULTIPLIERS and _number(token) is None and len(token) >= 3
+        if index not in taken and token not in STOPWORDS and token not in MULTIPLIERS
+        and _number(token) is None and (_is_measure_token(token) or len(token) >= 3)
     ]
     partial_candidates: List[Tuple[int, float, Tuple[int, ...], int]] = []
     if free:
         for position, (_product, name_tokens) in enumerate(catalog):
             if position in used_products:
                 continue
-            significant = [token for token in name_tokens if len(token) >= 3 and not token.isdigit()]
+            significant = [token for token in name_tokens if _is_significant_name_token(token)]
             if not significant:
                 continue
             matched_text, matched_name = _partial_match(tokens, free, significant, loose=False)
@@ -220,7 +263,12 @@ def analyze_text(text: str, products: List[Dict[str, Any]]) -> Dict[str, List[Di
         if span & taken:
             continue
         ambiguous = any(
-            other_position != position and other_count == count and other_coverage == coverage and span & set(other_indices)
+            other_position != position
+            and span & set(other_indices)
+            and (
+                other_count > count
+                or (other_count == count and not (coverage == 1.0 and other_coverage < 1.0))
+            )
             for other_count, other_coverage, other_indices, other_position in partial_candidates
         )
         if ambiguous:
@@ -241,7 +289,7 @@ def analyze_text(text: str, products: List[Dict[str, Any]]) -> Dict[str, List[Di
         for position, (_product, name_tokens) in enumerate(catalog):
             if position in used_products:
                 continue
-            significant = [token for token in name_tokens if len(token) >= 3 and not token.isdigit()]
+            significant = [token for token in name_tokens if _is_significant_name_token(token)]
             if not significant:
                 continue
             matched_text, matched_name = _partial_match(tokens, remaining, significant, loose=True)
@@ -252,7 +300,9 @@ def analyze_text(text: str, products: List[Dict[str, Any]]) -> Dict[str, List[Di
 
     suggestions = []
     for first_index in sorted(groups):
-        candidates = sorted(groups[first_index], key=lambda item: (-item[0], -item[1]))[:MAX_SUGGESTED_PRODUCTS]
+        best_count = max(candidate[0] for candidate in groups[first_index])
+        top_group = [candidate for candidate in groups[first_index] if candidate[0] == best_count]
+        candidates = sorted(top_group, key=lambda item: (-item[0], -item[1]))[:MAX_SUGGESTED_PRODUCTS]
         indices = sorted({index for candidate in candidates for index in candidate[2]})
         suggestions.append({
             "said": " ".join(words[index] for index in indices),
@@ -269,7 +319,7 @@ def analyze_text(text: str, products: List[Dict[str, Any]]) -> Dict[str, List[Di
 # Sans connaître les produits, la transcription se trompe (« gaze » entendu « gas », « eau »
 # entendu « oh ») et peut boucler sur un bruit. On donne donc le catalogue au modèle, qui
 # renvoie les produits qu'il a reconnus ; seuls les noms présents au catalogue sont retenus.
-MAX_CATALOG_NAMES = 500
+MAX_CATALOG_NAMES = 1500
 MAX_AI_CANDIDATES = 5
 
 
@@ -352,13 +402,19 @@ def parse_ai_response(raw: str, products: List[Dict[str, Any]]) -> Optional[Dict
     for item in data.get("items") or []:
         if not isinstance(item, dict):
             continue
-        found = by_name.get(normalize(str(item.get("name") or "")), [])
+        raw_name = str(item.get("name") or "").strip()
+        found = by_name.get(normalize(raw_name), [])
         quantity = _ai_quantity(item.get("quantity"))
+        if not found and raw_name:
+            # Si le modèle a légèrement tronqué un nom très long, on vérifie s'il désigne un produit unique.
+            fallback = analyze_text(raw_name, products)
+            if len(fallback["matches"]) == 1 and not fallback["suggestions"]:
+                found = [fallback["matches"][0]["product"]]
         if len(found) == 1 and found[0].get("product_id") not in used:
             used.add(found[0].get("product_id"))
             matches.append({"product": found[0], "qty": quantity})
         elif len(found) > 1:  # plusieurs produits portent ce nom : le commerçant choisit
-            suggestions.append({"said": str(item.get("name")), "qty": quantity, "products": found[:MAX_SUGGESTED_PRODUCTS]})
+            suggestions.append({"said": raw_name, "qty": quantity, "products": found[:MAX_SUGGESTED_PRODUCTS]})
     for entry in data.get("unsure") or []:
         if not isinstance(entry, dict):
             continue

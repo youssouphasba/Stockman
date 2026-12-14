@@ -165,6 +165,7 @@ function POSWorkspace() {
     const [isVoiceRecording, setIsVoiceRecording] = useState(false);
     const [isVoiceProcessing, setIsVoiceProcessing] = useState(false);
     const [showVoiceModal, setShowVoiceModal] = useState(false);
+    const [voiceAttempted, setVoiceAttempted] = useState(false);
     const [voiceTranscription, setVoiceTranscription] = useState('');
     const [voiceItems, setVoiceItems] = useState<any[]>([]);
     // Passages dictés qui correspondent à plusieurs produits : le commerçant choisit.
@@ -742,6 +743,7 @@ function POSWorkspace() {
             await voiceRecorder.record();
             setIsVoiceRecording(true);
             setShowVoiceModal(true);
+            setVoiceAttempted(false);
             setVoiceTranscription('');
             setVoiceItems([]);
             setVoiceSuggestions([]);
@@ -761,6 +763,7 @@ function POSWorkspace() {
             if (!uri) throw new Error('No recording URI');
             const base64 = await readVoiceRecordingBase64();
             const result = await aiApi.voiceToCart(base64, i18n.language, user?.active_store_id || undefined);
+            setVoiceAttempted(true);
             setVoiceTranscription(result?.transcription || '');
             setVoiceItems(result?.items || []);
             setVoiceSuggestions((result?.suggestions || []).filter((group: any) => group?.options?.length > 0));
@@ -780,8 +783,10 @@ function POSWorkspace() {
             .map((group, index) => (group.options || []).find((option: any) => option.product_id === voiceChoices[index]))
             .filter(Boolean);
         for (const item of [...voiceItems, ...chosenItems]) {
-            // Find the product in the full product list by product_id
-            const product = productList.find((p: Product) => p.product_id === item.product_id);
+            // Find the product in the loaded list, or fall back to the payload returned by voice-to-cart (large catalogs).
+            const product =
+                productList.find((p: Product) => p.product_id === item.product_id) ||
+                (item.product as Product | undefined);
             if (!product) continue;
             // Add requested quantity
             for (let i = 0; i < item.quantity; i++) {
@@ -789,6 +794,7 @@ function POSWorkspace() {
             }
         }
         setShowVoiceModal(false);
+        setVoiceAttempted(false);
         setVoiceItems([]);
         setVoiceSuggestions([]);
         setVoiceChoices({});
@@ -2219,7 +2225,7 @@ function POSWorkspace() {
                                     <Ionicons name="mic" size={20} color={colors.primary} />
                                     <Text style={styles.modalTitle}>{t('pos_screen.caisse_vocale')}</Text>
                                 </View>
-                                <TouchableOpacity onPress={() => { if (!isVoiceProcessing) { setShowVoiceModal(false); setVoiceItems([]); setVoiceSuggestions([]); setVoiceChoices({}); } }}>
+                                <TouchableOpacity onPress={() => { if (!isVoiceProcessing) { setShowVoiceModal(false); setVoiceAttempted(false); setVoiceItems([]); setVoiceSuggestions([]); setVoiceChoices({}); } }}>
                                     <Ionicons name="close" size={24} color={colors.text} />
                                 </TouchableOpacity>
                             </View>
@@ -2251,12 +2257,14 @@ function POSWorkspace() {
                             )}
 
                             {/* Results */}
-                            {!isVoiceRecording && !isVoiceProcessing && voiceTranscription !== '' && (
+                            {!isVoiceRecording && !isVoiceProcessing && (voiceAttempted || voiceTranscription !== '' || voiceItems.length > 0 || voiceSuggestions.length > 0) && (
                                 <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: 4 }} keyboardShouldPersistTaps="handled">
-                                    <View style={{ backgroundColor: colors.glass, borderRadius: 12, padding: 12, marginBottom: 16 }}>
-                                        <Text style={{ fontSize: 10, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', marginBottom: 4 }}>{t('pos_screen.vous_avez_dit')}</Text>
-                                        <Text style={{ fontSize: 13, color: colors.text, fontStyle: 'italic' }}>"{voiceTranscription}"</Text>
-                                    </View>
+                                    {voiceTranscription !== '' && (
+                                        <View style={{ backgroundColor: colors.glass, borderRadius: 12, padding: 12, marginBottom: 16 }}>
+                                            <Text style={{ fontSize: 10, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', marginBottom: 4 }}>{t('pos_screen.vous_avez_dit')}</Text>
+                                            <Text style={{ fontSize: 13, color: colors.text, fontStyle: 'italic' }}>"{voiceTranscription}"</Text>
+                                        </View>
+                                    )}
 
                                     {voiceItems.length > 0 || voiceSuggestions.length > 0 ? (
                                         <>
@@ -2333,7 +2341,7 @@ function POSWorkspace() {
                             )}
 
                             {/* Initial state — not yet recording */}
-                            {!isVoiceRecording && !isVoiceProcessing && voiceTranscription === '' && (
+                            {!isVoiceRecording && !isVoiceProcessing && !voiceAttempted && voiceTranscription === '' && voiceItems.length === 0 && voiceSuggestions.length === 0 && (
                                 <View style={{ alignItems: 'center', paddingVertical: 32 }}>
                                     <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.primary + '20', borderWidth: 2, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
                                         <Ionicons name="mic-outline" size={36} color={colors.primary} />

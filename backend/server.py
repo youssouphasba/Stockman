@@ -16720,12 +16720,19 @@ async def voice_to_cart(body: dict = Body(...), user: User = Depends(require_ope
     owner_id = get_owner_id(user)
     plan = _resolve_ai_plan(user)
 
-    audio_base64 = body.get("audio_base64", "")
+    audio_base64 = (body.get("audio_base64") or "").strip()
+    mime_type = (body.get("mime_type") or "audio/mp4").strip() or "audio/mp4"
     lang = body.get("lang", "fr")
     store_id = body.get("store_id")
 
     if not audio_base64:
         raise HTTPException(status_code=400, detail="audio_base64 required")
+
+    if audio_base64.startswith("data:") and "," in audio_base64:
+        header, audio_base64 = audio_base64.split(",", 1)
+        header_mime = header[5:].split(";", 1)[0].strip()
+        if header_mime:
+            mime_type = header_mime
 
     await check_ai_limit(user, "voice_to_cart")
 
@@ -16738,21 +16745,36 @@ async def voice_to_cart(body: dict = Body(...), user: User = Depends(require_ope
     genai.configure(api_key=api_key)
     model = build_gemini_model()
 
-    lang_names = {"fr": "French", "en": "English", "es": "Spanish", "ar": "Arabic", "pt": "Portuguese", "wo": "Wolof", "ff": "Fula"}
-    lang_name = lang_names.get(lang, "French")
+    lang_code = (lang or "fr").lower().split("-")[0].split("_")[0]
+    lang_names = {
+        "fr": "French", "en": "English", "es": "Spanish", "ar": "Arabic",
+        "pt": "Portuguese", "wo": "Wolof", "ff": "Fula", "de": "German",
+        "it": "Italian", "tr": "Turkish", "ru": "Russian", "zh": "Chinese",
+        "hi": "Hindi", "pl": "Polish", "ro": "Romanian",
+    }
+    lang_name = lang_names.get(lang_code, "French")
 
-    # Catalogue en stock de la boutique : il guide la reconnaissance des produits.
-    store_filter = {"store_id": store_id} if store_id else {}
-    products = await db.products.find(
-        {"owner_id": owner_id, **store_filter, "quantity": {"$gt": 0}}
-    ).limit(500).to_list(None)
+    # Catalogue actif et vendable de la boutique : il guide la reconnaissance des produits.
+    product_query = apply_store_scope(
+        {
+            "user_id": owner_id,
+            "is_active": {"$ne": False},
+            "$or": [
+                {"quantity": {"$gt": 0}},
+                {"production_mode": "on_demand"},
+            ],
+        },
+        user,
+        store_id,
+    )
+    products = await db.products.find(product_query, {"_id": 0}).limit(5000).to_list(None)
 
     import voice_cart
-    audio_part = {"inline_data": {"mime_type": "audio/m4a", "data": audio_base64}}
+    audio_part = {"inline_data": {"mime_type": mime_type, "data": audio_base64}}
     ai_analysis = None
     transcription = ""
     try:
-        response = model.generate_content(
+        response = await model.generate_content_async(
             [voice_cart.build_ai_prompt(products, lang_name), audio_part],
             generation_config={"temperature": 0, "response_mime_type": "application/json", "max_output_tokens": 4096},
         )
@@ -16766,7 +16788,10 @@ async def voice_to_cart(body: dict = Body(...), user: User = Depends(require_ope
         # Repli : transcription simple, puis recherche tolérante dans le catalogue.
         try:
             transcription_prompt = f"Transcribe exactly what is said in this audio in {lang_name}. Output only the transcription, once, no comments."
-            response = model.generate_content([transcription_prompt, audio_part], generation_config={"temperature": 0, "max_output_tokens": 1024})
+            response = await model.generate_content_async(
+                [transcription_prompt, audio_part],
+                generation_config={"temperature": 0, "max_output_tokens": 1024},
+            )
             transcription = voice_cart.collapse_repetitions((response.text or "").strip() if response else "")
         except Exception as e:
             unavailable = ai_health.user_message(e)
@@ -16783,13 +16808,21 @@ async def voice_to_cart(body: dict = Body(...), user: User = Depends(require_ope
     analysis = voice_cart.merge_analyses(ai_analysis, fuzzy_analysis) if ai_analysis else fuzzy_analysis
 
     def _voice_item(p: dict, quantity: int) -> dict:
+        unit_price = p.get("selling_price")
+        if unit_price is None:
+            unit_price = p.get("price", 0)
+        light_product = {
+            k: v for k, v in p.items()
+            if k not in ("images", "image_url", "description")
+        }
         return {
             "product_id": p.get("product_id"),
             "name": p.get("name"),
             "quantity": quantity,
-            "unit_price": p.get("price", 0),
+            "unit_price": unit_price or 0,
             "stock_available": p.get("quantity", 0),
             "barcode": p.get("barcode"),
+            "product": light_product,
         }
 
     items = [_voice_item(m["product"], m["qty"]) for m in analysis["matches"]]

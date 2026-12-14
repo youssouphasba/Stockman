@@ -96,6 +96,65 @@ class VoiceCartMatchingTest(unittest.TestCase):
         self.assertEqual(match_products_from_text("bonjour comment ça va", CATALOG), [])
         self.assertEqual(match_products_from_text("", CATALOG), [])
 
+    def test_short_first_word_matches_unique_long_product_name(self):
+        self.assertEqual(
+            names(match_products_from_text("eau", CATALOG)),
+            [("Eau pour préparation injectable - XXI- INSULINES ET AUTRES", 1)],
+        )
+
+    def test_ambiguous_first_word_with_different_name_lengths_is_suggested_not_auto_added(self):
+        extended = CATALOG + [product("Eau minérale")]
+        result = analyze_text("eau", extended)
+        self.assertEqual(result["matches"], [])
+        self.assertEqual(len(result["suggestions"]), 1)
+        self.assertEqual(
+            sorted(item["name"] for item in result["suggestions"][0]["products"]),
+            ["Eau minérale", "Eau pour préparation injectable - XXI- INSULINES ET AUTRES"],
+        )
+
+    def test_dosages_never_cross_match_and_disambiguate_variants(self):
+        pharmacy = [
+            product("Abacavir+Lamivudine 600mg/300mg comprimé"),
+            product("Abacavir+Lamivudine 60mg/30mg comprimé"),
+            product("Abacavir+Lamivudine 120mg/60mg comprimé sécable"),
+        ]
+        # Sans dosage précis, même si le nombre de mots diffère, les trois dosages sont proposés.
+        ambiguous = analyze_text("abacavir", pharmacy)
+        self.assertEqual(ambiguous["matches"], [])
+        self.assertEqual(len(ambiguous["suggestions"][0]["products"]), 3)
+
+        # Avec un dosage unique (avec ou sans « mg »), seul le bon dosage est retenu.
+        self.assertEqual(
+            names(match_products_from_text("abacavir 600mg", pharmacy)),
+            [("Abacavir+Lamivudine 600mg/300mg comprimé", 1)],
+        )
+        self.assertEqual(
+            names(match_products_from_text("2 abacavir 120", pharmacy)),
+            [("Abacavir+Lamivudine 120mg/60mg comprimé sécable", 2)],
+        )
+        # « 60 » apparaît dans « 60mg/30mg » et « 120mg/60mg », mais jamais dans « 600mg/300mg ».
+        sixty = analyze_text("2 abacavir 60", pharmacy)
+        self.assertEqual(sixty["matches"], [])
+        self.assertEqual(sixty["suggestions"][0]["qty"], 2)
+        self.assertEqual(
+            sorted(item["name"] for item in sixty["suggestions"][0]["products"]),
+            [
+                "Abacavir+Lamivudine 120mg/60mg comprimé sécable",
+                "Abacavir+Lamivudine 60mg/30mg comprimé",
+            ],
+        )
+
+    def test_french_tea_and_phonetic_homophones(self):
+        shop = CATALOG + [product("Thé vert menthe"), product("Huile 5L"), product("Huile 1L")]
+        self.assertEqual(names(match_products_from_text("thé", shop)), [("Thé vert menthe", 1)])
+        self.assertEqual(names(match_products_from_text("huile 5", shop)), [("Huile 5L", 1)])
+        # « gas » (transcription phonétique de « gaze ») est proposé au choix.
+        gas_result = analyze_text("gas", CATALOG)
+        self.assertEqual(
+            [item["name"] for item in gas_result["suggestions"][0]["products"]],
+            ["Gaze pièce"],
+        )
+
 
 class CatalogGuidedRecognitionTest(unittest.TestCase):
     def test_prompt_lists_the_catalog(self):
@@ -131,6 +190,18 @@ class CatalogGuidedRecognitionTest(unittest.TestCase):
         merged = merge_analyses(model, fuzzy)
         self.assertEqual(names(merged["matches"]), [("Gaze pièce", 2)])
         self.assertEqual(len(merged["suggestions"]), 1)
+
+    def test_slightly_shortened_ai_product_name_still_resolves_when_unique(self):
+        raw = json.dumps({
+            "transcription": "eau",
+            "items": [{"name": "Eau pour préparation injectable", "quantity": 1}],
+            "unsure": [],
+        })
+        result = parse_ai_response(raw, CATALOG)
+        self.assertEqual(
+            names(result["matches"]),
+            [("Eau pour préparation injectable - XXI- INSULINES ET AUTRES", 1)],
+        )
 
 
 if __name__ == "__main__":
