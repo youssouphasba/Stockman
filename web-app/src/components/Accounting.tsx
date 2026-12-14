@@ -2233,7 +2233,12 @@ export default function Accounting() {
                                                         <p className="text-xs text-slate-400 mt-2 truncate">
                                                             {sale.items.map((item) => item.product_name).filter(Boolean).join(', ') || 'Vente'}
                                                         </p>
-                                                        <p className="text-[11px] font-bold text-primary mt-1.5">Voir le détail ({sale.items.length}) ›</p>
+                                                        <p className="text-[11px] font-bold text-primary mt-1.5">
+                                                            Voir le détail ({sale.items.length}) ›
+                                                            {(sale.returned_total || 0) > 0 && sale.status !== 'cancelled' ? (
+                                                                <span className="ml-2 text-amber-300">· Retour (-{formatCurrency(sale.returned_total || 0)})</span>
+                                                            ) : null}
+                                                        </p>
                                                     </button>
                                                     <div className="text-right shrink-0">
                                                         <p className="text-white font-black text-lg">{formatCurrency(sale.total_amount)}</p>
@@ -2366,6 +2371,10 @@ export default function Accounting() {
                         : undefined
                 }
                 invoiceActionLabel={selectedSaleDetail?.invoice_id ? `Voir ${selectedSaleDetail.invoice_label || 'facture'}` : 'Créer une facture'}
+                onSaleUpdated={(updatedSale) => {
+                    setSelectedSaleDetail((prev) => prev ? { ...prev, ...updatedSale, item_count: updatedSale.items?.length ?? prev.item_count } : null);
+                    void loadData();
+                }}
             />
 
             {/* Free Invoice Creation Modal */}

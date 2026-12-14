@@ -2876,6 +2876,10 @@ export const sales = {
   create: (data: SaleCreate) => request<Sale>('/sales', { method: 'POST', body: data }),
   cancel: (saleId: string, reason?: string) =>
     request<Sale>(`/sales/${saleId}/cancel`, { method: 'POST', body: reason ? { reason } : {} }),
+  returnItems: (
+    saleId: string,
+    data: { items: { item_index: number; quantity: number }[]; restock: boolean; reason?: string },
+  ) => request<Sale>(`/sales/${saleId}/return`, { method: 'POST', body: data }),
   // Le résumé IA coûte un appel Gemini : seule la carte Prévisions de l'accueil le demande.
   forecast: (withAiSummary = false) => request<SalesForecastResponse>(`/sales/forecast${withAiSummary ? '?with_ai_summary=true' : ''}`),
 };
@@ -3190,6 +3194,8 @@ export type SaleItem = {
   sold_unit?: string;
   measurement_type?: 'unit' | 'weight' | 'volume';
   pricing_unit?: string;
+  original_quantity?: number;
+  returned_quantity?: number;
 };
 
 export type Sale = {
@@ -3210,6 +3216,23 @@ export type Sale = {
   notes?: string;
   cancelled_at?: string;
   cancellation_reason?: string;
+  returns?: SaleReturnRecord[];
+  returned_total?: number;
+  original_total_amount?: number;
+};
+
+export type SaleReturnRecord = {
+  return_id: string;
+  created_at: string;
+  restock: boolean;
+  reason?: string | null;
+  total_refund: number;
+  items: {
+    product_id?: string;
+    product_name?: string;
+    quantity: number;
+    refund_amount: number;
+  }[];
 };
 
 export type AccountingSaleHistoryItem = {
@@ -3233,6 +3256,9 @@ export type AccountingSaleHistoryItem = {
   invoice_issued_at?: string;
   cancelled_at?: string;
   cancellation_reason?: string;
+  returns?: SaleReturnRecord[];
+  returned_total?: number;
+  original_total_amount?: number;
 };
 
 export type SaleCreate = {

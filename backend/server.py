@@ -4035,6 +4035,8 @@ class SaleItem(BaseModel):
     sold_unit: Optional[str] = None
     measurement_type: Optional[str] = None
     pricing_unit: Optional[str] = None
+    original_quantity: Optional[float] = None
+    returned_quantity: float = 0.0
 
 class Sale(BaseModel):
     sale_id: str = Field(default_factory=lambda: f"sale_{uuid.uuid4().hex[:12]}")
@@ -4070,6 +4072,9 @@ class Sale(BaseModel):
     cancelled_at: Optional[datetime] = None
     cancelled_by_user_id: Optional[str] = None
     cancellation_reason: Optional[str] = None
+    returns: List[dict] = Field(default_factory=list)
+    returned_total: float = 0.0
+    original_total_amount: Optional[float] = None
     source: str = "physical"  # physical | ecommerce (vente créée à la livraison d'une commande en ligne) | import (reprise d'un ancien logiciel)
     ecommerce_order_id: Optional[str] = None
     import_batch_id: Optional[str] = None  # lot de reprise des données, pour l'annulation
@@ -4093,6 +4098,17 @@ class SaleCreate(BaseModel):
     service_type: Optional[str] = "dine_in"
 
 class SaleCancelRequest(BaseModel):
+    reason: Optional[str] = None
+
+
+class SaleReturnItemInput(BaseModel):
+    item_index: int
+    quantity: float
+
+
+class SaleReturnRequest(BaseModel):
+    items: List[SaleReturnItemInput]
+    restock: bool = True
     reason: Optional[str] = None
 
 class Table(BaseModel):
@@ -23620,6 +23636,267 @@ async def cancel_sale(
     await fiscal_record_cancellation(owner_id, updated_sale, actor_id=user.user_id, reason=cancel_data.reason)
     return Sale(**updated_sale)
 
+
+def compute_sale_return_mutation(
+    sale_doc: dict,
+    requested_items: List[Any],
+    restock: bool,
+    reason: Optional[str],
+    actor_user_id: str,
+    now: datetime,
+) -> dict:
+    """Calcule les quantités restantes, montants nets, réduction de dette et entrées stock pour un retour client."""
+    import copy
+
+    if not requested_items:
+        raise ValueError("Sélectionnez au moins un article à retourner.")
+
+    items = copy.deepcopy(list(sale_doc.get("items") or []))
+    if not items:
+        raise ValueError("Cette vente ne contient aucun article.")
+
+    seen_indices = set()
+    stock_entries: List[dict] = []
+
+    for req in requested_items:
+        idx = req["item_index"] if isinstance(req, dict) else int(req.item_index)
+        raw_qty = req["quantity"] if isinstance(req, dict) else float(req.quantity)
+        if idx in seen_indices:
+            raise ValueError("Article sélectionné en double.")
+        if idx < 0 or idx >= len(items):
+            raise ValueError("Article introuvable dans cette vente.")
+        seen_indices.add(idx)
+
+        item = items[idx]
+        remaining = round(float(item.get("quantity") or 0), 4)
+        qty = round(float(raw_qty or 0), 4)
+        if qty <= 0:
+            raise ValueError("La quantité retournée doit être supérieure à zéro.")
+        if remaining <= 0 or qty > remaining + 1e-6:
+            raise ValueError(
+                f"Quantité retournée invalide pour {item.get('product_name') or 'cet article'} (restant : {remaining:g})."
+            )
+        qty = min(qty, remaining)
+
+        item_total = float(item.get("total") or 0)
+        is_line_full = abs(qty - remaining) <= 1e-6
+        line_refund = round(item_total, 2) if is_line_full else round((item_total / remaining) * qty, 2)
+
+        if item.get("original_quantity") is None:
+            item["original_quantity"] = round(remaining + float(item.get("returned_quantity") or 0), 4)
+        item["returned_quantity"] = round(float(item.get("returned_quantity") or 0) + qty, 4)
+        new_remaining = max(0.0, round(remaining - qty, 4))
+        if item.get("sold_quantity_input") is not None and remaining > 0:
+            ratio = new_remaining / remaining
+            item["sold_quantity_input"] = max(0.0, round(float(item["sold_quantity_input"]) * ratio, 4))
+        item["quantity"] = new_remaining
+        item["total"] = max(0.0, round(item_total - line_refund, 2))
+
+        stock_entries.append({
+            "item_index": idx,
+            "product_id": item.get("product_id"),
+            "product_name": item.get("product_name") or "Article",
+            "quantity": qty,
+            "refund_amount": line_refund,
+        })
+
+    current_total = round(float(sale_doc.get("total_amount") or 0), 2)
+    raw_refund = round(sum(entry["refund_amount"] for entry in stock_entries), 2)
+    total_refund = min(current_total, raw_refund)
+    new_total_amount = max(0.0, round(current_total - total_refund, 2))
+    prior_returned = round(float(sale_doc.get("returned_total") or 0), 2)
+    original_total_amount = round(
+        float(sale_doc.get("original_total_amount") if sale_doc.get("original_total_amount") is not None else (current_total + prior_returned)),
+        2,
+    )
+    new_returned_total = round(prior_returned + total_refund, 2)
+
+    existing_credit_debt = float(
+        sale_doc.get("credit_debt_applied")
+        if sale_doc.get("credit_debt_applied") is not None
+        else (current_total if sale_doc.get("payment_method") == "credit" else 0.0)
+    )
+    debt_reduction = min(round(existing_credit_debt, 2), total_refund)
+    new_credit_debt = max(0.0, round(existing_credit_debt - debt_reduction, 2))
+
+    payments = [
+        {"method": p.get("method"), "amount": round(float(p.get("amount") or 0), 2)}
+        for p in (sale_doc.get("payments") or [])
+        if isinstance(p, dict)
+    ]
+    if payments and total_refund > 0:
+        left_to_reduce = total_refund
+        for p in payments:
+            if left_to_reduce <= 0:
+                break
+            if p.get("method") == "credit" and debt_reduction > 0:
+                ded = min(p["amount"], debt_reduction, left_to_reduce)
+                p["amount"] = round(p["amount"] - ded, 2)
+                left_to_reduce = round(left_to_reduce - ded, 2)
+        for p in payments:
+            if left_to_reduce <= 0:
+                break
+            ded = min(p["amount"], left_to_reduce)
+            p["amount"] = round(p["amount"] - ded, 2)
+            left_to_reduce = round(left_to_reduce - ded, 2)
+
+    is_full_return = all(round(float(i.get("quantity") or 0), 4) <= 0 for i in items)
+    return_record = {
+        "return_id": f"ret_{uuid.uuid4().hex[:10]}",
+        "created_at": now,
+        "created_by_user_id": actor_user_id,
+        "restock": bool(restock),
+        "reason": (reason or "").strip() or None,
+        "total_refund": total_refund,
+        "items": [
+            {
+                "product_id": e["product_id"],
+                "product_name": e["product_name"],
+                "quantity": e["quantity"],
+                "refund_amount": e["refund_amount"],
+            }
+            for e in stock_entries
+        ],
+    }
+
+    return {
+        "items": items,
+        "total_amount": new_total_amount,
+        "returned_total": new_returned_total,
+        "original_total_amount": original_total_amount,
+        "payments": payments,
+        "credit_debt_applied": new_credit_debt,
+        "total_refund": total_refund,
+        "debt_reduction": debt_reduction,
+        "return_record": return_record,
+        "is_full_return": is_full_return,
+        "stock_entries": stock_entries,
+    }
+
+
+@api_router.post("/sales/{sale_id}/return", response_model=Sale)
+async def return_sale_items(
+    sale_id: str,
+    return_data: SaleReturnRequest,
+    user: User = Depends(require_permission("pos", "write")),
+):
+    ensure_subscription_write_allowed(user)
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    now = datetime.now(timezone.utc)
+
+    sale = await db.sales.find_one({"sale_id": sale_id, "user_id": owner_id, "store_id": store_id}, {"_id": 0})
+    if not sale:
+        raise HTTPException(status_code=404, detail="Vente introuvable")
+    if sale.get("source") == data_migration.IMPORT_SOURCE:
+        raise HTTPException(status_code=400, detail="Vente reprise d'un ancien logiciel : retour impossible.")
+    if sale.get("status") != "completed":
+        raise HTTPException(status_code=400, detail="Seules les ventes validées peuvent faire l'objet d'un retour.")
+
+    try:
+        mutation = compute_sale_return_mutation(
+            sale,
+            return_data.items,
+            restock=return_data.restock,
+            reason=return_data.reason,
+            actor_user_id=user.user_id,
+            now=now,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    acting_user = user.model_copy(update={"active_store_id": sale.get("store_id") or user.active_store_id})
+    for entry in mutation["stock_entries"]:
+        product_id = entry.get("product_id")
+        qty = round_quantity(entry.get("quantity") or 0)
+        if not product_id or qty <= 0:
+            continue
+        product_doc = await db.products.find_one({"product_id": product_id, "user_id": owner_id}, {"_id": 0})
+        if not product_doc:
+            continue
+        if return_data.restock:
+            normalized_product = normalize_product_measurement_fields(product_doc)
+            product_mode = (normalized_product.get("production_mode") or "prepped").lower()
+            if product_mode in ("prepped", "hybrid"):
+                await create_stock_movement(
+                    StockMovementCreate(
+                        product_id=product_id,
+                        type="in",
+                        quantity=qty,
+                        reason="Retour client",
+                        source_type="sale_return",
+                        source_id=sale_id,
+                    ),
+                    acting_user,
+                )
+        else:
+            curr_qty = float(product_doc.get("quantity") or 0)
+            loss_movement = StockMovement(
+                product_id=product_id,
+                product_name=product_doc.get("name"),
+                user_id=owner_id,
+                store_id=product_doc.get("store_id") or store_id,
+                type="out",
+                quantity=qty,
+                reason=f"Retour client (abîmé){f' : {return_data.reason}' if return_data.reason else ''}",
+                previous_quantity=curr_qty,
+                new_quantity=curr_qty,
+                source_type="sale_return_loss",
+                source_id=sale_id,
+                kind="loss_damage",
+            )
+            await db.stock_movements.insert_one(loss_movement.model_dump())
+
+    customer_effects = {
+        "credit_debt_applied": _round_money(mutation["debt_reduction"]),
+        "loyalty_points_earned": 0,
+        "customer_total_spent_increment": _round_money(mutation["total_refund"]),
+    }
+    await _apply_sale_customer_effects(
+        owner_id,
+        sale.get("customer_id"),
+        customer_effects,
+        multiplier=-1,
+    )
+
+    update_fields: Dict[str, Any] = {
+        "items": mutation["items"],
+        "total_amount": mutation["total_amount"],
+        "returned_total": mutation["returned_total"],
+        "original_total_amount": mutation["original_total_amount"],
+        "payments": mutation["payments"],
+        "credit_debt_applied": mutation["credit_debt_applied"],
+    }
+    if mutation["is_full_return"]:
+        update_fields.update({
+            "status": "cancelled",
+            "cancelled_at": now,
+            "cancelled_by_user_id": user.user_id,
+            "cancellation_reason": (return_data.reason or "").strip() or "Retour client complet",
+        })
+
+    updated_sale = await db.sales.find_one_and_update(
+        {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id},
+        {"$set": update_fields, "$push": {"returns": mutation["return_record"]}},
+        return_document=True,
+    )
+    if not updated_sale:
+        raise HTTPException(status_code=404, detail="Vente introuvable")
+
+    updated_sale.pop("_id", None)
+    _invalidate_dashboard_ai_caches(owner_id, sale.get("store_id") or store_id)
+    if mutation["is_full_return"]:
+        await fiscal_record_cancellation(owner_id, updated_sale, actor_id=user.user_id, reason=update_fields.get("cancellation_reason"))
+
+    await log_activity(
+        user=user,
+        action="sale_return",
+        module="pos",
+        description=f"Retour produit sur vente #{sale_id[-4:].upper()} : -{mutation['total_refund']:.0f} FCFA",
+        details={"sale_id": sale_id, "refund": mutation["total_refund"], "restock": return_data.restock},
+    )
+    return Sale(**updated_sale)
+
 @api_router.post("/sales/{sale_id}/serve")
 async def serve_order(sale_id: str, user: User = Depends(get_current_user)):
     """Marquer une commande comme servie (plats livrés à la table). Disparaît du KDS, table reste occupée."""
@@ -26144,6 +26421,8 @@ async def get_accounting_sales_history(
             "status": sale.get("status", "completed"),
             "item_count": len(sale.get("items") or []),
             "items": sale.get("items") or [],
+            "returns": sale.get("returns") or [],
+            "returned_total": sale.get("returned_total", 0.0),
             "invoice_id": linked_invoice.get("invoice_id"),
             "invoice_number": linked_invoice.get("invoice_number"),
             "invoice_label": linked_invoice.get("invoice_label"),

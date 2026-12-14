@@ -2256,7 +2256,15 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
         hiddenWidgetKeys={hiddenDashboardWidgetKeys}
       />
       <AccountSwitcherModal visible={showAccountSwitcher} onClose={() => setShowAccountSwitcher(false)} />
-      <SaleDetailModal sale={selectedSale} onClose={() => setSelectedSale(null)} formatDate={formatDate} />
+      <SaleDetailModal
+        sale={selectedSale}
+        onClose={() => setSelectedSale(null)}
+        formatDate={formatDate}
+        onSaleUpdated={(updatedSale) => {
+          setSelectedSale(updatedSale);
+          void loadData();
+        }}
+      />
     </LinearGradient>
   );
 }

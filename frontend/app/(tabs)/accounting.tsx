@@ -2042,7 +2042,12 @@ function AccountingWorkspace() {
                                                             <Text style={[styles.saleMeta, { color: colors.text, fontWeight: '600' }]} numberOfLines={1}>
                                                                 {sale.items.map(i => i.product_name).join(', ') || t('accounting.articles_count', { count: sale.items.length })}
                                                             </Text>
-                                                            <Text style={styles.saleMeta}>{t('accounting.articles_short', { count: sale.items.length })} • {t(PAYMENT_LABELS[sale.payment_method] || sale.payment_method)}{sale.source === 'ecommerce' ? ' • E-com' : ''}{sale.source === 'import' ? ` • ${t('data_migration.imported_badge')}` : ''}</Text>
+                                                            <Text style={styles.saleMeta}>
+                                                                {t('accounting.articles_short', { count: sale.items.length })} • {t(PAYMENT_LABELS[sale.payment_method] || sale.payment_method)}
+                                                                {sale.source === 'ecommerce' ? ' • E-com' : ''}
+                                                                {sale.source === 'import' ? ` • ${t('data_migration.imported_badge')}` : ''}
+                                                                {(sale.returned_total || 0) > 0 && sale.status !== 'cancelled' ? ` • Retour (-${formatCurrency(sale.returned_total || 0)})` : ''}
+                                                            </Text>
                                                             <Text style={[styles.saleMeta, { color: colors.primary, fontWeight: '700', marginTop: 2 }]}>
                                                                 Voir le détail ({sale.items.length}) ›
                                                             </Text>
@@ -2677,6 +2682,10 @@ function AccountingWorkspace() {
                         }
                     } : undefined}
                     invoiceActionLabel={selectedSaleDetail?.invoice_id ? `Voir ${selectedSaleDetail.invoice_label || 'facture'}` : 'Créer facture'}
+                    onSaleUpdated={(updatedSale) => {
+                        setSelectedSaleDetail((prev) => prev ? { ...prev, ...updatedSale, item_count: updatedSale.items.length } : null);
+                        void loadData();
+                    }}
                 />
 
             </View >

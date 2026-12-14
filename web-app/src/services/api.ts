@@ -742,7 +742,12 @@ export type AccountingSaleHistoryItem = {
         product_name?: string;
         quantity: number;
         selling_price?: number;
+        discount_amount?: number;
         total?: number;
+        sold_quantity_input?: number;
+        sold_unit?: string;
+        original_quantity?: number;
+        returned_quantity?: number;
     }[];
     invoice_id?: string;
     invoice_number?: string;
@@ -752,6 +757,21 @@ export type AccountingSaleHistoryItem = {
     invoice_issued_at?: string;
     cancelled_at?: string;
     cancellation_reason?: string;
+    returns?: {
+        return_id: string;
+        created_at: string;
+        restock: boolean;
+        reason?: string | null;
+        total_refund: number;
+        items: {
+            product_id?: string;
+            product_name?: string;
+            quantity: number;
+            refund_amount: number;
+        }[];
+    }[];
+    returned_total?: number;
+    original_total_amount?: number;
 };
 
 export type CustomerInvoiceItem = {
@@ -2423,6 +2443,10 @@ export const sales = {
         }),
     cancel: (saleId: string, reason?: string) =>
         request<any>(`/sales/${saleId}/cancel`, { method: 'POST', body: reason ? { reason } : {} }),
+    returnItems: (
+        saleId: string,
+        data: { items: { item_index: number; quantity: number }[]; restock: boolean; reason?: string },
+    ) => request<any>(`/sales/${saleId}/return`, { method: 'POST', body: data }),
     forecast: () => request<any>('/sales/forecast'),
     productForecast: (productId: string) => request<any>(`/sales/forecast/${productId}`),
 };
