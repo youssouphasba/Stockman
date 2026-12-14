@@ -29037,11 +29037,12 @@ async def get_dashboard(user: User = Depends(require_operational_access)):
 
     today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday_start = today_start - timedelta(days=1)
-    month_start = datetime.now(timezone.utc) - timedelta(days=30)
+    month_start = today_start.replace(day=1)
+    query_start = min(month_start, yesterday_start)
 
     # Optimization: Use DB-level filtering and field selection for stats
     # Reduced memory by fetching only required fields: created_at, total_amount, tax_total
-    stats_query = apply_completed_sales_scope({**sales_query, "created_at": {"$gte": month_start}})
+    stats_query = apply_completed_sales_scope({**sales_query, "created_at": {"$gte": query_start}})
     stats_sales = await db.sales.find(
         stats_query,
         {"_id": 0, "created_at": 1, "total_amount": 1, "tax_total": 1}
@@ -29071,7 +29072,8 @@ async def get_dashboard(user: User = Depends(require_operational_access)):
                 today_sales.append(s)
             elif s_date >= yesterday_start:
                 yesterday_sales.append(s)
-            month_sales.append(s)  # Already filtered by $gte month_start in DB
+            if s_date >= month_start:
+                month_sales.append(s)
 
     today_revenue = sum(s.get("total_amount", 0) for s in today_sales)
     yesterday_revenue = sum(s.get("total_amount", 0) for s in yesterday_sales)

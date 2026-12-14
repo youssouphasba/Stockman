@@ -547,7 +547,7 @@ Modules configurables : Produits, Caisse, Comptabilité, CRM, Fournisseurs, Pers
 Sur mobile, le tableau de bord peut afficher les dernières données enregistrées pour le même compte et la même boutique pendant l'actualisation.
 
 ### Que montre le tableau de bord ?
-- **Chiffre d'Affaires** du jour et du mois
+- **Chiffre d'Affaires** du jour et du mois (cumulé depuis le 1er du mois civil en cours, cohérent avec la Compta)
 - **Nombre de produits** dans l'inventaire
 - **Valeur du stock** (coût total du stock disponible)
 - **Santé du stock** : produits en rupture, en stock bas, en surstock
