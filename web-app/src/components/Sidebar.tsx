@@ -60,6 +60,7 @@ interface SidebarProps {
         has_production: boolean;
         is_restaurant?: boolean;
         sector?: string;
+        restaurant_service_mode?: string | null;
     };
     modules?: Record<string, boolean>;
 }
@@ -122,7 +123,8 @@ export default function Sidebar({
         return () => { active = false; };
     }, [user?.user_id, user?.plan]);
 
-    const isRestaurant = features?.is_restaurant || ['restaurant', 'traiteur'].includes(features?.sector || '');
+    const isRestaurant = features?.is_restaurant || ['restaurant', 'fast_food', 'traiteur', 'boulangerie'].includes(features?.sector || '');
+    const isCounterOnly = isRestaurant && features?.restaurant_service_mode === 'counter';
     const isProductionOnly = features?.has_production && !isRestaurant;
 
     // Helper: returns false only when explicitly disabled in modules
@@ -164,8 +166,10 @@ export default function Sidebar({
         { id: 'dashboard', icon: LayoutDashboard, label: t('dashboard.title'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'dashboard' },
         { id: 'multi_stores', icon: Store, label: t('sidebar.multi_stores'), roles: ['shopkeeper', 'staff', 'admin'], accountRole: 'org_admin', managerOnly: true },
         { id: 'pos', icon: ShoppingCart, label: t('sidebar.pos'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' },
-        { id: 'tables', icon: UtensilsCrossed, label: t('sidebar.tables'), roles: ['shopkeeper', 'staff', 'admin'] },
-        { id: 'reservations', icon: CalendarCheck, label: t('sidebar.reservations'), roles: ['shopkeeper', 'staff', 'admin'] },
+        ...(!isCounterOnly ? [
+            { id: 'tables', icon: UtensilsCrossed, label: t('sidebar.tables'), roles: ['shopkeeper', 'staff', 'admin'] },
+            { id: 'reservations', icon: CalendarCheck, label: t('sidebar.reservations'), roles: ['shopkeeper', 'staff', 'admin'] },
+        ] : []),
         { id: 'kitchen', icon: ChefHat, label: t('sidebar.kitchen'), roles: ['shopkeeper', 'staff', 'admin'] },
         { id: 'production', icon: Factory, label: t('sidebar.recipes'), roles: ['shopkeeper', 'staff', 'admin'] },
         { id: 'accounting', icon: TrendingUp, label: t('admin.segments.finance'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'accounting' },

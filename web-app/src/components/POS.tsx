@@ -40,6 +40,7 @@ import QuickCustomerModal from './QuickCustomerModal';
 import DigitalReceiptModal from './DigitalReceiptModal';
 import ChangeCalculatorModal from './ChangeCalculatorModal';
 import LineDiscountModal from './LineDiscountModal';
+import DishCustomizationModal, { DishCustomizationResult } from './DishCustomizationModal';
 import { syncService } from '../services/syncService';
 import { WifiOff, HelpCircle, QrCode, ExternalLink, RefreshCw } from 'lucide-react';
 import {
@@ -112,11 +113,15 @@ export default function POS() {
     const [weightedQuantityInput, setWeightedQuantityInput] = useState('1');
     const [weightedUnit, setWeightedUnit] = useState('g');
 
-    // Restaurant mode
+    // Restaurant / Fast-food mode
     const [restaurantMode, setRestaurantMode] = useState(false);
+    const [restaurantServiceMode, setRestaurantServiceMode] = useState<'table' | 'counter' | 'hybrid'>('table');
+    const [serviceType, setServiceType] = useState<'dine_in' | 'takeaway' | 'delivery'>('dine_in');
     const [tableList, setTableList] = useState<any[]>([]);
     const [selectedTable, setSelectedTable] = useState<any | null>(null);
     const [openOrderId, setOpenOrderId] = useState<string | null>(null);
+    const [openOrdersList, setOpenOrdersList] = useState<any[]>([]);
+    const [customizingProduct, setCustomizingProduct] = useState<any | null>(null);
     const [loadingTableOrder, setLoadingTableOrder] = useState(false);
     const [covers, setCovers] = useState(1);
     const [tipPercent, setTipPercent] = useState(0);
@@ -171,7 +176,11 @@ export default function POS() {
         try {
             setLoading(true);
             const featuresRes = await userFeaturesApi.get().catch(() => null);
-            const isRestaurantAccount = !!(featuresRes?.is_restaurant || ['restaurant', 'traiteur', 'boulangerie'].includes(featuresRes?.sector || ''));
+            const isRestaurantAccount = !!(featuresRes?.is_restaurant || ['restaurant', 'fast_food', 'traiteur', 'boulangerie'].includes(featuresRes?.sector || ''));
+            const resolvedServiceMode = (featuresRes?.restaurant_service_mode as 'table' | 'counter' | 'hybrid' | undefined)
+                || (featuresRes?.sector === 'fast_food' ? 'counter' : 'table');
+            setRestaurantServiceMode(resolvedServiceMode);
+            if (resolvedServiceMode === 'counter') setServiceType('takeaway');
             const [prodsRes, catsRes, custsRes, settingsRes, tablesRes] = await Promise.all([
                 productsApi.list(undefined, 0, 500, undefined, isRestaurantAccount ? true : undefined),
                 categoriesApi.list(),
@@ -192,6 +201,7 @@ export default function POS() {
             if (isRestaurantAccount) {
                 setRestaurantMode(true);
                 setTableList(Array.isArray(tablesRes) ? tablesRes : []);
+                restaurantOrders.listOpen().then((o) => setOpenOrdersList(Array.isArray(o) ? o : [])).catch(() => {});
             } else {
                 setRestaurantMode(false);
             }
@@ -312,7 +322,30 @@ export default function POS() {
         }
     };
 
+    const confirmCustomizedProduct = (result: DishCustomizationResult) => {
+        const product = customizingProduct;
+        setCustomizingProduct(null);
+        if (!product) return;
+        setCart((current) => [
+            ...current,
+            {
+                ...product,
+                selling_price: result.unitPrice,
+                cart_key: createCartKey('draft'),
+                quantity: 1,
+                item_notes: result.itemNotes || '',
+                selected_modifiers: result.selectedModifiers,
+                combo_choices: result.comboChoices,
+                persisted: false,
+            },
+        ]);
+    };
+
     const addToCart = (product: any) => {
+        if ((product.modifier_groups?.length || 0) > 0 || (product.combo_components?.length || 0) > 0) {
+            setCustomizingProduct(product);
+            return;
+        }
         if (isWeightedProduct(product)) {
             openWeightedModal(product);
             return;
@@ -365,7 +398,9 @@ export default function POS() {
             price: Math.round(item.selling_price * 100) / 100,
             discount_amount: Math.round(discountAmount * 100) / 100,
             item_notes: item.item_notes || undefined,
-            station: item.station || undefined,
+            station: item.station || item.kitchen_station || undefined,
+            selected_modifiers: item.selected_modifiers || undefined,
+            combo_choices: item.combo_choices || undefined,
             sold_quantity_input: item.sold_quantity_input,
             sold_unit: item.sold_unit,
         };
@@ -547,29 +582,33 @@ export default function POS() {
             const discountAmount = calculateDiscount();
 
             let result: any;
+            const effectiveMethod = payments && payments.length > 0 ? payments[0].method : method;
+            const sendDirectToKitchen = restaurantMode && !openOrderId && (restaurantServiceMode === 'counter' || !selectedTable);
             if (restaurantMode && openOrderId) {
-                // Finalize an existing open table order
+                // Finalize an existing open order (table or counter)
                 result = await restaurantOrders.finalize(openOrderId, {
-                    payment_method: method,
+                    payment_method: effectiveMethod,
                     payments: payments && payments.length > 1 ? payments : undefined,
                     tip_amount: calculateTipAmount() || undefined,
                     discount_amount: discountAmount || undefined,
                     service_charge_percent: serviceChargePercent || undefined,
-                    covers: covers > 1 ? covers : undefined,
+                    covers: covers >= 1 ? covers : undefined,
                 });
             } else {
                 const saleData: any = {
                     items: cart.map(buildSaleItemPayload),
                     total_amount: calculateGrandTotal(),
                     discount_amount: discountAmount,
-                    payment_method: method,
+                    payment_method: effectiveMethod,
                     customer_id: selectedCustomer?.customer_id,
                     terminal_id: selectedTerminal || undefined,
                     table_id: selectedTable?.table_id,
-                    covers: covers > 1 ? covers : undefined,
+                    covers: restaurantMode && covers >= 1 ? covers : undefined,
                     tip_amount: calculateTipAmount(),
                     service_charge_percent: serviceChargePercent,
                     notes: orderNotes || undefined,
+                    service_type: selectedTable ? 'dine_in' : serviceType,
+                    kitchen_sent: sendDirectToKitchen || undefined,
                 };
                 if (payments && payments.length > 1) saleData.payments = payments;
 
@@ -598,8 +637,11 @@ export default function POS() {
             setServiceChargePercent(0);
             setOrderNotes('');
             setIsReceiptOpen(true);
-            // Refresh table list to reflect freed table
-            if (restaurantMode) tablesApi.list().then(res => setTableList(Array.isArray(res) ? res : [])).catch(() => {});
+            // Refresh table list & open orders
+            if (restaurantMode) {
+                tablesApi.list().then(res => setTableList(Array.isArray(res) ? res : [])).catch(() => {});
+                restaurantOrders.listOpen().then(o => setOpenOrdersList(Array.isArray(o) ? o : [])).catch(() => {});
+            }
 
             // Refresh products
             const prodsRes = await productsApi.list(undefined, 0, 500);
@@ -706,28 +748,34 @@ export default function POS() {
                 const order = await restaurantOrders.getTableOrder(table.table_id);
                 if (order && order.items?.length > 0) {
                     // Map server items back to cart format
-                    const cartItems = order.items.map((item: any) => {
-                        const prod = allProducts.find(p => p.product_id === item.product_id);
-                        const itemPrice = item.selling_price ?? item.price ?? prod?.selling_price ?? 0;
-                        return {
-                            cart_key: createCartKey('persisted'),
-                            product_id: item.product_id,
-                            name: item.product_name || prod?.name || item.product_id,
-                            selling_price: itemPrice,
-                            tax_rate: item.tax_rate ?? prod?.tax_rate,
-                            quantity: item.quantity,
-                            sold_quantity_input: item.sold_quantity_input ?? item.quantity,
-                            sold_unit: item.sold_unit,
-                            pricing_unit: item.pricing_unit ?? prod?.pricing_unit,
-                            measurement_type: item.measurement_type ?? prod?.measurement_type,
-                            unit: prod?.unit,
-                            display_unit: prod?.display_unit ?? prod?.unit,
-                            image: prod?.image,
-                            item_notes: item.item_notes || '',
-                            station: item.station || prod?.kitchen_station,
-                            persisted: true,
-                        };
-                    });
+                    const cartItems = order.items
+                        .map((item: any, idx: number) => ({ item, idx }))
+                        .filter(({ item }: any) => !item.voided)
+                        .map(({ item, idx }: any) => {
+                            const prod = allProducts.find(p => p.product_id === item.product_id);
+                            const itemPrice = item.selling_price ?? item.price ?? prod?.selling_price ?? 0;
+                            return {
+                                cart_key: createCartKey('persisted'),
+                                item_index: idx,
+                                product_id: item.product_id,
+                                name: item.product_name || prod?.name || item.product_id,
+                                selling_price: itemPrice,
+                                tax_rate: item.tax_rate ?? prod?.tax_rate,
+                                quantity: item.quantity,
+                                sold_quantity_input: item.sold_quantity_input ?? item.quantity,
+                                sold_unit: item.sold_unit,
+                                pricing_unit: item.pricing_unit ?? prod?.pricing_unit,
+                                measurement_type: item.measurement_type ?? prod?.measurement_type,
+                                unit: prod?.unit,
+                                display_unit: prod?.display_unit ?? prod?.unit,
+                                image: prod?.image,
+                                item_notes: item.item_notes || '',
+                                selected_modifiers: item.selected_modifiers || [],
+                                combo_choices: item.combo_choices || [],
+                                station: item.station || prod?.kitchen_station,
+                                persisted: true,
+                            };
+                        });
                     setCart(cartItems);
                     setOpenOrderId(order.sale_id);
                     if (order.covers) setCovers(order.covers);
@@ -1020,7 +1068,27 @@ export default function POS() {
                                                 className="p-1 text-slate-500 hover:text-amber-400 transition-colors" title="Remise ligne">
                                                 <Tag size={14} />
                                             </button>
-                                            <button onClick={() => deleteFromCart(item.cart_key)} disabled={item.persisted} className="p-1 text-slate-600 hover:text-rose-400 transition-all disabled:opacity-30 disabled:cursor-not-allowed">
+                                            <button
+                                                onClick={async () => {
+                                                    if (item.persisted && openOrderId && typeof item.item_index === 'number') {
+                                                        const reason = window.prompt(`Motif d'annulation pour "${item.name}" :`, 'Erreur de saisie');
+                                                        if (reason === null) return;
+                                                        try {
+                                                            await restaurantOrders.voidItem(openOrderId, item.item_index, reason || 'Annulé en salle');
+                                                            if (selectedTable) await loadOpenTableOrder(selectedTable);
+                                                            else {
+                                                                setCart(prev => prev.filter(ci => ci.cart_key !== item.cart_key));
+                                                            }
+                                                        } catch (err: any) {
+                                                            setError(err?.message || 'Impossible d’annuler cette ligne.');
+                                                        }
+                                                    } else {
+                                                        deleteFromCart(item.cart_key);
+                                                    }
+                                                }}
+                                                title={item.persisted ? 'Annuler la ligne envoyée' : 'Retirer'}
+                                                className="p-1 text-slate-600 hover:text-rose-400 transition-all"
+                                            >
                                                 <Trash2 size={16} />
                                             </button>
                                         </div>
@@ -1081,11 +1149,69 @@ export default function POS() {
                         </div>
                     )}
 
-                    {/* Restaurant Options Panel */}
+                    {/* Restaurant / Fast-food Options Panel */}
                     {restaurantMode && (
                         <div className="pos-cart-surface mt-4 p-4 rounded-2xl border border-white/10 space-y-3">
-                            <div className="flex items-center justify-between">
-                                <span className="text-sm font-bold text-white">{t('pos.restaurant_options', 'Options restaurant')}</span>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-bold text-white">{restaurantServiceMode === 'counter' ? 'Service comptoir' : t('pos.restaurant_options', 'Options restaurant')}</span>
+                                {openOrdersList.length > 0 && (
+                                    <select
+                                        value={openOrderId || ''}
+                                        onChange={(e) => {
+                                            const chosen = openOrdersList.find(o => o.sale_id === e.target.value);
+                                            if (!chosen) return;
+                                            const tbl = chosen.table_id ? tableList.find(t => t.table_id === chosen.table_id) || null : null;
+                                            setSelectedTable(tbl);
+                                            setOpenOrderId(chosen.sale_id);
+                                            if (chosen.covers) setCovers(chosen.covers);
+                                            if (chosen.service_type) setServiceType(chosen.service_type);
+                                            setCart((chosen.items || []).map((it: any, idx: number) => ({ item: it, idx })).filter(({ item }: any) => !item.voided).map(({ item, idx }: any) => ({
+                                                cart_key: createCartKey('persisted'),
+                                                item_index: idx,
+                                                product_id: item.product_id,
+                                                name: item.product_name,
+                                                selling_price: item.selling_price ?? 0,
+                                                quantity: item.quantity,
+                                                item_notes: item.item_notes || '',
+                                                selected_modifiers: item.selected_modifiers || [],
+                                                combo_choices: item.combo_choices || [],
+                                                station: item.station || 'plat',
+                                                persisted: true,
+                                            })));
+                                        }}
+                                        className="bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold rounded-lg px-2 py-1 outline-none"
+                                    >
+                                        <option value="" className="bg-slate-900">En cours ({openOrdersList.length})</option>
+                                        {openOrdersList.map((o) => (
+                                            <option key={o.sale_id} value={o.sale_id} className="bg-slate-900">
+                                                {o.daily_order_number ? `#${String(o.daily_order_number).padStart(2, '0')} · ` : ''}{o.table_name || (o.service_type === 'delivery' ? 'Livraison' : 'Comptoir')}
+                                            </option>
+                                        ))}
+                                    </select>
+                                )}
+                            </div>
+                            <div className="grid grid-cols-3 gap-1.5">
+                                {[
+                                    { id: 'dine_in' as const, label: 'Sur place' },
+                                    { id: 'takeaway' as const, label: 'À emporter' },
+                                    { id: 'delivery' as const, label: 'Livraison' },
+                                ].map((mode) => (
+                                    <button
+                                        key={mode.id}
+                                        type="button"
+                                        onClick={() => {
+                                            setServiceType(mode.id);
+                                            if (mode.id !== 'dine_in' && selectedTable && !openOrderId) setSelectedTable(null);
+                                        }}
+                                        className={`py-1.5 rounded-xl text-xs font-bold border transition ${
+                                            serviceType === mode.id
+                                                ? 'border-primary bg-primary/20 text-primary'
+                                                : 'border-white/10 bg-white/5 text-slate-400 hover:border-white/20'
+                                        }`}
+                                    >
+                                        {mode.label}
+                                    </button>
+                                ))}
                             </div>
 
                             {/* Table selector */}
@@ -1241,7 +1367,7 @@ export default function POS() {
                         {error && <p className="text-xs text-rose-400 bg-rose-500/10 p-3 rounded-xl border border-rose-500/20">{error}</p>}
 
                         {/* Restaurant: Send to kitchen (open order) */}
-                        {restaurantMode && draftCartItems.length > 0 && (
+                        {restaurantMode && restaurantServiceMode !== 'counter' && draftCartItems.length > 0 && (
                             <button
                                 onClick={async () => {
                                     if (submitting) return;
@@ -1249,20 +1375,29 @@ export default function POS() {
                                     setError(null);
                                     try {
                                         const items = draftCartItems.map(buildSaleItemPayload);
+                                        let targetSaleId = openOrderId;
                                         if (openOrderId) {
                                             await restaurantOrders.addItems(openOrderId, items);
-                                            await kitchen.sendToKitchen(openOrderId).catch(() => {});
                                         } else {
                                             const order = await restaurantOrders.openOrder({
                                                 table_id: selectedTable?.table_id,
                                                 covers,
                                                 items,
                                                 notes: orderNotes || undefined,
-                                                service_type: selectedTable ? 'dine_in' : 'takeaway',
+                                                service_type: selectedTable ? 'dine_in' : serviceType,
                                             });
+                                            targetSaleId = order.sale_id;
                                             setOpenOrderId(order.sale_id);
-                                            await kitchen.sendToKitchen(order.sale_id).catch(() => {});
                                         }
+                                        let kitchenErr = '';
+                                        if (targetSaleId) {
+                                            try {
+                                                await kitchen.sendToKitchen(targetSaleId);
+                                            } catch (kErr: any) {
+                                                kitchenErr = kErr?.message || 'Commande enregistrée, mais l’envoi vers la cuisine a échoué.';
+                                            }
+                                        }
+                                        restaurantOrders.listOpen().then(o => setOpenOrdersList(Array.isArray(o) ? o : [])).catch(() => {});
                                         if (selectedTable?.table_id) {
                                             const refreshedTables = await tablesApi.list().catch(() => tableList);
                                             const nextTables = Array.isArray(refreshedTables) ? refreshedTables : tableList;
@@ -1270,7 +1405,9 @@ export default function POS() {
                                             await loadOpenTableOrder(nextTables.find(t => t.table_id === selectedTable.table_id) || selectedTable);
                                         } else {
                                             setCart([]);
+                                            setOpenOrderId(null);
                                         }
+                                        if (kitchenErr) setError(kitchenErr);
                                     } catch (err: any) {
                                         setError(err?.message || t('pos.error_save_sale'));
                                     } finally {
@@ -1636,6 +1773,15 @@ export default function POS() {
                 productName={cart.find(i => i.cart_key === selectedCartItemId)?.name || ''}
                 currentPrice={cart.find(i => i.cart_key === selectedCartItemId)?._base_price || cart.find(i => i.cart_key === selectedCartItemId)?.selling_price || 0}
                 onApply={(type, val) => { if (selectedCartItemId) applyLineDiscount(selectedCartItemId, type, val); }}
+            />
+
+            <DishCustomizationModal
+                isOpen={Boolean(customizingProduct)}
+                product={customizingProduct}
+                allProducts={allProducts}
+                formatCurrency={formatCurrency}
+                onClose={() => setCustomizingProduct(null)}
+                onConfirm={confirmCustomizedProduct}
             />
         </div>
     );

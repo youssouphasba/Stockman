@@ -63,7 +63,7 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
     const { formatCurrency, formatDate } = useDateFormatter();
     const access = useMemo(() => getAccessContext(user), [user]);
     const isOrgAdmin = access.isOrgAdmin;
-    const isRestaurantBusiness = features?.is_restaurant || ['restaurant', 'traiteur'].includes(features?.sector || '');
+    const isRestaurantBusiness = features?.is_restaurant || ['restaurant', 'fast_food', 'traiteur', 'boulangerie'].includes(features?.sector || '');
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);

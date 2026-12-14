@@ -32,6 +32,7 @@ import KeyboardAwareModal from '../../components/KeyboardAwareModal';
 import { useAuth } from '../../contexts/AuthContext';
 import { hasPlatformModule } from '../../utils/access';
 import { STOCK_CHANGE_OPTIONS, StockChangeReasonChips, StockChangeReasonModal } from '../../components/StockChangeReason';
+import DishOptionsEditor from '../../components/DishOptionsEditor';
 import { useNetwork } from '../../hooks/useNetwork';
 import { cache, KEYS } from '../../services/cache';
 import { createScreenRefresh } from '../../utils/screenRefresh';
@@ -53,6 +54,8 @@ import {
   Category,
   Location,
   ProductCreate,
+  ProductModifierGroup,
+  ProductComboComponent,
   Recipe,
   StockMovement,
   Sale,
@@ -778,6 +781,8 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   const [formKitchenStation, setFormKitchenStation] = useState<'plat' | 'grill' | 'froid' | 'boisson' | 'dessert'>('plat');
   const [formProductionMode, setFormProductionMode] = useState<'prepped' | 'on_demand' | 'hybrid'>('prepped');
   const [formLinkedRecipeId, setFormLinkedRecipeId] = useState('');
+  const [formModifierGroups, setFormModifierGroups] = useState<ProductModifierGroup[]>([]);
+  const [formComboComponents, setFormComboComponents] = useState<ProductComboComponent[]>([]);
 
   // Category management modal
   const [showCategoryModal, setShowCategoryModal] = useState(false);
@@ -2152,6 +2157,8 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setFormKitchenStation('plat');
     setFormProductionMode('prepped');
     setFormLinkedRecipeId('');
+    setFormModifierGroups([]);
+    setFormComboComponents([]);
     setAiPriceReasoning('');
     setFormHasVariants(false);
     setFormVariants([]);
@@ -2272,6 +2279,8 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setFormKitchenStation((product.kitchen_station as 'plat' | 'grill' | 'froid' | 'boisson' | 'dessert') || 'plat');
     setFormProductionMode((product.production_mode as 'prepped' | 'on_demand' | 'hybrid') || 'prepped');
     setFormLinkedRecipeId(product.linked_recipe_id || '');
+    setFormModifierGroups(Array.isArray(product.modifier_groups) ? product.modifier_groups : []);
+    setFormComboComponents(Array.isArray(product.combo_components) ? product.combo_components : []);
     setFormHasVariants(product.has_variants || false);
     setFormVariants(product.variants || []);
     const existingLinks = supplierLinksByProduct[product.product_id] || [];
@@ -2417,6 +2426,8 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
         kitchen_station: isRestaurant ? formKitchenStation : undefined,
         production_mode: isRestaurant ? formProductionMode : undefined,
         linked_recipe_id: isRestaurant ? (formLinkedRecipeId || undefined) : undefined,
+        modifier_groups: isRestaurant ? formModifierGroups : undefined,
+        combo_components: isRestaurant ? formComboComponents : undefined,
         ...(stockChangeKind ? { stock_change_kind: stockChangeKind } : {}),
       } as ProductCreate;
 
@@ -5614,6 +5625,16 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                     </View>
                   )}
                 </View>
+
+                {isRestaurant && (
+                  <DishOptionsEditor
+                    modifierGroups={formModifierGroups}
+                    comboComponents={formComboComponents}
+                    catalogProducts={productList}
+                    onChangeModifiers={setFormModifierGroups}
+                    onChangeCombos={setFormComboComponents}
+                  />
+                )}
 
                 <CategorySubcategoryPicker
                   selectedCategory={formCategoryName}

@@ -1183,9 +1183,51 @@ export const catalog = {
   }
 };
 
+export type RestaurantServiceMode = 'table' | 'counter' | 'hybrid';
+
+export type ProductModifierOption = {
+  id: string;
+  name: string;
+  price_delta: number;
+  linked_product_id?: string | null;
+};
+
+export type ProductModifierGroup = {
+  id: string;
+  name: string;
+  required?: boolean;
+  multi_select?: boolean;
+  options: ProductModifierOption[];
+};
+
+export type ProductComboComponent = {
+  id: string;
+  label: string;
+  required?: boolean;
+  product_ids: string[];
+};
+
 // User Features (production/restaurant mode detection)
 export const userFeatures = {
-  get: () => request<{ has_production: boolean; is_restaurant: boolean; sector: string; sector_label: string }>('/user/features'),
+  get: () => request<{
+    has_production: boolean;
+    is_restaurant: boolean;
+    sector: string;
+    sector_label: string;
+    restaurant_service_mode?: RestaurantServiceMode | null;
+    kitchen_urgency_minutes?: number | null;
+  }>('/user/features'),
+  updateRestaurantSettings: (data: {
+    restaurant_service_mode?: RestaurantServiceMode;
+    kitchen_urgency_minutes?: number;
+  }) => request<{
+    has_production: boolean;
+    is_restaurant: boolean;
+    sector: string;
+    sector_label: string;
+    restaurant_service_mode?: RestaurantServiceMode | null;
+    kitchen_urgency_minutes?: number | null;
+  }>('/user/restaurant-settings', { method: 'PUT', body: data }),
 };
 
 // Recipes (Production Module)
@@ -2609,6 +2651,8 @@ export type Product = {
   kitchen_station?: string;
   production_mode?: 'prepped' | 'on_demand' | 'hybrid';
   linked_recipe_id?: string;
+  modifier_groups?: ProductModifierGroup[];
+  combo_components?: ProductComboComponent[];
   user_id: string;
   is_active: boolean;
   variants: ProductVariant[];
@@ -2722,6 +2766,8 @@ export type ProductCreate = {
   kitchen_station?: string;
   production_mode?: 'prepped' | 'on_demand' | 'hybrid';
   linked_recipe_id?: string;
+  modifier_groups?: ProductModifierGroup[];
+  combo_components?: ProductComboComponent[];
   force_override?: boolean;
 };
 
@@ -3219,6 +3265,9 @@ export type Sale = {
   returns?: SaleReturnRecord[];
   returned_total?: number;
   original_total_amount?: number;
+  daily_order_number?: number | null;
+  service_type?: string;
+  table_name?: string | null;
 };
 
 export type SaleReturnRecord = {
@@ -3283,6 +3332,8 @@ export type SaleCreate = {
   service_charge_percent?: number;
   notes?: string;
   total_amount?: number;
+  service_type?: string;
+  kitchen_sent?: boolean;
 };
 
 
@@ -4071,6 +4122,8 @@ export const tables = {
     seat: (id: string, data?: { covers?: number }) => request<any>(`/tables/${id}/actions/seat`, { method: 'POST', body: data || {} }),
     clean: (id: string) => request<any>(`/tables/${id}/actions/clean`, { method: 'POST', body: {} }),
     free: (id: string) => request<any>(`/tables/${id}/actions/free`, { method: 'POST', body: {} }),
+    transfer: (tableId: string, targetTableId: string) =>
+      request<any>(`/tables/${tableId}/transfer`, { method: 'POST', body: { target_table_id: targetTableId } }),
     delete: (id: string) => request<{ message: string }>(`/tables/${id}`, { method: 'DELETE' }),
 };
 
@@ -4083,17 +4136,22 @@ export const reservations = {
 };
 
 export const kitchen = {
-    pending: () => request<any[]>('/kitchen/pending'),
+    pending: (station?: string) => request<any[]>(`/kitchen/pending${station ? `?station=${station}` : ''}`),
+    ready: () => request<any[]>('/kitchen/ready'),
+    pickup: (saleId: string) => request<any>(`/sales/${saleId}/pickup`, { method: 'POST' }),
     sendToKitchen: (saleId: string) => request<any>(`/sales/${saleId}/send-kitchen`, { method: 'POST' }),
     markItemReady: (saleId: string, itemIdx: number) => request<any>(`/kitchen/${saleId}/items/${itemIdx}/ready`, { method: 'PUT' }),
     serveOrder: (saleId: string) => request<any>(`/sales/${saleId}/serve`, { method: 'POST' }),
 };
 
 export const restaurantOrders = {
+    listOpen: () => request<any[]>('/restaurant/open-orders'),
     getTableOrder: (tableId: string) => request<any>(`/tables/${tableId}/order`),
     openOrder: (data: { table_id?: string; covers?: number; items: any[]; notes?: string; service_type?: string }) =>
         request<any>('/sales', { method: 'POST', body: { ...data, status: 'open', payment_method: 'cash' } }),
     addItems: (saleId: string, items: any[]) => request<any>(`/sales/${saleId}/items`, { method: 'POST', body: { items } }),
+    voidItem: (saleId: string, itemIdx: number, reason: string) =>
+        request<any>(`/sales/${saleId}/items/${itemIdx}/void`, { method: 'POST', body: { reason } }),
     finalize: (saleId: string, data: { payment_method?: string; payments?: any[]; tip_amount?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
         request<any>(`/sales/${saleId}/finalize`, { method: 'POST', body: data }),
     cancel: (saleId: string, reason?: string) =>

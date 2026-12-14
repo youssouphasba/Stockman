@@ -3509,6 +3509,8 @@ class Product(BaseModel):
     is_active: bool = True
     variants: List[ProductVariant] = []
     has_variants: bool = False
+    modifier_groups: Optional[List[dict]] = None
+    combo_components: Optional[List[dict]] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -3543,6 +3545,8 @@ class ProductCreate(BaseModel):
     kitchen_station: str = "plat"
     production_mode: str = "prepped"
     linked_recipe_id: Optional[str] = None
+    modifier_groups: Optional[List[dict]] = None
+    combo_components: Optional[List[dict]] = None
     force_override: bool = False
     confirm_distinct_product: bool = False
 
@@ -3578,6 +3582,8 @@ class ProductUpdate(BaseModel):
     kitchen_station: Optional[str] = None
     production_mode: Optional[str] = None
     linked_recipe_id: Optional[str] = None
+    modifier_groups: Optional[List[dict]] = None
+    combo_components: Optional[List[dict]] = None
     force_override: bool = False
     # Raison d'un changement de quantité saisi dans la fiche produit (voir PRODUCT_STOCK_CHANGE_KINDS).
     stock_change_kind: Optional[str] = None
@@ -4029,6 +4035,10 @@ class SaleItem(BaseModel):
     tax_amount: float = 0.0  # Montant TVA calculé
     station: str = "plat"  # entree | plat | dessert | boisson | autre
     item_notes: Optional[str] = None  # ex: "sans oignons", "saignant"
+    selected_modifiers: List[dict] = Field(default_factory=list)
+    combo_choices: List[dict] = Field(default_factory=list)
+    voided: bool = False
+    void_reason: Optional[str] = None
     ready: bool = False  # marqué prêt par la cuisine
 
     sold_quantity_input: Optional[float] = None
@@ -4053,6 +4063,8 @@ class Sale(BaseModel):
     terminal_id: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     table_id: Optional[str] = None
+    table_name: Optional[str] = None
+    daily_order_number: Optional[int] = None
     covers: Optional[int] = None
     tip_amount: float = 0.0
     service_charge_percent: float = 0.0
@@ -4062,6 +4074,9 @@ class Sale(BaseModel):
     subtotal_ht: float = 0.0  # Sous-total hors taxe
     kitchen_sent: bool = False
     kitchen_sent_at: Optional[datetime] = None
+    all_items_ready: bool = False
+    picked_up: bool = False
+    picked_up_at: Optional[datetime] = None
     status: str = "completed"  # "open" = commande en cours | "completed" = payée
     service_type: str = "dine_in"  # dine_in | takeaway | delivery
     occupied_since: Optional[datetime] = None  # quand la table a été occupée
@@ -17439,16 +17454,74 @@ async def download_csv_template(
 
 # ===================== PRODUCTION MODULE =====================
 
+def _default_restaurant_service_mode(sector: str) -> Optional[str]:
+    if sector == "fast_food":
+        return "counter"
+    if sector in RESTAURANT_SECTORS:
+        return "table"
+    return None
+
+
 @api_router.get("/user/features")
 async def get_user_features(user: User = Depends(require_auth)):
-    """Retourne les features activées pour l'utilisateur (ex: has_production)."""
+    """Retourne les features activées pour l'utilisateur (ex: has_production, restaurant_service_mode)."""
     sector = normalize_sector(user.business_type or "")
+    is_restaurant = sector in RESTAURANT_SECTORS
+    service_mode = _default_restaurant_service_mode(sector)
+    urgency_minutes = 7 if service_mode == "counter" else 15
+    if is_restaurant:
+        store_doc = None
+        if user.active_store_id:
+            store_doc = await db.stores.find_one(
+                {"store_id": user.active_store_id},
+                {"_id": 0, "restaurant_service_mode": 1, "kitchen_urgency_minutes": 1},
+            )
+        owner_doc = await db.users.find_one(
+            {"user_id": get_owner_id(user)},
+            {"_id": 0, "restaurant_service_mode": 1, "kitchen_urgency_minutes": 1},
+        ) or {}
+        configured_mode = (store_doc or {}).get("restaurant_service_mode") or owner_doc.get("restaurant_service_mode")
+        if configured_mode in ("table", "counter", "hybrid"):
+            service_mode = configured_mode
+        configured_urgency = (store_doc or {}).get("kitchen_urgency_minutes") or owner_doc.get("kitchen_urgency_minutes")
+        if isinstance(configured_urgency, (int, float)) and 3 <= configured_urgency <= 60:
+            urgency_minutes = int(configured_urgency)
+        else:
+            urgency_minutes = 7 if service_mode == "counter" else 15
     return {
         "has_production": sector in PRODUCTION_SECTORS,
-        "is_restaurant": sector in RESTAURANT_SECTORS,
+        "is_restaurant": is_restaurant,
         "sector": sector,
         "sector_label": BUSINESS_SECTORS.get(sector, {}).get("label", ""),
+        "restaurant_service_mode": service_mode,
+        "kitchen_urgency_minutes": urgency_minutes,
     }
+
+
+@api_router.put("/user/restaurant-settings")
+async def update_restaurant_settings(
+    data: dict = Body(...),
+    user: User = Depends(require_permission("settings", "write")),
+):
+    """Configure le mode de service restaurant/fast-food (table | counter | hybrid) et le seuil d'urgence cuisine."""
+    owner_id = get_owner_id(user)
+    updates: Dict[str, Any] = {}
+    if "restaurant_service_mode" in data:
+        mode = str(data.get("restaurant_service_mode") or "").strip().lower()
+        if mode not in ("table", "counter", "hybrid"):
+            raise HTTPException(status_code=400, detail="Mode de service invalide (table, counter ou hybrid attendu).")
+        updates["restaurant_service_mode"] = mode
+    if "kitchen_urgency_minutes" in data and data.get("kitchen_urgency_minutes") is not None:
+        minutes = int(data.get("kitchen_urgency_minutes"))
+        if minutes < 3 or minutes > 60:
+            raise HTTPException(status_code=400, detail="Le seuil d'alerte cuisine doit être compris entre 3 et 60 minutes.")
+        updates["kitchen_urgency_minutes"] = minutes
+    if not updates:
+        raise HTTPException(status_code=400, detail="Aucun paramètre à mettre à jour.")
+    if user.active_store_id:
+        await db.stores.update_one({"store_id": user.active_store_id}, {"$set": updates})
+    await db.users.update_one({"user_id": owner_id}, {"$set": updates})
+    return await get_user_features(user)
 
 
 # ─── Recipes ───
@@ -23072,6 +23145,59 @@ async def table_action(table_id: str, action: str, data: dict = Body(default={})
     updated.pop("_id", None)
     return updated
 
+@api_router.post("/tables/{table_id}/transfer")
+async def transfer_table_order(
+    table_id: str,
+    data: dict = Body(...),
+    user: User = Depends(require_permission("pos", "write")),
+):
+    """Transfère une table occupée et sa commande ouverte vers une autre table libre."""
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    target_table_id = str(data.get("target_table_id") or "").strip()
+    if not target_table_id or target_table_id == table_id:
+        raise HTTPException(status_code=400, detail="Table de destination invalide.")
+
+    source_table = await db.tables.find_one({"table_id": table_id, "user_id": owner_id, "store_id": store_id})
+    if not source_table:
+        raise HTTPException(status_code=404, detail="Table source non trouvée.")
+    target_table = await db.tables.find_one({"table_id": target_table_id, "user_id": owner_id, "store_id": store_id})
+    if not target_table:
+        raise HTTPException(status_code=404, detail="Table de destination non trouvée.")
+    if target_table.get("current_sale_id") or target_table.get("status") not in ("free", "reserved"):
+        raise HTTPException(status_code=409, detail="La table de destination est déjà occupée.")
+
+    sale_id = source_table.get("current_sale_id")
+    if sale_id:
+        await db.sales.update_one(
+            {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "open"},
+            {"$set": {"table_id": target_table_id, "table_name": target_table.get("name")}},
+        )
+
+    await db.tables.update_one(
+        {"table_id": target_table_id, "user_id": owner_id, "store_id": store_id},
+        {"$set": {
+            "status": "occupied",
+            "current_sale_id": sale_id,
+            "current_amount": source_table.get("current_amount", 0) or 0,
+            "covers": source_table.get("covers", 0) or 0,
+            "occupied_since": source_table.get("occupied_since") or datetime.now(timezone.utc).isoformat(),
+        }},
+    )
+    await db.tables.update_one(
+        {"table_id": table_id, "user_id": owner_id, "store_id": store_id},
+        {"$set": {
+            "status": "free",
+            "current_sale_id": None,
+            "current_amount": 0,
+            "covers": 0,
+            "occupied_since": None,
+        }},
+    )
+    updated_target = await db.tables.find_one({"table_id": target_table_id, "user_id": owner_id, "store_id": store_id}, {"_id": 0})
+    return updated_target
+
+
 @api_router.delete("/tables/{table_id}")
 async def delete_table(table_id: str, user: User = Depends(require_permission("settings", "write"))):
     owner_id = get_owner_id(user)
@@ -23165,6 +23291,7 @@ async def get_kitchen_pending(station: Optional[str] = None, user: User = Depend
         "user_id": owner_id,
         "store_id": store_id,
         "kitchen_sent": True,
+        "status": {"$ne": "cancelled"},
         "created_at": {"$gte": since},
         "all_items_ready": {"$ne": True},
     }
@@ -23172,13 +23299,64 @@ async def get_kitchen_pending(station: Optional[str] = None, user: User = Depend
     result = []
     for s in sales:
         s.pop("_id", None)
-        # Filtre par station côté serveur
-        if station:
-            s["items"] = [it for it in s.get("items", []) if it.get("station") == station]
-            if not s["items"]:
+        indexed_items = []
+        for idx, it in enumerate(s.get("items", [])):
+            if it.get("voided"):
                 continue
+            if station and it.get("station") != station:
+                continue
+            indexed_items.append({**it, "item_idx": idx})
+        if not indexed_items:
+            continue
+        s["items"] = indexed_items
         result.append(s)
     return result
+
+
+@api_router.get("/kitchen/ready")
+async def get_kitchen_ready(user: User = Depends(get_current_user)):
+    """Commandes prêtes en cuisine et en attente de remise au comptoir ou en salle."""
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    since = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    query: dict = {
+        "user_id": owner_id,
+        "store_id": store_id,
+        "kitchen_sent": True,
+        "all_items_ready": True,
+        "picked_up": {"$ne": True},
+        "status": {"$ne": "cancelled"},
+        "created_at": {"$gte": since},
+    }
+    sales = await db.sales.find(query, {"_id": 0}).sort("kitchen_sent_at", -1).to_list(60)
+    return sales
+
+
+@api_router.post("/sales/{sale_id}/pickup")
+async def pickup_kitchen_order(sale_id: str, user: User = Depends(get_current_user)):
+    """Marquer une commande prête comme remise au client (comptoir / livraison / salle)."""
+    ensure_subscription_write_allowed(user)
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    result = await db.sales.update_one(
+        {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id},
+        {"$set": {"picked_up": True, "picked_up_at": datetime.now(timezone.utc)}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Commande non trouvée")
+    return {"message": "Commande remise au client"}
+
+
+@api_router.get("/restaurant/open-orders")
+async def list_open_restaurant_orders(user: User = Depends(get_current_user)):
+    """Liste toutes les commandes ouvertes (tables et comptoir/à emporter)."""
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    query: dict = {"user_id": owner_id, "status": "open"}
+    if store_id:
+        query["store_id"] = store_id
+    sales = await db.sales.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return sales
 
 # ─── RESTAURANT STATS ────────────────────────────────────────────────────────
 
@@ -23313,10 +23491,15 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
             effective_unit_price = round(line_total / qty, 2) if qty else base_unit_price
         item_tax_rate = _resolve_product_tax_rate(product, tax_settings["tax_enabled"], tax_settings["tax_rate"])
 
+        selected_modifiers = item.get("selected_modifiers") or []
+        combo_choices = item.get("combo_choices") or []
         existing = next((
             i for i in sale_items_raw
-            if i["product_id"] == prod_id
+            if not i.get("voided")
+            and i["product_id"] == prod_id
             and i.get("item_notes") == item.get("item_notes")
+            and (i.get("selected_modifiers") or []) == selected_modifiers
+            and (i.get("combo_choices") or []) == combo_choices
             and round(float(i.get("selling_price", base_unit_price)), 2) == round(effective_unit_price, 2)
             and (i.get("sold_unit") or product.get("pricing_unit")) == quantity_context["sold_unit"]
         ), None)
@@ -23343,8 +23526,11 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
                 "total": round(line_total, 2),
                 "tax_rate": item_tax_rate,
                 "tax_amount": _compute_tax_amount_from_total(line_total, item_tax_rate, sale_tax_mode),
-                "station": item.get("station", "plat"),
+                "station": item.get("station", product.get("kitchen_station", "plat")),
                 "item_notes": item.get("item_notes"),
+                "selected_modifiers": selected_modifiers,
+                "combo_choices": combo_choices,
+                "voided": False,
                 "ready": False,
                 "sold_quantity_input": quantity_context["sold_quantity_input"],
                 "sold_unit": quantity_context["sold_unit"],
@@ -23390,6 +23576,75 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
     updated = await db.sales.find_one({"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "open"})
     updated.pop("_id", None)
     return updated
+
+@api_router.post("/sales/{sale_id}/items/{item_idx}/void")
+async def void_item_in_open_order(
+    sale_id: str,
+    item_idx: int,
+    data: dict = Body(default={}),
+    user: User = Depends(require_permission("pos", "write")),
+):
+    """Annuler avec motif une ligne déjà envoyée sur une commande ouverte."""
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    sale = await db.sales.find_one({"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "open"})
+    if not sale:
+        raise HTTPException(status_code=404, detail="Commande ouverte non trouvée")
+    items = sale.get("items", [])
+    if item_idx < 0 or item_idx >= len(items):
+        raise HTTPException(status_code=400, detail="Index invalide")
+    reason = str(data.get("reason") or "Annulé en salle").strip()[:120]
+    items[item_idx]["voided"] = True
+    items[item_idx]["void_reason"] = reason
+    items[item_idx]["total"] = 0.0
+    items[item_idx]["discount_amount"] = 0.0
+    items[item_idx]["tax_amount"] = 0.0
+    items[item_idx]["ready"] = True
+    tax_settings = await _load_tax_settings_for_user(user)
+    sale_tax_mode = _normalize_tax_mode(sale.get("tax_mode") or tax_settings["tax_mode"])
+    items = await _enrich_sale_items_with_product_tax(
+        owner_id,
+        items,
+        store_tax_enabled=tax_settings["tax_enabled"],
+        store_tax_rate=tax_settings["tax_rate"],
+        tax_mode=sale_tax_mode,
+    )
+    totals = _compute_sale_totals(
+        items,
+        tax_mode=sale_tax_mode,
+        order_discount=sale.get("discount_amount", 0.0),
+        service_charge_percent=sale.get("service_charge_percent", 0.0),
+        tip_amount=sale.get("tip_amount", 0.0),
+    )
+    all_ready = all(it.get("ready", False) or it.get("voided", False) for it in totals["items"]) if totals["items"] else True
+    await db.sales.update_one(
+        {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "open"},
+        {"$set": {
+            "items": totals["items"],
+            "current_amount": totals["total_amount"],
+            "total_amount": totals["total_amount"],
+            "tax_total": totals["tax_total"],
+            "subtotal_ht": totals["subtotal_ht"],
+            "tax_mode": totals["tax_mode"],
+            "all_items_ready": all_ready,
+        }}
+    )
+    if sale.get("table_id"):
+        await db.tables.update_one(
+            {"table_id": sale["table_id"], "user_id": owner_id, "store_id": store_id},
+            {"$set": {"current_amount": totals["total_amount"]}}
+        )
+    await log_activity(
+        user=user,
+        action="order_item_voided",
+        module="pos",
+        description=f"Ligne annulée ({items[item_idx].get('product_name', '')}) : {reason}",
+        details={"sale_id": sale_id, "item_idx": item_idx, "reason": reason},
+    )
+    updated = await db.sales.find_one({"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "open"})
+    updated.pop("_id", None)
+    return updated
+
 
 @api_router.delete("/sales/{sale_id}/items/{item_idx}")
 async def remove_item_from_order(sale_id: str, item_idx: int, user: User = Depends(require_permission("pos", "write"))):
@@ -23509,9 +23764,12 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
         raise
 
     for it in items:
+        if it.get("voided"):
+            continue
         product_doc = await db.products.find_one({"product_id": it["product_id"], "user_id": owner_id})
         if product_doc:
             await _apply_sale_item_inventory(product_doc, it["quantity"], user, suppress_errors=True)
+        await _apply_sale_item_addons_inventory(it, it["quantity"], owner_id, user, suppress_errors=True)
 
     result = await db.sales.update_one(
         {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "finalizing"},
@@ -23968,7 +24226,7 @@ async def mark_kitchen_item_ready(sale_id: str, item_idx: int, user: User = Depe
     if item_idx < 0 or item_idx >= len(items):
         raise HTTPException(status_code=400, detail="Index invalide")
     items[item_idx]["ready"] = True
-    all_ready = all(it.get("ready", False) for it in items)
+    all_ready = all(it.get("ready", False) or it.get("voided", False) for it in items)
     await db.sales.update_one(
         {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id},
         {"$set": {"items": items, "all_items_ready": all_ready}}
@@ -25170,6 +25428,40 @@ async def _apply_sale_item_inventory(product: dict, quantity: float, user: User,
         await _consume_recipe_ingredients(recipe, quantity, user, suppress_errors=suppress_errors)
 
 
+async def _apply_sale_item_addons_inventory(
+    item: Mapping[str, Any],
+    quantity: float,
+    owner_id: str,
+    user: User,
+    suppress_errors: bool = True,
+) -> None:
+    """Déstocke les boissons/accompagnements d'une formule et les suppléments liés à un produit du stock."""
+    addon_product_ids: List[str] = []
+    for choice in item.get("combo_choices") or []:
+        if isinstance(choice, Mapping) and choice.get("product_id"):
+            addon_product_ids.append(str(choice["product_id"]))
+    for mod in item.get("selected_modifiers") or []:
+        if isinstance(mod, Mapping) and mod.get("linked_product_id"):
+            addon_product_ids.append(str(mod["linked_product_id"]))
+    for addon_id in addon_product_ids:
+        addon_doc = await db.products.find_one({"product_id": addon_id, "user_id": owner_id})
+        if addon_doc:
+            await _apply_sale_item_inventory(addon_doc, quantity, user, suppress_errors=suppress_errors)
+
+
+async def _next_daily_order_number(owner_id: str, store_id: Optional[str]) -> int:
+    """Numéro d'appel court (#01, #02...) remis à zéro chaque jour pour la cuisine et le comptoir."""
+    day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    counter_id = f"order_num:{owner_id}:{store_id or 'default'}:{day_key}"
+    doc = await db.counters.find_one_and_update(
+        {"_id": counter_id},
+        {"$inc": {"seq": 1}},
+        upsert=True,
+        return_document=True,
+    )
+    return int((doc or {}).get("seq") or 1)
+
+
 def _round_money(value: Any) -> float:
     return round(float(value or 0.0), 2)
 
@@ -25277,6 +25569,17 @@ def _resolve_product_tax_rate(product: Optional[dict], store_tax_enabled: bool, 
 
 
 def _normalize_sale_item_dict(item: dict) -> dict:
+    if item.get("voided"):
+        return {
+            **item,
+            "quantity": round_quantity(item.get("quantity", 0) or 0),
+            "selling_price": _round_money(item.get("selling_price", 0.0)),
+            "discount_amount": 0.0,
+            "total": 0.0,
+            "tax_rate": max(0.0, float(item.get("tax_rate", 0.0) or 0.0)),
+            "tax_amount": 0.0,
+            "purchase_price": _round_money(item.get("purchase_price", 0.0)),
+        }
     quantity = round_quantity(item.get("quantity", 0) or 0)
     selling_price = _round_money(item.get("selling_price", 0.0))
     total = item.get("total")
@@ -25312,6 +25615,9 @@ def _compute_sale_totals(
     tax_mode = _normalize_tax_mode(tax_mode)
 
     for index, item in enumerate(normalized_items):
+        if item.get("voided"):
+            item["tax_amount"] = 0.0
+            continue
         line_total = _round_money(item.get("total", 0.0))
         if discount_amount <= 0 or line_total <= 0:
             allocated_discount = 0.0
@@ -25530,16 +25836,19 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
             if current_qty < qty:
                 raise HTTPException(status_code=400, detail=f"Stock insuffisant pour {product['name']} ({current_qty} disponible(s))")
 
+        selected_modifiers = item.get("selected_modifiers") or []
+        combo_choices = item.get("combo_choices") or []
+        modifiers_delta = sum(float(m.get("price_delta", 0) or 0) for m in selected_modifiers if isinstance(m, Mapping))
         base_unit_price = float(product["selling_price"])
         raw_unit_price = item.get("price")
         if raw_unit_price is not None:
             effective_unit_price = max(0.0, float(raw_unit_price))
-            derived_discount = round(max(0.0, (base_unit_price - effective_unit_price) * qty), 2)
+            derived_discount = round(max(0.0, (base_unit_price + modifiers_delta - effective_unit_price) * qty), 2)
             item_discount = round(float(item.get("discount_amount", derived_discount)), 2)
             line_total = round(effective_unit_price * qty, 2)
         else:
             item_discount = round(float(item.get("discount_amount", 0.0)), 2)
-            line_total = round(max(0.0, (base_unit_price * qty) - item_discount), 2)
+            line_total = round(max(0.0, ((base_unit_price + modifiers_delta) * qty) - item_discount), 2)
             effective_unit_price = round(line_total / qty, 2) if qty else base_unit_price
 
         item_tax_rate = _resolve_product_tax_rate(product, tax_enabled, store_tax_rate)
@@ -25557,6 +25866,10 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
             "tax_amount": item_tax_amount,
             "station": item.get("station", product.get("kitchen_station", "plat")),
             "item_notes": item.get("item_notes"),
+            "selected_modifiers": selected_modifiers,
+            "combo_choices": combo_choices,
+            "voided": False,
+            "ready": False,
             "sold_quantity_input": quantity_context["sold_quantity_input"],
             "sold_unit": quantity_context["sold_unit"],
             "measurement_type": quantity_context["measurement_type"],
@@ -25575,9 +25888,12 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
     # 2. Stock deduction — uniquement pour les ventes complètes
     if not is_open_order:
         for si in sale_items:
+            if si.voided:
+                continue
             product_doc = await db.products.find_one({"product_id": si.product_id, "user_id": owner_id})
             if product_doc:
                 await _apply_sale_item_inventory(product_doc, si.quantity, user, suppress_errors=True)
+            await _apply_sale_item_addons_inventory(si.model_dump(), si.quantity, owner_id, user, suppress_errors=True)
 
     # 3. Totaux
     discount = totals["discount_amount"]
@@ -25619,6 +25935,23 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
     )
 
     # 5. Créer la vente
+    resolved_table_name = None
+    if sale_data.table_id:
+        table_doc = await db.tables.find_one(
+            {"table_id": sale_data.table_id, "user_id": owner_id, "store_id": store_id},
+            {"_id": 0, "name": 1},
+        )
+        resolved_table_name = (table_doc or {}).get("name")
+
+    is_restaurant_sale = (
+        normalize_sector(user.business_type or "") in RESTAURANT_SECTORS
+        or bool(sale_data.table_id)
+        or bool(sale_data.kitchen_sent)
+        or is_open_order
+    )
+    daily_order_number = await _next_daily_order_number(owner_id, store_id) if is_restaurant_sale else None
+    preserved_covers = sale_data.covers if (sale_data.covers is not None and sale_data.covers >= 1) else (1 if is_restaurant_sale else None)
+
     sale = Sale(
         user_id=owner_id,
         store_id=store_id,
@@ -25631,7 +25964,9 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         customer_name=(customer_doc or {}).get("name"),
         terminal_id=sale_data.terminal_id,
         table_id=sale_data.table_id,
-        covers=sale_data.covers,
+        table_name=resolved_table_name,
+        daily_order_number=daily_order_number,
+        covers=preserved_covers,
         tip_amount=sale_data.tip_amount or 0.0,
         service_charge_percent=sale_data.service_charge_percent or 0.0,
         tax_total=tax_total_amount,
@@ -25640,6 +25975,7 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         notes=sale_data.notes,
         kitchen_sent=sale_data.kitchen_sent or False,
         kitchen_sent_at=datetime.now(timezone.utc) if (sale_data.kitchen_sent or False) else None,
+        all_items_ready=False,
         status=sale_data.status or "completed",
         service_type=sale_data.service_type or "dine_in",
         current_amount=actual_total,

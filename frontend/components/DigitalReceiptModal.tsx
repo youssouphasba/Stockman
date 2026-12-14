@@ -64,7 +64,16 @@ export default function DigitalReceiptModal({ visible, onClose, sale, store }: D
             <KeyboardOverlay style={styles.modalOverlay}>
                 <View style={[styles.modalContent, { backgroundColor: colors.bgMid, borderColor: colors.glassBorder }]}>
                     <View style={styles.modalHeader}>
-                        <Text style={[styles.modalTitle, { color: colors.text }]}>{t('modals.receipt')}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <Text style={[styles.modalTitle, { color: colors.text }]}>{t('modals.receipt')}</Text>
+                            {Boolean(sale?.daily_order_number) && (
+                                <View style={{ backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}>
+                                    <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>
+                                        #{String(sale.daily_order_number).padStart(2, '0')}
+                                    </Text>
+                                </View>
+                            )}
+                        </View>
                         <TouchableOpacity onPress={onClose}>
                             <Ionicons name="close" size={24} color={colors.text} />
                         </TouchableOpacity>

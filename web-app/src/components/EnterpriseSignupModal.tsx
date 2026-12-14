@@ -17,6 +17,7 @@ const SECTORS = [
   { key: 'grossiste', label: 'Grossiste', icon: '📦' },
   { key: 'papeterie', label: 'Papeterie', icon: '📎' },
   { key: 'restaurant', label: 'Restaurant', icon: '🍽️' },
+  { key: 'fast_food', label: 'Fast-food / Snack', icon: '🍔' },
   { key: 'boulangerie', label: 'Boulangerie', icon: '🥖' },
   { key: 'traiteur', label: 'Traiteur', icon: '🍰' },
   { key: 'boissons', label: 'Boissons', icon: '🧃' },

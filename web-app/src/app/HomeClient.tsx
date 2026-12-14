@@ -186,7 +186,7 @@ export default function Home() {
     user?.role !== 'superadmin' &&
     user?.role !== 'supplier' &&
     effectivePlan !== 'enterprise';
-  const isRestaurantBusiness = features?.is_restaurant || ['restaurant', 'traiteur', 'boulangerie'].includes(features?.sector || '');
+  const isRestaurantBusiness = features?.is_restaurant || ['restaurant', 'fast_food', 'traiteur', 'boulangerie'].includes(features?.sector || '');
   const pageScrollRef = useRef<HTMLDivElement>(null);
   const [enterpriseOfferRequest, setEnterpriseOfferRequest] = useState(0);
   const clearEnterpriseOfferRequest = useCallback(() => setEnterpriseOfferRequest(0), []);

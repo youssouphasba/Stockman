@@ -1,12 +1,14 @@
-﻿import React, { useRef } from 'react';
+﻿import React, { useCallback, useRef, useState } from 'react';
 import { useScrollToTop } from '@react-navigation/native';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
+import { RestaurantServiceMode, userFeatures } from '../../services/api';
+import { getRestaurantServiceMode } from '../../utils/business';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 
 type Shortcut = {
@@ -16,44 +18,87 @@ type Shortcut = {
   route: '/pos' | '/products' | '/tables' | '/reservations' | '/kitchen' | '/accounting';
 };
 
+const SERVICE_MODES: { id: RestaurantServiceMode; label: string; hint: string }[] = [
+  { id: 'table', label: 'Service à table', hint: 'Tables, commandes ouvertes et addition à la fin' },
+  { id: 'counter', label: 'Fast-food · Comptoir', hint: 'Encaissement direct, numéro #XX et envoi cuisine auto' },
+  { id: 'hybrid', label: 'Hybride', hint: 'Comptoir + quelques tables en salle' },
+];
+
 export default function RestaurantHubScreen() {
   const { t } = useTranslation();
   const { colors, glassStyle } = useTheme();
   const insets = useSafeAreaInsets();
-  // Réappuyer sur l'onglet actif remonte en haut de l'écran.
   const scrollRef = useRef<ScrollView>(null);
   useScrollToTop(scrollRef);
   const router = useRouter();
   const styles = getStyles(colors, glassStyle);
+  const [serviceMode, setServiceMode] = useState<RestaurantServiceMode>('table');
+  const [savingMode, setSavingMode] = useState(false);
+
+  const loadFeatures = useCallback(() => {
+    userFeatures.get()
+      .then((f) => setServiceMode(getRestaurantServiceMode(f)))
+      .catch(() => {});
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadFeatures();
+    }, [loadFeatures])
+  );
+
+  const switchServiceMode = async (mode: RestaurantServiceMode) => {
+    if (savingMode || mode === serviceMode) return;
+    try {
+      setSavingMode(true);
+      const updated = await userFeatures.updateRestaurantSettings({
+        restaurant_service_mode: mode,
+        kitchen_urgency_minutes: mode === 'counter' ? 7 : 15,
+      });
+      setServiceMode(getRestaurantServiceMode(updated));
+    } catch (error: any) {
+      Alert.alert(t('common.error', 'Erreur'), error?.message || 'Impossible de modifier le mode de service.');
+    } finally {
+      setSavingMode(false);
+    }
+  };
+
+  const isCounterOnly = serviceMode === 'counter';
 
   const shortcuts: Shortcut[] = [
     {
       label: t('tabs.pos', 'Caisse'),
-      description: t('restaurant.hub.pos_desc', 'Prendre une commande et envoyer en cuisine.'),
+      description: isCounterOnly
+        ? 'Encaisser au comptoir et envoyer automatiquement le ticket #XX en cuisine.'
+        : t('restaurant.hub.pos_desc', 'Prendre une commande et envoyer en cuisine.'),
       icon: 'calculator-outline',
       route: '/pos',
     },
     {
-      label: t('tabs.menu', 'Menu'),
-      description: t('restaurant.hub.menu_desc', 'Gérer les articles, menus et prix du restaurant.'),
+      label: t('tabs.menu', 'Carte / Menu'),
+      description: 'Gérer vos plats, formules, suppléments, recettes et prix.',
       icon: 'restaurant-outline',
       route: '/products',
     },
-    {
-      label: t('tabs.tables', 'Tables'),
-      description: t('restaurant.hub.tables_desc', 'Voir les tables et mettre à jour leur statut.'),
-      icon: 'grid-outline',
-      route: '/tables',
-    },
-    {
-      label: t('tabs.reservations', 'Réservations'),
-      description: t('restaurant.hub.reservations_desc', 'Suivre les réservations du jour et confirmer les arrivées.'),
-      icon: 'calendar-outline',
-      route: '/reservations',
-    },
+    ...(!isCounterOnly ? [
+      {
+        label: t('tabs.tables', 'Tables'),
+        description: t('restaurant.hub.tables_desc', 'Ouvrir les commandes en salle et transférer les tables.'),
+        icon: 'grid-outline' as const,
+        route: '/tables' as const,
+      },
+      {
+        label: t('tabs.reservations', 'Réservations'),
+        description: t('restaurant.hub.reservations_desc', 'Suivre les réservations du jour et confirmer les arrivées.'),
+        icon: 'calendar-outline' as const,
+        route: '/reservations' as const,
+      },
+    ] : []),
     {
       label: t('tabs.kitchen', 'Cuisine'),
-      description: t('restaurant.hub.kitchen_desc', 'Consulter les tickets en attente côté cuisine.'),
+      description: isCounterOnly
+        ? 'Suivre les préparations, numéros d’appel #XX et remises au comptoir.'
+        : t('restaurant.hub.kitchen_desc', 'Consulter les tickets en attente côté cuisine.'),
       icon: 'flame-outline',
       route: '/kitchen',
     },
@@ -69,10 +114,30 @@ export default function RestaurantHubScreen() {
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}>
         <View style={styles.hero}>
-          <Text style={styles.title}>{t('restaurant.hub.title', 'Pilotage restaurant')}</Text>
+          <Text style={styles.title}>{t('restaurant.hub.title', 'Pilotage service & cuisine')}</Text>
           <Text style={styles.subtitle}>
-            {t('restaurant.hub.subtitle', 'Retrouve ici les modules service, salle, carte et cuisine pour piloter ton restaurant sur mobile.')}
+            {t('restaurant.hub.subtitle', 'Adaptez Stockman à votre mode de service (salle, fast-food / comptoir ou hybride).')}
           </Text>
+
+          <View style={styles.modesWrap}>
+            {SERVICE_MODES.map((m) => {
+              const active = serviceMode === m.id;
+              return (
+                <TouchableOpacity
+                  key={m.id}
+                  onPress={() => switchServiceMode(m.id)}
+                  disabled={savingMode}
+                  style={[
+                    styles.modeChip,
+                    active && { backgroundColor: colors.primary + '22', borderColor: colors.primary },
+                  ]}
+                >
+                  <Text style={[styles.modeChipTitle, active && { color: colors.primary }]}>{m.label}</Text>
+                  <Text style={styles.modeChipHint}>{m.hint}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
         <View style={styles.grid}>
@@ -111,9 +176,17 @@ const getStyles = (colors: any, glassStyle: any) =>
       fontSize: FontSize.sm,
       lineHeight: 20,
     },
-    grid: {
-      gap: Spacing.md,
+    modesWrap: { gap: 8, marginTop: 4 },
+    modeChip: {
+      padding: Spacing.sm,
+      borderRadius: BorderRadius.md,
+      borderWidth: 1,
+      borderColor: colors.divider,
+      backgroundColor: colors.glass,
     },
+    modeChipTitle: { color: colors.text, fontSize: FontSize.sm, fontWeight: '700' },
+    modeChipHint: { color: colors.textMuted, fontSize: FontSize.xs, marginTop: 2 },
+    grid: { gap: Spacing.md },
     card: {
       ...glassStyle,
       padding: Spacing.lg,

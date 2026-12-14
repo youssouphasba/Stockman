@@ -22,7 +22,7 @@ import DigitalReceiptModal from '../../components/DigitalReceiptModal';
 import { mergePosProductsOfflineState } from '../../services/offlineState';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNetwork } from '../../hooks/useNetwork';
 import BarcodeScanner from '../../components/BarcodeScanner';
@@ -37,6 +37,7 @@ import {
     kitchen,
     restaurantOrders,
     userFeatures,
+    RestaurantServiceMode,
     settings as settingsApi,
     orangeMoney as orangeMoneyApi,
     OrangeMoneyIntent,
@@ -50,7 +51,7 @@ import {
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTheme } from '../../contexts/ThemeContext';
 import { formatCurrency, formatUserCurrency, getCurrencySymbol, formatNumber } from '../../utils/format';
-import { isRestaurantBusiness } from '../../utils/business';
+import { getRestaurantServiceMode, isRestaurantBusiness } from '../../utils/business';
 import { createScreenRefresh } from '../../utils/screenRefresh';
 import {
     buildSaleMeasurementPayload,
@@ -66,6 +67,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ChangeCalculatorModal from '../../components/ChangeCalculatorModal';
 import LineDiscountModal from '../../components/LineDiscountModal';
+import DishCustomizationModal, { DishCustomizationResult, SelectedComboChoice, SelectedModifierChoice } from '../../components/DishCustomizationModal';
+import SplitBillModal, { SplitPaymentEntry } from '../../components/SplitBillModal';
 import { useDrawer } from '../../contexts/DrawerContext';
 import { useAudioRecorder, requestRecordingPermissionsAsync, setAudioModeAsync, RecordingPresets } from 'expo-audio';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -85,6 +88,9 @@ export type CartItem = {
     discountType?: 'percentage' | 'fixed';
     discountValue?: number;
     item_notes?: string;
+    selected_modifiers?: SelectedModifierChoice[];
+    combo_choices?: SelectedComboChoice[];
+    item_index?: number;
     persisted?: boolean;
 };
 
@@ -230,9 +236,12 @@ function POSWorkspace() {
     const terminalSelectedRef = useRef(false);
     const [storeLookupDone, setStoreLookupDone] = useState(false);
 
-    // Restaurant mode
+    // Restaurant / Fast-food mode
+    const params = useLocalSearchParams<{ table_id?: string }>();
     const [restaurantMode, setRestaurantMode] = useState(false);
-    const verifiedRestaurantMode = useRef<{ businessType: string | undefined; enabled: boolean } | null>(null);
+    const [restaurantServiceMode, setRestaurantServiceMode] = useState<RestaurantServiceMode>('table');
+    const [serviceType, setServiceType] = useState<'dine_in' | 'takeaway' | 'delivery'>('dine_in');
+    const verifiedRestaurantMode = useRef<{ businessType: string | undefined; enabled: boolean; serviceMode: RestaurantServiceMode } | null>(null);
     const [tableList, setTableList] = useState<any[]>([]);
     const [selectedTable, setSelectedTable] = useState<any | null>(null);
     const [covers, setCovers] = useState(1);
@@ -242,7 +251,15 @@ function POSWorkspace() {
     const [showTableModal, setShowTableModal] = useState(false);
     const [showRestaurantOptions, setShowRestaurantOptions] = useState(false);
     const [openOrderId, setOpenOrderId] = useState<string | null>(null);
+    const [openOrdersList, setOpenOrdersList] = useState<any[]>([]);
+    const [showOpenOrdersModal, setShowOpenOrdersModal] = useState(false);
     const [loadingTableOrder, setLoadingTableOrder] = useState(false);
+    const [customizingProduct, setCustomizingProduct] = useState<Product | null>(null);
+    const [showSplitBillModal, setShowSplitBillModal] = useState(false);
+    const [showPreBillModal, setShowPreBillModal] = useState(false);
+    const [voidTargetItem, setVoidTargetItem] = useState<CartItem | null>(null);
+    const [voidReason, setVoidReason] = useState('');
+    const handledTableParamRef = useRef<string | null>(null);
 
     // Register drawer menu items
     useFocusEffect(
@@ -289,6 +306,15 @@ function POSWorkspace() {
     const requiresFinishedStock = (product: Product) =>
         (product.production_mode || 'prepped') !== 'on_demand';
 
+    const loadOpenOrders = useCallback(async () => {
+        try {
+            const orders = await restaurantOrders.listOpen();
+            setOpenOrdersList(Array.isArray(orders) ? orders : []);
+        } catch {
+            // Ignored offline
+        }
+    }, []);
+
     const loadTables = useCallback((replace = false) => refresh.run('tables', async (isCurrent) => {
         try {
             const items = await tables.list();
@@ -303,17 +329,33 @@ function POSWorkspace() {
         refresh.run('products', async (isCurrent) => {
             setProductsLoading(true);
             try {
+                const features = await userFeatures.get().catch(() => null);
+                if (!isCurrent()) return false;
                 const cachedMode = verifiedRestaurantMode.current;
-                let menuOnly = cachedMode?.businessType === user?.business_type
-                    ? cachedMode?.enabled : undefined;
-                if (menuOnly === undefined) {
-                    const features = await userFeatures.get().catch(() => null);
-                    if (!isCurrent()) return false;
-                    menuOnly = isRestaurantBusiness(features ?? { sector: user?.business_type });
-                    if (features) verifiedRestaurantMode.current = { businessType: user?.business_type, enabled: menuOnly };
+                const menuOnly = features
+                    ? isRestaurantBusiness(features)
+                    : (cachedMode && cachedMode.businessType === user?.business_type
+                        ? cachedMode.enabled
+                        : isRestaurantBusiness({ sector: user?.business_type }));
+                const resolvedServiceMode = features
+                    ? getRestaurantServiceMode(features)
+                    : (cachedMode?.serviceMode || 'table');
+                if (features) {
+                    verifiedRestaurantMode.current = {
+                        businessType: user?.business_type,
+                        enabled: menuOnly,
+                        serviceMode: resolvedServiceMode,
+                    };
                 }
                 setRestaurantMode(menuOnly);
-                if (menuOnly) void loadTables(options?.replace);
+                setRestaurantServiceMode(resolvedServiceMode);
+                if (resolvedServiceMode === 'counter') {
+                    setServiceType((prev) => (prev === 'dine_in' && !selectedTable ? 'takeaway' : prev));
+                }
+                if (menuOnly) {
+                    if (resolvedServiceMode !== 'counter') void loadTables(options?.replace);
+                    void loadOpenOrders();
+                }
                 const response = await productsApi.list(undefined, 0, POS_PRODUCT_LIMIT, menuOnly ? true : undefined);
                 if (!isCurrent()) return false;
                 const items = await mergePosProductsOfflineState(response.items ?? response);
@@ -514,6 +556,57 @@ function POSWorkspace() {
         setShowWeightedModal(true);
     };
 
+    const hydrateCartFromOpenOrder = useCallback((order: any) => {
+        setOpenOrderId(order.sale_id);
+        if (order.covers) setCovers(order.covers);
+        if (order.service_type === 'dine_in' || order.service_type === 'takeaway' || order.service_type === 'delivery') {
+            setServiceType(order.service_type);
+        }
+        const activeItems = (order.items || [])
+            .map((item: any, index: number) => ({ item, index }))
+            .filter(({ item }: any) => !item.voided);
+        setCartItems(activeItems.map(({ item, index }: any) => {
+            const prod = productList.find(p => p.product_id === item.product_id);
+            const itemPrice = item.selling_price ?? item.price ?? prod?.selling_price ?? 0;
+            return {
+                cartKey: `persisted_${order.sale_id}_${index}`,
+                item_index: index,
+                product: prod ? {
+                    ...prod,
+                    selling_price: itemPrice,
+                    tax_rate: item.tax_rate ?? prod.tax_rate,
+                    kitchen_station: item.station ?? prod.kitchen_station,
+                    pricing_unit: item.pricing_unit ?? prod.pricing_unit,
+                    measurement_type: item.measurement_type ?? prod.measurement_type,
+                } : {
+                    product_id: item.product_id,
+                    name: item.product_name || t('common.article'),
+                    selling_price: itemPrice,
+                    tax_rate: item.tax_rate,
+                    quantity: item.quantity ?? 0,
+                    pricing_unit: item.pricing_unit,
+                    measurement_type: item.measurement_type,
+                    unit: t('products.default_unit'),
+                    purchase_price: 0,
+                    min_stock: 0,
+                    max_stock: 0,
+                    is_active: true,
+                    product_type: 'standard',
+                    kitchen_station: item.station || 'plat',
+                } as Product,
+                quantity: item.quantity || 1,
+                sold_quantity_input: item.sold_quantity_input ?? item.quantity ?? 1,
+                sold_unit: item.sold_unit,
+                measurement_type: item.measurement_type,
+                pricing_unit: item.pricing_unit,
+                item_notes: item.item_notes || undefined,
+                selected_modifiers: item.selected_modifiers || [],
+                combo_choices: item.combo_choices || [],
+                persisted: true,
+            };
+        }));
+    }, [productList, setCartItems, t]);
+
     const loadOpenTableOrder = useCallback(async (table: any) => {
         if (!table?.table_id) {
             setOpenOrderId(null);
@@ -525,45 +618,7 @@ function POSWorkspace() {
         try {
             const order = await restaurantOrders.getTableOrder(table.table_id);
             if (order?.sale_id) {
-                setOpenOrderId(order.sale_id);
-                if (order.covers) setCovers(order.covers);
-                setCartItems((order.items || []).map((item: any, index: number) => {
-                    const prod = productList.find(p => p.product_id === item.product_id);
-                    const itemPrice = item.selling_price ?? item.price ?? prod?.selling_price ?? 0;
-                    return {
-                        cartKey: `persisted_${order.sale_id}_${index}`,
-                        product: prod ? {
-                            ...prod,
-                            selling_price: itemPrice,
-                            tax_rate: item.tax_rate ?? prod.tax_rate,
-                            kitchen_station: item.station ?? prod.kitchen_station,
-                            pricing_unit: item.pricing_unit ?? prod.pricing_unit,
-                            measurement_type: item.measurement_type ?? prod.measurement_type,
-                        } : {
-                            product_id: item.product_id,
-                            name: item.product_name || t('common.article'),
-                            selling_price: itemPrice,
-                            tax_rate: item.tax_rate,
-                            quantity: item.quantity ?? 0,
-                            pricing_unit: item.pricing_unit,
-                            measurement_type: item.measurement_type,
-                            unit: t('products.default_unit'),
-                            purchase_price: 0,
-                            min_stock: 0,
-                            max_stock: 0,
-                            is_active: true,
-                            product_type: 'standard',
-                            kitchen_station: item.station || 'plat',
-                        } as Product,
-                        quantity: item.quantity || 1,
-                        sold_quantity_input: item.sold_quantity_input ?? item.quantity ?? 1,
-                        sold_unit: item.sold_unit,
-                        measurement_type: item.measurement_type,
-                        pricing_unit: item.pricing_unit,
-                        item_notes: item.item_notes || undefined,
-                        persisted: true,
-                    };
-                }));
+                hydrateCartFromOpenOrder(order);
             } else {
                 setOpenOrderId(null);
                 setCartItems([]);
@@ -574,7 +629,18 @@ function POSWorkspace() {
         } finally {
             setLoadingTableOrder(false);
         }
-    }, [productList]);
+    }, [hydrateCartFromOpenOrder, setCartItems]);
+
+    useEffect(() => {
+        const tableIdParam = typeof params?.table_id === 'string' ? params.table_id : null;
+        if (!tableIdParam || tableList.length === 0 || handledTableParamRef.current === tableIdParam) return;
+        const target = tableList.find((tb) => tb.table_id === tableIdParam);
+        if (!target) return;
+        handledTableParamRef.current = tableIdParam;
+        setSelectedTable(target);
+        setServiceType('dine_in');
+        void loadOpenTableOrder(target);
+    }, [params?.table_id, tableList, loadOpenTableOrder]);
 
     const confirmWeightedSelection = () => {
         if (!weightedDraftProduct) return;
@@ -801,7 +867,34 @@ function POSWorkspace() {
         setVoiceTranscription('');
     };
 
+    const confirmCustomizedProduct = (result: DishCustomizationResult) => {
+        const product = customizingProduct;
+        setCustomizingProduct(null);
+        if (!product) return;
+        updateActiveSession(s => ({
+            ...s,
+            cart: [
+                ...s.cart,
+                {
+                    cartKey: `draft_${product.product_id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    product: { ...product, selling_price: result.unitPrice },
+                    quantity: 1,
+                    item_notes: result.itemNotes,
+                    selected_modifiers: result.selectedModifiers,
+                    combo_choices: result.comboChoices,
+                    persisted: false,
+                },
+            ],
+        }));
+        if (isMobile) setShowProductList(false);
+        guideSignal('cart.added', { product_id: product.product_id });
+    };
+
     const addToCart = (product: Product) => {
+        if ((product.modifier_groups?.length || 0) > 0 || (product.combo_components?.length || 0) > 0) {
+            setCustomizingProduct(product);
+            return;
+        }
         if (isWeightedProduct(product)) {
             openWeightedModal(product);
             return;
@@ -1023,7 +1116,7 @@ function POSWorkspace() {
     };
     const taxLabel = taxSummary.ratesUsed.length === 1 ? `${t('pos.vat')} (${taxSummary.ratesUsed[0]}%)` : t('pos.vat');
 
-    const processCheckout = async (method: string) => {
+    const processCheckout = async (method: string, splitPayments?: SplitPaymentEntry[]) => {
         if (!checkoutConfigReady || checkoutLoading) return;
         if (openOrderId && cart.some(item => !item.persisted)) {
             const message = t('pos.send_pending_items_before_payment', 'Envoyez d\'abord les nouveaux articles en cuisine avant de clôturer cette commande.');
@@ -1051,29 +1144,40 @@ function POSWorkspace() {
                     quantity: item.quantity,
                     price: Math.round(unitPrice * 100) / 100,
                     discount_amount: Math.round(discount_amount * 100) / 100,
+                    station: item.product.kitchen_station || undefined,
                     item_notes: item.item_notes || undefined,
+                    selected_modifiers: item.selected_modifiers || undefined,
+                    combo_choices: item.combo_choices || undefined,
                     sold_quantity_input: item.sold_quantity_input,
                     sold_unit: item.sold_unit,
                 };
             });
 
+            const effectivePayments = splitPayments && splitPayments.length > 0 ? splitPayments : undefined;
+            const effectiveMethod = effectivePayments?.[0]?.method || method;
+            const sendDirectToKitchen = restaurantMode && !openOrderId && (restaurantServiceMode === 'counter' || !selectedTable);
+
             const result = openOrderId
                 ? await restaurantOrders.finalize(openOrderId, {
-                    payment_method: method,
-                    covers: covers > 1 ? covers : undefined,
+                    payment_method: effectiveMethod,
+                    payments: effectivePayments,
+                    covers: restaurantMode && covers >= 1 ? covers : undefined,
                     tip_amount: calculateTipAmount(),
                     service_charge_percent: serviceChargePercent,
                 })
                 : await salesApi.create({
                     items,
-                    payment_method: method,
+                    payment_method: effectiveMethod,
+                    payments: effectivePayments,
                     customer_id: selectedCustomer?.customer_id,
                     terminal_id: selectedTerminal || undefined,
                     table_id: selectedTable?.table_id,
-                    covers: covers > 1 ? covers : undefined,
+                    covers: restaurantMode && covers >= 1 ? covers : undefined,
                     tip_amount: calculateTipAmount(),
                     service_charge_percent: serviceChargePercent,
                     notes: orderNotes || undefined,
+                    service_type: selectedTable ? 'dine_in' : serviceType,
+                    kitchen_sent: sendDirectToKitchen || undefined,
                     total_amount: calculateGrandTotal(),
                 });
 
@@ -1108,11 +1212,14 @@ function POSWorkspace() {
             }));
             setSelectedTable(null);
             setOpenOrderId(null);
+            setShowSplitBillModal(false);
             setCovers(1);
             setTipPercent(0);
             setServiceChargePercent(0);
             setOrderNotes('');
+            if (restaurantServiceMode === 'counter') setServiceType('takeaway');
             void loadCustomers(true);
+            void loadOpenOrders();
             await loadProducts({ replace: true });
         } catch (error: any) {
             if (Platform.OS === 'web') {
@@ -1277,32 +1384,63 @@ function POSWorkspace() {
                     discount_amount: Math.round(discountAmount * 100) / 100,
                     station: item.product.kitchen_station || undefined,
                     item_notes: item.item_notes || undefined,
+                    selected_modifiers: item.selected_modifiers || undefined,
+                    combo_choices: item.combo_choices || undefined,
                     sold_quantity_input: item.sold_quantity_input,
                     sold_unit: item.sold_unit,
                 };
             });
 
+            let targetSaleId = openOrderId;
             if (openOrderId) {
                 await restaurantOrders.addItems(openOrderId, payloadItems);
-                await kitchen.sendToKitchen(openOrderId).catch(() => {});
             } else {
                 const order = await restaurantOrders.openOrder({
                     table_id: selectedTable?.table_id,
                     covers,
                     items: payloadItems,
                     notes: orderNotes || undefined,
-                    service_type: selectedTable ? 'dine_in' : 'takeaway',
+                    service_type: selectedTable ? 'dine_in' : serviceType,
                 });
+                targetSaleId = order.sale_id;
                 setOpenOrderId(order.sale_id);
-                await kitchen.sendToKitchen(order.sale_id).catch(() => {});
             }
 
+            let kitchenFailed = false;
+            if (targetSaleId) {
+                try {
+                    await kitchen.sendToKitchen(targetSaleId);
+                } catch {
+                    kitchenFailed = true;
+                }
+            }
+
+            void loadOpenOrders();
             if (selectedTable?.table_id) {
                 const refreshedTables = await tables.list().catch(() => tableList);
                 setTableList(refreshedTables);
                 await loadOpenTableOrder(selectedTable);
             } else {
                 setCartItems([]);
+                setOpenOrderId(null);
+            }
+
+            if (kitchenFailed && targetSaleId) {
+                Alert.alert(
+                    'Envoi cuisine interrompu',
+                    'La commande est enregistrée mais n’a pas encore été reçue par la cuisine. Vérifiez le réseau et réessayez.',
+                    [
+                        { text: 'Plus tard', style: 'cancel' },
+                        {
+                            text: 'Réessayer l’envoi cuisine',
+                            onPress: () => {
+                                void kitchen.sendToKitchen(targetSaleId!).catch((retryErr: any) => {
+                                    Alert.alert(t('common.error'), retryErr?.message || 'Nouvel échec de l’envoi cuisine.');
+                                });
+                            },
+                        },
+                    ]
+                );
             }
         } catch (error: any) {
             Alert.alert(t('common.error'), error.message || t('pos.kitchen_send_error', 'Erreur lors de l\'envoi en cuisine'));
@@ -1513,14 +1651,59 @@ function POSWorkspace() {
             )}
 
             {restaurantMode && (
-                <View style={{ marginBottom: 8 }}>
-                    <TouchableOpacity
-                        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, backgroundColor: colors.card, borderRadius: 12, marginBottom: 4 }}
-                        onPress={() => setShowRestaurantOptions(!showRestaurantOptions)}
-                    >
-                        <Text style={{ color: colors.text, fontWeight: '600', fontSize: 14 }}>{t('pos.restaurant_options')}</Text>
-                        <Ionicons name={showRestaurantOptions ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
-                    </TouchableOpacity>
+                <View style={{ marginBottom: 8, gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        {[
+                            { key: 'dine_in' as const, label: 'Sur place' },
+                            { key: 'takeaway' as const, label: 'À emporter' },
+                            { key: 'delivery' as const, label: 'Livraison' },
+                        ].map((mode) => {
+                            const active = serviceType === mode.key;
+                            return (
+                                <TouchableOpacity
+                                    key={mode.key}
+                                    onPress={() => {
+                                        setServiceType(mode.key);
+                                        if (mode.key !== 'dine_in' && selectedTable && !openOrderId) setSelectedTable(null);
+                                    }}
+                                    style={{
+                                        flex: 1,
+                                        paddingVertical: 7,
+                                        borderRadius: 10,
+                                        borderWidth: 1,
+                                        alignItems: 'center',
+                                        borderColor: active ? colors.primary : colors.divider,
+                                        backgroundColor: active ? colors.primary + '20' : colors.card,
+                                    }}
+                                >
+                                    <Text style={{ color: active ? colors.primary : colors.textSecondary, fontSize: 11, fontWeight: '700' }}>
+                                        {mode.label}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+                        {openOrdersList.length > 0 && (
+                            <TouchableOpacity
+                                onPress={() => { void loadOpenOrders(); setShowOpenOrdersModal(true); }}
+                                style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: colors.warning + '22', borderWidth: 1, borderColor: colors.warning + '50' }}
+                            >
+                                <Text style={{ color: colors.warning, fontSize: 11, fontWeight: '800' }}>
+                                    En cours ({openOrdersList.length})
+                                </Text>
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                    {restaurantServiceMode !== 'counter' && (
+                        <TouchableOpacity
+                            style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, backgroundColor: colors.card, borderRadius: 12 }}
+                            onPress={() => setShowRestaurantOptions(!showRestaurantOptions)}
+                        >
+                            <Text style={{ color: colors.text, fontWeight: '600', fontSize: 14 }}>
+                                {selectedTable ? `${selectedTable.name} · ${covers} couv.` : t('pos.restaurant_options')}
+                            </Text>
+                            <Ionicons name={showRestaurantOptions ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
+                        </TouchableOpacity>
+                    )}
 
                     {showRestaurantOptions && (
                         <View style={{ backgroundColor: colors.card, borderRadius: 12, padding: 12, gap: 10 }}>
@@ -1615,7 +1798,7 @@ function POSWorkspace() {
                 </View>
             )}
 
-            {restaurantMode && cart.filter(item => !item.persisted).length > 0 && (
+            {restaurantMode && restaurantServiceMode !== 'counter' && cart.filter(item => !item.persisted).length > 0 && (
                 <TouchableOpacity
                     style={[styles.payButton, { backgroundColor: colors.secondary, marginBottom: 8 }, checkoutLoading && { opacity: 0.5 }]}
                     onPress={handleSendRestaurantOrder}
@@ -1624,6 +1807,27 @@ function POSWorkspace() {
                     <Ionicons name="restaurant-outline" size={20} color="#fff" />
                     <Text style={styles.payButtonText}>{openOrderId ? t('pos.add_to_open_order', 'Ajouter à la commande') : t('pos.send_to_kitchen', 'Envoyer en cuisine')}</Text>
                 </TouchableOpacity>
+            )}
+            {restaurantMode && cart.length > 0 && (
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+                    {openOrderId && (
+                        <TouchableOpacity
+                            style={[styles.payButton, { backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.divider }]}
+                            onPress={() => setShowPreBillModal(true)}
+                        >
+                            <Ionicons name="document-text-outline" size={18} color={colors.text} />
+                            <Text style={[styles.payButtonText, { color: colors.text }]}>Addition</Text>
+                        </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                        style={[styles.payButton, { backgroundColor: colors.info }, paymentDisabled && { opacity: 0.5 }]}
+                        onPress={() => setShowSplitBillModal(true)}
+                        disabled={paymentDisabled}
+                    >
+                        <Ionicons name="people-outline" size={18} color="#fff" />
+                        <Text style={styles.payButtonText}>Partager</Text>
+                    </TouchableOpacity>
+                </View>
             )}
 
             {taxSettingsStatus === 'ready' && effectiveTaxEnabled && cart.length > 0 && (
@@ -1953,11 +2157,21 @@ function POSWorkspace() {
                                                 </TouchableOpacity>
                                             </View>
                                             <TouchableOpacity
-                                                onPress={() => removeFromCart(item.cartKey)}
-                                                style={[styles.removeLineBtn, item.persisted && styles.removeLineBtnDisabled]}
-                                                disabled={item.persisted}
+                                                onPress={() => {
+                                                    if (item.persisted && openOrderId && typeof item.item_index === 'number') {
+                                                        setVoidReason('');
+                                                        setVoidTargetItem(item);
+                                                    } else {
+                                                        removeFromCart(item.cartKey);
+                                                    }
+                                                }}
+                                                style={styles.removeLineBtn}
                                             >
-                                                <Ionicons name="trash-outline" size={20} color={item.persisted ? colors.textMuted : colors.danger} />
+                                                <Ionicons
+                                                    name={item.persisted ? 'close-circle-outline' : 'trash-outline'}
+                                                    size={20}
+                                                    color={colors.danger}
+                                                />
                                             </TouchableOpacity>
                                         </View>
                                     ))
@@ -2512,6 +2726,149 @@ function POSWorkspace() {
                     </View>
                 </KeyboardOverlay>
             </Modal>}
+
+            <DishCustomizationModal
+                visible={Boolean(customizingProduct)}
+                product={customizingProduct}
+                allProducts={productList}
+                onClose={() => setCustomizingProduct(null)}
+                onConfirm={confirmCustomizedProduct}
+            />
+
+            <SplitBillModal
+                visible={showSplitBillModal}
+                totalAmount={restaurantMode ? calculateGrandTotal() : (taxMode === 'ht' && effectiveTaxEnabled ? total + calculateTaxAmount() : total)}
+                cart={cart}
+                loading={checkoutLoading}
+                onClose={() => setShowSplitBillModal(false)}
+                onConfirm={(payments) => { void processCheckout(payments[0]?.method || 'cash', payments); }}
+            />
+
+            {showOpenOrdersModal && (
+                <Modal visible transparent animationType="slide" onRequestClose={() => setShowOpenOrdersModal(false)}>
+                    <KeyboardOverlay style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+                        <View style={{ backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, maxHeight: '70%' }}>
+                            <Text style={{ fontSize: 18, fontWeight: 'bold', color: colors.text, marginBottom: 12 }}>Commandes en cours</Text>
+                            <FlatList
+                                data={openOrdersList}
+                                keyExtractor={(item) => item.sale_id}
+                                renderItem={({ item }) => (
+                                    <TouchableOpacity
+                                        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.divider, marginBottom: 8 }}
+                                        onPress={() => {
+                                            setShowOpenOrdersModal(false);
+                                            const matchedTable = item.table_id ? tableList.find((tb) => tb.table_id === item.table_id) || null : null;
+                                            setSelectedTable(matchedTable);
+                                            hydrateCartFromOpenOrder(item);
+                                        }}
+                                    >
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={{ color: colors.text, fontWeight: '700' }}>
+                                                {item.daily_order_number ? `#${String(item.daily_order_number).padStart(2, '0')} · ` : ''}
+                                                {item.table_name || (item.service_type === 'delivery' ? 'Livraison' : 'Comptoir / À emporter')}
+                                            </Text>
+                                            <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+                                                {(item.items || []).filter((i: any) => !i.voided).length} article(s)
+                                            </Text>
+                                        </View>
+                                        <Text style={{ color: colors.primary, fontWeight: '800' }}>
+                                            {formatUserCurrency(item.total_amount || item.current_amount || 0, user)}
+                                        </Text>
+                                    </TouchableOpacity>
+                                )}
+                            />
+                            <TouchableOpacity onPress={() => setShowOpenOrdersModal(false)} style={{ padding: 14, borderRadius: 12, backgroundColor: colors.divider, alignItems: 'center', marginTop: 8 }}>
+                                <Text style={{ color: colors.text, fontWeight: '600' }}>Fermer</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </KeyboardOverlay>
+                </Modal>
+            )}
+
+            {showPreBillModal && (
+                <Modal visible transparent animationType="fade" onRequestClose={() => setShowPreBillModal(false)}>
+                    <KeyboardOverlay style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 20 }}>
+                        <View style={{ backgroundColor: colors.bgMid, borderRadius: 20, padding: 20, gap: 10, borderWidth: 1, borderColor: colors.glassBorder }}>
+                            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>
+                                Addition · {selectedTable?.name || 'Comptoir'}
+                            </Text>
+                            <ScrollView style={{ maxHeight: 280 }}>
+                                {cart.map((item) => (
+                                    <View key={item.cartKey} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.divider }}>
+                                        <Text style={{ color: colors.text, flex: 1 }} numberOfLines={1}>
+                                            {item.quantity} × {item.product.name}
+                                        </Text>
+                                        <Text style={{ color: colors.text, fontWeight: '700' }}>
+                                            {formatUserCurrency(item.product.selling_price * item.quantity, user)}
+                                        </Text>
+                                    </View>
+                                ))}
+                            </ScrollView>
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 6 }}>
+                                <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>Total à régler</Text>
+                                <Text style={{ color: colors.primary, fontWeight: '900', fontSize: 18 }}>
+                                    {formatUserCurrency(calculateGrandTotal(), user)}
+                                </Text>
+                            </View>
+                            <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+                                <TouchableOpacity onPress={() => setShowPreBillModal(false)} style={{ flex: 1, padding: 12, borderRadius: 12, backgroundColor: colors.divider, alignItems: 'center' }}>
+                                    <Text style={{ color: colors.text, fontWeight: '700' }}>Fermer</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    onPress={() => { setShowPreBillModal(false); setShowSplitBillModal(true); }}
+                                    style={{ flex: 1, padding: 12, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center' }}
+                                >
+                                    <Text style={{ color: '#fff', fontWeight: '800' }}>Partager</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </KeyboardOverlay>
+                </Modal>
+            )}
+
+            {voidTargetItem && (
+                <Modal visible transparent animationType="fade" onRequestClose={() => setVoidTargetItem(null)}>
+                    <KeyboardOverlay style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 20 }}>
+                        <View style={{ backgroundColor: colors.bgMid, borderRadius: 20, padding: 20, gap: 12, borderWidth: 1, borderColor: colors.glassBorder }}>
+                            <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>
+                                Annuler « {voidTargetItem.product.name} »
+                            </Text>
+                            <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
+                                Cette ligne a déjà été envoyée en cuisine. Indiquez le motif de l’annulation :
+                            </Text>
+                            <TextInput
+                                value={voidReason}
+                                onChangeText={setVoidReason}
+                                placeholder="Ex. : erreur de saisie, rupture en cuisine..."
+                                placeholderTextColor={colors.textMuted}
+                                style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: 12, padding: 12, color: colors.text, backgroundColor: colors.inputBg }}
+                            />
+                            <View style={{ flexDirection: 'row', gap: 10 }}>
+                                <TouchableOpacity onPress={() => setVoidTargetItem(null)} style={{ flex: 1, padding: 12, borderRadius: 12, backgroundColor: colors.divider, alignItems: 'center' }}>
+                                    <Text style={{ color: colors.text, fontWeight: '700' }}>Retour</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    onPress={async () => {
+                                        if (!openOrderId || typeof voidTargetItem.item_index !== 'number') return;
+                                        try {
+                                            const updated = await restaurantOrders.voidItem(openOrderId, voidTargetItem.item_index, voidReason.trim() || 'Annulé en salle');
+                                            setVoidTargetItem(null);
+                                            hydrateCartFromOpenOrder(updated);
+                                            void loadOpenOrders();
+                                            if (selectedTable) void loadTables(true);
+                                        } catch (err: any) {
+                                            Alert.alert(t('common.error'), err?.message || 'Impossible d’annuler cette ligne.');
+                                        }
+                                    }}
+                                    style={{ flex: 1, padding: 12, borderRadius: 12, backgroundColor: colors.danger, alignItems: 'center' }}
+                                >
+                                    <Text style={{ color: '#fff', fontWeight: '800' }}>Confirmer l’annulation</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </KeyboardOverlay>
+                </Modal>
+            )}
         </>
     );
 }

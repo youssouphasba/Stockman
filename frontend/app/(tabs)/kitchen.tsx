@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useState } from 'react';
+﻿import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
@@ -6,43 +6,114 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
-import { kitchen } from '../../services/api';
+import { kitchen, userFeatures } from '../../services/api';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
+
+type KitchenItem = {
+  item_idx?: number;
+  product_name?: string;
+  quantity?: number;
+  station?: string;
+  item_notes?: string;
+  selected_modifiers?: Array<{ group_name?: string; option_name?: string }>;
+  combo_choices?: Array<{ label?: string; product_name?: string }>;
+  ready?: boolean;
+};
 
 type KitchenTicket = {
   sale_id?: string;
   order_id?: string;
+  daily_order_number?: number | null;
+  service_type?: string;
   table_name?: string;
+  covers?: number | null;
+  notes?: string;
+  kitchen_sent_at?: string;
   created_at?: string;
-  items?: Array<{ product_name?: string; quantity?: number; ready?: boolean }>;
+  items?: KitchenItem[];
   customer_name?: string;
   status?: string;
 };
+
+const STATIONS = [
+  { key: '', label: 'Tout' },
+  { key: 'entree', label: 'Entrées' },
+  { key: 'plat', label: 'Plats' },
+  { key: 'dessert', label: 'Desserts' },
+  { key: 'boisson', label: 'Boissons' },
+];
+
+const SERVICE_TYPE_LABELS: Record<string, string> = {
+  dine_in: 'Sur place',
+  takeaway: 'À emporter',
+  delivery: 'Livraison',
+};
+
+function formatElapsed(since?: string, nowMs: number = Date.now()): string {
+  if (!since) return '00:00';
+  const diffSec = Math.max(0, Math.floor((nowMs - new Date(since).getTime()) / 1000));
+  const mins = Math.floor(diffSec / 60);
+  const secs = diffSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 export default function KitchenScreen() {
   const { t } = useTranslation();
   const { colors, glassStyle } = useTheme();
   const insets = useSafeAreaInsets();
   const styles = getStyles(colors, glassStyle);
+  const [viewTab, setViewTab] = useState<'pending' | 'ready'>('pending');
+  const [stationFilter, setStationFilter] = useState('');
   const [tickets, setTickets] = useState<KitchenTicket[]>([]);
+  const [readyTickets, setReadyTickets] = useState<KitchenTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionKey, setActionKey] = useState<string | null>(null);
+  const [urgencyMinutes, setUrgencyMinutes] = useState(15);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
-      const data = await kitchen.pending();
-      setTickets(Array.isArray(data) ? data : []);
+      if (!silent) setLoading(true);
+      const [pendingData, readyData] = await Promise.all([
+        kitchen.pending(stationFilter || undefined),
+        kitchen.ready().catch(() => []),
+      ]);
+      setTickets(Array.isArray(pendingData) ? pendingData : []);
+      setReadyTickets(Array.isArray(readyData) ? readyData : []);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
+  }, [stationFilter]);
+
+  useEffect(() => {
+    userFeatures.get()
+      .then((f) => {
+        if (typeof f?.kitchen_urgency_minutes === 'number') {
+          setUrgencyMinutes(f.kitchen_urgency_minutes);
+        } else if (f?.restaurant_service_mode === 'counter' || f?.sector === 'fast_food') {
+          setUrgencyMinutes(7);
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load(false);
+      const refreshTimer = setInterval(() => void load(true), 5000);
+      const clockTimer = setInterval(() => setNowMs(Date.now()), 1000);
+      return () => {
+        clearInterval(refreshTimer);
+        clearInterval(clockTimer);
+      };
+    }, [load])
+  );
 
   const handleReady = useCallback(async (saleId: string, itemIdx: number) => {
     try {
       setActionKey(`${saleId}_${itemIdx}`);
       await kitchen.markItemReady(saleId, itemIdx);
-      await load();
+      await load(true);
     } catch (error: any) {
       Alert.alert(t('common.error'), error?.message || t('restaurant.kitchen_ready_error', 'Impossible de marquer cet article comme prêt.'));
     } finally {
@@ -54,7 +125,7 @@ export default function KitchenScreen() {
     try {
       setActionKey(`serve_${saleId}`);
       await kitchen.serveOrder(saleId);
-      await load();
+      await load(true);
     } catch (error: any) {
       Alert.alert(t('common.error'), error?.message || t('restaurant.kitchen_served_error', 'Impossible de marquer cette commande comme servie.'));
     } finally {
@@ -62,84 +133,198 @@ export default function KitchenScreen() {
     }
   }, [load, t]);
 
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load])
-  );
+  const handlePickup = useCallback(async (saleId: string) => {
+    try {
+      setActionKey(`pickup_${saleId}`);
+      await kitchen.pickup(saleId);
+      await load(true);
+    } catch (error: any) {
+      Alert.alert(t('common.error'), error?.message || 'Impossible de marquer la commande comme remise.');
+    } finally {
+      setActionKey(null);
+    }
+  }, [load, t]);
+
+  const displayedList = viewTab === 'pending' ? tickets : readyTickets;
 
   return (
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}>
         <View style={styles.header}>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.title}>{t('tabs.kitchen', 'Cuisine')}</Text>
             <Text style={styles.subtitle}>
-              {t('restaurant.kitchen_subtitle', 'Liste des tickets envoyés en cuisine et encore en attente.')}
+              Actualisation auto · Alerte à {urgencyMinutes} min
             </Text>
           </View>
-          <TouchableOpacity style={styles.refreshButton} onPress={load}>
+          <TouchableOpacity style={styles.refreshButton} onPress={() => void load(false)}>
             <Ionicons name="refresh" size={18} color="#fff" />
           </TouchableOpacity>
         </View>
 
+        <View style={styles.tabsRow}>
+          <TouchableOpacity
+            style={[styles.modeTab, viewTab === 'pending' && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+            onPress={() => setViewTab('pending')}
+          >
+            <Text style={[styles.modeTabText, viewTab === 'pending' && { color: '#fff' }]}>
+              En préparation ({tickets.length})
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.modeTab, viewTab === 'ready' && { backgroundColor: colors.success, borderColor: colors.success }]}
+            onPress={() => setViewTab('ready')}
+          >
+            <Text style={[styles.modeTabText, viewTab === 'ready' && { color: '#fff' }]}>
+              Prêts à remettre ({readyTickets.length})
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {viewTab === 'pending' && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stationRow}>
+            {STATIONS.map((st) => {
+              const active = stationFilter === st.key;
+              return (
+                <TouchableOpacity
+                  key={st.key || 'all'}
+                  onPress={() => setStationFilter(st.key)}
+                  style={[
+                    styles.stationChip,
+                    active && { backgroundColor: colors.primary, borderColor: colors.primary },
+                  ]}
+                >
+                  <Text style={[styles.stationText, active && { color: '#fff' }]}>{st.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
+
         {loading ? (
           <ActivityIndicator size="large" color={colors.primary} style={styles.loader} />
-        ) : tickets.length === 0 ? (
+        ) : displayedList.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>{t('restaurant.kitchen.empty', 'Aucun ticket en attente')}</Text>
+            <Text style={styles.emptyTitle}>
+              {viewTab === 'pending'
+                ? t('restaurant.kitchen.empty', 'Aucun ticket en attente')
+                : 'Aucune commande en attente de remise'}
+            </Text>
             <Text style={styles.emptyText}>
-              {t('restaurant.kitchen_empty_desc', 'Les commandes envoyées depuis la caisse apparaîtront ici.')}
+              {viewTab === 'pending'
+                ? t('restaurant.kitchen_empty_desc', 'Les commandes envoyées depuis la caisse apparaîtront ici.')
+                : 'Dès qu’un ticket est marqué prêt ou servi, il apparaît ici pour l’appel client.'}
             </Text>
           </View>
         ) : (
-          tickets.map((ticket, index) => (
-            <View key={ticket.sale_id || ticket.order_id || String(index)} style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>
-                  {ticket.table_name || ticket.customer_name || t('restaurant.kitchen.walkin', 'Commande comptoir')}
-                </Text>
-                <Text style={styles.badge}>{ticket.status || t('restaurant.kitchen.pending', 'En attente')}</Text>
-              </View>
-              {ticket.created_at ? <Text style={styles.cardText}>{new Date(ticket.created_at).toLocaleString()}</Text> : null}
-              <View style={styles.itemsWrap}>
-                {(ticket.items || []).map((item, itemIndex) => (
-                  <View key={`${ticket.sale_id || index}_${itemIndex}`} style={styles.itemRow}>
-                    <Text style={styles.itemText}>
-                      • {item.quantity || 1} x {item.product_name || t('common.item', 'Article')}
-                    </Text>
-                    <TouchableOpacity
-                      style={[styles.itemAction, item.ready && styles.itemActionDone]}
-                      onPress={() => ticket.sale_id && handleReady(ticket.sale_id, itemIndex)}
-                      disabled={!ticket.sale_id || item.ready || actionKey === `${ticket.sale_id}_${itemIndex}`}
-                    >
-                      {actionKey === `${ticket.sale_id}_${itemIndex}` ? (
-                        <ActivityIndicator size="small" color="#fff" />
-                      ) : (
-                        <Text style={styles.itemActionText}>{t('restaurant.mark_ready', 'Prêt')}</Text>
-                      )}
-                    </TouchableOpacity>
+          displayedList.map((ticket, index) => {
+            const since = ticket.kitchen_sent_at || ticket.created_at;
+            const elapsedMin = since ? (nowMs - new Date(since).getTime()) / 60000 : 0;
+            const isUrgent = viewTab === 'pending' && elapsedMin >= urgencyMinutes;
+            const callNum = ticket.daily_order_number ? `#${String(ticket.daily_order_number).padStart(2, '0')}` : null;
+            const serviceLabel = SERVICE_TYPE_LABELS[ticket.service_type || 'dine_in'] || 'Sur place';
+            return (
+              <View
+                key={ticket.sale_id || ticket.order_id || String(index)}
+                style={[styles.card, isUrgent && { borderColor: colors.danger, borderWidth: 1.5 }]}
+              >
+                <View style={styles.cardHeader}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                    {callNum && (
+                      <View style={[styles.callBadge, { backgroundColor: colors.primary }]}>
+                        <Text style={styles.callBadgeText}>{callNum}</Text>
+                      </View>
+                    )}
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.cardTitle}>
+                        {ticket.table_name || ticket.customer_name || t('restaurant.kitchen.walkin', 'Comptoir')}
+                      </Text>
+                      <Text style={{ color: colors.textMuted, fontSize: FontSize.xs }}>
+                        {serviceLabel}{ticket.covers ? ` · ${ticket.covers} couv.` : ''}
+                      </Text>
+                    </View>
                   </View>
-                ))}
+                  <View style={[styles.timerBadge, { backgroundColor: isUrgent ? colors.danger + '22' : colors.warning + '18' }]}>
+                    <Ionicons name="time-outline" size={13} color={isUrgent ? colors.danger : colors.warning} />
+                    <Text style={[styles.timerText, { color: isUrgent ? colors.danger : colors.warning }]}>
+                      {formatElapsed(since, nowMs)}
+                    </Text>
+                  </View>
+                </View>
+
+                {ticket.notes ? (
+                  <Text style={[styles.orderNote, { color: colors.warning }]}>Note : {ticket.notes}</Text>
+                ) : null}
+
+                <View style={styles.itemsWrap}>
+                  {(ticket.items || []).map((item, itemIndex) => {
+                    const realIdx = typeof item.item_idx === 'number' ? item.item_idx : itemIndex;
+                    const modText = (item.selected_modifiers || []).map((m) => m.option_name).filter(Boolean).join(', ');
+                    const comboText = (item.combo_choices || []).map((c) => c.product_name).filter(Boolean).join(' + ');
+                    return (
+                      <View key={`${ticket.sale_id || index}_${realIdx}`} style={styles.itemRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.itemText}>
+                            • {item.quantity || 1} × {item.product_name || t('common.item', 'Article')}
+                          </Text>
+                          {comboText ? <Text style={styles.itemSubText}>Formule : {comboText}</Text> : null}
+                          {modText ? <Text style={styles.itemSubText}>Options : {modText}</Text> : null}
+                          {item.item_notes ? <Text style={[styles.itemSubText, { color: colors.warning, fontWeight: '700' }]}>Note : {item.item_notes}</Text> : null}
+                        </View>
+                        {viewTab === 'pending' && (
+                          <TouchableOpacity
+                            style={[styles.itemAction, item.ready && styles.itemActionDone]}
+                            onPress={() => ticket.sale_id && handleReady(ticket.sale_id, realIdx)}
+                            disabled={!ticket.sale_id || item.ready || actionKey === `${ticket.sale_id}_${realIdx}`}
+                          >
+                            {actionKey === `${ticket.sale_id}_${realIdx}` ? (
+                              <ActivityIndicator size="small" color="#fff" />
+                            ) : (
+                              <Text style={styles.itemActionText}>{item.ready ? 'Prêt' : t('restaurant.mark_ready', 'Prêt')}</Text>
+                            )}
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
+
+                {!!ticket.sale_id && viewTab === 'pending' && (
+                  <TouchableOpacity
+                    style={[styles.serveButton, actionKey === `serve_${ticket.sale_id}` && { opacity: 0.6 }]}
+                    onPress={() => handleServe(ticket.sale_id!)}
+                    disabled={actionKey === `serve_${ticket.sale_id}`}
+                  >
+                    {actionKey === `serve_${ticket.sale_id}` ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <>
+                        <Ionicons name="checkmark-done-outline" size={16} color="#fff" />
+                        <Text style={styles.serveButtonText}>Tout prêt / Servi</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                )}
+
+                {!!ticket.sale_id && viewTab === 'ready' && (
+                  <TouchableOpacity
+                    style={[styles.serveButton, { backgroundColor: colors.primary }, actionKey === `pickup_${ticket.sale_id}` && { opacity: 0.6 }]}
+                    onPress={() => handlePickup(ticket.sale_id!)}
+                    disabled={actionKey === `pickup_${ticket.sale_id}`}
+                  >
+                    {actionKey === `pickup_${ticket.sale_id}` ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <>
+                        <Ionicons name="bag-check-outline" size={16} color="#fff" />
+                        <Text style={styles.serveButtonText}>Remis au client</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                )}
               </View>
-              {!!ticket.sale_id && (
-                <TouchableOpacity
-                  style={[styles.serveButton, actionKey === `serve_${ticket.sale_id}` && { opacity: 0.6 }]}
-                  onPress={() => handleServe(ticket.sale_id!)}
-                  disabled={actionKey === `serve_${ticket.sale_id}`}
-                >
-                  {actionKey === `serve_${ticket.sale_id}` ? (
-                    <ActivityIndicator size="small" color="#fff" />
-                  ) : (
-                    <>
-                      <Ionicons name="checkmark-done-outline" size={16} color="#fff" />
-                      <Text style={styles.serveButtonText}>{t('restaurant.served', 'Servi')}</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              )}
-            </View>
-          ))
+            );
+          })
         )}
       </ScrollView>
     </LinearGradient>
@@ -152,41 +337,42 @@ const getStyles = (colors: any, glassStyle: any) =>
     content: { padding: Spacing.lg, gap: Spacing.md },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.md },
     title: { color: colors.text, fontSize: FontSize.xl, fontWeight: '800' },
-    subtitle: { color: colors.textSecondary, fontSize: FontSize.sm, marginTop: 4, maxWidth: 280 },
+    subtitle: { color: colors.textSecondary, fontSize: FontSize.xs, marginTop: 4 },
     refreshButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+    tabsRow: { flexDirection: 'row', gap: 8 },
+    modeTab: { flex: 1, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.glass, paddingVertical: 10, alignItems: 'center' },
+    modeTabText: { color: colors.text, fontSize: FontSize.xs, fontWeight: '700' },
+    stationRow: { gap: 8, paddingVertical: 2 },
+    stationChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: BorderRadius.full, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.glass },
+    stationText: { color: colors.textSecondary, fontSize: FontSize.xs, fontWeight: '700' },
     loader: { marginTop: 48 },
     emptyCard: { ...glassStyle, padding: Spacing.lg, borderRadius: BorderRadius.xl, gap: Spacing.sm },
     emptyTitle: { color: colors.text, fontSize: FontSize.md, fontWeight: '700' },
     emptyText: { color: colors.textSecondary, fontSize: FontSize.sm, lineHeight: 20 },
     card: { ...glassStyle, padding: Spacing.md, borderRadius: BorderRadius.lg, gap: Spacing.sm },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.md },
-    cardTitle: { color: colors.text, fontSize: FontSize.md, fontWeight: '700', flex: 1 },
-    badge: {
-      color: colors.warning,
-      fontSize: FontSize.xs,
-      fontWeight: '700',
-      backgroundColor: colors.warning + '18',
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: BorderRadius.full,
-      overflow: 'hidden',
-    },
-    cardText: { color: colors.textSecondary, fontSize: FontSize.sm },
-    itemsWrap: { gap: 6 },
+    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm },
+    callBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: BorderRadius.md },
+    callBadgeText: { color: '#fff', fontSize: FontSize.md, fontWeight: '900' },
+    cardTitle: { color: colors.text, fontSize: FontSize.md, fontWeight: '700' },
+    timerBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: BorderRadius.full },
+    timerText: { fontSize: FontSize.xs, fontWeight: '800' },
+    orderNote: { fontSize: FontSize.xs, fontWeight: '700' },
+    itemsWrap: { gap: 8 },
     itemRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
-    itemText: { color: colors.text, fontSize: FontSize.sm, flex: 1 },
+    itemText: { color: colors.text, fontSize: FontSize.sm, fontWeight: '700' },
+    itemSubText: { color: colors.textSecondary, fontSize: FontSize.xs, marginLeft: 10, marginTop: 2 },
     itemAction: {
       backgroundColor: colors.primary,
       paddingHorizontal: 10,
       paddingVertical: 6,
       borderRadius: BorderRadius.full,
-      minWidth: 70,
+      minWidth: 66,
       alignItems: 'center',
     },
     itemActionDone: { backgroundColor: colors.success },
     itemActionText: { color: '#fff', fontSize: 11, fontWeight: '700' },
     serveButton: {
-      marginTop: Spacing.sm,
+      marginTop: Spacing.xs,
       backgroundColor: colors.success,
       borderRadius: BorderRadius.md,
       paddingVertical: 10,

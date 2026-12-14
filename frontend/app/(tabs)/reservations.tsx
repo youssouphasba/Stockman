@@ -1,11 +1,12 @@
 ﻿import React, { useCallback, useState } from 'react';
 import Button from '../../components/ui/Button';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, Modal, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, Modal, Alert, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useTheme } from '../../contexts/ThemeContext';
 import { reservations, tables } from '../../services/api';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
@@ -25,18 +26,25 @@ type ReservationItem = {
 type TableItem = {
   table_id: string;
   name: string;
+  capacity?: number;
 };
 
-function today() {
-  return new Date().toISOString().split('T')[0];
+function dateIsoOffset(daysOffset: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + daysOffset);
+  return d.toISOString().split('T')[0];
 }
+
+const TIME_SLOTS = ['12:00', '12:30', '13:00', '19:30', '20:00', '20:30', '21:00'];
 
 export default function ReservationsScreen() {
   const { t } = useTranslation();
   const { colors, glassStyle } = useTheme();
   const insets = useSafeAreaInsets();
   const styles = getStyles(colors, glassStyle);
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(() => dateIsoOffset(0));
+  const [showFilterPicker, setShowFilterPicker] = useState(false);
+  const [showFormPicker, setShowFormPicker] = useState(false);
   const [items, setItems] = useState<ReservationItem[]>([]);
   const [tableList, setTableList] = useState<TableItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -45,7 +53,7 @@ export default function ReservationsScreen() {
   const [form, setForm] = useState({
     customer_name: '',
     phone: '',
-    date: today(),
+    date: dateIsoOffset(0),
     time: '12:00',
     covers: '2',
     table_id: '',
@@ -65,7 +73,7 @@ export default function ReservationsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      void load();
     }, [load])
   );
 
@@ -109,6 +117,12 @@ export default function ReservationsScreen() {
     }
   };
 
+  const dateChoices = [
+    { label: "Aujourd'hui", value: dateIsoOffset(0) },
+    { label: 'Demain', value: dateIsoOffset(1) },
+    { label: '+2 j', value: dateIsoOffset(2) },
+  ];
+
   return (
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}>
@@ -117,77 +131,175 @@ export default function ReservationsScreen() {
             <Text style={styles.title}>{t('tabs.reservations', 'Réservations')}</Text>
             <Text style={styles.subtitle}>{t('restaurant.reservations.subtitle', 'Suivi simple des réservations du service.')}</Text>
           </View>
-          <TouchableOpacity style={styles.addButton} onPress={() => setShowCreate(true)}>
+          <TouchableOpacity style={styles.addButton} onPress={() => { setForm((prev) => ({ ...prev, date })); setShowCreate(true); }}>
             <Ionicons name="add" size={18} color="#fff" />
           </TouchableOpacity>
         </View>
 
-        <View style={styles.dateRow}>
-          <Text style={styles.dateLabel}>{t('common.date', 'Date')}</Text>
-          <TextInput value={date} onChangeText={setDate} style={styles.dateInput} placeholder="YYYY-MM-DD" placeholderTextColor={colors.textMuted} />
+        <View style={styles.dateChipsRow}>
+          {dateChoices.map((choice) => {
+            const active = date === choice.value;
+            return (
+              <TouchableOpacity
+                key={choice.value}
+                onPress={() => setDate(choice.value)}
+                style={[styles.dateChip, active && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+              >
+                <Text style={[styles.dateChipText, active && { color: '#fff' }]}>{choice.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+          <TouchableOpacity
+            onPress={() => setShowFilterPicker(true)}
+            style={styles.dateChip}
+          >
+            <Ionicons name="calendar-outline" size={14} color={colors.primary} />
+            <Text style={[styles.dateChipText, { color: colors.primary }]}>{date}</Text>
+          </TouchableOpacity>
         </View>
+
+        {showFilterPicker && (
+          <DateTimePicker
+            value={new Date(date || dateIsoOffset(0))}
+            mode="date"
+            display={Platform.OS === 'ios' ? 'inline' : 'default'}
+            onChange={(_event: DateTimePickerEvent, selectedDate?: Date) => {
+              setShowFilterPicker(Platform.OS === 'ios');
+              if (selectedDate) setDate(selectedDate.toISOString().split('T')[0]);
+            }}
+          />
+        )}
 
         {loading ? (
           <ActivityIndicator size="large" color={colors.primary} style={styles.loader} />
         ) : items.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>{t('restaurant.reservations.empty', 'Aucune reservation pour cette date')}</Text>
-            <Text style={styles.emptyText}>{t('restaurant.reservations.empty_desc', 'Planifie une arrivee pour preparer le service et affecter plus vite les tables.')}</Text>
+            <Text style={styles.emptyTitle}>{t('restaurant.reservations.empty', 'Aucune réservation pour cette date')}</Text>
+            <Text style={styles.emptyText}>{t('restaurant.reservations.empty_desc', 'Planifiez une arrivée pour préparer le service et affecter plus vite les tables.')}</Text>
           </View>
         ) : (
-          items.map((item) => (
-            <View key={item.reservation_id} style={styles.card}>
-              <View style={styles.cardHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.cardTitle}>{item.customer_name}</Text>
-                  <Text style={styles.cardText}>{item.time} · {item.covers} {t('restaurant.reservations.covers', 'couverts')}</Text>
+          items.map((item) => {
+            const assignedTable = tableList.find((tb) => tb.table_id === item.table_id);
+            return (
+              <View key={item.reservation_id} style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.cardTitle}>{item.customer_name}</Text>
+                    <Text style={styles.cardText}>
+                      {item.time} · {item.covers} {t('restaurant.reservations.covers', 'couverts')}
+                      {assignedTable ? ` · ${assignedTable.name}` : ''}
+                    </Text>
+                  </View>
+                  <Text style={[styles.statusText, { color: getStatusColor(colors, item.status) }]}>{getStatusLabel(t, item.status)}</Text>
                 </View>
-                <Text style={[styles.statusText, { color: getStatusColor(colors, item.status) }]}>{getStatusLabel(t, item.status)}</Text>
+                {item.phone ? <Text style={styles.cardText}>{item.phone}</Text> : null}
+                <View style={styles.actions}>
+                  <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'confirmed')}>
+                    <Text style={styles.actionText}>{t('restaurant.reservations.confirm', 'Confirmer')}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'arrived')}>
+                    <Text style={styles.actionText}>{t('restaurant.reservations.arrived', 'Arrivé')}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'no_show')}>
+                    <Text style={styles.actionText}>No-show</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'cancelled')}>
+                    <Text style={styles.actionText}>{t('common.cancel', 'Annuler')}</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-              {item.phone ? <Text style={styles.cardText}>{item.phone}</Text> : null}
-              <View style={styles.actions}>
-                <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'confirmed')}>
-                  <Text style={styles.actionText}>{t('restaurant.reservations.confirm', 'Confirmer')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'arrived')}>
-                  <Text style={styles.actionText}>{t('restaurant.reservations.arrived', 'Arrivé')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'cancelled')}>
-                  <Text style={styles.actionText}>{t('common.cancel', 'Annuler')}</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ))
+            );
+          })
         )}
       </ScrollView>
 
-      {showCreate && <Modal visible={showCreate} transparent animationType="slide" onRequestClose={() => setShowCreate(false)}>
-        <KeyboardOverlay style={styles.modalBackdrop}>
-          <ScrollView contentContainerStyle={styles.modalScroll}>
-            <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>{t('restaurant.reservations.new', 'Nouvelle réservation')}</Text>
-              <TextInput value={form.customer_name} onChangeText={(value) => setForm((prev) => ({ ...prev, customer_name: value }))} placeholder={t('restaurant.reservations.customer_name', 'Nom du client')} placeholderTextColor={colors.textMuted} style={styles.input} />
-              <TextInput value={form.phone} onChangeText={(value) => setForm((prev) => ({ ...prev, phone: value }))} placeholder={t('restaurant.reservations.phone', 'Téléphone')} placeholderTextColor={colors.textMuted} style={styles.input} />
-              <TextInput value={form.date} onChangeText={(value) => setForm((prev) => ({ ...prev, date: value }))} placeholder="YYYY-MM-DD" placeholderTextColor={colors.textMuted} style={styles.input} />
-              <TextInput value={form.time} onChangeText={(value) => setForm((prev) => ({ ...prev, time: value }))} placeholder="12:00" placeholderTextColor={colors.textMuted} style={styles.input} />
-              <TextInput value={form.covers} onChangeText={(value) => setForm((prev) => ({ ...prev, covers: value }))} keyboardType="number-pad" placeholder={t('restaurant.reservations.covers_only', 'Couverts')} placeholderTextColor={colors.textMuted} style={styles.input} />
-              <TextInput value={form.table_id} onChangeText={(value) => setForm((prev) => ({ ...prev, table_id: value }))} placeholder={tableList.length ? `${t('tabs.tables', 'Tables')}: ${tableList.map((table) => table.name).join(', ')}` : t('restaurant.reservations.table_optional', 'ID table optionnel')} placeholderTextColor={colors.textMuted} style={styles.input} />
-              <TextInput value={form.notes} onChangeText={(value) => setForm((prev) => ({ ...prev, notes: value }))} placeholder={t('common.notes', 'Notes')} placeholderTextColor={colors.textMuted} style={[styles.input, styles.notesInput]} multiline />
-              <View style={styles.modalActions}>
-                <TouchableOpacity style={styles.secondaryButton} onPress={() => setShowCreate(false)}>
-                  <Text style={styles.secondaryText}>{t('common.cancel', 'Annuler')}</Text>
+      {showCreate && (
+        <Modal visible={showCreate} transparent animationType="slide" onRequestClose={() => setShowCreate(false)}>
+          <KeyboardOverlay style={styles.modalBackdrop}>
+            <ScrollView contentContainerStyle={styles.modalScroll}>
+              <View style={styles.modalCard}>
+                <Text style={styles.modalTitle}>{t('restaurant.reservations.new', 'Nouvelle réservation')}</Text>
+                <TextInput value={form.customer_name} onChangeText={(value) => setForm((prev) => ({ ...prev, customer_name: value }))} placeholder={t('restaurant.reservations.customer_name', 'Nom du client')} placeholderTextColor={colors.textMuted} style={styles.input} />
+                <TextInput value={form.phone} onChangeText={(value) => setForm((prev) => ({ ...prev, phone: value }))} keyboardType="phone-pad" placeholder={t('restaurant.reservations.phone', 'Téléphone')} placeholderTextColor={colors.textMuted} style={styles.input} />
+
+                <TouchableOpacity onPress={() => setShowFormPicker(true)} style={[styles.input, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
+                  <Text style={{ color: colors.text, fontWeight: '600' }}>Date : {form.date}</Text>
+                  <Ionicons name="calendar-outline" size={18} color={colors.primary} />
                 </TouchableOpacity>
-                <Button
-                  label={saving ? t('common.loading', 'Chargement...') : t('common.save', 'Enregistrer')}
-                  onPress={createReservation}
-                  size="md"
-                  disabled={saving}
-                />
+                {showFormPicker && (
+                  <DateTimePicker
+                    value={new Date(form.date || dateIsoOffset(0))}
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'inline' : 'default'}
+                    onChange={(_event: DateTimePickerEvent, selectedDate?: Date) => {
+                      setShowFormPicker(Platform.OS === 'ios');
+                      if (selectedDate) setForm((prev) => ({ ...prev, date: selectedDate.toISOString().split('T')[0] }));
+                    }}
+                  />
+                )}
+
+                <Text style={styles.fieldLabel}>Heure</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  {TIME_SLOTS.map((slot) => {
+                    const active = form.time === slot;
+                    return (
+                      <TouchableOpacity
+                        key={slot}
+                        onPress={() => setForm((prev) => ({ ...prev, time: slot }))}
+                        style={[styles.chipPick, active && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                      >
+                        <Text style={[styles.chipPickText, active && { color: '#fff' }]}>{slot}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+                <TextInput value={form.time} onChangeText={(value) => setForm((prev) => ({ ...prev, time: value }))} placeholder="12:00" placeholderTextColor={colors.textMuted} style={styles.input} />
+
+                <TextInput value={form.covers} onChangeText={(value) => setForm((prev) => ({ ...prev, covers: value }))} keyboardType="number-pad" placeholder={t('restaurant.reservations.covers_only', 'Couverts')} placeholderTextColor={colors.textMuted} style={styles.input} />
+
+                {tableList.length > 0 && (
+                  <>
+                    <Text style={styles.fieldLabel}>Table (facultatif)</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                      <TouchableOpacity
+                        onPress={() => setForm((prev) => ({ ...prev, table_id: '' }))}
+                        style={[styles.chipPick, !form.table_id && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                      >
+                        <Text style={[styles.chipPickText, !form.table_id && { color: '#fff' }]}>À attribuer</Text>
+                      </TouchableOpacity>
+                      {tableList.map((tb) => {
+                        const active = form.table_id === tb.table_id;
+                        return (
+                          <TouchableOpacity
+                            key={tb.table_id}
+                            onPress={() => setForm((prev) => ({ ...prev, table_id: tb.table_id }))}
+                            style={[styles.chipPick, active && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                          >
+                            <Text style={[styles.chipPickText, active && { color: '#fff' }]}>{tb.name}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  </>
+                )}
+
+                <TextInput value={form.notes} onChangeText={(value) => setForm((prev) => ({ ...prev, notes: value }))} placeholder={t('common.notes', 'Notes')} placeholderTextColor={colors.textMuted} style={[styles.input, styles.notesInput]} multiline />
+                <View style={styles.modalActions}>
+                  <TouchableOpacity style={styles.secondaryButton} onPress={() => setShowCreate(false)}>
+                    <Text style={styles.secondaryText}>{t('common.cancel', 'Annuler')}</Text>
+                  </TouchableOpacity>
+                  <Button
+                    label={saving ? t('common.loading', 'Chargement...') : t('common.save', 'Enregistrer')}
+                    onPress={createReservation}
+                    size="md"
+                    disabled={saving}
+                  />
+                </View>
               </View>
-            </View>
-          </ScrollView>
-        </KeyboardOverlay>
-      </Modal>}
+            </ScrollView>
+          </KeyboardOverlay>
+        </Modal>
+      )}
     </LinearGradient>
   );
 }
@@ -208,8 +320,8 @@ function getStatusColor(colors: any, status: ReservationItem['status']) {
     pending: colors.warning,
     confirmed: colors.info,
     arrived: colors.success,
-    cancelled: colors.danger,
-    no_show: colors.textMuted,
+    cancelled: colors.textMuted,
+    no_show: colors.danger,
   };
   return palette[status];
 }
@@ -222,30 +334,31 @@ const getStyles = (colors: any, glassStyle: any) =>
     title: { color: colors.text, fontSize: FontSize.xl, fontWeight: '800' },
     subtitle: { color: colors.textSecondary, fontSize: FontSize.sm, marginTop: 4 },
     addButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
-    dateRow: { ...glassStyle, borderRadius: BorderRadius.lg, padding: Spacing.md, gap: Spacing.sm },
-    dateLabel: { color: colors.text, fontWeight: '700' },
-    dateInput: { borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.md, color: colors.text, padding: 12, backgroundColor: colors.inputBg },
+    dateChipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    dateChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: BorderRadius.full, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.glass },
+    dateChipText: { color: colors.text, fontSize: FontSize.xs, fontWeight: '700' },
     loader: { marginTop: 48 },
     emptyCard: { ...glassStyle, padding: Spacing.lg, borderRadius: BorderRadius.xl, gap: Spacing.sm },
     emptyTitle: { color: colors.text, fontSize: FontSize.md, fontWeight: '700' },
     emptyText: { color: colors.textSecondary, fontSize: FontSize.sm, lineHeight: 20 },
     card: { ...glassStyle, padding: Spacing.md, borderRadius: BorderRadius.lg, gap: Spacing.sm },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.md },
-    cardTitle: { color: colors.text, fontWeight: '700', fontSize: FontSize.md },
+    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.md },
+    cardTitle: { color: colors.text, fontSize: FontSize.md, fontWeight: '700' },
     cardText: { color: colors.textSecondary, fontSize: FontSize.sm },
     statusText: { fontSize: FontSize.xs, fontWeight: '700' },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-    actionButton: { borderRadius: BorderRadius.full, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.primary + '18' },
-    actionText: { color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' },
-    modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
-    modalScroll: { flexGrow: 1, justifyContent: 'center', padding: Spacing.lg },
-    modalCard: { ...glassStyle, padding: Spacing.lg, borderRadius: BorderRadius.xl, backgroundColor: colors.bgMid, gap: Spacing.md },
-    modalTitle: { color: colors.text, fontSize: FontSize.lg, fontWeight: '800' },
+    actions: { flexDirection: 'row', gap: Spacing.xs, flexWrap: 'wrap' },
+    actionButton: { borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.full, paddingHorizontal: 10, paddingVertical: 6 },
+    actionText: { color: colors.text, fontSize: FontSize.xs, fontWeight: '600' },
+    modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: Spacing.lg },
+    modalScroll: { flexGrow: 1, justifyContent: 'center' },
+    modalCard: { ...glassStyle, padding: Spacing.lg, borderRadius: BorderRadius.xl, backgroundColor: colors.bgMid, gap: Spacing.sm },
+    modalTitle: { color: colors.text, fontSize: FontSize.lg, fontWeight: '800', marginBottom: 4 },
+    fieldLabel: { color: colors.textSecondary, fontSize: FontSize.xs, fontWeight: '700', marginTop: 2 },
+    chipPick: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: BorderRadius.full, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.glass },
+    chipPickText: { color: colors.text, fontSize: FontSize.xs, fontWeight: '700' },
     input: { borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.md, padding: 12, color: colors.text, backgroundColor: colors.inputBg },
-    notesInput: { minHeight: 80, textAlignVertical: 'top' },
-    modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.sm },
+    notesInput: { minHeight: 72, textAlignVertical: 'top' },
+    modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.sm, marginTop: Spacing.sm },
     secondaryButton: { paddingHorizontal: 14, paddingVertical: 10 },
     secondaryText: { color: colors.textSecondary, fontWeight: '600' },
-    primaryButton: { backgroundColor: colors.primary, borderRadius: BorderRadius.md, paddingHorizontal: 14, paddingVertical: 10 },
-    primaryText: { color: '#fff', fontWeight: '700' },
   });

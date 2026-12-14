@@ -64,6 +64,7 @@ import StockHealthPanel from './analytics/StockHealthPanel';
 import { getPendingInventorySummary, mergeInventoryOfflineState } from '../services/offlineState';
 import { hasPlatformModule } from '../utils/access';
 import { STOCK_CHANGE_OPTIONS, StockChangeReasonChips, StockChangeReasonDialog, StockChangeDirection } from './StockChangeReason';
+import DishOptionsEditor from './DishOptionsEditor';
 import {
     defaultPrecisionForUnit,
     formatMeasurementQuantity,
@@ -126,7 +127,9 @@ export default function Inventory() {
         pricing_unit: 'piece',
         allows_fractional_sale: false,
         has_variants: false,
-        variants: [] as any[]
+        variants: [] as any[],
+        modifier_groups: [] as any[],
+        combo_components: [] as any[],
     });
 
     const [showVariantForm, setShowVariantForm] = useState(false);
@@ -852,7 +855,9 @@ export default function Inventory() {
             pricing_unit: 'piece',
             allows_fractional_sale: false,
             has_variants: false,
-            variants: []
+            variants: [],
+            modifier_groups: [],
+            combo_components: [],
         });
         setIsProductModalOpen(true);
     };
@@ -905,7 +910,9 @@ export default function Inventory() {
             pricing_unit: product.pricing_unit || product.unit || 'piece',
             allows_fractional_sale: product.allows_fractional_sale ?? (inferMeasurementType(product.unit) !== 'unit'),
             has_variants: product.has_variants || false,
-            variants: product.variants || []
+            variants: product.variants || [],
+            modifier_groups: Array.isArray(product.modifier_groups) ? product.modifier_groups : [],
+            combo_components: Array.isArray(product.combo_components) ? product.combo_components : [],
         });
         setIsProductModalOpen(true);
     };
@@ -3568,6 +3575,16 @@ export default function Inventory() {
                             </div>
                         </div>
                     </div>
+
+                    {currentFeatures?.is_restaurant && (
+                        <DishOptionsEditor
+                            modifierGroups={form.modifier_groups || []}
+                            comboComponents={form.combo_components || []}
+                            catalogProducts={products}
+                            onChangeModifiers={(groups) => setForm({ ...form, modifier_groups: groups })}
+                            onChangeCombos={(components) => setForm({ ...form, combo_components: components })}
+                        />
+                    )}
 
                     {/* Variants Section */}
                     <div className="space-y-4 pt-4 border-t border-white/10">

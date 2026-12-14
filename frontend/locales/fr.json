@@ -2002,10 +2002,10 @@
         }
       },
       "restaurantHub": {
-        "title": "Service Restaurant",
+        "title": "Service Restaurant & Fast-food",
         "f1": {
-          "t": "Vue d'ensemble",
-          "d": "Le hub restaurant regroupe les accès rapides vers les tables, réservations, cuisine et commande comptoir."
+          "t": "Modes de service",
+          "d": "Basculez entre Service à table, Fast-food / Comptoir (encaissement direct avec numéro d'appel #XX) ou Hybride selon votre activité."
         },
         "f2": {
           "t": "Suivi de salle",
@@ -2040,22 +2040,22 @@
         }
       },
       "restaurantPos": {
-        "title": "Caisse Restaurant",
+        "title": "Caisse Restaurant & Fast-food",
         "f1": {
-          "t": "Commande de table",
-          "d": "Sélectionnez une table ou laissez une commande sans table pour l'emporté."
+          "t": "Sur place, à emporter ou livraison",
+          "d": "Choisissez le type de commande en une touche, associez une table ou reprenez une commande comptoir en cours."
         },
         "f2": {
-          "t": "Panier de service",
-          "d": "Ajoutez les plats du menu et complétez une commande ouverte sans écraser les lignes déjà envoyées."
+          "t": "Options, suppléments & formules",
+          "d": "Choisissez les sauces, cuissons, suppléments payants et boissons de formule : la caisse déstocke automatiquement la boisson choisie."
         },
         "f3": {
-          "t": "Envoi cuisine",
-          "d": "Les nouveaux plats sont envoyés en cuisine tout en gardant la table et les couverts."
+          "t": "Envoi cuisine & Fast-food",
+          "d": "En mode table, envoyez en cuisine puis complétez ; en mode fast-food, l'encaissement génère le numéro #XX et envoie directement le ticket en cuisine."
         },
         "f4": {
-          "t": "Clôture",
-          "d": "Encaissez à la fin du repas pour fermer l'addition et libérer la table."
+          "t": "Addition partagée & annulation",
+          "d": "Partagez l'addition (parts égales, montants ou par plats), imprimez l'addition avant paiement ou annulez une ligne avec motif."
         }
       },
       "restaurantTables": {
@@ -2089,18 +2089,18 @@
         }
       },
       "restaurantKitchen": {
-        "title": "Cuisine",
+        "title": "Cuisine (KDS)",
         "f1": {
-          "t": "Tickets entrants",
-          "d": "La cuisine reçoit les plats envoyés depuis la caisse avec table, quantités et notes."
+          "t": "Tickets temps réel",
+          "d": "La cuisine se rafraîchit automatiquement toutes les 5 secondes avec numéro #XX, table ou mode comptoir, options et minuteur."
         },
         "f2": {
-          "t": "Marquer prêt",
-          "d": "Passez un ticket à prêt pour prévenir la salle que le plat peut sortir."
+          "t": "Filtre par poste & alerte",
+          "d": "Filtrez par Entrées, Plats, Desserts ou Boissons et repérez les retards (alerte à 7 min en fast-food, 15 min en salle)."
         },
         "f3": {
-          "t": "Marquer servi",
-          "d": "Quand le plat est livré, marquez-le servi pour conserver un suivi complet du service."
+          "t": "Prêts à remettre",
+          "d": "Une fois marquée prête ou servie, la commande passe dans l'onglet « Prêts à remettre » jusqu'à la remise au client."
         }
       }
     },
@@ -6668,26 +6668,26 @@
       }
     },
     "restaurantPos": {
-      "title": "Caisse Restaurant",
+      "title": "Caisse Restaurant & Fast-food",
       "s1": {
-        "t": "Associer une table",
-        "d": "Choisissez une table ou laissez sans table pour l'emporté. La commande ouverte reste attachée au bon service."
+        "t": "Type de commande & table",
+        "d": "Choisissez Sur place, À emporter ou Livraison en une touche, ou sélectionnez une table pour reprendre sa commande ouverte."
       },
       "s2": {
-        "t": "Construire la commande",
-        "d": "Ajoutez les plats du menu au panier. Les lignes déjà envoyées restent verrouillées pour garder l'historique."
+        "t": "Options, suppléments & formules",
+        "d": "Personnalisez chaque plat (sauces, suppléments payants, boisson de formule) avant de l'ajouter au panier."
       },
       "s3": {
-        "t": "Envoyer en cuisine",
-        "d": "Créez une commande ouverte puis ajoutez de nouveaux plats au fil du service sans perdre la table ni les couverts."
+        "t": "Envoi cuisine / Fast-food",
+        "d": "En mode table, envoyez en cuisine et complétez au fil du repas. En fast-food, l'encaissement génère le ticket #XX directement en cuisine."
       },
       "s4": {
-        "t": "Notes de service",
-        "d": "Ajoutez des notes par ligne (« sans oignons ») ou globales pour transmettre des instructions à la cuisine."
+        "t": "Addition & annulation contrôlée",
+        "d": "Affichez l'addition avant paiement ou annulez avec motif une ligne déjà envoyée en cuisine."
       },
       "s5": {
-        "t": "Clôturer l'addition",
-        "d": "Encaissez la commande en fin de repas pour libérer la table et finaliser correctement le stock."
+        "t": "Encaissement & partage",
+        "d": "Encaissez en une fois ou partagez l'addition en parts égales, par montants ou par plats entre plusieurs convives."
       }
     },
     "restaurantHub": {
@@ -6712,12 +6712,12 @@
     "restaurantTables": {
       "title": "Gestion des Tables",
       "s1": {
-        "t": "Statuts de table",
-        "d": "4 statuts : Libre (vert), Réservée (bleu), Occupée (orange), Nettoyage (gris). Touchez pour changer le statut."
+        "t": "Ouvrir directement la commande",
+        "d": "Touchez une table pour ouvrir ou créer sa commande en caisse ; utilisez les boutons d'action pour Réserver, Installer, Nettoyer ou Libérer."
       },
       "s2": {
-        "t": "Capacité",
-        "d": "Renseignez la capacité de chaque table pour aider le placement des clients et les réservations."
+        "t": "Transférer une table",
+        "d": "Déplacez une commande en cours vers une autre table libre sans perdre les plats déjà envoyés."
       },
       "s3": {
         "t": "Créer une table",
@@ -6725,7 +6725,7 @@
       },
       "s4": {
         "t": "Fin de service",
-        "d": "Quand l'addition est réglée, la table revient à l'état libre ou nettoyage selon votre organisation."
+        "d": "Quand l'addition est réglée, la table revient à l'état libre automatiquement."
       }
     },
     "restaurantReservations": {

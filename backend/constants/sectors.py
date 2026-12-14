@@ -6,7 +6,8 @@ BUSINESS_SECTORS = {
     "vetements": {"label": "Boutique de Vêtements", "icon": "👗"},
     "quincaillerie": {"label": "Quincaillerie", "icon": "🔧"},
     "electronique": {"label": "Électronique / Téléphonie", "icon": "📱"},
-    "restaurant": {"label": "Restaurant / Fast-food", "icon": "🍽️"},
+    "restaurant": {"label": "Restaurant", "icon": "🍽️"},
+    "fast_food": {"label": "Fast-food / Snack", "icon": "🍔"},
     "cosmetiques": {"label": "Cosmétiques / Beauté", "icon": "💄"},
     "supermarche": {"label": "Supermarché", "icon": "🏪"},
     "grossiste": {"label": "Grossiste / Demi-gros", "icon": "📦"},
@@ -26,13 +27,13 @@ BUSINESS_SECTORS = {
 
 # Secteurs qui activent le module Production
 PRODUCTION_SECTORS = {
-    "boulangerie", "restaurant", "traiteur", "boissons",
+    "boulangerie", "restaurant", "fast_food", "traiteur", "boissons",
     "couture", "savonnerie", "menuiserie", "imprimerie",
     "forge", "artisanat"
 }
 
 # Secteurs restaurant (interface complète restaurant)
-RESTAURANT_SECTORS = {"restaurant", "traiteur", "boulangerie"}
+RESTAURANT_SECTORS = {"restaurant", "fast_food", "traiteur", "boulangerie"}
 
 # Mapping flexible : normalise les valeurs saisies par les utilisateurs
 # vers les clés du dictionnaire ci-dessus
@@ -55,8 +56,15 @@ SECTOR_ALIASES = {
     "telephone": "electronique",
     "high-tech": "electronique",
     "resto": "restaurant",
-    "fast food": "restaurant",
-    "fast-food": "restaurant",
+    "fast food": "fast_food",
+    "fast-food": "fast_food",
+    "fastfood": "fast_food",
+    "snack": "fast_food",
+    "dibiterie": "fast_food",
+    "sandwicherie": "fast_food",
+    "pizzeria": "fast_food",
+    "burger": "fast_food",
+    "tacos": "fast_food",
     "maquis": "restaurant",
     "gargote": "restaurant",
     "beauté": "cosmetiques",

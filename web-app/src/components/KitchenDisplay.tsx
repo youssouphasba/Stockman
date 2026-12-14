@@ -33,16 +33,22 @@ async function apiRequest<T>(
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface KitchenItem {
+    item_idx?: number;
     product_id?: string;
     product_name: string;
     quantity: number;
     station?: string;
     notes?: string;
+    item_notes?: string;
+    selected_modifiers?: Array<{ group_name?: string; option_name?: string }>;
+    combo_choices?: Array<{ label?: string; product_name?: string }>;
     ready?: boolean;
 }
 
 interface KitchenTicket {
     sale_id: string;
+    daily_order_number?: number | null;
+    service_type?: string;
     table_name?: string;
     table_id?: string;
     kitchen_sent_at: string;
@@ -132,14 +138,15 @@ function LiveClock({ since, urgent }: { since: string; urgent: boolean }) {
 interface TicketCardProps {
     ticket: KitchenTicket;
     readyItems: Set<number>;
+    urgencyMs: number;
     onItemReady: (saleId: string, itemIdx: number, checked: boolean) => void;
     onServed: (saleId: string) => void;
 }
 
-function TicketCard({ ticket, readyItems, onItemReady, onServed }: TicketCardProps) {
+function TicketCard({ ticket, readyItems, urgencyMs, onItemReady, onServed }: TicketCardProps) {
     const ms = elapsedMs(ticket.kitchen_sent_at);
-    const urgent = ms >= URGENCY_THRESHOLD_MS;
-    const allReady = ticket.items.length > 0 && ticket.items.every((_, i) => readyItems.has(i));
+    const urgent = ms >= urgencyMs;
+    const allReady = ticket.items.length > 0 && ticket.items.every((item, i) => readyItems.has(typeof item.item_idx === 'number' ? item.item_idx : i) || Boolean(item.ready));
     const [serving, setServing] = useState(false);
 
     const handleServed = async () => {
@@ -170,8 +177,13 @@ function TicketCard({ ticket, readyItems, onItemReady, onServed }: TicketCardPro
             {/* Card header */}
             <div className={`px-4 py-3 flex justify-between items-center ${urgent ? 'bg-rose-500/10' : allReady ? 'bg-emerald-500/10' : 'bg-white/5'}`}>
                 <div className="flex items-center gap-2 min-w-0">
+                    {ticket.daily_order_number != null && (
+                        <span className="px-2 py-0.5 rounded-lg bg-primary text-white font-black text-xs shrink-0">
+                            #{String(ticket.daily_order_number).padStart(2, '0')}
+                        </span>
+                    )}
                     <span className="text-white font-bold text-sm truncate">
-                        {ticket.table_name ? (ticket.table_id ? `Table ${ticket.table_id}` : 'À emporter') : 'À emporter'}
+                        {ticket.table_name || (ticket.service_type === 'delivery' ? 'Livraison' : ticket.service_type === 'dine_in' ? 'Sur place' : 'Comptoir / À emporter')}
                     </span>
                     {ticket.covers != null && ticket.covers > 0 && (
                         <span className="text-xs text-slate-500 shrink-0">{ticket.covers} cvt</span>
@@ -205,10 +217,14 @@ function TicketCard({ ticket, readyItems, onItemReady, onServed }: TicketCardPro
             {/* Items list */}
             <div className="px-4 pt-3 pb-3 space-y-2">
                 {ticket.items.map((item, idx) => {
-                    const isReady = readyItems.has(idx);
+                    const realIdx = typeof item.item_idx === 'number' ? item.item_idx : idx;
+                    const isReady = readyItems.has(realIdx) || Boolean(item.ready);
+                    const comboText = (item.combo_choices || []).map(c => c.product_name).filter(Boolean).join(' + ');
+                    const modText = (item.selected_modifiers || []).map(m => m.option_name).filter(Boolean).join(', ');
+                    const displayNote = item.item_notes || item.notes;
                     return (
                         <div
-                            key={idx}
+                            key={realIdx}
                             className={`
                                 flex items-start gap-2.5 p-2 rounded-xl transition-all
                                 ${isReady ? 'opacity-50 bg-white/3' : 'bg-white/5'}
@@ -216,7 +232,7 @@ function TicketCard({ ticket, readyItems, onItemReady, onServed }: TicketCardPro
                         >
                             {/* Ready checkbox */}
                             <button
-                                onClick={() => onItemReady(ticket.sale_id, idx, !isReady)}
+                                onClick={() => onItemReady(ticket.sale_id, realIdx, !isReady)}
                                 className={`
                                     shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center
                                     transition-all duration-200 mt-0.5
@@ -246,9 +262,19 @@ function TicketCard({ ticket, readyItems, onItemReady, onServed }: TicketCardPro
                                             {item.station}
                                         </span>
                                     )}
-                                    {item.notes && (
-                                        <span className="text-xs text-amber-400/80 italic truncate">
-                                            {item.notes}
+                                    {comboText && (
+                                        <span className="text-xs text-sky-300 font-semibold">
+                                            Formule : {comboText}
+                                        </span>
+                                    )}
+                                    {modText && (
+                                        <span className="text-xs text-emerald-300 font-semibold">
+                                            {modText}
+                                        </span>
+                                    )}
+                                    {displayNote && (
+                                        <span className="text-xs text-amber-400 font-semibold">
+                                            {displayNote}
                                         </span>
                                     )}
                                 </div>
@@ -296,14 +322,29 @@ function TicketCard({ ticket, readyItems, onItemReady, onServed }: TicketCardPro
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function KitchenDisplay() {
+    const [viewTab, setViewTab] = useState<'pending' | 'ready'>('pending');
     const [tickets, setTickets] = useState<KitchenTicket[]>([]);
+    const [readyTickets, setReadyTickets] = useState<KitchenTicket[]>([]);
     const [loading, setLoading] = useState(true);
     const [activeStation, setActiveStation] = useState<StationTab>('all');
+    const [urgencyMinutes, setUrgencyMinutes] = useState(15);
     // Map of sale_id → Set of ready item indices
     const [readyMap, setReadyMap] = useState<Map<string, Set<number>>>(new Map());
     const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
     const loadingRef = useRef(false);
     const prevTicketCount = useRef(0);
+
+    useEffect(() => {
+        apiRequest<any>('/user/features')
+            .then((f) => {
+                if (typeof f?.kitchen_urgency_minutes === 'number') {
+                    setUrgencyMinutes(f.kitchen_urgency_minutes);
+                } else if (f?.restaurant_service_mode === 'counter' || f?.sector === 'fast_food') {
+                    setUrgencyMinutes(7);
+                }
+            })
+            .catch(() => {});
+    }, []);
 
     // ── Data loading ─────────────────────────────────────────────────────────
 
@@ -312,8 +353,15 @@ export default function KitchenDisplay() {
         loadingRef.current = true;
         if (!silent) setLoading(true);
         try {
-            const data = await apiRequest<any[]>('/kitchen/pending');
+            const [data, readyData] = await Promise.all([
+                apiRequest<any[]>('/kitchen/pending'),
+                apiRequest<any[]>('/kitchen/ready').catch(() => []),
+            ]);
             setTickets((data || []).map((t: any) => ({
+                ...t,
+                items: t.items ?? [],
+            })));
+            setReadyTickets((readyData || []).map((t: any) => ({
                 ...t,
                 items: t.items ?? [],
             })));
@@ -393,8 +441,9 @@ export default function KitchenDisplay() {
             })
           );
 
+    const urgencyMs = urgencyMinutes * 60 * 1000;
     // Count urgents
-    const urgentCount = tickets.filter(t => elapsedMs(t.kitchen_sent_at) >= URGENCY_THRESHOLD_MS).length;
+    const urgentCount = tickets.filter(t => elapsedMs(t.kitchen_sent_at) >= urgencyMs).length;
 
     // ── Render ────────────────────────────────────────────────────────────────
 
@@ -441,7 +490,26 @@ export default function KitchenDisplay() {
                     </div>
                 </header>
 
+                {/* Pending vs Ready tabs */}
+                <div className="flex gap-2 mb-4">
+                    <button
+                        type="button"
+                        onClick={() => setViewTab('pending')}
+                        className={`px-4 py-2 rounded-xl text-sm font-bold border transition ${viewTab === 'pending' ? 'bg-primary text-white border-primary' : 'bg-white/5 text-slate-400 border-white/10'}`}
+                    >
+                        En préparation ({tickets.length})
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setViewTab('ready')}
+                        className={`px-4 py-2 rounded-xl text-sm font-bold border transition ${viewTab === 'ready' ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-white/5 text-slate-400 border-white/10'}`}
+                    >
+                        Prêts au comptoir ({readyTickets.length})
+                    </button>
+                </div>
+
                 {/* Station tabs */}
+                {viewTab === 'pending' && (
                 <div className="flex gap-1 mb-6 flex-wrap">
                     {STATION_TABS.map(tab => (
                         <button
@@ -460,12 +528,54 @@ export default function KitchenDisplay() {
                         </button>
                     ))}
                 </div>
+                )}
 
                 {/* Content */}
                 {loading ? (
                     <div className="flex justify-center py-20">
                         <div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
                     </div>
+                ) : viewTab === 'ready' ? (
+                    readyTickets.length === 0 ? (
+                        <div className="text-center py-20 text-slate-500">
+                            <ChefHat size={48} className="mx-auto mb-4 opacity-20" />
+                            <p className="text-base">Aucune commande prête en attente de remise</p>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                            {readyTickets.map(ticket => (
+                                <div key={ticket.sale_id} className="rounded-2xl border-2 border-emerald-500/40 bg-surface-raised p-4 space-y-3">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2">
+                                            {ticket.daily_order_number != null && (
+                                                <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-black text-sm">
+                                                    #{String(ticket.daily_order_number).padStart(2, '0')}
+                                                </span>
+                                            )}
+                                            <span className="font-bold text-white text-sm">
+                                                {ticket.table_name || (ticket.service_type === 'delivery' ? 'Livraison' : 'Comptoir / À emporter')}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-1 text-xs text-slate-300">
+                                        {ticket.items.map((it, idx) => (
+                                            <div key={idx}>• {it.quantity} × {it.product_name}</div>
+                                        ))}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={async () => {
+                                            await apiRequest(`/sales/${ticket.sale_id}/pickup`, 'POST').catch(() => {});
+                                            setReadyTickets(prev => prev.filter(r => r.sale_id !== ticket.sale_id));
+                                        }}
+                                        className="w-full py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90"
+                                    >
+                                        Remis au client
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )
                 ) : filteredTickets.length === 0 ? (
                     <div className="text-center py-20 text-slate-500">
                         <ChefHat size={48} className="mx-auto mb-4 opacity-20" />
@@ -484,6 +594,7 @@ export default function KitchenDisplay() {
                                 key={ticket.sale_id}
                                 ticket={ticket}
                                 readyItems={readyMap.get(ticket.sale_id) ?? new Set()}
+                                urgencyMs={urgencyMs}
                                 onItemReady={handleItemReady}
                                 onServed={handleServed}
                             />

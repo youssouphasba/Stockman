@@ -109,10 +109,11 @@ interface ContextMenuProps {
     position: { x: number; y: number };
     onClose: () => void;
     onAction: (table: Table, action: 'reserve' | 'seat' | 'clean' | 'free') => void;
+    onTransfer: (table: Table) => void;
     onDelete: (id: string) => void;
 }
 
-function ContextMenu({ table, position, onClose, onAction, onDelete }: ContextMenuProps) {
+function ContextMenu({ table, position, onClose, onAction, onTransfer, onDelete }: ContextMenuProps) {
     const menuRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -167,6 +168,17 @@ function ContextMenu({ table, position, onClose, onAction, onDelete }: ContextMe
                         </button>
                     );
                 })}
+                {table.status === 'occupied' && (
+                    <button
+                        onClick={() => {
+                            onTransfer(table);
+                            onClose();
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-sky-300 transition-colors hover:bg-white/5"
+                    >
+                        <Layers size={13} /> Transférer la table
+                    </button>
+                )}
                 <div className="my-1 border-t border-white/10" />
                 <button
                     onClick={() => {
@@ -292,6 +304,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
     const [newCapacity, setNewCapacity] = useState(4);
     const [saving, setSaving] = useState(false);
     const [contextMenu, setContextMenu] = useState<{ table: Table; position: { x: number; y: number } } | null>(null);
+    const [transferSource, setTransferSource] = useState<Table | null>(null);
     const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
 
     const load = useCallback(async () => {
@@ -395,8 +408,38 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                     position={contextMenu.position}
                     onClose={() => setContextMenu(null)}
                     onAction={handleTableAction}
+                    onTransfer={(t) => setTransferSource(t)}
                     onDelete={handleDelete}
                 />
+            )}
+            {transferSource && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+                    <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0F172A] p-5 text-white space-y-4">
+                        <h3 className="text-base font-bold">Transférer « {transferSource.name} » vers</h3>
+                        <div className="space-y-2 max-h-64 overflow-y-auto">
+                            {tableList.filter((t) => t.table_id !== transferSource.table_id && !t.current_sale_id && (t.status === 'free' || t.status === 'reserved')).map((target) => (
+                                <button
+                                    key={target.table_id}
+                                    type="button"
+                                    onClick={async () => {
+                                        try {
+                                            await tablesApi.transfer(transferSource.table_id, target.table_id);
+                                            setTransferSource(null);
+                                            await load();
+                                        } catch (err: any) {
+                                            notify(err?.message || 'Impossible de transférer la table.', 'error');
+                                        }
+                                    }}
+                                    className="w-full flex justify-between items-center px-3 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:border-primary/50 text-sm"
+                                >
+                                    <span className="font-semibold">{target.name}</span>
+                                    <span className="text-xs text-slate-400">{target.capacity} pers.</span>
+                                </button>
+                            ))}
+                        </div>
+                        <button type="button" onClick={() => setTransferSource(null)} className="w-full py-2 rounded-xl bg-white/10 text-xs font-bold">Annuler</button>
+                    </div>
+                </div>
             )}
 
             <div className="flex-1 overflow-y-auto p-6 lg:p-8">

@@ -30,7 +30,7 @@ const WELCOME: Message = {
 export default function AiChatPanel({ isOpen, onClose, currentUser, features }: Props) {
     const { t } = useTranslation();
     const businessType = typeof currentUser?.business_type === 'string' ? currentUser.business_type.trim() : '';
-    const isRestaurant = Boolean(features?.is_restaurant) || ['restaurant', 'traiteur', 'boulangerie'].includes(features?.sector || '');
+    const isRestaurant = Boolean(features?.is_restaurant) || ['restaurant', 'fast_food', 'traiteur', 'boulangerie'].includes(features?.sector || '');
     const welcomeMessage: Message = {
         id: 'welcome',
         role: 'assistant',

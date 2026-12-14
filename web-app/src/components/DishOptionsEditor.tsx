@@ -1,0 +1,222 @@
+'use client';
+
+import React, { useState } from 'react';
+import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
+import type { ProductComboComponent, ProductModifierGroup } from '../services/api';
+
+interface Props {
+    modifierGroups: ProductModifierGroup[];
+    comboComponents: ProductComboComponent[];
+    catalogProducts: any[];
+    onChangeModifiers: (groups: ProductModifierGroup[]) => void;
+    onChangeCombos: (components: ProductComboComponent[]) => void;
+}
+
+export default function DishOptionsEditor({
+    modifierGroups,
+    comboComponents,
+    catalogProducts,
+    onChangeModifiers,
+    onChangeCombos,
+}: Props) {
+    const [expanded, setExpanded] = useState(modifierGroups.length > 0 || comboComponents.length > 0);
+    const [newGroupName, setNewGroupName] = useState('');
+    const [optionDrafts, setOptionDrafts] = useState<Record<string, { name: string; price: string }>>({});
+    const [newComboLabel, setNewComboLabel] = useState('');
+
+    const addGroup = () => {
+        if (!newGroupName.trim()) return;
+        onChangeModifiers([
+            ...modifierGroups,
+            {
+                id: `grp_${Date.now()}`,
+                name: newGroupName.trim(),
+                required: false,
+                multi_select: true,
+                options: [],
+            },
+        ]);
+        setNewGroupName('');
+    };
+
+    const addOption = (groupId: string) => {
+        const draft = optionDrafts[groupId];
+        if (!draft?.name?.trim()) return;
+        const delta = Math.max(0, Number.parseFloat((draft.price || '0').replace(',', '.')) || 0);
+        onChangeModifiers(
+            modifierGroups.map((g) =>
+                g.id === groupId
+                    ? {
+                        ...g,
+                        options: [...(g.options || []), { id: `opt_${Date.now()}`, name: draft.name.trim(), price_delta: delta }],
+                    }
+                    : g
+            )
+        );
+        setOptionDrafts((prev) => ({ ...prev, [groupId]: { name: '', price: '' } }));
+    };
+
+    const addCombo = () => {
+        if (!newComboLabel.trim()) return;
+        onChangeCombos([
+            ...comboComponents,
+            { id: `cmp_${Date.now()}`, label: newComboLabel.trim(), required: true, product_ids: [] },
+        ]);
+        setNewComboLabel('');
+    };
+
+    const toggleComboProduct = (compId: string, productId: string) => {
+        onChangeCombos(
+            comboComponents.map((c) => {
+                if (c.id !== compId) return c;
+                const exists = c.product_ids.includes(productId);
+                return {
+                    ...c,
+                    product_ids: exists ? c.product_ids.filter((id) => id !== productId) : [...c.product_ids, productId],
+                };
+            })
+        );
+    };
+
+    return (
+        <div className="pt-4 border-t border-white/10 space-y-3">
+            <button
+                type="button"
+                onClick={() => setExpanded((e) => !e)}
+                className="w-full flex items-center justify-between text-left"
+            >
+                <div>
+                    <h3 className="text-sm font-black uppercase tracking-widest text-slate-300">
+                        Options, suppléments & formule ({modifierGroups.length + comboComponents.length})
+                    </h3>
+                    <p className="text-xs text-slate-500">Sauces, cuissons, suppléments payants ou boisson de formule (fast-food / restaurant)</p>
+                </div>
+                {expanded ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+            </button>
+
+            {expanded && (
+                <div className="space-y-4 bg-white/[0.02] border border-white/10 rounded-2xl p-4">
+                    <div className="space-y-3">
+                        <p className="text-xs font-bold uppercase text-slate-400">Options & Suppléments</p>
+                        {modifierGroups.map((group) => {
+                            const draft = optionDrafts[group.id] || { name: '', price: '' };
+                            return (
+                                <div key={group.id} className="rounded-xl border border-white/10 bg-white/5 p-3 space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-sm font-bold text-white">{group.name}</span>
+                                        <div className="flex items-center gap-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => onChangeModifiers(modifierGroups.map((g) => g.id === group.id ? { ...g, required: !g.required } : g))}
+                                                className={`text-[11px] font-bold ${group.required ? 'text-amber-400' : 'text-slate-400'}`}
+                                            >
+                                                {group.required ? 'Obligatoire' : 'Facultatif'}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => onChangeModifiers(modifierGroups.filter((g) => g.id !== group.id))}
+                                                className="text-rose-400 hover:text-rose-300"
+                                            >
+                                                <Trash2 size={14} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {(group.options || []).map((opt) => (
+                                            <button
+                                                key={opt.id}
+                                                type="button"
+                                                onClick={() => onChangeModifiers(modifierGroups.map((g) => g.id === group.id ? { ...g, options: g.options.filter((o) => o.id !== opt.id) } : g))}
+                                                className="px-2.5 py-1 rounded-full bg-white/10 text-xs text-white hover:bg-rose-500/20"
+                                            >
+                                                {opt.name}{opt.price_delta > 0 ? ` (+${opt.price_delta})` : ''} ×
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <input
+                                            type="text"
+                                            value={draft.name}
+                                            onChange={(e) => setOptionDrafts((prev) => ({ ...prev, [group.id]: { ...draft, name: e.target.value } }))}
+                                            placeholder="Ex. : Fromage, Sauce algérienne..."
+                                            className="flex-1 bg-black/20 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white outline-none"
+                                        />
+                                        <input
+                                            type="number"
+                                            value={draft.price}
+                                            onChange={(e) => setOptionDrafts((prev) => ({ ...prev, [group.id]: { ...draft, price: e.target.value } }))}
+                                            placeholder="+ Prix"
+                                            className="w-24 bg-black/20 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white outline-none"
+                                        />
+                                        <button type="button" onClick={() => addOption(group.id)} className="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold">
+                                            <Plus size={14} />
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                        <div className="flex gap-2">
+                            <input
+                                type="text"
+                                value={newGroupName}
+                                onChange={(e) => setNewGroupName(e.target.value)}
+                                placeholder="Nouveau groupe (ex. : Sauces, Suppléments)"
+                                className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white outline-none"
+                            />
+                            <button type="button" onClick={addGroup} className="px-3 py-2 rounded-lg border border-primary/40 bg-primary/15 text-primary text-xs font-bold">
+                                + Groupe
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="space-y-3 pt-2 border-t border-white/10">
+                        <p className="text-xs font-bold uppercase text-slate-400">Formule / Menu (déstocke la boisson ou accompagnement)</p>
+                        {comboComponents.map((comp) => (
+                            <div key={comp.id} className="rounded-xl border border-white/10 bg-white/5 p-3 space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-sm font-bold text-white">{comp.label}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => onChangeCombos(comboComponents.filter((c) => c.id !== comp.id))}
+                                        className="text-rose-400 hover:text-rose-300"
+                                    >
+                                        <Trash2 size={14} />
+                                    </button>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                                    {catalogProducts.slice(0, 40).map((prod) => {
+                                        const selected = comp.product_ids.includes(prod.product_id);
+                                        return (
+                                            <button
+                                                key={prod.product_id}
+                                                type="button"
+                                                onClick={() => toggleComboProduct(comp.id, prod.product_id)}
+                                                className={`px-2.5 py-1 rounded-full text-xs border transition ${
+                                                    selected ? 'border-primary bg-primary/20 text-primary font-bold' : 'border-white/10 text-slate-400 hover:text-white'
+                                                }`}
+                                            >
+                                                {prod.name}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ))}
+                        <div className="flex gap-2">
+                            <input
+                                type="text"
+                                value={newComboLabel}
+                                onChange={(e) => setNewComboLabel(e.target.value)}
+                                placeholder="Ex. : Boisson au choix, Accompagnement..."
+                                className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white outline-none"
+                            />
+                            <button type="button" onClick={addCombo} className="px-3 py-2 rounded-lg border border-sky-400/40 bg-sky-500/15 text-sky-300 text-xs font-bold">
+                                + Choix formule
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
