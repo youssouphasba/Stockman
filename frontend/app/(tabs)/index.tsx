@@ -47,6 +47,7 @@ import {
   inventory,
   ai as aiApi,
   DashboardData,
+  Sale,
   StatisticsData,
   StockMovement,
   InventoryTask,
@@ -70,6 +71,7 @@ import { formatCurrency as globalFormatCurrency, getCurrencySymbol } from '../..
 import KpiInfoButton from '../../components/KpiInfoButton';
 import { useDrawer } from '../../contexts/DrawerContext';
 import AccountSwitcherModal from '../../components/AccountSwitcherModal';
+import SaleDetailModal from '../../components/SaleDetailModal';
 import type { DrawerItem } from '../../components/DrawerMenu';
 import KeyboardAwareModal from '../../components/KeyboardAwareModal';
 import { isStarterShopkeeper } from '../../utils/accountRouting';
@@ -204,6 +206,7 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
   const [nlQuery, setNlQuery] = useState('');
   const [nlResult, setNlResult] = useState<any>(null);
   const [nlLoading, setNlLoading] = useState(false);
+  const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
   const effectivePlan = user?.effective_plan || user?.plan;
   const isStarterOrProPlan = effectivePlan === 'starter' || effectivePlan === 'pro';
   const showAdvancedDashboardSections = !isStarterOrProPlan;
@@ -1534,15 +1537,28 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
               <Text style={styles.sectionTitle}>{t('dashboard.recent_sales')}</Text>
             </View>
             <View style={styles.recentSalesList}>
-              {data.recent_sales.map(sale => (
-                <View key={sale.sale_id} style={styles.recentSaleItem}>
-                  <View style={styles.saleInfo}>
-                    <Text style={styles.saleDate}>{formatDate(sale.created_at)}</Text>
-                    <Text style={styles.saleItemsCount}>{t('common.items_count', { count: sale.items.length })}</Text>
-                  </View>
-                  <Text style={styles.saleAmount}>{globalFormatCurrency(sale.total_amount, user?.currency)}</Text>
-                </View>
-              ))}
+              {data.recent_sales.map(sale => {
+                const itemNames = (sale.items || []).map((i) => i.product_name).filter(Boolean).join(', ');
+                return (
+                  <TouchableOpacity
+                    key={sale.sale_id}
+                    activeOpacity={0.75}
+                    onPress={() => setSelectedSale(sale)}
+                    style={styles.recentSaleItem}
+                  >
+                    <View style={[styles.saleInfo, { flex: 1, marginRight: Spacing.sm }]}>
+                      <Text style={styles.saleDate}>{formatDate(sale.created_at)}</Text>
+                      <Text style={styles.saleItemsCount} numberOfLines={1}>
+                        {itemNames ? `${itemNames} (${t('common.items_count', { count: sale.items.length })})` : t('common.items_count', { count: sale.items.length })}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={styles.saleAmount}>{globalFormatCurrency(sale.total_amount, user?.currency)}</Text>
+                      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
         )}
@@ -2240,6 +2256,7 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
         hiddenWidgetKeys={hiddenDashboardWidgetKeys}
       />
       <AccountSwitcherModal visible={showAccountSwitcher} onClose={() => setShowAccountSwitcher(false)} />
+      <SaleDetailModal sale={selectedSale} onClose={() => setSelectedSale(null)} formatDate={formatDate} />
     </LinearGradient>
   );
 }

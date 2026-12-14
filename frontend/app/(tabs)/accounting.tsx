@@ -71,6 +71,7 @@ import { GUIDE_COMMAND_EVENT, type GuideCommand } from '../../onboarding/guideSt
 import { FinanceViewPanel, FinanceViewTabs, FINANCE_VIEW_CHANNEL, type FinanceView } from '../../components/FinanceChannels';
 import KeyboardAwareModal from '../../components/KeyboardAwareModal';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
+import SaleDetailModal from '../../components/SaleDetailModal';
 
 
 // screenWidth is now read via useWindowDimensions() inside the component
@@ -330,6 +331,7 @@ function AccountingWorkspace() {
     const [showAllPerf, setShowAllPerf] = useState(false);
     const [showAllExpenses, setShowAllExpenses] = useState(false);
     const [showAllSales, setShowAllSales] = useState(false);
+    const [selectedSaleDetail, setSelectedSaleDetail] = useState<AccountingSaleHistoryItem | null>(null);
     const [activeKpiDetail, setActiveKpiDetail] = useState<
         'revenue' | 'gross_profit' | 'expenses' | 'net_profit' | 'stock' | 'losses' | 'items' | 'purchases' | 'tax' | null
     >(null);
@@ -2026,7 +2028,11 @@ function AccountingWorkspace() {
                                     <View style={styles.tableContainer}>
                                         {(showAllSales ? channelSales : channelSales.slice(0, 10)).map((sale) => (
                                                     <View key={sale.sale_id} style={styles.saleRow}>
-                                                        <View style={{ flex: 1 }}>
+                                                        <TouchableOpacity
+                                                            style={{ flex: 1 }}
+                                                            activeOpacity={0.75}
+                                                            onPress={() => setSelectedSaleDetail(sale)}
+                                                        >
                                                             <Text style={styles.saleDate}>
                                                                 {formatDate(sale.created_at)}
                                                             </Text>
@@ -2037,12 +2043,15 @@ function AccountingWorkspace() {
                                                                 {sale.items.map(i => i.product_name).join(', ') || t('accounting.articles_count', { count: sale.items.length })}
                                                             </Text>
                                                             <Text style={styles.saleMeta}>{t('accounting.articles_short', { count: sale.items.length })} • {t(PAYMENT_LABELS[sale.payment_method] || sale.payment_method)}{sale.source === 'ecommerce' ? ' • E-com' : ''}{sale.source === 'import' ? ` • ${t('data_migration.imported_badge')}` : ''}</Text>
+                                                            <Text style={[styles.saleMeta, { color: colors.primary, fontWeight: '700', marginTop: 2 }]}>
+                                                                Voir le détail ({sale.items.length}) ›
+                                                            </Text>
                                                             {(sale as any).offline_pending_invoice && (
                                                                 <Text style={[styles.saleMeta, { color: colors.warning, fontWeight: '700' }]}>
                                                                     {t('common.pending', { defaultValue: 'En attente' })} • {t('accounting.offline_invoice', 'facture hors ligne')}
                                                                 </Text>
                                                             )}
-                                                        </View>
+                                                        </TouchableOpacity>
                                                         <View style={{ alignItems: 'flex-end', gap: 8 }}>
                                                             <Text style={styles.saleTotal}>{formatCurrency(sale.total_amount)}</Text>
                                                             <Text
@@ -2648,6 +2657,27 @@ function AccountingWorkspace() {
                         </KeyboardOverlay>
                     </Modal>
                 )}
+
+                <SaleDetailModal
+                    sale={selectedSaleDetail}
+                    onClose={() => setSelectedSaleDetail(null)}
+                    formatDate={formatDate}
+                    onReceipt={selectedSaleDetail && selectedSaleDetail.source !== 'import' ? () => {
+                        const s = selectedSaleDetail;
+                        setSelectedSaleDetail(null);
+                        void generateReceiptPdf(s);
+                    } : undefined}
+                    onInvoice={selectedSaleDetail && (selectedSaleDetail.invoice_id || (selectedSaleDetail.status !== 'cancelled' && selectedSaleDetail.source !== 'import')) ? () => {
+                        const s = selectedSaleDetail;
+                        setSelectedSaleDetail(null);
+                        if (s.invoice_id) {
+                            void handleOpenStoredInvoice(s.invoice_id, invoiceHistory.find((inv) => inv.invoice_id === s.invoice_id));
+                        } else {
+                            void handleCreateInvoiceFromSale(s.sale_id);
+                        }
+                    } : undefined}
+                    invoiceActionLabel={selectedSaleDetail?.invoice_id ? `Voir ${selectedSaleDetail.invoice_label || 'facture'}` : 'Créer facture'}
+                />
 
             </View >
         </PremiumGate>

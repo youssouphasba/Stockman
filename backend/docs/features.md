@@ -414,7 +414,7 @@ La Marketplace connecte les commerçants à un réseau de fournisseurs vérifié
 - **Trésorerie** : sommes reçues sur la période (ventes payées et remboursements de dettes), répartition par moyen de paiement, créances clients dont la part E-com, et frais de livraison Denkma en transit.
 - Dans les vues Boutique physique et E-com, les cartes Charges et Résultat net sont masquées : les charges et les pertes de stock ne sont pas réparties par canal. Elles restent dans la vue d'ensemble.
 - Une vente E-com est créée à la livraison de la commande. Elle compte dans le CA E-com, qu'elle soit payée ou à crédit. Les frais de livraison Denkma n'entrent jamais dans le chiffre d'affaires.
-- L'historique des ventes suit la vue choisie ; les ventes E-com y portent la mention « E-com ».
+- L'historique des ventes suit la vue choisie ; les ventes E-com y portent la mention « E-com ». Toucher ou cliquer sur une vente (dans l'accueil mobile ou dans Comptabilité / Compta) ouvre le détail complet : articles vendus, quantités, prix unitaires, remises, client et mode(s) de paiement.
 
 ### Que signifient les indicateurs financiers ?
 - **Chiffre d'Affaires (CA)** : Total des ventes terminées sur la période (annulations exclues), payées ou à crédit

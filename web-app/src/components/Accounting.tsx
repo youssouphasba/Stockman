@@ -63,6 +63,7 @@ import {
 import AccountingReportModal from './AccountingReportModal';
 import Modal from './Modal';
 import InvoiceModal from './InvoiceModal';
+import SaleDetailModal from './SaleDetailModal';
 import KpiCard from './analytics/KpiCard';
 import { FinanceViewPanel, FinanceViewTabs, FINANCE_VIEW_CHANNEL, paymentMethodLabel, type FinanceView } from './AccountingChannels';
 import AnalyticsKpiDetailsModal from './analytics/AnalyticsKpiDetailsModal';
@@ -266,6 +267,7 @@ export default function Accounting() {
     const [showExpenseModal, setShowExpenseModal] = useState(false);
     const [showReportModal, setShowReportModal] = useState(false);
     const [selectedInvoice, setSelectedInvoice] = useState<CustomerInvoice | null>(null);
+    const [selectedSaleDetail, setSelectedSaleDetail] = useState<AccountingSaleHistoryItem | null>(null);
 
     // Expense form
     const [editingExpense, setEditingExpense] = useState<any>(null);
@@ -2219,20 +2221,25 @@ export default function Accounting() {
                                         channelSales.map((sale) => (
                                             <div key={sale.sale_id} className="p-4 bg-white/5 rounded-2xl border border-white/5 hover:border-white/10 transition-all">
                                                 <div className="flex items-start justify-between gap-4">
-                                                    <div className="min-w-0">
-                                                        <p className="text-white font-bold truncate">{sale.customer_name || 'Client divers'}</p>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setSelectedSaleDetail(sale)}
+                                                        className="min-w-0 flex-1 text-left group/sale"
+                                                    >
+                                                        <p className="text-white font-bold truncate group-hover/sale:text-primary transition-colors">{sale.customer_name || 'Client divers'}</p>
                                                         <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black mt-1">
                                                             {formatDate(sale.created_at)} • {sale.item_count} article(s){sale.source === 'ecommerce' ? ' • E-com' : ''}
                                                         </p>
                                                         <p className="text-xs text-slate-400 mt-2 truncate">
                                                             {sale.items.map((item) => item.product_name).filter(Boolean).join(', ') || 'Vente'}
                                                         </p>
-                                                    </div>
+                                                        <p className="text-[11px] font-bold text-primary mt-1.5">Voir le détail ({sale.items.length}) ›</p>
+                                                    </button>
                                                     <div className="text-right shrink-0">
                                                         <p className="text-white font-black text-lg">{formatCurrency(sale.total_amount)}</p>
                                                         <div className="mt-2 flex flex-col items-end gap-2">
                                                             <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black">
-                                                                {sale.payment_method.replace('_', ' ')}
+                                                                {paymentMethodLabel(sale.payment_method, t)}
                                                             </p>
                                                             <span className={`rounded-full border px-2 py-1 text-[10px] font-black uppercase tracking-[0.18em] ${getSaleStatusClassName(sale)}`}>
                                                                 {getSaleStatusLabel(sale)}
@@ -2241,6 +2248,13 @@ export default function Accounting() {
                                                     </div>
                                                 </div>
                                                 <div className="flex gap-2 mt-4">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setSelectedSaleDetail(sale)}
+                                                        className="bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 px-3 py-2 rounded-xl text-xs font-bold transition-all"
+                                                    >
+                                                        Détail
+                                                    </button>
                                                     {sale.invoice_id ? (
                                                         <button
                                                             onClick={() => handleOpenInvoice(sale.invoice_id!, invoiceHistory.find((invoice) => invoice.invoice_id === sale.invoice_id))}
@@ -2333,6 +2347,26 @@ export default function Accounting() {
             {/* Modals */}
             <AccountingReportModal isOpen={showReportModal} onClose={() => setShowReportModal(false)} stats={stats} expenses={expenses} period={activeRange.daysCount} startDate={activeRange.startDate} endDate={activeRange.endDate} />
             <InvoiceModal isOpen={!!selectedInvoice} onClose={() => setSelectedInvoice(null)} invoice={selectedInvoice} />
+            <SaleDetailModal
+                sale={selectedSaleDetail}
+                onClose={() => setSelectedSaleDetail(null)}
+                formatCurrency={formatCurrency}
+                formatDate={formatDate}
+                paymentLabel={(method) => paymentMethodLabel(method, t)}
+                onOpenInvoice={
+                    selectedSaleDetail && (selectedSaleDetail.invoice_id || selectedSaleDetail.status !== 'cancelled')
+                        ? (s) => {
+                            setSelectedSaleDetail(null);
+                            if (s.invoice_id) {
+                                handleOpenInvoice(s.invoice_id, invoiceHistory.find((inv) => inv.invoice_id === s.invoice_id));
+                            } else {
+                                void handleCreateInvoiceFromSale(s.sale_id);
+                            }
+                        }
+                        : undefined
+                }
+                invoiceActionLabel={selectedSaleDetail?.invoice_id ? `Voir ${selectedSaleDetail.invoice_label || 'facture'}` : 'Créer une facture'}
+            />
 
             {/* Free Invoice Creation Modal */}
             {showFreeInvoiceModal && (
