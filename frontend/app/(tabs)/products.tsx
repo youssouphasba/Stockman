@@ -800,6 +800,40 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   const formStockDirection: 'in' | 'out' | null = formStockDelta > 1e-9 ? 'in' : formStockDelta < -1e-9 ? 'out' : null;
   // Le sens change (ou la quantité revient à l'identique) : la raison choisie ne vaut plus.
   useEffect(() => { setFormStockChangeKind(null); }, [formStockDirection, editingProduct?.product_id]);
+  const isFormZeroStock = Boolean(editingProduct && (Number(editingProduct.quantity) || 0) <= 1e-9);
+  const canEditFormPurchasePrice = !editingProduct || formStockDirection === 'in' || isFormZeroStock;
+  const editFormWacPreview = useMemo(() => {
+    if (!editingProduct || formStockDirection !== 'in' || formStockDelta <= 1e-9) return null;
+    const currentQty = Number(editingProduct.quantity || 0);
+    const currentAvg = Number(editingProduct.purchase_price || 0);
+    const parsedBuy = parseFloat(String(formPurchasePrice || '').replace(',', '.'));
+    const incomingBuy = Number.isFinite(parsedBuy) && parsedBuy > 0 ? parsedBuy : 0;
+    const parsedSell = parseFloat(String(formSellingPrice || '').replace(',', '.'));
+    const effectiveSell = Number.isFinite(parsedSell) && parsedSell > 0 ? parsedSell : Number(editingProduct.selling_price || 0);
+
+    let previewWac = currentAvg;
+    if (incomingBuy > 0) {
+      previewWac = currentQty <= 0 || currentAvg <= 0
+        ? incomingBuy
+        : (currentQty * currentAvg + formStockDelta * incomingBuy) / (currentQty + formStockDelta);
+    }
+    previewWac = Math.round(previewWac * 100) / 100;
+    const marginAmount = effectiveSell - previewWac;
+    const marginPct = effectiveSell > 0 ? (marginAmount / effectiveSell) * 100 : 0;
+    const isLoss = effectiveSell > 0 && (previewWac > effectiveSell || (incomingBuy > 0 && incomingBuy > effectiveSell));
+
+    return {
+      currentQty,
+      currentAvg,
+      incomingQty: formStockDelta,
+      incomingBuy,
+      previewWac,
+      effectiveSell,
+      marginAmount,
+      marginPct,
+      isLoss,
+    };
+  }, [editingProduct, formStockDirection, formStockDelta, formPurchasePrice, formSellingPrice]);
   const [movBatchNumber, setMovBatchNumber] = useState('');
   const [movExpiryDate, setMovExpiryDate] = useState('');
   const [movPurchasePrice, setMovPurchasePrice] = useState('');
@@ -5366,21 +5400,26 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                   <GuideTarget id="product.purchase_price" value={formPurchasePrice} scrollRef={productFormScrollRef} style={styles.formHalf}>
                     <View style={styles.formGroup}>
                       <Text style={styles.formLabel}>
-                        {t('products.field_purchase_price', "Coût d'achat")}
+                        {editingProduct && formStockDirection === 'in' && !isFormZeroStock
+                          ? t('products.field_lot_purchase_price', "Prix d'achat de ce lot")
+                          : editingProduct && !canEditFormPurchasePrice
+                            ? t('products.field_wac_locked', "Coût d'achat (CMP)")
+                            : t('products.field_purchase_price', "Coût d'achat")}
                       </Text>
                       <TextInput
                         style={[
                           styles.formInput,
                           {
-                            backgroundColor: colors.bgMid,
-                            color: colors.text,
+                            backgroundColor: canEditFormPurchasePrice ? colors.bgMid : colors.glass,
+                            color: canEditFormPurchasePrice ? colors.text : colors.textMuted,
                             borderColor: colors.glassBorder,
+                            opacity: canEditFormPurchasePrice ? 1 : 0.7,
                           },
                         ]}
                         value={formPurchasePrice}
                         onChangeText={setFormPurchasePrice}
                         keyboardType="numeric"
-                        editable={true}
+                        editable={canEditFormPurchasePrice}
                         placeholderTextColor={colors.textMuted}
                       />
                     </View>
@@ -5389,6 +5428,35 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                     <FormField label={t('products.field_selling_price')} value={formSellingPrice} onChangeText={setFormSellingPrice} keyboardType="numeric" colors={colors} styles={styles} />
                   </GuideTarget>
                 </View>
+                {editingProduct && !canEditFormPurchasePrice && (
+                  <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: -8, marginBottom: 10, lineHeight: 16 }}>
+                    {t('products.wac_auto_hint', "Le CMP se recalcule automatiquement lors d'une entrée de stock : augmentez la quantité ci-dessus ou utilisez le bouton +.")}
+                  </Text>
+                )}
+                {editFormWacPreview && (
+                  <View style={{
+                    backgroundColor: editFormWacPreview.isLoss ? colors.danger + '12' : colors.primary + '10',
+                    borderRadius: BorderRadius.md,
+                    padding: Spacing.sm,
+                    marginTop: -4,
+                    marginBottom: Spacing.sm,
+                    borderWidth: 1,
+                    borderColor: editFormWacPreview.isLoss ? colors.danger + '40' : colors.primary + '25',
+                  }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+                      {editFormWacPreview.currentQty > 0 && editFormWacPreview.currentAvg > 0
+                        ? `Nouveau CMP : ${formatUserCurrency(editFormWacPreview.currentAvg, user)} → ${formatUserCurrency(editFormWacPreview.previewWac, user)}`
+                        : `CMP initial : ${formatUserCurrency(editFormWacPreview.previewWac, user)}`}
+                    </Text>
+                    {editFormWacPreview.effectiveSell > 0 && (
+                      <Text style={{ fontSize: 11, color: editFormWacPreview.isLoss ? colors.danger : colors.textSecondary, marginTop: 2 }}>
+                        {editFormWacPreview.isLoss
+                          ? `Attention : vente à perte (${formatUserCurrency(editFormWacPreview.marginAmount, user)} / unité)`
+                          : `Marge estimée : ${formatUserCurrency(editFormWacPreview.marginAmount, user)} (${editFormWacPreview.marginPct.toFixed(1)} %)`}
+                      </Text>
+                    )}
+                  </View>
+                )}
                 {editingProduct && (
                   <TouchableOpacity
                     onPress={handleAiPrice}

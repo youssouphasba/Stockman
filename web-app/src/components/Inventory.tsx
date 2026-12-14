@@ -236,6 +236,30 @@ export default function Inventory() {
     const formStockDirection: StockChangeDirection | null = formStockDelta > 1e-9 ? 'in' : formStockDelta < -1e-9 ? 'out' : null;
     // Le sens change (ou la quantité revient à l'identique) : la raison choisie ne vaut plus.
     useEffect(() => { setFormStockChangeKind(null); }, [formStockDirection, editingProduct?.product_id]);
+    const isFormZeroStock = Boolean(editingProduct && (Number(editingProduct.quantity) || 0) <= 1e-9);
+    const canEditFormPurchasePrice = !editingProduct || formStockDirection === 'in' || isFormZeroStock;
+    const editFormWacPreview = useMemo(() => {
+        if (!editingProduct || formStockDirection !== 'in' || formStockDelta <= 1e-9) return null;
+        const currentQty = Number(editingProduct.quantity || 0);
+        const currentAvg = Number(editingProduct.purchase_price || 0);
+        const incomingBuy = Number.isFinite(Number(form.purchase_price)) && Number(form.purchase_price) > 0
+            ? Number(form.purchase_price)
+            : 0;
+        const effectiveSell = Number.isFinite(Number(form.selling_price)) && Number(form.selling_price) > 0
+            ? Number(form.selling_price)
+            : Number(editingProduct.selling_price || 0);
+        let previewWac = currentAvg;
+        if (incomingBuy > 0) {
+            previewWac = currentQty <= 0 || currentAvg <= 0
+                ? incomingBuy
+                : (currentQty * currentAvg + formStockDelta * incomingBuy) / (currentQty + formStockDelta);
+        }
+        previewWac = Math.round(previewWac * 100) / 100;
+        const marginAmount = effectiveSell - previewWac;
+        const marginPct = effectiveSell > 0 ? (marginAmount / effectiveSell) * 100 : 0;
+        const isLoss = effectiveSell > 0 && (previewWac > effectiveSell || (incomingBuy > 0 && incomingBuy > effectiveSell));
+        return { currentQty, currentAvg, previewWac, effectiveSell, marginAmount, marginPct, isLoss };
+    }, [editingProduct, formStockDirection, formStockDelta, form.purchase_price, form.selling_price]);
     const [stockMovPurchasePrice, setStockMovPurchasePrice] = useState('');
     const [stockMovSellingPrice, setStockMovSellingPrice] = useState('');
     const [stockMovLoading, setStockMovLoading] = useState(false);
@@ -3469,21 +3493,39 @@ export default function Inventory() {
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-sm font-medium text-slate-300">
-                                        {editingProduct
-                                            ? t('inventory.wac_label', { defaultValue: 'Coût Moyen Pondéré (CMP)' })
-                                            : t('common.purchase_price', { defaultValue: "Prix d'achat" })}
+                                        {editingProduct && formStockDirection === 'in' && !isFormZeroStock
+                                            ? "Prix d'achat de ce lot"
+                                            : editingProduct && !canEditFormPurchasePrice
+                                                ? t('inventory.wac_label', { defaultValue: 'Coût Moyen Pondéré (CMP)' })
+                                                : t('common.purchase_price', { defaultValue: "Prix d'achat" })}
                                     </label>
                                     <input
                                         type="number"
                                         value={form.purchase_price}
                                         onChange={(e) => setForm({ ...form, purchase_price: Number(e.target.value) })}
-                                        readOnly={Boolean(editingProduct)}
-                                        className={`w-full border border-white/10 rounded-lg px-4 py-2 outline-none ${editingProduct ? 'bg-white/10 text-slate-300 cursor-not-allowed' : 'bg-white/5 text-white focus:border-primary/50'}`}
+                                        readOnly={!canEditFormPurchasePrice}
+                                        className={`w-full border border-white/10 rounded-lg px-4 py-2 outline-none ${!canEditFormPurchasePrice ? 'bg-white/10 text-slate-300 cursor-not-allowed' : 'bg-white/5 text-white focus:border-primary/50'}`}
                                     />
-                                    {editingProduct && (
+                                    {editFormWacPreview && (
+                                        <div className={`mt-2 rounded-xl border p-3 text-xs space-y-1 ${editFormWacPreview.isLoss ? 'border-rose-500/40 bg-rose-500/10 text-rose-200' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-100'}`}>
+                                            <p className="font-semibold">
+                                                {editFormWacPreview.currentQty > 0 && editFormWacPreview.currentAvg > 0
+                                                    ? `Nouveau CMP : ${new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(editFormWacPreview.currentAvg)} → ${new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(editFormWacPreview.previewWac)}`
+                                                    : `CMP initial : ${new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(editFormWacPreview.previewWac)}`}
+                                            </p>
+                                            {editFormWacPreview.effectiveSell > 0 && (
+                                                <p className={editFormWacPreview.isLoss ? 'text-rose-300 font-semibold' : 'text-slate-300'}>
+                                                    {editFormWacPreview.isLoss
+                                                        ? `Attention : vente à perte (${new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(editFormWacPreview.marginAmount)} / unité)`
+                                                        : `Marge estimée : ${new Intl.NumberFormat(i18n.language || 'fr-FR', { maximumFractionDigits: 2 }).format(editFormWacPreview.marginAmount)} (${editFormWacPreview.marginPct.toFixed(1)} %)`}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
+                                    {editingProduct && !canEditFormPurchasePrice && (
                                         <div className="mt-2 space-y-2">
                                             <p className="text-xs text-slate-400">
-                                                {t('inventory.wac_help', { defaultValue: "Le coût d'achat est calculé automatiquement à chaque entrée de stock." })}
+                                                {t('inventory.wac_help', { defaultValue: "Le coût d'achat se recalcule automatiquement lors d'une entrée de stock (en augmentant le stock ci-dessus ou via +)." })}
                                             </p>
                                             <div className="flex flex-wrap gap-2">
                                                 <button
