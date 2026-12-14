@@ -2910,7 +2910,7 @@
     "field_purchase_price_optional": "Prix d'achat (optionnel)",
     "wac_label": "Coût d'achat",
     "wac_help": "Le coût d'achat peut être modifié directement ou via une entrée de stock.",
-    "wac_locked_alert": "Le coût d'achat est désormais modifiable.",
+    "wac_locked_alert": "Le coût d'achat est verrouillé.",
     "wac_locked_hint": "Effectuez une entrée de stock avec le nouveau prix pour recalculer le coût d'achat.",
     "wac_go_to_stock_in": "Faire une entrée de stock",
     "wac_view_history": "Voir l'historique des prix",

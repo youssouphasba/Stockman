@@ -22021,22 +22021,17 @@ async def update_product(product_id: str, prod_data: ProductUpdate, user: User =
             owner_id, current_product.get("store_id"), next_name, user.language, exclude_product_id=product_id,
         )
 
-    if "purchase_price" in update_dict and not force_override:
-        incoming_purchase_price = float(update_dict.get("purchase_price") or 0)
-        current_purchase_price = float(current_product.get("purchase_price") or 0)
-        if incoming_purchase_price != current_purchase_price:
-            raise HTTPException(status_code=400, detail="purchase_price_locked_use_stock_in")
-
     # Quantité d'un produit simple modifiée dans la fiche : le changement devient un mouvement
     # qualifié (entrée, vente, perte…) au lieu d'écraser le stock sans trace.
     stock_change_kind = update_dict.pop("stock_change_kind", None)
     has_variants = bool(update_dict.get("has_variants", current_product.get("has_variants")))
+    current_quantity = round_quantity(float(current_product.get("quantity") or 0))
     stock_delta = 0.0
     if not has_variants and "quantity" in update_dict:
         incoming_quantity = round_quantity(float(update_dict.get("quantity") or 0))
         if incoming_quantity < 0:
             raise HTTPException(status_code=400, detail="La quantité ne peut pas être négative.")
-        stock_delta = round_quantity(incoming_quantity - round_quantity(float(current_product.get("quantity") or 0)))
+        stock_delta = round_quantity(incoming_quantity - current_quantity)
         if abs(stock_delta) > 1e-9:
             expected_direction = "in" if stock_delta > 0 else "out"
             change = STOCK_CHANGE_KINDS.get(stock_change_kind or "")
@@ -22044,6 +22039,19 @@ async def update_product(product_id: str, prod_data: ProductUpdate, user: User =
                 raise HTTPException(status_code=400, detail=i18n.t("products.stock_change_required", user.language))
             ensure_stock_change_sale_allowed(user, stock_change_kind)
         update_dict.pop("quantity", None)
+
+    stock_in_purchase_price: Optional[float] = None
+    if "purchase_price" in update_dict and not force_override:
+        incoming_purchase_price = float(update_dict.get("purchase_price") or 0)
+        current_purchase_price = float(current_product.get("purchase_price") or 0)
+        if abs(incoming_purchase_price - current_purchase_price) > 1e-6:
+            if stock_delta > 1e-9:
+                # L'utilisateur fait une entrée de stock depuis la fiche : le mouvement recalcule le CMP.
+                if incoming_purchase_price > 0:
+                    stock_in_purchase_price = incoming_purchase_price
+                update_dict["purchase_price"] = current_purchase_price
+            elif current_quantity > 1e-9:
+                raise HTTPException(status_code=400, detail="purchase_price_locked_use_stock_in")
 
     normalized_update = normalize_product_measurement_fields({**current_product, **update_dict})
     update_payload = {
@@ -22087,6 +22095,7 @@ async def update_product(product_id: str, prod_data: ProductUpdate, user: User =
             type="in" if stock_delta > 0 else "out",
             quantity=abs(stock_delta),
             kind=stock_change_kind,
+            purchase_price=stock_in_purchase_price if stock_delta > 0 else None,
             source_type="product_edit",
             source_id=product_id,
         ), user)
@@ -22564,9 +22573,9 @@ async def create_stock_movement(mov_data: StockMovementCreate, user: User = Depe
 
     # Handle Batch Sync
     new_wac = None
+    new_selling_price = None
     if mov_data.type == "in":
         new_quantity = round_quantity(previous_quantity + mov_data.quantity)
-        new_selling_price = None
         # WAC: recalculate purchase price if an incoming unit price is provided
         if mov_data.purchase_price is not None and mov_data.purchase_price > 0:
             current_avg = float(product.get("purchase_price") or 0)
