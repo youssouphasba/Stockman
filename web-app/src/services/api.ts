@@ -466,6 +466,7 @@ export type UserFeatures = {
     shows_stock_alerts?: boolean;
     shows_crm?: boolean;
     shows_stock_inventory?: boolean;
+    has_staff_operators?: boolean;
 };
 
 export type PermissionLevel = 'none' | 'read' | 'write';
@@ -2310,6 +2311,7 @@ export const staffPin = {
             method: 'POST',
             body: { pin, ...(userId ? { user_id: userId } : {}) },
         });
+        clearOfflineApiCache();
         if (res?.access_token) setToken(res.access_token);
         if (res?.refresh_token) setRefreshToken(res.refresh_token);
         return res;

@@ -259,6 +259,7 @@ function POSWorkspace() {
     const [showSplitBillModal, setShowSplitBillModal] = useState(false);
     const [showPreBillModal, setShowPreBillModal] = useState(false);
     const [showPinSwitchModal, setShowPinSwitchModal] = useState(false);
+    const [hasStaffOperators, setHasStaffOperators] = useState(false);
     const [voidTargetItem, setVoidTargetItem] = useState<CartItem | null>(null);
     const [voidReason, setVoidReason] = useState('');
     const handledTableParamRef = useRef<string | null>(null);
@@ -351,6 +352,9 @@ function POSWorkspace() {
                 }
                 setRestaurantMode(menuOnly);
                 setRestaurantServiceMode(resolvedServiceMode);
+                if (typeof features?.has_staff_operators === 'boolean') {
+                    setHasStaffOperators(features.has_staff_operators);
+                }
                 if (resolvedServiceMode === 'counter') {
                     setServiceType((prev) => (prev === 'dine_in' && !selectedTable ? 'takeaway' : prev));
                 }
@@ -1716,15 +1720,17 @@ function POSWorkspace() {
                                 </Text>
                             </TouchableOpacity>
                         )}
-                        <TouchableOpacity
-                            onPress={() => setShowPinSwitchModal(true)}
-                            style={{ paddingHorizontal: 9, paddingVertical: 7, borderRadius: 10, backgroundColor: colors.primary + '18', borderWidth: 1, borderColor: colors.primary + '45', flexDirection: 'row', alignItems: 'center', gap: 4 }}
-                        >
-                            <Ionicons name="keypad-outline" size={13} color={colors.primary} />
-                            <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800' }} numberOfLines={1}>
-                                {user?.name?.split(' ')[0] || 'PIN'}
-                            </Text>
-                        </TouchableOpacity>
+                        {((user?.effective_plan || user?.plan || 'starter').toLowerCase() !== 'starter') && (user?.role === 'staff' || hasStaffOperators) && (
+                            <TouchableOpacity
+                                onPress={() => setShowPinSwitchModal(true)}
+                                style={{ paddingHorizontal: 9, paddingVertical: 7, borderRadius: 10, backgroundColor: colors.primary + '18', borderWidth: 1, borderColor: colors.primary + '45', flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                            >
+                                <Ionicons name="keypad-outline" size={13} color={colors.primary} />
+                                <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800' }} numberOfLines={1}>
+                                    {user?.name?.split(' ')[0] || 'PIN'}
+                                </Text>
+                            </TouchableOpacity>
+                        )}
                     </View>
                     {restaurantServiceMode !== 'counter' && (
                         <TouchableOpacity

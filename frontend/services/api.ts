@@ -1240,6 +1240,7 @@ export const userFeatures = {
     shows_stock_alerts?: boolean;
     shows_crm?: boolean;
     shows_stock_inventory?: boolean;
+    has_staff_operators?: boolean;
   }>('/user/features'),
   updateRestaurantSettings: (data: {
     restaurant_service_mode?: RestaurantServiceMode;

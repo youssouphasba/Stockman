@@ -308,6 +308,8 @@ class RestaurantAndFastFoodUnitTest(unittest.TestCase):
 
             # Unit selling price forced to 3000 + 500 = 3500 => total = 7000
             self.assertEqual(sale.total_amount, 7000.0)
+            self.assertEqual(sale.operator_user_id, owner_id)
+            self.assertEqual(sale.operator_name, "Chef Test")
             # COGS = 1200 (burger) + 2*150 (double cheddar) + 200 (bissap) = 1700 per menu
             self.assertEqual(sale.items[0].purchase_price, 1700.0)
 
@@ -473,6 +475,9 @@ class RestaurantAndFastFoodUnitTest(unittest.TestCase):
             pin_res = await server.update_my_pos_pin({"pin": "2468"}, owner_user)
             self.assertTrue(pin_res["has_pos_pin"])
 
+            feat_before = await server.get_user_features(owner_user)
+            self.assertFalse(feat_before["has_staff_operators"])
+
             waiter = await server.create_sub_user(
                 server.UserCreate(
                     email="serveur1@stockman.pro",
@@ -488,6 +493,9 @@ class RestaurantAndFastFoodUnitTest(unittest.TestCase):
             )
             self.assertTrue(waiter.has_pos_pin)
             self.assertEqual(waiter.staff_role_preset, "waiter")
+
+            feat_after = await server.get_user_features(owner_user)
+            self.assertTrue(feat_after["has_staff_operators"])
 
             ops = await server.list_pin_operators(owner_user)
             self.assertEqual(len(ops), 2)

@@ -686,6 +686,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function switchOperatorByPin(pin: string, userId?: string): Promise<User> {
     const res = await staffPinApi.switchPin(pin, userId);
+    await cache.clear({ preserveSyncQueue: true, preserveLastSync: true });
     if (res?.access_token) {
       await setToken(res.access_token);
     }

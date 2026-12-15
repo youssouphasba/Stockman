@@ -40,12 +40,14 @@ export default function RestaurantHubScreen() {
   const [sector, setSector] = useState<string>('restaurant');
   const [savingMode, setSavingMode] = useState(false);
   const [showPinModal, setShowPinModal] = useState(false);
+  const [hasStaffOperators, setHasStaffOperators] = useState(false);
 
   const loadFeatures = useCallback(() => {
     userFeatures.get()
       .then((f) => {
         setServiceMode(getRestaurantServiceMode(f));
         if (f?.sector) setSector(f.sector);
+        if (typeof f?.has_staff_operators === 'boolean') setHasStaffOperators(f.has_staff_operators);
       })
       .catch(() => {});
   }, []);
@@ -145,25 +147,27 @@ export default function RestaurantHubScreen() {
         <View style={styles.hero}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <Text style={[styles.title, { flex: 1 }]}>{t('restaurant.hub.title', 'Pilotage service & cuisine')}</Text>
-            <TouchableOpacity
-              onPress={() => setShowPinModal(true)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 5,
-                paddingHorizontal: 10,
-                paddingVertical: 6,
-                borderRadius: BorderRadius.full,
-                borderWidth: 1,
-                borderColor: colors.primary + '50',
-                backgroundColor: colors.primary + '18',
-              }}
-            >
-              <Ionicons name="keypad-outline" size={14} color={colors.primary} />
-              <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>
-                {user?.name?.split(' ')[0] || 'PIN'}
-              </Text>
-            </TouchableOpacity>
+            {((user?.effective_plan || user?.plan || 'starter').toLowerCase() !== 'starter') && (user?.role === 'staff' || hasStaffOperators) && (
+              <TouchableOpacity
+                onPress={() => setShowPinModal(true)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: BorderRadius.full,
+                  borderWidth: 1,
+                  borderColor: colors.primary + '50',
+                  backgroundColor: colors.primary + '18',
+                }}
+              >
+                <Ionicons name="keypad-outline" size={14} color={colors.primary} />
+                <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>
+                  {user?.name?.split(' ')[0] || 'PIN'}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
           <Text style={styles.subtitle}>
             {t('restaurant.hub.subtitle', 'Adaptez Stockman à votre mode de service (salle, fast-food / comptoir ou hybride).')}

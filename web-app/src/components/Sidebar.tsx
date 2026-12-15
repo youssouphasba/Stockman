@@ -63,6 +63,7 @@ interface SidebarProps {
         is_restaurant?: boolean;
         sector?: string;
         restaurant_service_mode?: string | null;
+        has_staff_operators?: boolean;
     };
     modules?: Record<string, boolean>;
 }
@@ -863,15 +864,17 @@ export default function Sidebar({
                         <span className="font-medium text-sm flex-1 text-left">{t('sidebar.support')}</span>
                     </button>
 
-                {/* Quick PIN operator switch */}
-                <button
-                    type="button"
-                    onClick={() => setShowPinSwitch(true)}
-                    className="flex items-center gap-3 p-3 rounded-xl text-sky-400 hover:bg-sky-500/10 hover:text-sky-300 transition-all mt-1"
-                >
-                    <KeyRound size={16} />
-                    <span className="font-medium text-sm">Changer d’opérateur (PIN)</span>
-                </button>
+                {/* Quick PIN operator switch (only when team accounts exist beyond Starter) */}
+                {((user?.effective_plan || user?.plan || 'starter').toLowerCase() !== 'starter') && (user?.role === 'staff' || Boolean(features?.has_staff_operators)) && (
+                    <button
+                        type="button"
+                        onClick={() => setShowPinSwitch(true)}
+                        className="flex items-center gap-3 p-3 rounded-xl text-sky-400 hover:bg-sky-500/10 hover:text-sky-300 transition-all mt-1"
+                    >
+                        <KeyRound size={16} />
+                        <span className="font-medium text-sm">Changer d’opérateur (PIN)</span>
+                    </button>
+                )}
 
                 {/* Logout */}
                 <button

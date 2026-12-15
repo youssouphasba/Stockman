@@ -4073,6 +4073,8 @@ class Sale(BaseModel):
     table_id: Optional[str] = None
     table_name: Optional[str] = None
     daily_order_number: Optional[int] = None
+    operator_user_id: Optional[str] = None
+    operator_name: Optional[str] = None
     covers: Optional[int] = None
     tip_amount: float = 0.0
     service_charge_percent: float = 0.0
@@ -17675,6 +17677,7 @@ async def get_user_features(user: User = Depends(require_auth)):
         "shows_stock_alerts": bool(caps.get("shows_stock_alerts", not is_restaurant)),
         "shows_crm": bool(caps.get("shows_crm", not is_restaurant)),
         "shows_stock_inventory": bool(caps.get("shows_stock_inventory", not is_restaurant)),
+        "has_staff_operators": (await db.users.count_documents({"parent_user_id": get_owner_id(user)})) > 0,
     }
 
 
@@ -24153,6 +24156,8 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
             "subtotal_ht": totals["subtotal_ht"],
             "payment_method": primary_method,
             "payments": payments,
+            "operator_user_id": user.user_id,
+            "operator_name": user.name,
             "covers": data.get("covers", sale.get("covers")),
             "loyalty_points_earned": customer_effects["loyalty_points_earned"],
             "customer_total_spent_increment": customer_effects["customer_total_spent_increment"],
@@ -26603,6 +26608,8 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         table_id=sale_data.table_id,
         table_name=resolved_table_name,
         daily_order_number=daily_order_number,
+        operator_user_id=user.user_id,
+        operator_name=user.name,
         covers=preserved_covers,
         tip_amount=sale_data.tip_amount or 0.0,
         service_charge_percent=sale_data.service_charge_percent or 0.0,
