@@ -593,7 +593,8 @@
     "role_stock": "📦 Stock",
     "role_accountant": "💼 Comptable",
     "role_manager": "🏪 Manager",
-    "role_crm": "👥 CRM / Clients"
+    "role_crm": "👥 CRM / Clients",
+    "module_kitchen": "👨‍🍳 Cuisine / KDS"
   },
   "alerts": {
     "ai_anomaly_detection": "Détection d'anomalies IA",
@@ -1278,6 +1279,10 @@
       "q12": {
         "q": "Comment fonctionne la fidélité ?",
         "a": "Activez le programme dans Paramètres > Fidélité. Définissez le ratio de points (ex: 1 point pour un montant fixe). Les points s'accumulent à chaque vente et les clients progressent automatiquement dans les tiers."
+      },
+      "q18_service_settings": {
+        "q": "Comment configurer les règles de service d'un restaurant, fast-food, traiteur ou boulangerie ?",
+        "a": "Depuis Réglages > Réglages du service (ou le bouton Réglages du service de l'onglet Service sur mobile), le propriétaire peut régler le mode (Salle, Comptoir, Hybride), le moment d'encaissement, les frais d'emballage automatiques, les délais d'alerte cuisine orange/rouge, les postes de préparation, le statut des tables après paiement (Libre ou À nettoyer) et la sécurité PIN gérant pour annuler un plat déjà envoyé en cuisine."
       }
     },
     "faq_title": "QUESTIONS FRÉQUENTES",

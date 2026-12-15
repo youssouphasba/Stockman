@@ -480,7 +480,7 @@ class RAGService:
     def _audience_matches(self, chunk_audience: str, sector: Optional[str]) -> bool:
         if chunk_audience == "all":
             return True
-        if sector in {"restaurant", "fast_food"}:
+        if sector in {"restaurant", "fast_food", "traiteur"}:
             return chunk_audience in {"restaurant", "all"}
         if sector == "supplier":
             return chunk_audience in {"supplier", "all"}
@@ -593,7 +593,7 @@ class RAGService:
                 score += 0.03
             if platform and chunk.get("platform") == platform:
                 score += 0.05
-            if sector in {"restaurant", "fast_food"} and chunk.get("audience") == "restaurant":
+            if sector in {"restaurant", "fast_food", "traiteur"} and chunk.get("audience") == "restaurant":
                 score += 0.05
             if sector == "supplier" and chunk.get("audience") == "supplier":
                 score += 0.05

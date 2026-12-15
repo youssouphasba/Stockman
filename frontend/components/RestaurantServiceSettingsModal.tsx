@@ -1,0 +1,498 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Modal,
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  Switch,
+  ActivityIndicator,
+  Alert,
+  StyleSheet,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../contexts/ThemeContext';
+import { userFeatures } from '../services/api';
+import {
+  DEFAULT_KITCHEN_STATIONS,
+  getDefaultRestaurantServiceSettings,
+  type PackagingFeeMode,
+  type PaymentTiming,
+  type RestaurantServiceMode,
+  type RestaurantServiceSettings,
+  type ServiceType,
+  type StockoutBehavior,
+  type TableStatusAfterPay,
+} from '../../shared/restaurant';
+import { BorderRadius, FontSize, Spacing } from '../constants/theme';
+import KeyboardOverlay from './KeyboardOverlay';
+
+type Props = {
+  visible: boolean;
+  onClose: () => void;
+  sector?: string | null;
+  foodProfile?: string | null;
+  initialSettings?: RestaurantServiceSettings | null;
+  onSaved?: (settings: RestaurantServiceSettings) => void;
+};
+
+export default function RestaurantServiceSettingsModal({
+  visible,
+  onClose,
+  sector,
+  foodProfile,
+  initialSettings,
+  onSaved,
+}: Props) {
+  const { colors } = useTheme();
+  const profile = foodProfile || sector || 'restaurant';
+  const isBakery = profile === 'boulangerie';
+
+  const [form, setForm] = useState<RestaurantServiceSettings>(() =>
+    initialSettings || getDefaultRestaurantServiceSettings(sector)
+  );
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [stationsText, setStationsText] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    if (initialSettings) {
+      setForm(initialSettings);
+      setStationsText((initialSettings.kitchen_stations || DEFAULT_KITCHEN_STATIONS).join(', '));
+    }
+    setLoading(true);
+    userFeatures
+      .get()
+      .then((res) => {
+        const next = res.restaurant_settings || getDefaultRestaurantServiceSettings(res.sector, res.restaurant_service_mode);
+        setForm(next);
+        setStationsText((next.kitchen_stations || DEFAULT_KITCHEN_STATIONS).join(', '));
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [visible, initialSettings, sector]);
+
+  const updateField = <K extends keyof RestaurantServiceSettings>(key: K, value: RestaurantServiceSettings[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleSave = async () => {
+    const parsedStations = stationsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 8);
+    const payload: Partial<RestaurantServiceSettings> = {
+      ...form,
+      kitchen_stations: parsedStations.length > 0 ? parsedStations : [...DEFAULT_KITCHEN_STATIONS],
+    };
+    try {
+      setSaving(true);
+      const res = await userFeatures.updateRestaurantSettings(payload);
+      const saved = res.restaurant_settings || (payload as RestaurantServiceSettings);
+      onSaved?.(saved);
+      Alert.alert('Réglages enregistrés', 'Votre fonctionnement de service a bien été mis à jour.');
+      onClose();
+    } catch (error: any) {
+      Alert.alert('Erreur', error?.message || 'Impossible d’enregistrer les réglages du service.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const chip = (active: boolean) => ({
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: active ? colors.primary : colors.divider,
+    backgroundColor: active ? colors.primary + '20' : colors.inputBg,
+  });
+
+  const chipText = (active: boolean) => ({
+    color: active ? colors.primary : colors.textSecondary,
+    fontSize: FontSize.xs,
+    fontWeight: '700' as const,
+  });
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardOverlay style={styles.overlay}>
+        <LinearGradient colors={[colors.bgDark, colors.bgMid]} style={styles.sheet}>
+          <View style={styles.header}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.title, { color: colors.text }]}>Réglages du service</Text>
+              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+                Adaptez Stockman à votre façon de servir et d’encaisser.
+              </Text>
+            </View>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+              <Ionicons name="close" size={24} color={colors.text} />
+            </TouchableOpacity>
+          </View>
+
+          {loading ? (
+            <ActivityIndicator color={colors.primary} style={{ marginVertical: 40 }} />
+          ) : (
+            <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+              {/* NIVEAU 1 : ESSENTIELS */}
+              <Text style={[styles.sectionHeader, { color: colors.primary }]}>Essentiels</Text>
+
+              {!isBakery && (
+                <View style={styles.block}>
+                  <Text style={[styles.label, { color: colors.text }]}>Mode de service</Text>
+                  <View style={styles.rowWrap}>
+                    {([
+                      { key: 'table', label: 'Service à table' },
+                      { key: 'counter', label: 'Comptoir / Fast-food' },
+                      { key: 'hybrid', label: 'Hybride' },
+                    ] as Array<{ key: RestaurantServiceMode; label: string }>).map((opt) => (
+                      <TouchableOpacity
+                        key={opt.key}
+                        style={chip(form.restaurant_service_mode === opt.key)}
+                        onPress={() => updateField('restaurant_service_mode', opt.key)}
+                      >
+                        <Text style={chipText(form.restaurant_service_mode === opt.key)}>{opt.label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              <View style={styles.block}>
+                <Text style={[styles.label, { color: colors.text }]}>Type de commande par défaut en caisse</Text>
+                <View style={styles.rowWrap}>
+                  {([
+                    { key: 'dine_in', label: 'Sur place' },
+                    { key: 'takeaway', label: 'À emporter' },
+                    { key: 'delivery', label: 'Livraison' },
+                  ] as Array<{ key: ServiceType; label: string }>).map((opt) => (
+                    <TouchableOpacity
+                      key={opt.key}
+                      style={chip(form.default_order_type === opt.key)}
+                      onPress={() => updateField('default_order_type', opt.key)}
+                    >
+                      <Text style={chipText(form.default_order_type === opt.key)}>{opt.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              <View style={styles.block}>
+                <Text style={[styles.label, { color: colors.text }]}>Quand encaisse-t-on le client ?</Text>
+                <View style={styles.rowWrap}>
+                  {([
+                    { key: 'before_prep', label: 'À la commande' },
+                    { key: 'after_meal', label: 'En fin de repas' },
+                    { key: 'both', label: 'Les deux' },
+                  ] as Array<{ key: PaymentTiming; label: string }>).map((opt) => (
+                    <TouchableOpacity
+                      key={opt.key}
+                      style={chip(form.payment_timing === opt.key)}
+                      onPress={() => updateField('payment_timing', opt.key)}
+                    >
+                      <Text style={chipText(form.payment_timing === opt.key)}>{opt.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              <View style={styles.block}>
+                <Text style={[styles.label, { color: colors.text }]}>
+                  Emballage automatique (À emporter / Livraison)
+                </Text>
+                <Text style={[styles.hint, { color: colors.textMuted }]}>
+                  Laissez à 0 pour ne rien facturer en plus.
+                </Text>
+                <View style={[styles.rowWrap, { alignItems: 'center', marginTop: 6 }]}>
+                  <TextInput
+                    style={[styles.numInput, { color: colors.text, borderColor: colors.divider, backgroundColor: colors.inputBg }]}
+                    keyboardType="numeric"
+                    value={String(form.packaging_fee_amount ?? 0)}
+                    onChangeText={(txt) => {
+                      const val = Number(txt.replace(/[^0-9.]/g, '')) || 0;
+                      updateField('packaging_fee_amount', val);
+                    }}
+                    placeholder="0"
+                    placeholderTextColor={colors.textMuted}
+                  />
+                  {([
+                    { key: 'per_order', label: 'Par commande' },
+                    { key: 'per_item', label: 'Par article' },
+                  ] as Array<{ key: PackagingFeeMode; label: string }>).map((opt) => (
+                    <TouchableOpacity
+                      key={opt.key}
+                      style={chip(form.packaging_fee_mode === opt.key)}
+                      onPress={() => updateField('packaging_fee_mode', opt.key)}
+                    >
+                      <Text style={chipText(form.packaging_fee_mode === opt.key)}>{opt.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              {!isBakery && (
+                <View style={styles.block}>
+                  <Text style={[styles.label, { color: colors.text }]}>Délais d’alerte cuisine (en minutes)</Text>
+                  <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.hint, { color: colors.warning }]}>Attention (orange)</Text>
+                      <TextInput
+                        style={[styles.numInput, { color: colors.text, borderColor: colors.divider, backgroundColor: colors.inputBg, marginTop: 4 }]}
+                        keyboardType="numeric"
+                        value={String(form.kitchen_warning_minutes)}
+                        onChangeText={(txt) => {
+                          const v = Math.max(2, Math.min(55, parseInt(txt.replace(/\D/g, '') || '5', 10)));
+                          updateField('kitchen_warning_minutes', v);
+                        }}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.hint, { color: colors.danger }]}>Urgent (rouge)</Text>
+                      <TextInput
+                        style={[styles.numInput, { color: colors.text, borderColor: colors.divider, backgroundColor: colors.inputBg, marginTop: 4 }]}
+                        keyboardType="numeric"
+                        value={String(form.kitchen_urgency_minutes)}
+                        onChangeText={(txt) => {
+                          const v = Math.max(3, Math.min(60, parseInt(txt.replace(/\D/g, '') || '15', 10)));
+                          updateField('kitchen_urgency_minutes', v);
+                        }}
+                      />
+                    </View>
+                  </View>
+                </View>
+              )}
+
+              <View style={styles.block}>
+                <Text style={[styles.label, { color: colors.text }]}>En cas de rupture de stock sur un plat</Text>
+                <View style={styles.rowWrap}>
+                  {([
+                    { key: 'warn', label: 'Avertir sans bloquer' },
+                    { key: 'block', label: 'Bloquer la vente' },
+                  ] as Array<{ key: StockoutBehavior; label: string }>).map((opt) => (
+                    <TouchableOpacity
+                      key={opt.key}
+                      style={chip(form.stockout_behavior === opt.key)}
+                      onPress={() => updateField('stockout_behavior', opt.key)}
+                    >
+                      <Text style={chipText(form.stockout_behavior === opt.key)}>{opt.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              {!isBakery && form.restaurant_service_mode !== 'counter' && (
+                <View style={styles.block}>
+                  <Text style={[styles.label, { color: colors.text }]}>Après l’encaissement d’une table</Text>
+                  <View style={styles.rowWrap}>
+                    {([
+                      { key: 'free', label: 'Libre tout de suite' },
+                      { key: 'cleaning', label: 'Passer en « À nettoyer »' },
+                    ] as Array<{ key: TableStatusAfterPay; label: string }>).map((opt) => (
+                      <TouchableOpacity
+                        key={opt.key}
+                        style={chip(form.table_status_after_pay === opt.key)}
+                        onPress={() => updateField('table_status_after_pay', opt.key)}
+                      >
+                        <Text style={chipText(form.table_status_after_pay === opt.key)}>{opt.label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {/* NIVEAU 2 : SÉCURITÉ & AVANCÉ */}
+              <TouchableOpacity
+                onPress={() => setShowAdvanced((v) => !v)}
+                style={[styles.advancedToggle, { borderColor: colors.divider, backgroundColor: colors.card }]}
+              >
+                <Text style={[styles.sectionHeader, { color: colors.text, marginBottom: 0 }]}>
+                  Sécurité et réglages avancés
+                </Text>
+                <Ionicons name={showAdvanced ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
+              </TouchableOpacity>
+
+              {showAdvanced && (
+                <View style={{ gap: Spacing.md }}>
+                  {!isBakery && (
+                    <View style={styles.block}>
+                      <Text style={[styles.label, { color: colors.text }]}>
+                        Postes de préparation (séparés par une virgule)
+                      </Text>
+                      <TextInput
+                        style={[styles.textInput, { color: colors.text, borderColor: colors.divider, backgroundColor: colors.inputBg }]}
+                        value={stationsText}
+                        onChangeText={setStationsText}
+                        placeholder="Chaud, Froid, Bar, Grillade"
+                        placeholderTextColor={colors.textMuted}
+                      />
+                    </View>
+                  )}
+
+                  {!isBakery && (
+                    <View style={styles.block}>
+                      <Text style={[styles.label, { color: colors.text }]}>Frais de service par défaut (%)</Text>
+                      <View style={styles.rowWrap}>
+                        {[0, 5, 10, 15].map((pct) => (
+                          <TouchableOpacity
+                            key={pct}
+                            style={chip(form.default_service_charge_percent === pct)}
+                            onPress={() => updateField('default_service_charge_percent', pct)}
+                          >
+                            <Text style={chipText(form.default_service_charge_percent === pct)}>{pct}%</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                  )}
+
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.label, { color: colors.text }]}>Numéro d’appel client (#01, #02…)</Text>
+                      <Text style={[styles.hint, { color: colors.textMuted }]}>Remis à zéro chaque matin</Text>
+                    </View>
+                    <Switch
+                      value={form.enable_call_number}
+                      onValueChange={(v) => updateField('enable_call_number', v)}
+                    />
+                  </View>
+
+                  {!isBakery && (
+                    <View style={styles.switchRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.label, { color: colors.text }]}>Alerte sonore en cuisine</Text>
+                        <Text style={[styles.hint, { color: colors.textMuted }]}>Signale les nouveaux tickets</Text>
+                      </View>
+                      <Switch
+                        value={form.kitchen_sound_alert}
+                        onValueChange={(v) => updateField('kitchen_sound_alert', v)}
+                      />
+                    </View>
+                  )}
+
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.label, { color: colors.text }]}>Activer les pourboires en caisse</Text>
+                    </View>
+                    <Switch value={form.enable_tips} onValueChange={(v) => updateField('enable_tips', v)} />
+                  </View>
+
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.label, { color: colors.text }]}>Client obligatoire en livraison</Text>
+                      <Text style={[styles.hint, { color: colors.textMuted }]}>
+                        Demande d’associer un client avant d’encaisser une livraison
+                      </Text>
+                    </View>
+                    <Switch
+                      value={form.require_delivery_customer}
+                      onValueChange={(v) => updateField('require_delivery_customer', v)}
+                    />
+                  </View>
+
+                  {!isBakery && form.restaurant_service_mode !== 'counter' && (
+                    <View style={styles.switchRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.label, { color: colors.text }]}>Nombre de couverts obligatoire</Text>
+                      </View>
+                      <Switch
+                        value={form.require_covers}
+                        onValueChange={(v) => updateField('require_covers', v)}
+                      />
+                    </View>
+                  )}
+
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.label, { color: colors.text }]}>
+                        PIN gérant pour annuler un plat envoyé en cuisine
+                      </Text>
+                      <Text style={[styles.hint, { color: colors.textMuted }]}>
+                        Empêche un serveur de supprimer seul une ligne déjà partie en préparation
+                      </Text>
+                    </View>
+                    <Switch
+                      value={form.require_manager_pin_for_void}
+                      onValueChange={(v) => updateField('require_manager_pin_for_void', v)}
+                    />
+                  </View>
+
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.label, { color: colors.text }]}>
+                        PIN gérant pour accorder une remise
+                      </Text>
+                    </View>
+                    <Switch
+                      value={form.require_manager_pin_for_discount}
+                      onValueChange={(v) => updateField('require_manager_pin_for_discount', v)}
+                    />
+                  </View>
+
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.label, { color: colors.text }]}>Clôture de caisse à l’aveugle</Text>
+                      <Text style={[styles.hint, { color: colors.textMuted }]}>
+                        Le caissier compte ses espèces avant de voir le montant attendu
+                      </Text>
+                    </View>
+                    <Switch
+                      value={form.blind_cash_close}
+                      onValueChange={(v) => updateField('blind_cash_close', v)}
+                    />
+                  </View>
+                </View>
+              )}
+            </ScrollView>
+          )}
+
+          <View style={styles.footer}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={[styles.footerBtn, { backgroundColor: colors.divider }]}
+              disabled={saving}
+            >
+              <Text style={{ color: colors.text, fontWeight: '700' }}>Annuler</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleSave}
+              style={[styles.footerBtn, { backgroundColor: colors.primary, flex: 1.5 }]}
+              disabled={saving || loading}
+            >
+              {saving ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <Text style={{ color: '#fff', fontWeight: '800' }}>Enregistrer les réglages</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </LinearGradient>
+      </KeyboardOverlay>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  sheet: { maxHeight: '90%', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  header: { flexDirection: 'row', alignItems: 'center', padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' },
+  title: { fontSize: FontSize.lg, fontWeight: '800' },
+  subtitle: { fontSize: FontSize.xs, marginTop: 2 },
+  closeBtn: { padding: 6 },
+  body: { padding: Spacing.lg, gap: Spacing.md },
+  sectionHeader: { fontSize: FontSize.sm, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  block: { gap: 6 },
+  label: { fontSize: FontSize.sm, fontWeight: '700' },
+  hint: { fontSize: FontSize.xs },
+  rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  numInput: { borderWidth: 1, borderRadius: BorderRadius.md, paddingHorizontal: 12, paddingVertical: 8, minWidth: 85, fontSize: FontSize.sm, fontWeight: '700' },
+  textInput: { borderWidth: 1, borderRadius: BorderRadius.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: FontSize.sm },
+  advancedToggle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Spacing.md, borderRadius: BorderRadius.md, borderWidth: 1 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  footer: { flexDirection: 'row', gap: Spacing.sm, padding: Spacing.lg, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' },
+  footerBtn: { flex: 1, paddingVertical: 13, borderRadius: BorderRadius.md, alignItems: 'center', justifyContent: 'center' },
+});

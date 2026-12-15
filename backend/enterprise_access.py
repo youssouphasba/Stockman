@@ -5,7 +5,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional, Set
 
 
-PERMISSION_MODULES = ("dashboard", "pos", "stock", "accounting", "crm", "suppliers", "staff")
+PERMISSION_MODULES = ("dashboard", "pos", "kitchen", "stock", "accounting", "crm", "suppliers", "staff")
 VALID_PERMISSION_LEVELS = {"none", "read", "write"}
 NOTIFICATION_CONTACT_KEYS = ("default", "stock", "procurement", "finance", "crm", "operations", "billing")
 NOTIFICATION_CHANNELS = ("in_app", "push", "email")

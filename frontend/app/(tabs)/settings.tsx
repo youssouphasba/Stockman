@@ -27,7 +27,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 const { documentDirectory } = FileSystem;
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
-import { ecommerce as ecommerceApi, notifications as notificationsApi, orangeMoney as orangeMoneyApi, settings as settingsApi, UserSettings, profile, stores as storesApi, Store, type EcommerceSite } from '../../services/api';
+import { ecommerce as ecommerceApi, notifications as notificationsApi, orangeMoney as orangeMoneyApi, settings as settingsApi, UserSettings, profile, stores as storesApi, Store, userFeatures, type EcommerceSite, type RestaurantServiceSettings } from '../../services/api';
+import RestaurantServiceSettingsModal from '../../components/RestaurantServiceSettingsModal';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTheme } from '../../contexts/ThemeContext';
 import AiSupportModal from '../../components/AiSupportModal';
@@ -378,6 +379,21 @@ export default function SettingsScreen() {
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
+  const [showServiceSettingsModal, setShowServiceSettingsModal] = useState(false);
+  const [serviceFoodProfile, setServiceFoodProfile] = useState<string | null>(null);
+  const [serviceSector, setServiceSector] = useState<string>('');
+  const [restaurantServiceSettings, setRestaurantServiceSettings] = useState<RestaurantServiceSettings | null>(null);
+
+  useEffect(() => {
+    if (!user?.user_id || !isOrgAdmin) return;
+    userFeatures.get()
+      .then((res) => {
+        setServiceFoodProfile(res.food_profile ?? null);
+        setServiceSector(res.sector || '');
+        setRestaurantServiceSettings(res.restaurant_settings ?? null);
+      })
+      .catch(() => {});
+  }, [user?.user_id, user?.active_store_id, isOrgAdmin]);
   const [showAccountSwitcher, setShowAccountSwitcher] = useState(false);
   // Hors parcours Starter, toutes les rubriques sont repliées à l'arrivée : seul l'utilisateur les ouvre.
   const [expandedSections, setExpandedSections] = useState<Record<SettingsSectionKey, boolean>>(() => ({
@@ -1695,6 +1711,19 @@ export default function SettingsScreen() {
           styles={styles}
           colors={colors}
         >
+        {isOrgAdmin && (serviceFoodProfile || isRestaurant) && (
+          <TouchableOpacity style={styles.supportRow} onPress={() => setShowServiceSettingsModal(true)}>
+            <View style={[styles.supportIconWrapper, { backgroundColor: colors.primary }]}>
+              <Ionicons name="options" size={20} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Réglages du service</Text>
+              <Text style={styles.settingDesc}>Mode salle/comptoir, encaissement, emballage, délais cuisine et sécurité PIN</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+          </TouchableOpacity>
+        )}
+
         {canViewTeam && (
           <SettingsSlot sectionKey="team">
           <Link href="/(tabs)/users" asChild>
@@ -2499,6 +2528,15 @@ export default function SettingsScreen() {
       <AccountSwitcherModal
         visible={showAccountSwitcher}
         onClose={() => setShowAccountSwitcher(false)}
+      />
+
+      <RestaurantServiceSettingsModal
+        visible={showServiceSettingsModal}
+        onClose={() => setShowServiceSettingsModal(false)}
+        sector={serviceSector || user?.business_type}
+        foodProfile={serviceFoodProfile}
+        initialSettings={restaurantServiceSettings}
+        onSaved={(saved) => setRestaurantServiceSettings(saved)}
       />
 
       {/* Sector modal removed  sector is defined at registration */}

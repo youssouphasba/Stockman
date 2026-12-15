@@ -69,7 +69,9 @@ export default function KitchenScreen() {
   const [readyTickets, setReadyTickets] = useState<KitchenTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionKey, setActionKey] = useState<string | null>(null);
+  const [warningMinutes, setWarningMinutes] = useState(10);
   const [urgencyMinutes, setUrgencyMinutes] = useState(15);
+  const [customStations, setCustomStations] = useState<string[]>([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const load = useCallback(async (silent = false) => {
@@ -89,10 +91,16 @@ export default function KitchenScreen() {
   useEffect(() => {
     userFeatures.get()
       .then((f) => {
-        if (typeof f?.kitchen_urgency_minutes === 'number') {
+        const rs = f?.restaurant_settings;
+        if (rs) {
+          setWarningMinutes(rs.kitchen_warning_minutes);
+          setUrgencyMinutes(rs.kitchen_urgency_minutes);
+          setCustomStations(rs.kitchen_stations || []);
+        } else if (typeof f?.kitchen_urgency_minutes === 'number') {
           setUrgencyMinutes(f.kitchen_urgency_minutes);
         } else if (f?.restaurant_service_mode === 'counter' || f?.sector === 'fast_food') {
           setUrgencyMinutes(7);
+          setWarningMinutes(5);
         }
       })
       .catch(() => {});
@@ -186,7 +194,10 @@ export default function KitchenScreen() {
 
         {viewTab === 'pending' && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stationRow}>
-            {STATIONS.map((st) => {
+            {(customStations.length > 0
+              ? [{ key: '', label: 'Tout' }, ...customStations.map((label) => ({ key: label.toLowerCase(), label }))]
+              : STATIONS
+            ).map((st) => {
               const active = stationFilter === st.key;
               return (
                 <TouchableOpacity
@@ -224,12 +235,17 @@ export default function KitchenScreen() {
             const since = ticket.kitchen_sent_at || ticket.created_at;
             const elapsedMin = since ? (nowMs - new Date(since).getTime()) / 60000 : 0;
             const isUrgent = viewTab === 'pending' && elapsedMin >= urgencyMinutes;
+            const isWarning = viewTab === 'pending' && !isUrgent && elapsedMin >= warningMinutes;
             const callNum = ticket.daily_order_number ? `#${String(ticket.daily_order_number).padStart(2, '0')}` : null;
             const serviceLabel = SERVICE_TYPE_LABELS[ticket.service_type || 'dine_in'] || 'Sur place';
             return (
               <View
                 key={ticket.sale_id || ticket.order_id || String(index)}
-                style={[styles.card, isUrgent && { borderColor: colors.danger, borderWidth: 1.5 }]}
+                style={[
+                  styles.card,
+                  isWarning && { borderColor: colors.warning, borderWidth: 1.2 },
+                  isUrgent && { borderColor: colors.danger, borderWidth: 1.5 },
+                ]}
               >
                 <View style={styles.cardHeader}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>

@@ -29,8 +29,10 @@ import {
     categories as categoriesApi,
     customers as customersApi,
     ai as aiApi,
+    auth as authApi,
     settings as settingsApi,
     userFeatures as userFeaturesApi,
+    type RestaurantServiceSettings,
     kitchen,
     tables as tablesApi,
     restaurantOrders
@@ -130,6 +132,12 @@ export default function POS() {
     const [serviceChargePercent, setServiceChargePercent] = useState(0);
     const [orderNotes, setOrderNotes] = useState('');
     const [showRestaurantPanel, setShowRestaurantPanel] = useState(false);
+    const [currentUser, setCurrentUser] = useState<any>(null);
+    const [restaurantSettings, setRestaurantSettings] = useState<RestaurantServiceSettings | null>(null);
+    const [voidTargetItem, setVoidTargetItem] = useState<any | null>(null);
+    const [voidReason, setVoidReason] = useState('Erreur de saisie');
+    const [voidManagerPin, setVoidManagerPin] = useState('');
+    const [voidSubmitting, setVoidSubmitting] = useState(false);
 
     // Store settings (terminals + receipt info)
     const [storeSettings, setStoreSettings] = useState<any>(null);
@@ -175,12 +183,24 @@ export default function POS() {
     const loadInitialData = async () => {
         try {
             setLoading(true);
-            const featuresRes = await userFeaturesApi.get().catch(() => null);
+            const [featuresRes, meRes] = await Promise.all([
+                userFeaturesApi.get().catch(() => null),
+                authApi.me().catch(() => null),
+            ]);
+            setCurrentUser(meRes);
             const isRestaurantAccount = !!(featuresRes?.is_restaurant || ['restaurant', 'fast_food', 'traiteur', 'boulangerie'].includes(featuresRes?.sector || ''));
             const resolvedServiceMode = (featuresRes?.restaurant_service_mode as 'table' | 'counter' | 'hybrid' | undefined)
                 || (featuresRes?.sector === 'fast_food' ? 'counter' : 'table');
             setRestaurantServiceMode(resolvedServiceMode);
-            if (resolvedServiceMode === 'counter') setServiceType('takeaway');
+            if (featuresRes?.restaurant_settings) {
+                setRestaurantSettings(featuresRes.restaurant_settings);
+                setServiceType(featuresRes.restaurant_settings.default_order_type);
+                if (featuresRes.restaurant_settings.default_service_charge_percent > 0) {
+                    setServiceChargePercent(featuresRes.restaurant_settings.default_service_charge_percent);
+                }
+            } else if (resolvedServiceMode === 'counter') {
+                setServiceType('takeaway');
+            }
             const [prodsRes, catsRes, custsRes, settingsRes, tablesRes] = await Promise.all([
                 productsApi.list(undefined, 0, 500, undefined, isRestaurantAccount ? true : undefined),
                 categoriesApi.list(),
@@ -480,6 +500,17 @@ export default function POS() {
         return tipFixed;
     };
 
+    const calculatePackagingFee = () => {
+        const effectiveService = selectedTable ? 'dine_in' : serviceType;
+        const fee = Number(restaurantSettings?.packaging_fee_amount || 0);
+        if (!restaurantMode || effectiveService === 'dine_in' || fee <= 0) return 0;
+        if (restaurantSettings?.packaging_fee_mode === 'per_item') {
+            const qtyCount = cart.reduce((sum, it) => sum + Number(it.quantity || 1), 0);
+            return Math.round(fee * qtyCount * 100) / 100;
+        }
+        return Math.round(fee * 100) / 100;
+    };
+
     const calculateServiceCharge = () => {
         const base = taxSummary.taxableBase;
         return Math.round(base * serviceChargePercent / 100);
@@ -487,7 +518,7 @@ export default function POS() {
 
     const calculateGrandTotal = () => {
         const base = taxSummary.taxableBase;
-        return base + calculateTipAmount() + calculateServiceCharge();
+        return base + calculateTipAmount() + calculateServiceCharge() + calculatePackagingFee();
     };
     const taxLabel = taxSummary.ratesUsed.length === 1 ? `TVA (${taxSummary.ratesUsed[0]}%)` : 'TVA';
 
@@ -571,6 +602,11 @@ export default function POS() {
             setError(t('pos.select_customer_credit'));
             return;
         }
+        const effectiveOrderType = selectedTable ? 'dine_in' : serviceType;
+        if (restaurantMode && effectiveOrderType === 'delivery' && restaurantSettings?.require_delivery_customer && !selectedCustomer) {
+            setError('Associez un client (nom / téléphone) avant d’encaisser une livraison.');
+            return;
+        }
         if (restaurantMode && openOrderId && draftCartItems.length > 0) {
             setError(t('pos.send_pending_items_before_payment', 'Envoyez d\'abord les nouveaux articles en cuisine avant de clôturer cette commande.'));
             return;
@@ -590,6 +626,7 @@ export default function POS() {
                     payment_method: effectiveMethod,
                     payments: payments && payments.length > 1 ? payments : undefined,
                     tip_amount: calculateTipAmount() || undefined,
+                    packaging_fee: calculatePackagingFee() || undefined,
                     discount_amount: discountAmount || undefined,
                     service_charge_percent: serviceChargePercent || undefined,
                     covers: covers >= 1 ? covers : undefined,
@@ -605,6 +642,7 @@ export default function POS() {
                     table_id: selectedTable?.table_id,
                     covers: restaurantMode && covers >= 1 ? covers : undefined,
                     tip_amount: calculateTipAmount(),
+                    packaging_fee: calculatePackagingFee(),
                     service_charge_percent: serviceChargePercent,
                     notes: orderNotes || undefined,
                     service_type: selectedTable ? 'dine_in' : serviceType,
@@ -1069,19 +1107,11 @@ export default function POS() {
                                                 <Tag size={14} />
                                             </button>
                                             <button
-                                                onClick={async () => {
+                                                onClick={() => {
                                                     if (item.persisted && openOrderId && typeof item.item_index === 'number') {
-                                                        const reason = window.prompt(`Motif d'annulation pour "${item.name}" :`, 'Erreur de saisie');
-                                                        if (reason === null) return;
-                                                        try {
-                                                            await restaurantOrders.voidItem(openOrderId, item.item_index, reason || 'Annulé en salle');
-                                                            if (selectedTable) await loadOpenTableOrder(selectedTable);
-                                                            else {
-                                                                setCart(prev => prev.filter(ci => ci.cart_key !== item.cart_key));
-                                                            }
-                                                        } catch (err: any) {
-                                                            setError(err?.message || 'Impossible d’annuler cette ligne.');
-                                                        }
+                                                        setVoidTargetItem(item);
+                                                        setVoidReason('Erreur de saisie');
+                                                        setVoidManagerPin('');
                                                     } else {
                                                         deleteFromCart(item.cart_key);
                                                     }
@@ -1282,7 +1312,7 @@ export default function POS() {
                             </div>
 
                             {/* Total breakdown */}
-                            {(serviceChargePercent > 0 || (tipType === 'percent' ? tipPercent > 0 : tipFixed > 0)) && (
+                            {(serviceChargePercent > 0 || calculatePackagingFee() > 0 || (tipType === 'percent' ? tipPercent > 0 : tipFixed > 0)) && (
                                 <div className="pt-2 border-t border-white/10 space-y-1">
                                     <div className="flex justify-between text-xs text-slate-400">
                                         <span>{t('pos.subtotal_label', 'Sous-total')}</span><span>{calculateTotal().toLocaleString()}</span>
@@ -1295,6 +1325,11 @@ export default function POS() {
                                     {calculateTipAmount() > 0 && (
                                         <div className="flex justify-between text-xs text-slate-400">
                                             <span>{t('pos.tip_label', 'Pourboire')}</span><span>+{calculateTipAmount().toLocaleString()}</span>
+                                        </div>
+                                    )}
+                                    {calculatePackagingFee() > 0 && (
+                                        <div className="flex justify-between text-xs text-slate-400">
+                                            <span>Emballage</span><span>+{calculatePackagingFee().toLocaleString()}</span>
                                         </div>
                                     )}
                                     <div className="flex justify-between text-sm font-bold text-white pt-1">
@@ -1783,6 +1818,76 @@ export default function POS() {
                 onClose={() => setCustomizingProduct(null)}
                 onConfirm={confirmCustomizedProduct}
             />
+
+            {voidTargetItem && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+                    <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#121622] p-6 space-y-4">
+                        <h3 className="text-lg font-bold text-white">Annuler « {voidTargetItem.name} »</h3>
+                        <p className="text-xs text-slate-400">
+                            Cette ligne a déjà été envoyée en cuisine. Indiquez le motif de l’annulation.
+                        </p>
+                        <input
+                            type="text"
+                            value={voidReason}
+                            onChange={(e) => setVoidReason(e.target.value)}
+                            placeholder="Motif (ex. erreur de saisie, rupture…)"
+                            className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white outline-none focus:border-primary"
+                        />
+                        {restaurantSettings?.require_manager_pin_for_void
+                            && currentUser?.role === 'staff'
+                            && !(currentUser?.account_roles || []).includes('org_admin')
+                            && (currentUser?.effective_permissions?.staff || currentUser?.permissions?.staff) !== 'write'
+                            && currentUser?.staff_role_preset !== 'manager' && (
+                            <input
+                                type="password"
+                                inputMode="numeric"
+                                maxLength={6}
+                                value={voidManagerPin}
+                                onChange={(e) => setVoidManagerPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                placeholder="Code PIN gérant / propriétaire (4 à 6 chiffres)"
+                                className="w-full rounded-xl border border-amber-500/40 bg-white/5 px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
+                            />
+                        )}
+                        <div className="flex gap-3 pt-1">
+                            <button
+                                type="button"
+                                onClick={() => setVoidTargetItem(null)}
+                                className="flex-1 rounded-xl border border-white/10 bg-white/5 py-2.5 text-sm font-bold text-slate-300 hover:bg-white/10"
+                            >
+                                Retour
+                            </button>
+                            <button
+                                type="button"
+                                disabled={voidSubmitting}
+                                onClick={async () => {
+                                    if (!openOrderId || typeof voidTargetItem.item_index !== 'number') return;
+                                    setVoidSubmitting(true);
+                                    try {
+                                        await restaurantOrders.voidItem(
+                                            openOrderId,
+                                            voidTargetItem.item_index,
+                                            voidReason.trim() || 'Annulé en salle',
+                                            voidManagerPin.trim() || undefined,
+                                        );
+                                        setVoidTargetItem(null);
+                                        if (selectedTable) await loadOpenTableOrder(selectedTable);
+                                        else {
+                                            setCart(prev => prev.filter(ci => ci.cart_key !== voidTargetItem.cart_key));
+                                        }
+                                    } catch (err: any) {
+                                        setError(err?.message || 'Impossible d’annuler cette ligne.');
+                                    } finally {
+                                        setVoidSubmitting(false);
+                                    }
+                                }}
+                                className="flex-1 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+                            >
+                                {voidSubmitting ? 'Annulation…' : 'Confirmer'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

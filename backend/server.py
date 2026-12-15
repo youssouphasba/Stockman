@@ -3172,6 +3172,7 @@ class UserPermissions(BaseModel):
     accounting: str = "none"
     crm: str = "none"
     pos: str = "none"
+    kitchen: str = "none"
     suppliers: str = "none"
     staff: str = "none"
 
@@ -4077,6 +4078,7 @@ class Sale(BaseModel):
     operator_name: Optional[str] = None
     covers: Optional[int] = None
     tip_amount: float = 0.0
+    packaging_fee: float = 0.0
     service_charge_percent: float = 0.0
     notes: Optional[str] = None
     tax_total: float = 0.0  # TVA totale de la vente
@@ -4116,6 +4118,7 @@ class SaleCreate(BaseModel):
     table_id: Optional[str] = None
     covers: Optional[int] = None
     tip_amount: Optional[float] = 0.0
+    packaging_fee: Optional[float] = 0.0
     service_charge_percent: Optional[float] = 0.0
     notes: Optional[str] = None
     kitchen_sent: Optional[bool] = False
@@ -6434,6 +6437,67 @@ def require_any_read(*modules):
 
 def require_write(module: str):
     return require_permission(module, "write")
+
+
+def _require_kitchen_permission(level: str = "read"):
+    """Autorise l'accès à l'écran Cuisine selon le droit 'kitchen' (avec repli rétrocompatible sur 'pos')."""
+    async def permission_checker(request: Request, user: User = Depends(require_auth)):
+        if user.role == "superadmin" or "org_admin" in (user.account_roles or []):
+            return user
+
+        if level == "write":
+            ensure_subscription_write_allowed(
+                user,
+                detail="Ce compte est en lecture seule. Regularisez l'abonnement pour reprendre les modifications.",
+                request=request,
+            )
+            if not user.can_write_data:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Ce compte est en lecture seule. Regularisez l'abonnement pour reprendre les modifications.",
+                )
+
+        user_perms = user.effective_permissions or user.permissions or {}
+        raw_perms = user.permissions or {}
+        store_perms = (user.store_permissions or {}).get(user.active_store_id or "", {})
+        kitchen_explicit = ("kitchen" in raw_perms) or ("kitchen" in store_perms)
+        perm = user_perms.get("kitchen", "none") if kitchen_explicit else user_perms.get("pos", "none")
+
+        if level == "write" and perm != "write":
+            raise HTTPException(
+                status_code=403,
+                detail="Action interdite : vous n'avez pas les droits de gestion sur l'écran Cuisine.",
+            )
+        if level == "read" and perm == "none":
+            raise HTTPException(
+                status_code=403,
+                detail="Accès refusé : vous n'avez pas accès à l'écran Cuisine.",
+            )
+        return user
+    return permission_checker
+
+
+async def _verify_manager_pin_for_org(owner_id: str, raw_pin: str) -> Optional[dict]:
+    pin = str(raw_pin or "").strip()
+    if not re.fullmatch(r"\d{4,6}", pin):
+        return None
+    candidates = await db.users.find(
+        {"$or": [{"user_id": owner_id}, {"parent_user_id": owner_id}], "pos_pin_hash": {"$exists": True, "$ne": None}},
+        {"_id": 0},
+    ).to_list(100)
+    for cand in candidates:
+        is_mgr = (
+            cand.get("user_id") == owner_id
+            or "org_admin" in (cand.get("account_roles") or [])
+            or (cand.get("permissions") or {}).get("staff") == "write"
+            or cand.get("staff_role_preset") == "manager"
+        )
+        if not is_mgr:
+            continue
+        pin_hash = cand.get("pos_pin_hash")
+        if pin_hash and pwd_context.verify(pin, pin_hash):
+            return cand
+    return None
 
 
 def is_org_admin_user(user: User) -> bool:
@@ -17620,6 +17684,9 @@ async def download_csv_template(
 
 # ===================== PRODUCTION MODULE =====================
 
+DEFAULT_KITCHEN_STATIONS = ["Chaud", "Froid", "Bar"]
+
+
 def _default_restaurant_service_mode(sector: str) -> Optional[str]:
     if sector in ("fast_food", "traiteur"):
         return "counter"
@@ -17634,33 +17701,102 @@ def _default_kitchen_urgency_minutes(sector: str, service_mode: Optional[str]) -
     return 7 if service_mode == "counter" or sector == "fast_food" else 15
 
 
+def _default_kitchen_warning_minutes(sector: str, service_mode: Optional[str]) -> int:
+    if sector == "traiteur":
+        return 15
+    return 5 if service_mode == "counter" or sector == "fast_food" else 10
+
+
+def _default_restaurant_settings(sector: str, service_mode: Optional[str] = None) -> Dict[str, Any]:
+    is_fast_food = sector == "fast_food"
+    is_traiteur = sector == "traiteur"
+    is_bakery = sector == "boulangerie"
+    resolved_mode = service_mode if service_mode in ("table", "counter", "hybrid") else (
+        "counter" if (is_fast_food or is_traiteur or is_bakery) else "table"
+    )
+    urgency = _default_kitchen_urgency_minutes(sector, resolved_mode)
+    warning = min(urgency - 1, _default_kitchen_warning_minutes(sector, resolved_mode))
+    return {
+        "restaurant_service_mode": resolved_mode,
+        "default_order_type": "takeaway" if (resolved_mode == "counter" or is_bakery) else ("delivery" if is_traiteur else "dine_in"),
+        "payment_timing": "before_prep" if (resolved_mode == "counter" or is_fast_food or is_bakery) else "after_meal",
+        "kitchen_warning_minutes": max(2, warning),
+        "kitchen_urgency_minutes": urgency,
+        "kitchen_sound_alert": True,
+        "kitchen_stations": list(DEFAULT_KITCHEN_STATIONS),
+        "enable_call_number": bool(resolved_mode == "counter" or is_fast_food or is_bakery),
+        "packaging_fee_amount": 0.0,
+        "packaging_fee_mode": "per_order",
+        "default_service_charge_percent": 0.0,
+        "enable_tips": bool(not is_fast_food and not is_bakery),
+        "stockout_behavior": "warn",
+        "table_status_after_pay": "free",
+        "require_covers": False,
+        "require_delivery_customer": True,
+        "require_manager_pin_for_void": False,
+        "require_manager_pin_for_discount": False,
+        "blind_cash_close": False,
+    }
+
+
+def _merge_restaurant_settings(
+    sector: str,
+    store_doc: Optional[dict],
+    owner_doc: Optional[dict],
+) -> Dict[str, Any]:
+    owner = owner_doc or {}
+    store = store_doc or {}
+    legacy_mode = store.get("restaurant_service_mode") or owner.get("restaurant_service_mode")
+    stored_nested = owner.get("restaurant_settings") if isinstance(owner.get("restaurant_settings"), dict) else {}
+    store_nested = store.get("restaurant_settings") if isinstance(store.get("restaurant_settings"), dict) else {}
+    merged_nested = {**stored_nested, **store_nested}
+    effective_mode = merged_nested.get("restaurant_service_mode") or legacy_mode or _default_restaurant_service_mode(sector)
+    base = _default_restaurant_settings(sector, effective_mode)
+    for key, val in merged_nested.items():
+        if key in base and val is not None:
+            base[key] = val
+    if legacy_mode in ("table", "counter", "hybrid") and "restaurant_service_mode" not in merged_nested:
+        base["restaurant_service_mode"] = legacy_mode
+    legacy_urgency = store.get("kitchen_urgency_minutes") or owner.get("kitchen_urgency_minutes")
+    if isinstance(legacy_urgency, (int, float)) and 3 <= legacy_urgency <= 60 and "kitchen_urgency_minutes" not in merged_nested:
+        base["kitchen_urgency_minutes"] = int(legacy_urgency)
+    if base["kitchen_warning_minutes"] >= base["kitchen_urgency_minutes"]:
+        base["kitchen_warning_minutes"] = max(2, int(base["kitchen_urgency_minutes"]) - 1)
+    stations = [str(s).strip()[:24] for s in (base.get("kitchen_stations") or []) if str(s).strip()]
+    base["kitchen_stations"] = stations[:8] if stations else list(DEFAULT_KITCHEN_STATIONS)
+    return base
+
+
+async def _load_restaurant_settings_for_user(user: User) -> Dict[str, Any]:
+    sector = normalize_sector(user.business_type or "")
+    store_doc = None
+    if user.active_store_id:
+        store_doc = await db.stores.find_one(
+            {"store_id": user.active_store_id},
+            {"_id": 0, "restaurant_service_mode": 1, "kitchen_urgency_minutes": 1, "restaurant_settings": 1},
+        )
+    owner_doc = await db.users.find_one(
+        {"user_id": get_owner_id(user)},
+        {"_id": 0, "restaurant_service_mode": 1, "kitchen_urgency_minutes": 1, "restaurant_settings": 1},
+    ) or {}
+    return _merge_restaurant_settings(sector, store_doc, owner_doc)
+
+
 @api_router.get("/user/features")
 async def get_user_features(user: User = Depends(require_auth)):
-    """Retourne les features activées pour l'utilisateur (ex: has_production, food_profile, restaurant_service_mode)."""
+    """Retourne les features activées pour l'utilisateur (ex: has_production, food_profile, restaurant_settings)."""
     sector = normalize_sector(user.business_type or "")
     is_restaurant = sector in RESTAURANT_SECTORS
+    is_food_hospitality = sector in FOOD_HOSPITALITY_SECTORS
     caps = get_food_profile_capabilities(sector)
     service_mode = _default_restaurant_service_mode(sector)
     urgency_minutes = _default_kitchen_urgency_minutes(sector, service_mode)
-    if is_restaurant:
-        store_doc = None
-        if user.active_store_id:
-            store_doc = await db.stores.find_one(
-                {"store_id": user.active_store_id},
-                {"_id": 0, "restaurant_service_mode": 1, "kitchen_urgency_minutes": 1},
-            )
-        owner_doc = await db.users.find_one(
-            {"user_id": get_owner_id(user)},
-            {"_id": 0, "restaurant_service_mode": 1, "kitchen_urgency_minutes": 1},
-        ) or {}
-        configured_mode = (store_doc or {}).get("restaurant_service_mode") or owner_doc.get("restaurant_service_mode")
-        if configured_mode in ("table", "counter", "hybrid"):
-            service_mode = configured_mode
-        configured_urgency = (store_doc or {}).get("kitchen_urgency_minutes") or owner_doc.get("kitchen_urgency_minutes")
-        if isinstance(configured_urgency, (int, float)) and 3 <= configured_urgency <= 60:
-            urgency_minutes = int(configured_urgency)
-        else:
-            urgency_minutes = _default_kitchen_urgency_minutes(sector, service_mode)
+    restaurant_settings = None
+    if is_food_hospitality:
+        restaurant_settings = await _load_restaurant_settings_for_user(user)
+        if is_restaurant:
+            service_mode = restaurant_settings["restaurant_service_mode"]
+            urgency_minutes = int(restaurant_settings["kitchen_urgency_minutes"])
     uses_tables = bool(is_restaurant and service_mode != "counter")
     uses_reservations = bool(is_restaurant and service_mode != "counter" and sector != "traiteur")
     return {
@@ -17671,6 +17807,7 @@ async def get_user_features(user: User = Depends(require_auth)):
         "food_profile": caps.get("food_profile"),
         "restaurant_service_mode": service_mode,
         "kitchen_urgency_minutes": urgency_minutes,
+        "restaurant_settings": restaurant_settings,
         "uses_tables": uses_tables,
         "uses_reservations": uses_reservations,
         "uses_kitchen": bool(caps.get("uses_kitchen", is_restaurant)),
@@ -17686,24 +17823,119 @@ async def update_restaurant_settings(
     data: dict = Body(...),
     user: User = Depends(require_permission("settings", "write")),
 ):
-    """Configure le mode de service restaurant/fast-food (table | counter | hybrid) et le seuil d'urgence cuisine."""
+    """Configure les réglages de service (restaurant, fast-food, boulangerie ou traiteur)."""
     owner_id = get_owner_id(user)
-    updates: Dict[str, Any] = {}
+    sector = normalize_sector(user.business_type or "")
+    current = await _load_restaurant_settings_for_user(user) if sector in FOOD_HOSPITALITY_SECTORS else _default_restaurant_settings(sector)
+    next_settings = dict(current)
+    changed = False
+
     if "restaurant_service_mode" in data:
         mode = str(data.get("restaurant_service_mode") or "").strip().lower()
         if mode not in ("table", "counter", "hybrid"):
             raise HTTPException(status_code=400, detail="Mode de service invalide (table, counter ou hybrid attendu).")
-        updates["restaurant_service_mode"] = mode
+        next_settings["restaurant_service_mode"] = mode
+        changed = True
+    if "default_order_type" in data:
+        ot = str(data.get("default_order_type") or "").strip().lower()
+        if ot not in ("dine_in", "takeaway", "delivery"):
+            raise HTTPException(status_code=400, detail="Type de commande par défaut invalide.")
+        next_settings["default_order_type"] = ot
+        changed = True
+    if "payment_timing" in data:
+        pt = str(data.get("payment_timing") or "").strip().lower()
+        if pt not in ("after_meal", "before_prep", "both"):
+            raise HTTPException(status_code=400, detail="Moment d'encaissement invalide.")
+        next_settings["payment_timing"] = pt
+        changed = True
     if "kitchen_urgency_minutes" in data and data.get("kitchen_urgency_minutes") is not None:
         minutes = int(data.get("kitchen_urgency_minutes"))
         if minutes < 3 or minutes > 60:
             raise HTTPException(status_code=400, detail="Le seuil d'alerte cuisine doit être compris entre 3 et 60 minutes.")
-        updates["kitchen_urgency_minutes"] = minutes
-    if not updates:
+        next_settings["kitchen_urgency_minutes"] = minutes
+        changed = True
+    if "kitchen_warning_minutes" in data and data.get("kitchen_warning_minutes") is not None:
+        warn_min = int(data.get("kitchen_warning_minutes"))
+        if warn_min < 2 or warn_min > 55:
+            raise HTTPException(status_code=400, detail="Le seuil d'attention cuisine doit être compris entre 2 et 55 minutes.")
+        next_settings["kitchen_warning_minutes"] = warn_min
+        changed = True
+    if next_settings["kitchen_warning_minutes"] >= next_settings["kitchen_urgency_minutes"]:
+        next_settings["kitchen_warning_minutes"] = max(2, int(next_settings["kitchen_urgency_minutes"]) - 1)
+    if "kitchen_stations" in data and isinstance(data.get("kitchen_stations"), list):
+        stations: List[str] = []
+        seen_stations: Set[str] = set()
+        for raw_st in data["kitchen_stations"]:
+            label = str(raw_st or "").strip()[:24]
+            if label and label.casefold() not in seen_stations:
+                seen_stations.add(label.casefold())
+                stations.append(label)
+        if not stations:
+            raise HTTPException(status_code=400, detail="Indiquez au moins un poste de préparation.")
+        next_settings["kitchen_stations"] = stations[:8]
+        changed = True
+    if "packaging_fee_amount" in data and data.get("packaging_fee_amount") is not None:
+        fee = float(data.get("packaging_fee_amount") or 0.0)
+        if fee < 0:
+            raise HTTPException(status_code=400, detail="Les frais d'emballage ne peuvent pas être négatifs.")
+        next_settings["packaging_fee_amount"] = round(fee, 2)
+        changed = True
+    if "packaging_fee_mode" in data:
+        pf_mode = str(data.get("packaging_fee_mode") or "").strip().lower()
+        if pf_mode not in ("per_order", "per_item"):
+            raise HTTPException(status_code=400, detail="Mode d'emballage invalide (per_order ou per_item attendu).")
+        next_settings["packaging_fee_mode"] = pf_mode
+        changed = True
+    if "default_service_charge_percent" in data and data.get("default_service_charge_percent") is not None:
+        svc = float(data.get("default_service_charge_percent") or 0.0)
+        if svc < 0 or svc > 25:
+            raise HTTPException(status_code=400, detail="Les frais de service doivent être compris entre 0 et 25 %.")
+        next_settings["default_service_charge_percent"] = round(svc, 2)
+        changed = True
+    if "stockout_behavior" in data:
+        sb = str(data.get("stockout_behavior") or "").strip().lower()
+        if sb not in ("warn", "block"):
+            raise HTTPException(status_code=400, detail="Comportement en rupture invalide.")
+        next_settings["stockout_behavior"] = sb
+        changed = True
+    if "table_status_after_pay" in data:
+        ts = str(data.get("table_status_after_pay") or "").strip().lower()
+        if ts not in ("free", "cleaning"):
+            raise HTTPException(status_code=400, detail="Statut après encaissement invalide.")
+        next_settings["table_status_after_pay"] = ts
+        changed = True
+    for bool_key in (
+        "kitchen_sound_alert",
+        "enable_call_number",
+        "enable_tips",
+        "require_covers",
+        "require_delivery_customer",
+        "require_manager_pin_for_void",
+        "require_manager_pin_for_discount",
+        "blind_cash_close",
+    ):
+        if bool_key in data:
+            next_settings[bool_key] = bool(data.get(bool_key))
+            changed = True
+
+    if not changed:
         raise HTTPException(status_code=400, detail="Aucun paramètre à mettre à jour.")
+
+    updates: Dict[str, Any] = {
+        "restaurant_settings": next_settings,
+        "restaurant_service_mode": next_settings["restaurant_service_mode"],
+        "kitchen_urgency_minutes": next_settings["kitchen_urgency_minutes"],
+    }
     if user.active_store_id:
         await db.stores.update_one({"store_id": user.active_store_id}, {"$set": updates})
     await db.users.update_one({"user_id": owner_id}, {"$set": updates})
+    await log_activity(
+        user=user,
+        action="restaurant_settings_updated",
+        module="settings",
+        description="Réglages du service mis à jour",
+        details={"restaurant_service_mode": next_settings["restaurant_service_mode"]},
+    )
     return await get_user_features(user)
 
 
@@ -23505,6 +23737,7 @@ async def merge_tables(
             order_discount=target_sale.get("discount_amount", 0.0),
             service_charge_percent=target_sale.get("service_charge_percent", 0.0),
             tip_amount=target_sale.get("tip_amount", 0.0),
+            packaging_fee=target_sale.get("packaging_fee", 0.0),
         )
         final_amount = totals["total_amount"]
         combined_table_label = " + ".join([target_table.get("name") or "Table", *merged_names])
@@ -23647,7 +23880,7 @@ async def send_to_kitchen(sale_id: str, user: User = Depends(get_current_user)):
     return {"message": "Commande envoyée en cuisine", "sale_id": sale_id}
 
 @api_router.get("/kitchen/pending")
-async def get_kitchen_pending(station: Optional[str] = None, user: User = Depends(get_current_user)):
+async def get_kitchen_pending(station: Optional[str] = None, user: User = Depends(_require_kitchen_permission("read"))):
     """Commandes en attente cuisine. Filtre optionnel: station=entree|plat|dessert|boisson"""
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
@@ -23679,7 +23912,7 @@ async def get_kitchen_pending(station: Optional[str] = None, user: User = Depend
 
 
 @api_router.get("/kitchen/ready")
-async def get_kitchen_ready(user: User = Depends(get_current_user)):
+async def get_kitchen_ready(user: User = Depends(_require_kitchen_permission("read"))):
     """Commandes prêtes en cuisine et en attente de remise au comptoir ou en salle."""
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
@@ -23698,7 +23931,7 @@ async def get_kitchen_ready(user: User = Depends(get_current_user)):
 
 
 @api_router.post("/sales/{sale_id}/pickup")
-async def pickup_kitchen_order(sale_id: str, user: User = Depends(get_current_user)):
+async def pickup_kitchen_order(sale_id: str, user: User = Depends(_require_kitchen_permission("write"))):
     """Marquer une commande prête comme remise au client (comptoir / livraison / salle)."""
     ensure_subscription_write_allowed(user)
     owner_id = get_owner_id(user)
@@ -23921,6 +24154,7 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
         order_discount=sale.get("discount_amount", 0.0),
         service_charge_percent=sale.get("service_charge_percent", 0.0),
         tip_amount=sale.get("tip_amount", 0.0),
+        packaging_fee=sale.get("packaging_fee", 0.0),
     )
 
     await db.sales.update_one(
@@ -23963,6 +24197,24 @@ async def void_item_in_open_order(
     items = sale.get("items", [])
     if item_idx < 0 or item_idx >= len(items):
         raise HTTPException(status_code=400, detail="Index invalide")
+    rest_settings = await _load_restaurant_settings_for_user(user)
+    user_perms = user.effective_permissions or user.permissions or {}
+    is_mgr_or_owner = (
+        is_org_admin_user(user)
+        or user_perms.get("staff") == "write"
+        or user.staff_role_preset == "manager"
+    )
+    authorized_by = user.name
+    if rest_settings.get("require_manager_pin_for_void") and not is_mgr_or_owner:
+        mgr_doc = await _verify_manager_pin_for_org(owner_id, str(data.get("manager_pin") or ""))
+        if not mgr_doc:
+            raise HTTPException(
+                status_code=403,
+                detail="Code PIN du gérant ou propriétaire requis pour annuler une ligne envoyée en cuisine.",
+            )
+        authorized_by = mgr_doc.get("name") or "Gérant"
+        items[item_idx]["void_authorized_by"] = authorized_by
+
     reason = str(data.get("reason") or "Annulé en salle").strip()[:120]
     items[item_idx]["voided"] = True
     items[item_idx]["void_reason"] = reason
@@ -23985,6 +24237,7 @@ async def void_item_in_open_order(
         order_discount=sale.get("discount_amount", 0.0),
         service_charge_percent=sale.get("service_charge_percent", 0.0),
         tip_amount=sale.get("tip_amount", 0.0),
+        packaging_fee=sale.get("packaging_fee", 0.0),
     )
     all_ready = all(it.get("ready", False) or it.get("voided", False) for it in totals["items"]) if totals["items"] else True
     await db.sales.update_one(
@@ -24043,6 +24296,7 @@ async def remove_item_from_order(sale_id: str, item_idx: int, user: User = Depen
         order_discount=sale.get("discount_amount", 0.0),
         service_charge_percent=sale.get("service_charge_percent", 0.0),
         tip_amount=sale.get("tip_amount", 0.0),
+        packaging_fee=sale.get("packaging_fee", 0.0),
     )
     await db.sales.update_one(
         {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "open"},
@@ -24097,6 +24351,7 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
 
         discount = float(data.get("discount_amount", sale.get("discount_amount", 0)))
         tip = float(data.get("tip_amount", sale.get("tip_amount", 0)))
+        packaging_fee = float(data.get("packaging_fee", sale.get("packaging_fee", 0)))
         service_pct = float(data.get("service_charge_percent", sale.get("service_charge_percent", 0)))
         totals = _compute_sale_totals(
             items,
@@ -24104,9 +24359,11 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
             order_discount=discount,
             service_charge_percent=service_pct,
             tip_amount=tip,
+            packaging_fee=packaging_fee,
         )
         discount = totals["discount_amount"]
         tip = totals["tip_amount"]
+        packaging_fee = totals["packaging_fee"]
         actual_total = totals["total_amount"]
 
         payment_method = data.get("payment_method", "cash")
@@ -24150,6 +24407,7 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
             "current_amount": actual_total,
             "discount_amount": discount,
             "tip_amount": tip,
+            "packaging_fee": packaging_fee,
             "service_charge_percent": service_pct,
             "tax_total": totals["tax_total"],
             "tax_mode": totals["tax_mode"],
@@ -24170,9 +24428,11 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
     await _apply_sale_customer_effects(owner_id, sale.get("customer_id"), customer_effects)
 
     if sale.get("table_id"):
+        rest_settings = await _load_restaurant_settings_for_user(user)
+        next_table_status = "cleaning" if rest_settings.get("table_status_after_pay") == "cleaning" else "free"
         await db.tables.update_one(
             {"table_id": sale["table_id"], "user_id": owner_id, "store_id": store_id, "current_sale_id": sale_id},
-            {"$set": {"status": "free", "current_sale_id": None, "current_amount": 0, "occupied_since": None, "covers": 0, "merged_table_names": []}}
+            {"$set": {"status": next_table_status, "current_sale_id": None, "current_amount": 0, "occupied_since": None, "covers": 0, "merged_table_names": []}}
         )
 
     await log_activity(
@@ -24590,7 +24850,7 @@ async def serve_order(sale_id: str, user: User = Depends(get_current_user)):
 
 
 @api_router.put("/kitchen/{sale_id}/items/{item_idx}/ready")
-async def mark_kitchen_item_ready(sale_id: str, item_idx: int, user: User = Depends(get_current_user)):
+async def mark_kitchen_item_ready(sale_id: str, item_idx: int, user: User = Depends(_require_kitchen_permission("write"))):
     """Marquer un article d'une commande comme prêt en cuisine."""
     ensure_subscription_write_allowed(user)
     owner_id = get_owner_id(user)
@@ -26245,6 +26505,7 @@ def _compute_sale_totals(
     order_discount: float = 0.0,
     service_charge_percent: float = 0.0,
     tip_amount: float = 0.0,
+    packaging_fee: float = 0.0,
 ) -> Dict[str, Any]:
     normalized_items = [_normalize_sale_item_dict(item) for item in items]
     subtotal_before_discount = _round_money(sum(item.get("total", 0.0) for item in normalized_items))
@@ -26280,7 +26541,8 @@ def _compute_sale_totals(
     taxable_total = _round_money(net_subtotal if tax_mode == "ttc" else net_subtotal + tax_total)
     service_charge = _round_money(taxable_total * max(0.0, float(service_charge_percent or 0.0)) / 100)
     tip_amount = _round_money(tip_amount)
-    total_amount = _round_money(taxable_total + service_charge + tip_amount)
+    packaging_fee = _round_money(max(0.0, float(packaging_fee or 0.0)))
+    total_amount = _round_money(taxable_total + service_charge + tip_amount + packaging_fee)
 
     return {
         "items": normalized_items,
@@ -26291,6 +26553,7 @@ def _compute_sale_totals(
         "taxable_total": taxable_total,
         "service_charge": service_charge,
         "tip_amount": tip_amount,
+        "packaging_fee": packaging_fee,
         "total_amount": total_amount,
         "tax_mode": tax_mode,
     }
@@ -26524,6 +26787,7 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         order_discount=sale_data.discount_amount or 0.0,
         service_charge_percent=sale_data.service_charge_percent or 0.0,
         tip_amount=sale_data.tip_amount or 0.0,
+        packaging_fee=sale_data.packaging_fee or 0.0,
     )
     sale_items = [SaleItem(**item) for item in totals["items"]]
 
@@ -26612,6 +26876,7 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         operator_name=user.name,
         covers=preserved_covers,
         tip_amount=sale_data.tip_amount or 0.0,
+        packaging_fee=totals["packaging_fee"],
         service_charge_percent=sale_data.service_charge_percent or 0.0,
         tax_total=tax_total_amount,
         tax_mode=tax_mode,

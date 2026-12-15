@@ -23,7 +23,7 @@ import {
     ChevronDown,
     ChevronUp
 } from 'lucide-react';
-import { auth, subUsers as subUsersApi, stores as storesApi } from '../services/api';
+import { auth, subUsers as subUsersApi, stores as storesApi, userFeatures as userFeaturesApi } from '../services/api';
 import type { PermissionLevel, UserPermissions, StorePermissions } from '../services/api';
 import Modal from './Modal';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
@@ -33,6 +33,7 @@ import { STAFF_ROLE_PRESETS, type StaffRolePresetKey } from '../../../shared/res
 const MODULE_LABEL_KEYS: Record<string, string> = {
     dashboard: 'staff.module_dashboard',
     pos: 'staff.module_pos',
+    kitchen: 'staff.module_kitchen',
     stock: 'staff.module_stock',
     accounting: 'staff.module_accounting',
     crm: 'staff.module_crm',
@@ -62,6 +63,7 @@ const DEFAULT_STAFF_PERMISSIONS: StaffPermissions = {
     accounting: 'none',
     crm: 'none',
     pos: 'read',
+    kitchen: 'none',
     suppliers: 'none',
     staff: 'none',
 };
@@ -88,11 +90,11 @@ function normalizeStaffPermissions(permissions?: Partial<UserPermissions> | null
 }
 
 const ROLE_TEMPLATE_KEYS: Record<string, { labelKey: string; permissions: StaffPermissions }> = {
-    cashier: { labelKey: 'staff.role_cashier', permissions: { dashboard: 'read', pos: 'write', stock: 'read', accounting: 'none', crm: 'read', suppliers: 'none', staff: 'none' } },
-    stock_manager: { labelKey: 'staff.role_stock', permissions: { dashboard: 'read', pos: 'none', stock: 'write', accounting: 'none', crm: 'none', suppliers: 'read', staff: 'none' } },
-    accountant: { labelKey: 'staff.role_accountant', permissions: { dashboard: 'read', pos: 'read', stock: 'read', accounting: 'write', crm: 'none', suppliers: 'read', staff: 'none' } },
-    manager: { labelKey: 'staff.role_manager', permissions: { dashboard: 'write', pos: 'write', stock: 'write', accounting: 'read', crm: 'write', suppliers: 'write', staff: 'write' } },
-    crm_agent: { labelKey: 'staff.role_crm', permissions: { dashboard: 'read', pos: 'read', stock: 'none', accounting: 'none', crm: 'write', suppliers: 'none', staff: 'none' } },
+    cashier: { labelKey: 'staff.role_cashier', permissions: { dashboard: 'read', pos: 'write', kitchen: 'read', stock: 'read', accounting: 'none', crm: 'read', suppliers: 'none', staff: 'none' } },
+    stock_manager: { labelKey: 'staff.role_stock', permissions: { dashboard: 'read', pos: 'none', kitchen: 'none', stock: 'write', accounting: 'none', crm: 'none', suppliers: 'read', staff: 'none' } },
+    accountant: { labelKey: 'staff.role_accountant', permissions: { dashboard: 'read', pos: 'read', kitchen: 'none', stock: 'read', accounting: 'write', crm: 'none', suppliers: 'read', staff: 'none' } },
+    manager: { labelKey: 'staff.role_manager', permissions: { dashboard: 'write', pos: 'write', kitchen: 'write', stock: 'write', accounting: 'read', crm: 'write', suppliers: 'write', staff: 'write' } },
+    crm_agent: { labelKey: 'staff.role_crm', permissions: { dashboard: 'read', pos: 'read', kitchen: 'none', stock: 'none', accounting: 'none', crm: 'write', suppliers: 'none', staff: 'none' } },
 };
 
 export default function Staff() {
@@ -104,6 +106,7 @@ export default function Staff() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [currentUser, setCurrentUser] = useState<any>(null);
+    const [isRestaurantAccount, setIsRestaurantAccount] = useState(false);
 
     // Modal & Form State
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -149,12 +152,14 @@ export default function Staff() {
         setLoading(true);
         try {
             setError(null);
-            const [me, data, storesData] = await Promise.all([
+            const [me, data, storesData, featuresData] = await Promise.all([
                 auth.me().catch(() => null),
                 subUsersApi.list(),
                 storesApi.list().catch(() => []),
+                userFeaturesApi.get().catch(() => null),
             ]);
             setCurrentUser(me);
+            setIsRestaurantAccount(Boolean(featuresData?.is_restaurant));
             setUsers(Array.isArray(data) ? data : []);
             setStores(Array.isArray(storesData) ? storesData : []);
         } catch (err: any) {
@@ -576,7 +581,7 @@ export default function Staff() {
                         </div>
 
                         <div className="space-y-2">
-                            {(['pos', 'stock', 'accounting', 'crm', 'suppliers', 'staff'] as (keyof StaffPermissions)[]).filter(mod => mod !== 'suppliers' || hasPlatformModule(currentUser, 'suppliers')).map(mod => (
+                            {(['pos', ...(isRestaurantAccount ? (['kitchen'] as const) : []), 'stock', 'accounting', 'crm', 'suppliers', 'staff'] as (keyof StaffPermissions)[]).filter(mod => mod !== 'suppliers' || hasPlatformModule(currentUser, 'suppliers')).map(mod => (
                                 <div key={mod} className="flex items-center justify-between p-3 glass-card bg-white/5 border-white/10">
                                     <span className="text-slate-200 font-medium">{t(MODULE_LABEL_KEYS[mod] || mod)}</span>
                                     <button
@@ -631,7 +636,7 @@ export default function Staff() {
                                         </button>
                                         {isExpanded && (
                                             <div className="space-y-2 mt-4">
-                                                {(['pos', 'stock', 'accounting', 'crm', 'suppliers', 'staff'] as (keyof StaffPermissions)[]).filter(mod => mod !== 'suppliers' || hasPlatformModule(currentUser, 'suppliers')).map(mod => (
+                                                {(['pos', ...(isRestaurantAccount ? (['kitchen'] as const) : []), 'stock', 'accounting', 'crm', 'suppliers', 'staff'] as (keyof StaffPermissions)[]).filter(mod => mod !== 'suppliers' || hasPlatformModule(currentUser, 'suppliers')).map(mod => (
                                                     <div key={`${storeId}-${mod}`} className="flex items-center justify-between p-3 glass-card bg-white/5 border-white/10">
                                                         <span className="text-slate-200 font-medium">{t(MODULE_LABEL_KEYS[mod] || mod)}</span>
                                                         <button

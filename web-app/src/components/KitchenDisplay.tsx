@@ -138,14 +138,16 @@ function LiveClock({ since, urgent }: { since: string; urgent: boolean }) {
 interface TicketCardProps {
     ticket: KitchenTicket;
     readyItems: Set<number>;
+    warningMs: number;
     urgencyMs: number;
     onItemReady: (saleId: string, itemIdx: number, checked: boolean) => void;
     onServed: (saleId: string) => void;
 }
 
-function TicketCard({ ticket, readyItems, urgencyMs, onItemReady, onServed }: TicketCardProps) {
+function TicketCard({ ticket, readyItems, warningMs, urgencyMs, onItemReady, onServed }: TicketCardProps) {
     const ms = elapsedMs(ticket.kitchen_sent_at);
     const urgent = ms >= urgencyMs;
+    const warning = !urgent && ms >= warningMs;
     const allReady = ticket.items.length > 0 && ticket.items.every((item, i) => readyItems.has(typeof item.item_idx === 'number' ? item.item_idx : i) || Boolean(item.ready));
     const [serving, setServing] = useState(false);
 
@@ -167,15 +169,17 @@ function TicketCard({ ticket, readyItems, urgencyMs, onItemReady, onServed }: Ti
                 transition-all duration-300
                 ${urgent
                     ? 'border-rose-500/70 shadow-[0_0_20px_rgba(239,68,68,0.15)]'
-                    : allReady
-                        ? 'border-emerald-500/60 shadow-[0_0_16px_rgba(34,197,94,0.1)]'
-                        : 'border-white/10'
+                    : warning
+                        ? 'border-amber-500/60 shadow-[0_0_14px_rgba(245,158,11,0.12)]'
+                        : allReady
+                            ? 'border-emerald-500/60 shadow-[0_0_16px_rgba(34,197,94,0.1)]'
+                            : 'border-white/10'
                 }
                 ${urgent ? 'animate-[urgentPulse_2s_ease-in-out_infinite]' : ''}
             `}
         >
             {/* Card header */}
-            <div className={`px-4 py-3 flex justify-between items-center ${urgent ? 'bg-rose-500/10' : allReady ? 'bg-emerald-500/10' : 'bg-white/5'}`}>
+            <div className={`px-4 py-3 flex justify-between items-center ${urgent ? 'bg-rose-500/10' : warning ? 'bg-amber-500/10' : allReady ? 'bg-emerald-500/10' : 'bg-white/5'}`}>
                 <div className="flex items-center gap-2 min-w-0">
                     {ticket.daily_order_number != null && (
                         <span className="px-2 py-0.5 rounded-lg bg-primary text-white font-black text-xs shrink-0">
@@ -326,8 +330,11 @@ export default function KitchenDisplay() {
     const [tickets, setTickets] = useState<KitchenTicket[]>([]);
     const [readyTickets, setReadyTickets] = useState<KitchenTicket[]>([]);
     const [loading, setLoading] = useState(true);
-    const [activeStation, setActiveStation] = useState<StationTab>('all');
+    const [activeStation, setActiveStation] = useState<string>('all');
+    const [warningMinutes, setWarningMinutes] = useState(10);
     const [urgencyMinutes, setUrgencyMinutes] = useState(15);
+    const [soundAlertEnabled, setSoundAlertEnabled] = useState(true);
+    const [customStations, setCustomStations] = useState<string[]>([]);
     // Map of sale_id → Set of ready item indices
     const [readyMap, setReadyMap] = useState<Map<string, Set<number>>>(new Map());
     const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
@@ -337,10 +344,17 @@ export default function KitchenDisplay() {
     useEffect(() => {
         apiRequest<any>('/user/features')
             .then((f) => {
-                if (typeof f?.kitchen_urgency_minutes === 'number') {
+                const rs = f?.restaurant_settings;
+                if (rs) {
+                    setWarningMinutes(Number(rs.kitchen_warning_minutes || 10));
+                    setUrgencyMinutes(Number(rs.kitchen_urgency_minutes || 15));
+                    setSoundAlertEnabled(rs.kitchen_sound_alert !== false);
+                    if (Array.isArray(rs.kitchen_stations)) setCustomStations(rs.kitchen_stations);
+                } else if (typeof f?.kitchen_urgency_minutes === 'number') {
                     setUrgencyMinutes(f.kitchen_urgency_minutes);
                 } else if (f?.restaurant_service_mode === 'counter' || f?.sector === 'fast_food') {
                     setUrgencyMinutes(7);
+                    setWarningMinutes(5);
                 }
             })
             .catch(() => {});
@@ -368,7 +382,7 @@ export default function KitchenDisplay() {
             setLastRefresh(new Date());
             // Alerte sonore pour nouvelles commandes
             const newCount = (data || []).length;
-            if (newCount > prevTicketCount.current && prevTicketCount.current > 0) {
+            if (soundAlertEnabled && newCount > prevTicketCount.current && prevTicketCount.current > 0) {
                 try {
                     const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
                     const oscillator = audioCtx.createOscillator();
@@ -441,6 +455,7 @@ export default function KitchenDisplay() {
             })
           );
 
+    const warningMs = warningMinutes * 60 * 1000;
     const urgencyMs = urgencyMinutes * 60 * 1000;
     // Count urgents
     const urgentCount = tickets.filter(t => elapsedMs(t.kitchen_sent_at) >= urgencyMs).length;
@@ -511,7 +526,10 @@ export default function KitchenDisplay() {
                 {/* Station tabs */}
                 {viewTab === 'pending' && (
                 <div className="flex gap-1 mb-6 flex-wrap">
-                    {STATION_TABS.map(tab => (
+                    {(customStations.length > 0
+                        ? [{ key: 'all', label: 'Tout', icon: <ChefHat size={14} /> }, ...customStations.map((st) => ({ key: st.toLowerCase(), label: st, icon: <Utensils size={14} /> }))]
+                        : STATION_TABS
+                    ).map(tab => (
                         <button
                             key={tab.key}
                             onClick={() => setActiveStation(tab.key)}
@@ -582,7 +600,7 @@ export default function KitchenDisplay() {
                         <p className="text-base">
                             {tickets.length === 0
                                 ? 'Aucune commande en attente en cuisine'
-                                : `Aucune commande pour la station « ${STATION_TABS.find(t => t.key === activeStation)?.label} »`
+                                : `Aucune commande pour la station « ${STATION_TABS.find(t => t.key === activeStation)?.label || activeStation} »`
                             }
                         </p>
                         <p className="text-sm mt-1 opacity-60">Rafraîchissement automatique toutes les 15 secondes</p>
@@ -594,6 +612,7 @@ export default function KitchenDisplay() {
                                 key={ticket.sale_id}
                                 ticket={ticket}
                                 readyItems={readyMap.get(ticket.sale_id) ?? new Set()}
+                                warningMs={warningMs}
                                 urgencyMs={urgencyMs}
                                 onItemReady={handleItemReady}
                                 onServed={handleServed}

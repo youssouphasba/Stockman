@@ -174,11 +174,11 @@ export default function Sidebar({
         { id: 'multi_stores', icon: Store, label: t('sidebar.multi_stores'), roles: ['shopkeeper', 'staff', 'admin'], accountRole: 'org_admin', managerOnly: true },
         { id: 'pos', icon: ShoppingCart, label: t('sidebar.pos'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' },
         ...(!isCounterOnly ? [
-            { id: 'tables', icon: UtensilsCrossed, label: t('sidebar.tables'), roles: ['shopkeeper', 'staff', 'admin'] },
-            ...(!isTraiteur ? [{ id: 'reservations', icon: CalendarCheck, label: t('sidebar.reservations'), roles: ['shopkeeper', 'staff', 'admin'] }] : []),
+            { id: 'tables', icon: UtensilsCrossed, label: t('sidebar.tables'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions },
+            ...(!isTraiteur ? [{ id: 'reservations', icon: CalendarCheck, label: t('sidebar.reservations'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions }] : []),
         ] : []),
-        { id: 'kitchen', icon: ChefHat, label: isTraiteur ? 'Atelier / Préparation' : t('sidebar.kitchen'), roles: ['shopkeeper', 'staff', 'admin'] },
-        { id: 'production', icon: Factory, label: t('sidebar.recipes'), roles: ['shopkeeper', 'staff', 'admin'] },
+        { id: 'kitchen', icon: ChefHat, label: isTraiteur ? 'Atelier / Préparation' : t('sidebar.kitchen'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'kitchen' as keyof UserPermissions },
+        { id: 'production', icon: Factory, label: t('sidebar.recipes'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
         ...(isTraiteur ? [
             { id: 'inventory', icon: Package, label: t('common.stock'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
             { id: 'crm', icon: Users, label: t('tabs.crm'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'crm' as keyof UserPermissions },
@@ -299,6 +299,17 @@ export default function Sidebar({
         if (!hasOperationalAccess && accountRole !== 'billing_admin') return false;
         if (!roles.includes(user.role)) return false;
         if (permission && !isOrgAdmin) {
+            if (permission === 'kitchen') {
+                const rawPerms = user.permissions as Record<string, unknown> | undefined;
+                const storePerms = user.active_store_id
+                    ? ((user.store_permissions?.[user.active_store_id] as Record<string, unknown> | undefined) || undefined)
+                    : undefined;
+                const kitchenExplicit = Boolean(
+                    (rawPerms && 'kitchen' in rawPerms) || (storePerms && 'kitchen' in storePerms),
+                );
+                const perm = kitchenExplicit ? effectivePermissions.kitchen : effectivePermissions.pos;
+                return perm === 'read' || perm === 'write';
+            }
             const perm = effectivePermissions[permission];
             return perm === 'read' || perm === 'write';
         }

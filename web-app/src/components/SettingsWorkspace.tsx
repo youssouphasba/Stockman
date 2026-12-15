@@ -41,13 +41,14 @@ import EcommerceAppearancePanel from './EcommerceAppearancePanel';
 import EcommerceDomainPanel from './EcommerceDomainPanel';
 import EcommercePaymentSettings from './EcommercePaymentSettings';
 import DenkmaSettingsPanel from './DenkmaSettingsPanel';
+import RestaurantServiceSettingsPanel from './RestaurantServiceSettingsPanel';
 
 type SettingsWorkspaceProps = {
     user?: AppUser | null;
     onOpenSupport?: () => void;
 };
 
-type TabId = 'ecommerce' | 'support' | 'account' | 'organization' | 'notifications' | 'documents' | 'stores' | 'security';
+type TabId = 'service' | 'ecommerce' | 'support' | 'account' | 'organization' | 'notifications' | 'documents' | 'stores' | 'security';
 
 const DEFAULT_NOTIFICATION_CONTACTS: NotificationContactMap = {
     default: [],
@@ -108,6 +109,7 @@ const MODULE_OPTIONS = [
 ];
 
 const TABS: { id: TabId }[] = [
+    { id: 'service' },
     { id: 'ecommerce' },
     { id: 'support' },
     { id: 'account' },
@@ -243,6 +245,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const [ecommerceDraft, setEcommerceDraft] = useState<any>({});
     const [ecommerceStep, setEcommerceStep] = useState<EcommerceStepId | null>(null);
     const [sector, setSector] = useState('');
+    const [foodProfile, setFoodProfile] = useState<string | null>(null);
 
     const [profileName, setProfileName] = useState('');
     const [language, setLanguage] = useState('fr');
@@ -283,11 +286,21 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
         label: t(`settings_workspace.currencies.${currencyOption.code}`),
     }));
     const tabs = TABS.filter((tab) => {
+        if (tab.id === 'service') {
+            return canManageOrgSettings && Boolean(foodProfile || ['restaurant', 'fast_food', 'boulangerie', 'traiteur'].includes(sector));
+        }
         if (tab.id === 'ecommerce' || tab.id === 'organization' || tab.id === 'documents' || tab.id === 'stores') {
             return canManageOrgSettings;
         }
         return true;
     }).map((tab) => {
+        if (tab.id === 'service') {
+            return {
+                ...tab,
+                label: 'Réglages du service',
+                description: 'Mode salle/comptoir, moment d’encaissement, emballage, délais cuisine et sécurité PIN.',
+            };
+        }
         if (tab.id === 'ecommerce') {
             return {
                 ...tab,
@@ -416,6 +429,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
             setStoreList(storesRes || []);
             syncEcommerceState(ecommerceRes);
             setSector(features?.sector || '');
+            setFoodProfile(features?.food_profile || null);
             orangeMoneyApi.status()
                 .then((om) => setOmMerchantCode(om?.merchant_code || ecommerceRes?.orange_money_merchant_code || ''))
                 .catch(() => {
@@ -542,6 +556,14 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
             </div>}
 
             <div className="max-w-6xl space-y-8">
+                {activeTab === 'service' && canManageOrgSettings ? (
+                    <RestaurantServiceSettingsPanel
+                        sector={sector}
+                        foodProfile={foodProfile}
+                        onNotify={(tone, message) => setBanner({ tone, message })}
+                    />
+                ) : null}
+
                 {activeTab === 'support' ? (
                     <SectionCard
                         icon={<HelpCircle size={24} className="text-primary" />}

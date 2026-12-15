@@ -1,4 +1,5 @@
 import { syncService } from './syncService';
+import type { RestaurantServiceMode, RestaurantServiceSettings } from '../../../shared/restaurant';
 
 // In the browser, always go through the Next.js rewrite proxy so auth cookies stay same-origin.
 // On the server, keep the env fallback for non-browser execution contexts.
@@ -427,8 +428,6 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
 
 // ─── Shared Types ───
 
-export type RestaurantServiceMode = 'table' | 'counter' | 'hybrid';
-
 export type ProductModifierOption = {
     id: string;
     name: string;
@@ -452,6 +451,8 @@ export type ProductComboComponent = {
     product_ids: string[];
 };
 
+export type { RestaurantServiceMode, RestaurantServiceSettings };
+
 export type UserFeatures = {
     has_production: boolean;
     is_restaurant: boolean;
@@ -460,6 +461,7 @@ export type UserFeatures = {
     food_profile?: string | null;
     restaurant_service_mode?: RestaurantServiceMode | null;
     kitchen_urgency_minutes?: number | null;
+    restaurant_settings?: RestaurantServiceSettings | null;
     uses_tables?: boolean;
     uses_reservations?: boolean;
     uses_kitchen?: boolean;
@@ -477,6 +479,7 @@ export type UserPermissions = {
     accounting?: PermissionLevel;
     crm?: PermissionLevel;
     pos?: PermissionLevel;
+    kitchen?: PermissionLevel;
     suppliers?: PermissionLevel;
     staff?: PermissionLevel;
 };
@@ -2273,10 +2276,8 @@ export const locations = {
 
 export const userFeatures = {
     get: () => request<UserFeatures>('/user/features'),
-    updateRestaurantSettings: (data: {
-        restaurant_service_mode?: RestaurantServiceMode;
-        kitchen_urgency_minutes?: number;
-    }) => request<UserFeatures>('/user/restaurant-settings', { method: 'PUT', body: data }),
+    updateRestaurantSettings: (data: Partial<RestaurantServiceSettings>) =>
+        request<UserFeatures>('/user/restaurant-settings', { method: 'PUT', body: data }),
 };
 
 export const tables = {
@@ -2346,10 +2347,13 @@ export const restaurantOrders = {
     openOrder: (data: { table_id?: string; covers?: number; items: any[]; notes?: string; service_type?: string }) =>
         request<any>('/sales', { method: 'POST', body: { ...data, status: 'open', payment_method: 'cash' } }),
     addItems: (saleId: string, items: any[]) => request<any>(`/sales/${saleId}/items`, { method: 'POST', body: { items } }),
-    voidItem: (saleId: string, itemIdx: number, reason: string) =>
-        request<any>(`/sales/${saleId}/items/${itemIdx}/void`, { method: 'POST', body: { reason } }),
+    voidItem: (saleId: string, itemIdx: number, reason: string, managerPin?: string) =>
+        request<any>(`/sales/${saleId}/items/${itemIdx}/void`, {
+            method: 'POST',
+            body: managerPin ? { reason, manager_pin: managerPin } : { reason },
+        }),
     removeItem: (saleId: string, itemIdx: number) => request<any>(`/sales/${saleId}/items/${itemIdx}`, { method: 'DELETE' }),
-    finalize: (saleId: string, data: { payment_method?: string; payments?: any[]; tip_amount?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
+    finalize: (saleId: string, data: { payment_method?: string; payments?: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
         request<any>(`/sales/${saleId}/finalize`, { method: 'POST', body: data }),
     cancel: (saleId: string, reason?: string) =>
         request<any>(`/sales/${saleId}/cancel`, { method: 'POST', body: reason ? { reason } : {} }),
@@ -2514,7 +2518,7 @@ export const sales = {
     list: (skip = 0, limit = 50) =>
         request<any[]>(`/sales?skip=${skip}&limit=${limit}`),
     get: (id: string) => request<any>(`/sales/${id}`),
-    create: (data: { items: any[]; total_amount: number; payment_method: string; customer_id?: string }) =>
+    create: (data: { items: any[]; total_amount: number; payment_method: string; customer_id?: string; packaging_fee?: number; [key: string]: any }) =>
         request<any>('/sales', {
             method: 'POST',
             body: data,

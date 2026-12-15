@@ -13,6 +13,7 @@ import { getRestaurantServiceMode } from '../../utils/business';
 import { getKitchenUrgencyMinutes } from '../../../shared/restaurant';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import StaffPinSwitchModal from '../../components/StaffPinSwitchModal';
+import RestaurantServiceSettingsModal from '../../components/RestaurantServiceSettingsModal';
 
 type Shortcut = {
   label: string;
@@ -30,7 +31,7 @@ const SERVICE_MODES: { id: RestaurantServiceMode; label: string; hint: string }[
 export default function RestaurantHubScreen() {
   const { t } = useTranslation();
   const { colors, glassStyle } = useTheme();
-  const { user } = useAuth();
+  const { user, isOrgAdmin, hasPermission } = useAuth();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
   useScrollToTop(scrollRef);
@@ -38,8 +39,11 @@ export default function RestaurantHubScreen() {
   const styles = getStyles(colors, glassStyle);
   const [serviceMode, setServiceMode] = useState<RestaurantServiceMode>('table');
   const [sector, setSector] = useState<string>('restaurant');
+  const [foodProfile, setFoodProfile] = useState<string | null>(null);
+  const [restaurantSettings, setRestaurantSettings] = useState<any>(null);
   const [savingMode, setSavingMode] = useState(false);
   const [showPinModal, setShowPinModal] = useState(false);
+  const [showServiceSettingsModal, setShowServiceSettingsModal] = useState(false);
   const [hasStaffOperators, setHasStaffOperators] = useState(false);
 
   const loadFeatures = useCallback(() => {
@@ -47,6 +51,8 @@ export default function RestaurantHubScreen() {
       .then((f) => {
         setServiceMode(getRestaurantServiceMode(f));
         if (f?.sector) setSector(f.sector);
+        setFoodProfile(f?.food_profile ?? null);
+        setRestaurantSettings(f?.restaurant_settings ?? null);
         if (typeof f?.has_staff_operators === 'boolean') setHasStaffOperators(f.has_staff_operators);
       })
       .catch(() => {});
@@ -78,26 +84,32 @@ export default function RestaurantHubScreen() {
   const isFastFood = sector === 'fast_food';
   const isTraiteur = sector === 'traiteur';
 
+  const canPos = hasPermission('pos', 'read');
+  const canStock = hasPermission('stock', 'read');
+  const canKitchen = hasPermission('kitchen', 'read');
+  const canCrm = hasPermission('crm', 'read');
+  const canAccounting = hasPermission('accounting', 'read');
+
   const shortcuts: Shortcut[] = [
-    {
+    ...(canPos ? [{
       label: t('tabs.pos', 'Caisse'),
       description: isTraiteur
         ? 'Enregistrer commandes événementielles, livraisons et acomptes.'
         : isCounterOnly
           ? 'Encaisser au comptoir et envoyer automatiquement le ticket #XX en cuisine.'
           : t('restaurant.hub.pos_desc', 'Prendre une commande et envoyer en cuisine.'),
-      icon: 'calculator-outline',
-      route: '/pos',
-    },
-    {
+      icon: 'calculator-outline' as const,
+      route: '/pos' as const,
+    }] : []),
+    ...(canStock ? [{
       label: isTraiteur ? 'Catalogue & Fiches' : t('tabs.menu', 'Carte / Menu'),
       description: isTraiteur
         ? 'Fiches techniques, coûts matières et formules buffets.'
         : 'Gérer vos plats, formules, suppléments, recettes et prix.',
-      icon: 'restaurant-outline',
-      route: '/products',
-    },
-    ...(!isCounterOnly ? [
+      icon: 'restaurant-outline' as const,
+      route: '/products' as const,
+    }] : []),
+    ...(!isCounterOnly && canPos ? [
       {
         label: t('tabs.tables', 'Tables'),
         description: t('restaurant.hub.tables_desc', 'Ouvrir les commandes en salle et transférer les tables.'),
@@ -111,34 +123,34 @@ export default function RestaurantHubScreen() {
         route: '/reservations' as const,
       }] : []),
     ] : []),
-    {
+    ...(canKitchen ? [{
       label: isTraiteur ? 'Atelier / Préparation' : t('tabs.kitchen', 'Cuisine'),
       description: isTraiteur
         ? 'Suivre les lots en préparation (alerte 30 min) et les livraisons à remettre.'
         : isCounterOnly
           ? 'Suivre les préparations, numéros d’appel #XX et remises au comptoir.'
           : t('restaurant.hub.kitchen_desc', 'Consulter les tickets en attente côté cuisine.'),
-      icon: 'flame-outline',
-      route: '/kitchen',
-    },
-    ...(isTraiteur ? [{
+      icon: 'flame-outline' as const,
+      route: '/kitchen' as const,
+    }] : []),
+    ...(isTraiteur && canCrm ? [{
       label: 'Clients & Crédits',
       description: 'Suivre vos clients réguliers, événements, acomptes et créances.',
       icon: 'people-outline' as const,
       route: '/crm' as const,
     }] : []),
-    ...((isFastFood || isTraiteur) ? [{
+    ...((isFastFood || isTraiteur) && canStock ? [{
       label: 'Alertes Stock',
       description: 'Surveiller les ruptures d’ingrédients, pains, boissons ou emballages.',
       icon: 'warning-outline' as const,
       route: '/alerts' as const,
     }] : []),
-    {
+    ...(canAccounting ? [{
       label: t('tabs.accounting', 'Comptabilité'),
       description: t('restaurant.hub.accounting_desc', 'Suivre les ventes et la performance financière.'),
-      icon: 'bar-chart-outline',
-      route: '/accounting',
-    },
+      icon: 'bar-chart-outline' as const,
+      route: '/accounting' as const,
+    }] : []),
   ];
 
   return (
@@ -169,29 +181,59 @@ export default function RestaurantHubScreen() {
               </TouchableOpacity>
             )}
           </View>
-          <Text style={styles.subtitle}>
-            {t('restaurant.hub.subtitle', 'Adaptez Stockman à votre mode de service (salle, fast-food / comptoir ou hybride).')}
-          </Text>
+          {isOrgAdmin ? (
+            <>
+              <Text style={styles.subtitle}>
+                {t('restaurant.hub.subtitle', 'Adaptez Stockman à votre mode de service (salle, fast-food / comptoir ou hybride).')}
+              </Text>
 
-          <View style={styles.modesWrap}>
-            {SERVICE_MODES.map((m) => {
-              const active = serviceMode === m.id;
-              return (
-                <TouchableOpacity
-                  key={m.id}
-                  onPress={() => switchServiceMode(m.id)}
-                  disabled={savingMode}
-                  style={[
-                    styles.modeChip,
-                    active && { backgroundColor: colors.primary + '22', borderColor: colors.primary },
-                  ]}
-                >
-                  <Text style={[styles.modeChipTitle, active && { color: colors.primary }]}>{m.label}</Text>
-                  <Text style={styles.modeChipHint}>{m.hint}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+              <View style={styles.modesWrap}>
+                {SERVICE_MODES.map((m) => {
+                  const active = serviceMode === m.id;
+                  return (
+                    <TouchableOpacity
+                      key={m.id}
+                      onPress={() => switchServiceMode(m.id)}
+                      disabled={savingMode}
+                      style={[
+                        styles.modeChip,
+                        active && { backgroundColor: colors.primary + '22', borderColor: colors.primary },
+                      ]}
+                    >
+                      <Text style={[styles.modeChipTitle, active && { color: colors.primary }]}>{m.label}</Text>
+                      <Text style={styles.modeChipHint}>{m.hint}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <TouchableOpacity
+                onPress={() => setShowServiceSettingsModal(true)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  marginTop: 6,
+                  paddingVertical: 10,
+                  paddingHorizontal: 14,
+                  borderRadius: BorderRadius.md,
+                  borderWidth: 1,
+                  borderColor: colors.primary + '50',
+                  backgroundColor: colors.primary + '14',
+                }}
+              >
+                <Ionicons name="options-outline" size={16} color={colors.primary} />
+                <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '800' }}>
+                  Réglages du service (paiement, emballage, cuisine, sécurité)
+                </Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <Text style={styles.subtitle}>
+              Accédez aux écrans autorisés pour votre poste.
+            </Text>
+          )}
         </View>
 
         <View style={styles.grid}>
@@ -210,6 +252,17 @@ export default function RestaurantHubScreen() {
         visible={showPinModal}
         onClose={() => setShowPinModal(false)}
         onSwitched={(opName) => Alert.alert('Opérateur actif', `Connecté en tant que ${opName}.`)}
+      />
+      <RestaurantServiceSettingsModal
+        visible={showServiceSettingsModal}
+        onClose={() => setShowServiceSettingsModal(false)}
+        sector={sector}
+        foodProfile={foodProfile}
+        initialSettings={restaurantSettings}
+        onSaved={(saved) => {
+          setRestaurantSettings(saved);
+          setServiceMode(saved.restaurant_service_mode);
+        }}
       />
     </LinearGradient>
   );

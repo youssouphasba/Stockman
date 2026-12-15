@@ -1,6 +1,6 @@
 import type { User, UserPermissions } from '../services/api';
 
-const ACCESS_MODULES: (keyof UserPermissions)[] = ['dashboard', 'pos', 'stock', 'accounting', 'crm', 'suppliers', 'staff'];
+const ACCESS_MODULES: (keyof UserPermissions)[] = ['dashboard', 'pos', 'kitchen', 'stock', 'accounting', 'crm', 'suppliers', 'staff'];
 
 export type AccessContext = {
   accountRoles: ('billing_admin' | 'org_admin')[];
@@ -50,6 +50,19 @@ export function hasModulePermission(
 ): boolean {
   const access = getAccessContext(user);
   if (access.isOrgAdmin || access.isSuperAdmin) return true;
+  if (module === 'kitchen') {
+    const rawPerms = user?.permissions as Record<string, unknown> | undefined;
+    const storePerms = user?.active_store_id
+      ? ((user?.store_permissions?.[user.active_store_id] as Record<string, unknown> | undefined) || undefined)
+      : undefined;
+    const kitchenExplicit = Boolean(
+      (rawPerms && 'kitchen' in rawPerms) || (storePerms && 'kitchen' in storePerms),
+    );
+    const resolvedModule = kitchenExplicit ? 'kitchen' : 'pos';
+    const currentLevel = access.effectivePermissions[resolvedModule] || 'none';
+    if (level === 'write') return currentLevel === 'write';
+    return currentLevel === 'read' || currentLevel === 'write';
+  }
   const currentLevel = access.effectivePermissions[module] || 'none';
   if (level === 'write') return currentLevel === 'write';
   return currentLevel === 'read' || currentLevel === 'write';

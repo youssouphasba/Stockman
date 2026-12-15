@@ -17,6 +17,7 @@ import {
   applyOfflineTableUpdate,
 } from './restaurantOffline';
 import { getActiveStoredAccountId, updateStoredAccountTokens } from './accountSessions';
+import type { RestaurantServiceMode, RestaurantServiceSettings } from '../../shared/restaurant';
 
 import Constants from 'expo-constants';
 import { getLocales } from 'expo-localization';
@@ -1199,7 +1200,7 @@ export const catalog = {
   }
 };
 
-export type RestaurantServiceMode = 'table' | 'counter' | 'hybrid';
+export type { RestaurantServiceMode, RestaurantServiceSettings };
 
 export type ProductModifierOption = {
   id: string;
@@ -1234,6 +1235,7 @@ export const userFeatures = {
     food_profile?: string | null;
     restaurant_service_mode?: RestaurantServiceMode | null;
     kitchen_urgency_minutes?: number | null;
+    restaurant_settings?: RestaurantServiceSettings | null;
     uses_tables?: boolean;
     uses_reservations?: boolean;
     uses_kitchen?: boolean;
@@ -1242,16 +1244,15 @@ export const userFeatures = {
     shows_stock_inventory?: boolean;
     has_staff_operators?: boolean;
   }>('/user/features'),
-  updateRestaurantSettings: (data: {
-    restaurant_service_mode?: RestaurantServiceMode;
-    kitchen_urgency_minutes?: number;
-  }) => request<{
+  updateRestaurantSettings: (data: Partial<RestaurantServiceSettings>) => request<{
     has_production: boolean;
     is_restaurant: boolean;
     sector: string;
     sector_label: string;
+    food_profile?: string | null;
     restaurant_service_mode?: RestaurantServiceMode | null;
     kitchen_urgency_minutes?: number | null;
+    restaurant_settings?: RestaurantServiceSettings | null;
   }>('/user/restaurant-settings', { method: 'PUT', body: data }),
 };
 
@@ -2511,6 +2512,7 @@ export type UserPermissions = {
   accounting: PermissionLevel;
   crm: PermissionLevel;
   pos: PermissionLevel;
+  kitchen?: PermissionLevel;
   suppliers: PermissionLevel;
   staff: PermissionLevel;
 };
@@ -3356,6 +3358,7 @@ export type SaleCreate = {
   table_id?: string;
   covers?: number;
   tip_amount?: number;
+  packaging_fee?: number;
   service_charge_percent?: number;
   notes?: string;
   total_amount?: number;
@@ -4226,9 +4229,12 @@ export const restaurantOrders = {
       return res;
     },
     addItems: (saleId: string, items: any[]) => request<any>(`/sales/${saleId}/items`, { method: 'POST', body: { items } }),
-    voidItem: (saleId: string, itemIdx: number, reason: string) =>
-        request<any>(`/sales/${saleId}/items/${itemIdx}/void`, { method: 'POST', body: { reason } }),
-    finalize: (saleId: string, data: { payment_method?: string; payments?: any[]; tip_amount?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
+    voidItem: (saleId: string, itemIdx: number, reason: string, managerPin?: string) =>
+        request<any>(`/sales/${saleId}/items/${itemIdx}/void`, {
+          method: 'POST',
+          body: managerPin ? { reason, manager_pin: managerPin } : { reason },
+        }),
+    finalize: (saleId: string, data: { payment_method?: string; payments?: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
         request<any>(`/sales/${saleId}/finalize`, { method: 'POST', body: data }),
     cancel: (saleId: string, reason?: string) =>
         request<any>(`/sales/${saleId}/cancel`, { method: 'POST', body: reason ? { reason } : {} }),

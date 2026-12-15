@@ -193,6 +193,7 @@ function TabLayoutInner() {
 
   const hideAlerts = (isRestaurant && !isFastFood && !isTraiteur) || modules.alerts === false || !hasPermission('stock', 'read');
   const hideStock = (isRestaurant && !isTraiteur) || modules.stock_management === false || !hasPermission('stock', 'read');
+  const hideProductsTab = billingOnly || !hasPermission('stock', 'read') || (!isRestaurant && modules.stock_management === false);
   const hideAccounting = modules.accounting === false || !hasPermission('accounting', 'read');
   // Fournisseurs : module activé par l'admin Stockman (coupé par défaut), puis préférences et permissions du compte.
   const suppliersModuleOn = hasPlatformModule(user, 'suppliers');
@@ -203,6 +204,7 @@ function TabLayoutInner() {
   const hideDashboard = !hasPermission('dashboard', 'read');
   const hasEnterprisePlan = (user?.effective_plan || user?.plan) === 'enterprise';
   const isStarterShopkeeper = usesStarterNavigation(user);
+  const showRestaurantTab = !isStarterShopkeeper && isRestaurant && hasOperationalAccess && (isOrgAdmin || hasPermission('pos', 'read') || hasPermission('kitchen', 'read'));
   const mobileEcommerceAccount = Platform.OS !== 'web' && isEcommerceWorkspaceAccount(user);
   const ecommerceTabBadge = mobileEcommerceAccount && ecommerceActionCount > 0 ? (ecommerceActionCount > 9 ? '9+' : ecommerceActionCount) : undefined;
   const compactHeader = width <= 400;
@@ -251,13 +253,13 @@ function TabLayoutInner() {
   // Onglets visibles, dans l'ordre de la barre : le guide met en surbrillance l'onglet à toucher.
   const visibleTabNames = ([
     ['index', !(isStarterShopkeeper || billingOnly || hideDashboard)],
-    ['products', !(billingOnly || (hideStock && !isRestaurant))],
+    ['products', !hideProductsTab],
     ['pos', !hidePos],
     ['accounting', !hideAccounting],
     ['suppliers', !hideSuppliers],
     ['crm', !hideCrm],
     ['orders', !(isStarterShopkeeper || hideOrders || (!mobileEcommerceAccount && !ecommerceSite?.enabled))],
-    ['restaurant', !isStarterShopkeeper && isRestaurant && hasOperationalAccess],
+    ['restaurant', showRestaurantTab],
     ['ecommerce', isStarterShopkeeper && hasOperationalAccess && !hideOrders],
     ['settings', true],
     ['admin', !isStarterShopkeeper && isSuperAdmin],
@@ -745,7 +747,7 @@ function TabLayoutInner() {
           options={{
             title: productsTabTitle,
             tabBarLabel: renderTabLabel(productsTabTitle),
-            href: billingOnly || (hideStock && !isRestaurant) ? null : '/products',
+            href: hideProductsTab ? null : '/products',
             tabBarIcon: ({ color, size }) => (
               <Ionicons name={productsTabIcon as any} size={size} color={color} />
             ),
@@ -812,7 +814,7 @@ function TabLayoutInner() {
           options={{
             title: t('tabs.restaurant', 'Service'),
             tabBarLabel: renderTabLabel(t('tabs.restaurant', 'Service')),
-            href: isStarterShopkeeper ? null : (isRestaurant && hasOperationalAccess ? '/restaurant' : null),
+            href: showRestaurantTab ? '/restaurant' : null,
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="restaurant-outline" size={size} color={color} />
             ),

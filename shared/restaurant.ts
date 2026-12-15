@@ -3,6 +3,89 @@
  * Aucune dépendance plateforme : importable par Expo/Metro et Next.js.
  */
 
+export type PaymentTiming = 'after_meal' | 'before_prep' | 'both';
+export type PackagingFeeMode = 'per_order' | 'per_item';
+export type StockoutBehavior = 'warn' | 'block';
+export type TableStatusAfterPay = 'free' | 'cleaning';
+
+export type RestaurantServiceSettings = {
+  restaurant_service_mode: RestaurantServiceMode;
+  default_order_type: ServiceType;
+  payment_timing: PaymentTiming;
+  kitchen_warning_minutes: number;
+  kitchen_urgency_minutes: number;
+  kitchen_sound_alert: boolean;
+  kitchen_stations: string[];
+  enable_call_number: boolean;
+  packaging_fee_amount: number;
+  packaging_fee_mode: PackagingFeeMode;
+  default_service_charge_percent: number;
+  enable_tips: boolean;
+  stockout_behavior: StockoutBehavior;
+  table_status_after_pay: TableStatusAfterPay;
+  require_covers: boolean;
+  require_delivery_customer: boolean;
+  require_manager_pin_for_void: boolean;
+  require_manager_pin_for_discount: boolean;
+  blind_cash_close: boolean;
+};
+
+export const DEFAULT_KITCHEN_STATIONS = ['Chaud', 'Froid', 'Bar'];
+
+export const DEFAULT_RESTAURANT_SERVICE_SETTINGS: RestaurantServiceSettings = {
+  restaurant_service_mode: 'table',
+  default_order_type: 'dine_in',
+  payment_timing: 'after_meal',
+  kitchen_warning_minutes: 10,
+  kitchen_urgency_minutes: 15,
+  kitchen_sound_alert: true,
+  kitchen_stations: [...DEFAULT_KITCHEN_STATIONS],
+  enable_call_number: false,
+  packaging_fee_amount: 0,
+  packaging_fee_mode: 'per_order',
+  default_service_charge_percent: 0,
+  enable_tips: true,
+  stockout_behavior: 'warn',
+  table_status_after_pay: 'free',
+  require_covers: false,
+  require_delivery_customer: true,
+  require_manager_pin_for_void: false,
+  require_manager_pin_for_discount: false,
+  blind_cash_close: false,
+};
+
+export function getDefaultRestaurantServiceSettings(
+  sector?: string | null,
+  serviceMode?: RestaurantServiceMode | string | null,
+): RestaurantServiceSettings {
+  const normalizedSector = (sector || '').trim().toLowerCase();
+  const isFastFood = FAST_FOOD_ALIASES.has(normalizedSector);
+  const isTraiteur = normalizedSector === 'traiteur';
+  const isBakery = ['boulangerie', 'patisserie', 'pâtisserie', 'confiserie'].includes(normalizedSector);
+
+  const resolvedMode: RestaurantServiceMode =
+    serviceMode === 'table' || serviceMode === 'counter' || serviceMode === 'hybrid'
+      ? serviceMode
+      : isFastFood || isTraiteur || isBakery
+        ? 'counter'
+        : 'table';
+
+  const urgency = isTraiteur ? 30 : isFastFood || resolvedMode === 'counter' ? 7 : 15;
+  const warning = isTraiteur ? 15 : isFastFood || resolvedMode === 'counter' ? 5 : 10;
+
+  return {
+    ...DEFAULT_RESTAURANT_SERVICE_SETTINGS,
+    restaurant_service_mode: resolvedMode,
+    default_order_type: resolvedMode === 'counter' || isBakery ? 'takeaway' : isTraiteur ? 'delivery' : 'dine_in',
+    payment_timing: resolvedMode === 'counter' || isFastFood || isBakery ? 'before_prep' : 'after_meal',
+    kitchen_warning_minutes: warning,
+    kitchen_urgency_minutes: urgency,
+    kitchen_stations: [...DEFAULT_KITCHEN_STATIONS],
+    enable_call_number: resolvedMode === 'counter' || isFastFood || isBakery,
+    enable_tips: !isFastFood && !isBakery,
+  };
+}
+
 export type RestaurantServiceMode = 'table' | 'counter' | 'hybrid';
 export type ServiceType = 'dine_in' | 'takeaway' | 'delivery';
 export type TableShape = 'square' | 'round' | 'rect';
@@ -59,6 +142,7 @@ export type StaffRolePreset = {
   permissions: {
     dashboard: StaffPermissionLevel;
     pos: StaffPermissionLevel;
+    kitchen: StaffPermissionLevel;
     stock: StaffPermissionLevel;
     accounting: StaffPermissionLevel;
     crm: StaffPermissionLevel;
@@ -121,11 +205,12 @@ export const STAFF_ROLE_PRESETS: StaffRolePreset[] = [
   {
     key: 'waiter',
     label: 'Serveur',
-    description: 'Prise de commande, tables, cuisine et réservations',
+    description: 'Prise de commande, tables, suivi cuisine et réservations',
     permissions: {
-      dashboard: 'read',
+      dashboard: 'none',
       pos: 'write',
-      stock: 'read',
+      kitchen: 'read',
+      stock: 'none',
       accounting: 'none',
       crm: 'read',
       suppliers: 'none',
@@ -139,7 +224,8 @@ export const STAFF_ROLE_PRESETS: StaffRolePreset[] = [
     permissions: {
       dashboard: 'read',
       pos: 'write',
-      stock: 'read',
+      kitchen: 'read',
+      stock: 'none',
       accounting: 'read',
       crm: 'write',
       suppliers: 'none',
@@ -152,7 +238,8 @@ export const STAFF_ROLE_PRESETS: StaffRolePreset[] = [
     description: 'Écran cuisine (KDS), préparation et suivi du stock',
     permissions: {
       dashboard: 'none',
-      pos: 'read',
+      pos: 'none',
+      kitchen: 'write',
       stock: 'read',
       accounting: 'none',
       crm: 'none',
@@ -163,10 +250,11 @@ export const STAFF_ROLE_PRESETS: StaffRolePreset[] = [
   {
     key: 'manager',
     label: 'Gérant',
-    description: 'Accès complet au point de vente, stock et comptabilité',
+    description: 'Accès complet au point de vente, cuisine, stock et comptabilité',
     permissions: {
       dashboard: 'write',
       pos: 'write',
+      kitchen: 'write',
       stock: 'write',
       accounting: 'write',
       crm: 'write',

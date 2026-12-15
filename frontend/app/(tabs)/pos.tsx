@@ -117,7 +117,7 @@ function POSWorkspace() {
     const { colors, glassStyle } = useTheme();
     const { t, i18n } = useTranslation();
     const router = useRouter();
-    const { user, hasPermission } = useAuth();
+    const { user, hasPermission, isOrgAdmin } = useAuth();
     const { isConnected } = useNetwork();
     const insets = useSafeAreaInsets();
     // Réappuyer sur l'onglet actif remonte en haut du catalogue.
@@ -260,8 +260,11 @@ function POSWorkspace() {
     const [showPreBillModal, setShowPreBillModal] = useState(false);
     const [showPinSwitchModal, setShowPinSwitchModal] = useState(false);
     const [hasStaffOperators, setHasStaffOperators] = useState(false);
+    const [restaurantSettings, setRestaurantSettings] = useState<import('../../services/api').RestaurantServiceSettings | null>(null);
+    const appliedServiceDefaultsRef = useRef(false);
     const [voidTargetItem, setVoidTargetItem] = useState<CartItem | null>(null);
     const [voidReason, setVoidReason] = useState('');
+    const [voidManagerPin, setVoidManagerPin] = useState('');
     const handledTableParamRef = useRef<string | null>(null);
 
     // Register drawer menu items
@@ -355,7 +358,16 @@ function POSWorkspace() {
                 if (typeof features?.has_staff_operators === 'boolean') {
                     setHasStaffOperators(features.has_staff_operators);
                 }
-                if (resolvedServiceMode === 'counter') {
+                if (features?.restaurant_settings) {
+                    setRestaurantSettings(features.restaurant_settings);
+                    if (!appliedServiceDefaultsRef.current && !selectedTable && !openOrderId) {
+                        appliedServiceDefaultsRef.current = true;
+                        setServiceType(features.restaurant_settings.default_order_type);
+                        if (features.restaurant_settings.default_service_charge_percent > 0) {
+                            setServiceChargePercent(features.restaurant_settings.default_service_charge_percent);
+                        }
+                    }
+                } else if (resolvedServiceMode === 'counter') {
                     setServiceType((prev) => (prev === 'dine_in' && !selectedTable ? 'takeaway' : prev));
                 }
                 if (menuOnly) {
@@ -1117,16 +1129,39 @@ function POSWorkspace() {
 
     const calculateTaxAmount = () => taxSummary.taxAmount;
     const calculateHT = () => taxSummary.htAmount;
+    const calculatePackagingFee = () => {
+        const effectiveService = selectedTable ? 'dine_in' : serviceType;
+        const fee = Number(restaurantSettings?.packaging_fee_amount || 0);
+        if (!restaurantMode || effectiveService === 'dine_in' || fee <= 0) return 0;
+        if (restaurantSettings?.packaging_fee_mode === 'per_item') {
+            const qtyCount = cart.reduce((sum, it) => sum + Number(it.quantity || 1), 0);
+            return Math.round(fee * qtyCount * 100) / 100;
+        }
+        return Math.round(fee * 100) / 100;
+    };
     const calculateTipAmount = () => Math.round(taxSummary.taxableBase * tipPercent) / 100;
     const calculateServiceCharge = () => Math.round(taxSummary.taxableBase * serviceChargePercent) / 100;
     const calculateGrandTotal = () => {
         const base = taxSummary.taxableBase;
-        return base + calculateTipAmount() + calculateServiceCharge();
+        return base + calculateTipAmount() + calculateServiceCharge() + calculatePackagingFee();
     };
     const taxLabel = taxSummary.ratesUsed.length === 1 ? `${t('pos.vat')} (${taxSummary.ratesUsed[0]}%)` : t('pos.vat');
 
     const processCheckout = async (method: string, splitPayments?: SplitPaymentEntry[]) => {
         if (!checkoutConfigReady || checkoutLoading) return;
+        const effectiveOrderType = selectedTable ? 'dine_in' : serviceType;
+        if (
+            restaurantMode
+            && effectiveOrderType === 'delivery'
+            && restaurantSettings?.require_delivery_customer
+            && !selectedCustomer
+        ) {
+            const msg = 'Associez un client (nom / téléphone) avant d’encaisser une livraison.';
+            if (Platform.OS === 'web') window.alert(msg);
+            else Alert.alert('Client requis en livraison', msg);
+            setShowCustomerModal(true);
+            return;
+        }
         if (openOrderId && cart.some(item => !item.persisted)) {
             const message = t('pos.send_pending_items_before_payment', 'Envoyez d\'abord les nouveaux articles en cuisine avant de clôturer cette commande.');
             if (Platform.OS === 'web') {
@@ -1172,6 +1207,7 @@ function POSWorkspace() {
                     payments: effectivePayments,
                     covers: restaurantMode && covers >= 1 ? covers : undefined,
                     tip_amount: calculateTipAmount(),
+                    packaging_fee: calculatePackagingFee(),
                     service_charge_percent: serviceChargePercent,
                 })
                 : await salesApi.create({
@@ -1183,6 +1219,7 @@ function POSWorkspace() {
                     table_id: selectedTable?.table_id,
                     covers: restaurantMode && covers >= 1 ? covers : undefined,
                     tip_amount: calculateTipAmount(),
+                    packaging_fee: calculatePackagingFee(),
                     service_charge_percent: serviceChargePercent,
                     notes: orderNotes || undefined,
                     service_type: selectedTable ? 'dine_in' : serviceType,
@@ -1820,11 +1857,12 @@ function POSWorkspace() {
                             />
 
                             {/* Total breakdown */}
-                            {(serviceChargePercent > 0 || tipPercent > 0) && (
+                            {(serviceChargePercent > 0 || tipPercent > 0 || calculatePackagingFee() > 0) && (
                                 <View style={{ borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 8, gap: 4 }}>
-                                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                                        <Text style={{ color: colors.textMuted, fontSize: 12 }}>{t('pos.service_label')} +{calculateServiceCharge()}</Text>
-                                        <Text style={{ color: colors.textMuted, fontSize: 12 }}>{t('pos.tip_label')} +{calculateTipAmount()}</Text>
+                                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                                        {serviceChargePercent > 0 && <Text style={{ color: colors.textMuted, fontSize: 12 }}>{t('pos.service_label')} +{calculateServiceCharge()}</Text>}
+                                        {tipPercent > 0 && <Text style={{ color: colors.textMuted, fontSize: 12 }}>{t('pos.tip_label')} +{calculateTipAmount()}</Text>}
+                                        {calculatePackagingFee() > 0 && <Text style={{ color: colors.textMuted, fontSize: 12 }}>Emballage +{calculatePackagingFee()}</Text>}
                                     </View>
                                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                                         <Text style={{ color: colors.text, fontWeight: 'bold', fontSize: 14 }}>{t('pos.final_total')}</Text>
@@ -2888,16 +2926,37 @@ function POSWorkspace() {
                                 placeholderTextColor={colors.textMuted}
                                 style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: 12, padding: 12, color: colors.text, backgroundColor: colors.inputBg }}
                             />
+                            {restaurantSettings?.require_manager_pin_for_void
+                              && !isOrgAdmin
+                              && !hasPermission('staff', 'write')
+                              && user?.staff_role_preset !== 'manager' && (
+                                <TextInput
+                                    value={voidManagerPin}
+                                    onChangeText={(txt) => setVoidManagerPin(txt.replace(/\D/g, '').slice(0, 6))}
+                                    placeholder="Code PIN gérant / propriétaire (4 à 6 chiffres)"
+                                    placeholderTextColor={colors.textMuted}
+                                    keyboardType="number-pad"
+                                    secureTextEntry
+                                    maxLength={6}
+                                    style={{ borderWidth: 1, borderColor: colors.warning, borderRadius: 12, padding: 12, color: colors.text, backgroundColor: colors.inputBg }}
+                                />
+                            )}
                             <View style={{ flexDirection: 'row', gap: 10 }}>
-                                <TouchableOpacity onPress={() => setVoidTargetItem(null)} style={{ flex: 1, padding: 12, borderRadius: 12, backgroundColor: colors.divider, alignItems: 'center' }}>
+                                <TouchableOpacity onPress={() => { setVoidTargetItem(null); setVoidManagerPin(''); }} style={{ flex: 1, padding: 12, borderRadius: 12, backgroundColor: colors.divider, alignItems: 'center' }}>
                                     <Text style={{ color: colors.text, fontWeight: '700' }}>Retour</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                     onPress={async () => {
                                         if (!openOrderId || typeof voidTargetItem.item_index !== 'number') return;
                                         try {
-                                            const updated = await restaurantOrders.voidItem(openOrderId, voidTargetItem.item_index, voidReason.trim() || 'Annulé en salle');
+                                            const updated = await restaurantOrders.voidItem(
+                                                openOrderId,
+                                                voidTargetItem.item_index,
+                                                voidReason.trim() || 'Annulé en salle',
+                                                voidManagerPin.trim() || undefined,
+                                            );
                                             setVoidTargetItem(null);
+                                            setVoidManagerPin('');
                                             hydrateCartFromOpenOrder(updated);
                                             void loadOpenOrders();
                                             if (selectedTable) void loadTables(true);

@@ -34,6 +34,7 @@ const getDefaultPermissions = () => ({
     accounting: 'none' as const,
     crm: 'none' as const,
     pos: 'read' as const,
+    kitchen: 'none' as const,
     suppliers: 'none' as const,
     staff: 'none' as const,
 });
@@ -57,7 +58,7 @@ export default function UsersScreen() {
     const insets = useSafeAreaInsets();
     const styles = getStyles(colors, glassStyle);
     const router = useRouter();
-    const { user: currentUser, isOrgAdmin, hasPermission } = useAuth();
+    const { user: currentUser, isOrgAdmin, hasPermission, isRestaurant } = useAuth();
     const { t } = useTranslation();
 
     const [users, setUsers] = useState<User[]>([]);
@@ -530,6 +531,7 @@ export default function UsersScreen() {
                                 <Text style={styles.sectionTitle}>{t('users.permissions_section_title')}</Text>
                                 {renderPermissionRow(t('users.dashboard_label', 'Tableau de bord'), 'dashboard')}
                                 {renderPermissionRow(t('users.pos_label'), 'pos')}
+                                {isRestaurant && renderPermissionRow('Cuisine / KDS', 'kitchen')}
                                 {renderPermissionRow(t('users.stock_label'), 'stock')}
                                 {renderPermissionRow(t('users.accounting_label'), 'accounting')}
                                 {renderPermissionRow(t('users.crm_label'), 'crm')}
@@ -579,6 +581,7 @@ export default function UsersScreen() {
                                             {isExpanded && (
                                                 <View style={{ marginTop: Spacing.sm }}>
                                                     {renderScopedPermissionRow(storeId, t('users.pos_label'), 'pos')}
+                                                    {isRestaurant && renderScopedPermissionRow(storeId, 'Cuisine / KDS', 'kitchen')}
                                                     {renderScopedPermissionRow(storeId, t('users.stock_label'), 'stock')}
                                                     {renderScopedPermissionRow(storeId, t('users.accounting_label'), 'accounting')}
                                                     {renderScopedPermissionRow(storeId, t('users.crm_label'), 'crm')}

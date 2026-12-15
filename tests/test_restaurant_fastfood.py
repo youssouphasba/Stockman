@@ -548,6 +548,348 @@ class RestaurantAndFastFoodUnitTest(unittest.TestCase):
 
         asyncio.run(_run())
 
+    def test_restaurant_service_settings_persisted_and_non_admin_denied(self):
+        from datetime import datetime, timezone
+        import uuid
+        from fastapi import HTTPException
+        from starlette.requests import Request
+
+        async def _run():
+            now = datetime.now(timezone.utc)
+            owner_id = f"owner_{uuid.uuid4().hex[:8]}"
+            store_id = f"store_{uuid.uuid4().hex[:8]}"
+            await server.db.stores.insert_one({"store_id": store_id, "user_id": owner_id, "name": "Bistro Test"})
+            await server.db.users.insert_one({
+                "user_id": owner_id,
+                "email": f"{owner_id}@stockman.pro",
+                "name": "Patron",
+                "role": "shopkeeper",
+                "business_type": "restaurant",
+                "account_roles": ["org_admin", "billing_admin"],
+                "active_store_id": store_id,
+                "store_ids": [store_id],
+                "created_at": now,
+            })
+
+            owner_user = server.User(
+                user_id=owner_id,
+                email=f"{owner_id}@stockman.pro",
+                name="Patron",
+                role="shopkeeper",
+                business_type="restaurant",
+                account_roles=["org_admin", "billing_admin"],
+                active_store_id=store_id,
+                store_ids=[store_id],
+                effective_plan="pro",
+                effective_subscription_status="active",
+                can_write_data=True,
+                can_use_advanced_features=True,
+                created_at=now,
+            )
+
+            updated = await server.update_restaurant_settings(
+                {
+                    "restaurant_service_mode": "hybrid",
+                    "default_order_type": "takeaway",
+                    "payment_timing": "both",
+                    "kitchen_warning_minutes": 8,
+                    "kitchen_urgency_minutes": 18,
+                    "kitchen_stations": ["Grillade", "Four", "Boissons"],
+                    "packaging_fee_amount": 250,
+                    "packaging_fee_mode": "per_item",
+                    "table_status_after_pay": "cleaning",
+                    "require_manager_pin_for_void": True,
+                    "blind_cash_close": True,
+                },
+                owner_user,
+            )
+            rs = updated["restaurant_settings"]
+            self.assertEqual(rs["restaurant_service_mode"], "hybrid")
+            self.assertEqual(rs["default_order_type"], "takeaway")
+            self.assertEqual(rs["payment_timing"], "both")
+            self.assertEqual(rs["kitchen_warning_minutes"], 8)
+            self.assertEqual(rs["kitchen_urgency_minutes"], 18)
+            self.assertEqual(rs["kitchen_stations"], ["Grillade", "Four", "Boissons"])
+            self.assertEqual(rs["packaging_fee_amount"], 250.0)
+            self.assertEqual(rs["packaging_fee_mode"], "per_item")
+            self.assertEqual(rs["table_status_after_pay"], "cleaning")
+            self.assertTrue(rs["require_manager_pin_for_void"])
+            self.assertTrue(rs["blind_cash_close"])
+
+            staff_user = server.User(
+                user_id=f"staff_{uuid.uuid4().hex[:8]}",
+                parent_user_id=owner_id,
+                email="serveur@stockman.pro",
+                name="Serveur",
+                role="staff",
+                business_type="restaurant",
+                account_roles=[],
+                permissions={"pos": "write", "kitchen": "read", "settings": "none"},
+                effective_permissions={"pos": "write", "kitchen": "read", "settings": "none"},
+                active_store_id=store_id,
+                store_ids=[store_id],
+                can_write_data=True,
+                created_at=now,
+            )
+            req = Request({"type": "http", "method": "PUT", "path": "/api/user/restaurant-settings", "headers": []})
+            checker = server.require_permission("settings", "write")
+            with self.assertRaises(HTTPException) as ctx:
+                await checker(req, staff_user)
+            self.assertEqual(ctx.exception.status_code, 403)
+
+            # Bakery also receives restaurant_settings for packaging, call numbers & cash close
+            bakery_user = server.User(
+                user_id=f"bakery_{uuid.uuid4().hex[:8]}",
+                email="bakery@stockman.pro",
+                name="Boulangerie",
+                role="shopkeeper",
+                business_type="boulangerie",
+                active_store_id=f"store_bak_{uuid.uuid4().hex[:6]}",
+                created_at=now,
+            )
+            bak_features = await server.get_user_features(bakery_user)
+            self.assertFalse(bak_features["is_restaurant"])
+            self.assertEqual(bak_features["food_profile"], "boulangerie")
+            self.assertIsNotNone(bak_features["restaurant_settings"])
+            self.assertTrue(bak_features["restaurant_settings"]["enable_call_number"])
+
+        asyncio.run(_run())
+
+    def test_finalize_order_respects_table_status_after_pay_and_packaging_fee(self):
+        from datetime import datetime, timezone
+        import uuid
+
+        async def _run():
+            now = datetime.now(timezone.utc)
+            owner_id = f"owner_{uuid.uuid4().hex[:8]}"
+            store_id = f"store_{uuid.uuid4().hex[:8]}"
+            table_id = f"tbl_{uuid.uuid4().hex[:8]}"
+            prod_id = f"prod_{uuid.uuid4().hex[:8]}"
+            sale_id = f"sale_{uuid.uuid4().hex[:8]}"
+
+            await server.db.stores.insert_one({
+                "store_id": store_id,
+                "user_id": owner_id,
+                "name": "Resto Clean Test",
+                "restaurant_settings": {"table_status_after_pay": "cleaning"},
+            })
+            await server.db.users.insert_one({
+                "user_id": owner_id,
+                "email": f"{owner_id}@stockman.pro",
+                "name": "Boss",
+                "role": "shopkeeper",
+                "business_type": "restaurant",
+                "active_store_id": store_id,
+                "created_at": now,
+            })
+            await server.db.products.insert_one({
+                "product_id": prod_id,
+                "user_id": owner_id,
+                "store_id": store_id,
+                "name": "Thiéboudienne",
+                "selling_price": 2500.0,
+                "purchase_price": 1000.0,
+                "quantity": 20,
+                "is_active": True,
+            })
+            await server.db.tables.insert_one({
+                "table_id": table_id,
+                "user_id": owner_id,
+                "store_id": store_id,
+                "name": "Table 4",
+                "status": "occupied",
+                "current_sale_id": sale_id,
+            })
+            await server.db.sales.insert_one({
+                "sale_id": sale_id,
+                "user_id": owner_id,
+                "store_id": store_id,
+                "table_id": table_id,
+                "status": "open",
+                "tax_mode": "ttc",
+                "items": [{
+                    "product_id": prod_id,
+                    "product_name": "Thiéboudienne",
+                    "quantity": 1,
+                    "purchase_price": 1000.0,
+                    "selling_price": 2500.0,
+                    "total": 2500.0,
+                }],
+            })
+
+            owner_user = server.User(
+                user_id=owner_id,
+                email=f"{owner_id}@stockman.pro",
+                name="Boss",
+                role="shopkeeper",
+                business_type="restaurant",
+                account_roles=["org_admin"],
+                active_store_id=store_id,
+                store_ids=[store_id],
+                effective_plan="pro",
+                effective_subscription_status="active",
+                can_write_data=True,
+                can_use_advanced_features=True,
+                created_at=now,
+            )
+
+            finalized = await server.finalize_order(
+                sale_id,
+                {"payment_method": "cash", "packaging_fee": 200.0},
+                owner_user,
+            )
+            self.assertEqual(finalized["packaging_fee"], 200.0)
+            self.assertEqual(finalized["total_amount"], 2700.0)
+
+            table_after = await server.db.tables.find_one({"table_id": table_id}, {"_id": 0})
+            self.assertEqual(table_after["status"], "cleaning")
+
+        asyncio.run(_run())
+
+    def test_void_item_requires_manager_pin_when_enabled(self):
+        from datetime import datetime, timezone
+        import uuid
+        from fastapi import HTTPException
+
+        async def _run():
+            now = datetime.now(timezone.utc)
+            owner_id = f"owner_{uuid.uuid4().hex[:8]}"
+            store_id = f"store_{uuid.uuid4().hex[:8]}"
+            sale_id = f"sale_{uuid.uuid4().hex[:8]}"
+
+            await server.db.stores.insert_one({
+                "store_id": store_id,
+                "user_id": owner_id,
+                "name": "Resto PIN Void",
+                "restaurant_settings": {"require_manager_pin_for_void": True},
+            })
+            await server.db.users.insert_one({
+                "user_id": owner_id,
+                "email": f"{owner_id}@stockman.pro",
+                "name": "Directeur",
+                "role": "shopkeeper",
+                "business_type": "restaurant",
+                "active_store_id": store_id,
+                "pos_pin_hash": server.pwd_context.hash("4321"),
+                "has_pos_pin": True,
+                "created_at": now,
+            })
+            await server.db.sales.insert_one({
+                "sale_id": sale_id,
+                "user_id": owner_id,
+                "store_id": store_id,
+                "status": "open",
+                "tax_mode": "ttc",
+                "items": [{
+                    "product_id": "p1",
+                    "product_name": "Yassa Poulet",
+                    "quantity": 1,
+                    "purchase_price": 1000.0,
+                    "selling_price": 3000.0,
+                    "total": 3000.0,
+                }],
+            })
+
+            waiter_user = server.User(
+                user_id=f"waiter_{uuid.uuid4().hex[:8]}",
+                parent_user_id=owner_id,
+                email="waiter_void@stockman.pro",
+                name="Ibrahima Serveur",
+                role="staff",
+                business_type="restaurant",
+                account_roles=[],
+                permissions={"pos": "write", "kitchen": "read", "staff": "none"},
+                effective_permissions={"pos": "write", "kitchen": "read", "staff": "none"},
+                staff_role_preset="waiter",
+                active_store_id=store_id,
+                store_ids=[store_id],
+                can_write_data=True,
+                created_at=now,
+            )
+
+            # Missing PIN -> 403
+            with self.assertRaises(HTTPException) as ctx:
+                await server.void_item_in_open_order(sale_id, 0, {"reason": "Erreur"}, waiter_user)
+            self.assertEqual(ctx.exception.status_code, 403)
+
+            # Wrong PIN -> 403
+            with self.assertRaises(HTTPException) as ctx2:
+                await server.void_item_in_open_order(sale_id, 0, {"reason": "Erreur", "manager_pin": "0000"}, waiter_user)
+            self.assertEqual(ctx2.exception.status_code, 403)
+
+            # Valid owner PIN -> 200
+            updated = await server.void_item_in_open_order(
+                sale_id,
+                0,
+                {"reason": "Rupture", "manager_pin": "4321"},
+                waiter_user,
+            )
+            self.assertTrue(updated["items"][0]["voided"])
+            self.assertEqual(updated["items"][0]["void_authorized_by"], "Directeur")
+            self.assertEqual(updated["total_amount"], 0.0)
+
+        asyncio.run(_run())
+
+    def test_kitchen_permission_strict_and_legacy_fallback(self):
+        from datetime import datetime, timezone
+        import uuid
+        from fastapi import HTTPException
+        from starlette.requests import Request
+
+        async def _run():
+            now = datetime.now(timezone.utc)
+            req = Request({"type": "http", "method": "GET", "path": "/api/kitchen/pending", "headers": []})
+            read_guard = server._require_kitchen_permission("read")
+            write_guard = server._require_kitchen_permission("write")
+
+            waiter_no_kitchen = server.User(
+                user_id=f"u1_{uuid.uuid4().hex[:6]}",
+                parent_user_id="owner_x",
+                email="nokitchen@stockman.pro",
+                name="Caissier Sans Cuisine",
+                role="staff",
+                account_roles=[],
+                permissions={"pos": "write", "kitchen": "none"},
+                effective_permissions={"pos": "write", "kitchen": "none"},
+                can_write_data=True,
+                created_at=now,
+            )
+            with self.assertRaises(HTTPException) as ctx_none:
+                await read_guard(req, waiter_no_kitchen)
+            self.assertEqual(ctx_none.exception.status_code, 403)
+
+            cook_write = server.User(
+                user_id=f"u2_{uuid.uuid4().hex[:6]}",
+                parent_user_id="owner_x",
+                email="cook@stockman.pro",
+                name="Cheffe Fatou",
+                role="staff",
+                account_roles=[],
+                permissions={"pos": "none", "kitchen": "write"},
+                effective_permissions={"pos": "none", "kitchen": "write"},
+                can_write_data=True,
+                created_at=now,
+            )
+            self.assertEqual((await read_guard(req, cook_write)).user_id, cook_write.user_id)
+            self.assertEqual((await write_guard(req, cook_write)).user_id, cook_write.user_id)
+
+            # Legacy staff created before 'kitchen' permission key existed falls back to 'pos'
+            legacy_staff = server.User(
+                user_id=f"u3_{uuid.uuid4().hex[:6]}",
+                parent_user_id="owner_x",
+                email="legacy@stockman.pro",
+                name="Ancien Serveur",
+                role="staff",
+                account_roles=[],
+                permissions={"pos": "write"},
+                effective_permissions={"pos": "write"},
+                can_write_data=True,
+                created_at=now,
+            )
+            self.assertEqual((await read_guard(req, legacy_staff)).user_id, legacy_staff.user_id)
+
+        asyncio.run(_run())
+
 
 if __name__ == "__main__":
     unittest.main()

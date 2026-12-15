@@ -1502,6 +1502,10 @@
       "q23": {
         "q": "Comment modifier le stock de plusieurs produits à la fois ?",
         "a": "Sur mobile, activez Sélection dans Produits, choisissez les produits puis touchez Modifier le stock. Sur le web, ouvrez Stock puis Édition rapide du stock. Dans les deux cas, saisissez le stock réel : Stockman enregistre automatiquement uniquement les écarts sous forme de mouvements d'entrée ou de sortie."
+      },
+      "q18_service_settings": {
+        "q": "Comment configurer les règles de service d'un restaurant, fast-food, traiteur ou boulangerie ?",
+        "a": "Depuis Réglages > Réglages du service (ou le bouton Réglages du service de l'onglet Service sur mobile), le propriétaire peut régler le mode (Salle, Comptoir, Hybride), le moment d'encaissement, les frais d'emballage automatiques, les délais d'alerte cuisine orange/rouge, les postes de préparation, le statut des tables après paiement (Libre ou À nettoyer) et la sécurité PIN gérant pour annuler un plat déjà envoyé en cuisine."
       }
     },
     "faq_title": "QUESTIONS FRÉQUENTES",
@@ -6463,7 +6467,7 @@
       },
       "s2": {
         "t": "Régler les permissions module par module",
-        "d": "Pour chaque espace de travail, choisissez si la personne ne voit rien, peut seulement consulter ou peut aussi modifier. Procédez module par module pour éviter un accès trop large."
+        "d": "Choisissez librement ce que chaque employé voit et fait (Caisse, Cuisine / KDS, Stock, Comptabilité, Clients) en Aucun accès, Lecture ou Gestion. Les profils rapides pré-remplissent ces droits mais vous pouvez tout ajuster à la carte."
       },
       "s3": {
         "t": "Différencier responsable et employé",
@@ -6694,7 +6698,7 @@
       "title": "Centre de Service",
       "s1": {
         "t": "Vue d'ensemble",
-        "d": "Le hub restaurant regroupe les accès rapides vers les tables, réservations, cuisine et vente comptoir."
+        "d": "Le hub restaurant regroupe les accès rapides autorisés pour votre poste (caisse, tables, réservations, cuisine) ainsi que les Réglages du service réservés au propriétaire."
       },
       "s2": {
         "t": "Tables",
@@ -7154,5 +7158,8 @@
         "d": "Certaines fonctions IA dépendent de votre formule. Le résumé quotidien reste limité à une fois par jour, tandis que des fonctions comme la détection d'anomalies, la suggestion de prix ou la génération de description dépendent du plan actif."
       }
     }
+  },
+  "staff": {
+    "module_kitchen": "👨‍🍳 Cuisine / KDS"
   }
 }
