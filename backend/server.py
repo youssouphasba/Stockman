@@ -19134,6 +19134,17 @@ async def require_supplier_registration_enabled():
         raise HTTPException(status_code=403, detail="L'inscription des fournisseurs sera bientôt disponible.")
 
 
+@api_router.get("/auth/restaurant-registration")
+async def get_restaurant_registration(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return {"enabled": await platform_modules.is_restaurant_registration_enabled(db)}
+
+
+async def require_restaurant_registration_enabled():
+    if not await platform_modules.is_restaurant_registration_enabled(db):
+        raise HTTPException(status_code=403, detail="L'inscription des restaurants et boulangeries sera bientôt disponible.")
+
+
 @api_router.post("/auth/register", response_model=TokenResponse)
 @limiter.limit("10/minute")
 async def register(request: Request, user_data: UserCreate, response: Response):
@@ -19142,6 +19153,8 @@ async def register(request: Request, user_data: UserCreate, response: Response):
         role = user_data.role if user_data.role in ("shopkeeper", "supplier") else "shopkeeper"
         if role == "supplier":
             await require_supplier_registration_enabled()
+        if normalize_sector(user_data.business_type or "") in RESTAURANT_SECTORS:
+            await require_restaurant_registration_enabled()
 
         user_data.email = user_data.email.lower().strip()
         existing = await db.users.find_one({"email": user_data.email}, {"_id": 0})
@@ -20187,6 +20200,8 @@ async def complete_social_profile(data: SocialProfileCompletionUpdate, user: Use
     business_type = (data.business_type or "").strip()
     if not business_type:
         raise HTTPException(status_code=400, detail="Le secteur d'activite est obligatoire.")
+    if normalize_sector(business_type) in RESTAURANT_SECTORS:
+        await require_restaurant_registration_enabled()
 
     country_code = (data.country_code or "").strip().upper()
     if not country_code:

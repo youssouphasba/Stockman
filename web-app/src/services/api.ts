@@ -1764,6 +1764,7 @@ export const publicSettings = {
 };
 
 export const auth = {
+    getRestaurantRegistration: () => request<{ enabled: boolean }>('/auth/restaurant-registration'),
     exchangeWebLogin: async (code: string) => {
         removeToken();
         const session = await performRequest<AuthResponse>('/auth/web-login/exchange', {

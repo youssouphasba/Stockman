@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '../../services/i18n';
 
 import { useAuth } from '../../contexts/AuthContext';
+import { auth as authApi } from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
 import { ApiError } from '../../services/api';
 import { COUNTRIES, Country, filterCountries, getCountryName } from '../../constants/countries';
@@ -26,7 +27,7 @@ import { getFlagFromCountryCode } from '../../utils/flags';
 import KeyboardAwareModal from '../../components/KeyboardAwareModal';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
 
-const SECTORS = [
+const COMMERCE_SECTORS = [
   { key: 'epicerie', get label() { return i18n.t('auth.sectors.epicerie', { defaultValue: "Épicerie" }); }, icon: 'cart-outline' },
   { key: 'supermarche', get label() { return i18n.t('auth.sectors.supermarche', { defaultValue: "Supermarché" }); }, icon: 'storefront-outline' },
   { key: 'pharmacie', get label() { return i18n.t('auth.sectors.pharmacie', { defaultValue: "Pharmacie" }); }, icon: 'medical-outline' },
@@ -37,9 +38,6 @@ const SECTORS = [
   { key: 'automobile', get label() { return i18n.t('auth.sectors.automobile', { defaultValue: "Auto / garage" }); }, icon: 'car-outline' },
   { key: 'grossiste', get label() { return i18n.t('auth.sectors.grossiste', { defaultValue: "Grossiste" }); }, icon: 'cube-outline' },
   { key: 'papeterie', get label() { return i18n.t('auth.sectors.papeterie', { defaultValue: "Papeterie" }); }, icon: 'document-text-outline' },
-  { key: 'restaurant', get label() { return i18n.t('auth.sectors.restaurant', { defaultValue: "Restaurant" }); }, icon: 'restaurant-outline' },
-  { key: 'boulangerie', get label() { return i18n.t('auth.sectors.boulangerie', { defaultValue: "Boulangerie" }); }, icon: 'cafe-outline' },
-  { key: 'traiteur', get label() { return i18n.t('auth.sectors.traiteur', { defaultValue: "Traiteur" }); }, icon: 'fast-food-outline' },
   { key: 'boissons', get label() { return i18n.t('auth.sectors.boissons', { defaultValue: "Boissons" }); }, icon: 'wine-outline' },
   { key: 'couture', get label() { return i18n.t('auth.sectors.couture', { defaultValue: "Couture" }); }, icon: 'cut-outline' },
   { key: 'savonnerie', get label() { return i18n.t('auth.sectors.savonnerie', { defaultValue: "Savonnerie" }); }, icon: 'flask-outline' },
@@ -49,6 +47,15 @@ const SECTORS = [
   { key: 'artisanat', get label() { return i18n.t('auth.sectors.artisanat', { defaultValue: "Artisanat" }); }, icon: 'color-palette-outline' },
   { key: 'autre', get label() { return i18n.t('auth.sectors.autre', { defaultValue: "Autre" }); }, icon: 'apps-outline' },
 ] as const;
+
+const RESTAURANT_SECTORS = [
+  { key: 'restaurant', get label() { return i18n.t('auth.sectors.restaurant', { defaultValue: "Restaurant" }); }, icon: 'restaurant-outline' },
+  { key: 'fast_food', get label() { return i18n.t('auth.sectors.fast_food', { defaultValue: "Fast-food / Snack" }); }, icon: 'fast-food-outline' },
+  { key: 'boulangerie', get label() { return i18n.t('auth.sectors.boulangerie', { defaultValue: "Boulangerie / Pâtisserie" }); }, icon: 'cafe-outline' },
+  { key: 'traiteur', get label() { return i18n.t('auth.sectors.traiteur', { defaultValue: "Traiteur" }); }, icon: 'nutrition-outline' },
+] as const;
+
+const ALL_SECTORS = [...COMMERCE_SECTORS, ...RESTAURANT_SECTORS] as const;
 
 function getCountryFlag(country: Country): string {
   return getFlagFromCountryCode(country.code);
@@ -79,7 +86,17 @@ export default function CompleteSocialProfileScreen() {
   const [showCountryModal, setShowCountryModal] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
   const [phone, setPhone] = useState(initialPhone);
+  const [profileCategory, setProfileCategory] = useState<'shopkeeper' | 'restaurant'>(
+    RESTAURANT_SECTORS.some((s) => s.key === (user?.business_type || '')) ? 'restaurant' : 'shopkeeper'
+  );
+  const [restaurantEnabled, setRestaurantEnabled] = useState(true);
   const [businessType, setBusinessType] = useState(user?.business_type || '');
+
+  React.useEffect(() => {
+    authApi.getRestaurantRegistration()
+      .then(({ enabled }) => setRestaurantEnabled(enabled === true))
+      .catch(() => setRestaurantEnabled(true));
+  }, []);
   const [showSectorModal, setShowSectorModal] = useState(false);
   const [sectorSearch, setSectorSearch] = useState('');
   const [howDidYouHear, setHowDidYouHear] = useState(user?.how_did_you_hear || '');
@@ -95,13 +112,15 @@ export default function CompleteSocialProfileScreen() {
     [countrySearch, i18n.language],
   );
 
+  const activeSectors = profileCategory === 'restaurant' ? RESTAURANT_SECTORS : COMMERCE_SECTORS;
+
   const filteredSectors = useMemo(() => {
     const query = sectorSearch.trim().toLowerCase();
-    if (!query) return SECTORS;
-    return SECTORS.filter((sector) => sector.label.toLowerCase().includes(query));
-  }, [sectorSearch]);
+    if (!query) return activeSectors;
+    return activeSectors.filter((sector) => sector.label.toLowerCase().includes(query));
+  }, [sectorSearch, activeSectors]);
 
-  const selectedSector = SECTORS.find((sector) => sector.key === businessType);
+  const selectedSector = ALL_SECTORS.find((sector) => sector.key === businessType);
 
   async function handleSubmit() {
     if (!name.trim()) {
@@ -212,6 +231,55 @@ export default function CompleteSocialProfileScreen() {
                   onChangeText={setPhone}
                   keyboardType="phone-pad"
                 />
+              </View>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Profil</Text>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setProfileCategory('shopkeeper');
+                    if (RESTAURANT_SECTORS.some((s) => s.key === businessType)) setBusinessType('');
+                  }}
+                  style={[
+                    styles.selector,
+                    {
+                      flex: 1,
+                      justifyContent: 'center',
+                      borderColor: profileCategory === 'shopkeeper' ? colors.primary : colors.glassBorder,
+                      backgroundColor: profileCategory === 'shopkeeper' ? `${colors.primary}20` : colors.inputBg,
+                    },
+                  ]}
+                >
+                  <Ionicons name="storefront-outline" size={16} color={profileCategory === 'shopkeeper' ? colors.primary : colors.textSecondary} />
+                  <Text style={[styles.selectorValue, { marginLeft: 6, color: profileCategory === 'shopkeeper' ? colors.primary : colors.text }]}>
+                    Commerçant
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={!restaurantEnabled}
+                  onPress={() => {
+                    if (!restaurantEnabled) return;
+                    setProfileCategory('restaurant');
+                    if (!RESTAURANT_SECTORS.some((s) => s.key === businessType)) setBusinessType('restaurant');
+                  }}
+                  style={[
+                    styles.selector,
+                    {
+                      flex: 1,
+                      justifyContent: 'center',
+                      opacity: restaurantEnabled ? 1 : 0.45,
+                      borderColor: profileCategory === 'restaurant' ? colors.warning : colors.glassBorder,
+                      backgroundColor: profileCategory === 'restaurant' ? `${colors.warning}20` : colors.inputBg,
+                    },
+                  ]}
+                >
+                  <Ionicons name="restaurant-outline" size={16} color={profileCategory === 'restaurant' ? colors.warning : colors.textSecondary} />
+                  <Text style={[styles.selectorValue, { marginLeft: 6, color: profileCategory === 'restaurant' ? colors.warning : colors.text }]}>
+                    {restaurantEnabled ? 'Restaurant' : 'Restaurant (bientôt)'}
+                  </Text>
+                </TouchableOpacity>
               </View>
             </View>
 

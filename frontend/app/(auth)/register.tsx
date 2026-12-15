@@ -28,9 +28,9 @@ import KeyboardAwareModal from '../../components/KeyboardAwareModal';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
 
 type SignupStep = 'role' | 'details' | 'business';
-type SignupRole = 'shopkeeper' | 'supplier';
+type SignupProfile = 'shopkeeper' | 'restaurant' | 'supplier';
 
-const SECTORS = [
+const COMMERCE_SECTORS = [
   { key: 'epicerie', get label() { return i18n.t('auth.sectors.epicerie', { defaultValue: "Épicerie" }); }, icon: 'cart-outline' },
   { key: 'supermarche', get label() { return i18n.t('auth.sectors.supermarche', { defaultValue: "Supermarché" }); }, icon: 'storefront-outline' },
   { key: 'pharmacie', get label() { return i18n.t('auth.sectors.pharmacie', { defaultValue: "Pharmacie" }); }, icon: 'medical-outline' },
@@ -41,9 +41,6 @@ const SECTORS = [
   { key: 'automobile', get label() { return i18n.t('auth.sectors.automobile', { defaultValue: "Auto / garage" }); }, icon: 'car-outline' },
   { key: 'grossiste', get label() { return i18n.t('auth.sectors.grossiste', { defaultValue: "Grossiste" }); }, icon: 'cube-outline' },
   { key: 'papeterie', get label() { return i18n.t('auth.sectors.papeterie', { defaultValue: "Papeterie" }); }, icon: 'document-text-outline' },
-  { key: 'restaurant', get label() { return i18n.t('auth.sectors.restaurant', { defaultValue: "Restaurant" }); }, icon: 'restaurant-outline' },
-  { key: 'boulangerie', get label() { return i18n.t('auth.sectors.boulangerie', { defaultValue: "Boulangerie" }); }, icon: 'cafe-outline' },
-  { key: 'traiteur', get label() { return i18n.t('auth.sectors.traiteur', { defaultValue: "Traiteur" }); }, icon: 'fast-food-outline' },
   { key: 'boissons', get label() { return i18n.t('auth.sectors.boissons', { defaultValue: "Boissons" }); }, icon: 'wine-outline' },
   { key: 'couture', get label() { return i18n.t('auth.sectors.couture', { defaultValue: "Couture" }); }, icon: 'cut-outline' },
   { key: 'savonnerie', get label() { return i18n.t('auth.sectors.savonnerie', { defaultValue: "Savonnerie" }); }, icon: 'flask-outline' },
@@ -53,6 +50,15 @@ const SECTORS = [
   { key: 'artisanat', get label() { return i18n.t('auth.sectors.artisanat', { defaultValue: "Artisanat" }); }, icon: 'color-palette-outline' },
   { key: 'autre', get label() { return i18n.t('auth.sectors.autre', { defaultValue: "Autre" }); }, icon: 'apps-outline' },
 ] as const;
+
+const RESTAURANT_SECTORS = [
+  { key: 'restaurant', get label() { return i18n.t('auth.sectors.restaurant', { defaultValue: "Restaurant" }); }, icon: 'restaurant-outline' },
+  { key: 'fast_food', get label() { return i18n.t('auth.sectors.fast_food', { defaultValue: "Fast-food / Snack" }); }, icon: 'fast-food-outline' },
+  { key: 'boulangerie', get label() { return i18n.t('auth.sectors.boulangerie', { defaultValue: "Boulangerie / Pâtisserie" }); }, icon: 'cafe-outline' },
+  { key: 'traiteur', get label() { return i18n.t('auth.sectors.traiteur', { defaultValue: "Traiteur" }); }, icon: 'nutrition-outline' },
+] as const;
+
+const ALL_SECTORS = [...COMMERCE_SECTORS, ...RESTAURANT_SECTORS] as const;
 
 function getCountryFlag(country: Country): string {
   return getFlagFromCountryCode(country.code);
@@ -76,7 +82,10 @@ export default function RegisterScreen() {
     chooseProfile: t('auth.register.chooseProfile', 'Choisissez votre profil'),
     shopkeeper: t('auth.register.shopkeeper', 'Commerçant'),
     shopkeeperAccount: t('auth.register.shopkeeperAccount', 'Compte commerçant'),
-    shopkeeperDesc: t('auth.register.shopkeeperDesc', 'Gérez vos stocks et commandez auprès de fournisseurs.'),
+    shopkeeperDesc: t('auth.register.shopkeeperDesc', 'Gérez vos stocks, ventes et clients.'),
+    restaurant: t('auth.register.restaurant', 'Restaurant'),
+    restaurantAccount: t('auth.register.restaurantAccount', 'Compte restaurant'),
+    restaurantDesc: t('auth.register.restaurantDesc', 'Restaurant, fast-food, boulangerie, traiteur : salle, cuisine et fiches techniques.'),
     supplier: t('auth.register.supplier', 'Fournisseur'),
     supplierAccount: t('auth.register.supplierAccount', 'Compte fournisseur'),
     supplierDesc: t('auth.register.supplierDesc', 'Publiez votre catalogue et recevez des commandes.'),
@@ -110,7 +119,8 @@ export default function RegisterScreen() {
 
   const [step, setStep] = useState<SignupStep>('role');
   const [supplierRegistration, setSupplierRegistration] = useState<'checking' | 'enabled' | 'disabled' | 'unavailable'>('checking');
-  const [selectedRole, setSelectedRole] = useState<SignupRole>('shopkeeper');
+  const [restaurantRegistration, setRestaurantRegistration] = useState<'checking' | 'enabled' | 'disabled' | 'unavailable'>('checking');
+  const [selectedRole, setSelectedRole] = useState<SignupProfile>('shopkeeper');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -138,6 +148,12 @@ export default function RegisterScreen() {
     }).catch(() => {
       if (active) setSupplierRegistration('unavailable');
     });
+    setRestaurantRegistration('checking');
+    void auth.getRestaurantRegistration().then(({ enabled }) => {
+      if (active) setRestaurantRegistration(enabled === true ? 'enabled' : 'disabled');
+    }).catch(() => {
+      if (active) setRestaurantRegistration('unavailable');
+    });
     return () => { active = false; };
   }, [step]));
 
@@ -146,6 +162,11 @@ export default function RegisterScreen() {
     : supplierRegistration === 'checking' ? t('common.loading')
     : supplierRegistration === 'disabled' ? t('auth.register.supplierComingSoon')
     : t('auth.register.supplierAvailabilityUnavailable');
+  const restaurantRegistrationEnabled = restaurantRegistration === 'enabled';
+  const restaurantRegistrationLabel = restaurantRegistrationEnabled ? authText.restaurantDesc
+    : restaurantRegistration === 'checking' ? t('common.loading')
+    : restaurantRegistration === 'disabled' ? t('auth.register.restaurantComingSoon', "L'inscription des restaurants sera bientôt disponible.")
+    : t('auth.register.restaurantAvailabilityUnavailable', "Vérification indisponible pour le moment.");
 
   function toggleThemeQuick() {
     void setTheme(isDark ? 'light' : 'dark');
@@ -164,13 +185,15 @@ export default function RegisterScreen() {
     [countrySearch, i18n.language],
   );
 
+  const activeSectors = selectedRole === 'restaurant' ? RESTAURANT_SECTORS : COMMERCE_SECTORS;
+
   const filteredSectors = useMemo(() => {
     const query = sectorSearch.trim().toLowerCase();
-    if (!query) return SECTORS;
-    return SECTORS.filter((sector) => sector.label.toLowerCase().includes(query));
-  }, [sectorSearch]);
+    if (!query) return activeSectors;
+    return activeSectors.filter((sector) => sector.label.toLowerCase().includes(query));
+  }, [sectorSearch, activeSectors]);
 
-  const selectedSector = SECTORS.find((sector) => sector.key === businessType);
+  const selectedSector = ALL_SECTORS.find((sector) => sector.key === businessType);
   const phonePlaceholder = `${t('auth.register.phonePlaceholder')} (${getCountryName(selectedCountry, i18n.language)})`;
 
   async function handleRegister() {
@@ -178,7 +201,11 @@ export default function RegisterScreen() {
       setError(supplierRegistrationLabel);
       return;
     }
-    const phoneRequired = selectedRole === 'shopkeeper';
+    if (selectedRole === 'restaurant' && !restaurantRegistrationEnabled) {
+      setError(restaurantRegistrationLabel);
+      return;
+    }
+    const phoneRequired = selectedRole === 'shopkeeper' || selectedRole === 'restaurant';
     if (!name.trim() || !email.trim() || !password.trim() || (phoneRequired && !phone.trim())) {
       setError(authText.errorFillRequired);
       return;
@@ -208,17 +235,18 @@ export default function RegisterScreen() {
     setError('');
     setLoading(true);
     try {
+      const apiRole = selectedRole === 'supplier' ? 'supplier' : 'shopkeeper';
       const registeredUser = await register(
         email.trim(),
         password,
         name.trim(),
-        selectedRole,
+        apiRole,
         fullPhone || undefined,
         selectedCountry.currency,
         businessType,
         howDidYouHear,
         selectedCountry.code,
-        selectedRole === 'shopkeeper' ? 'starter' : undefined,
+        apiRole === 'shopkeeper' ? 'starter' : undefined,
         'mobile',
       );
 
@@ -256,9 +284,11 @@ export default function RegisterScreen() {
             <Text style={styles.subtitle}>
               {step === 'role'
                 ? authText.chooseProfile
-                : selectedRole === 'shopkeeper'
-                  ? authText.shopkeeperAccount
-                  : authText.supplierAccount}
+                : selectedRole === 'restaurant'
+                  ? authText.restaurantAccount
+                  : selectedRole === 'shopkeeper'
+                    ? authText.shopkeeperAccount
+                    : authText.supplierAccount}
             </Text>
           </View>
 
@@ -268,6 +298,7 @@ export default function RegisterScreen() {
                 style={[styles.roleCard, selectedRole === 'shopkeeper' && styles.roleCardActive]}
                 onPress={() => {
                   setSelectedRole('shopkeeper');
+                  if (RESTAURANT_SECTORS.some((s) => s.key === businessType)) setBusinessType('');
                   setStep('details');
                 }}
               >
@@ -279,6 +310,28 @@ export default function RegisterScreen() {
                   <Text style={styles.roleDesc} numberOfLines={2} ellipsizeMode="tail">{authText.shopkeeperDesc}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={24} color={colors.textMuted} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.roleCard, selectedRole === 'restaurant' && styles.roleCardActive, !restaurantRegistrationEnabled && { opacity: 0.65 }]}
+                disabled={!restaurantRegistrationEnabled}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !restaurantRegistrationEnabled, busy: restaurantRegistration === 'checking' }}
+                onPress={() => {
+                  if (!restaurantRegistrationEnabled) return;
+                  setSelectedRole('restaurant');
+                  if (!RESTAURANT_SECTORS.some((s) => s.key === businessType)) setBusinessType('restaurant');
+                  setStep('details');
+                }}
+              >
+                <View style={[styles.roleIcon, { backgroundColor: `${colors.warning}20` }]}>
+                  <Ionicons name="restaurant-outline" size={30} color={colors.warning} />
+                </View>
+                <View style={styles.roleInfo}>
+                  <Text style={styles.roleTitle} numberOfLines={1} adjustsFontSizeToFit>{authText.restaurant}</Text>
+                  <Text style={styles.roleDesc} numberOfLines={2} ellipsizeMode="tail">{restaurantRegistrationLabel}</Text>
+                </View>
+                {restaurantRegistrationEnabled && <Ionicons name="chevron-forward" size={24} color={colors.textMuted} />}
               </TouchableOpacity>
 
               <TouchableOpacity

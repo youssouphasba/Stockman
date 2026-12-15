@@ -446,6 +446,37 @@ class RestaurantAndFastFoodUnitTest(unittest.TestCase):
 
         asyncio.run(_run())
 
+    def test_admin_can_toggle_restaurant_registration_module(self):
+        from fastapi import HTTPException
+
+        async def _run():
+            # Enabled by default
+            self.assertTrue(await server.platform_modules.is_restaurant_registration_enabled(server.db))
+            # Admin disables restaurant module
+            await server.platform_modules.save_policy(
+                server.db,
+                {
+                    "suppliers": {"default": False, "plans": {}, "business_types": {}},
+                    "restaurant": {"default": False, "plans": {}, "business_types": {}},
+                },
+            )
+            self.assertFalse(await server.platform_modules.is_restaurant_registration_enabled(server.db))
+            with self.assertRaises(HTTPException) as ctx:
+                await server.require_restaurant_registration_enabled()
+            self.assertEqual(ctx.exception.status_code, 403)
+
+            # Admin re-enables restaurant module
+            await server.platform_modules.save_policy(
+                server.db,
+                {
+                    "suppliers": {"default": False, "plans": {}, "business_types": {}},
+                    "restaurant": {"default": True, "plans": {}, "business_types": {}},
+                },
+            )
+            self.assertTrue(await server.platform_modules.is_restaurant_registration_enabled(server.db))
+
+        asyncio.run(_run())
+
 
 if __name__ == "__main__":
     unittest.main()

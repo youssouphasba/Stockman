@@ -5,7 +5,7 @@ import { CheckCircle2, Eye, EyeOff, X, ChevronDown, Search } from 'lucide-react'
 import { auth, publicSettings, type AuthResponse } from '../services/api';
 import { COUNTRIES } from '@/data/countries';
 
-const SECTORS = [
+const COMMERCE_SECTORS = [
   { key: 'epicerie', label: 'Épicerie', icon: '🛒' },
   { key: 'supermarche', label: 'Supermarché', icon: '🏪' },
   { key: 'pharmacie', label: 'Pharmacie', icon: '💊' },
@@ -16,10 +16,6 @@ const SECTORS = [
   { key: 'automobile', label: 'Auto / Garage', icon: '🚗' },
   { key: 'grossiste', label: 'Grossiste', icon: '📦' },
   { key: 'papeterie', label: 'Papeterie', icon: '📎' },
-  { key: 'restaurant', label: 'Restaurant', icon: '🍽️' },
-  { key: 'fast_food', label: 'Fast-food / Snack', icon: '🍔' },
-  { key: 'boulangerie', label: 'Boulangerie', icon: '🥖' },
-  { key: 'traiteur', label: 'Traiteur', icon: '🍰' },
   { key: 'boissons', label: 'Boissons', icon: '🧃' },
   { key: 'couture', label: 'Couture', icon: '🧵' },
   { key: 'savonnerie', label: 'Savonnerie', icon: '🧼' },
@@ -29,6 +25,15 @@ const SECTORS = [
   { key: 'artisanat', label: 'Artisanat', icon: '🧶' },
   { key: 'autre', label: 'Autre', icon: '🔀' },
 ] as const;
+
+const RESTAURANT_SECTORS = [
+  { key: 'restaurant', label: 'Restaurant', icon: '🍽️' },
+  { key: 'fast_food', label: 'Fast-food / Snack', icon: '🍔' },
+  { key: 'boulangerie', label: 'Boulangerie / Pâtisserie', icon: '🥖' },
+  { key: 'traiteur', label: 'Traiteur', icon: '🍰' },
+] as const;
+
+const SECTORS = [...COMMERCE_SECTORS, ...RESTAURANT_SECTORS] as const;
 
 const HOW_OPTIONS = [
   { key: '', label: 'Sélectionnez...' },
@@ -68,7 +73,15 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [phone, setPhone] = useState('');
+  const [profileCategory, setProfileCategory] = useState<'shopkeeper' | 'restaurant'>('shopkeeper');
+  const [restaurantEnabled, setRestaurantEnabled] = useState(true);
   const [businessType, setBusinessType] = useState('');
+
+  useEffect(() => {
+    auth.getRestaurantRegistration()
+      .then(({ enabled }) => setRestaurantEnabled(enabled === true))
+      .catch(() => setRestaurantEnabled(true));
+  }, []);
   const [selectedCountryCode, setSelectedCountryCode] = useState('SN');
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -99,11 +112,13 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
   const selectedHow = HOW_OPTIONS.find((o) => o.key === howDidYouHear);
   const passwordStrength = getPasswordStrength(password);
 
+  const activeSectors = profileCategory === 'restaurant' ? RESTAURANT_SECTORS : COMMERCE_SECTORS;
+
   const filteredSectors = useMemo(() => {
     const q = sectorSearch.trim().toLowerCase();
-    if (!q) return SECTORS;
-    return SECTORS.filter((s) => s.label.toLowerCase().includes(q) || s.key.toLowerCase().includes(q));
-  }, [sectorSearch]);
+    if (!q) return activeSectors;
+    return activeSectors.filter((s) => s.label.toLowerCase().includes(q) || s.key.toLowerCase().includes(q));
+  }, [sectorSearch, activeSectors]);
 
   const filteredCountries = useMemo(() => {
     const q = countrySearch.trim().toLowerCase();
@@ -380,6 +395,43 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
                 {confirmPassword && password !== confirmPassword && (
                   <p className="text-[10px] text-red-400 mt-1">Les mots de passe ne correspondent pas</p>
                 )}
+              </div>
+
+              {/* Profile category: Commerce vs Restaurant */}
+              <div>
+                <label className={labelClass}>Profil</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileCategory('shopkeeper');
+                      if (RESTAURANT_SECTORS.some((s) => s.key === businessType)) setBusinessType('');
+                    }}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition ${
+                      profileCategory === 'shopkeeper'
+                        ? 'border-primary bg-primary/20 text-white'
+                        : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    🏪 Commerçant
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!restaurantEnabled}
+                    onClick={() => {
+                      if (!restaurantEnabled) return;
+                      setProfileCategory('restaurant');
+                      if (!RESTAURANT_SECTORS.some((s) => s.key === businessType)) setBusinessType('restaurant');
+                    }}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition disabled:opacity-45 disabled:cursor-not-allowed ${
+                      profileCategory === 'restaurant'
+                        ? 'border-amber-400 bg-amber-500/20 text-white'
+                        : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {restaurantEnabled ? '🍽️ Restaurant & Boulangerie' : '🍽️ Restaurant (bientôt)'}
+                  </button>
+                </div>
               </div>
 
               {/* Business type dropdown */}

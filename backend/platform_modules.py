@@ -25,6 +25,7 @@ PLANS = ("starter", "pro", "enterprise")
 # Modules réglables et leur valeur quand l'admin n'a encore rien choisi.
 MODULES: Dict[str, Dict[str, Any]] = {
     "suppliers": {"label": "Fournisseurs", "default": False},
+    "restaurant": {"label": "Restaurant & Boulangerie", "default": True},
 }
 
 SOURCE_LABELS = {
@@ -80,6 +81,11 @@ async def get_policy(db, *, fresh: bool = False) -> Dict[str, Dict[str, Any]]:
 async def is_supplier_registration_enabled(db) -> bool:
     policy = await get_policy(db, fresh=True)
     return policy["suppliers"]["default"]
+
+
+async def is_restaurant_registration_enabled(db) -> bool:
+    policy = await get_policy(db, fresh=True)
+    return policy["restaurant"]["default"]
 
 
 async def save_policy(db, raw: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
