@@ -13,6 +13,7 @@ import google.generativeai as genai
 from pathlib import Path as PathLib
 from pydantic import BaseModel, Field, EmailStr
 from typing import Any, Dict, List, Literal, Optional, Set, Tuple
+from collections.abc import Mapping
 import uuid
 import secrets
 from datetime import date, datetime, timezone, timedelta
