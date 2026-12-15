@@ -21,7 +21,9 @@ export default function DishOptionsEditor({
 }: Props) {
     const [expanded, setExpanded] = useState(modifierGroups.length > 0 || comboComponents.length > 0);
     const [newGroupName, setNewGroupName] = useState('');
-    const [optionDrafts, setOptionDrafts] = useState<Record<string, { name: string; price: string }>>({});
+    const [optionDrafts, setOptionDrafts] = useState<
+        Record<string, { name: string; price: string; linkedProductId?: string; linkedQty?: string }>
+    >({});
     const [newComboLabel, setNewComboLabel] = useState('');
 
     const addGroup = () => {
@@ -43,17 +45,32 @@ export default function DishOptionsEditor({
         const draft = optionDrafts[groupId];
         if (!draft?.name?.trim()) return;
         const delta = Math.max(0, Number.parseFloat((draft.price || '0').replace(',', '.')) || 0);
+        const linkedId = draft.linkedProductId || null;
+        const parsedQty = Number.parseFloat((draft.linkedQty || '1').replace(',', '.'));
+        const linkedQty = linkedId ? (Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1) : null;
         onChangeModifiers(
             modifierGroups.map((g) =>
                 g.id === groupId
                     ? {
                         ...g,
-                        options: [...(g.options || []), { id: `opt_${Date.now()}`, name: draft.name.trim(), price_delta: delta }],
+                        options: [
+                            ...(g.options || []),
+                            {
+                                id: `opt_${Date.now()}`,
+                                name: draft.name.trim(),
+                                price_delta: delta,
+                                linked_product_id: linkedId,
+                                linked_quantity: linkedQty,
+                            },
+                        ],
                     }
                     : g
             )
         );
-        setOptionDrafts((prev) => ({ ...prev, [groupId]: { name: '', price: '' } }));
+        setOptionDrafts((prev) => ({
+            ...prev,
+            [groupId]: { name: '', price: '', linkedProductId: '', linkedQty: '1' },
+        }));
     };
 
     const addCombo = () => {
@@ -102,9 +119,22 @@ export default function DishOptionsEditor({
                             const draft = optionDrafts[group.id] || { name: '', price: '' };
                             return (
                                 <div key={group.id} className="rounded-xl border border-white/10 bg-white/5 p-3 space-y-2">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex items-center justify-between gap-2 flex-wrap">
                                         <span className="text-sm font-bold text-white">{group.name}</span>
                                         <div className="flex items-center gap-3">
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    onChangeModifiers(
+                                                        modifierGroups.map((g) =>
+                                                            g.id === group.id ? { ...g, multi_select: !(g.multi_select !== false) } : g
+                                                        )
+                                                    )
+                                                }
+                                                className={`text-[11px] font-bold ${group.multi_select !== false ? 'text-sky-400' : 'text-primary'}`}
+                                            >
+                                                {group.multi_select !== false ? 'Choix multiple' : 'Choix unique'}
+                                            </button>
                                             <button
                                                 type="button"
                                                 onClick={() => onChangeModifiers(modifierGroups.map((g) => g.id === group.id ? { ...g, required: !g.required } : g))}
@@ -122,24 +152,32 @@ export default function DishOptionsEditor({
                                         </div>
                                     </div>
                                     <div className="flex flex-wrap gap-1.5">
-                                        {(group.options || []).map((opt) => (
-                                            <button
-                                                key={opt.id}
-                                                type="button"
-                                                onClick={() => onChangeModifiers(modifierGroups.map((g) => g.id === group.id ? { ...g, options: g.options.filter((o) => o.id !== opt.id) } : g))}
-                                                className="px-2.5 py-1 rounded-full bg-white/10 text-xs text-white hover:bg-rose-500/20"
-                                            >
-                                                {opt.name}{opt.price_delta > 0 ? ` (+${opt.price_delta})` : ''} ×
-                                            </button>
-                                        ))}
+                                        {(group.options || []).map((opt) => {
+                                            const linkedProd = opt.linked_product_id
+                                                ? catalogProducts.find((p) => p.product_id === opt.linked_product_id)
+                                                : null;
+                                            return (
+                                                <button
+                                                    key={opt.id}
+                                                    type="button"
+                                                    onClick={() => onChangeModifiers(modifierGroups.map((g) => g.id === group.id ? { ...g, options: g.options.filter((o) => o.id !== opt.id) } : g))}
+                                                    className="px-2.5 py-1 rounded-full bg-white/10 text-xs text-white hover:bg-rose-500/20"
+                                                >
+                                                    {opt.name}
+                                                    {opt.price_delta > 0 ? ` (+${opt.price_delta})` : ''}
+                                                    {linkedProd ? ` · ${linkedProd.name} ×${opt.linked_quantity ?? 1}` : ''}
+                                                    {' ×'}
+                                                </button>
+                                            );
+                                        })}
                                     </div>
-                                    <div className="flex gap-2">
+                                    <div className="flex flex-wrap gap-2">
                                         <input
                                             type="text"
                                             value={draft.name}
                                             onChange={(e) => setOptionDrafts((prev) => ({ ...prev, [group.id]: { ...draft, name: e.target.value } }))}
                                             placeholder="Ex. : Fromage, Sauce algérienne..."
-                                            className="flex-1 bg-black/20 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white outline-none"
+                                            className="flex-1 min-w-[140px] bg-black/20 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white outline-none"
                                         />
                                         <input
                                             type="number"
@@ -148,6 +186,37 @@ export default function DishOptionsEditor({
                                             placeholder="+ Prix"
                                             className="w-24 bg-black/20 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white outline-none"
                                         />
+                                        <select
+                                            value={draft.linkedProductId || ''}
+                                            onChange={(e) =>
+                                                setOptionDrafts((prev) => ({
+                                                    ...prev,
+                                                    [group.id]: { ...draft, linkedProductId: e.target.value, linkedQty: draft.linkedQty || '1' },
+                                                }))
+                                            }
+                                            className="max-w-[180px] bg-black/20 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white outline-none"
+                                        >
+                                            <option value="">Aucun stock lié</option>
+                                            {catalogProducts.slice(0, 60).map((prod) => (
+                                                <option key={prod.product_id} value={prod.product_id}>
+                                                    {prod.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {Boolean(draft.linkedProductId) && (
+                                            <input
+                                                type="number"
+                                                min="0.1"
+                                                step="0.1"
+                                                value={draft.linkedQty || '1'}
+                                                onChange={(e) =>
+                                                    setOptionDrafts((prev) => ({ ...prev, [group.id]: { ...draft, linkedQty: e.target.value } }))
+                                                }
+                                                placeholder="Qté"
+                                                title="Quantité déstockée"
+                                                className="w-20 bg-black/20 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white outline-none"
+                                            />
+                                        )}
                                         <button type="button" onClick={() => addOption(group.id)} className="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold">
                                             <Plus size={14} />
                                         </button>

@@ -53,7 +53,7 @@ export default function TablesScreen() {
   );
 
   const openTableInPos = (table: TableItem) => {
-    router.push({ pathname: '/(tabs)/pos', params: { table_id: table.table_id } } as any);
+    router.push({ pathname: '/(tabs)/pos', params: { table_id: table.table_id, open_nonce: String(Date.now()) } } as any);
   };
 
   const runAction = async (table: TableItem, action: 'reserve' | 'seat' | 'clean' | 'free') => {

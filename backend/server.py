@@ -41,6 +41,7 @@ from pymongo.errors import DuplicateKeyError
 import base64
 from fastapi.staticfiles import StaticFiles
 from collections import defaultdict
+from collections.abc import Mapping
 import random
 from measurement_utils import (
     build_sale_quantity_context,
@@ -23479,21 +23480,26 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         qty = quantity_context["quantity"]
-        base_unit_price = float(product["selling_price"])
-        raw_unit_price = item.get("price")
-        if raw_unit_price is not None:
-            effective_unit_price = max(0.0, float(raw_unit_price))
-            derived_discount = round(max(0.0, (base_unit_price - effective_unit_price) * qty), 2)
-            item_discount = round(float(item.get("discount_amount", derived_discount)), 2)
-            line_total = round(effective_unit_price * qty, 2)
-        else:
-            item_discount = round(float(item.get("discount_amount", 0.0)), 2)
-            line_total = round(max(0.0, (base_unit_price * qty) - item_discount), 2)
-            effective_unit_price = round(line_total / qty, 2) if qty else base_unit_price
-        item_tax_rate = _resolve_product_tax_rate(product, tax_settings["tax_enabled"], tax_settings["tax_rate"])
+        addon_info = await _resolve_and_validate_item_addons(
+            product,
+            item.get("selected_modifiers"),
+            item.get("combo_choices"),
+            owner_id,
+        )
+        selected_modifiers = addon_info["selected_modifiers"]
+        combo_choices = addon_info["combo_choices"]
+        modifiers_delta = addon_info["modifiers_delta"]
+        item_purchase_price = round(float(product.get("purchase_price", 0.0) or 0.0) + addon_info["addons_cost"], 2)
 
-        selected_modifiers = item.get("selected_modifiers") or []
-        combo_choices = item.get("combo_choices") or []
+        base_unit_price = float(product["selling_price"])
+        effective_unit_price, item_discount, line_total = _compute_addon_adjusted_pricing(
+            product,
+            item,
+            qty,
+            modifiers_delta,
+            bool(selected_modifiers or combo_choices),
+        )
+        item_tax_rate = _resolve_product_tax_rate(product, tax_settings["tax_enabled"], tax_settings["tax_rate"])
         existing = next((
             i for i in sale_items_raw
             if not i.get("voided")
@@ -23521,7 +23527,7 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
                 "product_id": prod_id,
                 "product_name": product["name"],
                 "quantity": qty,
-                "purchase_price": product.get("purchase_price", 0.0),
+                "purchase_price": item_purchase_price,
                 "selling_price": effective_unit_price,
                 "discount_amount": item_discount,
                 "total": round(line_total, 2),
@@ -23869,6 +23875,8 @@ async def cancel_sale(
     acting_user = user.model_copy(update={"active_store_id": locked_sale.get("store_id") or user.active_store_id})
     try:
         for item in locked_sale.get("items") or []:
+            if item.get("voided"):
+                continue
             product_id = item.get("product_id")
             if not product_id:
                 continue
@@ -23876,6 +23884,7 @@ async def cancel_sale(
             if not product_doc:
                 raise HTTPException(status_code=404, detail=f"Produit {product_id} introuvable pour remise en stock")
 
+            restored_qty = round_quantity(item.get("quantity", 0) or 0)
             normalized_product = normalize_product_measurement_fields(product_doc)
             product_mode = (normalized_product.get("production_mode") or "prepped").lower()
             if product_mode in ("prepped", "hybrid"):
@@ -23884,11 +23893,12 @@ async def cancel_sale(
                     StockMovementCreate(
                         product_id=product_id,
                         type="in",
-                        quantity=round_quantity(item.get("quantity", 0) or 0),
+                        quantity=restored_qty,
                         reason="stock.reasons.sale_cancelled",
                     ),
                     acting_user,
                 )
+            await _restore_sale_item_addons_inventory(item, restored_qty, owner_id, acting_user)
 
         customer_effects = {
             "credit_debt_applied": _round_money(
@@ -25429,6 +25439,250 @@ async def _apply_sale_item_inventory(product: dict, quantity: float, user: User,
         await _consume_recipe_ingredients(recipe, quantity, user, suppress_errors=suppress_errors)
 
 
+def _compute_addon_adjusted_pricing(
+    product: Mapping[str, Any],
+    item: Mapping[str, Any],
+    qty: float,
+    modifiers_delta: float,
+    has_addons: bool,
+) -> tuple:
+    base_unit_price = float(product["selling_price"])
+    expected_unit_price = round(base_unit_price + modifiers_delta, 2)
+    raw_unit_price = item.get("price")
+    if raw_unit_price is not None:
+        client_unit_price = max(0.0, float(raw_unit_price))
+        explicit_discount = round(float(item.get("discount_amount", 0.0) or 0.0), 2)
+        if has_addons and explicit_discount <= 0:
+            effective_unit_price = max(expected_unit_price, client_unit_price)
+        else:
+            effective_unit_price = client_unit_price
+        derived_discount = round(max(0.0, (expected_unit_price - effective_unit_price) * qty), 2)
+        item_discount = round(float(item.get("discount_amount", derived_discount)), 2)
+        line_total = round(effective_unit_price * qty, 2)
+    else:
+        item_discount = round(float(item.get("discount_amount", 0.0)), 2)
+        line_total = round(max(0.0, (expected_unit_price * qty) - item_discount), 2)
+        effective_unit_price = round(line_total / qty, 2) if qty else expected_unit_price
+    return effective_unit_price, item_discount, line_total
+
+
+def _collect_sale_item_addon_stocks(item: Mapping[str, Any], quantity: float) -> List[tuple]:
+    """Collecte les paires (product_id, quantite) a destocker ou restocker pour les options et formules."""
+    qty = float(quantity or 0.0)
+    if qty <= 0:
+        return []
+    entries: List[tuple] = []
+    for choice in item.get("combo_choices") or []:
+        if isinstance(choice, Mapping) and choice.get("product_id"):
+            entries.append((str(choice["product_id"]), round_quantity(qty)))
+    for mod in item.get("selected_modifiers") or []:
+        if isinstance(mod, Mapping) and mod.get("linked_product_id"):
+            linked_qty = max(0.001, float(mod.get("linked_quantity") or 1.0))
+            entries.append((str(mod["linked_product_id"]), round_quantity(qty * linked_qty)))
+    return entries
+
+
+async def _resolve_and_validate_item_addons(
+    product: Mapping[str, Any],
+    raw_modifiers: Any,
+    raw_combo_choices: Any,
+    owner_id: str,
+) -> Dict[str, Any]:
+    """Valide les modificateurs et choix de formule contre le catalogue et calcule delta prix + cout de revient."""
+    if raw_modifiers is None:
+        raw_modifiers = []
+    elif not isinstance(raw_modifiers, list):
+        raise HTTPException(status_code=400, detail="Format de modificateurs invalide")
+
+    if raw_combo_choices is None:
+        raw_combo_choices = []
+    elif not isinstance(raw_combo_choices, list):
+        raise HTTPException(status_code=400, detail="Format de formule invalide")
+
+    product_name = product.get("name") or "ce produit"
+    modifier_groups = product.get("modifier_groups") or []
+    combo_components = product.get("combo_components") or []
+
+    group_counts: Dict[int, int] = {}
+    seen_group_options: Dict[tuple, bool] = {}
+    sanitized_modifiers: List[dict] = []
+
+    for mod in raw_modifiers:
+        if not isinstance(mod, Mapping):
+            raise HTTPException(status_code=400, detail="Option invalide")
+        in_group_id = str(mod.get("group_id") or "").strip()
+        in_opt_id = str(mod.get("option_id") or "").strip()
+        in_group_name = str(mod.get("group_name") or "").strip().casefold()
+        in_opt_name = str(mod.get("option_name") or "").strip().casefold()
+
+        matched_group_idx = None
+        matched_group = None
+        matched_opt_idx = None
+        matched_opt = None
+
+        for g_idx, grp in enumerate(modifier_groups):
+            if not isinstance(grp, Mapping):
+                continue
+            grp_id = str(grp.get("id") or "").strip()
+            grp_name = str(grp.get("name") or "").strip().casefold()
+            group_matches_id = bool(in_group_id and grp_id == in_group_id)
+            group_matches_name = bool(in_group_name and grp_name == in_group_name)
+            if in_group_id and not group_matches_id and not group_matches_name:
+                continue
+            if not in_group_id and in_group_name and not group_matches_name:
+                continue
+
+            for o_idx, opt in enumerate(grp.get("options") or []):
+                if not isinstance(opt, Mapping):
+                    continue
+                opt_id = str(opt.get("id") or "").strip()
+                opt_name = str(opt.get("name") or "").strip().casefold()
+                if (in_opt_id and opt_id == in_opt_id) or (in_opt_name and opt_name == in_opt_name):
+                    matched_group_idx = g_idx
+                    matched_group = grp
+                    matched_opt_idx = o_idx
+                    matched_opt = opt
+                    break
+            if matched_opt is not None:
+                break
+
+        if matched_opt is None or matched_group is None or matched_group_idx is None:
+            label = mod.get("option_name") or mod.get("option_id") or "?"
+            raise HTTPException(status_code=400, detail=f"Option invalide pour {product_name} : {label}")
+
+        opt_key = (matched_group_idx, matched_opt_idx)
+        if opt_key in seen_group_options:
+            continue
+        seen_group_options[opt_key] = True
+
+        new_count = group_counts.get(matched_group_idx, 0) + 1
+        if not bool(matched_group.get("multi_select", True)) and new_count > 1:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Une seule option autorisée pour {matched_group.get('name') or 'ce groupe'}",
+            )
+        group_counts[matched_group_idx] = new_count
+
+        linked_pid = str(matched_opt.get("linked_product_id")).strip() if matched_opt.get("linked_product_id") else None
+        linked_qty = (
+            round_quantity(max(0.001, float(matched_opt.get("linked_quantity", 1.0) or 1.0)))
+            if linked_pid
+            else None
+        )
+        sanitized_modifiers.append({
+            "group_id": matched_group.get("id"),
+            "group_name": matched_group.get("name") or "",
+            "option_id": matched_opt.get("id"),
+            "option_name": matched_opt.get("name") or "",
+            "price_delta": round(max(0.0, float(matched_opt.get("price_delta", 0.0) or 0.0)), 2),
+            "linked_product_id": linked_pid,
+            "linked_quantity": linked_qty,
+        })
+
+    for g_idx, grp in enumerate(modifier_groups):
+        if not isinstance(grp, Mapping):
+            continue
+        if grp.get("required") and (grp.get("options") or []) and group_counts.get(g_idx, 0) == 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Option obligatoire manquante pour {product_name} : {grp.get('name') or ''}",
+            )
+
+    combo_counts: Dict[int, int] = {}
+    sanitized_combos: List[dict] = []
+
+    for choice in raw_combo_choices:
+        if not isinstance(choice, Mapping):
+            raise HTTPException(status_code=400, detail="Choix de formule invalide")
+        in_comp_id = str(choice.get("component_id") or "").strip()
+        in_label = str(choice.get("label") or "").strip().casefold()
+        in_pid = str(choice.get("product_id") or "").strip()
+        if not in_pid:
+            raise HTTPException(status_code=400, detail="Produit de formule manquant")
+
+        matched_comp_idx = None
+        matched_comp = None
+        for c_idx, comp in enumerate(combo_components):
+            if not isinstance(comp, Mapping):
+                continue
+            comp_id = str(comp.get("id") or "").strip()
+            comp_label = str(comp.get("label") or "").strip().casefold()
+            if in_comp_id and comp_id == in_comp_id:
+                matched_comp_idx = c_idx
+                matched_comp = comp
+                break
+            if in_label and comp_label == in_label:
+                matched_comp_idx = c_idx
+                matched_comp = comp
+                break
+
+        if matched_comp is None or matched_comp_idx is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Composant de formule invalide pour {product_name} : {choice.get('label') or in_comp_id or '?'}",
+            )
+
+        allowed_pids = {str(pid) for pid in (matched_comp.get("product_ids") or [])}
+        if in_pid not in allowed_pids:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Produit non autorisé dans la formule {matched_comp.get('label') or ''}",
+            )
+
+        new_c_count = combo_counts.get(matched_comp_idx, 0) + 1
+        if new_c_count > 1:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Un seul choix autorisé pour {matched_comp.get('label') or 'ce composant'}",
+            )
+        combo_counts[matched_comp_idx] = new_c_count
+
+        sanitized_combos.append({
+            "component_id": matched_comp.get("id"),
+            "label": matched_comp.get("label") or "",
+            "product_id": in_pid,
+            "product_name": str(choice.get("product_name") or ""),
+        })
+
+    for c_idx, comp in enumerate(combo_components):
+        if not isinstance(comp, Mapping):
+            continue
+        if comp.get("required") and (comp.get("product_ids") or []) and combo_counts.get(c_idx, 0) == 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Choix de formule obligatoire manquant pour {product_name} : {comp.get('label') or ''}",
+            )
+
+    needed_ids = {
+        *(m["linked_product_id"] for m in sanitized_modifiers if m.get("linked_product_id")),
+        *(c["product_id"] for c in sanitized_combos if c.get("product_id")),
+    }
+    addon_docs: Dict[str, dict] = {}
+    for pid in needed_ids:
+        doc = await db.products.find_one({"product_id": pid, "user_id": owner_id}, {"_id": 0, "product_id": 1, "name": 1, "purchase_price": 1})
+        if doc:
+            addon_docs[pid] = doc
+
+    addons_cost = 0.0
+    for m in sanitized_modifiers:
+        lpid = m.get("linked_product_id")
+        if lpid and lpid in addon_docs:
+            addons_cost += float(addon_docs[lpid].get("purchase_price", 0.0) or 0.0) * float(m.get("linked_quantity") or 1.0)
+    for c in sanitized_combos:
+        cdoc = addon_docs.get(c["product_id"])
+        if cdoc:
+            c["product_name"] = cdoc.get("name") or c.get("product_name") or ""
+            addons_cost += float(cdoc.get("purchase_price", 0.0) or 0.0)
+
+    modifiers_delta = round(sum(float(m.get("price_delta", 0.0) or 0.0) for m in sanitized_modifiers), 2)
+    return {
+        "selected_modifiers": sanitized_modifiers,
+        "combo_choices": sanitized_combos,
+        "modifiers_delta": modifiers_delta,
+        "addons_cost": round(addons_cost, 2),
+    }
+
+
 async def _apply_sale_item_addons_inventory(
     item: Mapping[str, Any],
     quantity: float,
@@ -25437,17 +25691,35 @@ async def _apply_sale_item_addons_inventory(
     suppress_errors: bool = True,
 ) -> None:
     """Déstocke les boissons/accompagnements d'une formule et les suppléments liés à un produit du stock."""
-    addon_product_ids: List[str] = []
-    for choice in item.get("combo_choices") or []:
-        if isinstance(choice, Mapping) and choice.get("product_id"):
-            addon_product_ids.append(str(choice["product_id"]))
-    for mod in item.get("selected_modifiers") or []:
-        if isinstance(mod, Mapping) and mod.get("linked_product_id"):
-            addon_product_ids.append(str(mod["linked_product_id"]))
-    for addon_id in addon_product_ids:
+    for addon_id, addon_qty in _collect_sale_item_addon_stocks(item, quantity):
         addon_doc = await db.products.find_one({"product_id": addon_id, "user_id": owner_id})
         if addon_doc:
-            await _apply_sale_item_inventory(addon_doc, quantity, user, suppress_errors=suppress_errors)
+            await _apply_sale_item_inventory(addon_doc, addon_qty, user, suppress_errors=suppress_errors)
+
+
+async def _restore_sale_item_addons_inventory(
+    item: Mapping[str, Any],
+    quantity: float,
+    owner_id: str,
+    user: User,
+) -> None:
+    """Remet en stock les boissons/accompagnements de formule et suppléments liés lors d'une annulation."""
+    for addon_id, addon_qty in _collect_sale_item_addon_stocks(item, quantity):
+        addon_doc = await db.products.find_one({"product_id": addon_id, "user_id": owner_id}, {"_id": 0})
+        if not addon_doc:
+            continue
+        normalized_addon = normalize_product_measurement_fields(addon_doc)
+        addon_mode = (normalized_addon.get("production_mode") or "prepped").lower()
+        if addon_mode in ("prepped", "hybrid"):
+            await create_stock_movement(
+                StockMovementCreate(
+                    product_id=addon_id,
+                    type="in",
+                    quantity=round_quantity(addon_qty),
+                    reason="stock.reasons.sale_cancelled",
+                ),
+                user,
+            )
 
 
 async def _next_daily_order_number(owner_id: str, store_id: Optional[str]) -> int:
@@ -25837,20 +26109,24 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
             if current_qty < qty:
                 raise HTTPException(status_code=400, detail=f"Stock insuffisant pour {product['name']} ({current_qty} disponible(s))")
 
-        selected_modifiers = item.get("selected_modifiers") or []
-        combo_choices = item.get("combo_choices") or []
-        modifiers_delta = sum(float(m.get("price_delta", 0) or 0) for m in selected_modifiers if isinstance(m, Mapping))
+        addon_info = await _resolve_and_validate_item_addons(
+            product,
+            item.get("selected_modifiers"),
+            item.get("combo_choices"),
+            owner_id,
+        )
+        selected_modifiers = addon_info["selected_modifiers"]
+        combo_choices = addon_info["combo_choices"]
+        modifiers_delta = addon_info["modifiers_delta"]
+        item_purchase_price = round(float(product.get("purchase_price", 0.0) or 0.0) + addon_info["addons_cost"], 2)
         base_unit_price = float(product["selling_price"])
-        raw_unit_price = item.get("price")
-        if raw_unit_price is not None:
-            effective_unit_price = max(0.0, float(raw_unit_price))
-            derived_discount = round(max(0.0, (base_unit_price + modifiers_delta - effective_unit_price) * qty), 2)
-            item_discount = round(float(item.get("discount_amount", derived_discount)), 2)
-            line_total = round(effective_unit_price * qty, 2)
-        else:
-            item_discount = round(float(item.get("discount_amount", 0.0)), 2)
-            line_total = round(max(0.0, ((base_unit_price + modifiers_delta) * qty) - item_discount), 2)
-            effective_unit_price = round(line_total / qty, 2) if qty else base_unit_price
+        effective_unit_price, item_discount, line_total = _compute_addon_adjusted_pricing(
+            product,
+            item,
+            qty,
+            modifiers_delta,
+            bool(selected_modifiers or combo_choices),
+        )
 
         item_tax_rate = _resolve_product_tax_rate(product, tax_enabled, store_tax_rate)
         item_tax_amount = _compute_tax_amount_from_total(line_total, item_tax_rate, tax_mode)
@@ -25859,7 +26135,7 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
             "product_id": prod_id,
             "product_name": product["name"],
             "quantity": qty,
-            "purchase_price": product.get("purchase_price", 0.0),
+            "purchase_price": item_purchase_price,
             "selling_price": effective_unit_price,
             "discount_amount": item_discount,
             "total": line_total,

@@ -2047,7 +2047,7 @@
         },
         "f2": {
           "t": "Options, suppléments & formules",
-          "d": "Choisissez les sauces, cuissons, suppléments payants et boissons de formule : la caisse déstocke automatiquement la boisson choisie."
+          "d": "Configurez des groupes à choix unique ou multiple, liez vos suppléments et boissons de formule au stock : le coût de revient et le déstockage sont calculés automatiquement."
         },
         "f3": {
           "t": "Envoi cuisine & Fast-food",
@@ -6675,7 +6675,7 @@
       },
       "s2": {
         "t": "Options, suppléments & formules",
-        "d": "Personnalisez chaque plat (sauces, suppléments payants, boisson de formule) avant de l'ajouter au panier."
+        "d": "Personnalisez chaque plat (cuisson en choix unique, sauces, suppléments liés au stock, boisson de formule) avec recalcul du prix, de la marge et remise en stock en cas d'annulation."
       },
       "s3": {
         "t": "Envoi cuisine / Fast-food",

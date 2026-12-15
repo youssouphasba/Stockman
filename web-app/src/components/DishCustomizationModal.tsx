@@ -5,13 +5,17 @@ import { X, PlusCircle } from 'lucide-react';
 import type { ProductComboComponent, ProductModifierGroup } from '../services/api';
 
 export type SelectedModifierChoice = {
+    group_id?: string;
     group_name: string;
+    option_id?: string;
     option_name: string;
     price_delta: number;
     linked_product_id?: string | null;
+    linked_quantity?: number | null;
 };
 
 export type SelectedComboChoice = {
+    component_id?: string;
     label: string;
     product_id: string;
     product_name: string;
@@ -97,10 +101,13 @@ export default function DishCustomizationModal({
             for (const opt of group.options || []) {
                 if (chosen.includes(opt.id)) {
                     out.push({
+                        group_id: group.id,
                         group_name: group.name,
+                        option_id: opt.id,
                         option_name: opt.name,
                         price_delta: Number(opt.price_delta || 0),
                         linked_product_id: opt.linked_product_id || null,
+                        linked_quantity: opt.linked_product_id ? Number(opt.linked_quantity || 1) : null,
                     });
                 }
             }
@@ -116,6 +123,7 @@ export default function DishCustomizationModal({
             const found = allProducts.find((p) => p.product_id === id);
             if (found) {
                 out.push({
+                    component_id: comp.id,
                     label: comp.label,
                     product_id: found.product_id,
                     product_name: found.name,

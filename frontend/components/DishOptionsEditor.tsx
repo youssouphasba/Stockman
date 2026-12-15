@@ -23,7 +23,9 @@ export default function DishOptionsEditor({
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(modifierGroups.length > 0 || comboComponents.length > 0);
   const [newGroupName, setNewGroupName] = useState('');
-  const [optionDrafts, setOptionDrafts] = useState<Record<string, { name: string; price: string }>>({});
+  const [optionDrafts, setOptionDrafts] = useState<
+    Record<string, { name: string; price: string; linkedProductId?: string; linkedQty?: string; showStockPicker?: boolean }>
+  >({});
   const [newComboLabel, setNewComboLabel] = useState('');
 
   const addGroup = () => {
@@ -45,6 +47,9 @@ export default function DishOptionsEditor({
     const draft = optionDrafts[groupId];
     if (!draft?.name?.trim()) return;
     const priceDelta = parseFloat((draft.price || '0').replace(',', '.')) || 0;
+    const linkedId = draft.linkedProductId || null;
+    const parsedLinkedQty = parseFloat((draft.linkedQty || '1').replace(',', '.'));
+    const linkedQty = linkedId ? (Number.isFinite(parsedLinkedQty) && parsedLinkedQty > 0 ? parsedLinkedQty : 1) : null;
     onChangeModifiers(
       modifierGroups.map((g) =>
         g.id === groupId
@@ -52,13 +57,22 @@ export default function DishOptionsEditor({
               ...g,
               options: [
                 ...(g.options || []),
-                { id: `opt_${Date.now()}`, name: draft.name.trim(), price_delta: Math.max(0, priceDelta) },
+                {
+                  id: `opt_${Date.now()}`,
+                  name: draft.name.trim(),
+                  price_delta: Math.max(0, priceDelta),
+                  linked_product_id: linkedId,
+                  linked_quantity: linkedQty,
+                },
               ],
             }
           : g
       )
     );
-    setOptionDrafts((prev) => ({ ...prev, [groupId]: { name: '', price: '' } }));
+    setOptionDrafts((prev) => ({
+      ...prev,
+      [groupId]: { name: '', price: '', linkedProductId: '', linkedQty: '1', showStockPicker: false },
+    }));
   };
 
   const addComboComponent = () => {
@@ -113,6 +127,13 @@ export default function DishOptionsEditor({
                     <Text style={{ color: colors.text, fontWeight: '700', fontSize: FontSize.sm }}>{group.name}</Text>
                     <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
                       <TouchableOpacity
+                        onPress={() => onChangeModifiers(modifierGroups.map((g) => g.id === group.id ? { ...g, multi_select: !(g.multi_select !== false) } : g))}
+                      >
+                        <Text style={{ color: group.multi_select !== false ? colors.info : colors.primary, fontSize: 11, fontWeight: '700' }}>
+                          {group.multi_select !== false ? 'Choix multiple' : 'Choix unique'}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
                         onPress={() => onChangeModifiers(modifierGroups.map((g) => g.id === group.id ? { ...g, required: !g.required } : g))}
                       >
                         <Text style={{ color: group.required ? colors.warning : colors.textMuted, fontSize: 11, fontWeight: '700' }}>
@@ -128,17 +149,25 @@ export default function DishOptionsEditor({
                   </View>
 
                   <View style={styles.chipsWrap}>
-                    {(group.options || []).map((opt) => (
-                      <TouchableOpacity
-                        key={opt.id}
-                        onPress={() => onChangeModifiers(modifierGroups.map((g) => g.id === group.id ? { ...g, options: g.options.filter((o) => o.id !== opt.id) } : g))}
-                        style={[styles.chip, { borderColor: colors.glassBorder, backgroundColor: colors.glass }]}
-                      >
-                        <Text style={{ color: colors.text, fontSize: 11, fontWeight: '600' }}>
-                          {opt.name}{opt.price_delta > 0 ? ` (+${opt.price_delta})` : ''} ×
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
+                    {(group.options || []).map((opt) => {
+                      const linkedProd = opt.linked_product_id
+                        ? catalogProducts.find((p) => p.product_id === opt.linked_product_id)
+                        : null;
+                      return (
+                        <TouchableOpacity
+                          key={opt.id}
+                          onPress={() => onChangeModifiers(modifierGroups.map((g) => g.id === group.id ? { ...g, options: g.options.filter((o) => o.id !== opt.id) } : g))}
+                          style={[styles.chip, { borderColor: colors.glassBorder, backgroundColor: colors.glass }]}
+                        >
+                          <Text style={{ color: colors.text, fontSize: 11, fontWeight: '600' }}>
+                            {opt.name}
+                            {opt.price_delta > 0 ? ` (+${opt.price_delta})` : ''}
+                            {linkedProd ? ` · ${linkedProd.name} ×${opt.linked_quantity ?? 1}` : ''}
+                            {' ×'}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
 
                   <View style={styles.inlineForm}>
@@ -157,10 +186,101 @@ export default function DishOptionsEditor({
                       placeholderTextColor={colors.textMuted}
                       style={[styles.smallInput, { flex: 1, color: colors.text, borderColor: colors.divider }]}
                     />
+                    <TouchableOpacity
+                      onPress={() =>
+                        setOptionDrafts((prev) => ({
+                          ...prev,
+                          [group.id]: { ...draft, showStockPicker: !draft.showStockPicker },
+                        }))
+                      }
+                      style={[
+                        styles.addMiniBtn,
+                        {
+                          borderWidth: 1,
+                          borderColor: draft.linkedProductId ? colors.primary : colors.divider,
+                          backgroundColor: draft.linkedProductId ? colors.primary + '22' : 'transparent',
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name="cube-outline"
+                        size={16}
+                        color={draft.linkedProductId ? colors.primary : colors.textMuted}
+                      />
+                    </TouchableOpacity>
                     <TouchableOpacity onPress={() => addOptionToGroup(group.id)} style={[styles.addMiniBtn, { backgroundColor: colors.primary }]}>
                       <Ionicons name="add" size={16} color="#fff" />
                     </TouchableOpacity>
                   </View>
+
+                  {draft.showStockPicker && (
+                    <View style={{ gap: 6, paddingTop: 4 }}>
+                      <Text style={{ color: colors.textMuted, fontSize: 11 }}>
+                        Déstockage lié (optionnel) :
+                      </Text>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                        <TouchableOpacity
+                          onPress={() =>
+                            setOptionDrafts((prev) => ({
+                              ...prev,
+                              [group.id]: { ...draft, linkedProductId: '', linkedQty: '1' },
+                            }))
+                          }
+                          style={[
+                            styles.chip,
+                            {
+                              borderColor: !draft.linkedProductId ? colors.primary : colors.divider,
+                              backgroundColor: !draft.linkedProductId ? colors.primary + '22' : 'transparent',
+                            },
+                          ]}
+                        >
+                          <Text style={{ color: !draft.linkedProductId ? colors.primary : colors.textMuted, fontSize: 11 }}>
+                            Aucun
+                          </Text>
+                        </TouchableOpacity>
+                        {catalogProducts.slice(0, 40).map((prod) => {
+                          const isSelected = draft.linkedProductId === prod.product_id;
+                          return (
+                            <TouchableOpacity
+                              key={prod.product_id}
+                              onPress={() =>
+                                setOptionDrafts((prev) => ({
+                                  ...prev,
+                                  [group.id]: { ...draft, linkedProductId: prod.product_id, linkedQty: draft.linkedQty || '1' },
+                                }))
+                              }
+                              style={[
+                                styles.chip,
+                                {
+                                  borderColor: isSelected ? colors.primary : colors.divider,
+                                  backgroundColor: isSelected ? colors.primary + '22' : 'transparent',
+                                },
+                              ]}
+                            >
+                              <Text style={{ color: isSelected ? colors.primary : colors.textSecondary, fontSize: 11, fontWeight: '600' }}>
+                                {prod.name}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </ScrollView>
+                      {Boolean(draft.linkedProductId) && (
+                        <View style={styles.inlineForm}>
+                          <Text style={{ color: colors.textMuted, fontSize: 11 }}>Quantité déstockée :</Text>
+                          <TextInput
+                            value={draft.linkedQty || '1'}
+                            onChangeText={(v) =>
+                              setOptionDrafts((prev) => ({ ...prev, [group.id]: { ...draft, linkedQty: v } }))
+                            }
+                            keyboardType="numeric"
+                            placeholder="1"
+                            placeholderTextColor={colors.textMuted}
+                            style={[styles.smallInput, { width: 70, color: colors.text, borderColor: colors.divider }]}
+                          />
+                        </View>
+                      )}
+                    </View>
+                  )}
                 </View>
               );
             })}

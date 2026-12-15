@@ -237,7 +237,7 @@ function POSWorkspace() {
     const [storeLookupDone, setStoreLookupDone] = useState(false);
 
     // Restaurant / Fast-food mode
-    const params = useLocalSearchParams<{ table_id?: string }>();
+    const params = useLocalSearchParams<{ table_id?: string; open_nonce?: string }>();
     const [restaurantMode, setRestaurantMode] = useState(false);
     const [restaurantServiceMode, setRestaurantServiceMode] = useState<RestaurantServiceMode>('table');
     const [serviceType, setServiceType] = useState<'dine_in' | 'takeaway' | 'delivery'>('dine_in');
@@ -633,14 +633,17 @@ function POSWorkspace() {
 
     useEffect(() => {
         const tableIdParam = typeof params?.table_id === 'string' ? params.table_id : null;
-        if (!tableIdParam || tableList.length === 0 || handledTableParamRef.current === tableIdParam) return;
+        const openNonce = typeof params?.open_nonce === 'string' ? params.open_nonce : '';
+        const paramKey = tableIdParam ? `${tableIdParam}:${openNonce}` : null;
+        if (!tableIdParam || !paramKey || tableList.length === 0 || handledTableParamRef.current === paramKey) return;
         const target = tableList.find((tb) => tb.table_id === tableIdParam);
         if (!target) return;
-        handledTableParamRef.current = tableIdParam;
+        handledTableParamRef.current = paramKey;
         setSelectedTable(target);
         setServiceType('dine_in');
         void loadOpenTableOrder(target);
-    }, [params?.table_id, tableList, loadOpenTableOrder]);
+        router.setParams({ table_id: undefined, open_nonce: undefined } as any);
+    }, [params?.table_id, params?.open_nonce, tableList, loadOpenTableOrder, router]);
 
     const confirmWeightedSelection = () => {
         if (!weightedDraftProduct) return;
@@ -1211,6 +1214,7 @@ function POSWorkspace() {
                 selectedCustomer: null
             }));
             setSelectedTable(null);
+            handledTableParamRef.current = null;
             setOpenOrderId(null);
             setShowSplitBillModal(false);
             setCovers(1);

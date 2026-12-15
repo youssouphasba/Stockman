@@ -434,6 +434,7 @@ export type ProductModifierOption = {
     name: string;
     price_delta: number;
     linked_product_id?: string | null;
+    linked_quantity?: number | null;
 };
 
 export type ProductModifierGroup = {
