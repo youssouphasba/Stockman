@@ -26,6 +26,7 @@ import { subUsers as subUsersApi, User, UserPermissions, stores as storesApi, St
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTranslation } from 'react-i18next';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
+import { STAFF_ROLE_PRESETS, StaffRolePresetKey } from '../../../shared/restaurant';
 
 const getDefaultPermissions = () => ({
     dashboard: 'read' as const,
@@ -69,6 +70,8 @@ export default function UsersScreen() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [name, setName] = useState('');
+    const [posPin, setPosPin] = useState('');
+    const [rolePreset, setRolePreset] = useState<StaffRolePresetKey | null>(null);
     const [permissions, setPermissions] = useState<Record<string, 'none' | 'read' | 'write'>>(getDefaultPermissions);
     const [accountRoles, setAccountRoles] = useState<('billing_admin' | 'org_admin')[]>([]);
     const [assignedStoreIds, setAssignedStoreIds] = useState<string[]>(getDefaultAssignedStores(currentUser));
@@ -104,6 +107,8 @@ export default function UsersScreen() {
         setEmail('');
         setPassword('');
         setName('');
+        setPosPin('');
+        setRolePreset(null);
         setPermissions(getDefaultPermissions());
         setAccountRoles([]);
         setAssignedStoreIds(getDefaultAssignedStores(currentUser));
@@ -159,6 +164,8 @@ export default function UsersScreen() {
                     account_roles: accountRoles,
                     store_ids: assignedStoreIds,
                     store_permissions: storePermissions,
+                    staff_role_preset: rolePreset,
+                    ...(posPin.trim() ? { pos_pin: posPin.trim() } : {}),
                 });
             } else {
                 const createdPassword = password.trim();
@@ -171,6 +178,8 @@ export default function UsersScreen() {
                     account_roles: accountRoles,
                     store_ids: assignedStoreIds,
                     store_permissions: storePermissions,
+                    staff_role_preset: rolePreset,
+                    ...(posPin.trim() ? { pos_pin: posPin.trim() } : {}),
                 });
 
                 Alert.alert(
@@ -216,6 +225,8 @@ export default function UsersScreen() {
         setEditingUser(user);
         setName(user.name);
         setEmail(user.email);
+        setPosPin('');
+        setRolePreset((user.staff_role_preset as StaffRolePresetKey) || null);
         setPermissions({ ...getDefaultPermissions(), ...(user.permissions || {}) });
         setAccountRoles(user.account_roles || []);
         setAssignedStoreIds(user.store_ids || getDefaultAssignedStores(currentUser));
@@ -475,6 +486,46 @@ export default function UsersScreen() {
                                         />
                                     </>
                                 )}
+
+                                <Text style={styles.inputLabel}>Code PIN rapide caisse (4 à 6 chiffres, optionnel)</Text>
+                                <TextInput
+                                    style={styles.input}
+                                    value={posPin}
+                                    onChangeText={(v) => setPosPin(v.replace(/\D/g, '').slice(0, 6))}
+                                    placeholder={editingUser?.has_pos_pin ? 'PIN déjà actif (laisser vide pour conserver)' : 'Ex. : 1234'}
+                                    keyboardType="number-pad"
+                                    secureTextEntry
+                                    maxLength={6}
+                                    placeholderTextColor={colors.textMuted}
+                                />
+
+                                <Text style={styles.sectionTitle}>Profil métier rapide</Text>
+                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                                    {STAFF_ROLE_PRESETS.map((preset) => {
+                                        const active = rolePreset === preset.key;
+                                        return (
+                                            <TouchableOpacity
+                                                key={preset.key}
+                                                onPress={() => {
+                                                    setRolePreset(preset.key);
+                                                    setPermissions({ ...preset.permissions });
+                                                }}
+                                                style={{
+                                                    paddingHorizontal: 12,
+                                                    paddingVertical: 7,
+                                                    borderRadius: BorderRadius.full,
+                                                    borderWidth: 1,
+                                                    borderColor: active ? colors.primary : colors.divider,
+                                                    backgroundColor: active ? colors.primary + '22' : 'transparent',
+                                                }}
+                                            >
+                                                <Text style={{ color: active ? colors.primary : colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                                                    {preset.label}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
 
                                 <Text style={styles.sectionTitle}>{t('users.permissions_section_title')}</Text>
                                 {renderPermissionRow(t('users.dashboard_label', 'Tableau de bord'), 'dashboard')}

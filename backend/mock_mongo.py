@@ -53,6 +53,9 @@ class AsyncCollection:
     async def update_one(self, filter, update, *args, **kwargs):
         return self._col.update_one(filter, update, *args, **kwargs)
 
+    async def update_many(self, filter, update, *args, **kwargs):
+        return self._col.update_many(filter, update, *args, **kwargs)
+
     async def find_one_and_update(self, filter, update, *args, **kwargs):
         return self._col.find_one_and_update(filter, update, *args, **kwargs)
         

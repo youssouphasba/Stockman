@@ -13,8 +13,13 @@ import {
     Layers,
     RefreshCw,
     ChevronDown,
+    Map,
+    LayoutGrid,
+    GitMerge,
+    Move,
 } from 'lucide-react';
 import { tables as tablesApi } from '../services/api';
+import { TABLE_SHAPES, TABLE_ZONES, type TableShape } from '../../../shared/restaurant';
 
 interface Table {
     table_id: string;
@@ -25,6 +30,11 @@ interface Table {
     occupied_since?: string;
     current_amount?: number;
     covers?: number;
+    zone?: string;
+    pos_x?: number | null;
+    pos_y?: number | null;
+    shape?: TableShape;
+    merged_table_names?: string[];
 }
 
 interface TableManagementProps {
@@ -110,10 +120,11 @@ interface ContextMenuProps {
     onClose: () => void;
     onAction: (table: Table, action: 'reserve' | 'seat' | 'clean' | 'free') => void;
     onTransfer: (table: Table) => void;
+    onMerge: (table: Table) => void;
     onDelete: (id: string) => void;
 }
 
-function ContextMenu({ table, position, onClose, onAction, onTransfer, onDelete }: ContextMenuProps) {
+function ContextMenu({ table, position, onClose, onAction, onTransfer, onMerge, onDelete }: ContextMenuProps) {
     const menuRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -169,15 +180,26 @@ function ContextMenu({ table, position, onClose, onAction, onTransfer, onDelete 
                     );
                 })}
                 {table.status === 'occupied' && (
-                    <button
-                        onClick={() => {
-                            onTransfer(table);
-                            onClose();
-                        }}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-sky-300 transition-colors hover:bg-white/5"
-                    >
-                        <Layers size={13} /> Transférer la table
-                    </button>
+                    <>
+                        <button
+                            onClick={() => {
+                                onTransfer(table);
+                                onClose();
+                            }}
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-sky-300 transition-colors hover:bg-white/5"
+                        >
+                            <Layers size={13} /> Transférer la table
+                        </button>
+                        <button
+                            onClick={() => {
+                                onMerge(table);
+                                onClose();
+                            }}
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-violet-300 transition-colors hover:bg-white/5"
+                        >
+                            <GitMerge size={13} /> Fusionner des tables
+                        </button>
+                    </>
                 )}
                 <div className="my-1 border-t border-white/10" />
                 <button
@@ -300,11 +322,19 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState<FilterTab>('all');
     const [showCreate, setShowCreate] = useState(false);
+    const [viewMode, setViewMode] = useState<'grid' | 'floorplan'>('grid');
+    const [selectedZone, setSelectedZone] = useState<string>('Toutes');
+    const [editPlanMode, setEditPlanMode] = useState(false);
+    const [movingTableId, setMovingTableId] = useState<string | null>(null);
     const [newName, setNewName] = useState('');
     const [newCapacity, setNewCapacity] = useState(4);
+    const [newZone, setNewZone] = useState<string>('Salle');
+    const [newShape, setNewShape] = useState<TableShape>('square');
     const [saving, setSaving] = useState(false);
     const [contextMenu, setContextMenu] = useState<{ table: Table; position: { x: number; y: number } } | null>(null);
     const [transferSource, setTransferSource] = useState<Table | null>(null);
+    const [mergeTarget, setMergeTarget] = useState<Table | null>(null);
+    const [mergeSelectedIds, setMergeSelectedIds] = useState<string[]>([]);
     const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
 
     const load = useCallback(async () => {
@@ -348,10 +378,20 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
         if (!newName.trim()) return;
         setSaving(true);
         try {
-            const created = await tablesApi.create({ name: newName.trim(), capacity: newCapacity });
+            const idx = tableList.length;
+            const created = await tablesApi.create({
+                name: newName.trim(),
+                capacity: newCapacity,
+                zone: newZone,
+                shape: newShape,
+                pos_x: Math.min(88, 15 + ((idx % 5) * 18)),
+                pos_y: Math.min(88, 18 + (Math.floor(idx / 5) * 24)),
+            });
             setTableList(prev => [...prev, created]);
             setNewName('');
             setNewCapacity(4);
+            setNewZone('Salle');
+            setNewShape('square');
             setShowCreate(false);
         } catch (err) {
             console.error('Failed to create table:', err);
@@ -409,6 +449,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                     onClose={() => setContextMenu(null)}
                     onAction={handleTableAction}
                     onTransfer={(t) => setTransferSource(t)}
+                    onMerge={(tbl) => { setMergeTarget(tbl); setMergeSelectedIds([]); }}
                     onDelete={handleDelete}
                 />
             )}
@@ -525,6 +566,26 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                                     className="w-28 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white outline-none focus:border-primary/50"
                                 />
                             </div>
+                            <div className="flex flex-col gap-1.5">
+                                <label className="text-xs font-medium text-slate-400">Zone</label>
+                                <select
+                                    value={newZone}
+                                    onChange={e => setNewZone(e.target.value)}
+                                    className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-white outline-none focus:border-primary/50"
+                                >
+                                    {TABLE_ZONES.map(z => <option key={z} value={z}>{z}</option>)}
+                                </select>
+                            </div>
+                            <div className="flex flex-col gap-1.5">
+                                <label className="text-xs font-medium text-slate-400">Forme</label>
+                                <select
+                                    value={newShape}
+                                    onChange={e => setNewShape(e.target.value as TableShape)}
+                                    className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2.5 text-sm text-white outline-none focus:border-primary/50"
+                                >
+                                    {TABLE_SHAPES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+                                </select>
+                            </div>
                             <button
                                 onClick={handleCreate}
                                 disabled={saving || !newName.trim()}
@@ -547,47 +608,231 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                     </div>
                 )}
 
-                <div className="mb-5 flex flex-wrap gap-1">
-                    {filterTabs.map(tab => (
-                        <button
-                            key={tab.key}
-                            onClick={() => setFilter(tab.key)}
-                            className={`
-                                rounded-full px-3.5 py-1.5 text-sm font-medium transition-all
-                                ${filter === tab.key
-                                    ? 'bg-primary text-white shadow-md'
-                                    : 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'}
-                            `}
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-1">
+                        {filterTabs.map(tab => (
+                            <button
+                                key={tab.key}
+                                onClick={() => setFilter(tab.key)}
+                                className={`
+                                    rounded-full px-3.5 py-1.5 text-sm font-medium transition-all
+                                    ${filter === tab.key
+                                        ? 'bg-primary text-white shadow-md'
+                                        : 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'}
+                                `}
+                            >
+                                {tab.label}
+                                {tab.count > 0 && (
+                                    <span className={`ml-1.5 text-xs font-bold ${filter === tab.key ? 'opacity-80' : 'opacity-60'}`}>
+                                        {tab.count}
+                                    </span>
+                                )}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <select
+                            value={selectedZone}
+                            onChange={e => setSelectedZone(e.target.value)}
+                            className="rounded-xl border border-white/10 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white outline-none"
                         >
-                            {tab.label}
-                            {tab.count > 0 && (
-                                <span className={`ml-1.5 text-xs font-bold ${filter === tab.key ? 'opacity-80' : 'opacity-60'}`}>
-                                    {tab.count}
-                                </span>
-                            )}
-                        </button>
-                    ))}
+                            <option value="Toutes">Toutes les zones</option>
+                            {Array.from(new Set(tableList.map(t => t.zone || 'Salle'))).map(z => (
+                                <option key={z} value={z}>{z}</option>
+                            ))}
+                        </select>
+                        <div className="inline-flex rounded-xl border border-white/10 bg-white/5 p-0.5">
+                            <button
+                                type="button"
+                                onClick={() => { setViewMode('grid'); setEditPlanMode(false); setMovingTableId(null); }}
+                                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${viewMode === 'grid' ? 'bg-primary text-white' : 'text-slate-400 hover:text-white'}`}
+                            >
+                                <LayoutGrid size={13} /> Grille
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setViewMode('floorplan')}
+                                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${viewMode === 'floorplan' ? 'bg-primary text-white' : 'text-slate-400 hover:text-white'}`}
+                            >
+                                <Map size={13} /> Plan de salle
+                            </button>
+                        </div>
+                        {viewMode === 'floorplan' && (
+                            <button
+                                type="button"
+                                onClick={() => { setEditPlanMode(v => !v); setMovingTableId(null); }}
+                                className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${editPlanMode ? 'border-amber-400 bg-amber-500/20 text-amber-300' : 'border-white/10 bg-white/5 text-slate-300 hover:text-white'}`}
+                            >
+                                <Move size={13} /> {editPlanMode ? 'Terminer plan' : 'Placer les tables'}
+                            </button>
+                        )}
+                    </div>
                 </div>
 
-                {filtered.length === 0 ? (
-                    <div className="py-20 text-center text-slate-500">
-                        <Layers size={40} className="mx-auto mb-4 opacity-20" />
-                        <p className="text-base">
-                            {filter === 'all'
-                                ? 'Aucune table. Cliquez sur "Ajouter une table" pour commencer.'
-                                : `Aucune table avec le statut "${STATUS_LABELS[filter]}".`}
-                        </p>
-                    </div>
-                ) : (
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                        {filtered.map(table => (
-                            <TableCard
-                                key={table.table_id}
-                                table={table}
-                                onClick={handleTableClick}
-                                onContextMenu={handleContextMenu}
-                            />
-                        ))}
+                {(() => {
+                    const zoneFiltered = selectedZone === 'Toutes' ? filtered : filtered.filter(t => (t.zone || 'Salle') === selectedZone);
+                    if (zoneFiltered.length === 0) {
+                        return (
+                            <div className="py-20 text-center text-slate-500">
+                                <Layers size={40} className="mx-auto mb-4 opacity-20" />
+                                <p className="text-base">
+                                    {filter === 'all'
+                                        ? 'Aucune table dans cette zone. Cliquez sur "Ajouter une table" pour commencer.'
+                                        : `Aucune table avec le statut "${STATUS_LABELS[filter]}".`}
+                                </p>
+                            </div>
+                        );
+                    }
+                    if (viewMode === 'floorplan') {
+                        return (
+                            <div className="space-y-2">
+                                {editPlanMode && (
+                                    <p className="text-xs font-semibold text-amber-300">
+                                        {movingTableId
+                                            ? 'Cliquez maintenant sur l’emplacement souhaité sur le plan pour y placer la table.'
+                                            : 'Cliquez sur une table pour la sélectionner, puis cliquez sur le plan pour la déplacer.'}
+                                    </p>
+                                )}
+                                <div
+                                    onClick={async (e) => {
+                                        if (!editPlanMode || !movingTableId) return;
+                                        const rect = e.currentTarget.getBoundingClientRect();
+                                        const px = Math.max(6, Math.min(94, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+                                        const py = Math.max(6, Math.min(94, Math.round(((e.clientY - rect.top) / rect.height) * 100)));
+                                        const targetId = movingTableId;
+                                        setMovingTableId(null);
+                                        setTableList(prev => prev.map(tb => (tb.table_id === targetId ? { ...tb, pos_x: px, pos_y: py } : tb)));
+                                        try {
+                                            await tablesApi.update(targetId, { pos_x: px, pos_y: py });
+                                        } catch {
+                                            notify('Impossible de sauvegarder la position.', 'error');
+                                        }
+                                    }}
+                                    className="relative h-[460px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0b1220]"
+                                    style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px)', backgroundSize: '24px 24px' }}
+                                >
+                                    {zoneFiltered.map((table, idx) => {
+                                        const xPct = typeof table.pos_x === 'number' ? table.pos_x : 15 + ((idx % 5) * 18);
+                                        const yPct = typeof table.pos_y === 'number' ? table.pos_y : 18 + (Math.floor(idx / 5) * 24);
+                                        const st = STATUS_COLORS[table.status] || STATUS_COLORS.free;
+                                        const isMoving = movingTableId === table.table_id;
+                                        const isRound = table.shape === 'round';
+                                        const isRect = table.shape === 'rect';
+                                        return (
+                                            <button
+                                                key={table.table_id}
+                                                type="button"
+                                                onClick={(ev) => {
+                                                    ev.stopPropagation();
+                                                    if (editPlanMode) {
+                                                        setMovingTableId(curr => (curr === table.table_id ? null : table.table_id));
+                                                    } else {
+                                                        handleTableClick(table);
+                                                    }
+                                                }}
+                                                onContextMenu={(ev) => handleContextMenu(table, ev)}
+                                                style={{
+                                                    left: `${xPct}%`,
+                                                    top: `${yPct}%`,
+                                                    transform: 'translate(-50%, -50%)',
+                                                }}
+                                                className={`absolute flex flex-col items-center justify-center border-2 px-3 py-2 text-center shadow-lg transition hover:scale-105 ${
+                                                    isRound ? 'h-20 w-20 rounded-full' : isRect ? 'h-16 w-28 rounded-xl' : 'h-20 w-20 rounded-xl'
+                                                } ${isMoving ? 'border-amber-400 bg-amber-500/30 ring-2 ring-amber-400/50' : `${st.border} bg-slate-900/90`}`}
+                                            >
+                                                <span className="max-w-full truncate text-xs font-black text-white">{table.name}</span>
+                                                <span className={`text-[10px] font-bold ${st.text}`}>
+                                                    {table.covers ? `${table.covers}/${table.capacity}p` : `${table.capacity}p`}
+                                                </span>
+                                                {table.current_amount ? (
+                                                    <span className="text-[10px] font-bold text-slate-200">{formatAmount(table.current_amount)}</span>
+                                                ) : null}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        );
+                    }
+                    return (
+                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                            {zoneFiltered.map(table => (
+                                <TableCard
+                                    key={table.table_id}
+                                    table={table}
+                                    onClick={handleTableClick}
+                                    onContextMenu={handleContextMenu}
+                                />
+                            ))}
+                        </div>
+                    );
+                })()}
+
+                {mergeTarget && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+                        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0f172a] p-5 space-y-4 shadow-2xl">
+                            <div className="flex items-center justify-between">
+                                <h3 className="text-base font-black text-white flex items-center gap-2">
+                                    <GitMerge size={16} className="text-violet-400" /> Fusionner vers {mergeTarget.name}
+                                </h3>
+                                <button type="button" onClick={() => setMergeTarget(null)} className="text-slate-400 hover:text-white">
+                                    <X size={18} />
+                                </button>
+                            </div>
+                            <p className="text-xs text-slate-400">
+                                Les commandes ouvertes et les couverts des tables sélectionnées seront regroupés sur {mergeTarget.name}.
+                            </p>
+                            <div className="max-h-60 overflow-y-auto space-y-2">
+                                {tableList.filter(t => t.table_id !== mergeTarget.table_id).map(cand => {
+                                    const checked = mergeSelectedIds.includes(cand.table_id);
+                                    return (
+                                        <button
+                                            key={cand.table_id}
+                                            type="button"
+                                            onClick={() =>
+                                                setMergeSelectedIds(prev =>
+                                                    prev.includes(cand.table_id) ? prev.filter(id => id !== cand.table_id) : [...prev, cand.table_id]
+                                                )
+                                            }
+                                            className={`w-full flex items-center justify-between rounded-xl border p-3 text-left transition ${
+                                                checked ? 'border-primary bg-primary/15 text-white' : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                                            }`}
+                                        >
+                                            <div>
+                                                <div className="text-sm font-bold">{cand.name}</div>
+                                                <div className="text-xs text-slate-400">
+                                                    {STATUS_LABELS[cand.status]} · {cand.covers || 0} couv.{cand.current_amount ? ` · ${formatAmount(cand.current_amount)}` : ''}
+                                                </div>
+                                            </div>
+                                            {checked && <Check size={16} className="text-primary" />}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <div className="flex justify-end gap-2">
+                                <button type="button" onClick={() => setMergeTarget(null)} className="rounded-xl bg-white/5 px-4 py-2 text-xs font-bold text-slate-300">
+                                    Annuler
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={mergeSelectedIds.length === 0}
+                                    onClick={async () => {
+                                        try {
+                                            await tablesApi.merge(mergeTarget.table_id, mergeSelectedIds);
+                                            setMergeTarget(null);
+                                            setMergeSelectedIds([]);
+                                            await load();
+                                            notify('Tables fusionnées avec succès.', 'success');
+                                        } catch (err: any) {
+                                            notify(err?.message || 'Fusion impossible.', 'error');
+                                        }
+                                    }}
+                                    className="btn-primary rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-40"
+                                >
+                                    Fusionner ({mergeSelectedIds.length})
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 )}
 

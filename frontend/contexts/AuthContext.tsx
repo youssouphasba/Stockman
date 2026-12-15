@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Linking from 'expo-linking';
-import { ApiError, SESSION_EXPIRED_EVENT, checkAccountSession, auth as authApi, stores as storesApi, userFeatures, notifications as notificationsApi, getToken, setToken, removeToken, setRefreshToken, getRefreshToken, removeRefreshToken, User, PushInstallationPayload } from '../services/api';
+import { ApiError, SESSION_EXPIRED_EVENT, checkAccountSession, auth as authApi, staffPin as staffPinApi, stores as storesApi, userFeatures, notifications as notificationsApi, getToken, setToken, removeToken, setRefreshToken, getRefreshToken, removeRefreshToken, User, PushInstallationPayload } from '../services/api';
 import { initPurchases } from '../services/purchases';
 import { cache } from '../services/cache';
 import { isRestaurantBusiness } from '../utils/business';
@@ -76,6 +76,7 @@ type AuthState = {
   registerPushTokenForStoredAccounts: (pushToken: string, metadata?: Partial<PushInstallationPayload>) => Promise<void>;
   logout: () => Promise<void>;
   switchStore: (storeId: string) => Promise<void>;
+  switchOperatorByPin: (pin: string, userId?: string) => Promise<User>;
   setPin: (pin: string) => Promise<void>;
   unlockWithPin: (pin: string) => Promise<boolean>;
   unlockWithBiometrics: () => Promise<boolean>;
@@ -683,6 +684,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsBiometricsEnabled(enabled);
   }
 
+  async function switchOperatorByPin(pin: string, userId?: string): Promise<User> {
+    const res = await staffPinApi.switchPin(pin, userId);
+    if (res?.access_token) {
+      await setToken(res.access_token);
+    }
+    if (res?.refresh_token) {
+      await setRefreshToken(res.refresh_token);
+    }
+    if (res?.user) {
+      setUser(res.user);
+      setIsAppLocked(false);
+    }
+    return res.user;
+  }
+
   const role = user?.role || 'shopkeeper';
   const access = getAccessContext(user);
   const accountRoles = access.accountRoles;
@@ -723,6 +739,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         registerPushTokenForStoredAccounts,
         logout,
         switchStore,
+        switchOperatorByPin,
         isAppLocked,
         isPinSet,
         isBiometricsEnabled,

@@ -1,0 +1,263 @@
+/**
+ * Logique métier partagée Restaurant & Fast-food (Mobile + Web).
+ * Aucune dépendance plateforme : importable par Expo/Metro et Next.js.
+ */
+
+export type RestaurantServiceMode = 'table' | 'counter' | 'hybrid';
+export type ServiceType = 'dine_in' | 'takeaway' | 'delivery';
+export type TableShape = 'square' | 'round' | 'rect';
+export type TableStatus = 'free' | 'occupied' | 'reserved' | 'cleaning';
+
+export type ProductModifierOption = {
+  id: string;
+  name: string;
+  price_delta: number;
+  linked_product_id?: string | null;
+  linked_quantity?: number | null;
+};
+
+export type ProductModifierGroup = {
+  id: string;
+  name: string;
+  required?: boolean;
+  multi_select?: boolean;
+  options: ProductModifierOption[];
+};
+
+export type ProductComboComponent = {
+  id: string;
+  label: string;
+  required?: boolean;
+  product_ids: string[];
+};
+
+export type SelectedModifierChoice = {
+  group_id?: string;
+  group_name: string;
+  option_id?: string;
+  option_name: string;
+  price_delta: number;
+  linked_product_id?: string | null;
+  linked_quantity?: number | null;
+};
+
+export type SelectedComboChoice = {
+  component_id?: string;
+  label: string;
+  product_id: string;
+  product_name: string;
+};
+
+export type StaffPermissionLevel = 'none' | 'read' | 'write';
+
+export type StaffRolePresetKey = 'waiter' | 'cashier' | 'kitchen' | 'manager';
+
+export type StaffRolePreset = {
+  key: StaffRolePresetKey;
+  label: string;
+  description: string;
+  permissions: {
+    dashboard: StaffPermissionLevel;
+    pos: StaffPermissionLevel;
+    stock: StaffPermissionLevel;
+    accounting: StaffPermissionLevel;
+    crm: StaffPermissionLevel;
+    suppliers: StaffPermissionLevel;
+    staff: StaffPermissionLevel;
+  };
+};
+
+export const RESTAURANT_SECTOR_KEYS = new Set([
+  'restaurant',
+  'fast_food',
+  'traiteur',
+  'boulangerie',
+]);
+
+export const FAST_FOOD_ALIASES = new Set([
+  'fast_food',
+  'fast-food',
+  'fast food',
+  'fastfood',
+  'snack',
+  'dibiterie',
+  'sandwicherie',
+  'pizzeria',
+  'burger',
+  'tacos',
+]);
+
+export const TABLE_ZONES = ['Salle', 'Terrasse', 'VIP', 'Bar', 'Comptoir'] as const;
+
+export const TABLE_SHAPES: Array<{ key: TableShape; label: string }> = [
+  { key: 'square', label: 'Carrée' },
+  { key: 'round', label: 'Ronde' },
+  { key: 'rect', label: 'Rectangulaire' },
+];
+
+export const TABLE_STATUS_LABELS: Record<TableStatus, string> = {
+  free: 'Libre',
+  occupied: 'Occupée',
+  reserved: 'Réservée',
+  cleaning: 'Nettoyage',
+};
+
+export const STAFF_ROLE_PRESETS: StaffRolePreset[] = [
+  {
+    key: 'waiter',
+    label: 'Serveur',
+    description: 'Prise de commande, tables, cuisine et réservations',
+    permissions: {
+      dashboard: 'read',
+      pos: 'write',
+      stock: 'read',
+      accounting: 'none',
+      crm: 'read',
+      suppliers: 'none',
+      staff: 'none',
+    },
+  },
+  {
+    key: 'cashier',
+    label: 'Caissier',
+    description: 'Encaissement, addition partagée, clients et remises',
+    permissions: {
+      dashboard: 'read',
+      pos: 'write',
+      stock: 'read',
+      accounting: 'read',
+      crm: 'write',
+      suppliers: 'none',
+      staff: 'none',
+    },
+  },
+  {
+    key: 'kitchen',
+    label: 'Cuisinier',
+    description: 'Écran cuisine (KDS), préparation et suivi du stock',
+    permissions: {
+      dashboard: 'none',
+      pos: 'read',
+      stock: 'read',
+      accounting: 'none',
+      crm: 'none',
+      suppliers: 'none',
+      staff: 'none',
+    },
+  },
+  {
+    key: 'manager',
+    label: 'Gérant',
+    description: 'Accès complet au point de vente, stock et comptabilité',
+    permissions: {
+      dashboard: 'write',
+      pos: 'write',
+      stock: 'write',
+      accounting: 'write',
+      crm: 'write',
+      suppliers: 'write',
+      staff: 'write',
+    },
+  },
+];
+
+export function isRestaurantSector(sector?: string | null): boolean {
+  const normalized = (sector || '').trim().toLowerCase();
+  if (!normalized) return false;
+  if (RESTAURANT_SECTOR_KEYS.has(normalized) || FAST_FOOD_ALIASES.has(normalized)) {
+    return true;
+  }
+  return normalized.includes('restaurant') || normalized.includes('resto') || normalized.includes('traiteur');
+}
+
+export function getDefaultServiceMode(sector?: string | null): RestaurantServiceMode {
+  const normalized = (sector || '').trim().toLowerCase();
+  if (FAST_FOOD_ALIASES.has(normalized)) return 'counter';
+  return 'table';
+}
+
+export function getKitchenUrgencyMinutes(
+  serviceMode?: RestaurantServiceMode | string | null,
+  customMinutes?: number | null,
+): number {
+  if (typeof customMinutes === 'number' && customMinutes > 0) {
+    return customMinutes;
+  }
+  return serviceMode === 'counter' ? 7 : 15;
+}
+
+export function computeCustomizedUnitPrice(
+  basePrice: number,
+  selectedModifiers: SelectedModifierChoice[],
+): number {
+  const base = Number(basePrice || 0);
+  const delta = selectedModifiers.reduce((sum, m) => sum + Number(m.price_delta || 0), 0);
+  return Math.max(0, Math.round((base + delta) * 100) / 100);
+}
+
+export function hasMissingRequiredCustomizations(
+  modifierGroups: ProductModifierGroup[],
+  comboComponents: ProductComboComponent[],
+  selectedOptionsByGroup: Record<string, string[]>,
+  selectedComboByComponent: Record<string, string>,
+): boolean {
+  for (const group of modifierGroups) {
+    if (group.required && (group.options || []).length > 0 && (selectedOptionsByGroup[group.id] || []).length === 0) {
+      return true;
+    }
+  }
+  for (const comp of comboComponents) {
+    if (comp.required && (comp.product_ids || []).length > 0 && !selectedComboByComponent[comp.id]) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function buildCustomizationSummaryNote(
+  selectedModifiers: SelectedModifierChoice[],
+  comboChoices: SelectedComboChoice[],
+  freeNote?: string,
+): string | undefined {
+  const parts: string[] = [];
+  if (comboChoices.length > 0) {
+    parts.push(comboChoices.map((c) => c.product_name).filter(Boolean).join(' + '));
+  }
+  if (selectedModifiers.length > 0) {
+    parts.push(selectedModifiers.map((m) => m.option_name).filter(Boolean).join(', '));
+  }
+  const trimmed = (freeNote || '').trim();
+  if (trimmed) {
+    parts.push(trimmed);
+  }
+  return parts.length > 0 ? parts.join(' · ') : undefined;
+}
+
+export function computeEqualSplitShares(total: number, guestCount: number): number[] {
+  const count = Math.max(1, Math.min(20, Math.floor(guestCount || 1)));
+  const safeTotal = Math.max(0, Math.round(total * 100) / 100);
+  const baseShare = Math.floor((safeTotal / count) * 100) / 100;
+  const shares = Array.from({ length: count }, () => baseShare);
+  const remainder = Math.round((safeTotal - baseShare * count) * 100) / 100;
+  shares[0] = Math.round((shares[0] + remainder) * 100) / 100;
+  return shares;
+}
+
+export type SplitItemInput = {
+  total: number;
+};
+
+export function computeByItemsSplitTotals(
+  items: SplitItemInput[],
+  assignments: Record<number, number>,
+  guestCount: number,
+): number[] {
+  const count = Math.max(1, Math.floor(guestCount || 1));
+  const totals = Array.from({ length: count }, () => 0);
+  items.forEach((item, idx) => {
+    const guestIdx = assignments[idx] ?? 0;
+    const clampedIdx = Math.max(0, Math.min(count - 1, guestIdx));
+    totals[clampedIdx] = Math.round((totals[clampedIdx] + Number(item.total || 0)) * 100) / 100;
+  });
+  return totals;
+}

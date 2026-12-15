@@ -28,6 +28,7 @@ import type { PermissionLevel, UserPermissions, StorePermissions } from '../serv
 import Modal from './Modal';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 import { hasPlatformModule } from '../utils/access';
+import { STAFF_ROLE_PRESETS, type StaffRolePresetKey } from '../../../shared/restaurant';
 
 const MODULE_LABEL_KEYS: Record<string, string> = {
     dashboard: 'staff.module_dashboard',
@@ -51,6 +52,8 @@ type StaffFormState = {
     accountRoles: AccountRole[];
     storeIds: string[];
     storePermissions: StorePermissions;
+    staffRolePreset: StaffRolePresetKey | null;
+    posPin: string;
 };
 
 const DEFAULT_STAFF_PERMISSIONS: StaffPermissions = {
@@ -72,6 +75,8 @@ function createEmptyStaffForm(): StaffFormState {
         accountRoles: [],
         storeIds: [],
         storePermissions: {},
+        staffRolePreset: null,
+        posPin: '',
     };
 }
 
@@ -179,6 +184,8 @@ export default function Staff() {
             accountRoles: user.account_roles || [],
             storeIds: user.store_ids || [],
             storePermissions: user.store_permissions || {},
+            staffRolePreset: (user.staff_role_preset as StaffRolePresetKey) || null,
+            posPin: '',
         };
         setForm(baseline);
         setExpandedStoreId((user.store_ids || [])[0] || null);
@@ -197,6 +204,8 @@ export default function Staff() {
                     account_roles: form.accountRoles,
                     store_ids: form.storeIds,
                     store_permissions: form.storePermissions,
+                    staff_role_preset: form.staffRolePreset,
+                    ...(form.posPin.trim() ? { pos_pin: form.posPin.trim() } : {}),
                 });
             } else {
                 await subUsersApi.create({
@@ -207,6 +216,8 @@ export default function Staff() {
                     account_roles: form.accountRoles,
                     store_ids: form.storeIds,
                     store_permissions: form.storePermissions,
+                    staff_role_preset: form.staffRolePreset,
+                    ...(form.posPin.trim() ? { pos_pin: form.posPin.trim() } : {}),
                     role: 'staff'
                 });
             }
@@ -508,6 +519,43 @@ export default function Staff() {
                                 </div>
                             </>
                         )}
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                        <label className="text-sm text-slate-400 font-medium">Code PIN rapide caisse (4 à 6 chiffres, optionnel)</label>
+                        <input
+                            type="password"
+                            inputMode="numeric"
+                            maxLength={6}
+                            value={form.posPin}
+                            onChange={e => setForm({ ...form, posPin: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+                            placeholder={editingUser?.has_pos_pin ? 'PIN déjà actif (laisser vide pour conserver)' : 'Ex. : 1234'}
+                            className="bg-white/5 border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-primary/50 transition-all font-medium"
+                        />
+                    </div>
+
+                    <div className="space-y-2 pt-2 border-t border-white/10">
+                        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Profil métier rapide (Restaurant / Caisse)</p>
+                        <div className="flex flex-wrap gap-2">
+                            {STAFF_ROLE_PRESETS.map((preset) => {
+                                const active = form.staffRolePreset === preset.key;
+                                return (
+                                    <button
+                                        key={preset.key}
+                                        type="button"
+                                        onClick={() => setForm({ ...form, staffRolePreset: preset.key, permissions: { ...preset.permissions } })}
+                                        title={preset.description}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+                                            active
+                                                ? 'border-primary bg-primary/20 text-primary'
+                                                : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                                        }`}
+                                    >
+                                        {preset.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
                     </div>
 
                     <div className="space-y-4 pt-4 border-t border-white/10">

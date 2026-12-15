@@ -503,6 +503,8 @@ export type User = {
     currency?: string;
     business_type?: string;
     active_store_id?: string;
+    staff_role_preset?: string | null;
+    has_pos_pin?: boolean;
     store_ids?: string[];
     is_phone_verified?: boolean;
     is_email_verified?: boolean;
@@ -2270,7 +2272,8 @@ export const userFeatures = {
 
 export const tables = {
     list: () => request<any[]>('/tables'),
-    create: (data: { name: string; capacity: number }) => request<any>('/tables', { method: 'POST', body: data }),
+    create: (data: { name: string; capacity: number; zone?: string; pos_x?: number; pos_y?: number; shape?: string }) =>
+        request<any>('/tables', { method: 'POST', body: data }),
     update: (id: string, data: any) => request<any>(`/tables/${id}`, { method: 'PUT', body: data }),
     act: (id: string, action: 'reserve' | 'seat' | 'clean' | 'free', data?: { covers?: number }) =>
         request<any>(`/tables/${id}/actions/${action}`, { method: 'POST', body: data || {} }),
@@ -2280,7 +2283,34 @@ export const tables = {
     free: (id: string) => request<any>(`/tables/${id}/actions/free`, { method: 'POST', body: {} }),
     transfer: (tableId: string, targetTableId: string) =>
         request<any>(`/tables/${tableId}/transfer`, { method: 'POST', body: { target_table_id: targetTableId } }),
+    merge: (tableId: string, sourceTableIds: string[]) =>
+        request<any>(`/tables/${tableId}/merge`, { method: 'POST', body: { source_table_ids: sourceTableIds } }),
     delete: (id: string) => request<{ message: string }>(`/tables/${id}`, { method: 'DELETE' }),
+};
+
+export type PinOperator = {
+    user_id: string;
+    name: string;
+    role: string;
+    staff_role_preset?: string | null;
+};
+
+export const staffPin = {
+    operators: () => request<PinOperator[]>('/staff/pin-operators'),
+    switchPin: async (pin: string, userId?: string) => {
+        const res = await request<{ access_token: string; refresh_token?: string | null; user: User }>('/staff/pin-switch', {
+            method: 'POST',
+            body: { pin, ...(userId ? { user_id: userId } : {}) },
+        });
+        if (res?.access_token) setToken(res.access_token);
+        if (res?.refresh_token) setRefreshToken(res.refresh_token);
+        return res;
+    },
+    setMyPin: (pin: string | null) =>
+        request<{ has_pos_pin: boolean }>('/profile/pin', {
+            method: 'PUT',
+            body: { pin: pin ?? '' },
+        }),
 };
 
 export const reservations = {
@@ -3032,8 +3062,8 @@ export const creditNotes = {
 
 export const subUsers = {
     list: () => request<User[]>('/sub-users'),
-    create: (data: Partial<User> & { password?: string }) => request<User>('/sub-users', { method: 'POST', body: data }),
-    update: (id: string, data: Partial<User>) => request<User>(`/sub-users/${id}`, { method: 'PUT', body: data }),
+    create: (data: Partial<User> & { password?: string; pos_pin?: string | null }) => request<User>('/sub-users', { method: 'POST', body: data }),
+    update: (id: string, data: Partial<User> & { pos_pin?: string | null }) => request<User>(`/sub-users/${id}`, { method: 'PUT', body: data }),
     delete: (id: string) => request<any>(`/sub-users/${id}`, { method: 'DELETE' }),
 };
 

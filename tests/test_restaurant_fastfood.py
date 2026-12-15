@@ -271,6 +271,181 @@ class RestaurantAndFastFoodUnitTest(unittest.TestCase):
 
         asyncio.run(_run())
 
+    def test_floor_plan_update_and_table_merge(self):
+        from datetime import datetime, timezone
+
+        async def _run():
+            owner_id = "owner_merge_test"
+            store_id = "store_merge_test"
+            user = server.User(
+                user_id=owner_id,
+                email="salle@stockman.test",
+                name="Gérant Salle",
+                created_at=datetime.now(timezone.utc),
+                role="shopkeeper",
+                active_store_id=store_id,
+                store_ids=[store_id],
+                business_type="restaurant",
+                effective_plan="pro",
+                subscription_plan="pro",
+                effective_subscription_status="active",
+                can_write_data=True,
+                can_use_advanced_features=True,
+            )
+            await server.db.stores.insert_one({
+                "store_id": store_id,
+                "user_id": owner_id,
+                "name": "Resto Plateau",
+                "tax_enabled": False,
+                "tax_rate": 0.0,
+                "tax_mode": "ttc",
+            })
+            await server.db.products.insert_one({
+                "product_id": "prod_thieb",
+                "user_id": owner_id,
+                "store_id": store_id,
+                "name": "Thiéboudienne",
+                "quantity": 50.0,
+                "purchase_price": 1500.0,
+                "selling_price": 3500.0,
+                "production_mode": "prepped",
+                "is_active": True,
+            })
+
+            t1 = await server.create_table(
+                server.TableCreate(name="Table 1", capacity=4, zone="Terrasse", shape="round", pos_x=25.0, pos_y=40.0),
+                user,
+            )
+            t2 = await server.create_table(
+                server.TableCreate(name="Table 2", capacity=4, zone="Terrasse", shape="square", pos_x=55.0, pos_y=40.0),
+                user,
+            )
+            self.assertEqual(t1["zone"], "Terrasse")
+            self.assertEqual(t1["shape"], "round")
+
+            updated_t1 = await server.update_table(t1["table_id"], {"pos_x": 32.0, "pos_y": 48.0, "zone": "VIP"}, user)
+            self.assertEqual(updated_t1["pos_x"], 32.0)
+            self.assertEqual(updated_t1["zone"], "VIP")
+
+            # Open separate orders on t1 (2 covers, 1 dish) and t2 (3 covers, 2 dishes)
+            s1 = await server.create_sale(
+                server.SaleCreate(
+                    items=[{"product_id": "prod_thieb", "quantity": 1}],
+                    payment_method="cash",
+                    status="open",
+                    table_id=t1["table_id"],
+                    covers=2,
+                ),
+                user,
+            )
+            s2 = await server.create_sale(
+                server.SaleCreate(
+                    items=[{"product_id": "prod_thieb", "quantity": 2}],
+                    payment_method="cash",
+                    status="open",
+                    table_id=t2["table_id"],
+                    covers=3,
+                ),
+                user,
+            )
+
+            merged = await server.merge_tables(t1["table_id"], {"source_table_ids": [t2["table_id"]]}, user)
+            self.assertEqual(merged["status"], "occupied")
+            self.assertEqual(merged["covers"], 5)
+            self.assertEqual(merged["current_amount"], 10500.0)
+            self.assertIn("Table 2", merged["merged_table_names"])
+
+            t2_after = await server.db.tables.find_one({"table_id": t2["table_id"], "user_id": owner_id})
+            self.assertEqual(t2_after["status"], "free")
+            self.assertIsNone(t2_after["current_sale_id"])
+
+            s2_after = await server.db.sales.find_one({"sale_id": s2.sale_id, "user_id": owner_id})
+            self.assertEqual(s2_after["status"], "merged")
+            self.assertEqual(s2_after["merged_into_sale_id"], s1.sale_id)
+
+        asyncio.run(_run())
+
+    def test_quick_pin_operators_and_pin_switch(self):
+        from datetime import datetime, timezone
+        from fastapi import HTTPException, Response
+        from starlette.requests import Request
+
+        async def _run():
+            owner_id = "owner_pin_test"
+            store_id = "store_pin_test"
+            now = datetime.now(timezone.utc)
+            await server.db.stores.insert_one({
+                "store_id": store_id,
+                "user_id": owner_id,
+                "name": "Brasserie Dakar",
+            })
+            await server.db.users.insert_one({
+                "user_id": owner_id,
+                "email": "boss@stockman.pro",
+                "name": "Moussa Gérant",
+                "role": "shopkeeper",
+                "active_store_id": store_id,
+                "store_ids": [store_id],
+                "plan": "pro",
+                "effective_plan": "pro",
+                "created_at": now,
+                "auth_version": 1,
+            })
+            owner_user = server.User(
+                user_id=owner_id,
+                email="boss@stockman.pro",
+                name="Moussa Gérant",
+                created_at=now,
+                role="shopkeeper",
+                account_roles=["org_admin"],
+                active_store_id=store_id,
+                store_ids=[store_id],
+                effective_plan="pro",
+                subscription_plan="pro",
+                effective_subscription_status="active",
+                can_write_data=True,
+                can_use_advanced_features=True,
+            )
+
+            pin_res = await server.update_my_pos_pin({"pin": "2468"}, owner_user)
+            self.assertTrue(pin_res["has_pos_pin"])
+
+            waiter = await server.create_sub_user(
+                server.UserCreate(
+                    email="serveur1@stockman.pro",
+                    password="Password123!",
+                    name="Awa Serveuse",
+                    role="staff",
+                    permissions={"dashboard": "read", "pos": "write", "stock": "read", "accounting": "none", "crm": "read", "suppliers": "none", "staff": "none"},
+                    store_ids=[store_id],
+                    staff_role_preset="waiter",
+                    pos_pin="1357",
+                ),
+                owner_user,
+            )
+            self.assertTrue(waiter.has_pos_pin)
+            self.assertEqual(waiter.staff_role_preset, "waiter")
+
+            ops = await server.list_pin_operators(owner_user)
+            self.assertEqual(len(ops), 2)
+            for op in ops:
+                self.assertNotIn("pos_pin_hash", op)
+
+            scope = {"type": "http", "method": "POST", "path": "/api/staff/pin-switch", "headers": [], "client": ("127.0.0.1", 12345)}
+            req = Request(scope)
+            resp = Response()
+
+            with self.assertRaises(HTTPException) as ctx:
+                await server.switch_operator_by_pin(req, resp, {"pin": "9999"}, owner_user)
+            self.assertEqual(ctx.exception.status_code, 401)
+
+            switched = await server.switch_operator_by_pin(req, resp, {"pin": "1357"}, owner_user)
+            self.assertEqual(switched.user.user_id, waiter.user_id)
+            self.assertEqual(switched.user.staff_role_preset, "waiter")
+            self.assertTrue(bool(switched.access_token))
+
+        asyncio.run(_run())
+
 
 if __name__ == "__main__":
     unittest.main()

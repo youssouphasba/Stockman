@@ -2065,12 +2065,12 @@
           "d": "Chaque table peut être libre, réservée, occupée ou en nettoyage."
         },
         "f2": {
-          "t": "Capacité",
-          "d": "La capacité aide à proposer rapidement une table adaptée au nombre de couverts."
+          "t": "Plan de salle & zones",
+          "d": "Basculez entre la vue liste et le plan de salle interactif par zone (Salle, Terrasse, VIP), et placez librement chaque table."
         },
         "f3": {
-          "t": "Fin de service",
-          "d": "Après paiement, la table repasse à libre ou nettoyage selon votre organisation."
+          "t": "Transfert, fusion & hors-ligne",
+          "d": "Transférez ou fusionnez plusieurs tables (commandes et couverts regroupés), même sans connexion grâce à la synchronisation automatique."
         }
       },
       "restaurantReservations": {
@@ -6716,12 +6716,12 @@
         "d": "Touchez une table pour ouvrir ou créer sa commande en caisse ; utilisez les boutons d'action pour Réserver, Installer, Nettoyer ou Libérer."
       },
       "s2": {
-        "t": "Transférer une table",
-        "d": "Déplacez une commande en cours vers une autre table libre sans perdre les plats déjà envoyés."
+        "t": "Transférer ou fusionner",
+        "d": "Déplacez une commande vers une table libre ou fusionnez plusieurs tables pour regrouper leurs plats et couverts sur une même addition."
       },
       "s3": {
-        "t": "Créer une table",
-        "d": "Bouton '+' en haut : donnez un nom et une capacité. La table apparaît dans la grille."
+        "t": "Plan de salle & changement d'opérateur (PIN)",
+        "d": "Basculez en vue Plan de salle pour disposer vos tables par zone, et utilisez le bouton PIN pour changer de serveur ou caissier en 2 secondes."
       },
       "s4": {
         "t": "Fin de service",

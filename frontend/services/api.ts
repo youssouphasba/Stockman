@@ -4,6 +4,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cache, KEYS } from './cache';
 import NetInfo from '@react-native-community/netinfo';
 import { SyncAction, syncService } from './sync';
+import {
+  applyOfflineKitchenItemReady,
+  applyOfflineKitchenServeOrPickup,
+  applyOfflineOrderCreated,
+  applyOfflineReservationCreate,
+  applyOfflineReservationUpdate,
+  applyOfflineTableAction,
+  applyOfflineTableCreate,
+  applyOfflineTableMerge,
+  applyOfflineTableTransfer,
+  applyOfflineTableUpdate,
+} from './restaurantOffline';
 import { getActiveStoredAccountId, updateStoredAccountTokens } from './accountSessions';
 
 import Constants from 'expo-constants';
@@ -220,8 +232,11 @@ function detectSyncEntity(endpoint: string): SyncAction['entity'] {
   if (endpoint.includes('/orders')) return 'order';
   if (endpoint.includes('/settings') || endpoint.includes('/stores')) return 'settings';
   if (endpoint.includes('/sales') || endpoint.includes('/invoices')) return 'sale';
-  if (endpoint.includes('/stock/movement') || endpoint.includes('/tables')) return 'stock';
-  if (endpoint.includes('/customers') || endpoint.includes('/reservations')) return 'customer';
+  if (endpoint.includes('/tables')) return 'table';
+  if (endpoint.includes('/kitchen') || endpoint.includes('/send-kitchen') || endpoint.includes('/serve') || endpoint.includes('/pickup')) return 'kitchen';
+  if (endpoint.includes('/reservations')) return 'reservation';
+  if (endpoint.includes('/stock/movement')) return 'stock';
+  if (endpoint.includes('/customers')) return 'customer';
   if (endpoint.includes('/expenses')) return 'expense';
   if (endpoint.includes('/alert-rules')) return 'alert_rule';
   if (endpoint.includes('/notifications')) return 'notification';
@@ -2422,8 +2437,8 @@ export const ratings = {
 // Sub-Users (Permissions Management)
 export const subUsers = {
   list: () => request<User[]>('/sub-users'),
-  create: (data: Partial<User> & { password?: string }) => request<User>('/sub-users', { method: 'POST', body: data }),
-  update: (id: string, data: Partial<User>) => request<User>(`/sub-users/${id}`, { method: 'PUT', body: data }),
+  create: (data: Partial<User> & { password?: string; pos_pin?: string | null }) => request<User>('/sub-users', { method: 'POST', body: data }),
+  update: (id: string, data: Partial<User> & { pos_pin?: string | null }) => request<User>(`/sub-users/${id}`, { method: 'PUT', body: data }),
   delete: (id: string) => request<{ message: string }>(`/sub-users/${id}`, { method: 'DELETE' }),
 };
 
@@ -2512,6 +2527,8 @@ export type User = {
   store_permissions?: StorePermissions;
   created_at: string;
   active_store_id?: string;
+  staff_role_preset?: string | null;
+  has_pos_pin?: boolean;
   store_ids?: string[];
   plan?: 'trial' | 'starter' | 'pro' | 'enterprise';
   effective_plan?: 'trial' | 'starter' | 'pro' | 'enterprise';
@@ -4115,41 +4132,90 @@ export const locations = {
 
 export const tables = {
     list: () => request<any[]>('/tables'),
-    create: (data: { name: string; capacity: number }) => request<any>('/tables', { method: 'POST', body: data }),
-    update: (id: string, data: any) => request<any>(`/tables/${id}`, { method: 'PUT', body: data }),
-    act: (id: string, action: 'reserve' | 'seat' | 'clean' | 'free', data?: { covers?: number }) =>
-      request<any>(`/tables/${id}/actions/${action}`, { method: 'POST', body: data || {} }),
-    reserve: (id: string) => request<any>(`/tables/${id}/actions/reserve`, { method: 'POST', body: {} }),
-    seat: (id: string, data?: { covers?: number }) => request<any>(`/tables/${id}/actions/seat`, { method: 'POST', body: data || {} }),
-    clean: (id: string) => request<any>(`/tables/${id}/actions/clean`, { method: 'POST', body: {} }),
-    free: (id: string) => request<any>(`/tables/${id}/actions/free`, { method: 'POST', body: {} }),
-    transfer: (tableId: string, targetTableId: string) =>
-      request<any>(`/tables/${tableId}/transfer`, { method: 'POST', body: { target_table_id: targetTableId } }),
+    create: async (data: { name: string; capacity: number; zone?: string; pos_x?: number; pos_y?: number; shape?: string }) => {
+      const res = await request<any>('/tables', { method: 'POST', body: data });
+      if (res?.offline_pending) return applyOfflineTableCreate(data);
+      return res;
+    },
+    update: async (id: string, data: any) => {
+      const res = await request<any>(`/tables/${id}`, { method: 'PUT', body: data });
+      if (res?.offline_pending) return applyOfflineTableUpdate(id, data);
+      return res;
+    },
+    act: async (id: string, action: 'reserve' | 'seat' | 'clean' | 'free', data?: { covers?: number }) => {
+      const res = await request<any>(`/tables/${id}/actions/${action}`, { method: 'POST', body: data || {} });
+      if (res?.offline_pending) return applyOfflineTableAction(id, action, data);
+      return res;
+    },
+    reserve: (id: string) => tables.act(id, 'reserve'),
+    seat: (id: string, data?: { covers?: number }) => tables.act(id, 'seat', data),
+    clean: (id: string) => tables.act(id, 'clean'),
+    free: (id: string) => tables.act(id, 'free'),
+    transfer: async (tableId: string, targetTableId: string) => {
+      const res = await request<any>(`/tables/${tableId}/transfer`, { method: 'POST', body: { target_table_id: targetTableId } });
+      if (res?.offline_pending) return applyOfflineTableTransfer(tableId, targetTableId);
+      return res;
+    },
+    merge: async (tableId: string, sourceTableIds: string[]) => {
+      const res = await request<any>(`/tables/${tableId}/merge`, { method: 'POST', body: { source_table_ids: sourceTableIds } });
+      if (res?.offline_pending) return applyOfflineTableMerge(tableId, sourceTableIds);
+      return res;
+    },
     delete: (id: string) => request<{ message: string }>(`/tables/${id}`, { method: 'DELETE' }),
 };
 
 export const reservations = {
     list: (date?: string) => request<any[]>(`/reservations${date ? `?date=${date}` : ''}`),
-    create: (data: any) => request<any>('/reservations', { method: 'POST', body: data }),
-    update: (id: string, data: any) => request<any>(`/reservations/${id}`, { method: 'PUT', body: data }),
+    create: async (data: any) => {
+      const res = await request<any>('/reservations', { method: 'POST', body: data });
+      if (res?.offline_pending) return applyOfflineReservationCreate(data);
+      return res;
+    },
+    update: async (id: string, data: any) => {
+      const res = await request<any>(`/reservations/${id}`, { method: 'PUT', body: data });
+      if (res?.offline_pending) return applyOfflineReservationUpdate(id, data, data?.date);
+      return res;
+    },
     delete: (id: string) => request<{ message: string }>(`/reservations/${id}`, { method: 'DELETE' }),
-    arrive: (id: string, tableId?: string) => request<any>(`/reservations/${id}/arrive`, { method: 'PUT', body: tableId ? { table_id: tableId } : {} }),
+    arrive: async (id: string, tableId?: string) => {
+      const res = await request<any>(`/reservations/${id}/arrive`, { method: 'PUT', body: tableId ? { table_id: tableId } : {} });
+      if (res?.offline_pending) {
+        if (tableId) await applyOfflineTableAction(tableId, 'seat');
+        return applyOfflineReservationUpdate(id, { status: 'arrived', ...(tableId ? { table_id: tableId } : {}) });
+      }
+      return res;
+    },
 };
 
 export const kitchen = {
     pending: (station?: string) => request<any[]>(`/kitchen/pending${station ? `?station=${station}` : ''}`),
     ready: () => request<any[]>('/kitchen/ready'),
-    pickup: (saleId: string) => request<any>(`/sales/${saleId}/pickup`, { method: 'POST' }),
+    pickup: async (saleId: string) => {
+      const res = await request<any>(`/sales/${saleId}/pickup`, { method: 'POST' });
+      if (res?.offline_pending) await applyOfflineKitchenServeOrPickup(saleId, 'pickup');
+      return res;
+    },
     sendToKitchen: (saleId: string) => request<any>(`/sales/${saleId}/send-kitchen`, { method: 'POST' }),
-    markItemReady: (saleId: string, itemIdx: number) => request<any>(`/kitchen/${saleId}/items/${itemIdx}/ready`, { method: 'PUT' }),
-    serveOrder: (saleId: string) => request<any>(`/sales/${saleId}/serve`, { method: 'POST' }),
+    markItemReady: async (saleId: string, itemIdx: number) => {
+      const res = await request<any>(`/kitchen/${saleId}/items/${itemIdx}/ready`, { method: 'PUT' });
+      if (res?.offline_pending) await applyOfflineKitchenItemReady(saleId, itemIdx);
+      return res;
+    },
+    serveOrder: async (saleId: string) => {
+      const res = await request<any>(`/sales/${saleId}/serve`, { method: 'POST' });
+      if (res?.offline_pending) await applyOfflineKitchenServeOrPickup(saleId, 'serve');
+      return res;
+    },
 };
 
 export const restaurantOrders = {
     listOpen: () => request<any[]>('/restaurant/open-orders'),
     getTableOrder: (tableId: string) => request<any>(`/tables/${tableId}/order`),
-    openOrder: (data: { table_id?: string; covers?: number; items: any[]; notes?: string; service_type?: string }) =>
-        request<any>('/sales', { method: 'POST', body: { ...data, status: 'open', payment_method: 'cash' } }),
+    openOrder: async (data: { table_id?: string; covers?: number; items: any[]; notes?: string; service_type?: string; kitchen_sent?: boolean; table_name?: string; total_amount?: number }) => {
+      const res = await request<any>('/sales', { method: 'POST', body: { ...data, status: 'open', payment_method: 'cash' } });
+      if (res?.offline_pending) return applyOfflineOrderCreated(data);
+      return res;
+    },
     addItems: (saleId: string, items: any[]) => request<any>(`/sales/${saleId}/items`, { method: 'POST', body: { items } }),
     voidItem: (saleId: string, itemIdx: number, reason: string) =>
         request<any>(`/sales/${saleId}/items/${itemIdx}/void`, { method: 'POST', body: { reason } }),
@@ -4157,6 +4223,27 @@ export const restaurantOrders = {
         request<any>(`/sales/${saleId}/finalize`, { method: 'POST', body: data }),
     cancel: (saleId: string, reason?: string) =>
         request<any>(`/sales/${saleId}/cancel`, { method: 'POST', body: reason ? { reason } : {} }),
+};
+
+export type PinOperator = {
+    user_id: string;
+    name: string;
+    role: string;
+    staff_role_preset?: string | null;
+};
+
+export const staffPin = {
+    operators: () => rawRequest<PinOperator[]>('/staff/pin-operators'),
+    switchPin: (pin: string, userId?: string) =>
+      rawRequest<AuthResponse>('/staff/pin-switch', {
+        method: 'POST',
+        body: { pin, ...(userId ? { user_id: userId } : {}) },
+      }),
+    setMyPin: (pin: string | null) =>
+      rawRequest<{ has_pos_pin: boolean }>('/profile/pin', {
+        method: 'PUT',
+        body: { pin: pin ?? '' },
+      }),
 };
 
 export const academy = {

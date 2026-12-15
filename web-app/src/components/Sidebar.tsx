@@ -41,6 +41,8 @@ import Image from 'next/image';
 import { useTranslation } from 'react-i18next';
 import { getAccessContext, hasPlatformModule } from '../utils/access';
 import type { UserPermissions } from '../services/api';
+import StaffPinSwitchModal from './StaffPinSwitchModal';
+import { KeyRound } from 'lucide-react';
 import { academy as academyApi, ecommerce as ecommerceApi, stores as storesApi, type EcommerceStats, type Store as StoreRecord } from '../services/api';
 import { useTheme } from '../contexts/ThemeContext';
 
@@ -112,6 +114,7 @@ export default function Sidebar({
     const { t } = useTranslation();
     const { isDark, toggleTheme } = useTheme();
     const [academyAvailable, setAcademyAvailable] = useState(false);
+    const [showPinSwitch, setShowPinSwitch] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -849,6 +852,16 @@ export default function Sidebar({
                         <span className="font-medium text-sm flex-1 text-left">{t('sidebar.support')}</span>
                     </button>
 
+                {/* Quick PIN operator switch */}
+                <button
+                    type="button"
+                    onClick={() => setShowPinSwitch(true)}
+                    className="flex items-center gap-3 p-3 rounded-xl text-sky-400 hover:bg-sky-500/10 hover:text-sky-300 transition-all mt-1"
+                >
+                    <KeyRound size={16} />
+                    <span className="font-medium text-sm">Changer d’opérateur (PIN)</span>
+                </button>
+
                 {/* Logout */}
                 <button
                     onClick={onLogout}
@@ -858,6 +871,11 @@ export default function Sidebar({
                     <span className="font-medium text-sm">{t('settings.logout')}</span>
                 </button>
             </aside>
+            <StaffPinSwitchModal
+                isOpen={showPinSwitch}
+                currentUser={user}
+                onClose={() => setShowPinSwitch(false)}
+            />
         </>
     );
 }

@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export interface SyncAction {
     id: string;
     type: 'create' | 'update' | 'delete';
-    entity: 'product' | 'supplier' | 'order' | 'alert_rule' | 'settings' | 'stock' | 'notification' | 'customer' | 'expense' | 'sale';
+    entity: 'product' | 'supplier' | 'order' | 'alert_rule' | 'settings' | 'stock' | 'notification' | 'customer' | 'expense' | 'sale' | 'table' | 'kitchen' | 'reservation';
     endpoint?: string;
     method?: string;
     payload: any;

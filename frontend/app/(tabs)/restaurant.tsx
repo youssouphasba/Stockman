@@ -7,9 +7,11 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useAuth } from '../../contexts/AuthContext';
 import { RestaurantServiceMode, userFeatures } from '../../services/api';
 import { getRestaurantServiceMode } from '../../utils/business';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
+import StaffPinSwitchModal from '../../components/StaffPinSwitchModal';
 
 type Shortcut = {
   label: string;
@@ -27,6 +29,7 @@ const SERVICE_MODES: { id: RestaurantServiceMode; label: string; hint: string }[
 export default function RestaurantHubScreen() {
   const { t } = useTranslation();
   const { colors, glassStyle } = useTheme();
+  const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
   useScrollToTop(scrollRef);
@@ -34,6 +37,7 @@ export default function RestaurantHubScreen() {
   const styles = getStyles(colors, glassStyle);
   const [serviceMode, setServiceMode] = useState<RestaurantServiceMode>('table');
   const [savingMode, setSavingMode] = useState(false);
+  const [showPinModal, setShowPinModal] = useState(false);
 
   const loadFeatures = useCallback(() => {
     userFeatures.get()
@@ -114,7 +118,28 @@ export default function RestaurantHubScreen() {
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}>
         <View style={styles.hero}>
-          <Text style={styles.title}>{t('restaurant.hub.title', 'Pilotage service & cuisine')}</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <Text style={[styles.title, { flex: 1 }]}>{t('restaurant.hub.title', 'Pilotage service & cuisine')}</Text>
+            <TouchableOpacity
+              onPress={() => setShowPinModal(true)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: BorderRadius.full,
+                borderWidth: 1,
+                borderColor: colors.primary + '50',
+                backgroundColor: colors.primary + '18',
+              }}
+            >
+              <Ionicons name="keypad-outline" size={14} color={colors.primary} />
+              <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>
+                {user?.name?.split(' ')[0] || 'PIN'}
+              </Text>
+            </TouchableOpacity>
+          </View>
           <Text style={styles.subtitle}>
             {t('restaurant.hub.subtitle', 'Adaptez Stockman à votre mode de service (salle, fast-food / comptoir ou hybride).')}
           </Text>
@@ -152,6 +177,11 @@ export default function RestaurantHubScreen() {
           ))}
         </View>
       </ScrollView>
+      <StaffPinSwitchModal
+        visible={showPinModal}
+        onClose={() => setShowPinModal(false)}
+        onSwitched={(opName) => Alert.alert('Opérateur actif', `Connecté en tant que ${opName}.`)}
+      />
     </LinearGradient>
   );
 }

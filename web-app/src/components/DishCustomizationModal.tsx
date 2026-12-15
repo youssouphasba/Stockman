@@ -3,23 +3,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, PlusCircle } from 'lucide-react';
 import type { ProductComboComponent, ProductModifierGroup } from '../services/api';
+import {
+    computeCustomizedUnitPrice,
+    hasMissingRequiredCustomizations,
+    type SelectedComboChoice,
+    type SelectedModifierChoice,
+} from '../../../shared/restaurant';
 
-export type SelectedModifierChoice = {
-    group_id?: string;
-    group_name: string;
-    option_id?: string;
-    option_name: string;
-    price_delta: number;
-    linked_product_id?: string | null;
-    linked_quantity?: number | null;
-};
-
-export type SelectedComboChoice = {
-    component_id?: string;
-    label: string;
-    product_id: string;
-    product_name: string;
-};
+export type { SelectedComboChoice, SelectedModifierChoice };
 
 export type DishCustomizationResult = {
     unitPrice: number;
@@ -133,21 +124,21 @@ export default function DishCustomizationModal({
         return out;
     }, [comboComponents, selectedComboByComponent, allProducts]);
 
-    const missingRequired = useMemo(() => {
-        for (const group of modifierGroups) {
-            if (group.required && (selectedOptionsByGroup[group.id] || []).length === 0) return true;
-        }
-        for (const comp of comboComponents) {
-            if (comp.required && !selectedComboByComponent[comp.id]) return true;
-        }
-        return false;
-    }, [modifierGroups, comboComponents, selectedOptionsByGroup, selectedComboByComponent]);
+    const missingRequired = useMemo(
+        () =>
+            hasMissingRequiredCustomizations(
+                modifierGroups,
+                comboComponents,
+                selectedOptionsByGroup,
+                selectedComboByComponent,
+            ),
+        [modifierGroups, comboComponents, selectedOptionsByGroup, selectedComboByComponent],
+    );
 
-    const unitPrice = useMemo(() => {
-        const base = Number(product?.selling_price || 0);
-        const delta = selectedModifiers.reduce((s, m) => s + Number(m.price_delta || 0), 0);
-        return Math.max(0, Math.round((base + delta) * 100) / 100);
-    }, [product, selectedModifiers]);
+    const unitPrice = useMemo(
+        () => computeCustomizedUnitPrice(Number(product?.selling_price || 0), selectedModifiers),
+        [product, selectedModifiers],
+    );
 
     if (!isOpen || !product) return null;
 

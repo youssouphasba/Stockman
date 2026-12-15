@@ -69,6 +69,7 @@ import ChangeCalculatorModal from '../../components/ChangeCalculatorModal';
 import LineDiscountModal from '../../components/LineDiscountModal';
 import DishCustomizationModal, { DishCustomizationResult, SelectedComboChoice, SelectedModifierChoice } from '../../components/DishCustomizationModal';
 import SplitBillModal, { SplitPaymentEntry } from '../../components/SplitBillModal';
+import StaffPinSwitchModal from '../../components/StaffPinSwitchModal';
 import { useDrawer } from '../../contexts/DrawerContext';
 import { useAudioRecorder, requestRecordingPermissionsAsync, setAudioModeAsync, RecordingPresets } from 'expo-audio';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -257,6 +258,7 @@ function POSWorkspace() {
     const [customizingProduct, setCustomizingProduct] = useState<Product | null>(null);
     const [showSplitBillModal, setShowSplitBillModal] = useState(false);
     const [showPreBillModal, setShowPreBillModal] = useState(false);
+    const [showPinSwitchModal, setShowPinSwitchModal] = useState(false);
     const [voidTargetItem, setVoidTargetItem] = useState<CartItem | null>(null);
     const [voidReason, setVoidReason] = useState('');
     const handledTableParamRef = useRef<string | null>(null);
@@ -1396,22 +1398,31 @@ function POSWorkspace() {
             });
 
             let targetSaleId = openOrderId;
+            let queuedOffline = false;
             if (openOrderId) {
-                await restaurantOrders.addItems(openOrderId, payloadItems);
+                const addRes = await restaurantOrders.addItems(openOrderId, payloadItems);
+                if (addRes?.offline_pending) queuedOffline = true;
             } else {
                 const order = await restaurantOrders.openOrder({
                     table_id: selectedTable?.table_id,
+                    table_name: selectedTable?.name,
                     covers,
                     items: payloadItems,
                     notes: orderNotes || undefined,
                     service_type: selectedTable ? 'dine_in' : serviceType,
+                    kitchen_sent: true,
+                    total_amount: payloadItems.reduce((sum, it) => sum + Number(it.price || 0) * Number(it.quantity || 1), 0),
                 });
                 targetSaleId = order.sale_id;
-                setOpenOrderId(order.sale_id);
+                if (order?.offline_pending) {
+                    queuedOffline = true;
+                } else {
+                    setOpenOrderId(order.sale_id);
+                }
             }
 
             let kitchenFailed = false;
-            if (targetSaleId) {
+            if (targetSaleId && !queuedOffline) {
                 try {
                     await kitchen.sendToKitchen(targetSaleId);
                 } catch {
@@ -1423,13 +1434,22 @@ function POSWorkspace() {
             if (selectedTable?.table_id) {
                 const refreshedTables = await tables.list().catch(() => tableList);
                 setTableList(refreshedTables);
-                await loadOpenTableOrder(selectedTable);
+                if (!queuedOffline) {
+                    await loadOpenTableOrder(selectedTable);
+                } else {
+                    setCartItems([]);
+                }
             } else {
                 setCartItems([]);
                 setOpenOrderId(null);
             }
 
-            if (kitchenFailed && targetSaleId) {
+            if (queuedOffline) {
+                Alert.alert(
+                    'Commande enregistrée hors-ligne',
+                    'Elle sera transmise automatiquement en cuisine dès le retour du réseau.'
+                );
+            } else if (kitchenFailed && targetSaleId) {
                 Alert.alert(
                     'Envoi cuisine interrompu',
                     'La commande est enregistrée mais n’a pas encore été reçue par la cuisine. Vérifiez le réseau et réessayez.',
@@ -1696,6 +1716,15 @@ function POSWorkspace() {
                                 </Text>
                             </TouchableOpacity>
                         )}
+                        <TouchableOpacity
+                            onPress={() => setShowPinSwitchModal(true)}
+                            style={{ paddingHorizontal: 9, paddingVertical: 7, borderRadius: 10, backgroundColor: colors.primary + '18', borderWidth: 1, borderColor: colors.primary + '45', flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                        >
+                            <Ionicons name="keypad-outline" size={13} color={colors.primary} />
+                            <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800' }} numberOfLines={1}>
+                                {user?.name?.split(' ')[0] || 'PIN'}
+                            </Text>
+                        </TouchableOpacity>
                     </View>
                     {restaurantServiceMode !== 'counter' && (
                         <TouchableOpacity
@@ -2737,6 +2766,12 @@ function POSWorkspace() {
                 allProducts={productList}
                 onClose={() => setCustomizingProduct(null)}
                 onConfirm={confirmCustomizedProduct}
+            />
+
+            <StaffPinSwitchModal
+                visible={showPinSwitchModal}
+                onClose={() => setShowPinSwitchModal(false)}
+                onSwitched={(opName) => Alert.alert('Opérateur actif', `Connecté en tant que ${opName}.`)}
             />
 
             <SplitBillModal

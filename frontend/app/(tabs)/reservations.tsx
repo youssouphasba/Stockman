@@ -11,6 +11,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { reservations, tables } from '../../services/api';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
+import OfflineSyncBanner from '../../components/OfflineSyncBanner';
 
 type ReservationItem = {
   reservation_id: string;
@@ -135,6 +136,8 @@ export default function ReservationsScreen() {
             <Ionicons name="add" size={18} color="#fff" />
           </TouchableOpacity>
         </View>
+
+        <OfflineSyncBanner onSynced={() => void load()} />
 
         <View style={styles.dateChipsRow}>
           {dateChoices.map((choice) => {

@@ -3208,6 +3208,8 @@ class UserCreate(BaseModel):
     account_roles: List[str] = Field(default_factory=list)
     store_ids: List[str] = Field(default_factory=list)
     store_permissions: Dict[str, Dict[str, str]] = Field(default_factory=dict)
+    staff_role_preset: Optional[str] = None
+    pos_pin: Optional[str] = None
 
 class UserLogin(BaseModel):
     email: EmailStr
@@ -3246,6 +3248,8 @@ class User(UserBase):
     can_use_advanced_features: bool = True
     active_store_id: Optional[str] = None # The store currently being managed
     store_ids: List[str] = [] # List of stores this user has access to
+    staff_role_preset: Optional[str] = None
+    has_pos_pin: bool = False
     plan: str = "starter" # "starter", "pro", "enterprise" (legacy: "premium")
     subscription_status: str = "active" # "active", "expired", "cancelled"
     subscription_provider: str = "none" # "none", "revenuecat", "stripe"
@@ -3320,6 +3324,8 @@ class UserUpdate(BaseModel):
     account_roles: Optional[List[str]] = None
     store_ids: Optional[List[str]] = None
     store_permissions: Optional[Dict[str, Dict[str, str]]] = None
+    staff_role_preset: Optional[str] = None
+    pos_pin: Optional[str] = None
 
 class ProfileUpdate(BaseModel):
     name: Optional[str] = None
@@ -4134,6 +4140,11 @@ class Table(BaseModel):
     store_id: str
     name: str
     capacity: int = 4
+    zone: str = "Salle"
+    pos_x: Optional[float] = None
+    pos_y: Optional[float] = None
+    shape: str = "square"  # square | round | rect
+    merged_table_names: List[str] = Field(default_factory=list)
     status: str = "free"  # free | occupied | reserved | cleaning
     current_sale_id: Optional[str] = None
     occupied_since: Optional[str] = None
@@ -4144,6 +4155,10 @@ class Table(BaseModel):
 class TableCreate(BaseModel):
     name: str
     capacity: int = 4
+    zone: str = "Salle"
+    pos_x: Optional[float] = None
+    pos_y: Optional[float] = None
+    shape: str = "square"
 
 class Reservation(BaseModel):
     reservation_id: str = Field(default_factory=lambda: f"res_{uuid.uuid4().hex[:8]}")
@@ -6234,6 +6249,9 @@ async def build_user_from_doc(user_doc: dict, request: Optional[Request] = None)
     source_doc["ecommerce_mobile_money_available"] = account_doc is not None and ecommerce_payment.mobile_money_offered(account_doc)
     source_doc["ecommerce_denkma_available"] = account_doc is not None and not account_doc.get("is_demo") and denkma_serves(account_doc)
     source_doc["is_demo"] = bool((account_doc or {}).get("is_demo") or user_doc.get("is_demo"))
+    source_doc["has_pos_pin"] = bool(user_doc.get("pos_pin_hash") or user_doc.get("has_pos_pin"))
+    source_doc["staff_role_preset"] = user_doc.get("staff_role_preset")
+    source_doc.pop("pos_pin_hash", None)
     source_doc["demo_session_id"] = (account_doc or {}).get("demo_session_id") or user_doc.get("demo_session_id")
     source_doc["demo_type"] = (account_doc or {}).get("demo_type") or user_doc.get("demo_type")
     source_doc["demo_surface"] = (account_doc or {}).get("demo_surface") or user_doc.get("demo_surface")
@@ -8143,6 +8161,131 @@ async def log_activity(
     except Exception as e:
         logger.error(f"Error logging activity: {e}")
 
+def _hash_pos_pin(pin: Optional[str]) -> Optional[str]:
+    if pin is None:
+        return None
+    cleaned = str(pin).strip()
+    if not cleaned:
+        return None
+    if not re.fullmatch(r"\d{4,6}", cleaned):
+        raise HTTPException(status_code=400, detail="Le code PIN rapide doit contenir entre 4 et 6 chiffres.")
+    return pwd_context.hash(cleaned)
+
+
+@api_router.put("/profile/pin")
+async def update_my_pos_pin(data: dict = Body(...), user: User = Depends(require_auth)):
+    """Permet à l'utilisateur connecté (gérant ou employé) de définir ou retirer son code PIN rapide caisse."""
+    raw_pin = data.get("pin")
+    if raw_pin is None or str(raw_pin).strip() == "":
+        await db.users.update_one(
+            {"user_id": user.user_id},
+            {"$unset": {"pos_pin_hash": ""}, "$set": {"has_pos_pin": False}},
+        )
+        return {"has_pos_pin": False}
+    pin_hash = _hash_pos_pin(str(raw_pin))
+    await db.users.update_one(
+        {"user_id": user.user_id},
+        {"$set": {"pos_pin_hash": pin_hash, "has_pos_pin": True}},
+    )
+    return {"has_pos_pin": True}
+
+
+@api_router.get("/staff/pin-operators")
+async def list_pin_operators(user: User = Depends(require_auth)):
+    """Liste les opérateurs de la boutique active disposant d'un code PIN rapide (sans jamais exposer les hash)."""
+    owner_id = get_owner_id(user)
+    active_store = user.active_store_id
+    docs = await db.users.find(
+        {
+            "$or": [{"user_id": owner_id}, {"parent_user_id": owner_id}],
+            "pos_pin_hash": {"$exists": True, "$ne": None},
+        },
+        {"_id": 0, "user_id": 1, "name": 1, "role": 1, "staff_role_preset": 1, "store_ids": 1},
+    ).to_list(100)
+    operators = []
+    for doc in docs:
+        store_ids = doc.get("store_ids") or []
+        if active_store and doc.get("user_id") != owner_id and store_ids and active_store not in store_ids:
+            continue
+        operators.append({
+            "user_id": doc["user_id"],
+            "name": doc.get("name") or "Opérateur",
+            "role": doc.get("role") or "staff",
+            "staff_role_preset": doc.get("staff_role_preset"),
+        })
+    return operators
+
+
+@api_router.post("/staff/pin-switch", response_model=TokenResponse)
+@limiter.limit("15/minute")
+async def switch_operator_by_pin(
+    request: Request,
+    response: Response,
+    data: dict = Body(...),
+    user: User = Depends(require_auth),
+):
+    """Bascule rapidement vers un autre opérateur de la même boutique grâce à son code PIN (4 à 6 chiffres)."""
+    pin = str(data.get("pin") or "").strip()
+    if not re.fullmatch(r"\d{4,6}", pin):
+        raise HTTPException(status_code=400, detail="Code PIN invalide (4 à 6 chiffres requis).")
+
+    owner_id = get_owner_id(user)
+    active_store = user.active_store_id
+    target_user_id = str(data.get("user_id") or "").strip() or None
+
+    query: Dict[str, Any] = {
+        "$or": [{"user_id": owner_id}, {"parent_user_id": owner_id}],
+        "pos_pin_hash": {"$exists": True, "$ne": None},
+    }
+    if target_user_id:
+        query["user_id"] = target_user_id
+
+    candidates = await db.users.find(query, {"_id": 0}).to_list(100)
+    matched_doc = None
+    for cand in candidates:
+        store_ids = cand.get("store_ids") or []
+        if active_store and cand.get("user_id") != owner_id and store_ids and active_store not in store_ids:
+            continue
+        pin_hash = cand.get("pos_pin_hash")
+        if pin_hash and pwd_context.verify(pin, pin_hash):
+            matched_doc = cand
+            break
+
+    if not matched_doc:
+        await log_security_event(
+            "pin_switch_failed",
+            user_id=user.user_id,
+            user_email=user.email,
+            request=request,
+            details="invalid_pos_pin",
+        )
+        raise HTTPException(status_code=401, detail="Code PIN incorrect.")
+
+    if active_store:
+        matched_stores = matched_doc.get("store_ids") or []
+        if matched_doc.get("user_id") == owner_id or active_store in matched_stores or not matched_stores:
+            matched_doc["active_store_id"] = active_store
+            await db.users.update_one(
+                {"user_id": matched_doc["user_id"]},
+                {"$set": {"active_store_id": active_store}},
+            )
+
+    session_tokens = await create_authenticated_session(matched_doc, request, response)
+    switched_user = await build_user_from_doc(matched_doc, request=request)
+    await log_activity(
+        user=switched_user,
+        action="staff_pin_switch",
+        module="pos",
+        description=f"Changement rapide d'opérateur par PIN : {switched_user.name}",
+        details={"previous_user_id": user.user_id, "new_user_id": switched_user.user_id},
+    )
+    return TokenResponse(
+        access_token=session_tokens["access_token"],
+        refresh_token=session_tokens["refresh_token"],
+        user=switched_user,
+    )
+
+
 # ===================== SUB-USER MANAGEMENT =====================
 
 @api_router.get("/sub-users", response_model=List[User])
@@ -8208,6 +8351,7 @@ async def create_sub_user(sub_user_data: UserCreate, user: User = Depends(requir
             store_scope["store_ids"] = [assignable_store_ids[0]]
 
     owner_parent_id = get_owner_id(user)
+    pos_pin_hash = _hash_pos_pin(sub_user_data.pos_pin)
     new_user = User(
         user_id=new_user_id,
         email=sub_user_data.email,
@@ -8221,6 +8365,8 @@ async def create_sub_user(sub_user_data: UserCreate, user: User = Depends(requir
         auth_type="email",
         active_store_id=store_scope["store_ids"][0] if store_scope["store_ids"] else None,
         store_ids=store_scope["store_ids"],
+        staff_role_preset=sub_user_data.staff_role_preset,
+        has_pos_pin=bool(pos_pin_hash),
         created_at=datetime.now(timezone.utc)
     )
 
@@ -8231,6 +8377,8 @@ async def create_sub_user(sub_user_data: UserCreate, user: User = Depends(requir
         "password_set": True,
         "auth_version": 1,
     })
+    if pos_pin_hash:
+        new_user_payload["pos_pin_hash"] = pos_pin_hash
     await db.users.insert_one(new_user_payload)
     await db.credentials.insert_one({
         "user_id": new_user_id,
@@ -8270,6 +8418,15 @@ async def update_sub_user(sub_user_id: str, update_data: UserUpdate, user: User 
     account_store_ids = resolve_allowed_store_ids({"role": "shopkeeper", "store_ids": (account_doc or {}).get("store_ids") or []}, account_doc)
     assignable_store_ids = [store_id for store_id in account_store_ids if not is_delegated_manager or store_id in (user.store_ids or [])]
     update_dict = {k: v for k, v in update_data.model_dump(exclude_unset=True).items()}
+    unset_dict: Dict[str, str] = {}
+    if "pos_pin" in update_dict:
+        raw_pin = update_dict.pop("pos_pin")
+        if raw_pin is None or str(raw_pin).strip() == "":
+            unset_dict["pos_pin_hash"] = ""
+            update_dict["has_pos_pin"] = False
+        else:
+            update_dict["pos_pin_hash"] = _hash_pos_pin(str(raw_pin))
+            update_dict["has_pos_pin"] = True
     if "store_ids" in update_dict or "store_permissions" in update_dict:
         requested_store_ids = update_dict.get("store_ids", target.get("store_ids"))
         requested_store_permissions = update_dict.get("store_permissions", target.get("store_permissions"))
@@ -8278,8 +8435,13 @@ async def update_sub_user(sub_user_id: str, update_data: UserUpdate, user: User 
         update_dict["store_permissions"] = store_scope["store_permissions"]
         active_store_id = update_dict.get("active_store_id", target.get("active_store_id"))
         update_dict["active_store_id"] = active_store_id if active_store_id in store_scope["store_ids"] else (store_scope["store_ids"][0] if store_scope["store_ids"] else None)
+    update_ops: Dict[str, Any] = {}
     if update_dict:
-        await db.users.update_one({"user_id": sub_user_id}, {"$set": update_dict})
+        update_ops["$set"] = update_dict
+    if unset_dict:
+        update_ops["$unset"] = unset_dict
+    if update_ops:
+        await db.users.update_one({"user_id": sub_user_id}, update_ops)
 
     updated = await db.users.find_one({"user_id": sub_user_id}, {"_id": 0})
     await log_activity(user, "staff_updated", "staff", f"Employé '{updated.get('name', sub_user_id)}' modifié", {"sub_user_id": sub_user_id})
@@ -23044,22 +23206,43 @@ async def list_tables(user: User = Depends(get_current_user)):
     return tables
 
 @api_router.post("/tables", status_code=201)
-async def create_table(data: TableCreate, user: User = Depends(require_permission("settings", "write"))):
+async def create_table(data: TableCreate, user: User = Depends(require_permission("pos", "write"))):
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
-    table = Table(user_id=owner_id, store_id=store_id, name=data.name, capacity=data.capacity)
+    shape = data.shape if data.shape in ("square", "round", "rect") else "square"
+    table = Table(
+        user_id=owner_id,
+        store_id=store_id,
+        name=data.name,
+        capacity=data.capacity,
+        zone=(data.zone or "Salle").strip() or "Salle",
+        pos_x=max(5.0, min(95.0, float(data.pos_x))) if data.pos_x is not None else None,
+        pos_y=max(5.0, min(95.0, float(data.pos_y))) if data.pos_y is not None else None,
+        shape=shape,
+    )
     await db.tables.insert_one(table.model_dump())
     return {k: v for k, v in table.model_dump().items() if k != "_id"}
 
 @api_router.put("/tables/{table_id}")
-async def update_table(table_id: str, data: Any = Body(...), user: User = Depends(require_permission("settings", "write"))):
+async def update_table(table_id: str, data: Any = Body(...), user: User = Depends(require_permission("pos", "write"))):
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
     existing = await db.tables.find_one({"table_id": table_id, "user_id": owner_id, "store_id": store_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Table non trouvée")
-    allowed = {"name", "capacity"}
-    updates = {k: v for k, v in data.items() if k in allowed}
+    allowed = {"name", "capacity", "zone", "pos_x", "pos_y", "shape"}
+    updates: Dict[str, Any] = {}
+    for k, v in (data or {}).items():
+        if k not in allowed:
+            continue
+        if k in ("pos_x", "pos_y"):
+            updates[k] = max(5.0, min(95.0, float(v))) if v is not None else None
+        elif k == "shape":
+            updates[k] = v if v in ("square", "round", "rect") else "square"
+        elif k == "zone":
+            updates[k] = (str(v).strip() or "Salle") if v is not None else "Salle"
+        else:
+            updates[k] = v
     if updates:
         await db.tables.update_one({"table_id": table_id, "user_id": owner_id, "store_id": store_id}, {"$set": updates})
     updated = await db.tables.find_one({"table_id": table_id, "user_id": owner_id, "store_id": store_id})
@@ -23123,6 +23306,7 @@ async def table_action(table_id: str, action: str, data: dict = Body(default={})
             "occupied_since": None,
             "current_amount": 0,
             "covers": 0,
+            "merged_table_names": [],
         }
     else:
         raise HTTPException(status_code=400, detail="Action de table inconnue")
@@ -23197,6 +23381,151 @@ async def transfer_table_order(
         }},
     )
     updated_target = await db.tables.find_one({"table_id": target_table_id, "user_id": owner_id, "store_id": store_id}, {"_id": 0})
+    return updated_target
+
+
+@api_router.post("/tables/{table_id}/merge")
+async def merge_tables(
+    table_id: str,
+    data: dict = Body(...),
+    user: User = Depends(require_permission("pos", "write")),
+):
+    """Fusionne une ou plusieurs tables sources dans la table cible (regroupe les commandes ouvertes et les couverts)."""
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    raw_ids = data.get("source_table_ids")
+    if isinstance(raw_ids, list):
+        source_ids = [str(tid).strip() for tid in raw_ids if str(tid).strip() and str(tid).strip() != table_id]
+    elif data.get("source_table_id"):
+        sid = str(data["source_table_id"]).strip()
+        source_ids = [sid] if sid and sid != table_id else []
+    else:
+        source_ids = []
+    if not source_ids:
+        raise HTTPException(status_code=400, detail="Sélectionnez au moins une autre table à fusionner.")
+
+    target_table = await db.tables.find_one({"table_id": table_id, "user_id": owner_id, "store_id": store_id})
+    if not target_table:
+        raise HTTPException(status_code=404, detail="Table cible non trouvée.")
+
+    source_tables = []
+    for sid in source_ids:
+        st = await db.tables.find_one({"table_id": sid, "user_id": owner_id, "store_id": store_id})
+        if not st:
+            raise HTTPException(status_code=404, detail=f"Table source {sid} non trouvée.")
+        source_tables.append(st)
+
+    target_sale = None
+    if target_table.get("current_sale_id"):
+        target_sale = await db.sales.find_one({
+            "sale_id": target_table["current_sale_id"],
+            "user_id": owner_id,
+            "store_id": store_id,
+            "status": "open",
+        })
+
+    total_covers = int(target_table.get("covers") or 0)
+    merged_names = list(target_table.get("merged_table_names") or [])
+    tax_settings = await _load_tax_settings_for_user(user)
+    sale_tax_mode = _normalize_tax_mode((target_sale or {}).get("tax_mode") or tax_settings["tax_mode"])
+    combined_items = list((target_sale or {}).get("items") or [])
+    merged_sale_ids: List[str] = []
+
+    for st in source_tables:
+        total_covers += int(st.get("covers") or 0)
+        if st.get("name") and st["name"] not in merged_names:
+            merged_names.append(st["name"])
+        src_sale_id = st.get("current_sale_id")
+        if src_sale_id and src_sale_id != (target_sale or {}).get("sale_id"):
+            src_sale = await db.sales.find_one({
+                "sale_id": src_sale_id,
+                "user_id": owner_id,
+                "store_id": store_id,
+                "status": "open",
+            })
+            if src_sale:
+                if target_sale is None:
+                    target_sale = src_sale
+                    combined_items = list(src_sale.get("items") or [])
+                    sale_tax_mode = _normalize_tax_mode(src_sale.get("tax_mode") or tax_settings["tax_mode"])
+                else:
+                    for it in src_sale.get("items") or []:
+                        if not it.get("voided"):
+                            combined_items.append(it)
+                    merged_sale_ids.append(src_sale_id)
+
+    final_sale_id = None
+    final_amount = float(target_table.get("current_amount") or 0.0)
+    if target_sale:
+        final_sale_id = target_sale["sale_id"]
+        enriched_items = await _enrich_sale_items_with_product_tax(
+            owner_id,
+            combined_items,
+            store_tax_enabled=tax_settings["tax_enabled"],
+            store_tax_rate=tax_settings["tax_rate"],
+            tax_mode=sale_tax_mode,
+        )
+        totals = _compute_sale_totals(
+            enriched_items,
+            tax_mode=sale_tax_mode,
+            order_discount=target_sale.get("discount_amount", 0.0),
+            service_charge_percent=target_sale.get("service_charge_percent", 0.0),
+            tip_amount=target_sale.get("tip_amount", 0.0),
+        )
+        final_amount = totals["total_amount"]
+        combined_table_label = " + ".join([target_table.get("name") or "Table", *merged_names])
+        await db.sales.update_one(
+            {"sale_id": final_sale_id, "user_id": owner_id, "store_id": store_id, "status": "open"},
+            {"$set": {
+                "table_id": table_id,
+                "table_name": combined_table_label,
+                "covers": max(1, total_covers),
+                "items": totals["items"],
+                "current_amount": final_amount,
+                "total_amount": final_amount,
+                "tax_total": totals["tax_total"],
+                "subtotal_ht": totals["subtotal_ht"],
+                "tax_mode": totals["tax_mode"],
+            }},
+        )
+        for msid in merged_sale_ids:
+            await db.sales.update_one(
+                {"sale_id": msid, "user_id": owner_id, "store_id": store_id, "status": "open"},
+                {"$set": {"status": "merged", "merged_into_sale_id": final_sale_id}},
+            )
+
+    await db.tables.update_one(
+        {"table_id": table_id, "user_id": owner_id, "store_id": store_id},
+        {"$set": {
+            "status": "occupied",
+            "current_sale_id": final_sale_id,
+            "current_amount": final_amount,
+            "covers": max(1, total_covers),
+            "occupied_since": target_table.get("occupied_since") or datetime.now(timezone.utc).isoformat(),
+            "merged_table_names": merged_names,
+        }},
+    )
+    for st in source_tables:
+        await db.tables.update_one(
+            {"table_id": st["table_id"], "user_id": owner_id, "store_id": store_id},
+            {"$set": {
+                "status": "free",
+                "current_sale_id": None,
+                "current_amount": 0,
+                "covers": 0,
+                "occupied_since": None,
+                "merged_table_names": [],
+            }},
+        )
+
+    await log_activity(
+        user=user,
+        action="tables_merged",
+        module="pos",
+        description=f"Tables fusionnées sur {target_table.get('name')} (+ {', '.join(merged_names)})",
+        details={"target_table_id": table_id, "source_table_ids": source_ids, "sale_id": final_sale_id},
+    )
+    updated_target = await db.tables.find_one({"table_id": table_id, "user_id": owner_id, "store_id": store_id}, {"_id": 0})
     return updated_target
 
 
@@ -23807,7 +24136,7 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
     if sale.get("table_id"):
         await db.tables.update_one(
             {"table_id": sale["table_id"], "user_id": owner_id, "store_id": store_id, "current_sale_id": sale_id},
-            {"$set": {"status": "free", "current_sale_id": None, "current_amount": 0, "occupied_since": None, "covers": 0}}
+            {"$set": {"status": "free", "current_sale_id": None, "current_amount": 0, "occupied_since": None, "covers": 0, "merged_table_names": []}}
         )
 
     await log_activity(

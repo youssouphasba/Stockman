@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { kitchen, userFeatures } from '../../services/api';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
+import OfflineSyncBanner from '../../components/OfflineSyncBanner';
 
 type KitchenItem = {
   item_idx?: number;
@@ -161,6 +162,8 @@ export default function KitchenScreen() {
             <Ionicons name="refresh" size={18} color="#fff" />
           </TouchableOpacity>
         </View>
+
+        <OfflineSyncBanner onSynced={() => void load(false)} />
 
         <View style={styles.tabsRow}>
           <TouchableOpacity
