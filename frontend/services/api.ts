@@ -1231,8 +1231,15 @@ export const userFeatures = {
     is_restaurant: boolean;
     sector: string;
     sector_label: string;
+    food_profile?: string | null;
     restaurant_service_mode?: RestaurantServiceMode | null;
     kitchen_urgency_minutes?: number | null;
+    uses_tables?: boolean;
+    uses_reservations?: boolean;
+    uses_kitchen?: boolean;
+    shows_stock_alerts?: boolean;
+    shows_crm?: boolean;
+    shows_stock_inventory?: boolean;
   }>('/user/features'),
   updateRestaurantSettings: (data: {
     restaurant_service_mode?: RestaurantServiceMode;

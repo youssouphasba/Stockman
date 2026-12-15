@@ -126,7 +126,10 @@ export default function Sidebar({
         return () => { active = false; };
     }, [user?.user_id, user?.plan]);
 
-    const isRestaurant = features?.is_restaurant || ['restaurant', 'fast_food', 'traiteur', 'boulangerie'].includes(features?.sector || '');
+    const sector = features?.sector || '';
+    const isRestaurant = features?.is_restaurant ?? ['restaurant', 'fast_food', 'traiteur'].includes(sector);
+    const isFastFood = sector === 'fast_food';
+    const isTraiteur = sector === 'traiteur';
     const isCounterOnly = isRestaurant && features?.restaurant_service_mode === 'counter';
     const isProductionOnly = features?.has_production && !isRestaurant;
 
@@ -171,10 +174,18 @@ export default function Sidebar({
         { id: 'pos', icon: ShoppingCart, label: t('sidebar.pos'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' },
         ...(!isCounterOnly ? [
             { id: 'tables', icon: UtensilsCrossed, label: t('sidebar.tables'), roles: ['shopkeeper', 'staff', 'admin'] },
-            { id: 'reservations', icon: CalendarCheck, label: t('sidebar.reservations'), roles: ['shopkeeper', 'staff', 'admin'] },
+            ...(!isTraiteur ? [{ id: 'reservations', icon: CalendarCheck, label: t('sidebar.reservations'), roles: ['shopkeeper', 'staff', 'admin'] }] : []),
         ] : []),
-        { id: 'kitchen', icon: ChefHat, label: t('sidebar.kitchen'), roles: ['shopkeeper', 'staff', 'admin'] },
+        { id: 'kitchen', icon: ChefHat, label: isTraiteur ? 'Atelier / Préparation' : t('sidebar.kitchen'), roles: ['shopkeeper', 'staff', 'admin'] },
         { id: 'production', icon: Factory, label: t('sidebar.recipes'), roles: ['shopkeeper', 'staff', 'admin'] },
+        ...(isTraiteur ? [
+            { id: 'inventory', icon: Package, label: t('common.stock'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
+            { id: 'crm', icon: Users, label: t('tabs.crm'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'crm' as keyof UserPermissions },
+        ] : []),
+        ...((isFastFood || isTraiteur) ? [
+            { id: 'alerts', icon: AlertCircle, label: t('tabs.alerts'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
+            ...(ecommerceSite?.enabled ? [{ id: 'ecommerce', icon: Globe, label: t('sidebar.ecommerce', 'E-commerce'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions }] : []),
+        ] : []),
         { id: 'accounting', icon: TrendingUp, label: t('admin.segments.finance'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'accounting' },
         { id: 'reports', icon: FileText, label: t('sidebar.reports'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'accounting' },
         { id: 'staff', icon: UserCheck, label: t('sidebar.staff'), roles: ['shopkeeper', 'admin', 'staff'], permission: 'staff' },

@@ -4,6 +4,7 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import { CheckCircle2, Eye, EyeOff, X, ChevronDown, Search } from 'lucide-react';
 import { auth, publicSettings, type AuthResponse } from '../services/api';
 import { COUNTRIES } from '@/data/countries';
+import { FOOD_PROFILE_DESCRIPTIONS, type FoodProfileKey } from '../../../shared/restaurant';
 
 const COMMERCE_SECTORS = [
   { key: 'epicerie', label: 'Épicerie', icon: '🛒' },
@@ -475,8 +476,15 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
                               : 'text-slate-900 hover:bg-slate-100'
                           }`}
                         >
-                          <span className="text-base">{sector.icon}</span>
-                          <span>{sector.label}</span>
+                          <span className="text-base shrink-0">{sector.icon}</span>
+                          <div className="flex flex-col">
+                            <span className="font-semibold">{sector.label}</span>
+                            {sector.key in FOOD_PROFILE_DESCRIPTIONS && (
+                              <span className="text-[11px] text-slate-500 leading-snug">
+                                {FOOD_PROFILE_DESCRIPTIONS[sector.key as FoodProfileKey]}
+                              </span>
+                            )}
+                          </div>
                         </button>
                       ))}
                       {filteredSectors.length === 0 && (

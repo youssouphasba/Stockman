@@ -80,7 +80,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [reloadKey, setReloadKey] = useState(0);
-    const isRestaurant = features?.is_restaurant || ['restaurant', 'fast_food', 'traiteur', 'boulangerie'].includes(features?.sector || '');
+    const isRestaurant = features?.is_restaurant ?? ['restaurant', 'fast_food', 'traiteur'].includes(features?.sector || '');
     const [period, setPeriod] = useState<number>(30); // Default 30 days
     const [aiSummary, setAiSummary] = useState<string>('');
     const [isAiModalOpen, setIsAiModalOpen] = useState(false);

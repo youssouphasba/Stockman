@@ -2002,10 +2002,10 @@
         }
       },
       "restaurantHub": {
-        "title": "Service Restaurant & Fast-food",
+        "title": "Service Restaurant, Fast-food, Boulangerie & Traiteur",
         "f1": {
-          "t": "Modes de service",
-          "d": "Basculez entre Service à table, Fast-food / Comptoir (encaissement direct avec numéro d'appel #XX) ou Hybride selon votre activité."
+          "t": "Espace adapté à chaque métier",
+          "d": "Restaurant (salle, tables, cuisine 15 min), Fast-food (comptoir #XX, alerte 7 min, alertes stock), Boulangerie (fournées/production, péremptions, clients) et Traiteur (clients/factures, stock, atelier 30 min)."
         },
         "f2": {
           "t": "Suivi de salle",

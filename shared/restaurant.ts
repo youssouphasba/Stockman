@@ -67,12 +67,27 @@ export type StaffRolePreset = {
   };
 };
 
+export type FoodProfileKey = 'restaurant' | 'fast_food' | 'boulangerie' | 'traiteur';
+
 export const RESTAURANT_SECTOR_KEYS = new Set([
   'restaurant',
   'fast_food',
   'traiteur',
-  'boulangerie',
 ]);
+
+export const FOOD_HOSPITALITY_SECTOR_KEYS = new Set<FoodProfileKey>([
+  'restaurant',
+  'fast_food',
+  'boulangerie',
+  'traiteur',
+]);
+
+export const FOOD_PROFILE_DESCRIPTIONS: Record<FoodProfileKey, string> = {
+  restaurant: 'Salle, plan de tables, réservations, cuisine (15 min), addition partagée et fiches techniques',
+  fast_food: 'Comptoir rapide, ticket #01, formules/sauces, cuisine 7 min, alertes stock et E-com',
+  boulangerie: 'Fournées & production, stock matières et péremptions, vente comptoir rapide et clients/crédits',
+  traiteur: 'Commandes & livraisons, clients/factures, fiches techniques, stock, alertes et atelier (30 min)',
+};
 
 export const FAST_FOOD_ALIASES = new Set([
   'fast_food',
@@ -172,18 +187,21 @@ export function isRestaurantSector(sector?: string | null): boolean {
 
 export function getDefaultServiceMode(sector?: string | null): RestaurantServiceMode {
   const normalized = (sector || '').trim().toLowerCase();
-  if (FAST_FOOD_ALIASES.has(normalized)) return 'counter';
+  if (FAST_FOOD_ALIASES.has(normalized) || normalized === 'traiteur') return 'counter';
   return 'table';
 }
 
 export function getKitchenUrgencyMinutes(
   serviceMode?: RestaurantServiceMode | string | null,
   customMinutes?: number | null,
+  sector?: string | null,
 ): number {
   if (typeof customMinutes === 'number' && customMinutes > 0) {
     return customMinutes;
   }
-  return serviceMode === 'counter' ? 7 : 15;
+  const normalizedSector = (sector || '').trim().toLowerCase();
+  if (normalizedSector === 'traiteur') return 30;
+  return serviceMode === 'counter' || FAST_FOOD_ALIASES.has(normalizedSector) ? 7 : 15;
 }
 
 export function computeCustomizedUnitPrice(

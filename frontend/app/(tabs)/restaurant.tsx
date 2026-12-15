@@ -10,6 +10,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { RestaurantServiceMode, userFeatures } from '../../services/api';
 import { getRestaurantServiceMode } from '../../utils/business';
+import { getKitchenUrgencyMinutes } from '../../../shared/restaurant';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import StaffPinSwitchModal from '../../components/StaffPinSwitchModal';
 
@@ -17,7 +18,7 @@ type Shortcut = {
   label: string;
   description: string;
   icon: keyof typeof Ionicons.glyphMap;
-  route: '/pos' | '/products' | '/tables' | '/reservations' | '/kitchen' | '/accounting';
+  route: '/pos' | '/products' | '/tables' | '/reservations' | '/kitchen' | '/accounting' | '/crm' | '/alerts';
 };
 
 const SERVICE_MODES: { id: RestaurantServiceMode; label: string; hint: string }[] = [
@@ -36,12 +37,16 @@ export default function RestaurantHubScreen() {
   const router = useRouter();
   const styles = getStyles(colors, glassStyle);
   const [serviceMode, setServiceMode] = useState<RestaurantServiceMode>('table');
+  const [sector, setSector] = useState<string>('restaurant');
   const [savingMode, setSavingMode] = useState(false);
   const [showPinModal, setShowPinModal] = useState(false);
 
   const loadFeatures = useCallback(() => {
     userFeatures.get()
-      .then((f) => setServiceMode(getRestaurantServiceMode(f)))
+      .then((f) => {
+        setServiceMode(getRestaurantServiceMode(f));
+        if (f?.sector) setSector(f.sector);
+      })
       .catch(() => {});
   }, []);
 
@@ -57,7 +62,7 @@ export default function RestaurantHubScreen() {
       setSavingMode(true);
       const updated = await userFeatures.updateRestaurantSettings({
         restaurant_service_mode: mode,
-        kitchen_urgency_minutes: mode === 'counter' ? 7 : 15,
+        kitchen_urgency_minutes: getKitchenUrgencyMinutes(mode, undefined, sector),
       });
       setServiceMode(getRestaurantServiceMode(updated));
     } catch (error: any) {
@@ -68,19 +73,25 @@ export default function RestaurantHubScreen() {
   };
 
   const isCounterOnly = serviceMode === 'counter';
+  const isFastFood = sector === 'fast_food';
+  const isTraiteur = sector === 'traiteur';
 
   const shortcuts: Shortcut[] = [
     {
       label: t('tabs.pos', 'Caisse'),
-      description: isCounterOnly
-        ? 'Encaisser au comptoir et envoyer automatiquement le ticket #XX en cuisine.'
-        : t('restaurant.hub.pos_desc', 'Prendre une commande et envoyer en cuisine.'),
+      description: isTraiteur
+        ? 'Enregistrer commandes événementielles, livraisons et acomptes.'
+        : isCounterOnly
+          ? 'Encaisser au comptoir et envoyer automatiquement le ticket #XX en cuisine.'
+          : t('restaurant.hub.pos_desc', 'Prendre une commande et envoyer en cuisine.'),
       icon: 'calculator-outline',
       route: '/pos',
     },
     {
-      label: t('tabs.menu', 'Carte / Menu'),
-      description: 'Gérer vos plats, formules, suppléments, recettes et prix.',
+      label: isTraiteur ? 'Catalogue & Fiches' : t('tabs.menu', 'Carte / Menu'),
+      description: isTraiteur
+        ? 'Fiches techniques, coûts matières et formules buffets.'
+        : 'Gérer vos plats, formules, suppléments, recettes et prix.',
       icon: 'restaurant-outline',
       route: '/products',
     },
@@ -91,21 +102,35 @@ export default function RestaurantHubScreen() {
         icon: 'grid-outline' as const,
         route: '/tables' as const,
       },
-      {
+      ...(!isTraiteur ? [{
         label: t('tabs.reservations', 'Réservations'),
         description: t('restaurant.hub.reservations_desc', 'Suivre les réservations du jour et confirmer les arrivées.'),
         icon: 'calendar-outline' as const,
         route: '/reservations' as const,
-      },
+      }] : []),
     ] : []),
     {
-      label: t('tabs.kitchen', 'Cuisine'),
-      description: isCounterOnly
-        ? 'Suivre les préparations, numéros d’appel #XX et remises au comptoir.'
-        : t('restaurant.hub.kitchen_desc', 'Consulter les tickets en attente côté cuisine.'),
+      label: isTraiteur ? 'Atelier / Préparation' : t('tabs.kitchen', 'Cuisine'),
+      description: isTraiteur
+        ? 'Suivre les lots en préparation (alerte 30 min) et les livraisons à remettre.'
+        : isCounterOnly
+          ? 'Suivre les préparations, numéros d’appel #XX et remises au comptoir.'
+          : t('restaurant.hub.kitchen_desc', 'Consulter les tickets en attente côté cuisine.'),
       icon: 'flame-outline',
       route: '/kitchen',
     },
+    ...(isTraiteur ? [{
+      label: 'Clients & Crédits',
+      description: 'Suivre vos clients réguliers, événements, acomptes et créances.',
+      icon: 'people-outline' as const,
+      route: '/crm' as const,
+    }] : []),
+    ...((isFastFood || isTraiteur) ? [{
+      label: 'Alertes Stock',
+      description: 'Surveiller les ruptures d’ingrédients, pains, boissons ou emballages.',
+      icon: 'warning-outline' as const,
+      route: '/alerts' as const,
+    }] : []),
     {
       label: t('tabs.accounting', 'Comptabilité'),
       description: t('restaurant.hub.accounting_desc', 'Suivre les ventes et la performance financière.'),

@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
 
 from constants.sectors import (  # noqa: E402
     BUSINESS_SECTORS,
+    FOOD_HOSPITALITY_SECTORS,
     PRODUCTION_SECTORS,
     RESTAURANT_SECTORS,
     normalize_sector,
@@ -28,7 +29,69 @@ class RestaurantAndFastFoodUnitTest(unittest.TestCase):
             self.assertEqual(normalize_sector(alias), "fast_food")
         self.assertEqual(normalize_sector("resto"), "restaurant")
         self.assertEqual(server._default_restaurant_service_mode("fast_food"), "counter")
+        self.assertEqual(server._default_restaurant_service_mode("traiteur"), "counter")
         self.assertEqual(server._default_restaurant_service_mode("restaurant"), "table")
+        self.assertIsNone(server._default_restaurant_service_mode("boulangerie"))
+        self.assertNotIn("boulangerie", RESTAURANT_SECTORS)
+        for sec in ("restaurant", "fast_food", "boulangerie", "traiteur"):
+            self.assertIn(sec, FOOD_HOSPITALITY_SECTORS)
+            self.assertIn(sec, PRODUCTION_SECTORS)
+
+    def test_four_food_profiles_have_distinct_capabilities(self):
+        from datetime import datetime, timezone
+
+        async def _run():
+            def _make_user(sector: str):
+                return server.User(
+                    user_id=f"u_{sector}",
+                    email=f"{sector}@stockman.pro",
+                    name=sector,
+                    created_at=datetime.now(timezone.utc),
+                    role="shopkeeper",
+                    business_type=sector,
+                    active_store_id=f"store_{sector}",
+                    store_ids=[f"store_{sector}"],
+                )
+
+            f_resto = await server.get_user_features(_make_user("restaurant"))
+            self.assertTrue(f_resto["is_restaurant"])
+            self.assertEqual(f_resto["restaurant_service_mode"], "table")
+            self.assertEqual(f_resto["kitchen_urgency_minutes"], 15)
+            self.assertTrue(f_resto["uses_tables"])
+            self.assertTrue(f_resto["uses_reservations"])
+            self.assertFalse(f_resto["shows_stock_alerts"])
+
+            f_ff = await server.get_user_features(_make_user("fast_food"))
+            self.assertTrue(f_ff["is_restaurant"])
+            self.assertEqual(f_ff["restaurant_service_mode"], "counter")
+            self.assertEqual(f_ff["kitchen_urgency_minutes"], 7)
+            self.assertFalse(f_ff["uses_tables"])
+            self.assertFalse(f_ff["uses_reservations"])
+            self.assertTrue(f_ff["uses_kitchen"])
+            self.assertTrue(f_ff["shows_stock_alerts"])
+
+            f_boul = await server.get_user_features(_make_user("boulangerie"))
+            self.assertFalse(f_boul["is_restaurant"])
+            self.assertTrue(f_boul["has_production"])
+            self.assertEqual(f_boul["food_profile"], "boulangerie")
+            self.assertFalse(f_boul["uses_tables"])
+            self.assertFalse(f_boul["uses_kitchen"])
+            self.assertTrue(f_boul["shows_crm"])
+            self.assertTrue(f_boul["shows_stock_alerts"])
+            self.assertTrue(f_boul["shows_stock_inventory"])
+
+            f_tr = await server.get_user_features(_make_user("traiteur"))
+            self.assertTrue(f_tr["is_restaurant"])
+            self.assertEqual(f_tr["restaurant_service_mode"], "counter")
+            self.assertEqual(f_tr["kitchen_urgency_minutes"], 30)
+            self.assertFalse(f_tr["uses_tables"])
+            self.assertFalse(f_tr["uses_reservations"])
+            self.assertTrue(f_tr["uses_kitchen"])
+            self.assertTrue(f_tr["shows_crm"])
+            self.assertTrue(f_tr["shows_stock_alerts"])
+            self.assertTrue(f_tr["shows_stock_inventory"])
+
+        asyncio.run(_run())
 
     def test_voided_items_are_excluded_from_sale_totals(self):
         items = [

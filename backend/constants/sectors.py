@@ -33,7 +33,63 @@ PRODUCTION_SECTORS = {
 }
 
 # Secteurs restaurant (interface complète restaurant)
-RESTAURANT_SECTORS = {"restaurant", "fast_food", "traiteur", "boulangerie"}
+# Secteurs metiers de bouche (regroupes dans le profil Restauration & Boulangerie a l'inscription)
+FOOD_HOSPITALITY_SECTORS = {"restaurant", "fast_food", "boulangerie", "traiteur"}
+
+# Secteurs utilisant l'interface Caisse/Cuisine restauration (la boulangerie utilise le mode Production + Comptoir)
+RESTAURANT_SECTORS = {"restaurant", "fast_food", "traiteur"}
+
+# Capacites par defaut adaptees a chaque metier de bouche
+FOOD_PROFILE_DEFAULTS = {
+    "restaurant": {
+        "food_profile": "restaurant",
+        "default_service_mode": "table",
+        "default_urgency_minutes": 15,
+        "uses_tables": True,
+        "uses_reservations": True,
+        "uses_kitchen": True,
+        "shows_stock_alerts": False,
+        "shows_crm": False,
+        "shows_stock_inventory": False,
+    },
+    "fast_food": {
+        "food_profile": "fast_food",
+        "default_service_mode": "counter",
+        "default_urgency_minutes": 7,
+        "uses_tables": False,
+        "uses_reservations": False,
+        "uses_kitchen": True,
+        "shows_stock_alerts": True,
+        "shows_crm": False,
+        "shows_stock_inventory": False,
+    },
+    "boulangerie": {
+        "food_profile": "boulangerie",
+        "default_service_mode": None,
+        "default_urgency_minutes": None,
+        "uses_tables": False,
+        "uses_reservations": False,
+        "uses_kitchen": False,
+        "shows_stock_alerts": True,
+        "shows_crm": True,
+        "shows_stock_inventory": True,
+    },
+    "traiteur": {
+        "food_profile": "traiteur",
+        "default_service_mode": "counter",
+        "default_urgency_minutes": 30,
+        "uses_tables": False,
+        "uses_reservations": False,
+        "uses_kitchen": True,
+        "shows_stock_alerts": True,
+        "shows_crm": True,
+        "shows_stock_inventory": True,
+    },
+}
+
+
+def get_food_profile_capabilities(sector: str) -> dict:
+    return dict(FOOD_PROFILE_DEFAULTS.get(sector, {}))
 
 # Mapping flexible : normalise les valeurs saisies par les utilisateurs
 # vers les clés du dictionnaire ci-dessus

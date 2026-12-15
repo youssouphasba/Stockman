@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '../../services/i18n';
 
 import { useAuth } from '../../contexts/AuthContext';
+import { FOOD_PROFILE_DESCRIPTIONS, FoodProfileKey } from '../../../shared/restaurant';
 import { auth as authApi } from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
 import { ApiError } from '../../services/api';
@@ -432,6 +433,9 @@ export default function CompleteSocialProfileScreen() {
                   <Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={18} color={colors.primary} />
                   <View style={styles.modalItemText}>
                     <Text style={styles.modalItemTitle}>{item.label}</Text>
+                    {(item.key in FOOD_PROFILE_DESCRIPTIONS) && (
+                      <Text style={styles.modalItemSubtitle}>{FOOD_PROFILE_DESCRIPTIONS[item.key as FoodProfileKey]}</Text>
+                    )}
                   </View>
                 </TouchableOpacity>
               )}

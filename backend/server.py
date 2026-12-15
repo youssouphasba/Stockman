@@ -140,7 +140,7 @@ from services.notification_service import NotificationService
 import app_release_watch
 from services.catalog_service import CatalogService
 from services.firebase_service import init_firebase, verify_firebase_phone_token, verify_firebase_id_token
-from constants.sectors import BUSINESS_SECTORS, normalize_sector, PRODUCTION_SECTORS, RESTAURANT_SECTORS, is_production_sector
+from constants.sectors import BUSINESS_SECTORS, normalize_sector, PRODUCTION_SECTORS, RESTAURANT_SECTORS, FOOD_HOSPITALITY_SECTORS, get_food_profile_capabilities, is_production_sector
 from services import production_service
 from services.operational_service import OperationalService
 from services.marketplace_automation import MarketplaceAutomationService
@@ -17619,20 +17619,27 @@ async def download_csv_template(
 # ===================== PRODUCTION MODULE =====================
 
 def _default_restaurant_service_mode(sector: str) -> Optional[str]:
-    if sector == "fast_food":
+    if sector in ("fast_food", "traiteur"):
         return "counter"
-    if sector in RESTAURANT_SECTORS:
+    if sector == "restaurant":
         return "table"
     return None
 
 
+def _default_kitchen_urgency_minutes(sector: str, service_mode: Optional[str]) -> int:
+    if sector == "traiteur":
+        return 30
+    return 7 if service_mode == "counter" or sector == "fast_food" else 15
+
+
 @api_router.get("/user/features")
 async def get_user_features(user: User = Depends(require_auth)):
-    """Retourne les features activées pour l'utilisateur (ex: has_production, restaurant_service_mode)."""
+    """Retourne les features activées pour l'utilisateur (ex: has_production, food_profile, restaurant_service_mode)."""
     sector = normalize_sector(user.business_type or "")
     is_restaurant = sector in RESTAURANT_SECTORS
+    caps = get_food_profile_capabilities(sector)
     service_mode = _default_restaurant_service_mode(sector)
-    urgency_minutes = 7 if service_mode == "counter" else 15
+    urgency_minutes = _default_kitchen_urgency_minutes(sector, service_mode)
     if is_restaurant:
         store_doc = None
         if user.active_store_id:
@@ -17651,14 +17658,23 @@ async def get_user_features(user: User = Depends(require_auth)):
         if isinstance(configured_urgency, (int, float)) and 3 <= configured_urgency <= 60:
             urgency_minutes = int(configured_urgency)
         else:
-            urgency_minutes = 7 if service_mode == "counter" else 15
+            urgency_minutes = _default_kitchen_urgency_minutes(sector, service_mode)
+    uses_tables = bool(is_restaurant and service_mode != "counter")
+    uses_reservations = bool(is_restaurant and service_mode != "counter" and sector != "traiteur")
     return {
         "has_production": sector in PRODUCTION_SECTORS,
         "is_restaurant": is_restaurant,
         "sector": sector,
         "sector_label": BUSINESS_SECTORS.get(sector, {}).get("label", ""),
+        "food_profile": caps.get("food_profile"),
         "restaurant_service_mode": service_mode,
         "kitchen_urgency_minutes": urgency_minutes,
+        "uses_tables": uses_tables,
+        "uses_reservations": uses_reservations,
+        "uses_kitchen": bool(caps.get("uses_kitchen", is_restaurant)),
+        "shows_stock_alerts": bool(caps.get("shows_stock_alerts", not is_restaurant)),
+        "shows_crm": bool(caps.get("shows_crm", not is_restaurant)),
+        "shows_stock_inventory": bool(caps.get("shows_stock_inventory", not is_restaurant)),
     }
 
 
@@ -19153,7 +19169,7 @@ async def register(request: Request, user_data: UserCreate, response: Response):
         role = user_data.role if user_data.role in ("shopkeeper", "supplier") else "shopkeeper"
         if role == "supplier":
             await require_supplier_registration_enabled()
-        if normalize_sector(user_data.business_type or "") in RESTAURANT_SECTORS:
+        if normalize_sector(user_data.business_type or "") in FOOD_HOSPITALITY_SECTORS:
             await require_restaurant_registration_enabled()
 
         user_data.email = user_data.email.lower().strip()
@@ -20200,7 +20216,7 @@ async def complete_social_profile(data: SocialProfileCompletionUpdate, user: Use
     business_type = (data.business_type or "").strip()
     if not business_type:
         raise HTTPException(status_code=400, detail="Le secteur d'activite est obligatoire.")
-    if normalize_sector(business_type) in RESTAURANT_SECTORS:
+    if normalize_sector(business_type) in FOOD_HOSPITALITY_SECTORS:
         await require_restaurant_registration_enabled()
 
     country_code = (data.country_code or "").strip().upper()

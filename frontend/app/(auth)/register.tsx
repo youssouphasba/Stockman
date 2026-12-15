@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '../../services/i18n';
 
 import { useAuth } from '../../contexts/AuthContext';
+import { FOOD_PROFILE_DESCRIPTIONS, FoodProfileKey } from '../../../shared/restaurant';
 import { useTheme } from '../../contexts/ThemeContext';
 import { ApiError, auth, publicSettings } from '../../services/api';
 import { COUNTRIES, Country, filterCountries, getCountryName } from '../../constants/countries';
@@ -642,7 +643,12 @@ export default function RegisterScreen() {
               setSectorSearch('');
             }}
           >
-            <Text style={styles.modalItemTitle}>{item.label}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.modalItemTitle}>{item.label}</Text>
+              {(item.key in FOOD_PROFILE_DESCRIPTIONS) && (
+                <Text style={styles.modalItemMeta}>{FOOD_PROFILE_DESCRIPTIONS[item.key as FoodProfileKey]}</Text>
+              )}
+            </View>
           </TouchableOpacity>
         )}
         styles={styles}

@@ -7,6 +7,7 @@ import * as Notifications from 'expo-notifications';
 import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
 import { useTheme } from '../../contexts/ThemeContext';
+import { FAST_FOOD_ALIASES } from '../../../shared/restaurant';
 import { useAuth } from '../../contexts/AuthContext';
 import { academy as academyApi, alerts as alertsApi, demo as demoApi, ecommerce as ecommerceApi, settings as settingsApi, DemoSessionInfo, EcommerceStats, UserSettings } from '../../services/api';
 
@@ -38,6 +39,9 @@ function TabLayoutInner() {
   const { t, i18n } = useTranslation();
   const { colors, isDark, setTheme } = useTheme();
   const { user, hasPermission, isSuperAdmin, hasProduction, isRestaurant, hasOperationalAccess, isBillingAdmin, isOrgAdmin } = useAuth();
+  const normalizedSector = (user?.business_type || '').trim().toLowerCase();
+  const isFastFood = normalizedSector === 'fast_food' || FAST_FOOD_ALIASES.has(normalizedSector);
+  const isTraiteur = normalizedSector === 'traiteur';
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -78,7 +82,7 @@ function TabLayoutInner() {
   }, [refreshAcademyStatus, user?.user_id, user?.plan]);
 
   const refreshAlertCount = useCallback(async () => {
-    if (!user?.user_id || !hasOperationalAccess || isRestaurant || !hasPermission('stock', 'read')) {
+    if (!user?.user_id || !hasOperationalAccess || (isRestaurant && !isFastFood && !isTraiteur) || !hasPermission('stock', 'read')) {
       setUnreadAlertCount(0);
       return;
     }
@@ -88,7 +92,7 @@ function TabLayoutInner() {
     } catch {
       setUnreadAlertCount(0);
     }
-  }, [hasOperationalAccess, hasPermission, isRestaurant, user?.user_id]);
+  }, [hasOperationalAccess, hasPermission, isFastFood, isRestaurant, isTraiteur, user?.user_id]);
 
   // Pastille de l'onglet E-com : nombre de commandes qui attendent un geste. Elle se recalcule à l'ouverture,
   // au retour dans l'application, à chaque notification reçue et après chaque chargement des commandes,
@@ -187,15 +191,15 @@ function TabLayoutInner() {
   const modules = useMemo(() => settingsReady ? userSettings?.modules ?? {} : {}, [settingsReady, userSettings]);
   const billingOnly = isBillingAdmin && !hasOperationalAccess;
 
-  const hideAlerts = isRestaurant || modules.alerts === false || !hasPermission('stock', 'read');
-  const hideStock = isRestaurant || modules.stock_management === false || !hasPermission('stock', 'read');
+  const hideAlerts = (isRestaurant && !isFastFood && !isTraiteur) || modules.alerts === false || !hasPermission('stock', 'read');
+  const hideStock = (isRestaurant && !isTraiteur) || modules.stock_management === false || !hasPermission('stock', 'read');
   const hideAccounting = modules.accounting === false || !hasPermission('accounting', 'read');
   // Fournisseurs : module activé par l'admin Stockman (coupé par défaut), puis préférences et permissions du compte.
   const suppliersModuleOn = hasPlatformModule(user, 'suppliers');
   const hideSuppliers = isRestaurant || !suppliersModuleOn || modules.suppliers === false || !hasPermission('suppliers', 'read');
-  const hideOrders = isRestaurant || modules.orders === false || !hasPermission('stock', 'read');
+  const hideOrders = (isRestaurant && !isFastFood && !isTraiteur) || modules.orders === false || !hasPermission('stock', 'read');
   const hidePos = !hasPermission('pos', 'read');
-  const hideCrm = isRestaurant || modules.crm === false || !hasPermission('crm', 'read');
+  const hideCrm = (isRestaurant && !isTraiteur) || modules.crm === false || !hasPermission('crm', 'read');
   const hideDashboard = !hasPermission('dashboard', 'read');
   const hasEnterprisePlan = (user?.effective_plan || user?.plan) === 'enterprise';
   const isStarterShopkeeper = usesStarterNavigation(user);
