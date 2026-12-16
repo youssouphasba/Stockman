@@ -30,7 +30,7 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
   const [zHistory, setZHistory] = useState<any[]>([]);
 
   const [serviceLabel, setServiceLabel] = useState('Journée');
-  const [openingCash, setOpeningCash] = useState('20000');
+  const [openingCash, setOpeningCash] = useState('');
   const [countedCash, setCountedCash] = useState('');
   const [closeNotes, setCloseNotes] = useState('');
 
@@ -60,6 +60,10 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
   }, [load]);
 
   const handleOpen = async () => {
+    if (!openingCash.trim()) {
+      Alert.alert('Fond de caisse manquant', 'Saisissez le fond de caisse réellement présent dans le tiroir (0 si aucun).');
+      return;
+    }
     const amount = parseFloat(openingCash.replace(',', '.'));
     if (Number.isNaN(amount) || amount < 0) {
       Alert.alert('Montant invalide', 'Saisissez un fond de caisse valide (0 ou plus).');
@@ -74,6 +78,19 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
       await load();
     } catch (err: any) {
       Alert.alert('Erreur', err?.message || "Impossible d'ouvrir la caisse.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCancelOpening = async () => {
+    try {
+      setBusy(true);
+      await restaurantOrders.cancelCashSessionOpening();
+      setOpeningCash('');
+      await load();
+    } catch (err: any) {
+      Alert.alert('Erreur', err?.message || "Impossible d'annuler l'ouverture.");
     } finally {
       setBusy(false);
     }
@@ -149,14 +166,14 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
             value={openingCash}
             onChangeText={setOpeningCash}
             keyboardType="numeric"
-            placeholder="Fond de caisse initial"
+            placeholder="Fond de caisse initial (0 si aucun)"
             placeholderTextColor={colors.textMuted}
             style={[styles.input, { color: colors.text, borderColor: colors.divider, backgroundColor: colors.inputBg }]}
           />
           <TouchableOpacity
             onPress={() => void handleOpen()}
-            disabled={busy}
-            style={[styles.primaryBtn, { backgroundColor: colors.primary, opacity: busy ? 0.6 : 1 }]}
+            disabled={busy || !openingCash.trim()}
+            style={[styles.primaryBtn, { backgroundColor: colors.primary, opacity: busy || !openingCash.trim() ? 0.5 : 1 }]}
           >
             <Ionicons name="play-outline" size={16} color="#fff" />
             <Text style={styles.primaryBtnText}>{busy ? 'Ouverture...' : 'Ouvrir la caisse'}</Text>
@@ -166,6 +183,8 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
         <View style={{ gap: 10 }}>
           <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
             {session?.service_label} · Fond : <Text style={{ color: colors.text, fontWeight: '700' }}>{fmt(session?.opening_cash || 0)}</Text>
+            {session?.opened_by_name ? ` · Ouverte par ${session.opened_by_name}` : ''}
+            {session?.opened_at ? ` à ${new Date(session.opened_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}
           </Text>
           {summary && (
             <View style={styles.kpiGrid}>
@@ -186,6 +205,15 @@ export default function RestaurantZClosureCard({ currencyLabel = 'FCFA' }: Props
                 </Text>
               </View>
             </View>
+          )}
+          {(!summary || (summary.sales_count || 0) === 0) && (
+            <TouchableOpacity
+              onPress={() => void handleCancelOpening()}
+              disabled={busy}
+              style={[styles.primaryBtn, { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.divider, opacity: busy ? 0.5 : 1 }]}
+            >
+              <Text style={[styles.primaryBtnText, { color: colors.textSecondary }]}>Annuler cette ouverture (aucune vente)</Text>
+            </TouchableOpacity>
           )}
           <TextInput
             value={countedCash}
