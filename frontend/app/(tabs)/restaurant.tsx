@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { useScrollToTop } from '@react-navigation/native';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, DeviceEventEmitter } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -11,16 +11,19 @@ import { useAuth } from '../../contexts/AuthContext';
 import { RestaurantServiceMode, restaurantOrders, userFeatures } from '../../services/api';
 import { getRestaurantServiceMode } from '../../utils/business';
 import { hasPlatformModule } from '../../utils/access';
-import { getKitchenUrgencyMinutes } from '../../../shared/restaurant';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import StaffPinSwitchModal from '../../components/StaffPinSwitchModal';
 import RestaurantServiceSettingsModal from '../../components/RestaurantServiceSettingsModal';
 
-type Shortcut = {
+// Onglet Gestion : pilotage uniquement. Le service (Salle, Résas, Cuisine,
+// Caisse/Comptoir, et Carte/Compta selon le mode) vit dans la barre du bas :
+// aucun raccourci ne le répète ici. Les réglages et paramètres sont regroupés
+// sous « Établissement », en une seule entrée claire par sujet.
+type Row = {
   label: string;
   description: string;
   icon: keyof typeof Ionicons.glyphMap;
-  route: '/' | '/pos' | '/products' | '/tables' | '/reservations' | '/kitchen' | '/accounting' | '/crm' | '/alerts' | '/suppliers' | '/users' | '/subscription' | '/settings';
+  onPress: () => void;
 };
 
 const SERVICE_MODES: { id: RestaurantServiceMode; label: string; hint: string }[] = [
@@ -101,248 +104,248 @@ export default function RestaurantHubScreen() {
     );
   };
 
-  const isCounterOnly = serviceMode === 'counter';
-  const isFastFood = sector === 'fast_food';
   const isTraiteur = sector === 'traiteur';
-
-  const canPos = hasPermission('pos', 'read');
   const canStock = hasPermission('stock', 'read');
-  const canKitchen = hasPermission('kitchen', 'read');
   const canCrm = hasPermission('crm', 'read');
   const canAccounting = hasPermission('accounting', 'read');
   const canSuppliers = hasPlatformModule(user, 'suppliers') && hasPermission('suppliers', 'read');
+  const canStaff = hasPermission('staff', 'read');
+  const showOperatorSwitch = user?.role === 'staff' || hasStaffOperators;
 
-  const shortcuts: Shortcut[] = [
-    ...(canPos ? [{
-      label: t('tabs.pos', 'Caisse'),
-      description: isTraiteur
-        ? 'Enregistrer commandes événementielles, livraisons et acomptes.'
-        : isCounterOnly
-          ? 'Encaisser au comptoir et envoyer automatiquement le ticket #XX en cuisine.'
-          : t('restaurant.hub.pos_desc', 'Prendre une commande et envoyer en cuisine.'),
-      icon: 'calculator-outline' as const,
-      route: '/pos' as const,
+  // Pilotage : ce qui n'est pas déjà un onglet du bas. La Carte n'apparaît ici
+  // qu'en mode table, seul mode où elle n'a pas son onglet ; en comptoir et
+  // hybride, son accès direct est l'onglet Carte du bas.
+  const pilotageRows: Row[] = [
+    ...(canAccounting ? [{
+      label: 'Clôture du service (Z)',
+      description: 'Compter la caisse, clôturer la journée, historique et comptabilité.',
+      icon: 'lock-closed-outline' as const,
+      onPress: () => router.push('/accounting' as any),
     }] : []),
-    ...(canStock ? [{
+    ...(canStock && serviceMode === 'table' ? [{
       label: isTraiteur ? 'Catalogue & Fiches' : 'Carte & Ingrédients',
       description: isTraiteur
         ? 'Fiches techniques, coûts matières et formules buffets.'
-        : 'Gérer vos plats, formules, suppléments, recettes et prix.',
+        : 'Plats, formules, suppléments, recettes, prix et 86.',
       icon: 'restaurant-outline' as const,
-      route: '/products' as const,
-    }] : []),
-    ...(!isCounterOnly && canPos ? [
-      {
-        label: 'Salle & Tables',
-        description: t('restaurant.hub.tables_desc', 'Ouvrir les commandes en salle et transférer les tables.'),
-        icon: 'grid-outline' as const,
-        route: '/tables' as const,
-      },
-      ...(!isTraiteur ? [{
-        label: t('tabs.reservations', 'Réservations'),
-        description: t('restaurant.hub.reservations_desc', 'Suivre les réservations du jour et confirmer les arrivées.'),
-        icon: 'calendar-outline' as const,
-        route: '/reservations' as const,
-      }] : []),
-    ] : []),
-    ...(canKitchen ? [{
-      label: isTraiteur ? 'Atelier / Préparation' : t('tabs.kitchen', 'Cuisine'),
-      description: isTraiteur
-        ? 'Suivre les lots en préparation (alerte 30 min) et les livraisons à remettre.'
-        : isCounterOnly
-          ? 'Suivre les préparations, numéros d’appel #XX et remises au comptoir.'
-          : t('restaurant.hub.kitchen_desc', 'Consulter les tickets en attente côté cuisine.'),
-      icon: 'flame-outline' as const,
-      route: '/kitchen' as const,
+      onPress: () => router.push('/products' as any),
     }] : []),
     ...(canCrm ? [{
       label: 'Clients & Ardoises',
-      description: 'Suivre vos habitués, ardoises, acomptes et fidélité.',
+      description: 'Habitués, ardoises, acomptes et fidélité.',
       icon: 'people-outline' as const,
-      route: '/crm' as const,
+      onPress: () => router.push('/crm' as any),
     }] : []),
     ...(canStock ? [{
-      label: 'Alertes Ingrédients',
-      description: 'Surveiller les ruptures d’ingrédients, boissons ou emballages.',
+      label: 'Alertes ingrédients',
+      description: 'Ruptures d’ingrédients, boissons ou emballages.',
       icon: 'warning-outline' as const,
-      route: '/alerts' as const,
+      onPress: () => router.push('/alerts' as any),
     }] : []),
     ...(canSuppliers ? [{
       label: 'Fournisseurs',
-      description: 'Gérer vos fournisseurs d’ingrédients et commandes de réapprovisionnement.',
+      description: 'Fournisseurs d’ingrédients et réapprovisionnement.',
       icon: 'car-outline' as const,
-      route: '/suppliers' as const,
+      onPress: () => router.push('/suppliers' as any),
     }] : []),
-    ...(canAccounting ? [{
-      label: t('tabs.accounting', 'Comptabilité'),
-      description: t('restaurant.hub.accounting_desc', 'Suivre les ventes et la performance financière.'),
-      icon: 'bar-chart-outline' as const,
-      route: '/accounting' as const,
-    }] : []),
-    ...(hasPermission('staff', 'read') ? [{
-      label: 'Équipe & Codes PIN',
-      description: 'Créer des serveurs, caissiers ou cuisiniers et gérer leurs PIN.',
+  ];
+
+  const equipeRows: Row[] = [
+    ...(canStaff ? [{
+      label: 'Équipe & codes PIN',
+      description: 'Serveurs, caissiers, cuisiniers : prénom, rôle et PIN.',
       icon: 'id-card-outline' as const,
-      route: '/users' as const,
+      onPress: () => router.push('/users' as any),
     }] : []),
+    ...(showOperatorSwitch ? [{
+      label: 'Changer d’opérateur',
+      description: `Opérateur actif : ${user?.name?.split(' ')[0] || '—'}. Bascule par code PIN.`,
+      icon: 'keypad-outline' as const,
+      onPress: () => setShowPinModal(true),
+    }] : []),
+  ];
+
+  // Réglages et paramètres regroupés : une entrée par sujet, rien d'éparpillé.
+  const etablissementRows: Row[] = [
+    ...(isOrgAdmin ? [{
+      label: 'Réglages du service',
+      description: 'Mode de service, paiement, emballage, délais cuisine, sécurité.',
+      icon: 'options-outline' as const,
+      onPress: () => setShowServiceSettingsModal(true),
+    }] : []),
+    {
+      label: 'Paramètres de l’établissement',
+      description: 'Compte, imprimantes, sécurité et préférences générales.',
+      icon: 'settings-outline' as const,
+      onPress: () => router.push('/settings' as any),
+    },
     {
       label: 'Abonnement',
-      description: 'Consulter votre formule restaurant, limites et facturation.',
+      description: 'Formule restaurant, limites et facturation.',
       icon: 'card-outline' as const,
-      route: '/subscription' as const,
-    },
-    {
-      label: 'Paramètres & Établissement',
-      description: 'Imprimantes, compte, sécurité et préférences générales.',
-      icon: 'settings-outline' as const,
-      route: '/settings' as const,
+      onPress: () => router.push('/subscription' as any),
     },
   ];
+
+  const aideRows: Row[] = [
+    { label: 'Assistant IA', description: 'Poser une question sur votre établissement.', icon: 'sparkles-outline', onPress: () => DeviceEventEmitter.emit('header:open-ai') },
+    { label: 'Aide', description: 'Centre d’aide et réponses fréquentes.', icon: 'book-outline', onPress: () => DeviceEventEmitter.emit('header:open-help') },
+    { label: 'Guide de l’écran', description: 'Revoir le guide de l’écran Gestion.', icon: 'help-circle-outline', onPress: () => DeviceEventEmitter.emit('header:open-guide') },
+    { label: 'Stockman Academy', description: 'Formations pour vous et votre équipe.', icon: 'school-outline', onPress: () => DeviceEventEmitter.emit('header:open-academy') },
+    { label: isDark ? 'Thème clair' : 'Thème sombre', description: 'Basculer l’apparence de l’application.', icon: isDark ? 'sunny-outline' : 'moon-outline', onPress: () => void setTheme(isDark ? 'light' : 'dark') },
+  ];
+
+  const money = (value: any) => `${Math.round(Number(value) || 0).toLocaleString('fr-FR')} F`;
+  const kpis = [
+    { label: 'CA DU JOUR', value: liveStats ? money(liveStats.today_revenue) : '—', color: colors.success },
+    { label: 'COUVERTS', value: liveStats ? String(liveStats.today_covers || 0) : '—', color: colors.text },
+    { label: 'TICKET / COUVERT', value: liveStats ? money(liveStats.avg_per_cover || liveStats.avg_ticket) : '—', color: colors.text },
+    {
+      label: 'FOOD COST',
+      value: liveStats ? `${Number(liveStats.food_cost_percent || 0).toFixed(1)} %` : '—',
+      color: (liveStats?.food_cost_percent || 0) > 40 ? colors.danger : colors.primary,
+    },
+  ];
+  const topDishes: any[] = Array.isArray(liveStats?.top_dishes) ? liveStats.top_dishes.slice(0, 3) : [];
+
+  const renderSection = (title: string, rows: Row[]) => {
+    if (!rows.length) return null;
+    return (
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        <View style={styles.list}>
+          {rows.map((row, index) => (
+            <TouchableOpacity
+              key={row.label}
+              style={[styles.row, index > 0 && styles.rowBorder]}
+              onPress={row.onPress}
+              accessibilityRole="button"
+              accessibilityLabel={row.label}
+            >
+              <View style={styles.iconWrap}>
+                <Ionicons name={row.icon} size={20} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle}>{row.label}</Text>
+                <Text style={styles.rowText}>{row.description}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+    );
+  };
 
   return (
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}>
-        {/* Live KPIs du service en cours */}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={[glassStyle, { flex: 1, padding: 10, borderRadius: BorderRadius.md }]}>
-              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>CA DU JOUR</Text>
-              <Text style={{ color: colors.success, fontSize: 15, fontWeight: '900', marginTop: 2 }}>
-                {liveStats ? `${Math.round(liveStats.today_revenue || 0).toLocaleString('fr-FR')} F` : '—'}
-              </Text>
-            </View>
-            <View style={[glassStyle, { flex: 1, padding: 10, borderRadius: BorderRadius.md }]}>
-              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>FOOD COST</Text>
-              <Text style={{ color: (liveStats?.food_cost_percent || 0) > 40 ? colors.danger : colors.primary, fontSize: 15, fontWeight: '900', marginTop: 2 }}>
-                {liveStats ? `${Number(liveStats.food_cost_percent || 0).toFixed(1)} %` : '—'}
-              </Text>
-            </View>
-            <View style={[glassStyle, { flex: 1, padding: 10, borderRadius: BorderRadius.md }]}>
-              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>EN CUISINE</Text>
-              <Text style={{ color: colors.warning, fontSize: 15, fontWeight: '900', marginTop: 2 }}>
-                {liveStats ? `${liveStats.kitchen_pending || 0} ticket${(liveStats.kitchen_pending || 0) > 1 ? 's' : ''}` : '—'}
-              </Text>
-            </View>
+        {/* Chiffres du jour : le pilotage d'abord, sans raccourci de service. */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Aujourd’hui</Text>
+          <View style={styles.kpiGrid}>
+            {kpis.map((kpi) => (
+              <View key={kpi.label} style={styles.kpiCard}>
+                <Text style={styles.kpiLabel}>{kpi.label}</Text>
+                <Text style={[styles.kpiValue, { color: kpi.color }]}>{kpi.value}</Text>
+              </View>
+            ))}
           </View>
+          {topDishes.length > 0 && (
+            <View style={styles.list}>
+              <View style={styles.row}>
+                <View style={styles.iconWrap}>
+                  <Ionicons name="trending-up-outline" size={20} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>Plats du jour</Text>
+                  <Text style={styles.rowText}>
+                    {topDishes.map((dish) => `${dish.name} × ${dish.qty}`).join(' · ')}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          )}
           {statsError && (
-            <TouchableOpacity
-              onPress={loadFeatures}
-              style={{ padding: 8, borderRadius: BorderRadius.sm, backgroundColor: colors.warning + '18', borderWidth: 1, borderColor: colors.warning + '40' }}
-            >
-              <Text style={{ color: colors.warning, fontSize: 11, fontWeight: '700', textAlign: 'center' }}>
+            <TouchableOpacity onPress={loadFeatures} style={styles.statsError} accessibilityRole="button">
+              <Text style={styles.statsErrorText}>
                 Chiffres du jour non actualisés — Touchez pour réessayer
               </Text>
             </TouchableOpacity>
           )}
-          <View style={styles.hero}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <Text style={[styles.title, { flex: 1 }]}>{t('restaurant.hub.title', 'Pilotage service & cuisine')}</Text>
-            {(user?.role === 'staff' || hasStaffOperators) && (
-              <TouchableOpacity
-                onPress={() => setShowPinModal(true)}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 5,
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: BorderRadius.full,
-                  borderWidth: 1,
-                  borderColor: colors.primary + '50',
-                  backgroundColor: colors.primary + '18',
-                }}
-              >
-                <Ionicons name="keypad-outline" size={14} color={colors.primary} />
-                <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>
-                  {user?.name?.split(' ')[0] || 'PIN'}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
+        </View>
+
+        {renderSection('Pilotage', pilotageRows)}
+        {renderSection('Équipe', equipeRows)}
+
+        {/* Établissement : mode de service et tous les réglages, regroupés. */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Établissement</Text>
           {isOrgAdmin ? (
-            <>
-              <Text style={styles.subtitle}>
-                {t('restaurant.hub.subtitle', 'Adaptez Stockman à votre mode de service (salle, fast-food / comptoir ou hybride).')}
-              </Text>
-
-              <View style={styles.modesWrap}>
-                {SERVICE_MODES.map((m) => {
-                  const active = serviceMode === m.id;
-                  return (
-                    <TouchableOpacity
-                      key={m.id}
-                      onPress={() => switchServiceMode(m.id)}
-                      disabled={savingMode}
-                      style={[
-                        styles.modeChip,
-                        active && { backgroundColor: colors.primary + '22', borderColor: colors.primary },
-                      ]}
-                    >
-                      <Text style={[styles.modeChipTitle, active && { color: colors.primary }]}>{m.label}</Text>
-                      <Text style={styles.modeChipHint}>{m.hint}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
+            <View style={styles.list}>
+              <View style={styles.modeBlock}>
+                <Text style={styles.rowTitle}>Mode de service</Text>
+                <View style={styles.modesWrap}>
+                  {SERVICE_MODES.map((m) => {
+                    const active = serviceMode === m.id;
+                    return (
+                      <TouchableOpacity
+                        key={m.id}
+                        onPress={() => switchServiceMode(m.id)}
+                        disabled={savingMode}
+                        accessibilityRole="button"
+                        accessibilityLabel={m.label}
+                        style={[
+                          styles.modeChip,
+                          active && { backgroundColor: colors.primary + '22', borderColor: colors.primary },
+                        ]}
+                      >
+                        <Text style={[styles.modeChipTitle, active && { color: colors.primary }]}>{m.label}</Text>
+                        <Text style={styles.modeChipHint}>{m.hint}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </View>
-
-              <TouchableOpacity
-                onPress={() => setShowServiceSettingsModal(true)}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                  marginTop: 6,
-                  paddingVertical: 10,
-                  paddingHorizontal: 14,
-                  borderRadius: BorderRadius.md,
-                  borderWidth: 1,
-                  borderColor: colors.primary + '50',
-                  backgroundColor: colors.primary + '14',
-                }}
-              >
-                <Ionicons name="options-outline" size={16} color={colors.primary} />
-                <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '800' }}>
-                  Réglages du service (paiement, emballage, cuisine, sécurité)
-                </Text>
-              </TouchableOpacity>
-            </>
+            </View>
           ) : (
-            <Text style={styles.subtitle}>
-              Accédez aux écrans autorisés pour votre poste.
-            </Text>
+            <View style={styles.list}>
+              <View style={styles.row}>
+                <View style={styles.iconWrap}>
+                  <Ionicons name="restaurant-outline" size={20} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>Mode de service</Text>
+                  <Text style={styles.rowText}>
+                    {SERVICE_MODES.find((m) => m.id === serviceMode)?.label || serviceMode}
+                  </Text>
+                </View>
+              </View>
+            </View>
           )}
+          <View style={[styles.list, { marginTop: Spacing.sm }]}>
+            {etablissementRows.map((row, index) => (
+              <TouchableOpacity
+                key={row.label}
+                style={[styles.row, index > 0 && styles.rowBorder]}
+                onPress={row.onPress}
+                accessibilityRole="button"
+                accessibilityLabel={row.label}
+              >
+                <View style={styles.iconWrap}>
+                  <Ionicons name={row.icon} size={20} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>{row.label}</Text>
+                  <Text style={styles.rowText}>{row.description}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
 
-        {/* Icônes retirées de l'en-tête restaurant : reléguées ici, avec libellés. */}
-        <View style={styles.grid}>
-          {[
-            { label: 'Assistant IA', description: 'Poser une question sur votre établissement.', icon: 'sparkles-outline' as const, action: () => DeviceEventEmitter.emit('header:open-ai') },
-            { label: 'Aide', description: 'Centre d’aide et réponses fréquentes.', icon: 'book-outline' as const, action: () => DeviceEventEmitter.emit('header:open-help') },
-            { label: 'Guide de l’écran', description: 'Revoir le guide de l’écran Gestion.', icon: 'help-circle-outline' as const, action: () => DeviceEventEmitter.emit('header:open-guide') },
-            { label: 'Stockman Academy', description: 'Formations pour vous et votre équipe.', icon: 'school-outline' as const, action: () => DeviceEventEmitter.emit('header:open-academy') },
-            { label: isDark ? 'Thème clair' : 'Thème sombre', description: 'Basculer l’apparence de l’application.', icon: (isDark ? 'sunny-outline' : 'moon-outline') as const, action: () => void setTheme(isDark ? 'light' : 'dark') },
-          ].map((item) => (
-            <TouchableOpacity key={item.label} style={styles.card} onPress={item.action}>
-              <View style={styles.iconWrap}>
-                <Ionicons name={item.icon} size={22} color={colors.primary} />
-              </View>
-              <Text style={styles.cardTitle}>{item.label}</Text>
-              <Text style={styles.cardText}>{item.description}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <View style={styles.grid}>
-          {shortcuts.map((item) => (
-            <TouchableOpacity key={item.route} style={styles.card} onPress={() => router.push(item.route as any)}>
-              <View style={styles.iconWrap}>
-                <Ionicons name={item.icon} size={22} color={colors.primary} />
-              </View>
-              <Text style={styles.cardTitle}>{item.label}</Text>
-              <Text style={styles.cardText}>{item.description}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        {renderSection('Aide', aideRows)}
       </ScrollView>
       <StaffPinSwitchModal
         visible={showPinModal}
@@ -368,23 +371,68 @@ const getStyles = (colors: any, glassStyle: any) =>
   StyleSheet.create({
     gradient: { flex: 1 },
     content: { padding: Spacing.lg, gap: Spacing.lg },
-    hero: {
-      ...glassStyle,
-      padding: Spacing.lg,
-      borderRadius: BorderRadius.xl,
-      gap: Spacing.sm,
-    },
-    title: {
-      color: colors.text,
-      fontSize: FontSize.xl,
+    section: { gap: Spacing.sm },
+    sectionTitle: {
+      color: colors.textMuted,
+      fontSize: FontSize.xs,
       fontWeight: '800',
+      letterSpacing: 1,
+      textTransform: 'uppercase',
     },
-    subtitle: {
+    kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    kpiCard: {
+      ...glassStyle,
+      width: '48%',
+      flexGrow: 1,
+      padding: Spacing.md,
+      borderRadius: BorderRadius.md,
+    },
+    kpiLabel: { color: colors.textMuted, fontSize: 10, fontWeight: '700' },
+    kpiValue: { fontSize: 17, fontWeight: '900', marginTop: 2 },
+    statsError: {
+      padding: 8,
+      borderRadius: BorderRadius.sm,
+      backgroundColor: colors.warning + '18',
+      borderWidth: 1,
+      borderColor: colors.warning + '40',
+    },
+    statsErrorText: { color: colors.warning, fontSize: 11, fontWeight: '700', textAlign: 'center' },
+    list: {
+      ...glassStyle,
+      borderRadius: BorderRadius.lg,
+      overflow: 'hidden',
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.md,
+      padding: Spacing.md,
+    },
+    rowBorder: {
+      borderTopWidth: 1,
+      borderTopColor: colors.divider,
+    },
+    iconWrap: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.primary + '18',
+    },
+    rowTitle: {
+      color: colors.text,
+      fontSize: FontSize.md,
+      fontWeight: '700',
+    },
+    rowText: {
       color: colors.textSecondary,
       fontSize: FontSize.sm,
-      lineHeight: 20,
+      lineHeight: 19,
+      marginTop: 1,
     },
-    modesWrap: { gap: 8, marginTop: 4 },
+    modeBlock: { padding: Spacing.md, gap: Spacing.sm },
+    modesWrap: { gap: 8 },
     modeChip: {
       padding: Spacing.sm,
       borderRadius: BorderRadius.md,
@@ -394,29 +442,4 @@ const getStyles = (colors: any, glassStyle: any) =>
     },
     modeChipTitle: { color: colors.text, fontSize: FontSize.sm, fontWeight: '700' },
     modeChipHint: { color: colors.textMuted, fontSize: FontSize.xs, marginTop: 2 },
-    grid: { gap: Spacing.md },
-    card: {
-      ...glassStyle,
-      padding: Spacing.lg,
-      borderRadius: BorderRadius.lg,
-      gap: Spacing.sm,
-    },
-    iconWrap: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.primary + '18',
-    },
-    cardTitle: {
-      color: colors.text,
-      fontSize: FontSize.md,
-      fontWeight: '700',
-    },
-    cardText: {
-      color: colors.textSecondary,
-      fontSize: FontSize.sm,
-      lineHeight: 20,
-    },
   });

@@ -6712,22 +6712,22 @@
       }
     },
     "restaurantHub": {
-      "title": "Centre de Service",
+      "title": "Gestion",
       "s1": {
-        "t": "Vue d'ensemble",
-        "d": "Le hub restaurant regroupe les accès rapides autorisés pour votre poste (caisse, tables, réservations, cuisine) ainsi que les Réglages du service réservés au propriétaire."
+        "t": "Chiffres du jour",
+        "d": "CA, couverts, ticket par couvert, food cost et plats du jour, en tête de l'écran Gestion."
       },
       "s2": {
-        "t": "Tables",
-        "d": "Consultez les tables libres, réservées ou occupées pour guider la salle en temps réel."
+        "t": "Pilotage sans doublon",
+        "d": "Clôture du service (Z), Carte en mode table, clients et ardoises, alertes ingrédients : le service (Salle, Résas, Cuisine, Caisse) reste dans les onglets du bas."
       },
       "s3": {
-        "t": "Réservations",
-        "d": "Planifiez les arrivées, affectez une table et gardez les notes utiles au service."
+        "t": "Équipe",
+        "d": "Équipe et codes PIN, changement d'opérateur par PIN."
       },
       "s4": {
-        "t": "Cuisine",
-        "d": "Les tickets envoyés en cuisine passent de 'en attente' à 'prêt' puis 'servi'."
+        "t": "Établissement",
+        "d": "Mode de service, réglages du service, paramètres de l'établissement et abonnement, regroupés au même endroit."
       }
     },
     "restaurantTables": {

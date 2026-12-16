@@ -6614,22 +6614,22 @@
       }
     },
     "restaurantHub": {
-      "title": "Service Hub",
+      "title": "Management",
       "s1": {
-        "t": "Overview",
-        "d": "The restaurant hub gives you quick access to tables, reservations, the kitchen display, and counter sales."
+        "t": "Today's figures",
+        "d": "Revenue, covers, ticket per cover, food cost and today's top dishes, at the top of the Management screen."
       },
       "s2": {
-        "t": "Tables",
-        "d": "See available, reserved, and occupied tables to manage the dining room in real time."
+        "t": "Steering, no duplicates",
+        "d": "Service closure (Z), menu in table mode, clients and tabs, ingredient alerts: service (Dining room, Reservations, Kitchen, Till) stays in the bottom tabs."
       },
       "s3": {
-        "t": "Reservations",
-        "d": "Schedule arrivals, assign tables, and keep helpful notes for service."
+        "t": "Team",
+        "d": "Team and PIN codes, operator switch by PIN."
       },
       "s4": {
-        "t": "Kitchen",
-        "d": "Tickets sent to the kitchen move from 'pending' to 'ready' and then 'served'."
+        "t": "Establishment",
+        "d": "Service mode, service settings, establishment settings and subscription, grouped in one place."
       }
     },
     "restaurantTables": {
