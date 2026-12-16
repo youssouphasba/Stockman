@@ -621,3 +621,124 @@ export function whatsappDigits(phone?: string | null): string {
   const digits = String(phone || '').replace(/\D/g, '');
   return digits.startsWith('00') ? digits.slice(2) : digits;
 }
+
+// ---------------------------------------------------------------------------
+// Bloc B — Carte / 86 / Salle : règles pures partagées mobile + web.
+// ---------------------------------------------------------------------------
+
+export type DishAvailabilityInput = {
+  is_menu_item?: boolean | null;
+  is_sold_out?: boolean | null;
+  production_mode?: string | null;
+  quantity?: number | null;
+};
+
+/** Un plat « à la commande » (on_demand / made_to_order) est vendable sans
+ *  recette liée et sans stock fini : seule la rupture 86 le bloque. */
+export function isDishSellableWithoutRecipe(dish: DishAvailabilityInput): boolean {
+  if (dish.is_menu_item === false) return false; // ingrédient : jamais en caisse
+  if (dish.is_sold_out) return false;
+  const mode = String(dish.production_mode || 'on_demand').toLowerCase();
+  if (mode === 'on_demand' || mode === 'made_to_order' || mode === 'hybrid') return true;
+  return Number(dish.quantity || 0) > 0;
+}
+
+/** Liste des plats épuisés (86) à afficher dans Carte, Caisse et Cuisine. */
+export function soldOutDishes<T extends DishAvailabilityInput & { name?: string }>(products: T[]): T[] {
+  return (products || []).filter((p) => p.is_menu_item !== false && Boolean(p.is_sold_out));
+}
+
+export type TableReleaseInput = {
+  status?: string | null;
+  current_sale_id?: string | null;
+  current_amount?: number | null;
+};
+
+/** Libérer / Nettoyer sont interdits tant qu'une commande non payée est ouverte. */
+export function canReleaseTable(table: TableReleaseInput): boolean {
+  if (table.current_sale_id) return false;
+  if (Number(table.current_amount || 0) > 0 && table.status !== 'free' && table.status !== 'cleaning') return false;
+  return true;
+}
+
+export type BillLine = {
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  modifiers: { label: string; amount: number }[];
+  lineTotal: number;
+  voided: boolean;
+};
+
+export type BillBreakdown = {
+  lines: BillLine[];
+  subtotal: number;
+  modifiersTotal: number;
+  discount: number;
+  serviceCharge: number;
+  tip: number;
+  packagingFee: number;
+  total: number;
+  covers: number | null;
+};
+
+function num(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Addition réelle d'une commande ouverte : lignes, suppléments, remises, frais.
+ *  Le total serveur (total_amount) fait foi quand il est présent. */
+export function computeBillBreakdown(order: any): BillBreakdown {
+  const items: any[] = Array.isArray(order?.items) ? order.items : [];
+  let subtotal = 0;
+  let modifiersTotal = 0;
+  const lines: BillLine[] = items.map((item) => {
+    const quantity = num(item?.quantity) || 1;
+    const unitPrice = num(item?.selling_price ?? item?.price ?? item?.unit_price);
+    const modifiers = (Array.isArray(item?.selected_modifiers) ? item.selected_modifiers : []).map((m: any) => ({
+      label: String(m?.option_name || m?.name || m?.label || 'Supplément'),
+      amount: num(m?.price_delta ?? m?.price ?? m?.extra_price ?? m?.amount) * quantity,
+    }));
+    const combo = (Array.isArray(item?.combo_choices) ? item.combo_choices : []).map((c: any) => ({
+      label: String(c?.product_name || c?.label || 'Formule'),
+      amount: num(c?.price_delta ?? c?.price ?? c?.amount) * quantity,
+    }));
+    const allModifiers = [...modifiers, ...combo];
+    const modifiersAmount = allModifiers.reduce((sum, m) => sum + m.amount, 0);
+    const voided = Boolean(item?.voided);
+    const declaredTotal = item?.total != null ? num(item.total) : null;
+    const lineTotal = voided ? 0 : declaredTotal != null && declaredTotal > 0
+      ? declaredTotal
+      : unitPrice * quantity + modifiersAmount;
+    if (!voided) {
+      subtotal += unitPrice * quantity;
+      modifiersTotal += modifiersAmount;
+    }
+    return {
+      name: String(item?.product_name || item?.name || 'Article'),
+      quantity,
+      unitPrice,
+      modifiers: allModifiers,
+      lineTotal,
+      voided,
+    };
+  });
+  const discount = num(order?.discount_amount ?? order?.discount);
+  const serviceCharge = num(order?.service_charge_amount ?? order?.service_charge);
+  const tip = num(order?.tip_amount ?? order?.tip);
+  const packagingFee = num(order?.packaging_fee);
+  const computed = Math.max(0, subtotal + modifiersTotal - discount) + serviceCharge + tip + packagingFee;
+  const declared = order?.total_amount != null ? num(order.total_amount) : null;
+  return {
+    lines,
+    subtotal,
+    modifiersTotal,
+    discount,
+    serviceCharge,
+    tip,
+    packagingFee,
+    total: declared != null && declared > 0 ? declared : computed,
+    covers: order?.covers != null ? num(order.covers) : null,
+  };
+}
