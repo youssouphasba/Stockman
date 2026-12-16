@@ -23,7 +23,7 @@ import {
     ChevronDown,
     ChevronUp
 } from 'lucide-react';
-import { auth, subUsers as subUsersApi, stores as storesApi, userFeatures as userFeaturesApi } from '../services/api';
+import { auth, subUsers as subUsersApi, staffPin, stores as storesApi, userFeatures as userFeaturesApi } from '../services/api';
 import type { PermissionLevel, UserPermissions, StorePermissions } from '../services/api';
 import Modal from './Modal';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
@@ -107,6 +107,11 @@ export default function Staff() {
     const [error, setError] = useState<string | null>(null);
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [isRestaurantAccount, setIsRestaurantAccount] = useState(false);
+    const [consultationOnly, setConsultationOnly] = useState(false);
+    const [pinName, setPinName] = useState('');
+    const [pinPreset, setPinPreset] = useState<StaffRolePresetKey>('waiter');
+    const [pinCode, setPinCode] = useState('');
+    const [creatingPin, setCreatingPin] = useState(false);
 
     // Modal & Form State
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -160,6 +165,7 @@ export default function Staff() {
             ]);
             setCurrentUser(me);
             setIsRestaurantAccount(Boolean(featuresData?.is_restaurant));
+            setConsultationOnly(Boolean((featuresData as any)?.web_consultation_only));
             setUsers(Array.isArray(data) ? data : []);
             setStores(Array.isArray(storesData) ? storesData : []);
         } catch (err: any) {
@@ -168,6 +174,21 @@ export default function Staff() {
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleCreatePinOperator = async () => {
+        if (consultationOnly) { notify('Web en consultation (Starter/Pro) : créez l’opérateur PIN depuis l’application mobile.', 'error'); return; }
+        if (!pinName.trim()) { notify('Indiquez le prénom de l’opérateur.', 'error'); return; }
+        if (!/^\d{4,6}$/.test(pinCode.trim())) { notify('Le code PIN doit contenir entre 4 et 6 chiffres, unique par personne.', 'error'); return; }
+        setCreatingPin(true);
+        try {
+            await staffPin.createOperator({ name: pinName.trim(), staff_role_preset: pinPreset, pos_pin: pinCode.trim() });
+            notify(`Opérateur PIN ${pinName.trim()} créé.`, 'success');
+            setPinName(''); setPinCode('');
+            loadUsers();
+        } catch (err: any) {
+            notify(err?.message || 'Impossible de créer l’opérateur PIN.', 'error');
+        } finally { setCreatingPin(false); }
     };
 
     const handleOpenAdd = () => {
@@ -200,6 +221,7 @@ export default function Staff() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (consultationOnly) { notify('Web en consultation (Starter/Pro) : modifications équipe depuis l’application mobile.', 'error'); return; }
         setSaving(true);
         try {
             if (editingUser) {
@@ -228,21 +250,21 @@ export default function Staff() {
             }
             setIsModalOpen(false);
             loadUsers();
-        } catch (err) {
-            console.error("Staff save error", err);
-            notify(t('common.error'), 'error');
+        } catch (err: any) {
+            notify(err?.message || t('common.error'), 'error');
         } finally {
             setSaving(false);
         }
     };
 
     const handleDelete = async (userId: string) => {
+        if (consultationOnly) { notify('Web en consultation (Starter/Pro) : modifications équipe depuis l’application mobile.', 'error'); return; }
         if (!(await confirmDialog(t('users.delete_user_confirm')))) return;
         try {
             await subUsersApi.delete(userId);
             loadUsers();
-        } catch (err) {
-            console.error("Delete user error", err);
+        } catch (err: any) {
+            notify(err?.message || 'Impossible de supprimer ce membre.', 'error');
         }
     };
 
@@ -403,6 +425,36 @@ export default function Staff() {
                 </div>
             )}
 
+            {consultationOnly && (
+                <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-200">
+                    Web en consultation (Starter/Pro) : l’équipe se crée et se modifie depuis l’application mobile. Le serveur refuse les modifications web sur ces plans.
+                </div>
+            )}
+
+            <section className="glass-card p-6 mb-8 space-y-4">
+                <div>
+                    <h2 className="text-lg font-black text-white">Ajouter un opérateur PIN (sans e-mail)</h2>
+                    <p className="text-sm text-slate-400">Prénom, rôle et PIN unique. Inclus dès Starter (3 opérateurs), bascule depuis Salle, Cuisine, Réservations et Caisse.</p>
+                </div>
+                <div className="flex flex-wrap gap-3 items-end">
+                    <label className="flex flex-col gap-1 text-xs text-slate-400">Prénom
+                        <input value={pinName} onChange={(ev) => setPinName(ev.target.value)} placeholder="Awa" disabled={consultationOnly} className="bg-white/5 border border-white/10 rounded-xl p-3 text-white text-sm outline-none disabled:opacity-50" />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs text-slate-400">Rôle
+                        <select value={pinPreset} onChange={(ev) => setPinPreset(ev.target.value as StaffRolePresetKey)} disabled={consultationOnly} className="bg-background border border-white/10 rounded-xl p-3 text-white text-sm outline-none disabled:opacity-50">
+                            {STAFF_ROLE_PRESETS.map((preset) => <option key={preset.key} value={preset.key}>{preset.label}</option>)}
+                        </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs text-slate-400">PIN unique (4 à 6 chiffres)
+                        <input value={pinCode} onChange={(ev) => setPinCode(ev.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" type="password" disabled={consultationOnly} className="bg-white/5 border border-white/10 rounded-xl p-3 text-white text-sm outline-none disabled:opacity-50" />
+                    </label>
+                    <button type="button" onClick={handleCreatePinOperator} disabled={creatingPin || consultationOnly} className="btn-primary rounded-xl px-5 py-3 text-sm font-bold disabled:opacity-50">
+                        {creatingPin ? 'Création…' : 'Créer l’opérateur PIN'}
+                    </button>
+                </div>
+                <p className="text-xs text-slate-500">{STAFF_ROLE_PRESETS.find((preset) => preset.key === pinPreset)?.description}</p>
+            </section>
+
             <header className="flex justify-between items-center mb-10">
                 <div>
                     <h1 className="text-3xl font-bold text-white mb-2">{t('users.title') || 'Gestion de l\'Équipe'}</h1>
@@ -427,16 +479,18 @@ export default function Staff() {
                                 </div>
                                 <div>
                                     <h3 className="text-white font-bold">{user.name}</h3>
-                                    <p className="text-xs text-slate-400">{user.email}</p>
+                                    <p className="text-xs text-slate-400">{user.email?.endsWith('@operators.stockman.local') ? `Opérateur PIN · ${STAFF_ROLE_PRESETS.find((preset) => preset.key === user.staff_role_preset)?.label || 'Équipe'}` : user.email}</p>
                                     {!!(user.store_ids || []).length && (
-                                        <p className="text-[11px] text-slate-500 mt-1">{user.store_ids.length} magasin(s) assignes</p>
+                                        <p className="text-[11px] text-slate-500 mt-1">{user.store_ids.length} magasin(s) assignés</p>
                                     )}
                                 </div>
                             </div>
                             <div className="flex gap-2">
+                                {!user.email?.endsWith('@operators.stockman.local') && (
                                 <button onClick={() => handleWhatsAppInvite(user)} className="p-2 rounded-lg bg-white/5 text-emerald-500 hover:bg-emerald-500/10 transition-all" title="Inviter">
                                     <MessageSquare size={16} />
                                 </button>
+                                )}
                                 <button onClick={() => handleOpenEdit(user)} className="p-2 rounded-lg bg-white/5 text-slate-400 hover:text-white transition-all">
                                     <Edit2 size={16} />
                                 </button>

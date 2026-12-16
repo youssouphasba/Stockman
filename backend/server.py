@@ -5807,7 +5807,7 @@ async def log_security_event(
     *,
     user_id: Optional[str] = None,
     user_email: Optional[str] = None,
-    request: Optional[Request] = None,
+    request: Request = None,
     details: str = "",
 ):
     await db.security_events.insert_one({
@@ -6225,7 +6225,7 @@ async def update_business_account_for_owner(owner_id: str, updates: Dict[str, An
     return account_doc
 
 
-async def build_user_from_doc(user_doc: dict, request: Optional[Request] = None) -> User:
+async def build_user_from_doc(user_doc: dict, request: Request = None) -> User:
     sanitize_user_doc(user_doc)
     account_doc = await ensure_business_account_for_user_doc(user_doc)
     access_context = build_effective_access_context(user_doc, account_doc)
@@ -6449,8 +6449,9 @@ def require_write(module: str):
 def _require_kitchen_permission(level: str = "read"):
     """Autorise l'accès à l'écran Cuisine selon le droit 'kitchen' (avec repli rétrocompatible sur 'pos')."""
     async def permission_checker(request: Request, user: User = Depends(require_auth)):
-        if user.role == "superadmin" or "org_admin" in (user.account_roles or []):
+        if user.role == "superadmin":
             return user
+        # Gating web Starter/Pro (consultation) décidé côté serveur, org_admin compris.
 
         if level == "write":
             ensure_subscription_write_allowed(
@@ -6463,6 +6464,9 @@ def _require_kitchen_permission(level: str = "read"):
                     status_code=403,
                     detail="Ce compte est en lecture seule. Regularisez l'abonnement pour reprendre les modifications.",
                 )
+
+        if "org_admin" in (user.account_roles or []):
+            return user
 
         user_perms = user.effective_permissions or user.permissions or {}
         raw_perms = user.permissions or {}
@@ -6529,7 +6533,7 @@ def has_operational_access_user(user: User) -> bool:
 def ensure_subscription_write_allowed(
     user: User,
     detail: str = "Ce compte est en lecture seule. Regularisez l'abonnement pour reprendre les modifications.",
-    request: Optional[Request] = None,
+    request: Request = None,
 ) -> None:
     if user.role == "superadmin":
         return
@@ -6630,8 +6634,8 @@ def planner_day_bounds(day: Optional[str]) -> Optional[tuple[datetime, datetime]
         raise HTTPException(status_code=400, detail="Le jour doit etre au format YYYY-MM-DD.") from exc
 
 
-async def require_write_access(user: User = Depends(require_auth)) -> User:
-    ensure_subscription_write_allowed(user)
+async def require_write_access(request: Request, user: User = Depends(require_auth)) -> User:
+    ensure_subscription_write_allowed(user, request=request)
     return user
 
 
@@ -8245,10 +8249,47 @@ def _hash_pos_pin(pin: Optional[str]) -> Optional[str]:
     return pwd_context.hash(cleaned)
 
 
+# Profils métier restaurant (miroir de STAFF_ROLE_PRESETS dans shared/restaurant.ts).
+STAFF_ROLE_PRESET_PERMISSIONS: Dict[str, Dict[str, str]] = {
+    "waiter": {"dashboard": "none", "pos": "write", "kitchen": "read", "stock": "none", "accounting": "none", "crm": "read", "suppliers": "none", "staff": "none"},
+    "cashier": {"dashboard": "read", "pos": "write", "kitchen": "read", "stock": "none", "accounting": "read", "crm": "write", "suppliers": "none", "staff": "none"},
+    "kitchen": {"dashboard": "none", "pos": "none", "kitchen": "write", "stock": "read", "accounting": "none", "crm": "none", "suppliers": "none", "staff": "none"},
+    "manager": {"dashboard": "write", "pos": "write", "kitchen": "write", "stock": "write", "accounting": "write", "crm": "write", "suppliers": "write", "staff": "write"},
+}
+
+# L'équipe est incluse dès Starter (opérateurs PIN sans e-mail) ; Pro élargit, Enterprise illimité.
+STAFF_LIMITS_BY_PLAN: Dict[str, int] = {"starter": 3, "pro": 5, "enterprise": 9999}
+
+
+async def _ensure_pos_pin_unique(owner_id: str, raw_pin: Optional[str], exclude_user_id: Optional[str] = None) -> None:
+    """Un PIN identifie un seul opérateur dans l'établissement (bascule sans ambiguïté)."""
+    pin = str(raw_pin or "").strip()
+    if not pin:
+        return
+    if not re.fullmatch(r"\d{4,6}", pin):
+        raise HTTPException(status_code=400, detail="Le code PIN rapide doit contenir entre 4 et 6 chiffres.")
+    candidates = await db.users.find(
+        {"$or": [{"user_id": owner_id}, {"parent_user_id": owner_id}], "pos_pin_hash": {"$exists": True, "$ne": None}},
+        {"_id": 0, "user_id": 1, "name": 1, "pos_pin_hash": 1},
+    ).to_list(200)
+    for cand in candidates:
+        if exclude_user_id and cand.get("user_id") == exclude_user_id:
+            continue
+        pin_hash = cand.get("pos_pin_hash")
+        if pin_hash and pwd_context.verify(pin, pin_hash):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Ce code PIN est déjà utilisé par {cand.get('name') or 'un autre opérateur'}. Choisissez un PIN différent pour chaque personne.",
+            )
+
+
 @api_router.put("/profile/pin")
-async def update_my_pos_pin(data: dict = Body(...), user: User = Depends(require_auth)):
+async def update_my_pos_pin(data: dict = Body(...), user: User = Depends(require_auth), request: Request = None):
     """Permet à l'utilisateur connecté (gérant ou employé) de définir ou retirer son code PIN rapide caisse."""
+    ensure_subscription_write_allowed(user, request=request)
     raw_pin = data.get("pin")
+    if raw_pin is not None and str(raw_pin).strip() != "":
+        await _ensure_pos_pin_unique(get_owner_id(user), str(raw_pin), exclude_user_id=user.user_id)
     if raw_pin is None or str(raw_pin).strip() == "":
         await db.users.update_one(
             {"user_id": user.user_id},
@@ -8359,6 +8400,91 @@ async def switch_operator_by_pin(
     )
 
 
+class StaffPinOperatorCreate(BaseModel):
+    """Opérateur de service créé en prénom + rôle + PIN, sans e-mail ni mot de passe."""
+    name: str
+    staff_role_preset: str
+    pos_pin: str
+
+
+@api_router.post("/staff/pin-operators", response_model=User, status_code=201)
+async def create_staff_pin_operator(
+    data: StaffPinOperatorCreate,
+    user: User = Depends(require_auth),
+    request: Request = None,
+):
+    """Crée un serveur/caissier/cuisinier/gérant identifiable par PIN (inclus dès Starter).
+
+    L'opérateur n'a ni e-mail de connexion ni mot de passe utilisable : il bascule
+    depuis l'appareil du propriétaire/gérant avec son PIN unique.
+    """
+    ensure_subscription_write_allowed(user, request=request)
+    ensure_subscription_advanced_allowed(user, detail="La gestion d'equipe est indisponible tant que le compte n'est pas regularise.")
+    perms = user.effective_permissions or user.permissions or {}
+    is_delegated_manager = user.role == "staff" and perms.get("staff") == "write"
+    if not is_org_admin_user(user) and not is_delegated_manager:
+        raise HTTPException(status_code=403, detail="Accès refusé")
+    preset = str(data.staff_role_preset or "").strip().lower()
+    if preset not in STAFF_ROLE_PRESET_PERMISSIONS:
+        raise HTTPException(status_code=400, detail="Rôle invalide (waiter, cashier, kitchen ou manager attendu).")
+    if is_delegated_manager and preset == "manager":
+        raise HTTPException(status_code=403, detail="Vous ne pouvez pas déléguer la gestion d'équipe")
+    name = str(data.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Le prénom de l'opérateur est requis.")
+    owner_id = get_owner_id(user)
+    owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
+    account_doc = await ensure_business_account_for_user_doc(owner_doc or {"user_id": owner_id, "role": "shopkeeper"})
+    owner_plan = normalize_plan((account_doc or {}).get("plan") or (owner_doc or {}).get("plan") or user.effective_plan or user.plan)
+    staff_limit = STAFF_LIMITS_BY_PLAN.get(owner_plan, 3)
+    current_staff = await db.users.count_documents({"parent_user_id": owner_id})
+    if current_staff >= staff_limit:
+        raise HTTPException(status_code=403, detail=f"Votre plan {owner_plan} est limité à {staff_limit} membre(s) d'équipe. Passez à un plan supérieur pour en ajouter.")
+    await _ensure_pos_pin_unique(owner_id, data.pos_pin)
+    pos_pin_hash = _hash_pos_pin(data.pos_pin)
+    if not pos_pin_hash:
+        raise HTTPException(status_code=400, detail="Le code PIN rapide doit contenir entre 4 et 6 chiffres.")
+    account_store_ids = resolve_allowed_store_ids({"role": "shopkeeper", "store_ids": (account_doc or {}).get("store_ids") or []}, account_doc)
+    assignable_store_ids = [sid for sid in account_store_ids if not is_delegated_manager or sid in (user.store_ids or [])]
+    if user.active_store_id and user.active_store_id in assignable_store_ids:
+        store_ids = [user.active_store_id]
+    elif assignable_store_ids:
+        store_ids = [assignable_store_ids[0]]
+    else:
+        store_ids = []
+    new_user_id = f"user_{uuid.uuid4().hex[:12]}"
+    new_user = User(
+        user_id=new_user_id,
+        # Identifiant interne non connectable : aucun e-mail n'est demandé à l'opérateur.
+        email=f"pin-{new_user_id}@operators.stockman.local",
+        name=name,
+        role="staff",
+        permissions=dict(STAFF_ROLE_PRESET_PERMISSIONS[preset]),
+        parent_user_id=owner_id,
+        account_id=user.account_id,
+        account_roles=[],
+        store_permissions={},
+        auth_type="pin",
+        active_store_id=store_ids[0] if store_ids else None,
+        store_ids=store_ids,
+        staff_role_preset=preset,
+        has_pos_pin=True,
+        created_at=datetime.now(timezone.utc),
+    )
+    payload = new_user.model_dump(exclude={"effective_permissions", "effective_plan", "effective_subscription_status"})
+    payload.update({
+        # Mot de passe aléatoire inconnu : la connexion e-mail est impossible, seul le PIN bascule.
+        "password_hash": pwd_context.hash(secrets.token_urlsafe(32)),
+        "password_set": False,
+        "is_pin_operator": True,
+        "pos_pin_hash": pos_pin_hash,
+        "auth_version": 1,
+    })
+    await db.users.insert_one(payload)
+    await log_activity(user, "staff_pin_operator_created", "staff", f"Opérateur PIN '{name}' créé ({preset})", {"sub_user_id": new_user_id})
+    return await build_user_from_doc(payload)
+
+
 # ===================== SUB-USER MANAGEMENT =====================
 
 @api_router.get("/sub-users", response_model=List[User])
@@ -8383,7 +8509,8 @@ async def list_sub_users(user: User = Depends(require_auth)):
     return [await build_user_from_doc(u) for u in sub_users]
 
 @api_router.post("/sub-users", response_model=User)
-async def create_sub_user(sub_user_data: UserCreate, user: User = Depends(require_auth)):
+async def create_sub_user(sub_user_data: UserCreate, user: User = Depends(require_auth), request: Request = None):
+    ensure_subscription_write_allowed(user, request=request)
     ensure_subscription_advanced_allowed(user, detail="La gestion d'equipe est indisponible tant que le compte n'est pas regularise.")
     perms = user.effective_permissions or user.permissions or {}
     is_delegated_manager = user.role == "staff" and perms.get("staff") == "write"
@@ -8395,13 +8522,13 @@ async def create_sub_user(sub_user_data: UserCreate, user: User = Depends(requir
     if is_delegated_manager and sub_user_data.account_roles:
         raise HTTPException(status_code=403, detail="Vous ne pouvez pas attribuer des rôles de compte")
 
-    # Plan limits on staff count
-    STAFF_LIMITS = {"starter": 0, "pro": 5, "enterprise": 9999}
+    # Plan limits on staff count (équipe incluse dès Starter)
+    STAFF_LIMITS = STAFF_LIMITS_BY_PLAN
     owner_id = get_owner_id(user)
     owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
     account_doc = await ensure_business_account_for_user_doc(owner_doc or {"user_id": owner_id, "role": "shopkeeper"})
-    owner_plan = normalize_plan((account_doc or {}).get("plan") or (owner_doc or {}).get("plan"))
-    staff_limit = STAFF_LIMITS.get(owner_plan, 1)
+    owner_plan = normalize_plan((account_doc or {}).get("plan") or (owner_doc or {}).get("plan") or user.effective_plan or user.plan)
+    staff_limit = STAFF_LIMITS.get(owner_plan, 3)
     current_staff = await db.users.count_documents({"parent_user_id": owner_id})
     if current_staff >= staff_limit:
         raise HTTPException(status_code=403, detail=f"Votre plan {owner_plan} est limité à {staff_limit} utilisateur(s). Passez à un plan supérieur.")
@@ -8424,6 +8551,7 @@ async def create_sub_user(sub_user_data: UserCreate, user: User = Depends(requir
             store_scope["store_ids"] = [assignable_store_ids[0]]
 
     owner_parent_id = get_owner_id(user)
+    await _ensure_pos_pin_unique(owner_parent_id, sub_user_data.pos_pin)
     pos_pin_hash = _hash_pos_pin(sub_user_data.pos_pin)
     new_user = User(
         user_id=new_user_id,
@@ -8464,7 +8592,8 @@ async def create_sub_user(sub_user_data: UserCreate, user: User = Depends(requir
     return await build_user_from_doc(new_user_payload)
 
 @api_router.put("/sub-users/{sub_user_id}", response_model=User)
-async def update_sub_user(sub_user_id: str, update_data: UserUpdate, user: User = Depends(require_auth)):
+async def update_sub_user(sub_user_id: str, update_data: UserUpdate, user: User = Depends(require_auth), request: Request = None):
+    ensure_subscription_write_allowed(user, request=request)
     ensure_subscription_advanced_allowed(user, detail="La gestion d'equipe est indisponible tant que le compte n'est pas regularise.")
     perms = user.effective_permissions or user.permissions or {}
     is_delegated_manager = user.role == "staff" and perms.get("staff") == "write"
@@ -8498,6 +8627,7 @@ async def update_sub_user(sub_user_id: str, update_data: UserUpdate, user: User 
             unset_dict["pos_pin_hash"] = ""
             update_dict["has_pos_pin"] = False
         else:
+            await _ensure_pos_pin_unique(owner_id, str(raw_pin), exclude_user_id=sub_user_id)
             update_dict["pos_pin_hash"] = _hash_pos_pin(str(raw_pin))
             update_dict["has_pos_pin"] = True
     if "store_ids" in update_dict or "store_permissions" in update_dict:
@@ -8521,7 +8651,8 @@ async def update_sub_user(sub_user_id: str, update_data: UserUpdate, user: User 
     return await build_user_from_doc(updated)
 
 @api_router.delete("/sub-users/{sub_user_id}")
-async def delete_sub_user(sub_user_id: str, user: User = Depends(require_auth)):
+async def delete_sub_user(sub_user_id: str, user: User = Depends(require_auth), request: Request = None):
+    ensure_subscription_write_allowed(user, request=request)
     ensure_subscription_advanced_allowed(user, detail="La gestion d'equipe est indisponible tant que le compte n'est pas regularise.")
     perms = user.effective_permissions or user.permissions or {}
     is_delegated_manager = user.role == "staff" and perms.get("staff") == "write"
@@ -17790,7 +17921,59 @@ async def _load_restaurant_settings_for_user(user: User) -> Dict[str, Any]:
 
 
 @api_router.get("/user/features")
-async def get_user_features(user: User = Depends(require_auth)):
+def _enforce_restaurant_service_rules(
+    cfg: Dict[str, Any],
+    *,
+    is_open_order: bool,
+    kitchen_sent: bool,
+    table_id: Optional[str],
+    service_type: Optional[str],
+    covers: Optional[int],
+) -> None:
+    """Effets serveur des réglages « quand encaisse-t-on » et « couverts obligatoires »."""
+    timing = str(cfg.get("payment_timing") or "both")
+    if timing == "before_prep" and is_open_order and kitchen_sent:
+        raise HTTPException(
+            status_code=409,
+            detail="Réglage du service : encaissez avant l'envoi en cuisine (paiement avant préparation).",
+        )
+    if timing == "after_meal" and not is_open_order and table_id and (service_type or "dine_in") == "dine_in":
+        raise HTTPException(
+            status_code=409,
+            detail="Réglage du service : ouvrez l'addition de la table et encaissez en fin de repas.",
+        )
+    if cfg.get("require_covers") and (table_id or (service_type or "dine_in") == "dine_in"):
+        if covers is None or int(covers) < 1:
+            raise HTTPException(status_code=400, detail="Indiquez le nombre de couverts (réglage du service : couverts obligatoires).")
+
+
+async def _mobile_money_config(owner_id: str) -> Dict[str, bool]:
+    """Wave/Orange Money : Sénégal (XOF) ET compte configuré par le propriétaire, sinon rien."""
+    account = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
+    offered = ecommerce_payment.mobile_money_offered(account)
+    return {
+        "available": bool(offered),
+        "wave": bool(offered and (account.get("ecommerce_wave_phone") or account.get("ecommerce_wave_link"))),
+        "orange_money": bool(offered and (account.get("ecommerce_orange_money_phone") or account.get("ecommerce_orange_money_merchant_code"))),
+        "orange_qr": bool(offered and account.get("ecommerce_orange_money_merchant_code")),
+    }
+
+
+async def _enforce_mobile_money_methods(owner_id: str, methods: List[Optional[str]]) -> None:
+    wanted = {str(m or "").strip().lower() for m in methods}
+    mobile = wanted & {"wave", "orange_money", "mobile_money"}
+    if not mobile:
+        return
+    cfg = await _mobile_money_config(owner_id)
+    if "wave" in mobile and not cfg["wave"]:
+        raise HTTPException(status_code=400, detail="Wave est disponible uniquement au Sénégal, avec le numéro ou le lien Wave du propriétaire configuré dans les paramètres.")
+    if "orange_money" in mobile and not cfg["orange_money"]:
+        raise HTTPException(status_code=400, detail="Orange Money est disponible uniquement au Sénégal, avec le compte ou le code marchand du propriétaire configuré dans les paramètres.")
+    if "mobile_money" in mobile and not (cfg["wave"] or cfg["orange_money"]):
+        raise HTTPException(status_code=400, detail="Aucun compte Wave ou Orange Money du propriétaire n'est configuré pour ce commerce au Sénégal.")
+
+
+async def get_user_features(user: User = Depends(require_auth), request: Request = None):
     """Retourne les features activées pour l'utilisateur (ex: has_production, food_profile, restaurant_settings)."""
     sector = normalize_sector(user.business_type or "")
     is_restaurant = sector in RESTAURANT_SECTORS
@@ -17822,6 +18005,15 @@ async def get_user_features(user: User = Depends(require_auth)):
         "shows_crm": bool(caps.get("shows_crm", not is_restaurant)),
         "shows_stock_inventory": bool(caps.get("shows_stock_inventory", not is_restaurant)),
         "has_staff_operators": (await db.users.count_documents({"parent_user_id": get_owner_id(user)})) > 0,
+        "staff_count": await db.users.count_documents({"parent_user_id": get_owner_id(user)}),
+        "staff_limit": STAFF_LIMITS_BY_PLAN.get(normalize_plan(user.effective_plan or user.plan), 3),
+        "effective_plan": normalize_plan(user.effective_plan or user.plan),
+        # Décidé côté serveur (plan + surface web), jamais par le navigateur.
+        "web_consultation_only": bool(request is not None and should_force_web_read_only(request, {
+            "role": user.role, "plan": user.plan, "effective_plan": user.effective_plan,
+            "subscription_plan": user.subscription_plan,
+        })),
+        "mobile_money": await _mobile_money_config(get_owner_id(user)),
     }
 
 
@@ -17829,9 +18021,10 @@ async def get_user_features(user: User = Depends(require_auth)):
 async def update_restaurant_settings(
     data: dict = Body(...),
     user: User = Depends(require_auth),
+    request: Request = None,
 ):
     """Configure les réglages de service (restaurant, fast-food, boulangerie ou traiteur)."""
-    ensure_subscription_write_allowed(user)
+    ensure_subscription_write_allowed(user, request=request)
     eff_perms = getattr(user, "effective_permissions", None) or getattr(user, "permissions", None) or {}
     is_manager_allowed = (
         user.role in ("shopkeeper", "admin", "superadmin")
@@ -23596,6 +23789,9 @@ async def table_action(table_id: str, action: str, data: dict = Body(default={})
             "covers": 0,
         }
     elif action == "seat":
+        cfg_seat = await _load_restaurant_settings_for_user(user)
+        if cfg_seat.get("require_covers") and data.get("covers") is None and int(table.get("covers") or 0) < 1:
+            raise HTTPException(status_code=400, detail="Indiquez le nombre de couverts (réglage du service : couverts obligatoires).")
         try:
             seat_covers = max(1, int(data.get("covers", table.get("covers", 1) or 1)))
         except (ValueError, TypeError):
@@ -23953,6 +24149,12 @@ async def send_to_kitchen(sale_id: str, user: User = Depends(require_permission(
     sale = await db.sales.find_one({"sale_id": sale_id, "user_id": owner_id, "store_id": store_id})
     if not sale:
         raise HTTPException(status_code=404, detail="Vente non trouvée")
+    if normalize_sector(user.business_type or "") in FOOD_HOSPITALITY_SECTORS and sale.get("status") == "open":
+        cfg = await _load_restaurant_settings_for_user(user)
+        _enforce_restaurant_service_rules(
+            cfg, is_open_order=True, kitchen_sent=True,
+            table_id=sale.get("table_id"), service_type=sale.get("service_type"), covers=sale.get("covers"),
+        )
     items = sale.get("items", [])
     all_ready = all(it.get("ready", False) for it in items) if items else False
     await db.sales.update_one(
@@ -24568,6 +24770,7 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
 
     rest_settings_add = await _load_restaurant_settings_for_user(user)
     block_on_stockout_add = rest_settings_add.get("stockout_behavior") == "block"
+    new_item_discounts_total = 0.0
     for item in new_items:
         prod_id = item["product_id"]
         product_query = {"product_id": prod_id, "user_id": owner_id, "is_active": {"$ne": False}}
@@ -24579,14 +24782,14 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
         if product.get("is_sold_out"):
             raise HTTPException(status_code=400, detail=f"« {product.get('name', prod_id)} » est épuisé (86).")
         product = normalize_product_measurement_fields(product)
-        if block_on_stockout_add and product.get("production_mode", "prepped") == "prepped":
-            if float(product.get("quantity") or 0) <= 0:
-                raise HTTPException(status_code=400, detail=f"« {product.get('name', prod_id)} » est en rupture de stock.")
         try:
             quantity_context = build_sale_quantity_context(product, item)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         qty = quantity_context["quantity"]
+        if block_on_stockout_add and product.get("production_mode", "prepped") in ("prepped", "hybrid"):
+            if float(product.get("quantity") or 0) < float(qty):
+                raise HTTPException(status_code=400, detail=f"« {product.get('name', prod_id)} » est en rupture de stock ({product.get('quantity') or 0} disponible(s)).")
         addon_info = await _resolve_and_validate_item_addons(
             product,
             item.get("selected_modifiers"),
@@ -24607,6 +24810,7 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
             bool(selected_modifiers or combo_choices),
         )
         item_tax_rate = _resolve_product_tax_rate(product, tax_settings["tax_enabled"], tax_settings["tax_rate"])
+        new_item_discounts_total += float(item_discount or 0.0)
         existing = next((
             i for i in sale_items_raw
             if not i.get("voided")
@@ -24652,6 +24856,13 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
                 "pricing_unit": quantity_context["pricing_unit"],
             })
 
+    if new_item_discounts_total > 0 and rest_settings_add.get("require_manager_pin_for_discount"):
+        user_perms_add = user.effective_permissions or user.permissions or {}
+        is_mgr_add = is_org_admin_user(user) or user_perms_add.get("staff") == "write" or user.staff_role_preset == "manager"
+        if not is_mgr_add:
+            mgr_doc_add = await _verify_manager_pin_for_org(owner_id, str(data.get("manager_pin") or ""))
+            if not mgr_doc_add:
+                raise HTTPException(status_code=403, detail="Code PIN du gérant ou propriétaire requis pour accorder une remise.")
     sale_items_raw = await _enrich_sale_items_with_product_tax(
         owner_id,
         sale_items_raw,
@@ -24888,8 +25099,18 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
                         detail="Code PIN du gérant ou propriétaire requis pour accorder une remise.",
                     )
 
+        if normalize_sector(user.business_type or "") in FOOD_HOSPITALITY_SECTORS:
+            cfg_fin = await _load_restaurant_settings_for_user(user)
+            if cfg_fin.get("require_covers") and (sale.get("table_id") or (sale.get("service_type") or "dine_in") == "dine_in"):
+                covers_fin = data.get("covers", sale.get("covers"))
+                if covers_fin is None or int(covers_fin) < 1:
+                    raise HTTPException(status_code=400, detail="Indiquez le nombre de couverts (réglage du service : couverts obligatoires).")
         payment_method = data.get("payment_method", "cash")
         payments = data.get("payments", []) or []
+        await _enforce_mobile_money_methods(
+            owner_id,
+            [p.get("method") for p in payments] if payments else [payment_method],
+        )
         # Règlements partiels déjà encaissés : la clôture n'a lieu que soldée.
         # Wave/Orange Money exigent Sénégal + configuration du propriétaire,
         # y compris ici (un ancien client ne peut pas les inventer).
@@ -27352,6 +27573,22 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
     if sale_data.service_type not in (None, "dine_in", "takeaway", "delivery"):
         raise HTTPException(status_code=400, detail="Type de service invalide (dine_in, takeaway ou delivery attendu).")
     is_open_order = (sale_data.status == "open")
+    is_food_sector_sale = normalize_sector(user.business_type or "") in FOOD_HOSPITALITY_SECTORS
+    food_cfg_sale = await _load_restaurant_settings_for_user(user) if is_food_sector_sale else None
+    if food_cfg_sale is not None:
+        _enforce_restaurant_service_rules(
+            food_cfg_sale,
+            is_open_order=is_open_order,
+            kitchen_sent=bool(sale_data.kitchen_sent),
+            table_id=sale_data.table_id,
+            service_type=sale_data.service_type,
+            covers=sale_data.covers,
+        )
+    if not is_open_order:
+        await _enforce_mobile_money_methods(
+            owner_id,
+            [sale_data.payment_method] + [p.get("method") for p in (sale_data.payments or [])],
+        )
 
     # 0. Load tax settings
     tax_settings = await _load_tax_settings_for_user(user)
@@ -27384,7 +27621,7 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         if sale_mode in ("prepped", "hybrid"):
             current_qty = product.get("quantity", 0)
             if is_food_sector:
-                food_cfg = await _load_restaurant_settings_for_user(user)
+                food_cfg = food_cfg_sale or await _load_restaurant_settings_for_user(user)
                 if food_cfg.get("stockout_behavior") == "block" and current_qty < qty:
                     raise HTTPException(
                         status_code=400,
@@ -27447,6 +27684,20 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
     )
     sale_items = [SaleItem(**item) for item in totals["items"]]
 
+    # 1b. PIN remise AVANT tout déstockage (un refus ne doit rien déduire)
+    discount = totals["discount_amount"]
+    item_discounts_sum = sum(float(getattr(si, "discount_amount", 0.0) or 0.0) for si in sale_items)
+    if (discount > 0 or item_discounts_sum > 0) and food_cfg_sale is not None:
+        user_perms = user.effective_permissions or user.permissions or {}
+        is_mgr = is_org_admin_user(user) or user_perms.get("staff") == "write" or user.staff_role_preset == "manager"
+        if food_cfg_sale.get("require_manager_pin_for_discount") and not is_mgr:
+            mgr_doc = await _verify_manager_pin_for_org(owner_id, str(sale_data.manager_pin or ""))
+            if not mgr_doc:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Code PIN du gérant ou propriétaire requis pour accorder une remise.",
+                )
+
     # 2. Stock deduction — uniquement pour les ventes complètes
     if not is_open_order:
         for si in sale_items:
@@ -27458,19 +27709,6 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
             await _apply_sale_item_addons_inventory(si.model_dump(), si.quantity, owner_id, user, suppress_errors=True)
 
     # 3. Totaux
-    discount = totals["discount_amount"]
-    item_discounts_sum = sum(float(getattr(si, "discount_amount", 0.0) or 0.0) for si in sale_items)
-    if (discount > 0 or item_discounts_sum > 0) and normalize_sector(user.business_type or "") in FOOD_HOSPITALITY_SECTORS:
-        food_cfg = await _load_restaurant_settings_for_user(user)
-        user_perms = user.effective_permissions or user.permissions or {}
-        is_mgr = is_org_admin_user(user) or user_perms.get("staff") == "write" or user.staff_role_preset == "manager"
-        if food_cfg.get("require_manager_pin_for_discount") and not is_mgr:
-            mgr_doc = await _verify_manager_pin_for_org(owner_id, str(sale_data.manager_pin or ""))
-            if not mgr_doc:
-                raise HTTPException(
-                    status_code=403,
-                    detail="Code PIN du gérant ou propriétaire requis pour accorder une remise.",
-                )
     tax_total_amount = totals["tax_total"]
     subtotal_ht = totals["subtotal_ht"]
     tip = totals["tip_amount"]
@@ -27536,7 +27774,8 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         or bool(sale_data.kitchen_sent)
         or is_open_order
     )
-    daily_order_number = await _next_daily_order_number(owner_id, store_id) if is_restaurant_sale else None
+    call_number_enabled = food_cfg_sale is None or bool(food_cfg_sale.get("enable_call_number", True))
+    daily_order_number = await _next_daily_order_number(owner_id, store_id) if (is_restaurant_sale and call_number_enabled) else None
     preserved_covers = sale_data.covers if (sale_data.covers is not None and sale_data.covers >= 1) else (1 if is_restaurant_sale else None)
 
     sale = Sale(

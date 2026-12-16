@@ -18,7 +18,9 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
-import { restaurantOrders, tables } from '../../services/api';
+import { restaurantOrders, tables, userFeatures } from '../../services/api';
+import StaffPinSwitchModal from '../../components/StaffPinSwitchModal';
+import { useAuth } from '../../contexts/AuthContext';
 import { syncService } from '../../services/sync';
 import { getRestaurantPendingSyncCount } from '../../services/restaurantOffline';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
@@ -71,6 +73,9 @@ export default function TablesScreen() {
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const [hasStaffOperators, setHasStaffOperators] = useState(false);
+  const [showPinModal, setShowPinModal] = useState(false);
+  const { user } = useAuth();
   const [transferSource, setTransferSource] = useState<TableItem | null>(null);
   // Couverts demandés à l'ouverture d'une table libre/réservée.
   const [coversTarget, setCoversTarget] = useState<TableItem | null>(null);
@@ -102,6 +107,7 @@ export default function TablesScreen() {
   useFocusEffect(
     useCallback(() => {
       void load();
+      userFeatures.get().then((f) => setHasStaffOperators(Boolean(f?.has_staff_operators))).catch(() => {});
     }, [load])
   );
 
@@ -175,7 +181,7 @@ export default function TablesScreen() {
     try {
       setBusyId(table.table_id);
       const updated = action === 'seat'
-        ? await tables.seat(table.table_id, { covers: table.covers || 1 })
+        ? await tables.seat(table.table_id, table.covers ? { covers: table.covers } : {})
         : await tables.act(table.table_id, action);
       setItems((prev) => prev.map((item) => (item.table_id === table.table_id ? { ...item, ...(updated || {}) } : item)));
       setPendingSyncCount(await getRestaurantPendingSyncCount());
@@ -353,6 +359,11 @@ export default function TablesScreen() {
             <Text style={styles.title}>{t('tabs.tables', 'Tables & Salle')}</Text>
             <Text style={styles.subtitle}>Touchez une table pour ouvrir sa commande ou basculez en plan de salle.</Text>
           </View>
+          {(user?.role === 'staff' || hasStaffOperators) && (
+            <TouchableOpacity style={styles.addButton} onPress={() => setShowPinModal(true)}>
+              <Ionicons name="keypad-outline" size={18} color="#fff" />
+            </TouchableOpacity>
+          )}
           <TouchableOpacity style={styles.addButton} onPress={openCreateModal}>
             <Ionicons name="add" size={18} color="#fff" />
           </TouchableOpacity>
@@ -958,6 +969,7 @@ export default function TablesScreen() {
           </View>
         </Modal>
       )}
+      <StaffPinSwitchModal visible={showPinModal} onClose={() => setShowPinModal(false)} onSwitched={(opName) => Alert.alert('Opérateur actif', `Connecté en tant que ${opName}.`)} />
     </LinearGradient>
   );
 }

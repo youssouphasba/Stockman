@@ -917,8 +917,8 @@ export default function Sidebar({
                         <span className="font-medium text-sm flex-1 text-left">{t('sidebar.support')}</span>
                     </button>
 
-                {/* Quick PIN operator switch (only when team accounts exist beyond Starter) */}
-                {((user?.effective_plan || user?.plan || 'starter').toLowerCase() !== 'starter') && (user?.role === 'staff' || Boolean(features?.has_staff_operators)) && (
+                {/* Quick PIN operator switch (équipe incluse dès Starter) */}
+                {(user?.role === 'staff' || Boolean(features?.has_staff_operators)) && (
                     <button
                         type="button"
                         onClick={() => setShowPinSwitch(true)}

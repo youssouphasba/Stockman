@@ -18,7 +18,7 @@ import {
     GitMerge,
     Move,
 } from 'lucide-react';
-import { tables as tablesApi } from '../services/api';
+import { tables as tablesApi, userFeatures as userFeaturesApi } from '../services/api';
 import { TABLE_SHAPES, TABLE_ZONES, type TableShape } from '../../../shared/restaurant';
 
 interface Table {
@@ -359,20 +359,24 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
     const [mergeTarget, setMergeTarget] = useState<Table | null>(null);
     const [mergeSelectedIds, setMergeSelectedIds] = useState<string[]>([]);
     const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [consultationOnly, setConsultationOnly] = useState(false);
 
     const load = useCallback(async () => {
         try {
             const data = await tablesApi.list();
             setTableList(data || []);
             setLastRefresh(new Date());
-        } catch (err) {
-            console.error('Failed to load tables:', err);
+            setLoadError(null);
+        } catch (err: any) {
+            setLoadError(err?.message || 'Impossible de charger la salle.');
         } finally {
             setLoading(false);
         }
     }, []);
 
     useEffect(() => {
+        userFeaturesApi.get().then((f: any) => setConsultationOnly(Boolean(f?.web_consultation_only))).catch(() => {});
         load();
         const interval = setInterval(load, 30_000);
         return () => clearInterval(interval);
@@ -383,6 +387,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
     };
 
     const handleTableAction = async (table: Table, action: TableActionType) => {
+        if (consultationOnly) { notify('Web en consultation (Starter/Pro) : actions salle depuis l’application mobile.', 'error'); return; }
         try {
             const updated = action === 'seat'
                 ? await tablesApi.seat(table.table_id, { covers: table.covers })
@@ -393,11 +398,12 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
             );
         } catch (err: any) {
             console.error('Failed to run table action:', err);
-            notify(err?.message || 'Impossible de mettre a jour la table.', 'error');
+            notify(err?.message || 'Impossible de mettre à jour la table.', 'error');
         }
     };
 
     const handleCreate = async () => {
+        if (consultationOnly) { notify('Web en consultation (Starter/Pro) : création depuis l’application mobile.', 'error'); return; }
         if (!newName.trim()) return;
         setSaving(true);
         try {
@@ -416,20 +422,21 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
             setNewZone('Salle');
             setNewShape('square');
             setShowCreate(false);
-        } catch (err) {
-            console.error('Failed to create table:', err);
+        } catch (err: any) {
+            notify(err?.message || 'Impossible de créer la table.', 'error');
         } finally {
             setSaving(false);
         }
     };
 
     const handleDelete = async (id: string) => {
-        if (!(await confirmDialog('Supprimer cette table ? Cette action est irreversible.'))) return;
+        if (consultationOnly) { notify('Web en consultation (Starter/Pro) : suppression depuis l’application mobile.', 'error'); return; }
+        if (!(await confirmDialog('Supprimer cette table ? Cette action est irréversible.'))) return;
         try {
             await tablesApi.delete(id);
             setTableList(prev => prev.filter(t => t.table_id !== id));
-        } catch (err) {
-            console.error('Failed to delete table:', err);
+        } catch (err: any) {
+            notify(err?.message || 'Impossible de supprimer la table.', 'error');
         }
     };
 
@@ -516,7 +523,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                             Plan de Salle
                         </h1>
                         <p className="text-sm text-slate-400">
-                            Derniere mise a jour : {lastRefresh.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                            Dernière mise à jour : {lastRefresh.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                         </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -536,6 +543,18 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
                         </button>
                     </div>
                 </header>
+
+                {loadError && (
+                    <div className="mb-5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300 flex items-center justify-between gap-3">
+                        <span>Salle non actualisée : {loadError} Les tables affichées sont conservées.</span>
+                        <button type="button" onClick={load} className="underline shrink-0">Réessayer</button>
+                    </div>
+                )}
+                {consultationOnly && (
+                    <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-200">
+                        Web en consultation (Starter/Pro) : actions salle depuis l’application mobile.
+                    </div>
+                )}
 
                 <div className="mb-5 flex flex-wrap gap-3">
                     <div className="flex items-center gap-1.5 text-sm text-slate-400">

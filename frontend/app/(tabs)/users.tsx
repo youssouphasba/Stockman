@@ -22,7 +22,7 @@ import Constants from 'expo-constants';
 import { useAuth } from '../../contexts/AuthContext';
 import { hasPlatformModule } from '../../utils/access';
 import { useTheme } from '../../contexts/ThemeContext';
-import { subUsers as subUsersApi, User, UserPermissions, stores as storesApi, Store, StorePermissions } from '../../services/api';
+import { subUsers as subUsersApi, staffPin, User, UserPermissions, stores as storesApi, Store, StorePermissions } from '../../services/api';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTranslation } from 'react-i18next';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
@@ -81,7 +81,27 @@ export default function UsersScreen() {
     const currentPlan = (currentUser?.effective_plan || currentUser?.plan || 'starter').toLowerCase();
     const canViewStaff = isOrgAdmin || hasPermission('staff', 'read');
     const canManageStaff = isOrgAdmin || hasPermission('staff', 'write');
-    const canCreateStaff = canManageStaff && currentPlan !== 'starter';
+    // Équipe incluse dès Starter : opérateurs PIN prénom/rôle sans e-mail (limite serveur par plan).
+    const canCreateStaff = canManageStaff;
+    const [pinName, setPinName] = useState('');
+    const [pinPreset, setPinPreset] = useState<StaffRolePresetKey>('waiter');
+    const [pinCode, setPinCode] = useState('');
+    const [creatingPin, setCreatingPin] = useState(false);
+    const [loadError, setLoadError] = useState<string | null>(null);
+
+    const handleCreatePinOperator = async () => {
+        if (!pinName.trim()) { Alert.alert(t('common.error'), 'Indiquez le prénom de l’opérateur.'); return; }
+        if (!/^\d{4,6}$/.test(pinCode.trim())) { Alert.alert(t('common.error'), 'Le code PIN doit contenir entre 4 et 6 chiffres, unique par personne.'); return; }
+        try {
+            setCreatingPin(true);
+            await staffPin.createOperator({ name: pinName.trim(), staff_role_preset: pinPreset, pos_pin: pinCode.trim() });
+            Alert.alert('Opérateur créé', `${pinName.trim()} peut basculer avec son PIN depuis Salle, Cuisine, Réservations ou Caisse.`);
+            setPinName(''); setPinCode('');
+            loadUsers();
+        } catch (e: any) {
+            Alert.alert(t('common.error'), e?.message || 'Impossible de créer l’opérateur.');
+        } finally { setCreatingPin(false); }
+    };
 
     const loadUsers = useCallback(async () => {
         try {
@@ -89,10 +109,11 @@ export default function UsersScreen() {
                 subUsersApi.list(),
                 storesApi.list().catch(() => []),
             ]);
+            setLoadError(null);
             setUsers(data);
             setStores(storesData);
-        } catch (e) {
-            console.error(e);
+        } catch (e: any) {
+            setLoadError(e?.message || 'Impossible de charger l’équipe.');
         } finally {
             setLoading(false);
         }
@@ -379,10 +400,31 @@ export default function UsersScreen() {
             </View>
 
             <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}>
-                {!canCreateStaff && canManageStaff && (
-                    <View style={styles.planNotice}>
-                        <Ionicons name="lock-closed-outline" size={18} color={colors.warning} />
-                        <Text style={styles.planNoticeText}>{t('users.starter_staff_locked')}</Text>
+                {loadError && (
+                    <TouchableOpacity style={styles.planNotice} onPress={loadUsers}>
+                        <Ionicons name="cloud-offline-outline" size={18} color={colors.danger} />
+                        <Text style={styles.planNoticeText}>Équipe non chargée : {loadError} Touchez pour réessayer.</Text>
+                    </TouchableOpacity>
+                )}
+                {canManageStaff && (
+                    <View style={[styles.userCard, { flexDirection: 'column', alignItems: 'stretch', gap: 8 }]}>
+                        <Text style={styles.userName}>Ajouter un opérateur PIN (sans e-mail)</Text>
+                        <Text style={styles.userEmail}>Prénom, rôle et PIN unique. Inclus dès Starter (3 opérateurs), bascule depuis Salle, Cuisine, Réservations et Caisse.</Text>
+                        <TextInput style={styles.input} value={pinName} onChangeText={setPinName} placeholder="Prénom (ex. Awa)" placeholderTextColor={colors.textMuted} />
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                            {STAFF_ROLE_PRESETS.map((preset) => (
+                                <TouchableOpacity
+                                    key={preset.key}
+                                    onPress={() => setPinPreset(preset.key)}
+                                    style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: pinPreset === preset.key ? colors.primary : colors.divider, backgroundColor: pinPreset === preset.key ? colors.primary + '20' : 'transparent' }}
+                                >
+                                    <Text style={{ color: pinPreset === preset.key ? colors.primary : colors.textSecondary, fontWeight: '700', fontSize: FontSize.xs }}>{preset.label}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                        <Text style={styles.userEmail}>{STAFF_ROLE_PRESETS.find((preset) => preset.key === pinPreset)?.description}</Text>
+                        <TextInput style={styles.input} value={pinCode} onChangeText={(v) => setPinCode(v.replace(/\D/g, '').slice(0, 6))} placeholder="PIN unique (4 à 6 chiffres)" placeholderTextColor={colors.textMuted} keyboardType="number-pad" secureTextEntry />
+                        <Button label={creatingPin ? 'Création…' : 'Créer l’opérateur PIN'} onPress={handleCreatePinOperator} disabled={creatingPin} />
                     </View>
                 )}
                 {loading ? (
@@ -401,7 +443,7 @@ export default function UsersScreen() {
                             </View>
                             <View style={styles.userInfo}>
                                 <Text style={styles.userName}>{u.name}</Text>
-                                <Text style={styles.userEmail}>{u.email}</Text>
+                                <Text style={styles.userEmail}>{u.email?.endsWith('@operators.stockman.local') ? `Opérateur PIN · ${STAFF_ROLE_PRESETS.find((preset) => preset.key === u.staff_role_preset)?.label || 'Équipe'}` : u.email}</Text>
                                 {!!(u.store_ids || []).length && (
                                     <Text style={styles.storeSummary}>
                                         {(u.store_ids || []).length} {t('users_screen.magasin_s_assigne_s')}
@@ -427,7 +469,7 @@ export default function UsersScreen() {
                                 </View>
                             </View>
                             <View style={{ flexDirection: 'row', gap: 15 }}>
-                                {canManageStaff && (
+                                {canManageStaff && !u.email?.endsWith('@operators.stockman.local') && (
                                     <TouchableOpacity onPress={() => handleShareInvitation(u)}>
                                         <Ionicons name="logo-whatsapp" size={20} color={colors.success} />
                                     </TouchableOpacity>

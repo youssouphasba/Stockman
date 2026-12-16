@@ -93,23 +93,16 @@ function clearOfflineApiCache() {
     }
 }
 
-export function setWebAccessMode(mode: 'full' | 'read_only') {
-    if (typeof window === 'undefined') return;
-    localStorage.setItem(WEB_ACCESS_MODE_KEY, mode);
+// Le gating web Starter/Pro (consultation) est décidé et appliqué côté serveur
+// (plan + surface web, réponse 403) : aucun flag localStorage ne bloque ni n'autorise.
+// Ces fonctions ne font que nettoyer l'ancien flag des navigateurs déjà passés.
+export function setWebAccessMode(_mode: 'full' | 'read_only') {
+    clearWebAccessMode();
 }
 
 export function clearWebAccessMode() {
     if (typeof window === 'undefined') return;
-    localStorage.removeItem(WEB_ACCESS_MODE_KEY);
-}
-
-function isConsultationOnlyWebMode() {
-    if (typeof window === 'undefined') return false;
-    return localStorage.getItem(WEB_ACCESS_MODE_KEY) === 'read_only';
-}
-
-function canMutateInConsultationMode(endpoint: string) {
-    return ['/auth/', '/subscription', '/billing'].some((prefix) => endpoint.startsWith(prefix));
+    try { localStorage.removeItem(WEB_ACCESS_MODE_KEY); } catch { /* ignore */ }
 }
 
 function getAiDuplicatesBlockedUntil() {
@@ -371,12 +364,6 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
     const online = typeof navigator === 'undefined' ? true : navigator.onLine;
     const cacheEndpoint = buildEndpointWithParams(endpoint, params);
 
-    if (method !== 'GET' && isConsultationOnlyWebMode() && !canMutateInConsultationMode(endpoint)) {
-        throw new ApiError(
-            "Votre plan Starter ou Pro est disponible sur le web en consultation uniquement. Passez à Enterprise pour créer ou modifier des données depuis le web.",
-            403,
-        );
-    }
 
     if (endpoint.startsWith('/ecommerce/site/onboarding')) return performRequest<T>(endpoint, options);
     // Apparence du site : jamais de cache ni de file hors ligne pour un brouillon ou une publication.
@@ -469,6 +456,11 @@ export type UserFeatures = {
     shows_crm?: boolean;
     shows_stock_inventory?: boolean;
     has_staff_operators?: boolean;
+    staff_count?: number;
+    staff_limit?: number;
+    effective_plan?: string;
+    web_consultation_only?: boolean;
+    mobile_money?: { available: boolean; wave: boolean; orange_money: boolean; orange_qr: boolean };
 };
 
 export type PermissionLevel = 'none' | 'read' | 'write';
@@ -1939,12 +1931,6 @@ export type MigrationBatch = {
 
 // Jamais de file hors ligne : ces actions se font connecté, ou pas du tout (reprise des données, solde de départ).
 function onlineOnlyRequest<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    if ((options.method || 'GET') !== 'GET' && isConsultationOnlyWebMode() && !canMutateInConsultationMode(endpoint)) {
-        throw new ApiError(
-            "Votre plan Starter ou Pro est disponible sur le web en consultation uniquement. Passez à Enterprise pour créer ou modifier des données depuis le web.",
-            403,
-        );
-    }
     return performRequest<T>(endpoint, options);
 }
 
@@ -2285,7 +2271,7 @@ export const tables = {
     create: (data: { name: string; capacity: number; zone?: string; pos_x?: number; pos_y?: number; shape?: string }) =>
         request<any>('/tables', { method: 'POST', body: data }),
     update: (id: string, data: any) => request<any>(`/tables/${id}`, { method: 'PUT', body: data }),
-    act: (id: string, action: 'reserve' | 'seat' | 'clean' | 'free' | 'bill', data?: { covers?: number }) =>
+    act: (id: string, action: 'reserve' | 'seat' | 'clean' | 'free' | 'bill', data?: { covers?: number; manager_pin?: string }) =>
         request<any>(`/tables/${id}/actions/${action}`, { method: 'POST', body: data || {} }),
     reserve: (id: string) => request<any>(`/tables/${id}/actions/reserve`, { method: 'POST', body: {} }),
     seat: (id: string, data?: { covers?: number }) => request<any>(`/tables/${id}/actions/seat`, { method: 'POST', body: data || {} }),
@@ -2308,6 +2294,8 @@ export type PinOperator = {
 
 export const staffPin = {
     operators: () => request<PinOperator[]>('/staff/pin-operators'),
+    createOperator: (data: { name: string; staff_role_preset: string; pos_pin: string }) =>
+        request<any>('/staff/pin-operators', { method: 'POST', body: data }),
     switchPin: async (pin: string, userId?: string) => {
         const res = await request<{ access_token: string; refresh_token?: string | null; user: User }>('/staff/pin-switch', {
             method: 'POST',
@@ -2352,16 +2340,16 @@ export const restaurantOrders = {
     listOpen: () => request<any[]>('/restaurant/open-orders'),
     paymentOptions: () => request<RestaurantPaymentOptions>('/restaurant/payment-options'),
     getTableOrder: (tableId: string) => request<any>(`/tables/${tableId}/order`),
-    openOrder: (data: { table_id?: string; covers?: number; items: any[]; notes?: string; service_type?: string }) =>
+    openOrder: (data: { table_id?: string; covers?: number; items: any[]; notes?: string; service_type?: string; manager_pin?: string }) =>
         request<any>('/sales', { method: 'POST', body: { ...data, status: 'open', payment_method: 'cash' } }),
-    addItems: (saleId: string, items: any[]) => request<any>(`/sales/${saleId}/items`, { method: 'POST', body: { items } }),
+    addItems: (saleId: string, items: any[], managerPin?: string) => request<any>(`/sales/${saleId}/items`, { method: 'POST', body: { items, ...(managerPin ? { manager_pin: managerPin } : {}) } }),
     voidItem: (saleId: string, itemIdx: number, reason: string, managerPin?: string) =>
         request<any>(`/sales/${saleId}/items/${itemIdx}/void`, {
             method: 'POST',
             body: managerPin ? { reason, manager_pin: managerPin } : { reason },
         }),
     removeItem: (saleId: string, itemIdx: number) => request<any>(`/sales/${saleId}/items/${itemIdx}`, { method: 'DELETE' }),
-    finalize: (saleId: string, data: { payment_method?: string; payments?: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
+    finalize: (saleId: string, data: { payment_method?: string; payments?: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number; manager_pin?: string }) =>
         request<any>(`/sales/${saleId}/finalize`, { method: 'POST', body: data }),
     partialPayments: (saleId: string, data: { payments: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
         request<any>(`/sales/${saleId}/partial-payments`, { method: 'POST', body: data }),
@@ -3732,6 +3720,9 @@ export type OrangeMoneyStatus = {
     api_configured: boolean;
     stockman_configured: boolean;
     merchant_code_configured: boolean;
+  mobile_money_available?: boolean;
+  wave_configured?: boolean;
+  orange_money_configured?: boolean;
     merchant_code?: string | null;
 };
 

@@ -8,7 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useTheme } from '../../contexts/ThemeContext';
-import { reservations, tables } from '../../services/api';
+import { reservations, tables, userFeatures } from '../../services/api';
+import StaffPinSwitchModal from '../../components/StaffPinSwitchModal';
+import { useAuth } from '../../contexts/AuthContext';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
 import OfflineSyncBanner from '../../components/OfflineSyncBanner';
@@ -49,6 +51,10 @@ export default function ReservationsScreen() {
   const [items, setItems] = useState<ReservationItem[]>([]);
   const [tableList, setTableList] = useState<TableItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [hasStaffOperators, setHasStaffOperators] = useState(false);
+  const [showPinModal, setShowPinModal] = useState(false);
+  const { user } = useAuth();
   const [showCreate, setShowCreate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -64,9 +70,13 @@ export default function ReservationsScreen() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      const [reservationData, tableData] = await Promise.all([reservations.list(date), tables.list().catch(() => [])]);
+      const [reservationData, tableData] = await Promise.all([reservations.list(date), tables.list()]);
       setItems(Array.isArray(reservationData) ? reservationData : []);
       setTableList(Array.isArray(tableData) ? tableData : []);
+      setLoadError(null);
+    } catch (error: any) {
+      // Jamais une liste vide trompeuse sur échec : on garde l'existant et on signale.
+      setLoadError(error?.message || 'Impossible de charger les réservations.');
     } finally {
       setLoading(false);
     }
@@ -75,6 +85,7 @@ export default function ReservationsScreen() {
   useFocusEffect(
     useCallback(() => {
       void load();
+      userFeatures.get().then((f) => setHasStaffOperators(Boolean(f?.has_staff_operators))).catch(() => {});
     }, [load])
   );
 
@@ -132,12 +143,24 @@ export default function ReservationsScreen() {
             <Text style={styles.title}>{t('tabs.reservations', 'Réservations')}</Text>
             <Text style={styles.subtitle}>{t('restaurant.reservations.subtitle', 'Suivi simple des réservations du service.')}</Text>
           </View>
+          {(user?.role === 'staff' || hasStaffOperators) && (
+            <TouchableOpacity style={styles.addButton} onPress={() => setShowPinModal(true)}>
+              <Ionicons name="keypad-outline" size={18} color="#fff" />
+            </TouchableOpacity>
+          )}
           <TouchableOpacity style={styles.addButton} onPress={() => { setForm((prev) => ({ ...prev, date })); setShowCreate(true); }}>
             <Ionicons name="add" size={18} color="#fff" />
           </TouchableOpacity>
         </View>
 
         <OfflineSyncBanner onSynced={() => void load()} />
+        {loadError && (
+          <TouchableOpacity onPress={() => void load()} style={{ padding: 10, borderRadius: BorderRadius.md, backgroundColor: colors.danger + '18', borderWidth: 1, borderColor: colors.danger + '40' }}>
+            <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>
+              Réservations non actualisées : {loadError} Touchez pour réessayer.
+            </Text>
+          </TouchableOpacity>
+        )}
 
         <View style={styles.dateChipsRow}>
           {dateChoices.map((choice) => {
@@ -322,6 +345,7 @@ export default function ReservationsScreen() {
           </KeyboardOverlay>
         </Modal>
       )}
+      <StaffPinSwitchModal visible={showPinModal} onClose={() => setShowPinModal(false)} onSwitched={(opName) => Alert.alert('Opérateur actif', `Connecté en tant que ${opName}.`)} />
     </LinearGradient>
   );
 }

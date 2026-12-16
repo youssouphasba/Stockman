@@ -1243,6 +1243,11 @@ export const userFeatures = {
     shows_crm?: boolean;
     shows_stock_inventory?: boolean;
     has_staff_operators?: boolean;
+    staff_count?: number;
+    staff_limit?: number;
+    effective_plan?: string;
+    web_consultation_only?: boolean;
+    mobile_money?: { available: boolean; wave: boolean; orange_money: boolean; orange_qr: boolean };
   }>('/user/features'),
   updateRestaurantSettings: (data: Partial<RestaurantServiceSettings>) => request<{
     has_production: boolean;
@@ -3365,6 +3370,7 @@ export type SaleCreate = {
   total_amount?: number;
   service_type?: string;
   kitchen_sent?: boolean;
+  manager_pin?: string;
 };
 
 
@@ -4155,7 +4161,7 @@ export const tables = {
       if (res?.offline_pending) return applyOfflineTableUpdate(id, data);
       return res;
     },
-    act: async (id: string, action: 'reserve' | 'seat' | 'clean' | 'free' | 'bill', data?: { covers?: number }) => {
+    act: async (id: string, action: 'reserve' | 'seat' | 'clean' | 'free' | 'bill', data?: { covers?: number; manager_pin?: string }) => {
       const res = await request<any>(`/tables/${id}/actions/${action}`, { method: 'POST', body: data || {} });
       if (res?.offline_pending) return applyOfflineTableAction(id, action, data);
       return res;
@@ -4232,12 +4238,12 @@ export const restaurantOrders = {
     listOpen: () => request<any[]>('/restaurant/open-orders'),
     paymentOptions: () => request<RestaurantPaymentOptions>('/restaurant/payment-options'),
     getTableOrder: (tableId: string) => request<any>(`/tables/${tableId}/order`),
-    openOrder: async (data: { table_id?: string; covers?: number; items: any[]; notes?: string; service_type?: string; kitchen_sent?: boolean; table_name?: string; total_amount?: number }) => {
+    openOrder: async (data: { table_id?: string; covers?: number; items: any[]; notes?: string; service_type?: string; kitchen_sent?: boolean; table_name?: string; total_amount?: number; manager_pin?: string }) => {
       const res = await request<any>('/sales', { method: 'POST', body: { ...data, status: 'open', payment_method: 'cash' } });
       if (res?.offline_pending) return applyOfflineOrderCreated(data);
       return res;
     },
-    addItems: (saleId: string, items: any[]) => request<any>(`/sales/${saleId}/items`, { method: 'POST', body: { items } }),
+    addItems: (saleId: string, items: any[], managerPin?: string) => request<any>(`/sales/${saleId}/items`, { method: 'POST', body: { items, ...(managerPin ? { manager_pin: managerPin } : {}) } }),
     voidItem: (saleId: string, itemIdx: number, reason: string, managerPin?: string) =>
         request<any>(`/sales/${saleId}/items/${itemIdx}/void`, {
           method: 'POST',
@@ -4269,6 +4275,8 @@ export type PinOperator = {
 
 export const staffPin = {
     operators: () => rawRequest<PinOperator[]>('/staff/pin-operators'),
+    createOperator: (data: { name: string; staff_role_preset: string; pos_pin: string }) =>
+      rawRequest<any>('/staff/pin-operators', { method: 'POST', body: data }),
     switchPin: (pin: string, userId?: string) =>
       rawRequest<AuthResponse>('/staff/pin-switch', {
         method: 'POST',
@@ -4291,6 +4299,9 @@ export type OrangeMoneyStatus = {
   api_configured: boolean;
   stockman_configured: boolean;
   merchant_code_configured: boolean;
+  mobile_money_available?: boolean;
+  wave_configured?: boolean;
+  orange_money_configured?: boolean;
   merchant_code?: string | null;
 };
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Modal,
   View,
@@ -58,14 +58,11 @@ export default function RestaurantServiceSettingsModal({
   const [stationsText, setStationsText] = useState('');
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!visible) return;
-    if (initialSettings) {
-      setForm(initialSettings);
-      setStationsText((initialSettings.kitchen_stations || DEFAULT_KITCHEN_STATIONS).join(', '));
-    }
+  const loadSettings = useCallback(() => {
     setLoading(true);
+    setLoadError(null);
     userFeatures
       .get()
       .then((res) => {
@@ -73,23 +70,48 @@ export default function RestaurantServiceSettingsModal({
         setForm(next);
         setStationsText((next.kitchen_stations || DEFAULT_KITCHEN_STATIONS).join(', '));
       })
-      .catch(() => {})
+      .catch((error: any) => {
+        // Ne jamais présenter des valeurs par défaut comme la configuration réelle :
+        // l'enregistrement reste bloqué tant que le chargement n'a pas réussi.
+        setLoadError(error?.message || 'Impossible de charger vos réglages actuels.');
+      })
       .finally(() => setLoading(false));
-  }, [visible, initialSettings, sector]);
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    if (initialSettings) {
+      setForm(initialSettings);
+      setStationsText((initialSettings.kitchen_stations || DEFAULT_KITCHEN_STATIONS).join(', '));
+    }
+    loadSettings();
+  }, [visible, initialSettings, sector, loadSettings]);
 
   const updateField = <K extends keyof RestaurantServiceSettings>(key: K, value: RestaurantServiceSettings[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
   const handleSave = async () => {
+    if (loadError) {
+      Alert.alert('Réglages non chargés', 'Rechargez vos réglages actuels avant d’enregistrer, pour ne pas écraser votre configuration.');
+      return;
+    }
+    if (form.kitchen_warning_minutes >= form.kitchen_urgency_minutes) {
+      Alert.alert('Délais cuisine', 'Le seuil « Attention » doit être inférieur au seuil « Urgent ».');
+      return;
+    }
     const parsedStations = stationsText
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean)
       .slice(0, 8);
+    if (parsedStations.length === 0) {
+      Alert.alert('Postes de préparation', 'Indiquez au moins un poste (ex. Cuisine, Bar).');
+      return;
+    }
     const payload: Partial<RestaurantServiceSettings> = {
       ...form,
-      kitchen_stations: parsedStations.length > 0 ? parsedStations : [...DEFAULT_KITCHEN_STATIONS],
+      kitchen_stations: parsedStations,
     };
     try {
       setSaving(true);
@@ -139,7 +161,17 @@ export default function RestaurantServiceSettingsModal({
             </TouchableOpacity>
           </View>
 
-          {loading ? (
+          {loadError && !loading ? (
+            <View style={{ padding: Spacing.lg, gap: 12 }}>
+              <Text style={{ color: colors.danger, fontWeight: '800' }}>Réglages actuels non chargés</Text>
+              <Text style={{ color: colors.textSecondary }}>
+                {loadError} Les valeurs affichées ne sont pas fiables et l’enregistrement est bloqué pour ne pas écraser votre configuration.
+              </Text>
+              <TouchableOpacity onPress={loadSettings} style={[styles.footerBtn, { backgroundColor: colors.primary }]}>
+                <Text style={{ color: '#fff', fontWeight: '800' }}>Réessayer</Text>
+              </TouchableOpacity>
+            </View>
+          ) : loading ? (
             <ActivityIndicator color={colors.primary} style={{ marginVertical: 40 }} />
           ) : (
             <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.body, { paddingBottom: 28 }]} showsVerticalScrollIndicator={false}>
@@ -368,8 +400,8 @@ export default function RestaurantServiceSettingsModal({
                   {!isBakery && (
                     <View style={styles.switchRow}>
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.label, { color: colors.text }]}>Alerte sonore en cuisine</Text>
-                        <Text style={[styles.hint, { color: colors.textMuted }]}>Signale les nouveaux tickets</Text>
+                        <Text style={[styles.label, { color: colors.text }]}>Alerte nouveau ticket en cuisine</Text>
+                        <Text style={[styles.hint, { color: colors.textMuted }]}>Vibration sur mobile, son sur web, à chaque nouveau ticket</Text>
                       </View>
                       <Switch
                         value={form.kitchen_sound_alert}
@@ -468,8 +500,8 @@ export default function RestaurantServiceSettingsModal({
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleSave}
-              style={[styles.footerBtn, { backgroundColor: colors.primary, flex: 1.5 }]}
-              disabled={saving || loading}
+              style={[styles.footerBtn, { backgroundColor: colors.primary, flex: 1.5, opacity: saving || loading || loadError ? 0.5 : 1 }]}
+              disabled={saving || loading || !!loadError}
             >
               {saving ? (
                 <ActivityIndicator color="#fff" size="small" />
