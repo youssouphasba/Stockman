@@ -102,12 +102,13 @@ export const RESTAURANT_SUBSCRIPTION_FEATURES: Record<'starter' | 'pro' | 'enter
 }> = {
   starter: {
     storesLabel: '1 établissement',
-    usersLabel: '1 personne (propriétaire seul)',
+    usersLabel: 'Propriétaire + jusqu’à 3 opérateurs PIN',
     features: [
-      'Application mobile restauration complète (1 personne, 1 établissement)',
+      'Application mobile restauration complète (1 établissement)',
+      'Équipe incluse : jusqu’à 3 opérateurs prénom/rôle/PIN sans e-mail, bascule PIN',
       'Salle, tables, réservations et cuisine (KDS) sur mobile',
       'Carte, formules, suppléments, fiches techniques et rupture 86',
-      'Encaissement espèces, Mobile Money, reçu WhatsApp et clôture Z',
+      'Encaissement espèces, Wave/Orange Money si configurés (Sénégal), reçu WhatsApp et clôture Z',
       'Accès web en consultation uniquement',
     ],
   },
@@ -117,7 +118,7 @@ export const RESTAURANT_SUBSCRIPTION_FEATURES: Record<'starter' | 'pro' | 'enter
     features: [
       'Tout Starter + 2 établissements',
       'Jusqu’à 5 comptes équipe (Serveur, Caissier, Cuisinier, Gérant)',
-      'Code PIN rapide en caisse et permissions à la carte',
+      'Code PIN rapide (Salle, Cuisine, Réservations, Caisse) et permissions à la carte',
       'Alertes ingrédients, clients & ardoises et suivi Food Cost %',
       'Accès web en consultation uniquement (mobile complet)',
     ],
@@ -741,4 +742,68 @@ export function computeBillBreakdown(order: any): BillBreakdown {
     total: declared != null && declared > 0 ? declared : computed,
     covers: order?.covers != null ? num(order.covers) : null,
   };
+}
+
+/** Limites d'équipe par plan (miroir STAFF_LIMITS_BY_PLAN côté serveur). */
+export const STAFF_LIMITS_BY_PLAN: Record<'starter' | 'pro' | 'enterprise', number> = {
+  starter: 3,
+  pro: 5,
+  enterprise: 9999,
+};
+
+export type MobileMoneyConfig = {
+  /** Compte au Sénégal en XOF (décidé côté serveur). */
+  available?: boolean | null;
+  wave?: boolean | null;
+  orange_money?: boolean | null;
+  orange_qr?: boolean | null;
+};
+
+/**
+ * Règle absolue Mobile Money : Wave/Orange Money uniquement au Sénégal (XOF)
+ * ET avec le compte du propriétaire configuré. Sinon aucun bouton, nulle part.
+ * `serverConfig` vient du serveur (features/status) ; les champs pays/devise
+ * servent de garde supplémentaire quand ils sont connus.
+ */
+export function mobileMoneyButtons(input: {
+  countryCode?: string | null;
+  currency?: string | null;
+  serverConfig?: MobileMoneyConfig | null;
+  waveConfigured?: boolean | null;
+  orangeMoneyConfigured?: boolean | null;
+  orangeQrConfigured?: boolean | null;
+}): { wave: boolean; orangeMoney: boolean; orangeQr: boolean; any: boolean } {
+  const countryOk = !input.countryCode || input.countryCode.toUpperCase() === 'SN';
+  const currencyOk = !input.currency || input.currency.toUpperCase() === 'XOF';
+  const server = input.serverConfig || null;
+  const offered = countryOk && currencyOk && (server ? server.available !== false : true);
+  const wave = Boolean(offered && (input.waveConfigured ?? server?.wave));
+  const orangeMoney = Boolean(offered && (input.orangeMoneyConfigured ?? server?.orange_money));
+  const orangeQr = Boolean(offered && (input.orangeQrConfigured ?? server?.orange_qr));
+  return { wave, orangeMoney, orangeQr, any: wave || orangeMoney || orangeQr };
+}
+
+/** Le web Starter/Pro est en consultation ; le serveur reste l'autorité (403). */
+export function isWebConsultationOnly(plan?: string | null, role?: string | null): boolean {
+  if (role === 'superadmin' || role === 'admin') return false;
+  const normalized = String(plan || 'starter').toLowerCase();
+  return normalized !== 'enterprise';
+}
+
+/** Effet client du réglage « quand encaisse-t-on » (le serveur applique la même règle). */
+export function paymentTimingBlocksKitchenSend(
+  settings: Pick<RestaurantServiceSettings, 'payment_timing'> | null | undefined,
+  isOpenUnpaidOrder: boolean,
+): boolean {
+  return settings?.payment_timing === 'before_prep' && isOpenUnpaidOrder;
+}
+
+/** Effet client du réglage rupture : warn avertit sans bloquer, block bloque. */
+export function stockoutDecision(
+  settings: Pick<RestaurantServiceSettings, 'stockout_behavior'> | null | undefined,
+  availableQty: number,
+  requestedQty: number,
+): 'ok' | 'warn' | 'block' {
+  if (availableQty >= requestedQty) return 'ok';
+  return settings?.stockout_behavior === 'block' ? 'block' : 'warn';
 }

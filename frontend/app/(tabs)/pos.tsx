@@ -79,6 +79,7 @@ import { getGuideRunState, guideSignal } from '../../onboarding/guideStore';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
 import {
     hasMobileMoneyButton,
+    mobileMoneyButtons,
     NO_MOBILE_MONEY_OPTIONS,
     type RestaurantPaymentOptions,
 } from '../../../shared/restaurant';
@@ -256,6 +257,8 @@ function POSWorkspace() {
     const [tableList, setTableList] = useState<any[]>([]);
     const [selectedTable, setSelectedTable] = useState<any | null>(null);
     const [covers, setCovers] = useState(1);
+    const [coversTouched, setCoversTouched] = useState(false);
+    const [discountManagerPin, setDiscountManagerPin] = useState('');
     const [tipPercent, setTipPercent] = useState(0);
     const [serviceChargePercent, setServiceChargePercent] = useState(0);
     const [orderNotes, setOrderNotes] = useState('');
@@ -271,6 +274,7 @@ function POSWorkspace() {
     const [showPinSwitchModal, setShowPinSwitchModal] = useState(false);
     const [hasStaffOperators, setHasStaffOperators] = useState(false);
     const [restaurantSettings, setRestaurantSettings] = useState<import('../../services/api').RestaurantServiceSettings | null>(null);
+    const [mobileMoneyConfig, setMobileMoneyConfig] = useState<any>(null);
     const appliedServiceDefaultsRef = useRef(false);
     const [voidTargetItem, setVoidTargetItem] = useState<CartItem | null>(null);
     const [voidReason, setVoidReason] = useState('');
@@ -319,8 +323,9 @@ function POSWorkspace() {
         }
     };
 
+    const stockoutWarnMode = restaurantMode && restaurantSettings?.stockout_behavior === 'warn';
     const requiresFinishedStock = (product: Product) =>
-        (product.production_mode || 'prepped') !== 'on_demand';
+        (product.production_mode || 'prepped') !== 'on_demand' && !stockoutWarnMode;
 
     const loadOpenOrders = useCallback(async () => {
         try {
@@ -368,6 +373,7 @@ function POSWorkspace() {
                 if (typeof features?.has_staff_operators === 'boolean') {
                     setHasStaffOperators(features.has_staff_operators);
                 }
+                if (features?.mobile_money) setMobileMoneyConfig(features.mobile_money);
                 if (features?.restaurant_settings) {
                     setRestaurantSettings(features.restaurant_settings);
                     if (!appliedServiceDefaultsRef.current && !selectedTable && !openOrderId) {
@@ -588,7 +594,7 @@ function POSWorkspace() {
     const hydrateCartFromOpenOrder = useCallback((order: any) => {
         setOpenOrderId(order.sale_id);
         setPaidAmount(Number(order.paid_amount || 0));
-        if (order.covers) setCovers(order.covers);
+        if (order.covers) { setCovers(order.covers); setCoversTouched(true); }
         if (order.service_type === 'dine_in' || order.service_type === 'takeaway' || order.service_type === 'delivery') {
             setServiceType(order.service_type);
         }
@@ -946,6 +952,9 @@ function POSWorkspace() {
         : [];
 
     const addToCart = (product: Product) => {
+        if (stockoutWarnMode && (product.production_mode || 'prepped') !== 'on_demand' && Number(product.quantity || 0) <= 0) {
+            Alert.alert('Rupture de stock', `« ${product.name} » est en rupture. Réglage « avertir sans bloquer » : l’ajout reste possible.`);
+        }
         if (product?.is_sold_out) {
             Alert.alert('Plat épuisé', `« ${product.name} » a été marqué épuisé (86) par la cuisine.`);
             return;
@@ -1199,7 +1208,37 @@ function POSWorkspace() {
     };
     const taxLabel = taxSummary.ratesUsed.length === 1 ? `${t('pos.vat')} (${taxSummary.ratesUsed[0]}%)` : t('pos.vat');
 
+    const hasLineDiscount = () => cart.some(item => (item.discountValue || 0) > 0);
+    const isManagerActor = () => {
+        const perms: any = (user as any)?.effective_permissions || (user as any)?.permissions || {};
+        return (user as any)?.role !== 'staff' || perms.staff === 'write' || (user as any)?.staff_role_preset === 'manager';
+    };
+    const guardServiceRules = (action: 'checkout' | 'kitchen'): boolean => {
+        if (!restaurantMode) return true;
+        const effectiveOrderType = selectedTable ? 'dine_in' : serviceType;
+        if (restaurantSettings?.require_covers && effectiveOrderType === 'dine_in' && !coversTouched && !openOrderId) {
+            Alert.alert('Couverts obligatoires', 'Indiquez le nombre de couverts avant de continuer (réglage du service).');
+            setShowRestaurantOptions(true);
+            return false;
+        }
+        if (action === 'kitchen' && restaurantSettings?.payment_timing === 'before_prep') {
+            Alert.alert('Encaissement à la commande', 'Votre réglage demande d’encaisser avant l’envoi en cuisine. Encaissez le client, la commande partira en cuisine.');
+            return false;
+        }
+        if (action === 'checkout' && restaurantSettings?.payment_timing === 'after_meal' && selectedTable && !openOrderId) {
+            Alert.alert('Encaissement en fin de repas', 'Envoyez d’abord la commande en cuisine : l’addition de la table s’encaisse en fin de repas.');
+            return false;
+        }
+        if (restaurantSettings?.require_manager_pin_for_discount && hasLineDiscount() && !isManagerActor() && !/^\d{4,6}$/.test(discountManagerPin.trim())) {
+            Alert.alert('PIN gérant requis', 'Saisissez le code PIN du gérant pour accorder cette remise (options de la commande).');
+            setShowRestaurantOptions(true);
+            return false;
+        }
+        return true;
+    };
+
     const processCheckout = async (method: string, splitPayments?: SplitPaymentEntry[]) => {
+        if (!guardServiceRules('checkout')) return;
         if (!checkoutConfigReady || checkoutLoading) return;
         const effectiveOrderType = selectedTable ? 'dine_in' : serviceType;
         if (
@@ -1261,6 +1300,7 @@ function POSWorkspace() {
                     tip_amount: calculateTipAmount(),
                     packaging_fee: calculatePackagingFee(),
                     service_charge_percent: serviceChargePercent,
+                    manager_pin: discountManagerPin.trim() || undefined,
                 })
                 : await salesApi.create({
                     items,
@@ -1276,6 +1316,7 @@ function POSWorkspace() {
                     notes: orderNotes || undefined,
                     service_type: selectedTable ? 'dine_in' : serviceType,
                     kitchen_sent: sendDirectToKitchen || undefined,
+                    manager_pin: discountManagerPin.trim() || undefined,
                     total_amount: calculateGrandTotal(),
                 });
 
@@ -1314,6 +1355,8 @@ function POSWorkspace() {
             setPaidAmount(0);
             setShowSplitBillModal(false);
             setCovers(1);
+            setCoversTouched(false);
+            setDiscountManagerPin('');
             setTipPercent(0);
             setServiceChargePercent(restaurantSettings?.default_service_charge_percent || 0);
             setOrderNotes('');
@@ -1560,6 +1603,7 @@ function POSWorkspace() {
     };
 
     const handleSendRestaurantOrder = async () => {
+        if (!guardServiceRules('kitchen')) return;
         const draftItems = cart.filter(item => !item.persisted);
         if (draftItems.length === 0) {
             Alert.alert(
@@ -1596,7 +1640,7 @@ function POSWorkspace() {
             let targetSaleId = openOrderId;
             let queuedOffline = false;
             if (openOrderId) {
-                const addRes = await restaurantOrders.addItems(openOrderId, payloadItems);
+                const addRes = await restaurantOrders.addItems(openOrderId, payloadItems, discountManagerPin.trim() || undefined);
                 if (addRes?.offline_pending) queuedOffline = true;
             } else {
                 const order = await restaurantOrders.openOrder({
@@ -1607,6 +1651,7 @@ function POSWorkspace() {
                     notes: orderNotes || undefined,
                     service_type: selectedTable ? 'dine_in' : serviceType,
                     kitchen_sent: true,
+                    manager_pin: discountManagerPin.trim() || undefined,
                     total_amount: payloadItems.reduce((sum, it) => sum + Number(it.price || 0) * Number(it.quantity || 1), 0),
                 });
                 targetSaleId = order.sale_id;
@@ -1932,7 +1977,7 @@ function POSWorkspace() {
                                 </Text>
                             </TouchableOpacity>
                         )}
-                        {((user?.effective_plan || user?.plan || 'starter').toLowerCase() !== 'starter') && (user?.role === 'staff' || hasStaffOperators) && (
+                        {(user?.role === 'staff' || hasStaffOperators) && (
                             <TouchableOpacity
                                 onPress={() => setShowPinSwitchModal(true)}
                                 style={{ paddingHorizontal: 9, paddingVertical: 7, borderRadius: 10, backgroundColor: colors.primary + '18', borderWidth: 1, borderColor: colors.primary + '45', flexDirection: 'row', alignItems: 'center', gap: 4 }}
@@ -1984,11 +2029,11 @@ function POSWorkspace() {
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <Text style={{ color: colors.textMuted, fontSize: 13 }}>{t('restaurant.covers')}</Text>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                                    <TouchableOpacity onPress={() => setCovers(c => Math.max(1, c-1))} style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: colors.divider, alignItems: 'center', justifyContent: 'center' }}>
+                                    <TouchableOpacity onPress={() => { setCoversTouched(true); setCovers(c => Math.max(1, c-1)); }} style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: colors.divider, alignItems: 'center', justifyContent: 'center' }}>
                                         <Text style={{ color: colors.text, fontSize: 16 }}>-</Text>
                                     </TouchableOpacity>
                                     <Text style={{ color: colors.text, fontWeight: 'bold', fontSize: 16, minWidth: 24, textAlign: 'center' }}>{covers}</Text>
-                                    <TouchableOpacity onPress={() => setCovers(c => c+1)} style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: colors.divider, alignItems: 'center', justifyContent: 'center' }}>
+                                    <TouchableOpacity onPress={() => { setCoversTouched(true); setCovers(c => c+1); }} style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: colors.divider, alignItems: 'center', justifyContent: 'center' }}>
                                         <Text style={{ color: colors.text, fontSize: 16 }}>+</Text>
                                     </TouchableOpacity>
                                 </View>
@@ -2036,6 +2081,24 @@ function POSWorkspace() {
                                 placeholderTextColor={colors.textMuted}
                                 style={{ backgroundColor: colors.background, borderRadius: 10, padding: 10, color: colors.text, fontSize: 13 }}
                             />
+
+                            {restaurantSettings?.require_manager_pin_for_discount && (
+                                <TextInput
+                                    value={discountManagerPin}
+                                    onChangeText={(v) => setDiscountManagerPin(v.replace(/\D/g, '').slice(0, 6))}
+                                    placeholder="PIN gérant pour remise (si remise accordée)"
+                                    placeholderTextColor={colors.textMuted}
+                                    keyboardType="number-pad"
+                                    secureTextEntry
+                                    style={{ backgroundColor: colors.background, borderRadius: 10, padding: 10, color: colors.text, fontSize: 13 }}
+                                />
+                            )}
+                            {restaurantSettings?.payment_timing === 'before_prep' && (
+                                <Text style={{ color: colors.warning, fontSize: 11, fontWeight: '600' }}>Encaissement à la commande : la cuisine démarre après paiement.</Text>
+                            )}
+                            {restaurantSettings?.payment_timing === 'after_meal' && (
+                                <Text style={{ color: colors.warning, fontSize: 11, fontWeight: '600' }}>Encaissement en fin de repas : ouvrez l’addition de la table.</Text>
+                            )}
 
                             {/* Total breakdown */}
                             {(serviceChargePercent > 0 || tipPercent > 0 || calculatePackagingFee() > 0) && (
@@ -2131,10 +2194,11 @@ function POSWorkspace() {
                 </View>
             )}
             {/* Wave / Orange Money : uniquement Sénégal + configurés par le
-                propriétaire (décision serveur). Sinon aucun bouton. */}
-            {showMobileMoneyOptions && hasMobileMoneyButton(paymentOptions) && (
+                propriétaire (décision serveur, double garde paymentOptions
+                et mobileMoneyButtons). Sinon aucun bouton. */}
+            {showMobileMoneyOptions && hasMobileMoneyButton(paymentOptions) && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).any && (
                 <View style={{ marginBottom: 8, gap: 8 }}>
-                    {paymentOptions.orange_money.qr_available && (
+                    {paymentOptions.orange_money.qr_available && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).orangeQr && (
                         <TouchableOpacity
                             style={[styles.payButton, { backgroundColor: '#FF7900', flex: undefined }, (paymentDisabled || omLoading) && { opacity: 0.5 }]}
                             onPress={() => { setShowMobileMoneyOptions(false); void handleOpenOrangeMoneyQr(); }}
@@ -2144,7 +2208,7 @@ function POSWorkspace() {
                             <Text style={styles.payButtonText}>QR Orange Money</Text>
                         </TouchableOpacity>
                     )}
-                    {paymentOptions.wave.available && (
+                    {paymentOptions.wave.available && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).wave && (
                         <TouchableOpacity
                             style={[styles.payButton, { backgroundColor: '#1DC3FF', flex: undefined }, paymentDisabled && { opacity: 0.5 }]}
                             onPress={() => {
@@ -2160,7 +2224,7 @@ function POSWorkspace() {
                             </Text>
                         </TouchableOpacity>
                     )}
-                    {paymentOptions.orange_money.available && (
+                    {paymentOptions.orange_money.available && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).orangeMoney && (
                         <TouchableOpacity
                             style={[styles.payButton, { backgroundColor: '#FF7900', flex: undefined }, paymentDisabled && { opacity: 0.5 }]}
                             onPress={() => { setShowMobileMoneyOptions(false); handleCheckout('orange_money'); }}
@@ -2192,7 +2256,7 @@ function POSWorkspace() {
                 </TouchableOpacity>
                 </GuideTarget>
 
-                {hasMobileMoneyButton(paymentOptions) && (
+                {hasMobileMoneyButton(paymentOptions) && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).any && (
                 <TouchableOpacity
                     style={[styles.payButton, { backgroundColor: colors.primary }, paymentDisabled && { opacity: 0.5 }]}
                     onPress={() => setShowMobileMoneyOptions(prev => !prev)}

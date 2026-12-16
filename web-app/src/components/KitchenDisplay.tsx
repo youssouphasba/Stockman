@@ -146,9 +146,10 @@ interface TicketCardProps {
     onServed: (saleId: string) => void;
     onError: (message: string) => void;
     onToggle86: (productId: string, productName: string) => void;
+    readOnly?: boolean;
 }
 
-function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTicket, onItemReady, onServed, onError, onToggle86 }: TicketCardProps) {
+function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTicket, onItemReady, onServed, onError, onToggle86, readOnly }: TicketCardProps) {
     const ms = elapsedMs(ticket.kitchen_sent_at);
     const urgent = ms >= urgencyMs;
     const warning = !urgent && ms >= warningMs;
@@ -156,7 +157,7 @@ function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTic
     const [serving, setServing] = useState(false);
 
     const handleServed = async () => {
-        if (serving) return;
+        if (serving || readOnly) return;
         setServing(true);
         try {
             await apiRequest(`/sales/${ticket.sale_id}/serve`, 'POST');
@@ -355,6 +356,8 @@ export default function KitchenDisplay() {
     const [customStations, setCustomStations] = useState<string[]>([...DEFAULT_KITCHEN_STATIONS]);
     const [serviceMode, setServiceMode] = useState<'table' | 'counter' | 'hybrid'>('table');
     const [actionError, setActionError] = useState<string | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [consultationOnly, setConsultationOnly] = useState(false);
     // Map of sale_id → Set of ready item indices
     const [readyMap, setReadyMap] = useState<Map<string, Set<number>>>(new Map());
     const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
@@ -367,6 +370,7 @@ export default function KitchenDisplay() {
                 if (f?.restaurant_service_mode === 'counter' || f?.restaurant_service_mode === 'hybrid' || f?.restaurant_service_mode === 'table') {
                     setServiceMode(f.restaurant_service_mode);
                 }
+                setConsultationOnly(Boolean(f?.web_consultation_only));
                 const rs = f?.restaurant_settings;
                 if (rs) {
                     setWarningMinutes(Number(rs.kitchen_warning_minutes || 10));
@@ -392,7 +396,7 @@ export default function KitchenDisplay() {
         try {
             const [data, readyData] = await Promise.all([
                 apiRequest<any[]>('/kitchen/pending'),
-                apiRequest<any[]>('/kitchen/ready').catch(() => []),
+                apiRequest<any[]>('/kitchen/ready'),
             ]);
             setTickets((data || []).map((t: any) => ({
                 ...t,
@@ -421,8 +425,10 @@ export default function KitchenDisplay() {
                 } catch {}
             }
             prevTicketCount.current = newCount;
-        } catch (err) {
-            console.error('Failed to load kitchen tickets:', err);
+            setLoadError(null);
+        } catch (err: any) {
+            // Jamais une cuisine vide trompeuse : on garde les tickets affichés et on signale.
+            setLoadError(err?.message || 'Impossible d’actualiser la cuisine.');
         } finally {
             loadingRef.current = false;
             if (!silent) setLoading(false);
@@ -438,7 +444,8 @@ export default function KitchenDisplay() {
     // ── Item ready toggle ─────────────────────────────────────────────────────
 
     const handleItemReady = useCallback(async (saleId: string, itemIdx: number, checked: boolean) => {
-        // Optimistic update
+        if (consultationOnly) { setActionError('Web en consultation (Starter/Pro) : utilisez l’application mobile pour agir en cuisine.'); return; }
+        // Optimistic update (restauré si l’API échoue : aucun ticket perdu)
         setReadyMap(prev => {
             const next = new Map(prev);
             const set = new Set(next.get(saleId) ?? []);
@@ -453,9 +460,17 @@ export default function KitchenDisplay() {
         try {
             await apiRequest(`/kitchen/${saleId}/items/${itemIdx}/ready`, 'PUT', { ready: checked });
         } catch (err: any) {
-            setActionError(err?.message || 'Impossible de mettre à jour le statut en cuisine.');
+            setReadyMap(prev => {
+                const next = new Map(prev);
+                const set = new Set(next.get(saleId) ?? []);
+                if (checked) set.delete(itemIdx);
+                else set.add(itemIdx);
+                next.set(saleId, set);
+                return next;
+            });
+            setActionError(err?.message || 'Impossible de mettre à jour le statut en cuisine. Le ticket est conservé.');
         }
-    }, []);
+    }, [consultationOnly]);
 
     // ── Ticket served ─────────────────────────────────────────────────────────
 
@@ -471,6 +486,7 @@ export default function KitchenDisplay() {
     const [infoBanner, setInfoBanner] = useState<string | null>(null);
 
     const handleToggle86 = useCallback(async (productId: string, productName: string) => {
+        if (consultationOnly) { setActionError('Web en consultation (Starter/Pro) : utilisez l’application mobile.'); return; }
         setActionError(null);
         setInfoBanner(null);
         try {
@@ -490,6 +506,7 @@ export default function KitchenDisplay() {
     }, []);
 
     const handleRecall = useCallback(async (saleId: string) => {
+        if (consultationOnly) { setActionError('Web en consultation (Starter/Pro) : utilisez l’application mobile.'); return; }
         setActionError(null);
         setInfoBanner(null);
         try {
@@ -566,6 +583,17 @@ export default function KitchenDisplay() {
                 {actionError && (
                     <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300">
                         {actionError}
+                    </div>
+                )}
+                {loadError && (
+                    <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300 flex items-center justify-between gap-3">
+                        <span>Cuisine non actualisée depuis {lastRefresh.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} : {loadError} Les tickets affichés sont conservés.</span>
+                        <button type="button" onClick={() => load(false)} className="underline shrink-0">Réessayer</button>
+                    </div>
+                )}
+                {consultationOnly && (
+                    <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-200">
+                        Web en consultation (Starter/Pro) : actions cuisine depuis l’application mobile.
                     </div>
                 )}
                 {infoBanner && (
@@ -661,6 +689,7 @@ export default function KitchenDisplay() {
                                         <button
                                             type="button"
                                             onClick={async () => {
+                                                if (consultationOnly) { setActionError('Web en consultation (Starter/Pro) : utilisez l’application mobile.'); return; }
                                                 setActionError(null);
                                                 try {
                                                     await apiRequest(`/sales/${ticket.sale_id}/pickup`, 'POST');
@@ -709,6 +738,7 @@ export default function KitchenDisplay() {
                                     onServed={handleServed}
                                     onError={(msg) => setActionError(msg)}
                                     onToggle86={handleToggle86}
+                                    readOnly={consultationOnly}
                                 />
                             );
                         })}

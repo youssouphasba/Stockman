@@ -81,6 +81,17 @@ const TAB_GUIDE_KEYS: Record<string, string> = {
   subscription: 'subscription_tour',
 };
 
+// Onglets réellement rendus ci-dessous : tout autre hash/session retombe sur le tableau de bord,
+// jamais sur une page blanche.
+const RENDERABLE_TABS = new Set([
+  'dashboard', 'multi_stores', 'pos', 'inventory', 'locations', 'orders', 'ecommerce',
+  'accounting', 'reports', 'crm', 'staff', 'suppliers', 'activity', 'alerts',
+  'stock_history', 'stats', 'inventory_counting', 'expiry_alerts', 'subscription',
+  'production', 'tables', 'reservations', 'kitchen', 'admin', 'supplier_portal',
+  'planner', 'settings',
+]);
+const sanitizeTab = (tab: string | null | undefined) => (tab && RENDERABLE_TABS.has(tab) ? tab : 'dashboard');
+
 export default function Home() {
   const { t, ready, i18n } = useTranslation();
   const [isLogged, setIsLogged] = useState(false);
@@ -88,13 +99,14 @@ export default function Home() {
     if (typeof window !== 'undefined') {
       const hash = window.location.hash.replace('#', '');
       if (hash.startsWith('web-login=')) return 'dashboard';
-      if (hash) return hash;
-      return window.sessionStorage.getItem('stockman_active_tab') || 'dashboard';
+      if (hash) return sanitizeTab(hash);
+      return sanitizeTab(window.sessionStorage.getItem('stockman_active_tab'));
     }
     return 'dashboard';
   });
 
-  const setActiveTab = useCallback((tab: string) => {
+  const setActiveTab = useCallback((rawTab: string) => {
+    const tab = sanitizeTab(rawTab);
     setActiveTabRaw((prev) => {
       if (typeof window !== 'undefined' && tab !== prev) {
         window.sessionStorage.setItem('stockman_active_tab', tab);
@@ -115,14 +127,15 @@ export default function Home() {
     const onPopState = (e: PopStateEvent) => {
       const hash = window.location.hash.replace('#', '');
       if (hash && !hash.startsWith('web-login=')) {
-        setActiveTabRaw(hash);
-        window.sessionStorage.setItem('stockman_active_tab', hash);
+        const tab = sanitizeTab(hash);
+        setActiveTabRaw(tab);
+        window.sessionStorage.setItem('stockman_active_tab', tab);
       }
     };
     window.addEventListener('popstate', onPopState);
     // Seed current state so the first back doesn't leave the SPA
     if (typeof window !== 'undefined' && !window.history.state?.tab) {
-      const currentTab = window.location.hash.replace('#', '') || 'dashboard';
+      const currentTab = sanitizeTab(window.location.hash.replace('#', ''));
       if (!currentTab.startsWith('web-login=')) {
         window.history.replaceState({ tab: currentTab }, '', `#${currentTab}`);
       }
@@ -1139,6 +1152,12 @@ export default function Home() {
                 {activeTab === 'supplier_portal' && <SupplierPortal />}
                 {activeTab === 'planner' && <Planner user={user} />}
                 {activeTab === 'settings' && <Settings user={user} onOpenSupport={() => setIsSupportOpen(true)} />}
+                {!RENDERABLE_TABS.has(activeTab) && (
+                  <div className="p-8 text-center text-slate-300">
+                    <p className="font-bold text-white mb-2">Écran indisponible</p>
+                    <button type="button" onClick={() => setActiveTab('dashboard')} className="underline">Retour au tableau de bord</button>
+                  </div>
+                )}
                 </div>
               </div>
             </div>

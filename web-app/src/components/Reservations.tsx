@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, Phone, Users, CalendarDays, Check } from 'lucide-react';
-import { reservations as reservationsApi, tables as tablesApi } from '../services/api';
+import { reservations as reservationsApi, tables as tablesApi, userFeatures as userFeaturesApi } from '../services/api';
 
 const STATUS_STYLES: Record<string, string> = {
     pending: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
@@ -26,6 +26,9 @@ export default function Reservations() {
     const [showCreate, setShowCreate] = useState(false);
     const [form, setForm] = useState({ customer_name: '', phone: '', date: today(), time: '12:00', covers: 2, table_id: '', notes: '' });
     const [saving, setSaving] = useState(false);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [actionError, setActionError] = useState<string | null>(null);
+    const [consultationOnly, setConsultationOnly] = useState(false);
 
     const load = async () => {
         setLoading(true);
@@ -33,14 +36,19 @@ export default function Reservations() {
             const [res, tabs] = await Promise.all([reservationsApi.list(date), tablesApi.list()]);
             setList(res || []);
             setTableList(tabs || []);
+            setLoadError(null);
+        } catch (err: any) {
+            setLoadError(err?.message || 'Impossible de charger les réservations.');
         } finally {
             setLoading(false);
         }
     };
 
     useEffect(() => { load(); }, [date]);
+    useEffect(() => { userFeaturesApi.get().then((f: any) => setConsultationOnly(Boolean(f?.web_consultation_only))).catch(() => {}); }, []);
 
     const handleCreate = async () => {
+        if (consultationOnly) { setActionError('Web en consultation (Starter/Pro) : création depuis l’application mobile.'); return; }
         if (!form.customer_name.trim()) return;
         setSaving(true);
         try {
@@ -48,43 +56,67 @@ export default function Reservations() {
             setList(prev => [...prev, r].sort((a, b) => a.time.localeCompare(b.time)));
             setShowCreate(false);
             setForm({ customer_name: '', phone: '', date: today(), time: '12:00', covers: 2, table_id: '', notes: '' });
+            setActionError(null);
+        } catch (err: any) {
+            setActionError(err?.message || 'Impossible de créer la réservation.');
         } finally {
             setSaving(false);
         }
     };
 
     const updateStatus = async (reservation: any, status: string) => {
-        const updated = status === 'arrived'
-            ? await reservationsApi.arrive(reservation.reservation_id, reservation.table_id)
-            : await reservationsApi.update(reservation.reservation_id, { status });
-        setList(prev => prev.map(r => r.reservation_id === reservation.reservation_id ? { ...r, ...(updated || {}), status: updated?.status || status } : r));
+        if (consultationOnly) { setActionError('Web en consultation (Starter/Pro) : modification depuis l’application mobile.'); return; }
+        try {
+            const updated = status === 'arrived'
+                ? await reservationsApi.arrive(reservation.reservation_id, reservation.table_id)
+                : await reservationsApi.update(reservation.reservation_id, { status });
+            setList(prev => prev.map(r => r.reservation_id === reservation.reservation_id ? { ...r, ...(updated || {}), status: updated?.status || status } : r));
+            setActionError(null);
+        } catch (err: any) {
+            setActionError(err?.message || 'Impossible de mettre à jour la réservation.');
+        }
     };
 
     return (
         <div className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto bg-background">
             <header className="flex justify-between items-center mb-8">
                 <div>
-                    <h1 className="text-3xl font-bold text-white mb-1">Reservations</h1>
-                    <p className="text-slate-400 text-sm">{list.length} reservation(s) le {date}</p>
+                    <h1 className="text-3xl font-bold text-white mb-1">Réservations</h1>
+                    <p className="text-slate-400 text-sm">{list.length} réservation(s) le {date}</p>
                 </div>
                 <div className="flex items-center gap-3">
                     <input type="date" value={date} onChange={e => setDate(e.target.value)} className="bg-white/5 border border-white/10 rounded-xl p-2.5 text-white text-sm outline-none" />
                     <button onClick={() => setShowCreate(true)} className="btn-primary px-5 py-2.5 rounded-xl flex items-center gap-2 text-sm font-bold">
-                        <Plus size={16} /> Nouvelle reservation
+                        <Plus size={16} /> Nouvelle réservation
                     </button>
                 </div>
             </header>
 
+            {loadError && (
+                <div className="mb-6 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300 flex items-center justify-between gap-3">
+                    <span>Réservations non chargées : {loadError} La liste affichée peut être incomplète.</span>
+                    <button type="button" onClick={load} className="underline shrink-0">Réessayer</button>
+                </div>
+            )}
+            {actionError && (
+                <div className="mb-6 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300">{actionError}</div>
+            )}
+            {consultationOnly && (
+                <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-200">
+                    Web en consultation (Starter/Pro) : création et modification depuis l’application mobile.
+                </div>
+            )}
+
             {showCreate && (
                 <div className="glass-card p-6 mb-8 space-y-4">
-                    <h3 className="text-white font-bold text-lg">Nouvelle reservation</h3>
+                    <h3 className="text-white font-bold text-lg">Nouvelle réservation</h3>
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                         <div className="flex flex-col gap-1">
                             <label className="text-xs text-slate-400">Nom client *</label>
                             <input value={form.customer_name} onChange={e => setForm(f => ({ ...f, customer_name: e.target.value }))} placeholder="M. Diallo" className="bg-white/5 border border-white/10 rounded-xl p-3 text-white outline-none text-sm" />
                         </div>
                         <div className="flex flex-col gap-1">
-                            <label className="text-xs text-slate-400">Telephone</label>
+                            <label className="text-xs text-slate-400">Téléphone</label>
                             <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="+221 77..." className="bg-white/5 border border-white/10 rounded-xl p-3 text-white outline-none text-sm" />
                         </div>
                         <div className="flex flex-col gap-1">
@@ -102,18 +134,18 @@ export default function Reservations() {
                         <div className="flex flex-col gap-1">
                             <label className="text-xs text-slate-400">Table</label>
                             <select value={form.table_id} onChange={e => setForm(f => ({ ...f, table_id: e.target.value }))} className="bg-background border border-white/10 rounded-xl p-3 text-white outline-none text-sm">
-                                <option value="">— Sans preference —</option>
+                                <option value="">— Sans préférence —</option>
                                 {tableList.map(t => <option key={t.table_id} value={t.table_id}>{t.name} ({t.capacity} pers.)</option>)}
                             </select>
                         </div>
                         <div className="flex flex-col gap-1 col-span-full">
                             <label className="text-xs text-slate-400">Notes</label>
-                            <input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} placeholder="Allergie, occasion speciale..." className="bg-white/5 border border-white/10 rounded-xl p-3 text-white outline-none text-sm" />
+                            <input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} placeholder="Allergie, occasion spéciale..." className="bg-white/5 border border-white/10 rounded-xl p-3 text-white outline-none text-sm" />
                         </div>
                     </div>
                     <div className="flex gap-3">
                         <button onClick={handleCreate} disabled={saving || !form.customer_name.trim()} className="btn-primary px-6 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 disabled:opacity-50">
-                            <Check size={16} /> {saving ? 'Enregistrement...' : 'Confirmer'}
+                            <Check size={16} /> {saving ? 'Enregistrement…' : 'Confirmer'}
                         </button>
                         <button onClick={() => setShowCreate(false)} className="px-6 py-2.5 rounded-xl bg-white/5 text-slate-400 text-sm hover:bg-white/10">Annuler</button>
                     </div>
@@ -123,7 +155,7 @@ export default function Reservations() {
             {loading ? (
                 <div className="flex justify-center py-16"><div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin" /></div>
             ) : list.length === 0 ? (
-                <div className="text-center py-16 text-slate-500">Aucune reservation pour cette date.</div>
+                <div className="text-center py-16 text-slate-500">Aucune réservation pour cette date.</div>
             ) : (
                 <div className="space-y-3">
                     {list.map(r => (

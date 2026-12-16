@@ -236,7 +236,7 @@ export default function RestaurantHubScreen() {
           <View style={styles.hero}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <Text style={[styles.title, { flex: 1 }]}>{t('restaurant.hub.title', 'Pilotage service & cuisine')}</Text>
-            {((user?.effective_plan || user?.plan || 'starter').toLowerCase() !== 'starter') && (user?.role === 'staff' || hasStaffOperators) && (
+            {(user?.role === 'staff' || hasStaffOperators) && (
               <TouchableOpacity
                 onPress={() => setShowPinModal(true)}
                 style={{

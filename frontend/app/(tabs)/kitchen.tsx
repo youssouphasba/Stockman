@@ -1,5 +1,5 @@
-﻿import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Vibration } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { kitchen, products as productsApi, userFeatures } from '../../services/api';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import OfflineSyncBanner from '../../components/OfflineSyncBanner';
+import StaffPinSwitchModal from '../../components/StaffPinSwitchModal';
+import { useAuth } from '../../contexts/AuthContext';
 import { DEFAULT_KITCHEN_STATIONS, matchesKitchenStation, soldOutDishes } from '../../../shared/restaurant';
 
 type KitchenItem = {
@@ -79,15 +81,29 @@ export default function KitchenScreen() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   // Plats épuisés (86) : état visible avant le service, sans dépendre d'un ticket.
   const [soldOut, setSoldOut] = useState<Array<{ product_id: string; name: string }>>([]);
+  const [soundAlert, setSoundAlert] = useState(true);
+  const [hasStaffOperators, setHasStaffOperators] = useState(false);
+  const [showPinModal, setShowPinModal] = useState(false);
+  const { user } = useAuth();
+  const knownTicketIdsRef = useRef<Set<string> | null>(null);
+  const soundAlertRef = useRef(true);
 
   const load = useCallback(async (silent = false) => {
     try {
       if (!silent) setLoading(true);
       const [pendingData, readyData] = await Promise.all([
         kitchen.pending(),
-        kitchen.ready().catch(() => []),
+        kitchen.ready(),
       ]);
-      setTickets(Array.isArray(pendingData) ? pendingData : []);
+      const nextTickets = Array.isArray(pendingData) ? pendingData : [];
+      // Alerte nouveau ticket (réglage kitchen_sound_alert) : vibration mobile, son sur web.
+      const nextIds = new Set(nextTickets.map((tk: any) => String(tk.sale_id || tk.order_id || '')));
+      if (knownTicketIdsRef.current && soundAlertRef.current) {
+        const hasNew = [...nextIds].some((id) => id && !knownTicketIdsRef.current!.has(id));
+        if (hasNew) Vibration.vibrate([0, 250, 120, 250]);
+      }
+      knownTicketIdsRef.current = nextIds;
+      setTickets(nextTickets);
       setReadyTickets(Array.isArray(readyData) ? readyData : []);
       try {
         const menu = await productsApi.list(undefined, 0, 200, true);
@@ -109,7 +125,10 @@ export default function KitchenScreen() {
         if (f?.restaurant_service_mode === 'counter' || f?.restaurant_service_mode === 'hybrid' || f?.restaurant_service_mode === 'table') {
           setServiceMode(f.restaurant_service_mode);
         }
+        setHasStaffOperators(Boolean(f?.has_staff_operators));
         if (rs) {
+          setSoundAlert(rs.kitchen_sound_alert !== false);
+          soundAlertRef.current = rs.kitchen_sound_alert !== false;
           setWarningMinutes(rs.kitchen_warning_minutes);
           setUrgencyMinutes(rs.kitchen_urgency_minutes);
           setCustomStations(rs.kitchen_stations?.length ? rs.kitchen_stations : [...DEFAULT_KITCHEN_STATIONS]);
@@ -224,6 +243,11 @@ export default function KitchenScreen() {
               Actualisation auto · Alerte à {urgencyMinutes} min
             </Text>
           </View>
+          {(user?.role === 'staff' || hasStaffOperators) && (
+            <TouchableOpacity style={styles.refreshButton} onPress={() => setShowPinModal(true)}>
+              <Ionicons name="keypad-outline" size={18} color="#fff" />
+            </TouchableOpacity>
+          )}
           <TouchableOpacity style={styles.refreshButton} onPress={() => void load(false)}>
             <Ionicons name="refresh" size={18} color="#fff" />
           </TouchableOpacity>
@@ -469,6 +493,7 @@ export default function KitchenScreen() {
           })
         )}
       </ScrollView>
+      <StaffPinSwitchModal visible={showPinModal} onClose={() => setShowPinModal(false)} onSwitched={(opName) => Alert.alert('Opérateur actif', `Connecté en tant que ${opName}.`)} />
     </LinearGradient>
   );
 }

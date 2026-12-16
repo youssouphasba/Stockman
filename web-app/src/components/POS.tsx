@@ -48,6 +48,7 @@ import SplitBillModal from './SplitBillModal';
 import {
     hasMobileMoneyButton,
     isRestaurantSector,
+    mobileMoneyButtons,
     NO_MOBILE_MONEY_OPTIONS,
     splitMethodChoices,
     type RestaurantPaymentOptions,
@@ -140,6 +141,9 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
     const [customizingProduct, setCustomizingProduct] = useState<any | null>(null);
     const [loadingTableOrder, setLoadingTableOrder] = useState(false);
     const [covers, setCovers] = useState(1);
+    const [coversTouched, setCoversTouched] = useState(false);
+    const [discountManagerPin, setDiscountManagerPin] = useState('');
+    const [mobileMoneyConfig, setMobileMoneyConfig] = useState<any>(null);
     const [tipPercent, setTipPercent] = useState(0);
     const [tipFixed, setTipFixed] = useState(0);
     const [tipType, setTipType] = useState<'percent' | 'fixed'>('percent');
@@ -162,7 +166,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
     const [isSplitPayment, setIsSplitPayment] = useState(false);
     const [splitPayments, setSplitPayments] = useState([
         { method: 'cash', amount: 0 },
-        { method: 'cash', amount: 0 },
+        { method: 'card', amount: 0 },
     ]);
 
     // AI Suggestions
@@ -193,7 +197,9 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
         }
     };
 
-    const requiresFinishedStock = (product: any) => (product?.production_mode || 'prepped') !== 'on_demand';
+    const stockoutWarnMode = restaurantMode && restaurantSettings?.stockout_behavior === 'warn';
+    const requiresFinishedStock = (product: any) => (product?.production_mode || 'prepped') !== 'on_demand' && !stockoutWarnMode;
+    const mmButtons = mobileMoneyButtons({ countryCode: currentUser?.country_code, currency: currentUser?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured });
 
     const loadInitialData = async () => {
         try {
@@ -207,6 +213,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             const resolvedServiceMode = (featuresRes?.restaurant_service_mode as 'table' | 'counter' | 'hybrid' | undefined)
                 || (featuresRes?.sector === 'fast_food' ? 'counter' : 'table');
             setRestaurantServiceMode(resolvedServiceMode);
+            if ((featuresRes as any)?.mobile_money) setMobileMoneyConfig((featuresRes as any).mobile_money);
             if (featuresRes?.restaurant_settings) {
                 setRestaurantSettings(featuresRes.restaurant_settings);
                 setServiceType(featuresRes.restaurant_settings.default_order_type);
@@ -386,6 +393,9 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
     };
 
     const addToCart = (product: any) => {
+        if (stockoutWarnMode && (product?.production_mode || 'prepped') !== 'on_demand' && Number(product?.quantity || 0) <= 0) {
+            setError(`Rupture de stock : « ${product.name} » — réglage « avertir sans bloquer », l’ajout reste possible.`);
+        }
         if (product?.is_sold_out) {
             setError(`${product.name} est indiqué épuisé par la cuisine.`);
             return;
@@ -709,6 +719,19 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             setError('Associez un client (nom / téléphone) avant d’encaisser une livraison.');
             return;
         }
+        if (restaurantMode && restaurantSettings?.require_covers && effectiveOrderType === 'dine_in' && !coversTouched && !openOrderId) {
+            setError('Indiquez le nombre de couverts avant d’encaisser (réglage du service : couverts obligatoires).');
+            setShowRestaurantPanel(true);
+            return;
+        }
+        if (restaurantMode && restaurantSettings?.payment_timing === 'after_meal' && selectedTable && !openOrderId) {
+            setError('Encaissement en fin de repas : envoyez d’abord la commande en cuisine pour ouvrir l’addition de la table.');
+            return;
+        }
+        if (restaurantSettings?.require_manager_pin_for_discount && calculateDiscount() > 0 && currentUser?.role === 'staff' && !/^\d{4,6}$/.test(discountManagerPin.trim())) {
+            setError('Saisissez le code PIN du gérant pour accorder cette remise.');
+            return;
+        }
         if (restaurantMode && openOrderId && draftCartItems.length > 0) {
             setError(t('pos.send_pending_items_before_payment', 'Envoyez d\'abord les nouveaux articles en cuisine avant de clôturer cette commande.'));
             return;
@@ -732,6 +755,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                     discount_amount: discountAmount || undefined,
                     service_charge_percent: serviceChargePercent || undefined,
                     covers: covers >= 1 ? covers : undefined,
+                    manager_pin: discountManagerPin.trim() || undefined,
                 });
             } else {
                 const saleData: any = {
@@ -749,6 +773,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                     notes: orderNotes || undefined,
                     service_type: selectedTable ? 'dine_in' : serviceType,
                     kitchen_sent: sendDirectToKitchen || undefined,
+                    manager_pin: discountManagerPin.trim() || undefined,
                 };
                 if (payments && payments.length > 1) saleData.payments = payments;
 
@@ -770,9 +795,11 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             setSelectedCustomer(null);
             setDiscountValue(0);
             setIsSplitPayment(false);
-            setSplitPayments([{ method: 'cash', amount: 0 }, { method: 'cash', amount: 0 }]);
+            setSplitPayments([{ method: 'cash', amount: 0 }, { method: 'card', amount: 0 }]);
             setSelectedTable(null);
             setCovers(1);
+            setCoversTouched(false);
+            setDiscountManagerPin('');
             setTipPercent(0);
             setTipFixed(0);
             setServiceChargePercent(0);
@@ -921,7 +948,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                     setCart(cartItems);
                     setOpenOrderId(order.sale_id);
                     setPaidAmount(Number(order.paid_amount || 0));
-                    if (order.covers) setCovers(order.covers);
+                    if (order.covers) { setCovers(order.covers); setCoversTouched(true); }
                 }
             } catch {
                 // Table occupied but no open order found — just proceed with empty cart
@@ -1365,7 +1392,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                             const tbl = chosen.table_id ? tableList.find(t => t.table_id === chosen.table_id) || null : null;
                                             setSelectedTable(tbl);
                                             setOpenOrderId(chosen.sale_id);
-                                            if (chosen.covers) setCovers(chosen.covers);
+                                            if (chosen.covers) { setCovers(chosen.covers); setCoversTouched(true); }
                                             if (chosen.service_type) setServiceType(chosen.service_type);
                                             setCart((chosen.items || []).map((it: any, idx: number) => ({ item: it, idx })).filter(({ item }: any) => !item.voided).map(({ item, idx }: any) => ({
                                                 cart_key: createCartKey('persisted'),
@@ -1443,9 +1470,9 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             <div className="flex items-center gap-3">
                                 <label className="text-xs text-slate-400 flex-1">{t('restaurant.covers')}</label>
                                 <div className="flex items-center gap-2">
-                                    <button onClick={() => setCovers(c => Math.max(1, c - 1))} className="w-7 h-7 rounded-lg bg-white/10 text-white text-sm flex items-center justify-center hover:bg-white/20">-</button>
+                                    <button onClick={() => { setCoversTouched(true); setCovers(c => Math.max(1, c - 1)); }} className="w-7 h-7 rounded-lg bg-white/10 text-white text-sm flex items-center justify-center hover:bg-white/20">-</button>
                                     <span className="text-white font-bold w-6 text-center">{covers}</span>
-                                    <button onClick={() => setCovers(c => c + 1)} className="w-7 h-7 rounded-lg bg-white/10 text-white text-sm flex items-center justify-center hover:bg-white/20">+</button>
+                                    <button onClick={() => { setCoversTouched(true); setCovers(c => c + 1); }} className="w-7 h-7 rounded-lg bg-white/10 text-white text-sm flex items-center justify-center hover:bg-white/20">+</button>
                                 </div>
                             </div>
 
@@ -1461,6 +1488,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             </div>
 
                             {/* Tip */}
+                            {restaurantSettings?.enable_tips !== false && (
                             <div className="flex flex-col gap-1">
                                 <label className="text-xs text-slate-400">{t('pos.tip_label', 'Pourboire')}</label>
                                 <div className="flex gap-1">
@@ -1474,6 +1502,13 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 </div>
                             </div>
 
+                            )}
+                            {restaurantSettings?.require_manager_pin_for_discount && (
+                                <div className="flex flex-col gap-1">
+                                    <label className="text-xs text-slate-400">PIN gérant pour remise</label>
+                                    <input value={discountManagerPin} onChange={ev => setDiscountManagerPin(ev.target.value.replace(/\D/g, '').slice(0, 6))} type="password" inputMode="numeric" placeholder="Code PIN du gérant" className="bg-white/5 border border-white/10 rounded-xl p-2 text-white text-xs outline-none" />
+                                </div>
+                            )}
                             {/* Notes */}
                             <div className="flex flex-col gap-1">
                                 <label className="text-xs text-slate-400">{t('pos.kitchen_notes_label', 'Notes cuisine')}</label>
@@ -1580,13 +1615,26 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             <button
                                 onClick={async () => {
                                     if (submitting) return;
+                                    if (restaurantSettings?.payment_timing === 'before_prep') {
+                                        setError('Encaissement à la commande : encaissez le client, la commande partira en cuisine après paiement.');
+                                        return;
+                                    }
+                                    if (restaurantSettings?.require_covers && (selectedTable || serviceType === 'dine_in') && !coversTouched && !openOrderId) {
+                                        setError('Indiquez le nombre de couverts avant l’envoi en cuisine (couverts obligatoires).');
+                                        setShowRestaurantPanel(true);
+                                        return;
+                                    }
+                                    if (restaurantSettings?.require_manager_pin_for_discount && calculateDiscount() > 0 && currentUser?.role === 'staff' && !/^\d{4,6}$/.test(discountManagerPin.trim())) {
+                                        setError('Saisissez le code PIN du gérant pour accorder cette remise.');
+                                        return;
+                                    }
                                     setSubmitting(true);
                                     setError(null);
                                     try {
                                         const items = draftCartItems.map(buildSaleItemPayload);
                                         let targetSaleId = openOrderId;
                                         if (openOrderId) {
-                                            await restaurantOrders.addItems(openOrderId, items);
+                                            await restaurantOrders.addItems(openOrderId, items, discountManagerPin.trim() || undefined);
                                         } else {
                                             const order = await restaurantOrders.openOrder({
                                                 table_id: selectedTable?.table_id,
@@ -1594,6 +1642,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                                 items,
                                                 notes: orderNotes || undefined,
                                                 service_type: selectedTable ? 'dine_in' : serviceType,
+                                                manager_pin: discountManagerPin.trim() || undefined,
                                             });
                                             targetSaleId = order.sale_id;
                                             setOpenOrderId(order.sale_id);
@@ -1650,7 +1699,9 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                             onChange={e => setSplitPayments(prev => prev.map((p, i) => i === idx ? { ...p, method: e.target.value } : p))}
                                             className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white text-xs font-bold outline-none flex-1"
                                         >
-                                            {splitMethodChoices(paymentOptions).map((m) => (
+                                            {splitMethodChoices(paymentOptions)
+                                                .filter((m) => (m.key !== 'wave' || mmButtons.wave) && (m.key !== 'orange_money' || mmButtons.orangeMoney))
+                                                .map((m) => (
                                                 <option key={m.key} value={m.key} className="bg-slate-900">{m.label}</option>
                                             ))}
                                         </select>
@@ -1691,10 +1742,11 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                         ) : (
                         <div className="space-y-3" id="pos-checkout">
                             {/* Wave / Orange Money : uniquement Sénégal + configurés
-                                par le propriétaire (décision serveur). Sinon aucun bouton. */}
-                            {showMobileMoneyOptions && hasMobileMoneyButton(paymentOptions) && (
+                                par le propriétaire (décision serveur, double garde
+                                paymentOptions et mmButtons). Sinon aucun bouton. */}
+                            {showMobileMoneyOptions && hasMobileMoneyButton(paymentOptions) && mmButtons.any && (
                                 <div className="space-y-2">
-                                    {paymentOptions.orange_money.qr_available && (
+                                    {paymentOptions.orange_money.qr_available && mmButtons.orangeQr && (
                                         <button
                                             type="button"
                                             onClick={() => { setShowMobileMoneyOptions(false); void openOrangeMoneyQr(); }}
@@ -1705,7 +1757,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                             QR Orange Money ({paymentOptions.orange_money.merchant_code})
                                         </button>
                                     )}
-                                    {paymentOptions.wave.available && (
+                                    {paymentOptions.wave.available && mmButtons.wave && (
                                         <button
                                             type="button"
                                             onClick={() => {
@@ -1720,7 +1772,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                             Wave{paymentOptions.wave.phone ? ` · ${paymentOptions.wave.phone}` : ''}
                                         </button>
                                     )}
-                                    {paymentOptions.orange_money.available && (
+                                    {paymentOptions.orange_money.available && mmButtons.orangeMoney && (
                                         <button
                                             type="button"
                                             onClick={() => { setShowMobileMoneyOptions(false); handleCheckout('orange_money'); }}
@@ -1747,7 +1799,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                     <Wallet size={24} className="group-hover:scale-110 transition-transform" />
                                     <span className="text-[10px] font-black uppercase tracking-widest">Espèces</span>
                                 </button>
-                                {hasMobileMoneyButton(paymentOptions) && (
+                                {hasMobileMoneyButton(paymentOptions) && mmButtons.any && (
                                 <button
                                     onClick={() => setShowMobileMoneyOptions(prev => !prev)}
                                     disabled={cart.length === 0 || submitting}
@@ -1768,7 +1820,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             </div>
                             <button
                                 onClick={() => {
-                                    setSplitPayments([{ method: 'cash', amount: 0 }, { method: 'cash', amount: Math.max(0, calculateGrandTotal() - paidAmount) }]);
+                                    setSplitPayments([{ method: 'cash', amount: 0 }, { method: 'card', amount: Math.max(0, calculateGrandTotal() - paidAmount) }]);
                                     setIsSplitPayment(true);
                                 }}
                                 disabled={cart.length === 0}

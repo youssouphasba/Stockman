@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, Save, SlidersHorizontal, ShieldCheck } from 'lucide-react';
 import { userFeatures as userFeaturesApi } from '../services/api';
 import {
@@ -32,28 +32,30 @@ export default function RestaurantServiceSettingsPanel({ sector, foodProfile, on
     const [showAdvanced, setShowAdvanced] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [consultationOnly, setConsultationOnly] = useState(false);
 
-    useEffect(() => {
-        let active = true;
+    const loadSettings = useCallback(() => {
         setLoading(true);
+        setLoadError(null);
         userFeaturesApi
             .get()
             .then((res) => {
-                if (!active) return;
                 const next =
                     res.restaurant_settings ||
                     getDefaultRestaurantServiceSettings(res.sector, res.restaurant_service_mode);
                 setForm(next);
                 setStationsText((next.kitchen_stations || DEFAULT_KITCHEN_STATIONS).join(', '));
+                setConsultationOnly(Boolean((res as any).web_consultation_only));
             })
-            .catch(() => {})
-            .finally(() => {
-                if (active) setLoading(false);
-            });
-        return () => {
-            active = false;
-        };
-    }, [sector, foodProfile]);
+            .catch((err: any) => {
+                // Valeurs par défaut non fiables : enregistrement bloqué jusqu'à un chargement réussi.
+                setLoadError(err?.message || 'Impossible de charger vos réglages actuels.');
+            })
+            .finally(() => setLoading(false));
+    }, []);
+
+    useEffect(() => { loadSettings(); }, [loadSettings, sector, foodProfile]);
 
     const updateField = <K extends keyof RestaurantServiceSettings>(key: K, value: RestaurantServiceSettings[K]) => {
         setForm((prev) => ({ ...prev, [key]: value }));
@@ -61,16 +63,25 @@ export default function RestaurantServiceSettingsPanel({ sector, foodProfile, on
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (loadError || consultationOnly) return;
+        if (form.kitchen_warning_minutes >= form.kitchen_urgency_minutes) {
+            onNotify?.('error', 'Le seuil « Attention » cuisine doit être inférieur au seuil « Urgent ».');
+            return;
+        }
         const parsedStations = stationsText
             .split(',')
             .map((s) => s.trim())
             .filter(Boolean)
             .slice(0, 8);
+        if (parsedStations.length === 0) {
+            onNotify?.('error', 'Indiquez au moins un poste de préparation.');
+            return;
+        }
         setSaving(true);
         try {
             const res = await userFeaturesApi.updateRestaurantSettings({
                 ...form,
-                kitchen_stations: parsedStations.length > 0 ? parsedStations : [...DEFAULT_KITCHEN_STATIONS],
+                kitchen_stations: parsedStations,
             });
             if (res?.restaurant_settings) {
                 setForm(res.restaurant_settings);
@@ -99,8 +110,24 @@ export default function RestaurantServiceSettingsPanel({ sector, foodProfile, on
                 : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07]'
         }`;
 
+    if (loadError) {
+        return (
+            <div className="glass-card p-8 space-y-4">
+                <h3 className="text-lg font-black text-red-300">Réglages actuels non chargés</h3>
+                <p className="text-sm text-slate-300">{loadError} L’enregistrement est bloqué pour ne pas écraser votre configuration avec des valeurs par défaut.</p>
+                <button type="button" onClick={loadSettings} className="btn-primary px-5 py-2.5 rounded-2xl font-bold text-sm">Réessayer</button>
+            </div>
+        );
+    }
+
     return (
         <form onSubmit={handleSave} className="space-y-6">
+            {consultationOnly && (
+                <div className="glass-card p-4 text-sm text-amber-200">
+                    Web en consultation (Starter/Pro) : ces réglages se modifient depuis l’application mobile. Le serveur refuse toute modification web sur ces plans.
+                </div>
+            )}
+            <fieldset disabled={consultationOnly} className="space-y-6 border-0 p-0 m-0 min-w-0">
             <section className="glass-card p-8 space-y-6">
                 <div className="flex items-start justify-between gap-4">
                     <div>
@@ -342,7 +369,7 @@ export default function RestaurantServiceSettingsPanel({ sector, foodProfile, on
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {([
                                 { key: 'enable_call_number', label: 'Numéro d’appel client (#01, #02…)', hint: 'Remis à zéro chaque matin' },
-                                ...(!isBakery ? [{ key: 'kitchen_sound_alert', label: 'Alerte sonore en cuisine', hint: 'Signale chaque nouveau ticket' }] : []),
+                                ...(!isBakery ? [{ key: 'kitchen_sound_alert', label: 'Alerte nouveau ticket en cuisine', hint: 'Son sur web, vibration sur mobile, à chaque nouveau ticket' }] : []),
                                 { key: 'enable_tips', label: 'Activer les pourboires en caisse', hint: 'Affiche la saisie pourboire à l’encaissement' },
                                 { key: 'require_delivery_customer', label: 'Client obligatoire en livraison', hint: 'Demande nom / téléphone avant d’encaisser' },
                                 ...(!isBakery && form.restaurant_service_mode !== 'counter'
@@ -379,13 +406,14 @@ export default function RestaurantServiceSettingsPanel({ sector, foodProfile, on
             <div className="flex justify-end">
                 <button
                     type="submit"
-                    disabled={saving}
+                    disabled={saving || consultationOnly || Boolean(loadError)}
                     className="btn-primary inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-bold text-sm disabled:opacity-50"
                 >
                     <Save size={16} />
                     {saving ? 'Enregistrement…' : 'Enregistrer les réglages du service'}
                 </button>
             </div>
+            </fieldset>
         </form>
     );
 }
