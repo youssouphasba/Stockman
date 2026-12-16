@@ -52,6 +52,7 @@ export default function TablesScreen() {
 
   const [items, setItems] = useState<TableItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
 
@@ -82,8 +83,9 @@ export default function TablesScreen() {
       ]);
       setItems(Array.isArray(data) ? data : []);
       setPendingSyncCount(pending);
+      setLoadError(false);
     } catch {
-      setItems([]);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -296,6 +298,16 @@ export default function TablesScreen() {
           </TouchableOpacity>
         </View>
 
+        {loadError && (
+          <TouchableOpacity
+            onPress={() => void load()}
+            style={{ padding: 10, borderRadius: BorderRadius.md, backgroundColor: colors.danger + '18', borderWidth: 1, borderColor: colors.danger + '40' }}
+          >
+            <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>
+              Impossible d’actualiser la salle — Touchez pour réessayer
+            </Text>
+          </TouchableOpacity>
+        )}
         {pendingSyncCount > 0 && (
           <View style={[styles.syncBanner, { borderColor: colors.warning + '50', backgroundColor: colors.warning + '18' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>

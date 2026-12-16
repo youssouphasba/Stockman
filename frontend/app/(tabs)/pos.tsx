@@ -1976,6 +1976,14 @@ function POSWorkspace() {
                         </TouchableOpacity>
                     )}
                     <TouchableOpacity
+                        style={[styles.payButton, { backgroundColor: '#1DC3FF', flex: undefined }, paymentDisabled && { opacity: 0.5 }]}
+                        onPress={() => { setShowMobileMoneyOptions(false); handleCheckout('wave'); }}
+                        disabled={paymentDisabled}
+                    >
+                        <Ionicons name="wallet-outline" size={20} color="#06202E" />
+                        <Text style={[styles.payButtonText, { color: '#06202E' }]}>Wave</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
                         style={[styles.payButton, { backgroundColor: colors.primary, flex: undefined }, paymentDisabled && { opacity: 0.5 }]}
                         onPress={() => { setShowMobileMoneyOptions(false); handleCheckout('mobile_money'); }}
                         disabled={paymentDisabled}
@@ -2013,7 +2021,7 @@ function POSWorkspace() {
                     disabled={paymentDisabled}
                 >
                     <Ionicons name="time-outline" size={20} color="#fff" />
-                    <Text style={styles.payButtonText}>{t('pos.payment_credit')}</Text>
+                    <Text style={styles.payButtonText}>{restaurantMode ? 'Ardoise' : t('pos.payment_credit')}</Text>
                 </TouchableOpacity>
             </View>
         </View>

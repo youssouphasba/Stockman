@@ -862,7 +862,7 @@ export default function Inventory() {
             variants: [],
             modifier_groups: [],
             combo_components: [],
-            is_menu_item: true,
+            is_menu_item: restaurantCatalogTab !== 'ingredients',
             kitchen_station: currentFeatures?.restaurant_settings?.kitchen_stations?.[0] || 'Plats',
             production_mode: 'on_demand',
         });

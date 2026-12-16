@@ -789,7 +789,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   const [formDescription, setFormDescription] = useState('');
   const [formMenuCategory, setFormMenuCategory] = useState('');
   const [formKitchenStation, setFormKitchenStation] = useState<'plat' | 'grill' | 'froid' | 'boisson' | 'dessert'>('plat');
-  const [formProductionMode, setFormProductionMode] = useState<'prepped' | 'on_demand' | 'hybrid'>('prepped');
+  const [formProductionMode, setFormProductionMode] = useState<'prepped' | 'on_demand' | 'hybrid'>(isRestaurant ? 'on_demand' : 'prepped');
   const [formLinkedRecipeId, setFormLinkedRecipeId] = useState('');
   const [formModifierGroups, setFormModifierGroups] = useState<ProductModifierGroup[]>([]);
   const [formComboComponents, setFormComboComponents] = useState<ProductComboComponent[]>([]);
@@ -2165,7 +2165,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setFormDescription('');
     setFormMenuCategory('');
     setFormKitchenStation('plat');
-    setFormProductionMode('prepped');
+    setFormProductionMode(isRestaurant && restaurantCatalogTab === 'menu' ? 'on_demand' : 'prepped');
     setFormLinkedRecipeId('');
     setFormModifierGroups([]);
     setFormComboComponents([]);
@@ -2431,7 +2431,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
           : [],
         has_variants: formHasVariants,
         location_id: hasEnterpriseLocations && !isRestaurant ? (formLocationId || undefined) : undefined,
-        is_menu_item: isRestaurant || undefined,
+        is_menu_item: isRestaurant ? (editingProduct ? editingProduct.is_menu_item !== false : restaurantCatalogTab === 'menu') : undefined,
         menu_category: isRestaurant ? (formMenuCategory.trim() || formCategoryName || undefined) : undefined,
         kitchen_station: isRestaurant ? formKitchenStation : undefined,
         production_mode: isRestaurant ? formProductionMode : undefined,

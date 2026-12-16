@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { RestaurantServiceMode, userFeatures } from '../../services/api';
+import { RestaurantServiceMode, restaurantOrders, userFeatures } from '../../services/api';
 import { getRestaurantServiceMode } from '../../utils/business';
 import { hasPlatformModule } from '../../utils/access';
 import { getKitchenUrgencyMinutes } from '../../../shared/restaurant';
@@ -20,7 +20,7 @@ type Shortcut = {
   label: string;
   description: string;
   icon: keyof typeof Ionicons.glyphMap;
-  route: '/' | '/pos' | '/products' | '/tables' | '/reservations' | '/kitchen' | '/accounting' | '/crm' | '/alerts' | '/suppliers' | '/settings';
+  route: '/' | '/pos' | '/products' | '/tables' | '/reservations' | '/kitchen' | '/accounting' | '/crm' | '/alerts' | '/suppliers' | '/users' | '/subscription' | '/settings';
 };
 
 const SERVICE_MODES: { id: RestaurantServiceMode; label: string; hint: string }[] = [
@@ -46,6 +46,8 @@ export default function RestaurantHubScreen() {
   const [showPinModal, setShowPinModal] = useState(false);
   const [showServiceSettingsModal, setShowServiceSettingsModal] = useState(false);
   const [hasStaffOperators, setHasStaffOperators] = useState(false);
+  const [liveStats, setLiveStats] = useState<any | null>(null);
+  const [statsError, setStatsError] = useState(false);
 
   const loadFeatures = useCallback(() => {
     userFeatures.get()
@@ -57,6 +59,9 @@ export default function RestaurantHubScreen() {
         if (typeof f?.has_staff_operators === 'boolean') setHasStaffOperators(f.has_staff_operators);
       })
       .catch(() => {});
+    restaurantOrders.stats('today')
+      .then((s) => { setLiveStats(s); setStatsError(false); })
+      .catch(() => { setStatsError(true); });
   }, []);
 
   useFocusEffect(
@@ -174,9 +179,21 @@ export default function RestaurantHubScreen() {
       icon: 'bar-chart-outline' as const,
       route: '/accounting' as const,
     }] : []),
+    ...(hasPermission('staff', 'read') ? [{
+      label: 'Équipe & Codes PIN',
+      description: 'Créer des serveurs, caissiers ou cuisiniers et gérer leurs PIN.',
+      icon: 'id-card-outline' as const,
+      route: '/users' as const,
+    }] : []),
+    {
+      label: 'Abonnement',
+      description: 'Consulter votre formule restaurant, limites et facturation.',
+      icon: 'card-outline' as const,
+      route: '/subscription' as const,
+    },
     {
       label: 'Paramètres & Établissement',
-      description: 'Équipe, abonnement, imprimantes, compte et préférences générales.',
+      description: 'Imprimantes, compte, sécurité et préférences générales.',
       icon: 'settings-outline' as const,
       route: '/settings' as const,
     },
@@ -185,7 +202,38 @@ export default function RestaurantHubScreen() {
   return (
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}>
-        <View style={styles.hero}>
+        {/* Live KPIs du service en cours */}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={[glassStyle, { flex: 1, padding: 10, borderRadius: BorderRadius.md }]}>
+              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>CA DU JOUR</Text>
+              <Text style={{ color: colors.success, fontSize: 15, fontWeight: '900', marginTop: 2 }}>
+                {liveStats ? `${Math.round(liveStats.today_revenue || 0).toLocaleString('fr-FR')} F` : '—'}
+              </Text>
+            </View>
+            <View style={[glassStyle, { flex: 1, padding: 10, borderRadius: BorderRadius.md }]}>
+              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>FOOD COST</Text>
+              <Text style={{ color: (liveStats?.food_cost_percent || 0) > 40 ? colors.danger : colors.primary, fontSize: 15, fontWeight: '900', marginTop: 2 }}>
+                {liveStats ? `${Number(liveStats.food_cost_percent || 0).toFixed(1)} %` : '—'}
+              </Text>
+            </View>
+            <View style={[glassStyle, { flex: 1, padding: 10, borderRadius: BorderRadius.md }]}>
+              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>EN CUISINE</Text>
+              <Text style={{ color: colors.warning, fontSize: 15, fontWeight: '900', marginTop: 2 }}>
+                {liveStats ? `${liveStats.kitchen_pending || 0} ticket${(liveStats.kitchen_pending || 0) > 1 ? 's' : ''}` : '—'}
+              </Text>
+            </View>
+          </View>
+          {statsError && (
+            <TouchableOpacity
+              onPress={loadFeatures}
+              style={{ padding: 8, borderRadius: BorderRadius.sm, backgroundColor: colors.warning + '18', borderWidth: 1, borderColor: colors.warning + '40' }}
+            >
+              <Text style={{ color: colors.warning, fontSize: 11, fontWeight: '700', textAlign: 'center' }}>
+                Chiffres du jour non actualisés — Touchez pour réessayer
+              </Text>
+            </TouchableOpacity>
+          )}
+          <View style={styles.hero}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <Text style={[styles.title, { flex: 1 }]}>{t('restaurant.hub.title', 'Pilotage service & cuisine')}</Text>
             {((user?.effective_plan || user?.plan || 'starter').toLowerCase() !== 'starter') && (user?.role === 'staff' || hasStaffOperators) && (

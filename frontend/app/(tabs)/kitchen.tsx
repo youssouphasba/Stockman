@@ -70,6 +70,7 @@ export default function KitchenScreen() {
   const [tickets, setTickets] = useState<KitchenTicket[]>([]);
   const [readyTickets, setReadyTickets] = useState<KitchenTicket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [actionKey, setActionKey] = useState<string | null>(null);
   const [warningMinutes, setWarningMinutes] = useState(10);
   const [urgencyMinutes, setUrgencyMinutes] = useState(15);
@@ -86,6 +87,9 @@ export default function KitchenScreen() {
       ]);
       setTickets(Array.isArray(pendingData) ? pendingData : []);
       setReadyTickets(Array.isArray(readyData) ? readyData : []);
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
     } finally {
       if (!silent) setLoading(false);
     }
@@ -216,6 +220,16 @@ export default function KitchenScreen() {
         </View>
 
         <OfflineSyncBanner onSynced={() => void load(false)} />
+        {loadError && (
+          <TouchableOpacity
+            onPress={() => void load(false)}
+            style={{ padding: 10, borderRadius: BorderRadius.md, backgroundColor: colors.danger + '18', borderWidth: 1, borderColor: colors.danger + '40' }}
+          >
+            <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>
+              Impossible d’actualiser la cuisine — Touchez pour réessayer
+            </Text>
+          </TouchableOpacity>
+        )}
 
         <View style={styles.tabsRow}>
           <TouchableOpacity
