@@ -201,7 +201,7 @@ export default function ReservationsScreen() {
                     <TouchableOpacity onPress={() => void Linking.openURL(`tel:${item.phone}`)}>
                       <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>Appeler</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => void Linking.openURL(`https://wa.me/${String(item.phone).replace(/[^0-9+]/g, '')}`)}>
+                    <TouchableOpacity onPress={() => void Linking.openURL(`https://wa.me/${String(item.phone).replace(/\D/g, '').replace(/^00/, '')}`)}>
                       <Text style={{ color: colors.success, fontSize: 12, fontWeight: '700' }}>WhatsApp</Text>
                     </TouchableOpacity>
                   </View>

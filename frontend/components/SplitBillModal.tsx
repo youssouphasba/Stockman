@@ -1,15 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Linking, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { formatUserCurrency } from '../utils/format';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import KeyboardOverlay from './KeyboardOverlay';
+import {
+  initialGuestCount,
+  splitMethodChoices,
+  type RestaurantPaymentMethod,
+  type RestaurantPaymentOptions,
+} from '../../shared/restaurant';
 
 export type SplitPaymentEntry = {
-  method: string;
+  method: RestaurantPaymentMethod;
   amount: number;
+  client_payment_id?: string;
+  reference?: string;
+  guest_index?: number;
 };
 
 type CartLineLike = {
@@ -22,84 +31,91 @@ type CartLineLike = {
 
 type Props = {
   visible: boolean;
+  /** Total de l'addition. */
   totalAmount: number;
+  /** Déjà encaissé en règlements partiels (table encore ouverte). */
+  paidAmount?: number;
+  /** Couverts de la table : les parts sont initialisées à ce nombre. */
+  covers?: number;
   cart: CartLineLike[];
   loading?: boolean;
+  /** Wave/Orange Money seulement si Sénégal + configurés (décision serveur). */
+  paymentOptions?: RestaurantPaymentOptions | null;
   onClose: () => void;
+  /** Encaisser les parts cochées ; si le reste dû tombe à zéro, la table se clôture. */
   onConfirm: (payments: SplitPaymentEntry[]) => void;
+  /** QR Orange Money pour le montant exact d'une part (code marchand configuré). */
+  onOrangeMoneyQr?: (payments: SplitPaymentEntry[]) => void;
 };
 
-const METHODS = [
-  { key: 'cash', label: 'Espèces' },
-  { key: 'mobile_money', label: 'Mobile Money' },
-  { key: 'card', label: 'Carte' },
-];
+const round2 = (value: number) => Math.round(value * 100) / 100;
 
 export default function SplitBillModal({
   visible,
   totalAmount,
+  paidAmount = 0,
+  covers,
   cart,
   loading = false,
+  paymentOptions,
   onClose,
   onConfirm,
+  onOrangeMoneyQr,
 }: Props) {
   const { colors } = useTheme();
   const { user } = useAuth();
+  const methods = useMemo(() => splitMethodChoices(paymentOptions), [paymentOptions]);
   const [tab, setTab] = useState<'equal' | 'amounts' | 'items'>('equal');
   const [guestCount, setGuestCount] = useState(2);
-  const [equalMethods, setEqualMethods] = useState<string[]>(['cash', 'cash']);
-  const [manualRows, setManualRows] = useState<{ method: string; amount: string }[]>([
-    { method: 'cash', amount: '' },
-    { method: 'mobile_money', amount: '' },
-  ]);
-  const [selectedLines, setSelectedLines] = useState<Record<string, boolean>>({});
-  const [guestItemsMethod, setGuestItemsMethod] = useState('cash');
-  const [remainderItemsMethod, setRemainderItemsMethod] = useState('mobile_money');
+  const [shareMethods, setShareMethods] = useState<RestaurantPaymentMethod[]>([]);
+  // Parts cochées = encaissées maintenant ; les autres restent dues, table ouverte.
+  const [payNow, setPayNow] = useState<boolean[]>([]);
+  const [manualRows, setManualRows] = useState<{ method: RestaurantPaymentMethod; amount: string; payNow: boolean }[]>([]);
+  // Par plats : chaque ligne est attribuée à un convive (toucher pour changer).
+  const [lineGuest, setLineGuest] = useState<Record<string, number>>({});
+  const [reference, setReference] = useState('');
 
-  const roundedTotal = useMemo(() => Math.round(totalAmount * 100) / 100, [totalAmount]);
+  const roundedTotal = useMemo(() => round2(totalAmount), [totalAmount]);
+  const alreadyPaid = useMemo(() => round2(paidAmount), [paidAmount]);
+  const remaining = useMemo(() => Math.max(0, round2(roundedTotal - alreadyPaid)), [roundedTotal, alreadyPaid]);
 
   useEffect(() => {
     if (!visible) return;
+    const count = initialGuestCount(covers);
     setTab('equal');
-    setGuestCount(2);
-    setEqualMethods(['cash', 'cash']);
-    const half = Math.round((roundedTotal / 2) * 100) / 100;
-    const rest = Math.round((roundedTotal - half) * 100) / 100;
+    setGuestCount(count);
+    setShareMethods(Array.from({ length: count }, () => 'cash' as RestaurantPaymentMethod));
+    setPayNow(Array.from({ length: count }, (_, idx) => idx === 0));
+    const half = round2(remaining / 2);
     setManualRows([
-      { method: 'cash', amount: String(half) },
-      { method: 'mobile_money', amount: String(rest) },
+      { method: 'cash', amount: String(half), payNow: true },
+      { method: 'cash', amount: String(round2(remaining - half)), payNow: false },
     ]);
-    setSelectedLines({});
-    setGuestItemsMethod('cash');
-    setRemainderItemsMethod('mobile_money');
-  }, [visible, roundedTotal]);
+    setLineGuest(Object.fromEntries(cart.map((item, idx) => [item.cartKey, idx % count])));
+    setReference('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  const ensureShareState = (count: number) => {
+    setShareMethods((prev) => Array.from({ length: count }, (_, idx) => prev[idx] || 'cash'));
+    setPayNow((prev) => Array.from({ length: count }, (_, idx) => prev[idx] ?? idx === 0));
+  };
+
+  const changeGuestCount = (count: number) => {
+    const next = Math.max(2, Math.min(12, count));
+    setGuestCount(next);
+    ensureShareState(next);
+  };
 
   const equalShares = useMemo(() => {
-    const count = Math.max(2, Math.min(12, guestCount));
-    const baseShare = Math.floor((roundedTotal / count) * 100) / 100;
-    return Array.from({ length: count }, (_, idx) => {
-      const amount = idx === count - 1
-        ? Math.round((roundedTotal - baseShare * (count - 1)) * 100) / 100
-        : baseShare;
-      return {
-        method: equalMethods[idx] || 'cash',
-        amount,
-      };
-    });
-  }, [guestCount, roundedTotal, equalMethods]);
-
-  const manualPayments = useMemo(() => {
-    return manualRows.map((row) => ({
-      method: row.method,
-      amount: Math.max(0, Math.round((parseFloat(row.amount.replace(',', '.')) || 0) * 100) / 100),
+    const baseShare = Math.floor((remaining / guestCount) * 100) / 100;
+    return Array.from({ length: guestCount }, (_, idx) => ({
+      method: shareMethods[idx] || 'cash',
+      amount: idx === guestCount - 1 ? round2(remaining - baseShare * (guestCount - 1)) : baseShare,
+      payNow: Boolean(payNow[idx]),
+      guest_index: idx,
     }));
-  }, [manualRows]);
-
-  const manualSum = useMemo(
-    () => Math.round(manualPayments.reduce((s, p) => s + p.amount, 0) * 100) / 100,
-    [manualPayments],
-  );
-  const manualDiff = Math.round((roundedTotal - manualSum) * 100) / 100;
+  }, [guestCount, remaining, shareMethods, payNow]);
 
   const lineTotalForItem = (item: CartLineLike) => {
     let unitPrice = item.product.selling_price;
@@ -108,41 +124,129 @@ export default function SplitBillModal({
     } else if (item.discountType === 'fixed' && item.discountValue) {
       unitPrice = Math.max(0, unitPrice - item.discountValue);
     }
-    return Math.round(unitPrice * item.quantity * 100) / 100;
+    return round2(unitPrice * item.quantity);
   };
 
-  const selectedItemsTotal = useMemo(() => {
-    const raw = cart.reduce((sum, item) => (selectedLines[item.cartKey] ? sum + lineTotalForItem(item) : sum), 0);
-    return Math.min(roundedTotal, Math.round(raw * 100) / 100);
-  }, [cart, selectedLines, roundedTotal]);
+  const itemShares = useMemo(() => {
+    const totals = Array.from({ length: guestCount }, () => 0);
+    cart.forEach((item) => {
+      const guest = Math.max(0, Math.min(guestCount - 1, lineGuest[item.cartKey] ?? 0));
+      totals[guest] = round2(totals[guest] + lineTotalForItem(item));
+    });
+    // Frais/service/pourboire et déjà-encaissé : l'écart va sur la première part
+    // pour que la somme des parts égale exactement le reste dû.
+    const diff = round2(remaining - totals.reduce((sum, value) => sum + value, 0));
+    if (totals.length > 0 && Math.abs(diff) > 0.01) totals[0] = Math.max(0, round2(totals[0] + diff));
+    return totals.map((amount, idx) => ({
+      method: shareMethods[idx] || 'cash',
+      amount,
+      payNow: Boolean(payNow[idx]),
+      guest_index: idx,
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, guestCount, lineGuest, remaining, shareMethods, payNow]);
 
-  const remainderItemsTotal = Math.max(0, Math.round((roundedTotal - selectedItemsTotal) * 100) / 100);
+  const manualShares = useMemo(
+    () =>
+      manualRows.map((row, idx) => ({
+        method: row.method,
+        amount: Math.max(0, round2(parseFloat(row.amount.replace(',', '.')) || 0)),
+        payNow: row.payNow,
+        guest_index: idx,
+      })),
+    [manualRows],
+  );
 
-  const canConfirm = useMemo(() => {
-    if (loading || roundedTotal <= 0) return false;
-    if (tab === 'equal') return true;
-    if (tab === 'amounts') return Math.abs(manualDiff) < 0.01 && manualPayments.every((p) => p.amount > 0);
-    return selectedItemsTotal > 0;
-  }, [loading, roundedTotal, tab, manualDiff, manualPayments, selectedItemsTotal]);
+  const shares = tab === 'equal' ? equalShares : tab === 'items' ? itemShares : manualShares;
+  const selected = shares.filter((share) => share.payNow && share.amount > 0);
+  const selectedSum = round2(selected.reduce((sum, share) => sum + share.amount, 0));
+  const remainingAfter = Math.max(0, round2(remaining - selectedSum));
+  const manualSum = round2(manualShares.reduce((sum, share) => sum + share.amount, 0));
+  const manualDiff = round2(remaining - manualSum);
+  const canConfirm =
+    !loading &&
+    remaining > 0 &&
+    selected.length > 0 &&
+    selectedSum <= remaining + 0.01 &&
+    (tab !== 'amounts' || Math.abs(manualDiff) < 0.01);
+
+  const buildPayments = (): SplitPaymentEntry[] =>
+    selected.map((share) => ({
+      method: share.method,
+      amount: share.amount,
+      guest_index: share.guest_index,
+      client_payment_id: `split-${Date.now()}-${share.guest_index}-${Math.random().toString(36).slice(2, 8)}`,
+      reference: reference.trim() || undefined,
+    }));
 
   const handleConfirm = () => {
     if (!canConfirm) return;
-    if (tab === 'equal') {
-      onConfirm(equalShares);
-      return;
-    }
-    if (tab === 'amounts') {
-      onConfirm(manualPayments.filter((p) => p.amount > 0));
-      return;
-    }
-    const itemsPayments: SplitPaymentEntry[] = [{ method: guestItemsMethod, amount: selectedItemsTotal }];
-    if (remainderItemsTotal > 0) {
-      itemsPayments.push({ method: remainderItemsMethod, amount: remainderItemsTotal });
-    }
-    onConfirm(itemsPayments);
+    onConfirm(buildPayments());
   };
 
+  const wave = paymentOptions?.wave;
+  const orangeMoney = paymentOptions?.orange_money;
+  const selectedHasOrangeMoney = selected.some((share) => share.method === 'orange_money');
+  const selectedHasWave = selected.some((share) => share.method === 'wave');
+
   if (!visible) return null;
+
+  const renderMethodChips = (value: RestaurantPaymentMethod, onPick: (method: RestaurantPaymentMethod) => void) => (
+    <View style={styles.methodsWrap}>
+      {methods.map((m) => {
+        const active = value === m.key;
+        return (
+          <TouchableOpacity
+            key={m.key}
+            onPress={() => onPick(m.key)}
+            style={[
+              styles.methodChip,
+              {
+                backgroundColor: active ? colors.primary + '22' : 'transparent',
+                borderColor: active ? colors.primary : colors.glassBorder,
+              },
+            ]}
+          >
+            <Text style={{ color: active ? colors.primary : colors.textMuted, fontSize: 11, fontWeight: '700' }}>{m.label}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+
+  const renderShareRow = (
+    share: { method: RestaurantPaymentMethod; amount: number; payNow: boolean; guest_index: number },
+    onMethod: (method: RestaurantPaymentMethod) => void,
+    onTogglePayNow: () => void,
+  ) => (
+    <View
+      key={share.guest_index}
+      style={[
+        styles.shareRow,
+        {
+          backgroundColor: share.payNow ? colors.primary + '14' : colors.glass,
+          borderColor: share.payNow ? colors.primary : colors.glassBorder,
+        },
+      ]}
+    >
+      <View style={styles.rowBetween}>
+        <TouchableOpacity onPress={onTogglePayNow} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Ionicons
+            name={share.payNow ? 'checkbox' : 'square-outline'}
+            size={20}
+            color={share.payNow ? colors.primary : colors.textMuted}
+          />
+          <Text style={{ color: colors.text, fontWeight: '700', fontSize: FontSize.sm }}>
+            Convive {share.guest_index + 1}
+          </Text>
+        </TouchableOpacity>
+        <Text style={{ color: colors.primary, fontWeight: '800', fontSize: FontSize.sm }}>
+          {formatUserCurrency(share.amount, user)}
+        </Text>
+      </View>
+      {renderMethodChips(share.method, onMethod)}
+    </View>
+  );
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -152,7 +256,12 @@ export default function SplitBillModal({
             <View>
               <Text style={[styles.title, { color: colors.text }]}>Partager l'addition</Text>
               <Text style={{ color: colors.primary, fontWeight: '800', fontSize: FontSize.md, marginTop: 2 }}>
-                Total : {formatUserCurrency(roundedTotal, user)}
+                Reste dû : {formatUserCurrency(remaining, user)}
+              </Text>
+              <Text style={{ color: colors.textMuted, fontSize: FontSize.xs, marginTop: 2 }}>
+                Addition {formatUserCurrency(roundedTotal, user)}
+                {alreadyPaid > 0 ? ` · déjà encaissé ${formatUserCurrency(alreadyPaid, user)}` : ''}
+                {' · cochez les parts à encaisser maintenant, la table reste ouverte'}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
@@ -188,96 +297,67 @@ export default function SplitBillModal({
           </View>
 
           <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: Spacing.md, paddingBottom: Spacing.sm }}>
-            {tab === 'equal' && (
-              <View style={{ gap: Spacing.md }}>
-                <View style={styles.rowBetween}>
-                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: FontSize.sm }}>Nombre de convives</Text>
-                  <View style={styles.stepper}>
-                    <TouchableOpacity
-                      onPress={() => setGuestCount((c) => Math.max(2, c - 1))}
-                      style={[styles.stepBtn, { backgroundColor: colors.glass, borderColor: colors.glassBorder }]}
-                    >
-                      <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>−</Text>
-                    </TouchableOpacity>
-                    <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16, minWidth: 28, textAlign: 'center' }}>{guestCount}</Text>
-                    <TouchableOpacity
-                      onPress={() => setGuestCount((c) => Math.min(12, c + 1))}
-                      style={[styles.stepBtn, { backgroundColor: colors.glass, borderColor: colors.glassBorder }]}
-                    >
-                      <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>+</Text>
-                    </TouchableOpacity>
-                  </View>
+            {tab !== 'amounts' && (
+              <View style={styles.rowBetween}>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: FontSize.sm }}>Nombre de convives</Text>
+                <View style={styles.stepper}>
+                  <TouchableOpacity
+                    onPress={() => changeGuestCount(guestCount - 1)}
+                    style={[styles.stepBtn, { backgroundColor: colors.glass, borderColor: colors.glassBorder }]}
+                  >
+                    <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>−</Text>
+                  </TouchableOpacity>
+                  <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16, minWidth: 28, textAlign: 'center' }}>{guestCount}</Text>
+                  <TouchableOpacity
+                    onPress={() => changeGuestCount(guestCount + 1)}
+                    style={[styles.stepBtn, { backgroundColor: colors.glass, borderColor: colors.glassBorder }]}
+                  >
+                    <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>+</Text>
+                  </TouchableOpacity>
                 </View>
-
-                {equalShares.map((share, idx) => (
-                  <View key={idx} style={[styles.shareRow, { backgroundColor: colors.glass, borderColor: colors.glassBorder }]}>
-                    <View style={styles.rowBetween}>
-                      <Text style={{ color: colors.text, fontWeight: '700', fontSize: FontSize.sm }}>Part {idx + 1}</Text>
-                      <Text style={{ color: colors.primary, fontWeight: '800', fontSize: FontSize.sm }}>
-                        {formatUserCurrency(share.amount, user)}
-                      </Text>
-                    </View>
-                    <View style={styles.methodsWrap}>
-                      {METHODS.map((m) => {
-                        const active = share.method === m.key;
-                        return (
-                          <TouchableOpacity
-                            key={m.key}
-                            onPress={() => setEqualMethods((prev) => {
-                              const next = [...prev];
-                              next[idx] = m.key;
-                              return next;
-                            })}
-                            style={[
-                              styles.methodChip,
-                              {
-                                backgroundColor: active ? colors.primary + '22' : 'transparent',
-                                borderColor: active ? colors.primary : colors.glassBorder,
-                              },
-                            ]}
-                          >
-                            <Text style={{ color: active ? colors.primary : colors.textMuted, fontSize: 11, fontWeight: '700' }}>{m.label}</Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </View>
-                ))}
               </View>
             )}
+
+            {tab === 'equal' &&
+              equalShares.map((share) =>
+                renderShareRow(
+                  share,
+                  (method) =>
+                    setShareMethods((prev) => {
+                      const next = [...prev];
+                      next[share.guest_index] = method;
+                      return next;
+                    }),
+                  () =>
+                    setPayNow((prev) => {
+                      const next = [...prev];
+                      next[share.guest_index] = !next[share.guest_index];
+                      return next;
+                    }),
+                ),
+              )}
 
             {tab === 'amounts' && (
               <View style={{ gap: Spacing.sm }}>
                 {manualRows.map((row, idx) => (
                   <View key={idx} style={[styles.shareRow, { backgroundColor: colors.glass, borderColor: colors.glassBorder }]}>
                     <View style={styles.rowBetween}>
-                      <Text style={{ color: colors.text, fontWeight: '700', fontSize: FontSize.sm }}>Règlement {idx + 1}</Text>
+                      <TouchableOpacity
+                        onPress={() => setManualRows((prev) => prev.map((r, i) => (i === idx ? { ...r, payNow: !r.payNow } : r)))}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                      >
+                        <Ionicons name={row.payNow ? 'checkbox' : 'square-outline'} size={20} color={row.payNow ? colors.primary : colors.textMuted} />
+                        <Text style={{ color: colors.text, fontWeight: '700', fontSize: FontSize.sm }}>Règlement {idx + 1}</Text>
+                      </TouchableOpacity>
                       {manualRows.length > 2 && (
                         <TouchableOpacity onPress={() => setManualRows((prev) => prev.filter((_, i) => i !== idx))}>
                           <Ionicons name="trash-outline" size={16} color={colors.danger} />
                         </TouchableOpacity>
                       )}
                     </View>
-                    <View style={styles.methodsWrap}>
-                      {METHODS.map((m) => {
-                        const active = row.method === m.key;
-                        return (
-                          <TouchableOpacity
-                            key={m.key}
-                            onPress={() => setManualRows((prev) => prev.map((r, i) => (i === idx ? { ...r, method: m.key } : r)))}
-                            style={[
-                              styles.methodChip,
-                              {
-                                backgroundColor: active ? colors.primary + '22' : 'transparent',
-                                borderColor: active ? colors.primary : colors.glassBorder,
-                              },
-                            ]}
-                          >
-                            <Text style={{ color: active ? colors.primary : colors.textMuted, fontSize: 11, fontWeight: '700' }}>{m.label}</Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
+                    {renderMethodChips(row.method, (method) =>
+                      setManualRows((prev) => prev.map((r, i) => (i === idx ? { ...r, method } : r))),
+                    )}
                     <TextInput
                       value={row.amount}
                       onChangeText={(val) => setManualRows((prev) => prev.map((r, i) => (i === idx ? { ...r, amount: val } : r)))}
@@ -289,15 +369,15 @@ export default function SplitBillModal({
                   </View>
                 ))}
                 <TouchableOpacity
-                  onPress={() => setManualRows((prev) => [...prev, { method: 'cash', amount: String(Math.max(0, manualDiff)) }])}
+                  onPress={() => setManualRows((prev) => [...prev, { method: 'cash', amount: String(Math.max(0, manualDiff)), payNow: false }])}
                   style={[styles.addBtn, { borderColor: colors.glassBorder }]}
                 >
                   <Ionicons name="add" size={16} color={colors.primary} />
-                  <Text style={{ color: colors.primary, fontWeight: '700', fontSize: FontSize.xs }}>Ajouter un moyen de paiement</Text>
+                  <Text style={{ color: colors.primary, fontWeight: '700', fontSize: FontSize.xs }}>Ajouter un règlement</Text>
                 </TouchableOpacity>
                 <Text style={{ color: Math.abs(manualDiff) < 0.01 ? colors.success : colors.warning, fontWeight: '700', fontSize: FontSize.xs, textAlign: 'right' }}>
                   {Math.abs(manualDiff) < 0.01
-                    ? 'Le total est exact'
+                    ? 'Les règlements couvrent le reste dû'
                     : manualDiff > 0
                       ? `Reste à répartir : ${formatUserCurrency(manualDiff, user)}`
                       : `Excédent : ${formatUserCurrency(Math.abs(manualDiff), user)}`}
@@ -308,23 +388,17 @@ export default function SplitBillModal({
             {tab === 'items' && (
               <View style={{ gap: Spacing.sm }}>
                 <Text style={{ color: colors.textSecondary, fontSize: FontSize.xs }}>
-                  Touchez les plats payés par le premier convive ; le reste ira sur le second règlement.
+                  Touchez un plat pour l'attribuer au convive suivant.
                 </Text>
                 {cart.map((item) => {
-                  const checked = Boolean(selectedLines[item.cartKey]);
+                  const guest = lineGuest[item.cartKey] ?? 0;
                   return (
                     <TouchableOpacity
                       key={item.cartKey}
-                      onPress={() => setSelectedLines((prev) => ({ ...prev, [item.cartKey]: !checked }))}
-                      style={[
-                        styles.itemRow,
-                        {
-                          backgroundColor: checked ? colors.primary + '18' : colors.glass,
-                          borderColor: checked ? colors.primary : colors.glassBorder,
-                        },
-                      ]}
+                      onPress={() => setLineGuest((prev) => ({ ...prev, [item.cartKey]: (guest + 1) % guestCount }))}
+                      style={[styles.itemRow, { backgroundColor: colors.glass, borderColor: colors.glassBorder }]}
                     >
-                      <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={20} color={checked ? colors.primary : colors.textMuted} />
+                      <Text style={{ color: colors.primary, fontWeight: '800', fontSize: FontSize.xs }}>C{guest + 1}</Text>
                       <Text style={{ color: colors.text, flex: 1, fontSize: FontSize.sm }} numberOfLines={1}>
                         {item.quantity} × {item.product.name}
                       </Text>
@@ -334,57 +408,68 @@ export default function SplitBillModal({
                     </TouchableOpacity>
                   );
                 })}
-                <View style={[styles.shareRow, { backgroundColor: colors.glass, borderColor: colors.glassBorder }]}>
-                  <View style={styles.rowBetween}>
-                    <Text style={{ color: colors.text, fontWeight: '700', fontSize: FontSize.xs }}>Plats sélectionnés</Text>
-                    <Text style={{ color: colors.primary, fontWeight: '800', fontSize: FontSize.sm }}>{formatUserCurrency(selectedItemsTotal, user)}</Text>
-                  </View>
-                  <View style={styles.methodsWrap}>
-                    {METHODS.map((m) => (
-                      <TouchableOpacity
-                        key={m.key}
-                        onPress={() => setGuestItemsMethod(m.key)}
-                        style={[
-                          styles.methodChip,
-                          {
-                            backgroundColor: guestItemsMethod === m.key ? colors.primary + '22' : 'transparent',
-                            borderColor: guestItemsMethod === m.key ? colors.primary : colors.glassBorder,
-                          },
-                        ]}
-                      >
-                        <Text style={{ color: guestItemsMethod === m.key ? colors.primary : colors.textMuted, fontSize: 11, fontWeight: '700' }}>{m.label}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                  {remainderItemsTotal > 0 && (
-                    <>
-                      <View style={[styles.rowBetween, { marginTop: 6 }]}>
-                        <Text style={{ color: colors.text, fontWeight: '700', fontSize: FontSize.xs }}>Reste de la table</Text>
-                        <Text style={{ color: colors.text, fontWeight: '800', fontSize: FontSize.sm }}>{formatUserCurrency(remainderItemsTotal, user)}</Text>
-                      </View>
-                      <View style={styles.methodsWrap}>
-                        {METHODS.map((m) => (
-                          <TouchableOpacity
-                            key={m.key}
-                            onPress={() => setRemainderItemsMethod(m.key)}
-                            style={[
-                              styles.methodChip,
-                              {
-                                backgroundColor: remainderItemsMethod === m.key ? colors.primary + '22' : 'transparent',
-                                borderColor: remainderItemsMethod === m.key ? colors.primary : colors.glassBorder,
-                              },
-                            ]}
-                          >
-                            <Text style={{ color: remainderItemsMethod === m.key ? colors.primary : colors.textMuted, fontSize: 11, fontWeight: '700' }}>{m.label}</Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    </>
-                  )}
-                </View>
+                {itemShares.map((share) =>
+                  renderShareRow(
+                    share,
+                    (method) =>
+                      setShareMethods((prev) => {
+                        const next = [...prev];
+                        next[share.guest_index] = method;
+                        return next;
+                      }),
+                    () =>
+                      setPayNow((prev) => {
+                        const next = [...prev];
+                        next[share.guest_index] = !next[share.guest_index];
+                        return next;
+                      }),
+                  ),
+                )}
+              </View>
+            )}
+
+            {(selectedHasWave || selectedHasOrangeMoney) && (
+              <View style={{ gap: 6 }}>
+                {selectedHasWave && wave?.available && (
+                  <Text style={{ color: colors.textSecondary, fontSize: FontSize.xs }}>
+                    Wave{wave.phone ? ` · ${wave.phone}` : ''}
+                    {wave.link ? ' · lien de paiement configuré' : ''}
+                  </Text>
+                )}
+                {selectedHasWave && wave?.link ? (
+                  <TouchableOpacity onPress={() => void Linking.openURL(wave.link as string)} style={[styles.addBtn, { borderColor: colors.glassBorder }]}>
+                    <Text style={{ color: colors.primary, fontWeight: '700', fontSize: FontSize.xs }}>Ouvrir le lien Wave</Text>
+                  </TouchableOpacity>
+                ) : null}
+                {selectedHasOrangeMoney && orangeMoney?.available && (
+                  <Text style={{ color: colors.textSecondary, fontSize: FontSize.xs }}>
+                    Orange Money
+                    {orangeMoney.merchant_code ? ` · code marchand ${orangeMoney.merchant_code}` : orangeMoney.phone ? ` · ${orangeMoney.phone}` : ''}
+                  </Text>
+                )}
+                <TextInput
+                  value={reference}
+                  onChangeText={setReference}
+                  placeholder="Référence Wave / Orange Money (optionnel)"
+                  placeholderTextColor={colors.textMuted}
+                  style={[styles.amountInput, { color: colors.text, borderColor: colors.glassBorder, backgroundColor: colors.inputBg }]}
+                />
               </View>
             )}
           </ScrollView>
+
+          {selectedHasOrangeMoney && orangeMoney?.qr_available && onOrangeMoneyQr ? (
+            <TouchableOpacity
+              onPress={() => canConfirm && onOrangeMoneyQr(buildPayments())}
+              disabled={!canConfirm}
+              style={[styles.confirmBtn, { backgroundColor: '#FF7900', opacity: canConfirm ? 1 : 0.45 }]}
+            >
+              <Ionicons name="qr-code-outline" size={20} color="#fff" />
+              <Text style={styles.confirmBtnText}>
+                QR Orange Money · {formatUserCurrency(selectedSum, user)}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
 
           <TouchableOpacity
             onPress={handleConfirm}
@@ -392,7 +477,11 @@ export default function SplitBillModal({
             style={[styles.confirmBtn, { backgroundColor: colors.success, opacity: canConfirm ? 1 : 0.45 }]}
           >
             <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
-            <Text style={styles.confirmBtnText}>Encaisser {formatUserCurrency(roundedTotal, user)}</Text>
+            <Text style={styles.confirmBtnText}>
+              {remainingAfter > 0
+                ? `Encaisser ${formatUserCurrency(selectedSum, user)} · reste dû ${formatUserCurrency(remainingAfter, user)}`
+                : `Encaisser ${formatUserCurrency(selectedSum, user)} et clôturer`}
+            </Text>
           </TouchableOpacity>
         </View>
       </KeyboardOverlay>

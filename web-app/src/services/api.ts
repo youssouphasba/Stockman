@@ -1,5 +1,5 @@
 import { syncService } from './syncService';
-import type { RestaurantServiceMode, RestaurantServiceSettings } from '../../../shared/restaurant';
+import type { RestaurantPaymentOptions, RestaurantServiceMode, RestaurantServiceSettings } from '../../../shared/restaurant';
 
 // In the browser, always go through the Next.js rewrite proxy so auth cookies stay same-origin.
 // On the server, keep the env fallback for non-browser execution contexts.
@@ -2350,6 +2350,7 @@ export const kitchen = {
 
 export const restaurantOrders = {
     listOpen: () => request<any[]>('/restaurant/open-orders'),
+    paymentOptions: () => request<RestaurantPaymentOptions>('/restaurant/payment-options'),
     getTableOrder: (tableId: string) => request<any>(`/tables/${tableId}/order`),
     openOrder: (data: { table_id?: string; covers?: number; items: any[]; notes?: string; service_type?: string }) =>
         request<any>('/sales', { method: 'POST', body: { ...data, status: 'open', payment_method: 'cash' } }),
@@ -2362,6 +2363,8 @@ export const restaurantOrders = {
     removeItem: (saleId: string, itemIdx: number) => request<any>(`/sales/${saleId}/items/${itemIdx}`, { method: 'DELETE' }),
     finalize: (saleId: string, data: { payment_method?: string; payments?: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
         request<any>(`/sales/${saleId}/finalize`, { method: 'POST', body: data }),
+    partialPayments: (saleId: string, data: { payments: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
+        request<any>(`/sales/${saleId}/partial-payments`, { method: 'POST', body: data }),
     cancel: (saleId: string, reason?: string) =>
         request<any>(`/sales/${saleId}/cancel`, { method: 'POST', body: reason ? { reason } : {} }),
 };
