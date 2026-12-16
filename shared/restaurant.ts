@@ -540,6 +540,88 @@ export type RestaurantZReport = {
   summary: RestaurantCashSessionSummary;
 };
 
+/**
+ * Règlement partiel et mobile money (règle absolue) : Wave et Orange Money
+ * n'apparaissent qu'au Sénégal et si le propriétaire les a configurés.
+ * Le serveur (/restaurant/payment-options) décide ; les écrans ne font
+ * qu'afficher ce qu'il autorise. Hors Sénégal ou non configuré : aucun
+ * bouton mobile money, nulle part.
+ */
+export type RestaurantPaymentMethod = 'cash' | 'card' | 'wave' | 'orange_money' | 'credit';
+
+export type RestaurantPaymentOptions = {
+  mobile_money_available: boolean;
+  wave: { available: boolean; phone?: string | null; link?: string | null };
+  orange_money: {
+    available: boolean;
+    phone?: string | null;
+    merchant_code?: string | null;
+    qr_available: boolean;
+  };
+};
+
+export const NO_MOBILE_MONEY_OPTIONS: RestaurantPaymentOptions = {
+  mobile_money_available: false,
+  wave: { available: false, phone: null, link: null },
+  orange_money: { available: false, phone: null, merchant_code: null, qr_available: false },
+};
+
+export type SplitMethodChoice = { key: RestaurantPaymentMethod; label: string };
+
+/** Moyens proposés dans le partage : espèces, carte, ardoise, plus Wave /
+ * Orange Money nommés uniquement s'ils sont configurés au Sénégal. */
+export function splitMethodChoices(
+  options?: RestaurantPaymentOptions | null,
+): SplitMethodChoice[] {
+  const choices: SplitMethodChoice[] = [
+    { key: 'cash', label: 'Espèces' },
+    { key: 'card', label: 'Carte' },
+  ];
+  if (options?.wave?.available) choices.push({ key: 'wave', label: 'Wave' });
+  if (options?.orange_money?.available) choices.push({ key: 'orange_money', label: 'Orange Money' });
+  choices.push({ key: 'credit', label: 'Ardoise' });
+  return choices;
+}
+
+export function hasMobileMoneyButton(options?: RestaurantPaymentOptions | null): boolean {
+  return Boolean(options?.wave?.available || options?.orange_money?.available);
+}
+
+export type PartialPaymentEntry = {
+  method: RestaurantPaymentMethod;
+  amount: number;
+  client_payment_id?: string;
+  reference?: string;
+  guest_index?: number;
+};
+
+export function paidAmount(partialPayments?: Array<{ amount?: number }> | null): number {
+  return Math.round((partialPayments || []).reduce((sum, p) => sum + Number(p.amount || 0), 0) * 100) / 100;
+}
+
+/** Reste dû affiché ; le serveur recalcule et fait foi à l'encaissement. */
+export function remainingDue(
+  total: number,
+  partialPayments?: Array<{ amount?: number }> | null,
+): number {
+  return Math.max(0, Math.round((Number(total || 0) - paidAmount(partialPayments)) * 100) / 100);
+}
+
+/** Parts initialisées au nombre de couverts (au moins 2 pour partager). */
+export function initialGuestCount(covers?: number | null): number {
+  const count = Math.floor(Number(covers || 0));
+  return Math.max(2, Math.min(12, count >= 2 ? count : 2));
+}
+
+/** Billets FCFA proposés à la caisse espèces : pas de 20 000. */
+export const FCFA_CASH_BILLS = [500, 1000, 2000, 5000, 10000] as const;
+
+/** Numéro pour un lien wa.me : chiffres uniquement, jamais de « + ». */
+export function whatsappDigits(phone?: string | null): string {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return digits.startsWith('00') ? digits.slice(2) : digits;
+}
+
 // ---------------------------------------------------------------------------
 // Bloc B — Carte / 86 / Salle : règles pures partagées mobile + web.
 // ---------------------------------------------------------------------------

@@ -77,6 +77,11 @@ import GuideTarget from '../../onboarding/GuideTarget';
 import { useGuide } from '../../onboarding/GuideProvider';
 import { getGuideRunState, guideSignal } from '../../onboarding/guideStore';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
+import {
+    hasMobileMoneyButton,
+    NO_MOBILE_MONEY_OPTIONS,
+    type RestaurantPaymentOptions,
+} from '../../../shared/restaurant';
 
 export type CartItem = {
     cartKey: string;
@@ -230,6 +235,11 @@ function POSWorkspace() {
     const [showMobileMoneyOptions, setShowMobileMoneyOptions] = useState(false);
     const [omSimulating, setOmSimulating] = useState(false);
     const omCompletedRef = useRef<string | null>(null);
+    // Wave/Orange Money : décision serveur (Sénégal + configurés), sinon aucun bouton.
+    const [paymentOptions, setPaymentOptions] = useState<RestaurantPaymentOptions>(NO_MOBILE_MONEY_OPTIONS);
+    // Déjà encaissé en règlements partiels sur la commande ouverte affichée.
+    const [paidAmount, setPaidAmount] = useState(0);
+    const omPendingPartialRef = useRef<SplitPaymentEntry[] | null>(null);
 
     // Terminal selection (enterprise)
     const [selectedTerminal, setSelectedTerminal] = useState<string | null>(null);
@@ -463,6 +473,7 @@ function POSWorkspace() {
         void loadStore();
         void loadTaxSettings(reconnected);
         void orangeMoneyApi.status().then(setOmStatus).catch(() => null);
+        void restaurantOrders.paymentOptions().then(setPaymentOptions).catch(() => setPaymentOptions(NO_MOBILE_MONEY_OPTIONS));
     }, [isConnected, loadCustomers, loadProducts, loadStore, loadTaxSettings, user?.user_id]));
 
     const normalizeSearchText = (value: unknown) =>
@@ -576,6 +587,7 @@ function POSWorkspace() {
 
     const hydrateCartFromOpenOrder = useCallback((order: any) => {
         setOpenOrderId(order.sale_id);
+        setPaidAmount(Number(order.paid_amount || 0));
         if (order.covers) setCovers(order.covers);
         if (order.service_type === 'dine_in' || order.service_type === 'takeaway' || order.service_type === 'delivery') {
             setServiceType(order.service_type);
@@ -1073,7 +1085,21 @@ function POSWorkspace() {
         setShowDiscountModal(true);
     };
 
+    // Restaurant : pas de sessions « Client n », la table/commande ouverte est
+    // la session. On supprime réellement les sessions commerce (pas un masquage)
+    // dès que le mode restaurant est connu, en gardant le panier actif.
+    useEffect(() => {
+        if (!restaurantMode) return;
+        setSessions((prev) => {
+            const active = prev.find((session) => session.id === activeSessionId) || prev[0];
+            if (prev.length === 1 && active && active.name === '') return prev;
+            return [{ id: active?.id || '1', cart: active?.cart || [], selectedCustomer: active?.selectedCustomer || null, name: '' }];
+        });
+        setActiveSessionId((prev) => prev);
+    }, [restaurantMode]);
+
     const addSession = () => {
+        if (restaurantMode) return;
         if (sessions.length >= 5) {
             Alert.alert(t('pos.max_sessions_reached'));
             return;
@@ -1090,7 +1116,7 @@ function POSWorkspace() {
     };
 
     const removeSession = (id: string) => {
-        if (sessions.length === 1) return;
+        if (restaurantMode || sessions.length === 1) return;
         setSessions(prev => {
             const filtered = prev.filter(s => s.id !== id);
             if (id === activeSessionId) {
@@ -1285,6 +1311,7 @@ function POSWorkspace() {
             setSelectedTable(null);
             handledTableParamRef.current = null;
             setOpenOrderId(null);
+            setPaidAmount(0);
             setShowSplitBillModal(false);
             setCovers(1);
             setTipPercent(0);
@@ -1309,12 +1336,98 @@ function POSWorkspace() {
         }
     };
 
-    const handleOpenOrangeMoneyQr = async () => {
+    // Règlement partiel : encaisser une ou plusieurs parts, table ouverte,
+    // reste dû renvoyé par le serveur. Soldé = clôture par le serveur.
+    const handlePartialPayments = async (payments: SplitPaymentEntry[]) => {
+        if (!checkoutConfigReady || checkoutLoading || payments.length === 0) return;
+        if (payments.some((payment) => payment.method === 'credit') && !selectedCustomer) {
+            const msg = "Ardoise : associez un client avant d'encaisser cette part.";
+            if (Platform.OS === 'web') window.alert(msg);
+            else Alert.alert('Ardoise', msg);
+            setShowCustomerModal(true);
+            return;
+        }
+        if (openOrderId && cart.some((item) => !item.persisted)) {
+            const message = t('pos.send_pending_items_before_payment', "Envoyez d'abord les nouveaux articles en cuisine avant de clôturer cette commande.");
+            if (Platform.OS === 'web') window.alert(message);
+            else Alert.alert(t('pos.open_order_locked_title', 'Commande ouverte'), message);
+            return;
+        }
+        try {
+            setCheckoutLoading(true);
+            let saleId = openOrderId;
+            if (!saleId) {
+                const items = cart.map((item) => {
+                    let unitPrice = item.product.selling_price;
+                    if (item.discountType === 'percentage' && item.discountValue) {
+                        unitPrice = unitPrice * (1 - item.discountValue / 100);
+                    } else if (item.discountType === 'fixed' && item.discountValue) {
+                        unitPrice = Math.max(0, unitPrice - item.discountValue);
+                    }
+                    return {
+                        product_id: item.product.product_id,
+                        quantity: item.quantity,
+                        price: Math.round(unitPrice * 100) / 100,
+                        discount_amount: Math.round((item.product.selling_price - unitPrice) * item.quantity * 100) / 100,
+                        station: item.product.kitchen_station || undefined,
+                        item_notes: item.item_notes || undefined,
+                        selected_modifiers: item.selected_modifiers || undefined,
+                        combo_choices: item.combo_choices || undefined,
+                    };
+                });
+                const opened = await restaurantOrders.openOrder({
+                    table_id: selectedTable?.table_id,
+                    covers: restaurantMode && covers >= 1 ? covers : undefined,
+                    items,
+                    notes: orderNotes || undefined,
+                    service_type: selectedTable ? 'dine_in' : serviceType,
+                    total_amount: calculateGrandTotal(),
+                });
+                saleId = opened.sale_id;
+                setOpenOrderId(saleId);
+                hydrateCartFromOpenOrder(opened);
+            }
+            const result = await restaurantOrders.partialPayments(saleId as string, {
+                payments,
+                covers: restaurantMode && covers >= 1 ? covers : undefined,
+                tip_amount: calculateTipAmount(),
+                packaging_fee: calculatePackagingFee(),
+                service_charge_percent: serviceChargePercent,
+            });
+            setShowSplitBillModal(false);
+            if (result?.status === 'completed') {
+                setPaidAmount(0);
+                setOpenOrderId(null);
+                setSelectedTable(null);
+                handledTableParamRef.current = null;
+                updateActiveSession((session) => ({ ...session, cart: [], selectedCustomer: null }));
+                setLastSale({ ...(result as any), items: cart } as Sale);
+                setShowReceiptModal(true);
+            } else {
+                const remaining = Number(result?.remaining_due ?? Math.max(0, calculateGrandTotal() - Number(result?.paid_amount || 0)));
+                setPaidAmount(Number(result?.paid_amount || 0));
+                hydrateCartFromOpenOrder(result);
+                const msg = `Part encaissée. Reste dû : ${formatUserCurrency(remaining, user)}. La table reste ouverte.`;
+                if (Platform.OS === 'web') window.alert(msg);
+                else Alert.alert('Règlement partiel', msg);
+            }
+            void loadOpenOrders();
+            if (selectedTable) void loadTables(true);
+        } catch (error: any) {
+            if (Platform.OS === 'web') window.alert(error.message || t('pos.error_save_sale'));
+            else Alert.alert(t('common.error'), error.message || t('pos.error_save_sale'));
+        } finally {
+            setCheckoutLoading(false);
+        }
+    };
+
+    const handleOpenOrangeMoneyQr = async (amountOverride?: number) => {
         if (!checkoutConfigReady || cart.length === 0 || omLoading || checkoutLoading) return;
         const amount = Math.round(
-            restaurantMode
-                ? calculateGrandTotal()
-                : (taxMode === 'ht' && effectiveTaxEnabled ? total + calculateTaxAmount() : total)
+            amountOverride ??
+            (restaurantMode
+                ? Math.max(0, calculateGrandTotal() - paidAmount)
+                : (taxMode === 'ht' && effectiveTaxEnabled ? total + calculateTaxAmount() : total))
         );
         if (amount <= 0) return;
         setOmLoading(true);
@@ -1343,7 +1456,13 @@ function POSWorkspace() {
             if (res.payment.status === 'paid' && omCompletedRef.current !== res.payment.payment_ref) {
                 omCompletedRef.current = res.payment.payment_ref;
                 setOmIntent(null);
-                await handleCheckout('mobile_money');
+                if (omPendingPartialRef.current) {
+                    const pending = omPendingPartialRef.current;
+                    omPendingPartialRef.current = null;
+                    await handlePartialPayments(pending);
+                } else {
+                    await handleCheckout('orange_money');
+                }
             }
         } catch (err: any) {
             const msg = err?.message || 'Échec de la simulation Orange Money.';
@@ -1365,7 +1484,13 @@ function POSWorkspace() {
                 if (updated.status === 'paid' && omCompletedRef.current !== updated.payment_ref) {
                     omCompletedRef.current = updated.payment_ref;
                     setOmIntent(null);
-                    await handleCheckout('mobile_money');
+                    if (omPendingPartialRef.current) {
+                        const pending = omPendingPartialRef.current;
+                        omPendingPartialRef.current = null;
+                        await handlePartialPayments(pending);
+                    } else {
+                        await handleCheckout('orange_money');
+                    }
                 }
             } catch {
                 // Retry next interval
@@ -1986,6 +2111,12 @@ function POSWorkspace() {
                 </TouchableOpacity>
             </View>
 
+            {restaurantMode && paidAmount > 0 && cart.length > 0 && (
+                <Text style={{ color: colors.warning, fontWeight: '800', fontSize: 13, paddingHorizontal: Spacing.md, paddingVertical: 4 }}>
+                    Déjà encaissé : {formatUserCurrency(paidAmount, user)} · Reste dû : {formatUserCurrency(Math.max(0, calculateGrandTotal() - paidAmount), user)}
+                </Text>
+            )}
+
             {!checkoutConfigReady && cart.length > 0 && (
                 <View style={styles.checkoutNotice}>
                     {taxSettingsStatus !== 'error' && <ActivityIndicator size="small" color={colors.primary} />}
@@ -1999,12 +2130,11 @@ function POSWorkspace() {
                     )}
                 </View>
             )}
-            {/* Options Mobile Money dépliées au-dessus des boutons de paiement.
-                Quand l'API Wave sera disponible, ajouter ici le bouton QR Wave
-                à côté d'Orange Money : les deux sortiront au-dessus de Mobile. */}
-            {showMobileMoneyOptions && (
+            {/* Wave / Orange Money : uniquement Sénégal + configurés par le
+                propriétaire (décision serveur). Sinon aucun bouton. */}
+            {showMobileMoneyOptions && hasMobileMoneyButton(paymentOptions) && (
                 <View style={{ marginBottom: 8, gap: 8 }}>
-                    {omStatus?.merchant_code_configured && (
+                    {paymentOptions.orange_money.qr_available && (
                         <TouchableOpacity
                             style={[styles.payButton, { backgroundColor: '#FF7900', flex: undefined }, (paymentDisabled || omLoading) && { opacity: 0.5 }]}
                             onPress={() => { setShowMobileMoneyOptions(false); void handleOpenOrangeMoneyQr(); }}
@@ -2014,22 +2144,34 @@ function POSWorkspace() {
                             <Text style={styles.payButtonText}>QR Orange Money</Text>
                         </TouchableOpacity>
                     )}
-                    <TouchableOpacity
-                        style={[styles.payButton, { backgroundColor: '#1DC3FF', flex: undefined }, paymentDisabled && { opacity: 0.5 }]}
-                        onPress={() => { setShowMobileMoneyOptions(false); handleCheckout('wave'); }}
-                        disabled={paymentDisabled}
-                    >
-                        <Ionicons name="wallet-outline" size={20} color="#06202E" />
-                        <Text style={[styles.payButtonText, { color: '#06202E' }]}>Wave</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        style={[styles.payButton, { backgroundColor: colors.primary, flex: undefined }, paymentDisabled && { opacity: 0.5 }]}
-                        onPress={() => { setShowMobileMoneyOptions(false); handleCheckout('mobile_money'); }}
-                        disabled={paymentDisabled}
-                    >
-                        <Ionicons name="phone-portrait-outline" size={20} color="#fff" />
-                        <Text style={styles.payButtonText}>{t('pos.payment_mobile_money', 'Mobile Money')} (autre opérateur)</Text>
-                    </TouchableOpacity>
+                    {paymentOptions.wave.available && (
+                        <TouchableOpacity
+                            style={[styles.payButton, { backgroundColor: '#1DC3FF', flex: undefined }, paymentDisabled && { opacity: 0.5 }]}
+                            onPress={() => {
+                                setShowMobileMoneyOptions(false);
+                                if (paymentOptions.wave.link) void Linking.openURL(paymentOptions.wave.link);
+                                handleCheckout('wave');
+                            }}
+                            disabled={paymentDisabled}
+                        >
+                            <Ionicons name="wallet-outline" size={20} color="#06202E" />
+                            <Text style={[styles.payButtonText, { color: '#06202E' }]}>
+                                Wave{paymentOptions.wave.phone ? ` · ${paymentOptions.wave.phone}` : ''}
+                            </Text>
+                        </TouchableOpacity>
+                    )}
+                    {paymentOptions.orange_money.available && (
+                        <TouchableOpacity
+                            style={[styles.payButton, { backgroundColor: '#FF7900', flex: undefined }, paymentDisabled && { opacity: 0.5 }]}
+                            onPress={() => { setShowMobileMoneyOptions(false); handleCheckout('orange_money'); }}
+                            disabled={paymentDisabled}
+                        >
+                            <Ionicons name="phone-portrait-outline" size={20} color="#fff" />
+                            <Text style={styles.payButtonText}>
+                                Orange Money{paymentOptions.orange_money.phone ? ` · ${paymentOptions.orange_money.phone}` : paymentOptions.orange_money.merchant_code ? ` · ${paymentOptions.orange_money.merchant_code}` : ''}
+                            </Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
             )}
             <View style={styles.paymentMethods}>
@@ -2050,6 +2192,7 @@ function POSWorkspace() {
                 </TouchableOpacity>
                 </GuideTarget>
 
+                {hasMobileMoneyButton(paymentOptions) && (
                 <TouchableOpacity
                     style={[styles.payButton, { backgroundColor: colors.primary }, paymentDisabled && { opacity: 0.5 }]}
                     onPress={() => setShowMobileMoneyOptions(prev => !prev)}
@@ -2059,6 +2202,7 @@ function POSWorkspace() {
                     <Text style={styles.payButtonText}>{t('pos.payment_mobile')}</Text>
                     <Ionicons name={showMobileMoneyOptions ? 'chevron-down-outline' : 'chevron-up-outline'} size={16} color="#fff" />
                 </TouchableOpacity>
+                )}
 
                 <TouchableOpacity
                     style={[styles.payButton, { backgroundColor: colors.warning }, paymentDisabled && { opacity: 0.5 }]}
@@ -2534,7 +2678,7 @@ function POSWorkspace() {
             <ChangeCalculatorModal
                 visible={showCalculator}
                 onClose={() => setShowCalculator(false)}
-                totalAmount={restaurantMode ? calculateGrandTotal() : (taxMode === 'ht' && effectiveTaxEnabled ? total + calculateTaxAmount() : total)}
+                totalAmount={restaurantMode ? Math.max(0, calculateGrandTotal() - paidAmount) : (taxMode === 'ht' && effectiveTaxEnabled ? total + calculateTaxAmount() : total)}
                 onConfirm={(_received) => {
                     setShowCalculator(false);
                     void handleCheckout('cash');
@@ -3050,10 +3194,21 @@ function POSWorkspace() {
             <SplitBillModal
                 visible={showSplitBillModal}
                 totalAmount={restaurantMode ? calculateGrandTotal() : (taxMode === 'ht' && effectiveTaxEnabled ? total + calculateTaxAmount() : total)}
+                paidAmount={paidAmount}
+                covers={covers}
                 cart={cart}
                 loading={checkoutLoading}
+                paymentOptions={paymentOptions}
                 onClose={() => setShowSplitBillModal(false)}
-                onConfirm={(payments) => { void processCheckout(payments[0]?.method || 'cash', payments); }}
+                onConfirm={(payments) => {
+                    if (restaurantMode) void handlePartialPayments(payments);
+                    else void processCheckout(payments[0]?.method || 'cash', payments);
+                }}
+                onOrangeMoneyQr={(payments) => {
+                    omPendingPartialRef.current = payments;
+                    setShowSplitBillModal(false);
+                    void handleOpenOrangeMoneyQr(payments.reduce((sum, payment) => sum + payment.amount, 0));
+                }}
             />
 
             {showOpenOrdersModal && (
@@ -3081,6 +3236,7 @@ function POSWorkspace() {
                                             </Text>
                                             <Text style={{ color: colors.textMuted, fontSize: 12 }}>
                                                 {(item.items || []).filter((i: any) => !i.voided).length} article(s)
+                                                {Number(item.paid_amount || 0) > 0 ? ` · reste dû ${formatUserCurrency(Number(item.remaining_due ?? 0), user)}` : ''}
                                             </Text>
                                         </View>
                                         <Text style={{ color: colors.primary, fontWeight: '800' }}>
@@ -3117,9 +3273,11 @@ function POSWorkspace() {
                                 ))}
                             </ScrollView>
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 6 }}>
-                                <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>Total à régler</Text>
+                                <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>
+                                    {paidAmount > 0 ? `Reste dû (déjà encaissé ${formatUserCurrency(paidAmount, user)})` : 'Total à régler'}
+                                </Text>
                                 <Text style={{ color: colors.primary, fontWeight: '900', fontSize: 18 }}>
-                                    {formatUserCurrency(calculateGrandTotal(), user)}
+                                    {formatUserCurrency(Math.max(0, calculateGrandTotal() - paidAmount), user)}
                                 </Text>
                             </View>
                             <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
