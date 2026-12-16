@@ -1504,8 +1504,20 @@
         "a": "Sur mobile, activez Sélection dans Produits, choisissez les produits puis touchez Modifier le stock. Sur le web, ouvrez Stock puis Édition rapide du stock. Dans les deux cas, saisissez le stock réel : Stockman enregistre automatiquement uniquement les écarts sous forme de mouvements d'entrée ou de sortie."
       },
       "q18_service_settings": {
-        "q": "Comment configurer les règles de service d'un restaurant, fast-food, traiteur ou boulangerie ?",
-        "a": "Depuis Réglages > Réglages du service (ou le bouton Réglages du service de l'onglet Service sur mobile), le propriétaire peut régler le mode (Salle, Comptoir, Hybride), le moment d'encaissement, les frais d'emballage automatiques, les délais d'alerte cuisine orange/rouge, les postes de préparation, le statut des tables après paiement (Libre ou À nettoyer) et la sécurité PIN gérant pour annuler un plat déjà envoyé en cuisine."
+        "q": "Comment configurer les règles de service, les stations cuisine et les fiches techniques en restauration ?",
+        "a": "Dans Réglages > Réglages du service (web et mobile), le propriétaire règle le mode (Salle, Comptoir, Hybride), l'emballage automatique, les délais orange/rouge, les stations cuisine unifiées (utilisées sur la Carte et le KDS), le comportement en cas de rupture de stock (avertir ou bloquer), le statut de la table après encaissement et la sécurité PIN gérant pour les annulations et remises. Les fiches techniques avec ingrédients se créent et se modifient sur web et mobile, et le partage d'addition (parts égales, par plats ou montants libres) est identique sur mobile et web."
+      },
+      "q18_kds_tables": {
+        "question": "Comment gérer les plats épuisés (86), le rappel cuisine et les additions de table ?",
+        "answer": "En salle (mobile et web), cliquez ou touchez directement une table pour ouvrir sa commande en caisse. Une table occupée affiche le serveur en charge et peut passer au statut « Addition demandée » avant le nettoyage. Sur l'écran cuisine (KDS), le bouton « 86 » marque immédiatement un plat épuisé afin de bloquer sa vente en caisse, et le bouton « Rappeler » dans l'onglet des commandes prêtes permet de renvoyer un ticket en préparation en cas d'erreur."
+      },
+      "q18_restaurant_ui": {
+        "question": "Comment sont organisés les écrans Service, Gestion, Carte et Ingrédients en restauration ?",
+        "answer": "La navigation s'adapte automatiquement à votre mode de service (À table, Comptoir ou Hybride) : les écrans de service (Salle, Comptoir/Caisse, Cuisine, Réservations) sont regroupés en accès direct, séparés de l'espace Gestion (Tableau de bord, Comptabilité, Équipe, Réglages). En caisse, vos lignes affichent leur statut (À envoyer ou En cuisine) sans les outils boutique (scanner code-barres masqué). Dans Carte & Ingrédients, des onglets dédiés séparent vos plats/boissons (avec bascule Épuisé 86 en un clic), vos ingrédients/matières premières et vos fiches techniques."
+      },
+      "q18_z_closure_food_cost": {
+        "question": "Comment faire l’ouverture de caisse, la clôture de service (Z) et suivre le Food Cost % ?",
+        "answer": "Dans l'onglet Comptabilité (mobile et web), ouvrez votre service (Midi, Soir ou Journée) en indiquant le fond de caisse initial. Pendant le service, la lecture X affiche en direct le chiffre d'affaires, les couverts, le Food Cost %, la ventilation par moyen de paiement (Espèces, Wave, Orange Money, Carte, Ardoise), les pourboires, remises et annulations. En fin de service, saisissez les espèces comptées en tiroir pour émettre une clôture Z inaltérable (Z-AAAA-0001) avec calcul automatique de l'écart de caisse. Le registre fiscal inaltérable est également actif pour les établissements de restauration, et les charges proposent des catégories dédiées (Marché & Ingrédients, Gaz, Salaires & Extras, Pertes/Casse, Commissions livraison, Frais Wave/OM)."
       }
     },
     "faq_title": "QUESTIONS FRÉQUENTES",
@@ -2738,8 +2750,9 @@
       "new_table": "Nouvelle table",
       "occupied": "Occupée",
       "reserved": "Réservée",
-      "subtitle": "Touchez une table pour faire avancer son statut.",
-      "update_error": "Impossible de mettre à jour la table."
+      "subtitle": "Touchez une table pour ouvrir sa commande ou utilisez les actions de salle.",
+      "update_error": "Impossible de mettre à jour la table.",
+      "bill_requested": "Addition demandée"
     }
   },
   "premium": {

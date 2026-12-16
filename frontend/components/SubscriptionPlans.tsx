@@ -25,6 +25,7 @@ import { purchaseStarter, purchasePro, restorePurchases, isPurchasesAvailable } 
 import { COUNTRIES, getCountryName } from '../constants/countries';
 import { getFlagFromCountryCode } from '../utils/flags';
 import { openStockmanWebLogin } from '../utils/openStockmanWebLogin';
+import { RESTAURANT_SUBSCRIPTION_FEATURES } from '../../shared/restaurant';
 
 type PlanKey = 'starter' | 'pro' | 'enterprise';
 
@@ -94,7 +95,7 @@ export default function SubscriptionPlans({ embedded = false }: { embedded?: boo
     const { t, i18n } = useTranslation();
     const insets = useSafeAreaInsets();
     const router = useRouter();
-    const { user, restoreSession, isBillingAdmin } = useAuth();
+    const { user, restoreSession, isBillingAdmin, isRestaurant } = useAuth();
     const { colors, isDark } = useTheme();
     const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
@@ -398,16 +399,18 @@ export default function SubscriptionPlans({ embedded = false }: { embedded?: boo
                         {selectedPlan !== 'starter' && (
                             <Text accessibilityRole="header" style={styles.planCardName}>{t('subscription.beyond_starter')}</Text>
                         )}
-                        {(selectedPlan === 'starter'
-                            ? [
-                                `${selectedPlanConfig.stores} ${t('subscription.features.stores')}`,
-                                `${selectedPlanConfig.users} ${t('subscription.features.users')}`,
-                                t('subscription.starter_operations_benefit'),
-                            ]
-                            : [
-                                ...(selectedPlan === 'pro' ? [t('subscription.pro_store_limit', { count: Number(selectedPlanConfig.stores) })] : []),
-                                ...EXTRA_PLAN_BENEFITS[selectedPlan].map((feature) => t(`subscription.${feature}`, { users: selectedPlanConfig.users })),
-                            ]
+                        {(isRestaurant
+                            ? RESTAURANT_SUBSCRIPTION_FEATURES[selectedPlan].features
+                            : selectedPlan === 'starter'
+                                ? [
+                                    `${selectedPlanConfig.stores} ${t('subscription.features.stores')}`,
+                                    `${selectedPlanConfig.users} ${t('subscription.features.users')}`,
+                                    t('subscription.starter_operations_benefit'),
+                                ]
+                                : [
+                                    ...(selectedPlan === 'pro' ? [t('subscription.pro_store_limit', { count: Number(selectedPlanConfig.stores) })] : []),
+                                    ...EXTRA_PLAN_BENEFITS[selectedPlan].map((feature) => t(`subscription.${feature}`, { users: selectedPlanConfig.users })),
+                                ]
                         ).map((feature) => (
                             <View key={feature} style={styles.featureRow}>
                                 <Ionicons name="checkmark" size={17} color={colors.primary} />

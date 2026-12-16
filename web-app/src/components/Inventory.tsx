@@ -36,6 +36,7 @@ import {
 import { exportInventory } from '../utils/ExportService';
 import {
     products as productsApi,
+    kitchen as kitchenApi,
     categories as categoriesApi,
     suppliers as suppliersApi,
     supplierProducts as supplierProductsApi,
@@ -130,6 +131,9 @@ export default function Inventory() {
         variants: [] as any[],
         modifier_groups: [] as any[],
         combo_components: [] as any[],
+        is_menu_item: true,
+        kitchen_station: 'Plats',
+        production_mode: 'on_demand' as 'on_demand' | 'prepped' | 'hybrid',
     });
 
     const [showVariantForm, setShowVariantForm] = useState(false);
@@ -858,6 +862,9 @@ export default function Inventory() {
             variants: [],
             modifier_groups: [],
             combo_components: [],
+            is_menu_item: true,
+            kitchen_station: currentFeatures?.restaurant_settings?.kitchen_stations?.[0] || 'Plats',
+            production_mode: 'on_demand',
         });
         setIsProductModalOpen(true);
     };
@@ -913,6 +920,9 @@ export default function Inventory() {
             variants: product.variants || [],
             modifier_groups: Array.isArray(product.modifier_groups) ? product.modifier_groups : [],
             combo_components: Array.isArray(product.combo_components) ? product.combo_components : [],
+            is_menu_item: product.is_menu_item !== false,
+            kitchen_station: product.kitchen_station || currentFeatures?.restaurant_settings?.kitchen_stations?.[0] || 'Plats',
+            production_mode: (product.production_mode as 'on_demand' | 'prepped' | 'hybrid') || 'on_demand',
         });
         setIsProductModalOpen(true);
     };
@@ -1470,9 +1480,40 @@ export default function Inventory() {
         return true;
     }, [supplierCoverageFilter, supplierLinksByProduct]);
 
+    const [restaurantCatalogTab, setRestaurantCatalogTab] = useState<'menu' | 'ingredients' | 'all'>('menu');
+    const [toggling86Id, setToggling86Id] = useState<string | null>(null);
+
+    const handleToggleSoldOut = async (product: any) => {
+        if (!product?.product_id || toggling86Id) return;
+        setToggling86Id(product.product_id);
+        try {
+            const res = await kitchenApi.toggle86(product.product_id);
+            setProducts((prev: any[]) =>
+                prev.map((item) =>
+                    item.product_id === product.product_id
+                        ? { ...item, is_sold_out: res.is_sold_out }
+                        : item
+                )
+            );
+        } catch (err) {
+            console.error('Failed to toggle 86:', err);
+        } finally {
+            setToggling86Id(null);
+        }
+    };
+
     const filteredProducts = useMemo(
-        () => safeProducts.filter(productMatchesSupplierCoverage),
-        [productMatchesSupplierCoverage, safeProducts],
+        () =>
+            safeProducts.filter((product) => {
+                if (!productMatchesSupplierCoverage(product)) return false;
+                if (currentFeatures?.is_restaurant) {
+                    const isMenuItem = product.is_menu_item !== false;
+                    if (restaurantCatalogTab === 'menu' && !isMenuItem) return false;
+                    if (restaurantCatalogTab === 'ingredients' && isMenuItem) return false;
+                }
+                return true;
+            }),
+        [productMatchesSupplierCoverage, safeProducts, currentFeatures?.is_restaurant, restaurantCatalogTab],
     );
 
     const filteredBulkPriceProducts = useMemo(
@@ -1958,8 +1999,36 @@ export default function Inventory() {
             ) : null}
             <header className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-8 md:mb-10">
                 <div>
-                    <h1 className="text-2xl md:text-3xl font-bold text-white mb-2">{t('common.stock')}</h1>
-                    <p className="theme-text-muted">{t('catalog.product_count', { count: productsTotal })}</p>
+                    <h1 className="text-2xl md:text-3xl font-bold text-white mb-2">
+                        {currentFeatures?.is_restaurant ? 'La Carte & Ingrédients' : t('common.stock')}
+                    </h1>
+                    <p className="theme-text-muted">
+                        {currentFeatures?.is_restaurant
+                            ? `${filteredProducts.length} élément${filteredProducts.length > 1 ? 's' : ''} affiché${filteredProducts.length > 1 ? 's' : ''} (${productsTotal} au total)`
+                            : t('catalog.product_count', { count: productsTotal })}
+                    </p>
+                    {currentFeatures?.is_restaurant && (
+                        <div className="mt-4 inline-flex flex-wrap gap-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
+                            {[
+                                { key: 'menu' as const, label: 'La Carte (Plats & Boissons)' },
+                                { key: 'ingredients' as const, label: 'Ingrédients & Matières' },
+                                { key: 'all' as const, label: 'Tout voir' },
+                            ].map((tab) => (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    onClick={() => setRestaurantCatalogTab(tab.key)}
+                                    className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                                        restaurantCatalogTab === tab.key
+                                            ? 'bg-primary text-white shadow-sm'
+                                            : 'text-slate-400 hover:text-white'
+                                    }`}
+                                >
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     {error && (
                         <div className="mt-4 inline-flex max-w-2xl flex-wrap items-center gap-2 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-2 text-xs font-semibold text-amber-200">
                             <AlertCircle size={14} />
@@ -2561,7 +2630,35 @@ export default function Inventory() {
                                                         </span>
                                                     )}
                                                 </span>
-                                                <span className="text-xs text-slate-400 font-mono uppercase">{p.sku || 'SANS-REF'}</span>
+                                                {currentFeatures?.is_restaurant ? (
+                                                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                                        <span className="text-xs text-slate-400">
+                                                            {p.is_menu_item === false
+                                                                ? 'Ingrédient / Matière première'
+                                                                : `Station : ${p.kitchen_station || 'Plats'} · ${p.production_mode === 'prepped' ? 'Préparé (stock)' : 'À la commande'}`}
+                                                        </span>
+                                                        {p.is_menu_item !== false && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    void handleToggleSoldOut(p);
+                                                                }}
+                                                                disabled={toggling86Id === p.product_id}
+                                                                className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider border transition ${
+                                                                    p.is_sold_out
+                                                                        ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 hover:bg-rose-500/30'
+                                                                        : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25'
+                                                                }`}
+                                                                title="Cliquer pour basculer disponible / épuisé (86)"
+                                                            >
+                                                                {p.is_sold_out ? 'Épuisé (86)' : 'Disponible'}
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-xs text-slate-400 font-mono uppercase">{p.sku || 'SANS-REF'}</span>
+                                                )}
                                                 {suppliersModuleOn && (
                                                 <span className={`mt-1 text-[11px] font-semibold ${supplyMeta.tone === 'rose' ? 'text-rose-300' : supplyMeta.tone === 'sky' ? 'text-sky-300' : 'text-emerald-300'}`}>
                                                     {supplyMeta.status}
@@ -3271,6 +3368,7 @@ export default function Inventory() {
                                         ))}
                                     </select>
                                 </div>
+                                {!currentFeatures?.is_restaurant ? (
                                 <div>
                                     <label className="block text-sm font-medium text-slate-300">SKU / Code-barres</label>
                                     <div className="relative">
@@ -3289,7 +3387,50 @@ export default function Inventory() {
                                         </button>
                                     </div>
                                 </div>
+                                ) : (
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-300">Station cuisine</label>
+                                    <select
+                                        value={form.kitchen_station}
+                                        onChange={(e) => setForm({ ...form, kitchen_station: e.target.value })}
+                                        className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2.5 text-white outline-none focus:border-primary/50 text-sm"
+                                    >
+                                        {(currentFeatures?.restaurant_settings?.kitchen_stations?.length
+                                            ? currentFeatures.restaurant_settings.kitchen_stations
+                                            : ['Plats', 'Entrées', 'Grillade', 'Desserts', 'Boissons']
+                                        ).map((st) => (
+                                            <option key={st} value={st} className="bg-slate-900">{st}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                )}
                             </div>
+
+                            {currentFeatures?.is_restaurant && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                                    <label className="flex items-center gap-2.5 text-sm font-semibold text-white cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={form.is_menu_item}
+                                            onChange={(e) => setForm({ ...form, is_menu_item: e.target.checked })}
+                                            className="h-4 w-4 accent-emerald-500"
+                                        />
+                                        Afficher sur la carte (Caisse)
+                                    </label>
+                                    <div>
+                                        <label className="block text-xs font-medium text-slate-400 mb-1">Mode de préparation</label>
+                                        <select
+                                            value={form.production_mode}
+                                            onChange={(e) => setForm({ ...form, production_mode: e.target.value as 'on_demand' | 'prepped' | 'hybrid' })}
+                                            className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-white outline-none text-xs"
+                                        >
+                                            <option value="on_demand" className="bg-slate-900">À la demande (minute)</option>
+                                            <option value="prepped" className="bg-slate-900">Préparé d’avance (stock)</option>
+                                            <option value="hybrid" className="bg-slate-900">Mixte (stock + minute)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            )}
 
                             <div>
                                 <label className="block text-sm font-medium text-slate-300">Type de produit</label>

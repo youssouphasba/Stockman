@@ -113,7 +113,7 @@ export default function RestaurantServiceSettingsPanel({ sector, foodProfile, on
                         </p>
                     </div>
                     <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-primary">
-                        Boutique
+                        Établissement
                     </span>
                 </div>
 
@@ -350,7 +350,6 @@ export default function RestaurantServiceSettingsPanel({ sector, foodProfile, on
                                     : []),
                                 { key: 'require_manager_pin_for_void', label: 'PIN gérant pour annuler un plat envoyé en cuisine', hint: 'Bloque l’annulation par un serveur sans code PIN gérant' },
                                 { key: 'require_manager_pin_for_discount', label: 'PIN gérant pour accorder une remise', hint: 'Protège contre les remises non autorisées' },
-                                { key: 'blind_cash_close', label: 'Clôture de caisse à l’aveugle', hint: 'Le caissier compte ses espèces avant de voir le théorique' },
                             ] as Array<{ key: keyof RestaurantServiceSettings; label: string; hint: string }>).map((item) => {
                                 const checked = Boolean(form[item.key]);
                                 return (

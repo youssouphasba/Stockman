@@ -59,7 +59,8 @@ class RestaurantAndFastFoodUnitTest(unittest.TestCase):
             self.assertEqual(f_resto["kitchen_urgency_minutes"], 15)
             self.assertTrue(f_resto["uses_tables"])
             self.assertTrue(f_resto["uses_reservations"])
-            self.assertFalse(f_resto["shows_stock_alerts"])
+            self.assertTrue(f_resto["shows_stock_alerts"])
+            self.assertTrue(f_resto["shows_crm"])
 
             f_ff = await server.get_user_features(_make_user("fast_food"))
             self.assertTrue(f_ff["is_restaurant"])
@@ -887,6 +888,436 @@ class RestaurantAndFastFoodUnitTest(unittest.TestCase):
                 created_at=now,
             )
             self.assertEqual((await read_guard(req, legacy_staff)).user_id, legacy_staff.user_id)
+
+        asyncio.run(_run())
+
+    def test_palier1_aliases_store_isolation_stockout_discount_pin_and_recipe_perm(self):
+        from datetime import datetime, timezone
+        import uuid
+        from fastapi import HTTPException
+
+        # 1. Extended hospitality aliases
+        self.assertEqual(normalize_sector("café"), "restaurant")
+        self.assertEqual(normalize_sector("bar"), "restaurant")
+        self.assertEqual(normalize_sector("cantine"), "restaurant")
+        self.assertEqual(normalize_sector("grillade"), "restaurant")
+        self.assertEqual(normalize_sector("food truck"), "fast_food")
+
+        async def _run():
+            now = datetime.now(timezone.utc)
+            owner_id = f"owner_{uuid.uuid4().hex[:8]}"
+            store_a = f"store_a_{uuid.uuid4().hex[:6]}"
+            store_b = f"store_b_{uuid.uuid4().hex[:6]}"
+            prod_zero = f"prod_zero_{uuid.uuid4().hex[:6]}"
+            prod_ok = f"prod_ok_{uuid.uuid4().hex[:6]}"
+
+            await server.db.stores.insert_one({"store_id": store_a, "user_id": owner_id, "name": "Resto A"})
+            await server.db.stores.insert_one({"store_id": store_b, "user_id": owner_id, "name": "Resto B"})
+            await server.db.users.insert_one({
+                "user_id": owner_id,
+                "email": f"{owner_id}@stockman.pro",
+                "name": "Gérant Multi",
+                "role": "shopkeeper",
+                "business_type": "restaurant",
+                "account_roles": ["org_admin", "billing_admin"],
+                "active_store_id": store_a,
+                "store_ids": [store_a, store_b],
+                "pos_pin_hash": server.pwd_context.hash("5678"),
+                "has_pos_pin": True,
+                "created_at": now,
+            })
+
+            owner_a = server.User(
+                user_id=owner_id,
+                email=f"{owner_id}@stockman.pro",
+                name="Gérant Multi",
+                role="shopkeeper",
+                business_type="restaurant",
+                account_roles=["org_admin", "billing_admin"],
+                active_store_id=store_a,
+                store_ids=[store_a, store_b],
+                effective_plan="pro",
+                effective_subscription_status="active",
+                can_write_data=True,
+                can_use_advanced_features=True,
+                created_at=now,
+            )
+            owner_b = owner_a.model_copy(update={"active_store_id": store_b})
+
+            # 2. Invalid numeric input returns 400 (not 500)
+            with self.assertRaises(HTTPException) as ctx_bad:
+                await server.update_restaurant_settings({"kitchen_urgency_minutes": "abc"}, owner_a)
+            self.assertEqual(ctx_bad.exception.status_code, 400)
+
+            # 3. Store A update does NOT contaminate Store B
+            await server.update_restaurant_settings(
+                {
+                    "restaurant_service_mode": "counter",
+                    "stockout_behavior": "block",
+                    "require_manager_pin_for_discount": True,
+                },
+                owner_a,
+            )
+            feat_a = await server.get_user_features(owner_a)
+            feat_b = await server.get_user_features(owner_b)
+            self.assertEqual(feat_a["restaurant_service_mode"], "counter")
+            self.assertEqual(feat_a["restaurant_settings"]["stockout_behavior"], "block")
+            self.assertEqual(feat_b["restaurant_service_mode"], "table")
+            self.assertEqual(feat_b["restaurant_settings"]["stockout_behavior"], "warn")
+
+            # 4. stockout_behavior == "block" rejects out-of-stock prepped dish
+            await server.db.products.insert_one({
+                "product_id": prod_zero,
+                "user_id": owner_id,
+                "store_id": store_a,
+                "name": "Tiep Épuisé",
+                "selling_price": 2500.0,
+                "purchase_price": 1000.0,
+                "quantity": 0,
+                "production_mode": "prepped",
+                "is_active": True,
+            })
+            await server.db.products.insert_one({
+                "product_id": prod_ok,
+                "user_id": owner_id,
+                "store_id": store_a,
+                "name": "Yassa Dispo",
+                "selling_price": 3000.0,
+                "purchase_price": 1200.0,
+                "quantity": 10,
+                "production_mode": "prepped",
+                "is_active": True,
+            })
+
+            with self.assertRaises(HTTPException) as ctx_stock:
+                await server.create_sale(
+                    server.SaleCreate(items=[{"product_id": prod_zero, "quantity": 1}], payment_method="cash"),
+                    owner_a,
+                )
+            self.assertEqual(ctx_stock.exception.status_code, 400)
+
+            # 5. require_manager_pin_for_discount blocks waiter discount without PIN and allows with owner PIN
+            waiter_a = server.User(
+                user_id=f"waiter_{uuid.uuid4().hex[:6]}",
+                parent_user_id=owner_id,
+                email="waiter_disc@stockman.pro",
+                name="Serveur Test",
+                role="staff",
+                business_type="restaurant",
+                account_roles=[],
+                permissions={"pos": "write", "kitchen": "read", "stock": "write", "staff": "none"},
+                effective_permissions={"pos": "write", "kitchen": "read", "stock": "write", "staff": "none"},
+                staff_role_preset="waiter",
+                active_store_id=store_a,
+                store_ids=[store_a],
+                can_write_data=True,
+                created_at=now,
+            )
+
+            with self.assertRaises(HTTPException) as ctx_disc:
+                await server.create_sale(
+                    server.SaleCreate(
+                        items=[{"product_id": prod_ok, "quantity": 1}],
+                        discount_amount=500.0,
+                        payment_method="cash",
+                    ),
+                    waiter_a,
+                )
+            self.assertEqual(ctx_disc.exception.status_code, 403)
+
+            ok_sale = await server.create_sale(
+                server.SaleCreate(
+                    items=[{"product_id": prod_ok, "quantity": 1}],
+                    discount_amount=500.0,
+                    payment_method="cash",
+                    manager_pin="5678",
+                ),
+                waiter_a,
+            )
+            self.assertEqual(ok_sale.total_amount, 2500.0)
+
+            # 6. Staff with stock:write can create a recipe (fixed nonexistent 'products' module bug)
+            created_recipe = await server.create_recipe(
+                server.RecipeCreate(
+                    name="Recette Yassa",
+                    output_quantity=1,
+                    output_unit="portion",
+                    ingredients=[{"product_id": prod_ok, "quantity": 1, "unit": "piece"}],
+                ),
+                waiter_a,
+            )
+            self.assertEqual(created_recipe["name"], "Recette Yassa")
+
+        asyncio.run(_run())
+
+
+
+    def test_palier2_and_3_bill_recall_toggle86_validation_and_stats(self):
+        import uuid
+        from datetime import datetime, timezone
+        from fastapi import HTTPException
+
+        async def _run():
+            now = datetime.now(timezone.utc)
+            owner_id = f"owner_p3_{uuid.uuid4().hex[:6]}"
+            store_id = f"store_p3_{uuid.uuid4().hex[:6]}"
+            owner = server.User(
+                user_id=owner_id,
+                email="owner_p3@stockman.pro",
+                name="Chef Patron",
+                role="shopkeeper",
+                business_type="restaurant",
+                account_roles=["restaurant"],
+                active_store_id=store_id,
+                store_ids=[store_id],
+                plan="enterprise",
+                can_write_data=True,
+                created_at=now,
+            )
+            no_pos_staff = server.User(
+                user_id=f"staff_nopos_{uuid.uuid4().hex[:6]}",
+                parent_user_id=owner_id,
+                email="nopos@stockman.pro",
+                name="Sans POS",
+                role="staff",
+                business_type="restaurant",
+                account_roles=[],
+                permissions={"pos": "none", "kitchen": "read", "stock": "none"},
+                effective_permissions={"pos": "none", "kitchen": "read", "stock": "none"},
+                active_store_id=store_id,
+                store_ids=[store_id],
+                can_write_data=True,
+                created_at=now,
+            )
+            await server.db.stores.insert_one({
+                "store_id": store_id,
+                "user_id": owner_id,
+                "name": "Table P3",
+                "business_type": "restaurant",
+            })
+
+            # 1. Validation & permissions
+            with self.assertRaises(HTTPException) as ctx_cap:
+                await server.create_table(server.TableCreate(name="Bad Table", capacity=0), owner)
+            self.assertEqual(ctx_cap.exception.status_code, 400)
+
+            with self.assertRaises(HTTPException) as ctx_perm:
+                await server.require_permission("pos", "read")(None, user=no_pos_staff)
+            self.assertEqual(ctx_perm.exception.status_code, 403)
+
+            # Staff with kitchen:read can read tables via require_any_read("pos", "kitchen"),
+            # while staff with neither pos nor kitchen is denied (403)
+            neither_staff = no_pos_staff.model_copy(update={
+                "permissions": {"pos": "none", "kitchen": "none", "stock": "none"},
+                "effective_permissions": {"pos": "none", "kitchen": "none", "stock": "none"},
+            })
+            with self.assertRaises(HTTPException) as ctx_res_perm:
+                await server.require_any_read("pos", "kitchen")(None, user=neither_staff)
+            self.assertEqual(ctx_res_perm.exception.status_code, 403)
+
+            # 2. Table seat -> waiter_name, bill -> bill_requested, free -> clears waiter_name
+            tb = await server.create_table(server.TableCreate(name="T-P3", capacity=4), owner)
+            seated = await server.table_action(tb["table_id"], "seat", {"covers": 3}, owner)
+            self.assertEqual(seated["status"], "occupied")
+            self.assertEqual(seated["waiter_name"], "Chef Patron")
+
+            billed = await server.table_action(tb["table_id"], "bill", {}, owner)
+            self.assertEqual(billed["status"], "bill_requested")
+
+            # 3. 86 toggle blocks sale, toggling back allows sale
+            prod_id = f"prod_p3_{uuid.uuid4().hex[:6]}"
+            await server.db.products.insert_one({
+                "product_id": prod_id,
+                "user_id": owner_id,
+                "store_id": store_id,
+                "name": "Thiéboudienne Spécial",
+                "selling_price": 3500.0,
+                "purchase_price": 1500.0,
+                "quantity": 10,
+                "production_mode": "made_to_order",
+                "is_active": True,
+            })
+
+            t86_on = await server.toggle_kitchen_product_86(prod_id, {}, owner)
+            self.assertTrue(t86_on["is_sold_out"])
+            with self.assertRaises(HTTPException) as ctx_86:
+                await server.create_sale(
+                    server.SaleCreate(items=[{"product_id": prod_id, "quantity": 1}], payment_method="cash"),
+                    owner,
+                )
+            self.assertEqual(ctx_86.exception.status_code, 400)
+
+            t86_off = await server.toggle_kitchen_product_86(prod_id, {}, owner)
+            self.assertFalse(t86_off["is_sold_out"])
+
+            # Invalid SaleCreate status / service_type rejected
+            with self.assertRaises(HTTPException) as ctx_st:
+                await server.create_sale(
+                    server.SaleCreate(items=[{"product_id": prod_id, "quantity": 1}], status="bogus"),
+                    owner,
+                )
+            self.assertEqual(ctx_st.exception.status_code, 400)
+
+            with self.assertRaises(HTTPException) as ctx_sv:
+                await server.create_sale(
+                    server.SaleCreate(items=[{"product_id": prod_id, "quantity": 1}], service_type="invalid_mode"),
+                    owner,
+                )
+            self.assertEqual(ctx_sv.exception.status_code, 400)
+
+            # 4. KDS serve -> ready -> recall -> pending
+            open_sale = await server.create_sale(
+                server.SaleCreate(
+                    items=[{"product_id": prod_id, "quantity": 2}],
+                    status="open",
+                    table_id=tb["table_id"],
+                    covers=2,
+                    service_type="dine_in",
+                ),
+                owner,
+            )
+            await server.send_to_kitchen(open_sale.sale_id, owner)
+            await server.serve_order(open_sale.sale_id, owner)
+            recalled = await server.recall_kitchen_order(open_sale.sale_id, owner)
+            self.assertEqual(recalled["sale_id"], open_sale.sale_id)
+            pending_list = await server.get_kitchen_pending(None, owner)
+            self.assertTrue(any(p["sale_id"] == open_sale.sale_id for p in pending_list))
+
+            # 5. Stats period & voided exclusion & bill_requested counted in tables_occupied
+            await server.db.tables.update_one(
+                {"table_id": tb["table_id"]},
+                {"$set": {"status": "bill_requested"}},
+            )
+            await server.db.sales.insert_one({
+                "sale_id": f"sale_stats_{uuid.uuid4().hex[:6]}",
+                "user_id": owner_id,
+                "store_id": store_id,
+                "status": "completed",
+                "total_amount": 3500.0,
+                "covers": 2,
+                "items": [
+                    {"product_id": prod_id, "product_name": "Thiéboudienne Spécial", "quantity": 1, "total": 3500.0},
+                    {"product_id": prod_id, "product_name": "Plat Annulé", "quantity": 5, "total": 0.0, "voided": True},
+                ],
+                "created_at": now,
+            })
+            stats = await server.get_restaurant_stats("7d", owner)
+            self.assertEqual(stats["period"], "7d")
+            self.assertEqual(stats["tables_occupied"], 1)
+            dish_names = [d["name"] for d in stats["top_dishes"]]
+            self.assertIn("Thiéboudienne Spécial", dish_names)
+            self.assertNotIn("Plat Annulé", dish_names)
+
+            # Freeing table with an open order raises 409; after closing the order, freeing clears waiter_name
+            with self.assertRaises(HTTPException) as ctx_free:
+                await server.table_action(tb["table_id"], "free", {}, owner)
+            self.assertEqual(ctx_free.exception.status_code, 409)
+
+            await server.db.sales.update_one({"sale_id": open_sale.sale_id}, {"$set": {"status": "completed"}})
+            await server.db.tables.update_one({"table_id": tb["table_id"]}, {"$set": {"current_sale_id": None}})
+            freed = await server.table_action(tb["table_id"], "free", {}, owner)
+            self.assertEqual(freed["status"], "free")
+            self.assertIsNone(freed["waiter_name"])
+
+        asyncio.run(_run())
+
+
+
+    def test_palier4_fiscal_ledger_z_closure_and_food_cost(self):
+        import uuid
+        from datetime import datetime, timezone
+        from fastapi import HTTPException
+
+        async def _run():
+            now = datetime.now(timezone.utc)
+            owner_id = f"owner_p4_{uuid.uuid4().hex[:6]}"
+            store_id = f"store_p4_{uuid.uuid4().hex[:6]}"
+            owner = server.User(
+                user_id=owner_id,
+                email="owner_p4@stockman.pro",
+                name="Gérant P4",
+                role="shopkeeper",
+                business_type="restaurant",
+                country_code="SN",
+                account_roles=["restaurant"],
+                active_store_id=store_id,
+                store_ids=[store_id],
+                plan="enterprise",
+                can_write_data=True,
+                created_at=now,
+            )
+            await server.db.users.insert_one({
+                "user_id": owner_id,
+                "business_type": "restaurant",
+                "country_code": "SN",
+            })
+            await server.db.stores.insert_one({
+                "store_id": store_id,
+                "user_id": owner_id,
+                "name": "Le Dakar P4",
+                "business_type": "restaurant",
+            })
+
+            # 1. Fiscal ledger is now enabled for restaurants (returns Africa/Dakar, not None)
+            tz = await server._fiscal_ledger_timezone(owner_id)
+            self.assertEqual(tz, "Africa/Dakar")
+
+            # 2. Open cash session with 20 000 FCFA
+            opened = await server.open_restaurant_cash_session(
+                {"opening_cash": 20000, "service_label": "Service Midi"},
+                owner,
+            )
+            self.assertTrue(opened["open"])
+            self.assertEqual(opened["session"]["opening_cash"], 20000.0)
+
+            # Second open while already open raises 409
+            with self.assertRaises(HTTPException) as ctx_dup:
+                await server.open_restaurant_cash_session({"opening_cash": 10000}, owner)
+            self.assertEqual(ctx_dup.exception.status_code, 409)
+
+            # Insert a completed sale with food cost (selling 10000, purchase 3000 -> 30% food cost)
+            await server.db.sales.insert_one({
+                "sale_id": f"sale_p4_{uuid.uuid4().hex[:6]}",
+                "user_id": owner_id,
+                "store_id": store_id,
+                "status": "completed",
+                "service_type": "dine_in",
+                "payment_method": "cash",
+                "total_amount": 10000.0,
+                "covers": 2,
+                "tip_amount": 500.0,
+                "discount_amount": 0.0,
+                "items": [
+                    {"product_id": "p1", "product_name": "Yassa Poulet", "quantity": 2, "selling_price": 5000.0, "purchase_price": 1500.0, "total": 10000.0},
+                ],
+                "created_at": datetime.now(timezone.utc),
+            })
+
+            # 3. Current session summary & stats expose food_cost_percent = 30.0 & expected_cash = 30000
+            cur = await server.get_current_restaurant_cash_session(owner)
+            self.assertTrue(cur["open"])
+            self.assertEqual(cur["summary"]["food_cost_percent"], 30.0)
+            self.assertEqual(cur["summary"]["expected_cash"], 30000.0)
+            self.assertEqual(cur["summary"]["tips_total"], 500.0)
+
+            stats = await server.get_restaurant_stats("today", owner)
+            self.assertEqual(stats["food_cost_percent"], 30.0)
+            self.assertEqual(stats["avg_per_cover"], 5000)
+            self.assertEqual(stats["channel_breakdown"]["dine_in"]["count"], 1)
+
+            # 4. Close session with 29 500 counted -> variance = -500 and immutable Z-YYYY-0001
+            z = await server.close_restaurant_cash_session({"counted_cash": 29500, "notes": "Monnaie manquante"}, owner)
+            self.assertTrue(z["z_number"].startswith(f"Z-{now.year}-"))
+            self.assertEqual(z["expected_cash"], 30000.0)
+            self.assertEqual(z["counted_cash"], 29500.0)
+            self.assertEqual(z["cash_variance"], -500.0)
+
+            # Session is now closed and Z report appears in history
+            cur_after = await server.get_current_restaurant_cash_session(owner)
+            self.assertFalse(cur_after["open"])
+            z_list = await server.list_restaurant_z_reports(owner)
+            self.assertEqual(len(z_list), 1)
+            self.assertEqual(z_list[0]["z_number"], z["z_number"])
 
         asyncio.run(_run())
 

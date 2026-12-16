@@ -7,7 +7,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
     Factory, Plus, ChefHat, ClipboardList, ShoppingBag, Leaf,
     Play, CheckCircle2, XCircle, Trash2, Settings2, Flame,
-    Calendar, DollarSign, AlertTriangle, Loader2
+    Calendar, DollarSign, AlertTriangle, Loader2, Pencil
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { production, products as productsApi, Recipe, ProductionOrder, ProductionDashboard } from '../services/api';
@@ -49,13 +49,16 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
     const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
     const [selectedOrder, setSelectedOrder] = useState<ProductionOrder | null>(null);
 
-    // Recipe form
+    // Recipe form (create & edit)
+    const [editingRecipeId, setEditingRecipeId] = useState<string | null>(null);
     const [recipeName, setRecipeName] = useState('');
     const [recipeCategory, setRecipeCategory] = useState('');
     const [outputQty, setOutputQty] = useState('1');
-    const [outputUnit, setOutputUnit] = useState('pièce');
+    const [outputUnit, setOutputUnit] = useState('portion');
     const [prepTime, setPrepTime] = useState('0');
     const [instructions, setInstructions] = useState('');
+    const [recipeIngredients, setRecipeIngredients] = useState<Array<{ product_id: string; name?: string; quantity: number; unit: string }>>([]);
+    const [allCatalogProducts, setAllCatalogProducts] = useState<any[]>([]);
 
     // Produce form
     const [batchMultiplier, setBatchMultiplier] = useState('1');
@@ -80,8 +83,9 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
             setDashboard(d);
             const resp = await productsApi.list(undefined, 0, 200);
             const all = resp.items || resp;
-            setRawMaterials(all.filter((p: any) => p.product_type === 'raw_material'));
-            setShopProducts(all.filter((p: any) => !p.product_type || p.product_type === 'standard'));
+            setAllCatalogProducts(Array.isArray(all) ? all : []);
+            setRawMaterials((Array.isArray(all) ? all : []).filter((p: any) => p.product_type === 'raw_material'));
+            setShopProducts((Array.isArray(all) ? all : []).filter((p: any) => !p.product_type || p.product_type === 'standard'));
         } catch (e) {
             console.error(e);
         } finally {
@@ -92,22 +96,71 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
     useEffect(() => { loadData(); }, [loadData]);
 
     // ─── Recipe CRUD ───
-    const handleCreateRecipe = async () => {
+    const openCreateRecipeModal = () => {
+        setEditingRecipeId(null);
+        setRecipeName('');
+        setRecipeCategory('');
+        setOutputQty('1');
+        setOutputUnit('portion');
+        setPrepTime('0');
+        setInstructions('');
+        setRecipeIngredients([]);
+        setError(null);
+        setShowNewRecipe(true);
+    };
+
+    const openEditRecipeModal = (recipe: Recipe) => {
+        setEditingRecipeId(recipe.recipe_id);
+        setRecipeName(recipe.name || '');
+        setRecipeCategory(recipe.category || '');
+        setOutputQty(String(recipe.output_quantity ?? 1));
+        setOutputUnit(recipe.output_unit || 'portion');
+        setPrepTime(String(recipe.prep_time_min ?? 0));
+        setInstructions(recipe.instructions || '');
+        setRecipeIngredients(
+            (recipe.ingredients || []).map((ing) => ({
+                product_id: ing.product_id,
+                name: ing.name,
+                quantity: Number(ing.quantity || 1),
+                unit: ing.unit || 'g',
+            }))
+        );
+        setError(null);
+        setShowNewRecipe(true);
+    };
+
+    const handleSaveRecipe = async () => {
         if (!recipeName.trim() || submitting) return;
         setSubmitting(true);
         setError(null);
-        try {
-            await production.recipes.create({
-                name: recipeName.trim(),
-                category: recipeCategory || undefined,
-                output_quantity: parseFloat(outputQty) || 1,
-                output_unit: outputUnit,
-                prep_time_min: parseInt(prepTime) || 0,
-                instructions: instructions || undefined,
-                ingredients: [],
+        const cleanedIngredients = recipeIngredients
+            .filter((ing) => ing.product_id && Number(ing.quantity) > 0)
+            .map((ing) => {
+                const prod = allCatalogProducts.find((p: any) => p.product_id === ing.product_id);
+                return {
+                    product_id: ing.product_id,
+                    name: prod?.name || ing.name || ing.product_id,
+                    quantity: Number(ing.quantity),
+                    unit: ing.unit || prod?.unit || 'g',
+                };
             });
+        const payload = {
+            name: recipeName.trim(),
+            category: recipeCategory || undefined,
+            output_quantity: parseFloat(outputQty) || 1,
+            output_unit: outputUnit,
+            prep_time_min: parseInt(prepTime) || 0,
+            instructions: instructions || undefined,
+            ingredients: cleanedIngredients,
+        };
+        try {
+            if (editingRecipeId) {
+                await production.recipes.update(editingRecipeId, payload);
+            } else {
+                await production.recipes.create(payload);
+            }
             setShowNewRecipe(false);
-            setRecipeName(''); setRecipeCategory(''); setOutputQty('1'); setOutputUnit('pièce'); setPrepTime('0'); setInstructions('');
+            setEditingRecipeId(null);
             loadData();
         } catch (e: any) {
             setError(e?.message || t('common.error'));
@@ -213,8 +266,8 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
                     {t('production.title', 'Production')}
                 </h1>
                 {activeTab === 'recipes' && (
-                    <button onClick={() => setShowNewRecipe(true)} className={btn('bg-secondary hover:bg-secondary/80 text-white shadow-lg shadow-secondary/20')}>
-                        <Plus size={18} /> {t('production.new_recipe', 'Nouvelle recette')}
+                    <button onClick={openCreateRecipeModal} className={btn('bg-secondary hover:bg-secondary/80 text-white shadow-lg shadow-secondary/20')}>
+                        <Plus size={18} /> {t('production.new_recipe', 'Nouvelle fiche technique')}
                     </button>
                 )}
                 {activeTab === 'shop' && onNavigate && (
@@ -280,9 +333,14 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
                                             <span className="text-xs px-2 py-0.5 rounded-md bg-secondary/20 text-secondary mt-1 inline-block">{recipe.category}</span>
                                         )}
                                     </div>
-                                    <button onClick={() => handleDeleteRecipe(recipe)} className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-all">
-                                        <Trash2 size={15} />
-                                    </button>
+                                    <div className="flex items-center gap-1">
+                                        <button onClick={() => openEditRecipeModal(recipe)} title="Modifier la fiche technique" className="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition-all">
+                                            <Pencil size={15} />
+                                        </button>
+                                        <button onClick={() => handleDeleteRecipe(recipe)} className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-all">
+                                            <Trash2 size={15} />
+                                        </button>
+                                    </div>
                                 </div>
 
                                 {recipe.ingredients.length > 0 && (
@@ -422,38 +480,120 @@ export default function ProductionView({ onNavigate }: { onNavigate?: (page: str
                 </div>
             )}
 
-            {/* Create Recipe Modal */}
+            {/* Create / Edit Recipe Modal */}
             {showNewRecipe && (
                 <Modal onClose={() => setShowNewRecipe(false)}>
                     <div className="flex justify-between items-center mb-5">
-                        <h2 className="text-lg font-black text-white">{t('production.new_recipe', 'Nouvelle recette')}</h2>
+                        <h2 className="text-lg font-black text-white">
+                            {editingRecipeId ? 'Modifier la fiche technique' : t('production.new_recipe', 'Nouvelle fiche technique')}
+                        </h2>
                         <button onClick={() => setShowNewRecipe(false)} className="text-slate-400 hover:text-white"><XCircle size={22} /></button>
                     </div>
                     {error && <p className="mb-3 text-sm text-red-400 bg-red-500/10 rounded-xl px-3 py-2">{error}</p>}
-                    <Field className="mb-4" label={t('production.recipe_name', 'Nom de la recette')}>
-                        <input className={input} value={recipeName} onChange={e => setRecipeName(e.target.value)} placeholder="Ex: Baguette tradition" />
+                    <Field className="mb-4" label={t('production.recipe_name', 'Nom de la fiche technique')}>
+                        <input className={input} value={recipeName} onChange={e => setRecipeName(e.target.value)} placeholder="Ex. : Thiéboudienne, Baguette tradition" />
                     </Field>
                     <Field className="mb-4" label={t('production.category', 'Catégorie')}>
-                        <input className={input} value={recipeCategory} onChange={e => setRecipeCategory(e.target.value)} placeholder="Ex: Pains, Viennoiseries" />
+                        <input className={input} value={recipeCategory} onChange={e => setRecipeCategory(e.target.value)} placeholder="Ex. : Plats, Grillades, Pains" />
                     </Field>
                     <div className="grid grid-cols-2 gap-3">
                         <Field className="mb-4" label={t('production.output_qty', 'Qté produite')}>
                             <input className={input} type="number" value={outputQty} onChange={e => setOutputQty(e.target.value)} />
                         </Field>
                         <Field className="mb-4" label={t('production.output_unit', 'Unité')}>
-                            <input className={input} value={outputUnit} onChange={e => setOutputUnit(e.target.value)} placeholder="pièce" />
+                            <input className={input} value={outputUnit} onChange={e => setOutputUnit(e.target.value)} placeholder="portion" />
                         </Field>
                     </div>
                     <Field className="mb-4" label={t('production.prep_time', 'Temps préparation (min)')}>
                         <input className={input} type="number" value={prepTime} onChange={e => setPrepTime(e.target.value)} />
                     </Field>
+
+                    {/* Ingredients Editor */}
+                    <div className="mb-4 space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                        <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                                Ingrédients ({recipeIngredients.length})
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const firstProd = rawMaterials[0] || allCatalogProducts[0];
+                                    setRecipeIngredients((prev) => [
+                                        ...prev,
+                                        {
+                                            product_id: firstProd?.product_id || '',
+                                            name: firstProd?.name || '',
+                                            quantity: 1,
+                                            unit: firstProd?.unit || 'g',
+                                        },
+                                    ]);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-primary/20 px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary/30"
+                            >
+                                <Plus size={13} /> Ajouter un ingrédient
+                            </button>
+                        </div>
+                        {recipeIngredients.length === 0 ? (
+                            <p className="text-xs text-slate-500">Ajoutez les ingrédients pour calculer le coût matière et la marge réelle.</p>
+                        ) : (
+                            <div className="space-y-2">
+                                {recipeIngredients.map((ing, idx) => (
+                                    <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                                        <select
+                                            value={ing.product_id}
+                                            onChange={(e) => {
+                                                const prod = allCatalogProducts.find((p: any) => p.product_id === e.target.value);
+                                                setRecipeIngredients((prev) => prev.map((row, i) => i === idx ? {
+                                                    ...row,
+                                                    product_id: e.target.value,
+                                                    name: prod?.name || row.name,
+                                                    unit: prod?.unit || row.unit,
+                                                } : row));
+                                            }}
+                                            className="col-span-6 rounded-lg border border-white/10 bg-[#1a2030] px-2 py-1.5 text-xs text-white outline-none"
+                                        >
+                                            <option value="">Choisir un ingrédient…</option>
+                                            {allCatalogProducts.map((p: any) => (
+                                                <option key={p.product_id} value={p.product_id}>
+                                                    {p.name}{p.product_type === 'raw_material' ? ' (Ingrédient)' : ''}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <input
+                                            type="number"
+                                            step="any"
+                                            min={0}
+                                            value={ing.quantity}
+                                            onChange={(e) => setRecipeIngredients((prev) => prev.map((row, i) => i === idx ? { ...row, quantity: Number(e.target.value) || 0 } : row))}
+                                            className="col-span-3 rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-white outline-none"
+                                            placeholder="Qté"
+                                        />
+                                        <input
+                                            type="text"
+                                            value={ing.unit}
+                                            onChange={(e) => setRecipeIngredients((prev) => prev.map((row, i) => i === idx ? { ...row, unit: e.target.value } : row))}
+                                            className="col-span-2 rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-white outline-none"
+                                            placeholder="Unité"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setRecipeIngredients((prev) => prev.filter((_, i) => i !== idx))}
+                                            className="col-span-1 flex justify-center text-slate-400 hover:text-rose-400"
+                                        >
+                                            <Trash2 size={14} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
                     <Field className="mb-4" label={t('production.instructions', 'Instructions (optionnel)')}>
                         <textarea className={`${input} h-20 resize-none`} value={instructions} onChange={e => setInstructions(e.target.value)} placeholder="Étapes de préparation..." />
                     </Field>
-                    <p className="text-xs text-slate-500 italic mb-4">{t('production.ingredients_later', '💡 Vous pourrez ajouter les ingrédients après la création.')}</p>
-                    <button onClick={handleCreateRecipe} disabled={submitting || !recipeName.trim()}
+                    <button onClick={handleSaveRecipe} disabled={submitting || !recipeName.trim()}
                         className="w-full py-3 bg-secondary hover:bg-secondary/80 disabled:opacity-50 text-white font-bold rounded-xl transition-all">
-                        {submitting ? '...' : t('production.create_recipe', 'Créer la recette')}
+                        {submitting ? '...' : editingRecipeId ? 'Enregistrer la fiche technique' : 'Créer la fiche technique'}
                     </button>
                 </Modal>
             )}

@@ -10,7 +10,7 @@ export async function getRestaurantPendingSyncCount(): Promise<number> {
 
 export async function applyOfflineTableAction(
   tableId: string,
-  action: 'reserve' | 'seat' | 'clean' | 'free',
+  action: 'reserve' | 'seat' | 'clean' | 'free' | 'bill',
   data?: { covers?: number },
 ): Promise<any> {
   const list = (await cache.get<any[]>('/tables')) || [];
@@ -19,9 +19,11 @@ export async function applyOfflineTableAction(
       ? 'reserved'
       : action === 'seat'
         ? 'occupied'
-        : action === 'clean'
-          ? 'cleaning'
-          : 'free';
+        : action === 'bill'
+          ? 'bill_requested'
+          : action === 'clean'
+            ? 'cleaning'
+            : 'free';
   let updatedItem: any = null;
   const nextList = list.map((tb) => {
     if (tb.table_id !== tableId) return tb;

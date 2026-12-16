@@ -40,6 +40,7 @@ import {
 import Image from 'next/image';
 import { useTranslation } from 'react-i18next';
 import { getAccessContext, hasPlatformModule } from '../utils/access';
+import { isRestaurantSector } from '../../../shared/restaurant';
 import type { UserPermissions } from '../services/api';
 import StaffPinSwitchModal from './StaffPinSwitchModal';
 import { KeyRound } from 'lucide-react';
@@ -91,7 +92,19 @@ type SidebarGroup = {
     operational?: boolean;
 };
 
-type SidebarEntry = SidebarItem | (SidebarGroup & { children: SidebarItem[] });
+type SidebarSectionHeader = {
+    id: string;
+    type: 'section';
+    label: string;
+    badge?: string;
+    accent?: 'service' | 'gestion';
+};
+
+type SidebarEntry = SidebarSectionHeader | SidebarItem | (SidebarGroup & { children: SidebarItem[] });
+
+function isSectionHeader(entry: SidebarEntry): entry is SidebarSectionHeader {
+    return 'type' in entry && entry.type === 'section';
+}
 
 function isGroup(entry: SidebarEntry): entry is SidebarGroup {
     return 'children' in entry;
@@ -128,7 +141,7 @@ export default function Sidebar({
     }, [user?.user_id, user?.plan]);
 
     const sector = features?.sector || '';
-    const isRestaurant = features?.is_restaurant ?? ['restaurant', 'fast_food', 'traiteur'].includes(sector);
+    const isRestaurant = features?.is_restaurant ?? isRestaurantSector(sector);
     const isFastFood = sector === 'fast_food';
     const isTraiteur = sector === 'traiteur';
     const isCounterOnly = isRestaurant && features?.restaurant_service_mode === 'counter';
@@ -168,28 +181,43 @@ export default function Sidebar({
         },
     ];
 
+    const serviceModeBadge =
+        features?.restaurant_service_mode === 'counter'
+            ? 'Comptoir'
+            : features?.restaurant_service_mode === 'hybrid'
+                ? 'Hybride'
+                : 'À table';
+
     const menuEntries: SidebarEntry[] = isRestaurant ? [
-        // ── RESTAURANT ──────────────────────────────────────────
-        { id: 'dashboard', icon: LayoutDashboard, label: t('dashboard.title'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'dashboard' },
-        { id: 'multi_stores', icon: Store, label: t('sidebar.multi_stores'), roles: ['shopkeeper', 'staff', 'admin'], accountRole: 'org_admin', managerOnly: true },
-        { id: 'pos', icon: ShoppingCart, label: t('sidebar.pos'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' },
+        // ── ESPACE SERVICE (en direct pendant le coup de feu) ──
+        { id: 'sec_service', type: 'section', label: 'Service', badge: serviceModeBadge, accent: 'service' },
         ...(!isCounterOnly ? [
-            { id: 'tables', icon: UtensilsCrossed, label: t('sidebar.tables'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions },
-            ...(!isTraiteur ? [{ id: 'reservations', icon: CalendarCheck, label: t('sidebar.reservations'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions }] : []),
+            { id: 'tables', icon: UtensilsCrossed, label: 'Salle & Tables', roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions },
         ] : []),
-        { id: 'kitchen', icon: ChefHat, label: isTraiteur ? 'Atelier / Préparation' : t('sidebar.kitchen'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'kitchen' as keyof UserPermissions },
-        { id: 'production', icon: Factory, label: t('sidebar.recipes'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
-        ...(isTraiteur ? [
-            { id: 'inventory', icon: Package, label: t('common.stock'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
-            { id: 'crm', icon: Users, label: t('tabs.crm'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'crm' as keyof UserPermissions },
+        { id: 'pos', icon: ShoppingCart, label: isCounterOnly ? 'Comptoir & Caisse' : 'Caisse & Additions', roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' },
+        { id: 'kitchen', icon: ChefHat, label: isTraiteur ? 'Atelier / Préparation' : 'Cuisine (KDS)', roles: ['shopkeeper', 'staff', 'admin'], permission: 'kitchen' as keyof UserPermissions },
+        ...(!isCounterOnly && !isTraiteur ? [
+            { id: 'reservations', icon: CalendarCheck, label: t('sidebar.reservations'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions },
         ] : []),
-        ...((isFastFood || isTraiteur) ? [
-            { id: 'alerts', icon: AlertCircle, label: t('tabs.alerts'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
-            ...(ecommerceSite?.enabled ? [{ id: 'ecommerce', icon: Globe, label: t('sidebar.ecommerce', 'E-commerce'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions }] : []),
+        ...(ecommerceSite?.enabled ? [
+            { id: 'orders', icon: ClipboardList, label: 'Commandes en ligne', roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions },
+        ] : []),
+
+        // ── ESPACE GESTION (back-office gérant) ───────────────
+        { id: 'sec_gestion', type: 'section', label: 'Gestion', accent: 'gestion' },
+        { id: 'dashboard', icon: LayoutDashboard, label: t('dashboard.title'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'dashboard' },
+        { id: 'inventory', icon: UtensilsCrossed, label: 'Carte & Ingrédients', roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
+        { id: 'production', icon: Factory, label: 'Fiches techniques', roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
+        { id: 'alerts', icon: AlertCircle, label: 'Alertes Ingrédients', roles: ['shopkeeper', 'staff', 'admin'], permission: 'stock' as keyof UserPermissions },
+        { id: 'crm', icon: Users, label: 'Clients & Ardoises', roles: ['shopkeeper', 'staff', 'admin'], permission: 'crm' as keyof UserPermissions },
+        { id: 'suppliers', icon: Truck, label: 'Fournisseurs', roles: ['shopkeeper', 'staff', 'admin'], permission: 'suppliers' as keyof UserPermissions },
+        ...(ecommerceSite?.enabled ? [
+            { id: 'ecommerce', icon: Globe, label: 'Menu & Commande en ligne', roles: ['shopkeeper', 'staff', 'admin'], permission: 'pos' as keyof UserPermissions },
         ] : []),
         { id: 'accounting', icon: TrendingUp, label: t('admin.segments.finance'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'accounting' },
         { id: 'reports', icon: FileText, label: t('sidebar.reports'), roles: ['shopkeeper', 'staff', 'admin'], permission: 'accounting' },
         { id: 'staff', icon: UserCheck, label: t('sidebar.staff'), roles: ['shopkeeper', 'admin', 'staff'], permission: 'staff' },
+        { id: 'multi_stores', icon: Store, label: 'Mes établissements', roles: ['shopkeeper', 'staff', 'admin'], accountRole: 'org_admin', managerOnly: true },
         {
             id: 'system_group', icon: Clock, label: t('sidebar.system'), roles: ['shopkeeper', 'staff', 'admin'], accountRole: 'org_admin', managerOnly: true,
             children: [{ id: 'activity', icon: Clock, label: t('sidebar.system_history'), roles: ['shopkeeper', 'staff', 'admin'], accountRole: 'org_admin' }],
@@ -766,7 +794,7 @@ export default function Sidebar({
                     <div className="mb-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
                         <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.16em] text-slate-500">
                             <Store size={13} className="text-primary" />
-                            <span>{t('sidebar.store_switcher.title', { defaultValue: 'Boutique active' })}</span>
+                            <span>{isRestaurant ? 'Établissement actif' : t('sidebar.store_switcher.title', { defaultValue: 'Boutique active' })}</span>
                         </div>
                         <p className="mt-2 truncate text-sm font-bold text-white">
                             {activeStore?.name || user?.store_name || t('sidebar.store_switcher.empty', { defaultValue: 'Aucune boutique active' })}
@@ -797,7 +825,21 @@ export default function Sidebar({
                 {/* Navigation */}
                 <nav className="flex-1 flex flex-col gap-0.5 overflow-y-auto custom-scrollbar pr-1">
                     {filteredMenuEntries.map(entry =>
-                        isGroup(entry) ? renderGroup(entry) : renderItem(entry)
+                        isSectionHeader(entry) ? (
+                            <div
+                                key={entry.id}
+                                className={`flex items-center justify-between px-3 ${entry.accent === 'gestion' ? 'mt-4 pt-3 border-t border-white/10' : 'mt-1'} mb-1`}
+                            >
+                                <span className={`text-[10px] font-black uppercase tracking-[0.18em] ${entry.accent === 'service' ? 'text-emerald-400' : 'text-slate-500'}`}>
+                                    {entry.label}
+                                </span>
+                                {entry.badge && (
+                                    <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                                        {entry.badge}
+                                    </span>
+                                )}
+                            </div>
+                        ) : isGroup(entry) ? renderGroup(entry) : renderItem(entry)
                     )}
                 </nav>
 

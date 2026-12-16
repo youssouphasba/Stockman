@@ -4,6 +4,7 @@ import {
     ChefHat, Clock, RefreshCw, CheckCircle2, CheckCheck,
     Utensils, Zap, Coffee, Salad, Beef,
 } from 'lucide-react';
+import { DEFAULT_KITCHEN_STATIONS, matchesKitchenStation } from '../../../shared/restaurant';
 
 // ─── API helper (request not exported from api.ts) ────────────────────────────
 
@@ -142,9 +143,10 @@ interface TicketCardProps {
     urgencyMs: number;
     onItemReady: (saleId: string, itemIdx: number, checked: boolean) => void;
     onServed: (saleId: string) => void;
+    onToggle86: (productId: string, productName: string) => void;
 }
 
-function TicketCard({ ticket, readyItems, warningMs, urgencyMs, onItemReady, onServed }: TicketCardProps) {
+function TicketCard({ ticket, readyItems, warningMs, urgencyMs, onItemReady, onServed, onToggle86 }: TicketCardProps) {
     const ms = elapsedMs(ticket.kitchen_sent_at);
     const urgent = ms >= urgencyMs;
     const warning = !urgent && ms >= warningMs;
@@ -281,6 +283,16 @@ function TicketCard({ ticket, readyItems, warningMs, urgencyMs, onItemReady, onS
                                             {displayNote}
                                         </span>
                                     )}
+                                    {item.product_id && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onToggle86(item.product_id!, item.product_name)}
+                                            className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 transition"
+                                            title="Basculer en épuisé (86) sur la caisse"
+                                        >
+                                            Épuisé (86)
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -334,7 +346,9 @@ export default function KitchenDisplay() {
     const [warningMinutes, setWarningMinutes] = useState(10);
     const [urgencyMinutes, setUrgencyMinutes] = useState(15);
     const [soundAlertEnabled, setSoundAlertEnabled] = useState(true);
-    const [customStations, setCustomStations] = useState<string[]>([]);
+    const [customStations, setCustomStations] = useState<string[]>([...DEFAULT_KITCHEN_STATIONS]);
+    const [serviceMode, setServiceMode] = useState<'table' | 'counter' | 'hybrid'>('table');
+    const [actionError, setActionError] = useState<string | null>(null);
     // Map of sale_id → Set of ready item indices
     const [readyMap, setReadyMap] = useState<Map<string, Set<number>>>(new Map());
     const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
@@ -344,12 +358,15 @@ export default function KitchenDisplay() {
     useEffect(() => {
         apiRequest<any>('/user/features')
             .then((f) => {
+                if (f?.restaurant_service_mode === 'counter' || f?.restaurant_service_mode === 'hybrid' || f?.restaurant_service_mode === 'table') {
+                    setServiceMode(f.restaurant_service_mode);
+                }
                 const rs = f?.restaurant_settings;
                 if (rs) {
                     setWarningMinutes(Number(rs.kitchen_warning_minutes || 10));
                     setUrgencyMinutes(Number(rs.kitchen_urgency_minutes || 15));
                     setSoundAlertEnabled(rs.kitchen_sound_alert !== false);
-                    if (Array.isArray(rs.kitchen_stations)) setCustomStations(rs.kitchen_stations);
+                    if (Array.isArray(rs.kitchen_stations) && rs.kitchen_stations.length > 0) setCustomStations(rs.kitchen_stations);
                 } else if (typeof f?.kitchen_urgency_minutes === 'number') {
                     setUrgencyMinutes(f.kitchen_urgency_minutes);
                 } else if (f?.restaurant_service_mode === 'counter' || f?.sector === 'fast_food') {
@@ -426,10 +443,11 @@ export default function KitchenDisplay() {
         });
 
         // API call
+        setActionError(null);
         try {
             await apiRequest(`/kitchen/${saleId}/items/${itemIdx}/ready`, 'PUT', { ready: checked });
-        } catch (err) {
-            console.warn('Failed to mark item ready, keeping local state:', err);
+        } catch (err: any) {
+            setActionError(err?.message || 'Impossible de mettre à jour le statut en cuisine.');
         }
     }, []);
 
@@ -444,16 +462,50 @@ export default function KitchenDisplay() {
         });
     }, []);
 
+    const [infoBanner, setInfoBanner] = useState<string | null>(null);
+
+    const handleToggle86 = useCallback(async (productId: string, productName: string) => {
+        setActionError(null);
+        setInfoBanner(null);
+        try {
+            const res = await apiRequest<{ is_sold_out: boolean; name?: string }>(
+                `/kitchen/products/${productId}/toggle-86`,
+                'POST',
+                {}
+            );
+            setInfoBanner(
+                res.is_sold_out
+                    ? `« ${res.name || productName} » marqué épuisé (86) sur la caisse.`
+                    : `« ${res.name || productName} » remis disponible sur la caisse.`
+            );
+        } catch (err: any) {
+            setActionError(err?.message || "Impossible de mettre à jour la disponibilité du plat.");
+        }
+    }, []);
+
+    const handleRecall = useCallback(async (saleId: string) => {
+        setActionError(null);
+        setInfoBanner(null);
+        try {
+            await apiRequest(`/sales/${saleId}/recall`, 'POST');
+            setReadyTickets(prev => prev.filter(r => r.sale_id !== saleId));
+            setInfoBanner('Commande rappelée en préparation.');
+            void load();
+        } catch (err: any) {
+            setActionError(err?.message || 'Impossible de rappeler la commande.');
+        }
+    }, [load]);
+
     // ── Station filtering ─────────────────────────────────────────────────────
 
     const filteredTickets = activeStation === 'all'
         ? tickets
-        : tickets.filter(ticket =>
-            ticket.items.some(item => {
-                const detected = detectStation(item);
-                return detected === activeStation || item.station?.toLowerCase().includes(activeStation);
-            })
-          );
+        : tickets
+            .map((ticket) => ({
+                ...ticket,
+                items: ticket.items.filter((item) => matchesKitchenStation(item.station, item.product_name, activeStation, customStations)),
+            }))
+            .filter((ticket) => ticket.items.length > 0);
 
     const warningMs = warningMinutes * 60 * 1000;
     const urgencyMs = urgencyMinutes * 60 * 1000;
@@ -505,6 +557,17 @@ export default function KitchenDisplay() {
                     </div>
                 </header>
 
+                {actionError && (
+                    <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300">
+                        {actionError}
+                    </div>
+                )}
+                {infoBanner && (
+                    <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-300">
+                        {infoBanner}
+                    </div>
+                )}
+
                 {/* Pending vs Ready tabs */}
                 <div className="flex gap-2 mb-4">
                     <button
@@ -519,7 +582,7 @@ export default function KitchenDisplay() {
                         onClick={() => setViewTab('ready')}
                         className={`px-4 py-2 rounded-xl text-sm font-bold border transition ${viewTab === 'ready' ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-white/5 text-slate-400 border-white/10'}`}
                     >
-                        Prêts au comptoir ({readyTickets.length})
+                        {serviceMode === 'table' ? `Prêts à servir (${readyTickets.length})` : `Prêts à remettre (${readyTickets.length})`}
                     </button>
                 </div>
 
@@ -580,16 +643,26 @@ export default function KitchenDisplay() {
                                             <div key={idx}>• {it.quantity} × {it.product_name}</div>
                                         ))}
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={async () => {
-                                            await apiRequest(`/sales/${ticket.sale_id}/pickup`, 'POST').catch(() => {});
-                                            setReadyTickets(prev => prev.filter(r => r.sale_id !== ticket.sale_id));
-                                        }}
-                                        className="w-full py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90"
-                                    >
-                                        Remis au client
-                                    </button>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleRecall(ticket.sale_id)}
+                                            className="px-3 py-2 rounded-xl bg-white/10 text-amber-300 text-xs font-bold hover:bg-white/15 border border-amber-500/30"
+                                            title="Renvoyer ce ticket en préparation"
+                                        >
+                                            Rappeler
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={async () => {
+                                                await apiRequest(`/sales/${ticket.sale_id}/pickup`, 'POST').catch(() => {});
+                                                setReadyTickets(prev => prev.filter(r => r.sale_id !== ticket.sale_id));
+                                            }}
+                                            className="flex-1 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90"
+                                        >
+                                            {serviceMode === 'table' ? 'Servi' : 'Remis au client'}
+                                        </button>
+                                    </div>
                                 </div>
                             ))}
                         </div>
@@ -616,6 +689,7 @@ export default function KitchenDisplay() {
                                 urgencyMs={urgencyMs}
                                 onItemReady={handleItemReady}
                                 onServed={handleServed}
+                                onToggle86={handleToggle86}
                             />
                         ))}
                     </div>

@@ -9,6 +9,7 @@ import {
   Switch,
   ActivityIndicator,
   Alert,
+  DeviceEventEmitter,
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -94,6 +95,9 @@ export default function RestaurantServiceSettingsModal({
       setSaving(true);
       const res = await userFeatures.updateRestaurantSettings(payload);
       const saved = res.restaurant_settings || (payload as RestaurantServiceSettings);
+      if (saved.restaurant_service_mode) {
+        DeviceEventEmitter.emit('restaurant:service-mode-changed', saved.restaurant_service_mode);
+      }
       onSaved?.(saved);
       Alert.alert('Réglages enregistrés', 'Votre fonctionnement de service a bien été mis à jour.');
       onClose();
@@ -433,18 +437,7 @@ export default function RestaurantServiceSettingsModal({
                     />
                   </View>
 
-                  <View style={styles.switchRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.label, { color: colors.text }]}>Clôture de caisse à l’aveugle</Text>
-                      <Text style={[styles.hint, { color: colors.textMuted }]}>
-                        Le caissier compte ses espèces avant de voir le montant attendu
-                      </Text>
-                    </View>
-                    <Switch
-                      value={form.blind_cash_close}
-                      onValueChange={(v) => updateField('blind_cash_close', v)}
-                    />
-                  </View>
+
                 </View>
               )}
             </ScrollView>

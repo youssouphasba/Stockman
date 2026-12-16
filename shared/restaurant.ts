@@ -30,7 +30,110 @@ export type RestaurantServiceSettings = {
   blind_cash_close: boolean;
 };
 
-export const DEFAULT_KITCHEN_STATIONS = ['Chaud', 'Froid', 'Bar'];
+export const DEFAULT_KITCHEN_STATIONS = ['Plats', 'Entrées', 'Grillade', 'Desserts', 'Boissons'];
+
+const LEGACY_STATION_KEYWORDS: Record<string, string[]> = {
+  entrees: ['entree', 'entrée', 'starter', 'salade', 'froid'],
+  plats: ['plat', 'chaud', 'cuisine', 'main', 'principal', 'viande', 'poisson', 'pasta', 'riz'],
+  grillade: ['grill', 'grillade', 'four', 'pizza', 'brochette', 'dibi', 'braise'],
+  desserts: ['dessert', 'patisserie', 'pâtisserie', 'glace', 'sucre', 'sucré', 'gateau'],
+  boissons: ['boisson', 'bar', 'drink', 'jus', 'eau', 'cafe', 'café', 'cocktail', 'biere', 'vin'],
+};
+
+function stripAccents(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+export function normalizeKitchenStation(
+  rawStation?: string | null,
+  configuredStations?: string[] | null,
+): string {
+  const stations = configuredStations && configuredStations.length > 0 ? configuredStations : DEFAULT_KITCHEN_STATIONS;
+  const raw = stripAccents(rawStation || '');
+  if (!raw) return stations[0] || 'Plats';
+
+  const exact = stations.find((st) => stripAccents(st) === raw);
+  if (exact) return exact;
+
+  const partial = stations.find((st) => {
+    const s = stripAccents(st);
+    return s.includes(raw) || raw.includes(s);
+  });
+  if (partial) return partial;
+
+  for (const [, keywords] of Object.entries(LEGACY_STATION_KEYWORDS)) {
+    if (keywords.some((kw) => raw.includes(stripAccents(kw)))) {
+      const matched = stations.find((st) => {
+        const s = stripAccents(st);
+        return keywords.some((kw) => s.includes(stripAccents(kw)));
+      });
+      if (matched) return matched;
+    }
+  }
+  return stations[0] || 'Plats';
+}
+
+export function matchesKitchenStation(
+  itemStation: string | undefined | null,
+  itemName: string | undefined | null,
+  filterStation: string,
+  configuredStations?: string[] | null,
+): boolean {
+  const target = stripAccents(filterStation || '');
+  if (!target || target === 'all' || target === 'tout') return true;
+  const resolved = stripAccents(normalizeKitchenStation(itemStation, configuredStations));
+  if (resolved === target || resolved.includes(target) || target.includes(resolved)) {
+    return true;
+  }
+  const combined = stripAccents(`${itemStation || ''} ${itemName || ''}`);
+  if (combined.includes(target)) return true;
+  for (const [, keywords] of Object.entries(LEGACY_STATION_KEYWORDS)) {
+    if (keywords.some((kw) => target.includes(stripAccents(kw)))) {
+      if (keywords.some((kw) => combined.includes(stripAccents(kw)))) return true;
+    }
+  }
+  return false;
+}
+
+export const RESTAURANT_SUBSCRIPTION_FEATURES: Record<'starter' | 'pro' | 'enterprise', {
+  storesLabel: string;
+  usersLabel: string;
+  features: string[];
+}> = {
+  starter: {
+    storesLabel: '1 établissement',
+    usersLabel: 'Propriétaire seul',
+    features: [
+      'Application mobile restauration complète',
+      '1 établissement',
+      'Salle, tables, cuisine (KDS) et réservations',
+      'Carte, formules, suppléments et fiches techniques',
+      'Encaissement espèces, Mobile Money et reçu WhatsApp',
+    ],
+  },
+  pro: {
+    storesLabel: '2 établissements',
+    usersLabel: 'Jusqu’à 5 employés + propriétaire',
+    features: [
+      'Tout Starter + 2 établissements',
+      'Jusqu’à 5 comptes équipe (Serveur, Caissier, Cuisinier, Gérant)',
+      'Code PIN rapide en caisse et permissions à la carte',
+      'Alertes ruptures d’ingrédients et suivi des ardoises clients',
+      'Support opérationnel renforcé',
+    ],
+  },
+  enterprise: {
+    storesLabel: 'Établissements illimités',
+    usersLabel: 'Équipe illimitée',
+    features: [
+      'Établissements et équipes illimités',
+      'Back-office web complet (Caisse, KDS, Plan de salle, Fiches techniques)',
+      'Partage d’addition avancé, comptabilité et rapports complets',
+      'Commande en ligne, gestion fournisseurs et clients/ardoises',
+      'Support prioritaire',
+    ],
+  },
+};
 
 export const DEFAULT_RESTAURANT_SERVICE_SETTINGS: RestaurantServiceSettings = {
   restaurant_service_mode: 'table',
@@ -89,7 +192,7 @@ export function getDefaultRestaurantServiceSettings(
 export type RestaurantServiceMode = 'table' | 'counter' | 'hybrid';
 export type ServiceType = 'dine_in' | 'takeaway' | 'delivery';
 export type TableShape = 'square' | 'round' | 'rect';
-export type TableStatus = 'free' | 'occupied' | 'reserved' | 'cleaning';
+export type TableStatus = 'free' | 'occupied' | 'bill_requested' | 'reserved' | 'cleaning';
 
 export type ProductModifierOption = {
   id: string;
@@ -178,12 +281,30 @@ export const FAST_FOOD_ALIASES = new Set([
   'fast-food',
   'fast food',
   'fastfood',
+  'food_truck',
+  'food truck',
+  'foodtruck',
   'snack',
   'dibiterie',
   'sandwicherie',
   'pizzeria',
   'burger',
   'tacos',
+]);
+
+export const RESTAURANT_ALIASES = new Set([
+  'restaurant',
+  'resto',
+  'maquis',
+  'gargote',
+  'cafe',
+  'café',
+  'bar',
+  'brasserie',
+  'cantine',
+  'grillade',
+  'rotisserie',
+  'rôtisserie',
 ]);
 
 export const TABLE_ZONES = ['Salle', 'Terrasse', 'VIP', 'Bar', 'Comptoir'] as const;
@@ -197,6 +318,7 @@ export const TABLE_SHAPES: Array<{ key: TableShape; label: string }> = [
 export const TABLE_STATUS_LABELS: Record<TableStatus, string> = {
   free: 'Libre',
   occupied: 'Occupée',
+  bill_requested: 'Addition demandée',
   reserved: 'Réservée',
   cleaning: 'Nettoyage',
 };
@@ -267,7 +389,7 @@ export const STAFF_ROLE_PRESETS: StaffRolePreset[] = [
 export function isRestaurantSector(sector?: string | null): boolean {
   const normalized = (sector || '').trim().toLowerCase();
   if (!normalized) return false;
-  if (RESTAURANT_SECTOR_KEYS.has(normalized) || FAST_FOOD_ALIASES.has(normalized)) {
+  if (RESTAURANT_SECTOR_KEYS.has(normalized) || FAST_FOOD_ALIASES.has(normalized) || RESTAURANT_ALIASES.has(normalized)) {
     return true;
   }
   return normalized.includes('restaurant') || normalized.includes('resto') || normalized.includes('traiteur');
@@ -367,3 +489,53 @@ export function computeByItemsSplitTotals(
   });
   return totals;
 }
+
+
+export const RESTAURANT_EXPENSE_CATEGORIES = [
+  { key: 'ingredients', label: 'Marché & Ingrédients', example: 'Légumes, viande, poisson, épices' },
+  { key: 'gas', label: 'Gaz & Combustible', example: 'Bouteilles de gaz, charbon' },
+  { key: 'electricity', label: 'Électricité', example: 'Facture Senelec / électricité' },
+  { key: 'water', label: 'Eau', example: 'Facture eau' },
+  { key: 'rent', label: 'Loyer', example: 'Loyer du local restaurant' },
+  { key: 'salaries', label: 'Salaires & Extras', example: 'Équipe, serveurs, journaliers' },
+  { key: 'delivery_commissions', label: 'Commissions livraison', example: 'Frais livreurs ou plateformes' },
+  { key: 'payment_fees', label: 'Frais Wave / Orange Money', example: 'Commissions paiements mobiles' },
+  { key: 'waste', label: 'Pertes & Casse alimentaire', example: 'Produits périmés, plats ratés' },
+  { key: 'maintenance', label: 'Entretien & Matériel', example: 'Nettoyage, réparations cuisine' },
+  { key: 'transport', label: 'Transport & Courses', example: 'Courses marché, carburant' },
+  { key: 'other', label: 'Autres charges', example: 'Divers établissement' },
+] as const;
+
+export type RestaurantCashSessionSummary = {
+  sales_count: number;
+  total_revenue: number;
+  total_covers: number;
+  avg_ticket: number;
+  avg_per_cover: number;
+  food_cost_amount: number;
+  food_cost_percent: number;
+  tips_total: number;
+  discounts_total: number;
+  voided_count: number;
+  voided_amount: number;
+  expected_cash: number;
+  payment_breakdown: Record<string, number>;
+  channel_breakdown: Record<string, { count: number; revenue: number }>;
+};
+
+export type RestaurantZReport = {
+  z_id: string;
+  z_number: string;
+  session_id: string;
+  service_label: string;
+  opened_at: string;
+  closed_at: string;
+  opened_by_name?: string;
+  closed_by_name?: string;
+  opening_cash: number;
+  expected_cash: number;
+  counted_cash: number;
+  cash_variance: number;
+  notes?: string;
+  summary: RestaurantCashSessionSummary;
+};

@@ -18,6 +18,7 @@ import { useAnalyticsFilters } from '../contexts/AnalyticsFiltersContext';
 import { useTranslation } from 'react-i18next';
 import { useDateFormatter } from '../hooks/useDateFormatter';
 import { getAccessContext } from '../utils/access';
+import { isRestaurantSector } from '../../../shared/restaurant';
 import {
     accounting,
     analytics,
@@ -63,7 +64,7 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
     const { formatCurrency, formatDate } = useDateFormatter();
     const access = useMemo(() => getAccessContext(user), [user]);
     const isOrgAdmin = access.isOrgAdmin;
-    const isRestaurantBusiness = features?.is_restaurant || ['restaurant', 'fast_food', 'traiteur', 'boulangerie'].includes(features?.sector || '');
+    const isRestaurantBusiness = features?.is_restaurant ?? isRestaurantSector(features?.sector || '');
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -124,12 +125,11 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
             setLoading(true);
             setError(null);
             try {
-                const shouldCallProcurement =
-                    !isRestaurantBusiness && (Date.now() - procurementFailureAtRef.current > 20000);
+                const shouldCallProcurement = Date.now() - procurementFailureAtRef.current > 20000;
 
                 const results = await Promise.allSettled([
-                    !isRestaurantBusiness ? analytics.getExecutiveOverview(analyticsFilters) : Promise.resolve(null),
-                    !isRestaurantBusiness ? analytics.getStockHealth(analyticsFilters) : Promise.resolve(null),
+                    analytics.getExecutiveOverview(analyticsFilters),
+                    analytics.getStockHealth(analyticsFilters),
                     accounting.getStats(
                         filters.useCustomRange ? undefined : filters.days,
                         filters.useCustomRange ? filters.startDate : undefined,
@@ -151,11 +151,11 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                         200,
                         filters.storeId || undefined,
                     ),
-                    !isRestaurantBusiness ? crmAnalytics.getOverview(
+                    crmAnalytics.getOverview(
                         filters.useCustomRange ? undefined : filters.days,
                         filters.useCustomRange ? filters.startDate : undefined,
                         filters.useCustomRange ? filters.endDate : undefined,
-                    ) : Promise.resolve(null),
+                    ),
                     shouldCallProcurement ? procurementAnalytics.getOverview({
                         days: filters.useCustomRange ? undefined : derivedDays,
                         start_date: filters.useCustomRange ? filters.startDate : undefined,
@@ -163,7 +163,7 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
                         store_id: filters.storeId || undefined,
                         supplier_id: filters.supplierId || undefined,
                     }) : Promise.resolve(null),
-                    !isRestaurantBusiness && isOrgAdmin ? analytics.getStoreComparison(analyticsFilters) : Promise.resolve(null),
+                    isOrgAdmin ? analytics.getStoreComparison(analyticsFilters) : Promise.resolve(null),
                 ]);
 
                 if (cancelled) return;
@@ -651,11 +651,13 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
     const reportCards: ReportCard[] = [
         {
             id: 'executive',
-            title: t('reports_text.dashboard'),
-            description: 'Synthese direction: CA, marge, tickets, rotation et top produits.',
+            title: isRestaurantBusiness ? 'Synthèse établissement' : t('reports_text.dashboard'),
+            description: isRestaurantBusiness
+                ? 'Synthèse direction : CA, marge brute, additions, top plats et performance globale.'
+                : 'Synthèse direction : CA, marge, tickets, rotation et top produits.',
             icon: TrendingUp,
             accent: 'from-sky-500/15 to-sky-500/5 border-sky-500/20',
-            available: !isRestaurantBusiness && Boolean(executiveOverview),
+            available: Boolean(executiveOverview),
             highlights: executiveOverview ? [
                 `${formatCurrency(executiveOverview.kpis.revenue)} de CA`,
                 `${formatCurrency(executiveOverview.kpis.gross_profit)} de marge brute`,
@@ -666,11 +668,13 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
         },
         {
             id: 'stock',
-            title: 'Stock & sante',
-            description: 'Ruptures, surstocks, dormants, peremption et reapprovisionnement.',
+            title: isRestaurantBusiness ? 'Ingrédients & ruptures' : 'Stock & santé',
+            description: isRestaurantBusiness
+                ? 'Ruptures d’ingrédients, seuils bas, péremption DLC et besoins de réapprovisionnement.'
+                : 'Ruptures, surstocks, dormants, péremption et réapprovisionnement.',
             icon: Package,
             accent: 'from-emerald-500/15 to-emerald-500/5 border-emerald-500/20',
-            available: !isRestaurantBusiness && Boolean(stockHealth),
+            available: Boolean(stockHealth),
             highlights: stockHealth ? [
                 `${stockHealth.kpis.out_of_stock_count} rupture(s)`,
                 `${stockHealth.kpis.low_stock_count} stock(s) faible(s)`,
@@ -695,11 +699,13 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
         },
         {
             id: 'crm',
-            title: 'CRM & fidelisation',
-            description: 'Segments clients, retention, dette, VIP et priorites de relance.',
+            title: isRestaurantBusiness ? 'Clients & ardoises' : 'CRM & fidélisation',
+            description: isRestaurantBusiness
+                ? 'Habitués, ardoises en cours, fidélité et clients à relancer sur WhatsApp.'
+                : 'Segments clients, rétention, dette, VIP et priorités de relance.',
             icon: Users,
             accent: 'from-rose-500/15 to-rose-500/5 border-rose-500/20',
-            available: !isRestaurantBusiness && Boolean(crmOverview),
+            available: Boolean(crmOverview),
             highlights: crmOverview ? [
                 `${crmOverview.kpis.active_customers} client(s) actif(s)`,
                 `${crmOverview.kpis.at_risk_customers} a risque`,
@@ -709,11 +715,13 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
         },
         {
             id: 'procurement',
-            title: 'Approvisionnement',
-            description: 'Classement fournisseurs, besoins locaux et opportunites groupees.',
+            title: isRestaurantBusiness ? 'Achats & fournisseurs' : 'Approvisionnement',
+            description: isRestaurantBusiness
+                ? 'Suivi des fournisseurs d’ingrédients, achats marché et besoins à commander.'
+                : 'Classement fournisseurs, besoins locaux et opportunités groupées.',
             icon: Truck,
             accent: 'from-amber-500/15 to-amber-500/5 border-amber-500/20',
-            available: !isRestaurantBusiness && Boolean(procurementOverview),
+            available: Boolean(procurementOverview),
             highlights: procurementOverview ? [
                 `${procurementOverview.kpis.suppliers_count} fournisseur(s)`,
                 `${procurementOverview.kpis.group_opportunities} opportunite(s) groupee(s)`,
@@ -723,11 +731,11 @@ export default function ReportsLibrary({ user, features }: ReportsLibraryProps) 
         },
         {
             id: 'multi_store',
-            title: 'Benchmark multi-boutiques',
+            title: isRestaurantBusiness ? 'Benchmark multi-établissements' : 'Benchmark multi-boutiques',
             description: t('reports_text.multi_store_description'),
             icon: Store,
             accent: 'from-primary/15 to-primary/5 border-primary/20',
-            available: !isRestaurantBusiness && isOrgAdmin && Boolean(storeComparison),
+            available: isOrgAdmin && Boolean(storeComparison),
             highlights: storeComparison ? [
                 `${storeComparison.totals.store_count} boutique(s)`,
                 t('reports_text.revenue', { revenue: formatCurrency(storeComparison.totals.revenue) }),

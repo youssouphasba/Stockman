@@ -1,4 +1,4 @@
-"""Registre inaltérable des ventes (commerces, hors restauration).
+"""Registre inaltérable des ventes (commerces et restauration).
 
 Chaque vente terminée et chaque annulation y est inscrite une seule fois, avec :
 - un numéro continu par compte (un trou dans la série se voit) ;

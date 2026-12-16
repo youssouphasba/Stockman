@@ -23,7 +23,8 @@ import {
     X,
     Zap,
 } from 'lucide-react';
-import { orangeMoney as orangeMoneyApi, settings as settingsApi, subscription as subApi, type OrangeMoneyIntent, type OrangeMoneyStatus, type SubscriptionData } from '../services/api';
+import { orangeMoney as orangeMoneyApi, settings as settingsApi, subscription as subApi, userFeatures as userFeaturesApi, type OrangeMoneyIntent, type OrangeMoneyStatus, type SubscriptionData } from '../services/api';
+import { RESTAURANT_SUBSCRIPTION_FEATURES } from '../../../shared/restaurant';
 import { COUNTRIES, getCountryName } from '@/data/countries';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 
@@ -113,9 +114,11 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
     const [omStatus, setOmStatus] = useState<OrangeMoneyStatus | null>(null);
     const [omIntent, setOmIntent] = useState<OrangeMoneyIntent | null>(null);
     const [omSimulating, setOmSimulating] = useState(false);
+    const [isRestaurantAccount, setIsRestaurantAccount] = useState(false);
 
     useEffect(() => {
         void orangeMoneyApi.status().then(setOmStatus).catch(() => null);
+        void userFeaturesApi.get().then((f) => setIsRestaurantAccount(Boolean(f?.is_restaurant))).catch(() => null);
     }, []);
     const [error, setError] = useState<string | null>(null);
     const [billingContactName, setBillingContactName] = useState('');
@@ -268,6 +271,9 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
             price: quote?.display_price || t('home.web_read_only.price_unavailable'),
             provider: quote?.provider || subDetails.recommended_checkout_provider || 'stripe',
             ...PLAN_META[planId],
+            features: isRestaurantAccount
+                ? RESTAURANT_SUBSCRIPTION_FEATURES[planId].features
+                : PLAN_META[planId].features,
         };
     });
 

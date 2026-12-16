@@ -34,10 +34,12 @@ type TableItem = {
   pos_y?: number | null;
   shape?: TableShape;
   merged_table_names?: string[];
-  status: 'free' | 'occupied' | 'reserved' | 'cleaning';
+  status: 'free' | 'occupied' | 'bill_requested' | 'reserved' | 'cleaning';
   current_sale_id?: string | null;
   current_amount?: number;
   covers?: number;
+  waiter_name?: string | null;
+  occupied_since?: string | null;
   offline_pending?: boolean;
 };
 
@@ -60,6 +62,7 @@ export default function TablesScreen() {
   const [canvasSize, setCanvasSize] = useState({ width: 320, height: 360 });
 
   const [showCreate, setShowCreate] = useState(false);
+  const [editingTable, setEditingTable] = useState<TableItem | null>(null);
   const [name, setName] = useState('');
   const [capacity, setCapacity] = useState('4');
   const [zone, setZone] = useState<string>('Salle');
@@ -106,7 +109,7 @@ export default function TablesScreen() {
     router.push({ pathname: '/(tabs)/pos', params: { table_id: table.table_id, open_nonce: String(Date.now()) } } as any);
   };
 
-  const runAction = async (table: TableItem, action: 'reserve' | 'seat' | 'clean' | 'free') => {
+  const runAction = async (table: TableItem, action: 'reserve' | 'seat' | 'bill' | 'clean' | 'free') => {
     try {
       setBusyId(table.table_id);
       const updated = action === 'seat'
@@ -153,30 +156,95 @@ export default function TablesScreen() {
     }
   };
 
-  const createTable = async () => {
+  const openCreateModal = () => {
+    setEditingTable(null);
+    setName('');
+    setCapacity('4');
+    setZone('Salle');
+    setShape('square');
+    setShowCreate(true);
+  };
+
+  const openEditModal = (tb: TableItem) => {
+    setEditingTable(tb);
+    setName(tb.name || '');
+    setCapacity(String(tb.capacity || 4));
+    setZone(tb.zone || 'Salle');
+    setShape(tb.shape || 'square');
+    setShowCreate(true);
+  };
+
+  const handleDeleteTable = (tb: TableItem) => {
+    Alert.alert(
+      'Supprimer la table',
+      `Supprimer « ${tb.name} » ? Cette action est irréversible.`,
+      [
+        { text: t('common.cancel', 'Annuler'), style: 'cancel' },
+        {
+          text: 'Supprimer',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setBusyId(tb.table_id);
+              await tables.delete(tb.table_id);
+              setItems((prev) => prev.filter((item) => item.table_id !== tb.table_id));
+            } catch (error: any) {
+              Alert.alert(t('common.error', 'Erreur'), error?.message || 'Impossible de supprimer cette table.');
+            } finally {
+              setBusyId(null);
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const saveTable = async () => {
     if (!name.trim()) return;
     try {
       setSaving(true);
-      const idx = items.length;
-      const defaultX = 18 + ((idx % 4) * 21);
-      const defaultY = 18 + (Math.floor(idx / 4) * 24);
-      const created = await tables.create({
-        name: name.trim(),
-        capacity: Math.max(1, Number(capacity) || 1),
-        zone: zone.trim() || 'Salle',
-        shape,
-        pos_x: Math.min(88, defaultX),
-        pos_y: Math.min(88, defaultY),
-      });
-      setItems((prev) => [created, ...prev]);
+      if (editingTable) {
+        const updated = await tables.update(editingTable.table_id, {
+          name: name.trim(),
+          capacity: Math.max(1, Number(capacity) || 1),
+          zone: zone.trim() || 'Salle',
+          shape,
+        });
+        setItems((prev) =>
+          prev.map((it) =>
+            it.table_id === editingTable.table_id
+              ? { ...it, name: name.trim(), capacity: Math.max(1, Number(capacity) || 1), zone: zone.trim() || 'Salle', shape, ...(updated || {}) }
+              : it
+          )
+        );
+      } else {
+        const idx = items.length;
+        const defaultX = 18 + ((idx % 4) * 21);
+        const defaultY = 18 + (Math.floor(idx / 4) * 24);
+        const created = await tables.create({
+          name: name.trim(),
+          capacity: Math.max(1, Number(capacity) || 1),
+          zone: zone.trim() || 'Salle',
+          shape,
+          pos_x: Math.min(88, defaultX),
+          pos_y: Math.min(88, defaultY),
+        });
+        setItems((prev) => [created, ...prev]);
+      }
       setShowCreate(false);
+      setEditingTable(null);
       setName('');
       setCapacity('4');
       setZone('Salle');
       setShape('square');
       setPendingSyncCount(await getRestaurantPendingSyncCount());
     } catch {
-      Alert.alert(t('common.error', 'Erreur'), t('restaurant.tables.create_error', 'Impossible de créer la table.'));
+      Alert.alert(
+        t('common.error', 'Erreur'),
+        editingTable
+          ? 'Impossible de modifier la table.'
+          : t('restaurant.tables.create_error', 'Impossible de créer la table.')
+      );
     } finally {
       setSaving(false);
     }
@@ -223,7 +291,7 @@ export default function TablesScreen() {
             <Text style={styles.title}>{t('tabs.tables', 'Tables & Salle')}</Text>
             <Text style={styles.subtitle}>Touchez une table pour ouvrir sa commande ou basculez en plan de salle.</Text>
           </View>
-          <TouchableOpacity style={styles.addButton} onPress={() => setShowCreate(true)}>
+          <TouchableOpacity style={styles.addButton} onPress={openCreateModal}>
             <Ionicons name="add" size={18} color="#fff" />
           </TouchableOpacity>
         </View>
@@ -403,6 +471,11 @@ export default function TablesScreen() {
                       {item.zone || 'Salle'} · {t('restaurant.tables.capacity', 'Capacité')} {item.capacity}
                       {item.covers ? ` · ${item.covers} couvert${item.covers > 1 ? 's' : ''}` : ''}
                     </Text>
+                    {item.waiter_name ? (
+                      <Text style={[styles.cardText, { color: colors.info, fontSize: FontSize.xs }]}>
+                        Serveur : {item.waiter_name}
+                      </Text>
+                    ) : null}
                   </View>
                   <View style={[styles.badge, { borderColor: getStatusColor(colors, item.status), backgroundColor: getStatusColor(colors, item.status) + '18' }]}>
                     <Text style={[styles.badgeText, { color: getStatusColor(colors, item.status) }]}>
@@ -424,11 +497,22 @@ export default function TablesScreen() {
                   >
                     <Ionicons name="receipt-outline" size={14} color={colors.primary} />
                     <Text style={[styles.chipText, { color: colors.primary }]}>
-                      {hasOrder || item.status === 'occupied' ? 'Ouvrir commande' : 'Prendre commande'}
+                      {hasOrder || item.status === 'occupied' || item.status === 'bill_requested' ? 'Ouvrir commande' : 'Prendre commande'}
                     </Text>
                   </TouchableOpacity>
 
                   {item.status === 'occupied' && (
+                    <TouchableOpacity
+                      style={[styles.chipBtn, { borderColor: '#8B5CF655', backgroundColor: '#8B5CF618' }]}
+                      onPress={() => runAction(item, 'bill')}
+                      disabled={isBusy}
+                    >
+                      <Ionicons name="document-text-outline" size={14} color="#8B5CF6" />
+                      <Text style={[styles.chipText, { color: '#8B5CF6' }]}>Addition</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {(item.status === 'occupied' || item.status === 'bill_requested') && (
                     <>
                       <TouchableOpacity
                         style={[styles.chipBtn, { borderColor: colors.divider, backgroundColor: colors.glass }]}
@@ -479,13 +563,41 @@ export default function TablesScreen() {
                     </TouchableOpacity>
                   )}
 
-                  {item.status === 'cleaning' && (
+                  {item.status === 'bill_requested' && (
+                    <TouchableOpacity
+                      style={[styles.chipBtn, { borderColor: colors.divider, backgroundColor: colors.glass }]}
+                      onPress={() => runAction(item, 'clean')}
+                      disabled={isBusy}
+                    >
+                      <Text style={[styles.chipText, { color: colors.textSecondary }]}>Nettoyer</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {(item.status === 'cleaning' || item.status === 'bill_requested') && (
                     <TouchableOpacity
                       style={[styles.chipBtn, { borderColor: colors.success + '40', backgroundColor: colors.success + '15' }]}
                       onPress={() => runAction(item, 'free')}
                       disabled={isBusy}
                     >
                       <Text style={[styles.chipText, { color: colors.success }]}>Libérer</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  <TouchableOpacity
+                    style={[styles.chipBtn, { borderColor: colors.divider, backgroundColor: colors.glass }]}
+                    onPress={() => openEditModal(item)}
+                    disabled={isBusy}
+                  >
+                    <Ionicons name="create-outline" size={14} color={colors.textSecondary} />
+                  </TouchableOpacity>
+
+                  {item.status === 'free' && !hasOrder && (
+                    <TouchableOpacity
+                      style={[styles.chipBtn, { borderColor: colors.danger + '40', backgroundColor: colors.danger + '12' }]}
+                      onPress={() => handleDeleteTable(item)}
+                      disabled={isBusy}
+                    >
+                      <Ionicons name="trash-outline" size={14} color={colors.danger} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -499,7 +611,7 @@ export default function TablesScreen() {
         <Modal visible={showCreate} transparent animationType="slide" onRequestClose={() => setShowCreate(false)}>
           <KeyboardOverlay style={styles.modalBackdrop}>
             <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>{t('restaurant.tables.new_table', 'Nouvelle table')}</Text>
+              <Text style={styles.modalTitle}>{editingTable ? 'Modifier la table' : t('restaurant.tables.new_table', 'Nouvelle table')}</Text>
               <TextInput value={name} onChangeText={setName} placeholder={t('restaurant.tables.name', 'Nom de table')} placeholderTextColor={colors.textMuted} style={styles.input} />
               <TextInput value={capacity} onChangeText={setCapacity} keyboardType="number-pad" placeholder={t('restaurant.tables.capacity_only', 'Capacité')} placeholderTextColor={colors.textMuted} style={styles.input} />
 
@@ -542,10 +654,10 @@ export default function TablesScreen() {
               </View>
 
               <View style={styles.modalActions}>
-                <TouchableOpacity style={styles.secondaryButton} onPress={() => setShowCreate(false)}>
+                <TouchableOpacity style={styles.secondaryButton} onPress={() => { setShowCreate(false); setEditingTable(null); }}>
                   <Text style={styles.secondaryText}>{t('common.cancel', 'Annuler')}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.primaryButton} onPress={createTable} disabled={saving}>
+                <TouchableOpacity style={styles.primaryButton} onPress={saveTable} disabled={saving}>
                   <Text style={styles.primaryText}>{saving ? t('common.saving', 'Enregistrement...') : t('common.save', 'Enregistrer')}</Text>
                 </TouchableOpacity>
               </View>
@@ -654,6 +766,8 @@ function getStatusColor(colors: any, status: TableItem['status']) {
   switch (status) {
     case 'occupied':
       return colors.warning;
+    case 'bill_requested':
+      return '#8B5CF6';
     case 'reserved':
       return colors.info;
     case 'cleaning':
@@ -667,6 +781,8 @@ function getStatusLabel(t: any, status: TableItem['status']) {
   switch (status) {
     case 'occupied':
       return t('restaurant.tables.occupied', 'Occupée');
+    case 'bill_requested':
+      return t('restaurant.tables.bill_requested', 'Addition demandée');
     case 'reserved':
       return t('restaurant.tables.reserved', 'Réservée');
     case 'cleaning':

@@ -21,7 +21,8 @@ import {
     CheckCircle,
     Package,
     Tag,
-    RotateCcw
+    RotateCcw,
+    Utensils,
 } from 'lucide-react';
 import {
     products as productsApi,
@@ -43,6 +44,8 @@ import DigitalReceiptModal from './DigitalReceiptModal';
 import ChangeCalculatorModal from './ChangeCalculatorModal';
 import LineDiscountModal from './LineDiscountModal';
 import DishCustomizationModal, { DishCustomizationResult } from './DishCustomizationModal';
+import SplitBillModal from './SplitBillModal';
+import { isRestaurantSector } from '../../../shared/restaurant';
 import { syncService } from '../services/syncService';
 import { WifiOff, HelpCircle, QrCode, ExternalLink, RefreshCw } from 'lucide-react';
 import {
@@ -65,7 +68,7 @@ import {
 const createCartKey = (prefix: 'draft' | 'persisted' = 'draft') =>
     `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-export default function POS() {
+export default function POS({ initialTableId = null, onInitialTableHandled }: { initialTableId?: string | null; onInitialTableHandled?: () => void } = {}) {
     const { t } = useTranslation();
     const { formatCurrency } = useDateFormatter();
     const [allProducts, setAllProducts] = useState<any[]>([]);
@@ -132,6 +135,7 @@ export default function POS() {
     const [serviceChargePercent, setServiceChargePercent] = useState(0);
     const [orderNotes, setOrderNotes] = useState('');
     const [showRestaurantPanel, setShowRestaurantPanel] = useState(false);
+    const [showSplitBillModal, setShowSplitBillModal] = useState(false);
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [restaurantSettings, setRestaurantSettings] = useState<RestaurantServiceSettings | null>(null);
     const [voidTargetItem, setVoidTargetItem] = useState<any | null>(null);
@@ -188,7 +192,7 @@ export default function POS() {
                 authApi.me().catch(() => null),
             ]);
             setCurrentUser(meRes);
-            const isRestaurantAccount = !!(featuresRes?.is_restaurant || ['restaurant', 'fast_food', 'traiteur', 'boulangerie'].includes(featuresRes?.sector || ''));
+            const isRestaurantAccount = Boolean(featuresRes?.is_restaurant || isRestaurantSector(featuresRes?.sector));
             const resolvedServiceMode = (featuresRes?.restaurant_service_mode as 'table' | 'counter' | 'hybrid' | undefined)
                 || (featuresRes?.sector === 'fast_food' ? 'counter' : 'table');
             setRestaurantServiceMode(resolvedServiceMode);
@@ -235,6 +239,15 @@ export default function POS() {
     useEffect(() => {
         loadInitialData();
     }, []);
+
+    useEffect(() => {
+        if (!initialTableId || loading || !restaurantMode || tableList.length === 0) return;
+        const found = tableList.find((t) => t.table_id === initialTableId);
+        if (found) {
+            void handleTableSelect(initialTableId);
+        }
+        onInitialTableHandled?.();
+    }, [initialTableId, loading, restaurantMode, tableList.length]);
 
     // Basket Suggestions Effect
     useEffect(() => {
@@ -362,6 +375,10 @@ export default function POS() {
     };
 
     const addToCart = (product: any) => {
+        if (product?.is_sold_out) {
+            setError(`${product.name} est indiqué épuisé par la cuisine.`);
+            return;
+        }
         if ((product.modifier_groups?.length || 0) > 0 || (product.combo_components?.length || 0) > 0) {
             setCustomizingProduct(product);
             return;
@@ -937,19 +954,21 @@ export default function POS() {
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={20} />
                         <input
                             type="text"
-                            placeholder="Rechercher ou scanner un produit..."
+                            placeholder={restaurantMode ? "Rechercher un plat, une boisson, une formule..." : "Rechercher ou scanner un produit..."}
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-4 text-white focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 transition-all text-sm font-medium"
                         />
                     </div>
-                    <button
-                        onClick={() => setIsScannerOpen(true)}
-                        className="p-4 glass-card text-primary hover:bg-white/10 transition-colors"
-                        title="Scanner Code-barres"
-                    >
-                        <Scan size={24} />
-                    </button>
+                    {!restaurantMode && (
+                        <button
+                            onClick={() => setIsScannerOpen(true)}
+                            className="p-4 glass-card text-primary hover:bg-white/10 transition-colors"
+                            title="Scanner Code-barres"
+                        >
+                            <Scan size={24} />
+                        </button>
+                    )}
                 </header>
 
                 <div className="flex gap-2 overflow-x-auto pb-4 mb-2 custom-scrollbar no-scrollbar">
@@ -976,8 +995,8 @@ export default function POS() {
                             <button
                                 key={p.product_id}
                                 onClick={() => addToCart(p)}
-                                disabled={requiresFinishedStock(p) && p.quantity <= 0}
-                                className={`glass-card p-4 flex flex-col h-full hover:border-primary/50 hover:bg-white/5 transition-all text-left relative overflow-hidden group ${(requiresFinishedStock(p) && p.quantity <= 0) ? 'opacity-40 grayscale' : ''}`}
+                                disabled={Boolean(p.is_sold_out) || (requiresFinishedStock(p) && p.quantity <= 0)}
+                                className={`glass-card p-4 flex flex-col h-full hover:border-primary/50 hover:bg-white/5 transition-all text-left relative overflow-hidden group ${(Boolean(p.is_sold_out) || (requiresFinishedStock(p) && p.quantity <= 0)) ? 'opacity-40 grayscale' : ''}`}
                             >
                                 <div className="aspect-square rounded-xl bg-white/5 mb-3 flex items-center justify-center overflow-hidden">
                                     {p.image ? (
@@ -1002,8 +1021,8 @@ export default function POS() {
                                         {formatCurrency(p.selling_price)}
                                         {isWeightedProduct(p) ? ` / ${formatMeasurementQuantity(1, p.pricing_unit || p.unit).split(' ')[1]}` : ''}
                                     </span>
-                                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${(requiresFinishedStock(p) && p.quantity < 5) ? 'bg-rose-500/20 text-rose-400' : restaurantMode && !requiresFinishedStock(p) ? 'bg-sky-500/20 text-sky-300' : 'bg-white/5 text-slate-500'}`}>
-                                        {requiresFinishedStock(p) ? `${p.quantity} ${t('pos.menu_stock_label', 'en stock')}` : t('pos.made_to_order_stock_label', 'à la commande')}
+                                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${p.is_sold_out ? 'bg-rose-500/25 text-rose-300' : (requiresFinishedStock(p) && p.quantity < 5) ? 'bg-rose-500/20 text-rose-400' : restaurantMode && !requiresFinishedStock(p) ? 'bg-sky-500/20 text-sky-300' : 'bg-white/5 text-slate-500'}`}>
+                                        {p.is_sold_out ? 'Épuisé' : requiresFinishedStock(p) ? `${p.quantity} ${t('pos.menu_stock_label', 'en stock')}` : t('pos.made_to_order_stock_label', 'à la commande')}
                                     </span>
                                 </div>
                             </button>
@@ -1015,11 +1034,26 @@ export default function POS() {
             {/* Cart Column */}
             <div className="pos-cart-panel hidden lg:flex w-[450px] bg-surface/95 border-l border-white/10 flex-col p-6 backdrop-blur-3xl overflow-y-auto custom-scrollbar shadow-[-24px_0_80px_-60px_rgba(0,0,0,0.95)]" id="pos-cart">
                 <div className="flex-1 flex flex-col min-h-0">
-                    <div className="flex justify-between items-center mb-6">
-                        <h2 className="text-xl font-black text-white flex items-center gap-3">
-                            <ShoppingCart className="text-primary" />
-                            PANIER
-                        </h2>
+                    <div className="flex justify-between items-center mb-4">
+                        <div className="min-w-0">
+                            <h2 className="text-xl font-black text-white flex items-center gap-2.5 truncate">
+                                {restaurantMode ? <Utensils className="text-primary shrink-0" size={20} /> : <ShoppingCart className="text-primary shrink-0" />}
+                                {restaurantMode
+                                    ? (selectedTable ? `ADDITION · ${selectedTable.name}` : restaurantServiceMode === 'counter' ? 'COMMANDE COMPTOIR' : 'ADDITION')
+                                    : 'PANIER'}
+                            </h2>
+                            {restaurantMode && (
+                                <p className="text-[11px] font-semibold text-slate-400 mt-0.5">
+                                    {selectedTable
+                                        ? `${covers} couvert${covers > 1 ? 's' : ''}${openOrderId ? ' · Commande ouverte' : ''}`
+                                        : serviceType === 'takeaway'
+                                            ? 'À emporter'
+                                            : serviceType === 'delivery'
+                                                ? 'Livraison'
+                                                : 'Sur place'}
+                                </p>
+                            )}
+                        </div>
                         {cart.length > 0 && (
                             <button onClick={() => setCart(current => openOrderId ? current.filter(item => item.persisted) : [])} className="text-[10px] font-black text-rose-400 hover:text-rose-300 uppercase tracking-widest bg-rose-400/10 px-3 py-1 rounded-full">
                                 Vider
@@ -1049,7 +1083,7 @@ export default function POS() {
                                     onChange={(e) => setSelectedCustomer(customersList.find(c => c.customer_id === e.target.value) || null)}
                                     value={selectedCustomer?.customer_id || ''}
                                 >
-                                    <option value="" className="bg-slate-900">{t('pos.anonymous_client', 'Client anonyme')}</option>
+                                    <option value="" className="bg-slate-900">{restaurantMode ? 'Client / Ardoise (optionnel)' : t('pos.anonymous_client', 'Client anonyme')}</option>
                                     {customersList.map(c => (
                                         <option key={c.customer_id} value={c.customer_id} className="bg-slate-900">{c.name}</option>
                                     ))}
@@ -1069,17 +1103,30 @@ export default function POS() {
                         {cart.length === 0 ? (
                             <div className="pos-cart-empty h-full flex flex-col items-center justify-center rounded-3xl border border-dashed border-white/10 bg-white/[0.03] px-6 text-center text-slate-400">
                                 <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                    <ShoppingCart size={40} strokeWidth={1.6} />
+                                    {restaurantMode ? <Utensils size={38} strokeWidth={1.6} /> : <ShoppingCart size={40} strokeWidth={1.6} />}
                                 </div>
-                                <p className="font-black text-xs uppercase tracking-widest text-slate-200">{t('pos.empty_cart')}</p>
-                                <p className="mt-2 text-xs leading-5 text-slate-400">Scannez un article ou sélectionnez un produit pour commencer la vente.</p>
+                                <p className="font-black text-xs uppercase tracking-widest text-slate-200">
+                                    {restaurantMode ? 'Addition vide' : t('pos.empty_cart')}
+                                </p>
+                                <p className="mt-2 text-xs leading-5 text-slate-400">
+                                    {restaurantMode
+                                        ? 'Touchez un plat ou une boisson dans la carte pour lancer la commande.'
+                                        : 'Scannez un article ou sélectionnez un produit pour commencer la vente.'}
+                                </p>
                             </div>
                         ) : (
                             cart.map((item) => (
                                 <div key={item.cart_key || item.product_id} className="pos-cart-item rounded-2xl p-4 border border-white/10 flex flex-col gap-3 group">
                                     <div className="flex justify-between items-start">
                                         <div className="flex-1">
-                                            <p className="text-white font-bold text-sm leading-tight">{item.name}</p>
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <p className="text-white font-bold text-sm leading-tight">{item.name}</p>
+                                                {restaurantMode && (
+                                                    <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${item.persisted ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}`}>
+                                                        {item.persisted ? 'En cuisine' : 'À envoyer'}
+                                                    </span>
+                                                )}
+                                            </div>
                                             <div className="flex items-center gap-2 flex-wrap">
                                                 <p className="text-primary font-black text-xs">
                                                     {formatCurrency(item.selling_price)}
@@ -1245,6 +1292,7 @@ export default function POS() {
                             </div>
 
                             {/* Table selector */}
+                            {restaurantServiceMode !== 'counter' && (
                             <div className="flex flex-col gap-1">
                                 <label className="text-xs text-slate-400 flex items-center gap-1">
                                     {t('pos.table_label', 'Table')}
@@ -1264,6 +1312,7 @@ export default function POS() {
                                     ))}
                                 </select>
                             </div>
+                            )}
 
                             {/* Covers */}
                             <div className="flex items-center gap-3">
@@ -1453,6 +1502,17 @@ export default function POS() {
                                 className="w-full flex items-center justify-center gap-2 py-3 bg-orange-500/20 border border-orange-500/40 text-orange-300 font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-orange-500/30 transition-all disabled:opacity-50"
                             >
                                 🍽️ {openOrderId ? t('pos.add_to_open_order', 'Ajouter à la commande') : t('pos.send_to_kitchen', 'Envoyer en cuisine')}
+                            </button>
+                        )}
+
+                        {restaurantMode && cart.length > 0 && !isSplitPayment && (
+                            <button
+                                type="button"
+                                onClick={() => setShowSplitBillModal(true)}
+                                disabled={submitting}
+                                className="w-full py-2.5 rounded-xl border border-primary/40 bg-primary/10 text-primary text-xs font-bold hover:bg-primary/20 transition"
+                            >
+                                Partager l’addition (convives / plats)
                             </button>
                         )}
 
@@ -1817,6 +1877,18 @@ export default function POS() {
                 formatCurrency={formatCurrency}
                 onClose={() => setCustomizingProduct(null)}
                 onConfirm={confirmCustomizedProduct}
+            />
+
+            <SplitBillModal
+                isOpen={showSplitBillModal}
+                total={calculateGrandTotal()}
+                items={cart}
+                formatCurrency={formatCurrency}
+                onClose={() => setShowSplitBillModal(false)}
+                onConfirm={async (payments) => {
+                    setShowSplitBillModal(false);
+                    await handleCheckout(payments[0]?.method || 'cash', payments);
+                }}
             />
 
             {voidTargetItem && (

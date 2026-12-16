@@ -81,7 +81,9 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
     const [error, setError] = useState<string | null>(null);
     const [reloadKey, setReloadKey] = useState(0);
     const isRestaurant = features?.is_restaurant ?? ['restaurant', 'fast_food', 'traiteur'].includes(features?.sector || '');
+    const isCounterOnly = isRestaurant && features?.restaurant_service_mode === 'counter';
     const [period, setPeriod] = useState<number>(30); // Default 30 days
+    const restaurantPeriod: 'today' | '7d' | '30d' | 'month' = period === 1 ? 'today' : period === 7 ? '7d' : period === 30 ? '30d' : 'month';
     const [aiSummary, setAiSummary] = useState<string>('');
     const [isAiModalOpen, setIsAiModalOpen] = useState(false);
     const [anomalies, setAnomalies] = useState<any[]>([]);
@@ -141,7 +143,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                 const [dashboardResult, statsResult, restaurantResult] = await Promise.allSettled([
                     dashboardApi.get(),
                     statsApi.get(period),
-                    isRestaurant ? restaurantApi.stats() : Promise.resolve(null),
+                    isRestaurant ? restaurantApi.stats(restaurantPeriod) : Promise.resolve(null),
                 ]);
                 if (dashboardResult.status !== 'fulfilled') {
                     throw dashboardResult.reason;
@@ -498,7 +500,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
                     {isRestaurant ? (<>
                         <KpiCard
-                            label="CA du jour"
+                            label={period === 1 ? 'CA du jour' : `CA (${period} j)`}
                             value={formatCurrency(restaurantStats?.today_revenue || 0)}
                             icon={TrendingUp}
                             tone="bg-emerald-500"
@@ -515,12 +517,21 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                             icon={TrendingUp}
                             tone="bg-amber-500"
                         />
-                        <KpiCard
-                            label={`Tables occupées (${restaurantStats?.tables_occupied || 0}/${restaurantStats?.tables_total || 0})`}
-                            value={restaurantStats?.kitchen_pending ? `🍳 ${restaurantStats.kitchen_pending} en cuisine` : 'Cuisine vide'}
-                            icon={Package}
-                            tone="bg-purple-500"
-                        />
+                        {isCounterOnly ? (
+                            <KpiCard
+                                label="Food Cost %"
+                                value={`${Number(restaurantStats?.food_cost_percent || 0).toFixed(1)} %`}
+                                icon={Package}
+                                tone="bg-purple-500"
+                            />
+                        ) : (
+                            <KpiCard
+                                label={`Tables occupées (${restaurantStats?.tables_occupied || 0}/${restaurantStats?.tables_total || 0})`}
+                                value={restaurantStats?.kitchen_pending ? `${restaurantStats.kitchen_pending} en cuisine` : 'Cuisine calme'}
+                                icon={Package}
+                                tone="bg-purple-500"
+                            />
+                        )}
                     </>) : (<>
                         <KpiCard
                             label={t('dashboard.today_revenue')}
@@ -550,8 +561,70 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                 </div>
             )}
 
-            {/* Business Health Score + Monthly Prediction */}
-            {(healthScore || prediction) && (
+            {/* Restaurant Food Cost & Canaux de service */}
+            {isRestaurant && restaurantStats && (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
+                    <div className="glass-card p-6 space-y-3 border-emerald-500/15">
+                        <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">Food Cost &amp; Rentabilité</h3>
+                        <div className="flex items-baseline justify-between">
+                            <span className={`text-3xl font-black ${(restaurantStats.food_cost_percent || 0) > 40 ? 'text-rose-400' : (restaurantStats.food_cost_percent || 0) > 35 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                                {Number(restaurantStats.food_cost_percent || 0).toFixed(1)} %
+                            </span>
+                            <span className="text-xs text-slate-400">Objectif ≤ 35 %</span>
+                        </div>
+                        <div className="text-xs text-slate-300 space-y-1 pt-2 border-t border-white/10">
+                            <div className="flex justify-between"><span>Coût matière estimé</span><strong>{formatCurrency(restaurantStats.food_cost_amount || 0)}</strong></div>
+                            <div className="flex justify-between"><span>Ticket / couvert</span><strong>{formatCurrency(restaurantStats.avg_per_cover || 0)}</strong></div>
+                            <div className="flex justify-between"><span>Pourboires</span><strong className="text-emerald-300">+{formatCurrency(restaurantStats.tips_total || 0)}</strong></div>
+                            <div className="flex justify-between"><span>Remises / Annulations</span><strong className="text-amber-300">{formatCurrency(restaurantStats.discounts_total || 0)} · {restaurantStats.voided_count || 0} ann.</strong></div>
+                        </div>
+                    </div>
+
+                    <div className="glass-card p-6 space-y-3">
+                        <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">Répartition par canal</h3>
+                        <div className="space-y-2.5">
+                            {[
+                                { key: 'dine_in', label: 'Sur place', color: 'bg-emerald-500' },
+                                { key: 'takeaway', label: 'À emporter / Comptoir', color: 'bg-sky-500' },
+                                { key: 'delivery', label: 'Livraison', color: 'bg-amber-500' },
+                            ].map((ch) => {
+                                const info = restaurantStats.channel_breakdown?.[ch.key] || { count: 0, revenue: 0 };
+                                const pct = restaurantStats.today_revenue > 0 ? Math.round((info.revenue / restaurantStats.today_revenue) * 100) : 0;
+                                return (
+                                    <div key={ch.key} className="space-y-1">
+                                        <div className="flex justify-between text-xs">
+                                            <span className="text-slate-200 font-bold">{ch.label} ({info.count})</span>
+                                            <span className="text-white font-black">{formatCurrency(info.revenue)} · {pct}%</span>
+                                        </div>
+                                        <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
+                                            <div className={`h-full rounded-full ${ch.color}`} style={{ width: `${Math.min(100, pct)}%` }} />
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div className="glass-card p-6 space-y-3">
+                        <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">Top Plats vendus</h3>
+                        {Array.isArray(restaurantStats.top_dishes) && restaurantStats.top_dishes.length > 0 ? (
+                            <div className="space-y-2">
+                                {restaurantStats.top_dishes.map((dish: any, i: number) => (
+                                    <div key={dish.name || i} className="flex items-center justify-between rounded-xl bg-white/[0.04] px-3 py-2 text-xs">
+                                        <span className="font-bold text-white truncate">{i + 1}. {dish.name}</span>
+                                        <span className="font-black text-primary shrink-0">{dish.qty} vendu{dish.qty > 1 ? 's' : ''}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-xs text-slate-500">Aucun plat vendu sur cette période.</p>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* Business Health Score + Monthly Prediction (Commerce uniquement) */}
+            {!isRestaurant && (healthScore || prediction) && (
                 <div className={`grid gap-6 mb-10 ${healthScore && prediction ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 md:grid-cols-1'}`}>
                     {/* Health Score Gauge */}
                     {healthScore && (

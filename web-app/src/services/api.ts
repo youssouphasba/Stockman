@@ -2285,12 +2285,13 @@ export const tables = {
     create: (data: { name: string; capacity: number; zone?: string; pos_x?: number; pos_y?: number; shape?: string }) =>
         request<any>('/tables', { method: 'POST', body: data }),
     update: (id: string, data: any) => request<any>(`/tables/${id}`, { method: 'PUT', body: data }),
-    act: (id: string, action: 'reserve' | 'seat' | 'clean' | 'free', data?: { covers?: number }) =>
+    act: (id: string, action: 'reserve' | 'seat' | 'clean' | 'free' | 'bill', data?: { covers?: number }) =>
         request<any>(`/tables/${id}/actions/${action}`, { method: 'POST', body: data || {} }),
     reserve: (id: string) => request<any>(`/tables/${id}/actions/reserve`, { method: 'POST', body: {} }),
     seat: (id: string, data?: { covers?: number }) => request<any>(`/tables/${id}/actions/seat`, { method: 'POST', body: data || {} }),
     clean: (id: string) => request<any>(`/tables/${id}/actions/clean`, { method: 'POST', body: {} }),
     free: (id: string) => request<any>(`/tables/${id}/actions/free`, { method: 'POST', body: {} }),
+    requestBill: (id: string) => request<any>(`/tables/${id}/actions/bill`, { method: 'POST', body: {} }),
     transfer: (tableId: string, targetTableId: string) =>
         request<any>(`/tables/${tableId}/transfer`, { method: 'POST', body: { target_table_id: targetTableId } }),
     merge: (tableId: string, sourceTableIds: string[]) =>
@@ -2339,6 +2340,12 @@ export const kitchen = {
     sendToKitchen: (saleId: string) => request<any>(`/sales/${saleId}/send-kitchen`, { method: 'POST' }),
     markItemReady: (saleId: string, itemIdx: number) => request<any>(`/kitchen/${saleId}/items/${itemIdx}/ready`, { method: 'PUT' }),
     serveOrder: (saleId: string) => request<any>(`/sales/${saleId}/serve`, { method: 'POST' }),
+    recall: (saleId: string) => request<any>(`/sales/${saleId}/recall`, { method: 'POST' }),
+    toggle86: (productId: string, isSoldOut?: boolean) =>
+        request<{ product_id: string; name: string; is_sold_out: boolean }>(
+            `/kitchen/products/${productId}/toggle-86`,
+            { method: 'POST', body: typeof isSoldOut === 'boolean' ? { is_sold_out: isSoldOut } : {} },
+        ),
 };
 
 export const restaurantOrders = {
@@ -2360,17 +2367,33 @@ export const restaurantOrders = {
 };
 
 export const restaurant = {
-    stats: () => request<{
+    stats: (period?: 'today' | '7d' | '30d' | 'month') => request<{
+        period?: string;
         today_revenue: number;
         today_covers: number;
         avg_ticket: number;
+        avg_per_cover?: number;
+        food_cost_amount?: number;
+        food_cost_percent?: number;
+        tips_total?: number;
+        discounts_total?: number;
+        voided_count?: number;
+        voided_amount?: number;
+        channel_breakdown?: Record<string, { count: number; revenue: number }>;
         tables_total: number;
         tables_occupied: number;
         kitchen_pending: number;
         today_reservations: any[];
         hourly_revenue: { hour: number; revenue: number }[];
         top_dishes: { name: string; qty: number }[];
-    }>('/restaurant/stats'),
+    }>(`/restaurant/stats${period ? `?period=${period}` : ''}`),
+    openCashSession: (data: { opening_cash: number; service_label?: string; notes?: string }) =>
+        request<any>('/restaurant/cash-session/open', { method: 'POST', body: data }),
+    currentCashSession: () =>
+        request<{ open: boolean; session: any | null; summary: any | null; blind_cash_close?: boolean }>('/restaurant/cash-session/current'),
+    closeCashSession: (data: { counted_cash: number; notes?: string }) =>
+        request<any>('/restaurant/cash-session/close', { method: 'POST', body: data }),
+    zReports: () => request<any[]>('/restaurant/z-reports'),
 };
 
 export const production = {
@@ -2378,6 +2401,7 @@ export const production = {
         list: () => request<Recipe[]>('/recipes'),
         get: (id: string) => request<Recipe>(`/recipes/${id}`),
         create: (data: any) => request<Recipe>('/recipes', { method: 'POST', body: data }),
+        update: (id: string, data: any) => request<Recipe>(`/recipes/${id}`, { method: 'PUT', body: data }),
         delete: (id: string) => request<{ message: string }>(`/recipes/${id}`, { method: 'DELETE' }),
     },
     orders: {

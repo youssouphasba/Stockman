@@ -4124,6 +4124,7 @@ class SaleCreate(BaseModel):
     kitchen_sent: Optional[bool] = False
     status: Optional[str] = "completed"  # "open" pour commande restaurant en cours
     service_type: Optional[str] = "dine_in"
+    manager_pin: Optional[str] = None
 
 class SaleCancelRequest(BaseModel):
     reason: Optional[str] = None
@@ -4150,11 +4151,12 @@ class Table(BaseModel):
     pos_y: Optional[float] = None
     shape: str = "square"  # square | round | rect
     merged_table_names: List[str] = Field(default_factory=list)
-    status: str = "free"  # free | occupied | reserved | cleaning
+    status: str = "free"  # free | occupied | bill_requested | reserved | cleaning
     current_sale_id: Optional[str] = None
     occupied_since: Optional[str] = None
     current_amount: float = 0.0
     covers: int = 0
+    waiter_name: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class TableCreate(BaseModel):
@@ -17684,7 +17686,7 @@ async def download_csv_template(
 
 # ===================== PRODUCTION MODULE =====================
 
-DEFAULT_KITCHEN_STATIONS = ["Chaud", "Froid", "Bar"]
+DEFAULT_KITCHEN_STATIONS = ["Plats", "Entrées", "Grillade", "Desserts", "Boissons"]
 
 
 def _default_restaurant_service_mode(sector: str) -> Optional[str]:
@@ -17849,13 +17851,19 @@ async def update_restaurant_settings(
         next_settings["payment_timing"] = pt
         changed = True
     if "kitchen_urgency_minutes" in data and data.get("kitchen_urgency_minutes") is not None:
-        minutes = int(data.get("kitchen_urgency_minutes"))
+        try:
+            minutes = int(data.get("kitchen_urgency_minutes"))
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=400, detail="Le seuil d'alerte cuisine doit être un nombre entier.")
         if minutes < 3 or minutes > 60:
             raise HTTPException(status_code=400, detail="Le seuil d'alerte cuisine doit être compris entre 3 et 60 minutes.")
         next_settings["kitchen_urgency_minutes"] = minutes
         changed = True
     if "kitchen_warning_minutes" in data and data.get("kitchen_warning_minutes") is not None:
-        warn_min = int(data.get("kitchen_warning_minutes"))
+        try:
+            warn_min = int(data.get("kitchen_warning_minutes"))
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=400, detail="Le seuil d'attention cuisine doit être un nombre entier.")
         if warn_min < 2 or warn_min > 55:
             raise HTTPException(status_code=400, detail="Le seuil d'attention cuisine doit être compris entre 2 et 55 minutes.")
         next_settings["kitchen_warning_minutes"] = warn_min
@@ -17875,7 +17883,10 @@ async def update_restaurant_settings(
         next_settings["kitchen_stations"] = stations[:8]
         changed = True
     if "packaging_fee_amount" in data and data.get("packaging_fee_amount") is not None:
-        fee = float(data.get("packaging_fee_amount") or 0.0)
+        try:
+            fee = float(data.get("packaging_fee_amount") or 0.0)
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=400, detail="Montant d'emballage invalide.")
         if fee < 0:
             raise HTTPException(status_code=400, detail="Les frais d'emballage ne peuvent pas être négatifs.")
         next_settings["packaging_fee_amount"] = round(fee, 2)
@@ -17887,7 +17898,10 @@ async def update_restaurant_settings(
         next_settings["packaging_fee_mode"] = pf_mode
         changed = True
     if "default_service_charge_percent" in data and data.get("default_service_charge_percent") is not None:
-        svc = float(data.get("default_service_charge_percent") or 0.0)
+        try:
+            svc = float(data.get("default_service_charge_percent") or 0.0)
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=400, detail="Pourcentage de frais de service invalide.")
         if svc < 0 or svc > 25:
             raise HTTPException(status_code=400, detail="Les frais de service doivent être compris entre 0 et 25 %.")
         next_settings["default_service_charge_percent"] = round(svc, 2)
@@ -17928,7 +17942,8 @@ async def update_restaurant_settings(
     }
     if user.active_store_id:
         await db.stores.update_one({"store_id": user.active_store_id}, {"$set": updates})
-    await db.users.update_one({"user_id": owner_id}, {"$set": updates})
+    else:
+        await db.users.update_one({"user_id": owner_id}, {"$set": updates})
     await log_activity(
         user=user,
         action="restaurant_settings_updated",
@@ -17951,7 +17966,7 @@ async def list_recipes(user: User = Depends(require_auth)):
 
 
 @api_router.post("/recipes")
-async def create_recipe(data: RecipeCreate, user: User = Depends(require_write("products"))):
+async def create_recipe(data: RecipeCreate, user: User = Depends(require_write("stock"))):
     """Créer une nouvelle recette."""
     if not user.active_store_id:
         raise HTTPException(status_code=400, detail="No active store")
@@ -17985,7 +18000,7 @@ async def get_recipe(recipe_id: str, user: User = Depends(require_auth)):
 
 
 @api_router.put("/recipes/{recipe_id}")
-async def update_recipe(recipe_id: str, data: RecipeUpdate, user: User = Depends(require_write("products"))):
+async def update_recipe(recipe_id: str, data: RecipeUpdate, user: User = Depends(require_write("stock"))):
     """Mettre à jour une recette."""
     if not user.active_store_id:
         raise HTTPException(status_code=400, detail="No active store")
@@ -18007,7 +18022,7 @@ async def update_recipe(recipe_id: str, data: RecipeUpdate, user: User = Depends
 
 
 @api_router.delete("/recipes/{recipe_id}")
-async def delete_recipe(recipe_id: str, user: User = Depends(require_write("products"))):
+async def delete_recipe(recipe_id: str, user: User = Depends(require_write("stock"))):
     """Supprimer une recette."""
     if not user.active_store_id:
         raise HTTPException(status_code=400, detail="No active store")
@@ -18040,7 +18055,7 @@ async def list_production_orders(
 
 
 @api_router.post("/production/orders")
-async def create_production_order(data: ProductionOrderCreate, user: User = Depends(require_write("products"))):
+async def create_production_order(data: ProductionOrderCreate, user: User = Depends(require_write("stock"))):
     """Créer un ordre de production (statut: planned)."""
     if not user.active_store_id:
         raise HTTPException(status_code=400, detail="No active store")
@@ -18054,7 +18069,7 @@ async def create_production_order(data: ProductionOrderCreate, user: User = Depe
 
 
 @api_router.put("/production/orders/{order_id}/start")
-async def start_production_order(order_id: str, user: User = Depends(require_write("products"))):
+async def start_production_order(order_id: str, user: User = Depends(require_write("stock"))):
     """Démarrer un ordre : déduire les matières premières du stock."""
     if not user.active_store_id:
         raise HTTPException(status_code=400, detail="No active store")
@@ -18065,7 +18080,7 @@ async def start_production_order(order_id: str, user: User = Depends(require_wri
 
 
 @api_router.put("/production/orders/{order_id}/complete")
-async def complete_production_order(order_id: str, data: ProductionCompleteRequest, user: User = Depends(require_write("products"))):
+async def complete_production_order(order_id: str, data: ProductionCompleteRequest, user: User = Depends(require_write("stock"))):
     """Terminer la production : ajouter les produits finis au stock."""
     if not user.active_store_id:
         raise HTTPException(status_code=400, detail="No active store")
@@ -18078,7 +18093,7 @@ async def complete_production_order(order_id: str, data: ProductionCompleteReque
 
 
 @api_router.put("/production/orders/{order_id}/cancel")
-async def cancel_production_order(order_id: str, user: User = Depends(require_write("products"))):
+async def cancel_production_order(order_id: str, user: User = Depends(require_write("stock"))):
     """Annuler un ordre : remettre les matières premières si déjà déduites."""
     if not user.active_store_id:
         raise HTTPException(status_code=400, detail="No active store")
@@ -23463,7 +23478,7 @@ async def delete_location(location_id: str, user: User = Depends(require_permiss
 # ─── TABLES (Restaurant) ────────────────────────────────────────────────────
 
 @api_router.get("/tables")
-async def list_tables(user: User = Depends(get_current_user)):
+async def list_tables(user: User = Depends(require_any_read("pos", "kitchen"))):
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
     tables = await db.tables.find({"user_id": owner_id, "store_id": store_id}).to_list(None)
@@ -23475,11 +23490,16 @@ async def list_tables(user: User = Depends(get_current_user)):
 async def create_table(data: TableCreate, user: User = Depends(require_permission("pos", "write"))):
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
+    clean_name = (data.name or "").strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Le nom de la table est obligatoire.")
+    if data.capacity is None or data.capacity < 1 or data.capacity > 50:
+        raise HTTPException(status_code=400, detail="La capacité d'une table doit être comprise entre 1 et 50 couverts.")
     shape = data.shape if data.shape in ("square", "round", "rect") else "square"
     table = Table(
         user_id=owner_id,
         store_id=store_id,
-        name=data.name,
+        name=clean_name,
         capacity=data.capacity,
         zone=(data.zone or "Salle").strip() or "Salle",
         pos_x=max(5.0, min(95.0, float(data.pos_x))) if data.pos_x is not None else None,
@@ -23496,19 +23516,35 @@ async def update_table(table_id: str, data: Any = Body(...), user: User = Depend
     existing = await db.tables.find_one({"table_id": table_id, "user_id": owner_id, "store_id": store_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Table non trouvée")
-    allowed = {"name", "capacity", "zone", "pos_x", "pos_y", "shape"}
+    allowed = {"name", "capacity", "zone", "pos_x", "pos_y", "shape", "waiter_name"}
     updates: Dict[str, Any] = {}
     for k, v in (data or {}).items():
         if k not in allowed:
             continue
         if k in ("pos_x", "pos_y"):
-            updates[k] = max(5.0, min(95.0, float(v))) if v is not None else None
+            try:
+                updates[k] = max(5.0, min(95.0, float(v))) if v is not None else None
+            except (ValueError, TypeError):
+                raise HTTPException(status_code=400, detail=f"Coordonnée {k} invalide.")
+        elif k == "capacity":
+            try:
+                cap = int(v)
+            except (ValueError, TypeError):
+                raise HTTPException(status_code=400, detail="Capacité de table invalide.")
+            if cap < 1 or cap > 50:
+                raise HTTPException(status_code=400, detail="La capacité doit être comprise entre 1 et 50.")
+            updates[k] = cap
+        elif k == "name":
+            clean_n = str(v or "").strip()
+            if not clean_n:
+                raise HTTPException(status_code=400, detail="Le nom de la table ne peut pas être vide.")
+            updates[k] = clean_n
         elif k == "shape":
             updates[k] = v if v in ("square", "round", "rect") else "square"
         elif k == "zone":
             updates[k] = (str(v).strip() or "Salle") if v is not None else "Salle"
         else:
-            updates[k] = v
+            updates[k] = str(v).strip()[:60] if v is not None else None
     if updates:
         await db.tables.update_one({"table_id": table_id, "user_id": owner_id, "store_id": store_id}, {"$set": updates})
     updated = await db.tables.find_one({"table_id": table_id, "user_id": owner_id, "store_id": store_id})
@@ -23545,14 +23581,25 @@ async def table_action(table_id: str, action: str, data: dict = Body(default={})
             "covers": 0,
         }
     elif action == "seat":
+        try:
+            seat_covers = max(1, int(data.get("covers", table.get("covers", 1) or 1)))
+        except (ValueError, TypeError):
+            seat_covers = 1
         updates = {
             "status": "occupied",
             "occupied_since": table.get("occupied_since") or now_iso,
-            "covers": max(0, int(data.get("covers", table.get("covers", 0) or 0))),
+            "covers": seat_covers,
+            "waiter_name": str(data.get("waiter_name") or table.get("waiter_name") or user.name or "").strip()[:60] or None,
         }
         if not open_sale:
             updates["current_sale_id"] = None
             updates["current_amount"] = 0
+    elif action == "bill":
+        if table.get("status") not in ("occupied", "bill_requested") and not open_sale:
+            raise HTTPException(status_code=409, detail="La table doit être occupée pour demander l'addition.")
+        updates = {
+            "status": "bill_requested",
+        }
     elif action == "clean":
         if open_sale:
             raise HTTPException(status_code=409, detail="Finalisez ou libérez d'abord la commande ouverte avant de passer la table en nettoyage")
@@ -23562,6 +23609,7 @@ async def table_action(table_id: str, action: str, data: dict = Body(default={})
             "occupied_since": None,
             "current_amount": 0,
             "covers": 0,
+            "waiter_name": None,
         }
     elif action == "free":
         if open_sale:
@@ -23572,6 +23620,7 @@ async def table_action(table_id: str, action: str, data: dict = Body(default={})
             "occupied_since": None,
             "current_amount": 0,
             "covers": 0,
+            "waiter_name": None,
             "merged_table_names": [],
         }
     else:
@@ -23797,7 +23846,7 @@ async def merge_tables(
 
 
 @api_router.delete("/tables/{table_id}")
-async def delete_table(table_id: str, user: User = Depends(require_permission("settings", "write"))):
+async def delete_table(table_id: str, user: User = Depends(require_permission("pos", "write"))):
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
     result = await db.tables.delete_one({"table_id": table_id, "user_id": owner_id, "store_id": store_id})
@@ -23808,7 +23857,7 @@ async def delete_table(table_id: str, user: User = Depends(require_permission("s
 # ─── RESERVATIONS ────────────────────────────────────────────────────────────
 
 @api_router.get("/reservations")
-async def list_reservations(date: Optional[str] = None, user: User = Depends(get_current_user)):
+async def list_reservations(date: Optional[str] = None, user: User = Depends(require_permission("pos", "read"))):
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
     query: dict = {"user_id": owner_id, "store_id": store_id}
@@ -23820,27 +23869,50 @@ async def list_reservations(date: Optional[str] = None, user: User = Depends(get
     return reservations
 
 @api_router.post("/reservations", status_code=201)
-async def create_reservation(data: ReservationCreate, user: User = Depends(get_current_user)):
+async def create_reservation(data: ReservationCreate, user: User = Depends(require_permission("pos", "write"))):
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
+    clean_customer = (data.customer_name or "").strip()
+    if not clean_customer:
+        raise HTTPException(status_code=400, detail="Le nom du client est obligatoire pour une réservation.")
+    if data.covers is None or data.covers < 1 or data.covers > 100:
+        raise HTTPException(status_code=400, detail="Le nombre de couverts doit être compris entre 1 et 100.")
     reservation = Reservation(
         user_id=owner_id, store_id=store_id,
-        customer_name=data.customer_name, phone=data.phone,
+        customer_name=clean_customer, phone=(data.phone or "").strip() or None,
         date=data.date, time=data.time,
-        covers=data.covers, table_id=data.table_id, notes=data.notes
+        covers=data.covers, table_id=data.table_id, notes=(data.notes or "").strip() or None
     )
     await db.reservations.insert_one(reservation.model_dump())
     return {k: v for k, v in reservation.model_dump().items() if k != "_id"}
 
 @api_router.put("/reservations/{reservation_id}")
-async def update_reservation(reservation_id: str, data: Any = Body(...), user: User = Depends(get_current_user)):
+async def update_reservation(reservation_id: str, data: Any = Body(...), user: User = Depends(require_permission("pos", "write"))):
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
     existing = await db.reservations.find_one({"reservation_id": reservation_id, "user_id": owner_id, "store_id": store_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Réservation non trouvée")
     allowed = {"customer_name", "phone", "date", "time", "covers", "table_id", "notes", "status"}
-    updates = {k: v for k, v in data.items() if k in allowed}
+    valid_statuses = {"pending", "confirmed", "arrived", "no_show", "cancelled"}
+    updates: Dict[str, Any] = {}
+    for k, v in (data or {}).items():
+        if k not in allowed:
+            continue
+        if k == "status":
+            if v not in valid_statuses:
+                raise HTTPException(status_code=400, detail="Statut de réservation invalide.")
+            updates[k] = v
+        elif k == "covers":
+            try:
+                cv = int(v)
+            except (ValueError, TypeError):
+                raise HTTPException(status_code=400, detail="Nombre de couverts invalide.")
+            if cv < 1 or cv > 100:
+                raise HTTPException(status_code=400, detail="Le nombre de couverts doit être compris entre 1 et 100.")
+            updates[k] = cv
+        else:
+            updates[k] = v
     if updates:
         await db.reservations.update_one({"reservation_id": reservation_id, "user_id": owner_id, "store_id": store_id}, {"$set": updates})
     updated = await db.reservations.find_one({"reservation_id": reservation_id, "user_id": owner_id, "store_id": store_id})
@@ -23848,7 +23920,7 @@ async def update_reservation(reservation_id: str, data: Any = Body(...), user: U
     return updated
 
 @api_router.delete("/reservations/{reservation_id}")
-async def delete_reservation(reservation_id: str, user: User = Depends(get_current_user)):
+async def delete_reservation(reservation_id: str, user: User = Depends(require_permission("pos", "write"))):
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
     result = await db.reservations.delete_one({"reservation_id": reservation_id, "user_id": owner_id, "store_id": store_id})
@@ -23859,7 +23931,7 @@ async def delete_reservation(reservation_id: str, user: User = Depends(get_curre
 # ─── KITCHEN TICKET ──────────────────────────────────────────────────────────
 
 @api_router.post("/sales/{sale_id}/send-kitchen")
-async def send_to_kitchen(sale_id: str, user: User = Depends(get_current_user)):
+async def send_to_kitchen(sale_id: str, user: User = Depends(require_permission("pos", "write"))):
     ensure_subscription_write_allowed(user)
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
@@ -23890,7 +23962,7 @@ async def get_kitchen_pending(station: Optional[str] = None, user: User = Depend
         "store_id": store_id,
         "kitchen_sent": True,
         "status": {"$ne": "cancelled"},
-        "created_at": {"$gte": since},
+        "$or": [{"status": "open"}, {"created_at": {"$gte": since}}],
         "all_items_ready": {"$ne": True},
     }
     sales = await db.sales.find(query).sort("kitchen_sent_at", 1).to_list(100)
@@ -23945,8 +24017,61 @@ async def pickup_kitchen_order(sale_id: str, user: User = Depends(_require_kitch
     return {"message": "Commande remise au client"}
 
 
+@api_router.post("/sales/{sale_id}/recall")
+async def recall_kitchen_order(sale_id: str, user: User = Depends(_require_kitchen_permission("write"))):
+    """Rappeler une commande récemment marquée prête vers l'écran En préparation (KDS)."""
+    ensure_subscription_write_allowed(user)
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    sale = await db.sales.find_one({"sale_id": sale_id, "user_id": owner_id, "store_id": store_id})
+    if not sale:
+        raise HTTPException(status_code=404, detail="Commande non trouvée")
+    items = sale.get("items", [])
+    for it in items:
+        if not it.get("voided"):
+            it["ready"] = False
+    await db.sales.update_one(
+        {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id},
+        {"$set": {
+            "items": items,
+            "all_items_ready": False,
+            "picked_up": False,
+            "served_at": None,
+        }},
+    )
+    return {"message": "Commande rappelée en cuisine", "sale_id": sale_id}
+
+
+@api_router.post("/kitchen/products/{product_id}/toggle-86")
+async def toggle_kitchen_product_86(
+    product_id: str,
+    data: dict = Body(default={}),
+    user: User = Depends(_require_kitchen_permission("write")),
+):
+    """Marquer un plat comme Épuisé (86) ou Disponible en 1 clic depuis la cuisine."""
+    ensure_subscription_write_allowed(user)
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    query: Dict[str, Any] = {"product_id": product_id, "user_id": owner_id}
+    if store_id:
+        query["store_id"] = store_id
+    product = await db.products.find_one(query)
+    if not product:
+        raise HTTPException(status_code=404, detail="Plat non trouvé")
+    next_val = bool(data["is_sold_out"]) if "is_sold_out" in data else (not bool(product.get("is_sold_out", False)))
+    await db.products.update_one(query, {"$set": {"is_sold_out": next_val}})
+    await log_activity(
+        user=user,
+        action="dish_86_toggled",
+        module="kitchen",
+        description=f"Plat '{product.get('name', product_id)}' marqué {'épuisé (86)' if next_val else 'disponible'}",
+        details={"product_id": product_id, "is_sold_out": next_val},
+    )
+    return {"product_id": product_id, "name": product.get("name"), "is_sold_out": next_val}
+
+
 @api_router.get("/restaurant/open-orders")
-async def list_open_restaurant_orders(user: User = Depends(get_current_user)):
+async def list_open_restaurant_orders(user: User = Depends(require_any_read("pos", "kitchen"))):
     """Liste toutes les commandes ouvertes (tables et comptoir/à emporter)."""
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
@@ -23959,11 +24084,23 @@ async def list_open_restaurant_orders(user: User = Depends(get_current_user)):
 # ─── RESTAURANT STATS ────────────────────────────────────────────────────────
 
 @api_router.get("/restaurant/stats")
-async def get_restaurant_stats(user: User = Depends(get_current_user)):
-    """KPIs spécifiques restaurant : couverts, ticket moyen, tables occupées, cuisine."""
+async def get_restaurant_stats(
+    period: Optional[str] = Query(default="today"),
+    user: User = Depends(require_any_read("dashboard", "accounting", "pos")),
+):
+    """KPIs spécifiques restaurant : couverts, ticket moyen, tables occupées, cuisine (période configurable)."""
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
-    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    now_utc = datetime.now(timezone.utc)
+    today_start = now_utc.replace(hour=0, minute=0, second=0, microsecond=0)
+    if period == "7d":
+        today = today_start - timedelta(days=6)
+    elif period == "30d":
+        today = today_start - timedelta(days=29)
+    elif period == "month":
+        today = today_start.replace(day=1)
+    else:
+        today = today_start
 
     # Ventes d'aujourd'hui
     today_sales = await db.sales.find({
@@ -23982,13 +24119,14 @@ async def get_restaurant_stats(user: User = Depends(get_current_user)):
     # Tables
     all_tables = await db.tables.find({"user_id": owner_id, "store_id": store_id}).to_list(None)
     tables_total = len(all_tables)
-    tables_occupied = sum(1 for t in all_tables if t.get("status") == "occupied")
+    tables_occupied = sum(1 for t in all_tables if t.get("status") in ("occupied", "bill_requested"))
 
     # Cuisine en attente
     kitchen_pending = await db.sales.count_documents({
         "user_id": owner_id, "store_id": store_id,
         "kitchen_sent": True,
-        "created_at": {"$gte": today},
+        "status": {"$ne": "cancelled"},
+        "$or": [{"status": "open"}, {"created_at": {"$gte": today_start}}],
         "all_items_ready": {"$ne": True},
     })
 
@@ -24008,18 +24146,53 @@ async def get_restaurant_stats(user: User = Depends(get_current_user)):
         hourly[h] = hourly.get(h, 0) + s.get("total_amount", 0)
     hourly_revenue = [{"hour": h, "revenue": round(v, 0)} for h, v in sorted(hourly.items())]
 
-    # Top 5 plats du jour
+    # Top 5 plats de la période (hors lignes annulées)
     item_totals: dict = {}
+    food_cost_amount = 0.0
+    tips_total = 0.0
+    discounts_total = 0.0
+    voided_count = 0
+    voided_amount = 0.0
+    channel_breakdown = {
+        "dine_in": {"count": 0, "revenue": 0.0},
+        "takeaway": {"count": 0, "revenue": 0.0},
+        "delivery": {"count": 0, "revenue": 0.0},
+    }
     for s in completed_today_sales:
+        tips_total += float(s.get("tip_amount") or 0)
+        discounts_total += float(s.get("discount_amount") or 0)
+        stype = s.get("service_type") or ("dine_in" if s.get("table_id") else "takeaway")
+        if stype not in channel_breakdown:
+            stype = "dine_in"
+        channel_breakdown[stype]["count"] += 1
+        channel_breakdown[stype]["revenue"] += float(s.get("total_amount") or 0)
         for it in s.get("items", []):
+            if it.get("voided"):
+                voided_count += 1
+                voided_amount += float(it.get("total") or (float(it.get("selling_price") or 0) * float(it.get("quantity") or 0)))
+                continue
             name = it.get("product_name", "?")
-            item_totals[name] = item_totals.get(name, 0) + it.get("quantity", 0)
+            qty = float(it.get("quantity") or 0)
+            item_totals[name] = item_totals.get(name, 0) + qty
+            unit_cost = float(it.get("purchase_price") or it.get("cost_price") or 0)
+            food_cost_amount += unit_cost * qty
     top_dishes = sorted([{"name": k, "qty": v} for k, v in item_totals.items()], key=lambda x: -x["qty"])[:5]
+    food_cost_percent = round((food_cost_amount / today_revenue) * 100.0, 1) if today_revenue > 0 else 0.0
+    avg_per_cover = round(today_revenue / today_covers) if today_covers > 0 else 0
 
     return {
+        "period": period,
         "today_revenue": today_revenue,
         "today_covers": today_covers,
         "avg_ticket": avg_ticket,
+        "avg_per_cover": avg_per_cover,
+        "food_cost_amount": round(food_cost_amount, 2),
+        "food_cost_percent": food_cost_percent,
+        "tips_total": round(tips_total, 2),
+        "discounts_total": round(discounts_total, 2),
+        "voided_count": voided_count,
+        "voided_amount": round(voided_amount, 2),
+        "channel_breakdown": channel_breakdown,
         "tables_total": tables_total,
         "tables_occupied": tables_occupied,
         "kitchen_pending": kitchen_pending,
@@ -24029,10 +24202,257 @@ async def get_restaurant_stats(user: User = Depends(get_current_user)):
     }
 
 
+# ─── RESTAURANT: Ouverture / Fond de caisse & Clôture de service (Z) ──────────
+
+async def _compute_cash_session_summary(owner_id: str, store_id: Optional[str], opened_at: datetime, opening_cash: float) -> dict:
+    sales_q: dict = {
+        "user_id": owner_id,
+        "status": "completed",
+        "created_at": {"$gte": opened_at},
+    }
+    if store_id:
+        sales_q["store_id"] = store_id
+    sales = await db.sales.find(sales_q, {"_id": 0}).to_list(2000)
+
+    total_revenue = 0.0
+    total_covers = 0
+    food_cost_amount = 0.0
+    tips_total = 0.0
+    discounts_total = 0.0
+    voided_count = 0
+    voided_amount = 0.0
+    payment_breakdown: dict = {
+        "cash": 0.0,
+        "wave": 0.0,
+        "orange_money": 0.0,
+        "mobile_money": 0.0,
+        "card": 0.0,
+        "credit": 0.0,
+        "other": 0.0,
+    }
+    channel_breakdown: dict = {
+        "dine_in": {"count": 0, "revenue": 0.0},
+        "takeaway": {"count": 0, "revenue": 0.0},
+        "delivery": {"count": 0, "revenue": 0.0},
+    }
+
+    for s in sales:
+        amt = float(s.get("total_amount") or 0)
+        total_revenue += amt
+        total_covers += int(s.get("covers") or 0)
+        tips_total += float(s.get("tip_amount") or 0)
+        discounts_total += float(s.get("discount_amount") or 0)
+
+        stype = s.get("service_type") or ("dine_in" if s.get("table_id") else "takeaway")
+        if stype not in channel_breakdown:
+            stype = "dine_in"
+        channel_breakdown[stype]["count"] += 1
+        channel_breakdown[stype]["revenue"] += amt
+
+        payments = s.get("payments") or []
+        if isinstance(payments, list) and len(payments) > 0:
+            for p in payments:
+                m = str(p.get("method") or "other").strip().lower()
+                p_amt = float(p.get("amount") or 0)
+                if m in payment_breakdown:
+                    payment_breakdown[m] += p_amt
+                else:
+                    payment_breakdown["other"] += p_amt
+        else:
+            m = str(s.get("payment_method") or "cash").strip().lower()
+            if m in payment_breakdown:
+                payment_breakdown[m] += amt
+            else:
+                payment_breakdown["other"] += amt
+
+        for it in s.get("items", []):
+            if it.get("voided"):
+                voided_count += 1
+                voided_amount += float(it.get("total") or (float(it.get("selling_price") or 0) * float(it.get("quantity") or 0)))
+                continue
+            qty = float(it.get("quantity") or 0)
+            unit_cost = float(it.get("purchase_price") or it.get("cost_price") or 0)
+            food_cost_amount += unit_cost * qty
+
+    sales_count = len(sales)
+    avg_ticket = round(total_revenue / sales_count) if sales_count > 0 else 0
+    avg_per_cover = round(total_revenue / total_covers) if total_covers > 0 else 0
+    food_cost_percent = round((food_cost_amount / total_revenue) * 100.0, 1) if total_revenue > 0 else 0.0
+    expected_cash = round(float(opening_cash) + float(payment_breakdown["cash"]), 2)
+
+    return {
+        "sales_count": sales_count,
+        "total_revenue": round(total_revenue, 2),
+        "total_covers": total_covers,
+        "avg_ticket": avg_ticket,
+        "avg_per_cover": avg_per_cover,
+        "food_cost_amount": round(food_cost_amount, 2),
+        "food_cost_percent": food_cost_percent,
+        "tips_total": round(tips_total, 2),
+        "discounts_total": round(discounts_total, 2),
+        "voided_count": voided_count,
+        "voided_amount": round(voided_amount, 2),
+        "expected_cash": expected_cash,
+        "payment_breakdown": {k: round(v, 2) for k, v in payment_breakdown.items()},
+        "channel_breakdown": {k: {"count": v["count"], "revenue": round(v["revenue"], 2)} for k, v in channel_breakdown.items()},
+    }
+
+
+@api_router.post("/restaurant/cash-session/open")
+async def open_restaurant_cash_session(body: dict, user: User = Depends(require_permission("pos", "write"))):
+    """Ouvrir une caisse / un service avec fond de caisse."""
+    ensure_subscription_write_allowed(user)
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    existing = await db.restaurant_cash_sessions.find_one({
+        "user_id": owner_id,
+        "store_id": store_id,
+        "status": "open",
+    })
+    if existing:
+        raise HTTPException(status_code=409, detail="Une session de caisse est déjà ouverte pour cet établissement.")
+    try:
+        opening_cash = float(body.get("opening_cash", 0))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Montant du fond de caisse invalide.")
+    if opening_cash < 0:
+        raise HTTPException(status_code=400, detail="Le fond de caisse ne peut pas être négatif.")
+    service_label = str(body.get("service_label") or "Service du jour").strip()[:60] or "Service du jour"
+    notes = str(body.get("notes") or "").strip()[:300]
+    now = datetime.now(timezone.utc)
+    session_doc = {
+        "session_id": f"csess_{uuid.uuid4().hex[:12]}",
+        "user_id": owner_id,
+        "store_id": store_id,
+        "status": "open",
+        "service_label": service_label,
+        "opening_cash": round(opening_cash, 2),
+        "notes": notes,
+        "opened_at": now,
+        "opened_by_user_id": user.user_id,
+        "opened_by_name": user.name or user.email,
+    }
+    await db.restaurant_cash_sessions.insert_one(session_doc)
+    session_doc.pop("_id", None)
+    summary = await _compute_cash_session_summary(owner_id, store_id, now, opening_cash)
+    return {"open": True, "session": session_doc, "summary": summary}
+
+
+@api_router.get("/restaurant/cash-session/current")
+async def get_current_restaurant_cash_session(user: User = Depends(require_any_read("pos", "accounting"))):
+    """Récupérer la session de caisse ouverte et son résumé temps réel."""
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    session = await db.restaurant_cash_sessions.find_one(
+        {"user_id": owner_id, "store_id": store_id, "status": "open"},
+        {"_id": 0},
+    )
+    settings_doc = await _load_restaurant_settings_for_user(user)
+    blind_cash_close = bool(settings_doc.get("blind_cash_close", False))
+    if not session:
+        return {"open": False, "session": None, "summary": None, "blind_cash_close": blind_cash_close}
+    opened_at = session.get("opened_at") or datetime.now(timezone.utc)
+    if isinstance(opened_at, str):
+        opened_at = datetime.fromisoformat(opened_at.replace("Z", "+00:00"))
+    summary = await _compute_cash_session_summary(
+        owner_id,
+        store_id,
+        opened_at,
+        float(session.get("opening_cash") or 0),
+    )
+    return {"open": True, "session": session, "summary": summary, "blind_cash_close": blind_cash_close}
+
+
+@api_router.post("/restaurant/cash-session/close")
+async def close_restaurant_cash_session(body: dict, user: User = Depends(require_permission("pos", "write"))):
+    """Clôturer la session de caisse ouverte et émettre un rapport Z inaltérable."""
+    ensure_subscription_write_allowed(user)
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    session = await db.restaurant_cash_sessions.find_one(
+        {"user_id": owner_id, "store_id": store_id, "status": "open"},
+        {"_id": 0},
+    )
+    if not session:
+        raise HTTPException(status_code=404, detail="Aucune session de caisse ouverte à clôturer.")
+    try:
+        counted_cash = float(body.get("counted_cash", 0))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Montant des espèces comptées invalide.")
+    if counted_cash < 0:
+        raise HTTPException(status_code=400, detail="Les espèces comptées ne peuvent pas être négatives.")
+
+    now = datetime.now(timezone.utc)
+    opened_at = session.get("opened_at") or now
+    if isinstance(opened_at, str):
+        opened_at = datetime.fromisoformat(opened_at.replace("Z", "+00:00"))
+    opening_cash = float(session.get("opening_cash") or 0)
+    summary = await _compute_cash_session_summary(owner_id, store_id, opened_at, opening_cash)
+    expected_cash = float(summary["expected_cash"])
+    cash_variance = round(counted_cash - expected_cash, 2)
+
+    year_prefix = f"Z-{now.year}-"
+    existing_z_count = await db.restaurant_z_reports.count_documents({
+        "user_id": owner_id,
+        "store_id": store_id,
+        "z_number": {"$regex": f"^{year_prefix}"},
+    })
+    z_number = f"{year_prefix}{existing_z_count + 1:04d}"
+
+    z_doc = {
+        "z_id": f"zrep_{uuid.uuid4().hex[:12]}",
+        "z_number": z_number,
+        "session_id": session["session_id"],
+        "user_id": owner_id,
+        "store_id": store_id,
+        "service_label": session.get("service_label") or "Service du jour",
+        "opened_at": opened_at,
+        "closed_at": now,
+        "opened_by_name": session.get("opened_by_name") or "",
+        "closed_by_user_id": user.user_id,
+        "closed_by_name": user.name or user.email,
+        "opening_cash": round(opening_cash, 2),
+        "expected_cash": round(expected_cash, 2),
+        "counted_cash": round(counted_cash, 2),
+        "cash_variance": cash_variance,
+        "notes": str(body.get("notes") or "").strip()[:300],
+        "summary": summary,
+    }
+    await db.restaurant_z_reports.insert_one(z_doc)
+    await db.restaurant_cash_sessions.update_one(
+        {"session_id": session["session_id"], "user_id": owner_id},
+        {"$set": {
+            "status": "closed",
+            "closed_at": now,
+            "closed_by_user_id": user.user_id,
+            "closed_by_name": user.name or user.email,
+            "counted_cash": round(counted_cash, 2),
+            "expected_cash": round(expected_cash, 2),
+            "cash_variance": cash_variance,
+            "z_id": z_doc["z_id"],
+            "z_number": z_number,
+        }},
+    )
+    z_doc.pop("_id", None)
+    return z_doc
+
+
+@api_router.get("/restaurant/z-reports")
+async def list_restaurant_z_reports(user: User = Depends(require_any_read("pos", "accounting"))):
+    """Historique des clôtures Z de l'établissement."""
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    q: dict = {"user_id": owner_id}
+    if store_id:
+        q["store_id"] = store_id
+    reports = await db.restaurant_z_reports.find(q, {"_id": 0}).sort("closed_at", -1).to_list(50)
+    return reports
+
+
 # ─── RESTAURANT: Commande ouverte par table ────────────────────────────────────
 
 @api_router.get("/tables/{table_id}/order")
-async def get_table_order(table_id: str, user: User = Depends(get_current_user)):
+async def get_table_order(table_id: str, user: User = Depends(require_any_read("pos", "kitchen"))):
     """Récupère la commande ouverte pour une table."""
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
@@ -24365,6 +24785,17 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
         tip = totals["tip_amount"]
         packaging_fee = totals["packaging_fee"]
         actual_total = totals["total_amount"]
+        if discount > 0 and normalize_sector(user.business_type or "") in FOOD_HOSPITALITY_SECTORS:
+            rest_cfg = await _load_restaurant_settings_for_user(user)
+            user_perms = user.effective_permissions or user.permissions or {}
+            is_mgr = is_org_admin_user(user) or user_perms.get("staff") == "write" or user.staff_role_preset == "manager"
+            if rest_cfg.get("require_manager_pin_for_discount") and not is_mgr:
+                mgr_doc = await _verify_manager_pin_for_org(owner_id, str(data.get("manager_pin") or ""))
+                if not mgr_doc:
+                    raise HTTPException(
+                        status_code=403,
+                        detail="Code PIN du gérant ou propriétaire requis pour accorder une remise.",
+                    )
 
         payment_method = data.get("payment_method", "cash")
         payments = data.get("payments", [])
@@ -24834,7 +25265,7 @@ async def return_sale_items(
     return Sale(**updated_sale)
 
 @api_router.post("/sales/{sale_id}/serve")
-async def serve_order(sale_id: str, user: User = Depends(get_current_user)):
+async def serve_order(sale_id: str, user: User = Depends(_require_kitchen_permission("write"))):
     """Marquer une commande comme servie (plats livrés à la table). Disparaît du KDS, table reste occupée."""
     ensure_subscription_write_allowed(user)
     owner_id = get_owner_id(user)
@@ -24873,7 +25304,7 @@ async def mark_kitchen_item_ready(sale_id: str, item_idx: int, user: User = Depe
 
 
 @api_router.put("/reservations/{reservation_id}/arrive")
-async def reservation_arrive(reservation_id: str, data: dict = Body(default={}), user: User = Depends(get_current_user)):
+async def reservation_arrive(reservation_id: str, data: dict = Body(default={}), user: User = Depends(require_permission("pos", "write"))):
     """Marquer une réservation comme arrivée et optionnellement occuper la table."""
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
@@ -26604,16 +27035,14 @@ async def _enrich_sale_items_with_product_tax(
 
 
 # ---------------------------------------------------------------------------
-# Registre inaltérable des ventes (commerces uniquement, hors restauration)
+# Registre inaltérable des ventes (commerces et restauration)
 # ---------------------------------------------------------------------------
 _fiscal_background_tasks: set = set()
 
 
 async def _fiscal_ledger_timezone(owner_id: str) -> Optional[str]:
-    """Fuseau du commerce, ou None si le compte n'est pas concerné (restauration)."""
+    """Fuseau horaire de l'établissement pour le registre fiscal inaltérable."""
     owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0, "business_type": 1, "country_code": 1}) or {}
-    if normalize_sector(owner_doc.get("business_type") or "") in RESTAURANT_SECTORS:
-        return None
     return fiscal_ledger.timezone_for_country(owner_doc.get("country_code"))
 
 
@@ -26704,6 +27133,10 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
     store_id = user.active_store_id
 
     sale_items = []
+    if sale_data.status not in (None, "open", "completed"):
+        raise HTTPException(status_code=400, detail="Statut de commande invalide (open ou completed attendu).")
+    if sale_data.service_type not in (None, "dine_in", "takeaway", "delivery"):
+        raise HTTPException(status_code=400, detail="Type de service invalide (dine_in, takeaway ou delivery attendu).")
     is_open_order = (sale_data.status == "open")
 
     # 0. Load tax settings
@@ -26723,6 +27156,8 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         product = await db.products.find_one(prod_query)
         if not product:
             raise HTTPException(status_code=404, detail=f"Produit {prod_id} non trouve ou en corbeille")
+        if product.get("is_sold_out"):
+            raise HTTPException(status_code=400, detail=f"Plat marqué épuisé en cuisine : {product['name']}")
 
         try:
             quantity_context = build_sale_quantity_context(product, item)
@@ -26731,10 +27166,17 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         qty = quantity_context["quantity"]
 
         sale_mode = (product.get("production_mode") or "prepped").lower()
-        if not is_open_order and sale_mode in ("prepped", "hybrid"):
-            # Atomic pre-check: verify stock is sufficient (actual deduction happens later)
+        is_food_sector = normalize_sector(user.business_type or "") in FOOD_HOSPITALITY_SECTORS
+        if sale_mode in ("prepped", "hybrid"):
             current_qty = product.get("quantity", 0)
-            if current_qty < qty:
+            if is_food_sector:
+                food_cfg = await _load_restaurant_settings_for_user(user)
+                if food_cfg.get("stockout_behavior") == "block" and current_qty < qty:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Plat épuisé en stock : {product['name']} ({current_qty} disponible(s)).",
+                    )
+            elif not is_open_order and current_qty < qty:
                 raise HTTPException(status_code=400, detail=f"Stock insuffisant pour {product['name']} ({current_qty} disponible(s))")
 
         addon_info = await _resolve_and_validate_item_addons(
@@ -26803,6 +27245,18 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
 
     # 3. Totaux
     discount = totals["discount_amount"]
+    item_discounts_sum = sum(float(getattr(si, "discount_amount", 0.0) or 0.0) for si in sale_items)
+    if (discount > 0 or item_discounts_sum > 0) and normalize_sector(user.business_type or "") in FOOD_HOSPITALITY_SECTORS:
+        food_cfg = await _load_restaurant_settings_for_user(user)
+        user_perms = user.effective_permissions or user.permissions or {}
+        is_mgr = is_org_admin_user(user) or user_perms.get("staff") == "write" or user.staff_role_preset == "manager"
+        if food_cfg.get("require_manager_pin_for_discount") and not is_mgr:
+            mgr_doc = await _verify_manager_pin_for_org(owner_id, str(sale_data.manager_pin or ""))
+            if not mgr_doc:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Code PIN du gérant ou propriétaire requis pour accorder une remise.",
+                )
     tax_total_amount = totals["tax_total"]
     subtotal_ht = totals["subtotal_ht"]
     tip = totals["tip_amount"]

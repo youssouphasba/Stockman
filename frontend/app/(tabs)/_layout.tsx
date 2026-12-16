@@ -7,9 +7,9 @@ import * as Notifications from 'expo-notifications';
 import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
 import { useTheme } from '../../contexts/ThemeContext';
-import { FAST_FOOD_ALIASES } from '../../../shared/restaurant';
+import { FAST_FOOD_ALIASES, type RestaurantServiceMode } from '../../../shared/restaurant';
 import { useAuth } from '../../contexts/AuthContext';
-import { academy as academyApi, alerts as alertsApi, demo as demoApi, ecommerce as ecommerceApi, settings as settingsApi, DemoSessionInfo, EcommerceStats, UserSettings } from '../../services/api';
+import { academy as academyApi, alerts as alertsApi, demo as demoApi, ecommerce as ecommerceApi, settings as settingsApi, userFeatures as userFeaturesApi, DemoSessionInfo, EcommerceStats, UserSettings } from '../../services/api';
 
 import StoreSelector from '../../components/StoreSelector';
 import EcommerceSetupInvitation from '../../components/EcommerceSetupInvitation';
@@ -56,6 +56,7 @@ function TabLayoutInner() {
   const [ecommerceStats, setEcommerceStats] = useState<EcommerceStats | null>(null);
   const [ecommerceStatsLoading, setEcommerceStatsLoading] = useState(false);
   const [academyAvailable, setAcademyAvailable] = useState(false);
+  const [restaurantServiceMode, setRestaurantServiceMode] = useState<RestaurantServiceMode>(isFastFood ? 'counter' : 'table');
 
   const refreshAcademyStatus = useCallback(async () => {
     try {
@@ -181,17 +182,37 @@ function TabLayoutInner() {
   }, [unreadAlertCount]);
 
   useEffect(() => {
+    if (!isRestaurant || !user?.user_id) return;
+    let cancelled = false;
+    userFeaturesApi.get().then((f) => {
+      if (cancelled) return;
+      const mode = f?.restaurant_service_mode;
+      if (mode === 'table' || mode === 'counter' || mode === 'hybrid') {
+        setRestaurantServiceMode(mode);
+      } else {
+        setRestaurantServiceMode(isFastFood ? 'counter' : 'table');
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [isRestaurant, isFastFood, user?.user_id, user?.active_store_id]);
+
+  useEffect(() => {
     const sub1 = DeviceEventEmitter.addListener('alerts:changed', refreshAlertCount);
     const sub2 = DeviceEventEmitter.addListener('open:chat', () => setShowChat(true));
     const sub3 = DeviceEventEmitter.addListener('ecommerce:changed', refreshEcommerceSite);
-    return () => { sub1.remove(); sub2.remove(); sub3.remove(); };
+    const sub4 = DeviceEventEmitter.addListener('restaurant:service-mode-changed', (mode: RestaurantServiceMode) => {
+      if (mode === 'table' || mode === 'counter' || mode === 'hybrid') {
+        setRestaurantServiceMode(mode);
+      }
+    });
+    return () => { sub1.remove(); sub2.remove(); sub3.remove(); sub4.remove(); };
   }, [refreshAlertCount, refreshEcommerceSite]);
 
   const settingsReady = settingsUserId === user?.user_id;
   const modules = useMemo(() => settingsReady ? userSettings?.modules ?? {} : {}, [settingsReady, userSettings]);
   const billingOnly = isBillingAdmin && !hasOperationalAccess;
 
-  const hideAlerts = (isRestaurant && !isFastFood && !isTraiteur) || modules.alerts === false || !hasPermission('stock', 'read');
+  const hideAlerts = modules.alerts === false || !hasPermission('stock', 'read');
   const hideStock = (isRestaurant && !isTraiteur) || modules.stock_management === false || !hasPermission('stock', 'read');
   const hideProductsTab = billingOnly || !hasPermission('stock', 'read') || (!isRestaurant && modules.stock_management === false);
   const hideAccounting = modules.accounting === false || !hasPermission('accounting', 'read');
@@ -200,11 +221,20 @@ function TabLayoutInner() {
   const hideSuppliers = isRestaurant || !suppliersModuleOn || modules.suppliers === false || !hasPermission('suppliers', 'read');
   const hideOrders = (isRestaurant && !isFastFood && !isTraiteur) || modules.orders === false || !hasPermission('stock', 'read');
   const hidePos = !hasPermission('pos', 'read');
-  const hideCrm = (isRestaurant && !isTraiteur) || modules.crm === false || !hasPermission('crm', 'read');
+  const hideCrm = modules.crm === false || !hasPermission('crm', 'read');
   const hideDashboard = !hasPermission('dashboard', 'read');
   const hasEnterprisePlan = (user?.effective_plan || user?.plan) === 'enterprise';
   const isStarterShopkeeper = usesStarterNavigation(user);
-  const showRestaurantTab = !isStarterShopkeeper && isRestaurant && hasOperationalAccess && (isOrgAdmin || hasPermission('pos', 'read') || hasPermission('kitchen', 'read'));
+  const showRestaurantTab = isRestaurant && hasOperationalAccess && (isOrgAdmin || hasPermission('pos', 'read') || hasPermission('kitchen', 'read'));
+  // Navigation restaurant pilotée par le mode de service (Zelty / L'Addition / Toast) :
+  // - table    : [ Salle ] [ Résas ] [ Cuisine ] [ Caisse ] [ Gestion ]
+  // - counter  : [ Comptoir ] [ Cuisine ] [ Carte ] [ Compta ] [ Gestion ]
+  // - hybrid   : [ Salle ] [ Caisse ] [ Cuisine ] [ Carte ] [ Gestion ]
+  const showRestoTablesTab = isRestaurant && hasOperationalAccess && !hidePos && restaurantServiceMode !== 'counter';
+  const showRestoReservationsTab = isRestaurant && hasOperationalAccess && !hidePos && !isTraiteur && restaurantServiceMode === 'table';
+  const showRestoKitchenTab = isRestaurant && hasOperationalAccess && hasPermission('kitchen', 'read');
+  const showRestoCarteTab = isRestaurant && !hideProductsTab && (restaurantServiceMode === 'counter' || restaurantServiceMode === 'hybrid');
+  const showRestoAccountingTab = isRestaurant && !hideAccounting && restaurantServiceMode === 'counter';
   const mobileEcommerceAccount = Platform.OS !== 'web' && isEcommerceWorkspaceAccount(user);
   const ecommerceTabBadge = mobileEcommerceAccount && ecommerceActionCount > 0 ? (ecommerceActionCount > 9 ? '9+' : ecommerceActionCount) : undefined;
   const compactHeader = width <= 400;
@@ -736,7 +766,7 @@ function TabLayoutInner() {
           options={{
             title: t('tabs.home'),
             tabBarLabel: renderTabLabel(t('tabs.home')),
-            href: (isStarterShopkeeper || billingOnly || hideDashboard) ? null : '/',
+            href: (isRestaurant || isStarterShopkeeper || billingOnly || hideDashboard) ? null : '/',
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="grid-outline" size={size} color={color} />
             ),
@@ -747,7 +777,7 @@ function TabLayoutInner() {
           options={{
             title: productsTabTitle,
             tabBarLabel: renderTabLabel(productsTabTitle),
-            href: hideProductsTab ? null : '/products',
+            href: (isRestaurant ? (showRestoCarteTab ? '/products' : null) : (hideProductsTab ? null : '/products')),
             tabBarIcon: ({ color, size }) => (
               <Ionicons name={productsTabIcon as any} size={size} color={color} />
             ),
@@ -756,11 +786,11 @@ function TabLayoutInner() {
         <Tabs.Screen
           name="pos"
           options={{
-            title: t('tabs.pos'),
-            tabBarLabel: renderTabLabel(t('tabs.pos')),
+            title: isRestaurant && restaurantServiceMode === 'counter' ? 'Comptoir' : t('tabs.pos'),
+            tabBarLabel: renderTabLabel(isRestaurant && restaurantServiceMode === 'counter' ? 'Comptoir' : t('tabs.pos')),
             href: hidePos ? null : '/pos',
             tabBarIcon: ({ color, size }) => (
-              <Ionicons name="calculator-outline" size={size} color={color} />
+              <Ionicons name={isRestaurant ? (restaurantServiceMode === 'counter' ? 'fast-food-outline' : 'receipt-outline') : 'calculator-outline'} size={size} color={color} />
             ),
           }}
         />
@@ -769,7 +799,7 @@ function TabLayoutInner() {
           options={{
             title: t('tabs.accounting'),
             tabBarLabel: renderTabLabel(t('tabs.accounting')),
-            href: hideAccounting ? null : '/accounting',
+            href: (isRestaurant ? (showRestoAccountingTab ? '/accounting' : null) : (hideAccounting ? null : '/accounting')),
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="bar-chart-outline" size={size} color={color} />
             ),
@@ -791,7 +821,7 @@ function TabLayoutInner() {
           options={{
             title: t('tabs.crm'),
             tabBarLabel: renderTabLabel(t('tabs.crm')),
-            href: hideCrm ? null : '/crm',
+            href: (isRestaurant || hideCrm) ? null : '/crm',
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="person-add-outline" size={size} color={color} />
             ),
@@ -802,7 +832,7 @@ function TabLayoutInner() {
           options={{
             title: mobileEcommerceAccount ? 'E-com' : t('tabs.orders'),
             tabBarLabel: renderTabLabel(mobileEcommerceAccount ? 'E-com' : t('tabs.orders')),
-            href: isStarterShopkeeper || hideOrders || (!mobileEcommerceAccount && !ecommerceSite?.enabled) ? null : '/orders',
+            href: (isRestaurant || isStarterShopkeeper || hideOrders || (!mobileEcommerceAccount && !ecommerceSite?.enabled)) ? null : '/orders',
             tabBarBadge: ecommerceTabBadge,
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="receipt-outline" size={size} color={color} />
@@ -812,11 +842,11 @@ function TabLayoutInner() {
         <Tabs.Screen
           name="restaurant"
           options={{
-            title: t('tabs.restaurant', 'Service'),
-            tabBarLabel: renderTabLabel(t('tabs.restaurant', 'Service')),
+            title: 'Gestion',
+            tabBarLabel: renderTabLabel('Gestion'),
             href: showRestaurantTab ? '/restaurant' : null,
             tabBarIcon: ({ color, size }) => (
-              <Ionicons name="restaurant-outline" size={size} color={color} />
+              <Ionicons name="apps-outline" size={size} color={color} />
             ),
           }}
         />
@@ -844,6 +874,7 @@ function TabLayoutInner() {
           options={{
             title: t('tabs.settings'),
             tabBarLabel: renderTabLabel(t('tabs.settings')),
+            href: isRestaurant ? null : '/settings',
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="settings-outline" size={size} color={color} />
             ),
@@ -912,22 +943,34 @@ function TabLayoutInner() {
         <Tabs.Screen
           name="tables"
           options={{
-            title: t('tabs.tables', 'Tables'),
-            href: null,
+            title: 'Salle',
+            tabBarLabel: renderTabLabel('Salle'),
+            href: showRestoTablesTab ? '/tables' : null,
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="restaurant-outline" size={size} color={color} />
+            ),
           }}
         />
         <Tabs.Screen
           name="reservations"
           options={{
-            title: t('tabs.reservations', 'Réservations'),
-            href: null,
+            title: 'Résas',
+            tabBarLabel: renderTabLabel('Résas'),
+            href: showRestoReservationsTab ? '/reservations' : null,
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="calendar-outline" size={size} color={color} />
+            ),
           }}
         />
         <Tabs.Screen
           name="kitchen"
           options={{
-            title: t('tabs.kitchen', 'Cuisine'),
-            href: null,
+            title: 'Cuisine',
+            tabBarLabel: renderTabLabel('Cuisine'),
+            href: showRestoKitchenTab ? '/kitchen' : null,
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="flame-outline" size={size} color={color} />
+            ),
           }}
         />
       </Tabs>

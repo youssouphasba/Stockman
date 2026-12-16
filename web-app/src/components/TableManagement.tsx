@@ -25,11 +25,12 @@ interface Table {
     table_id: string;
     name: string;
     capacity: number;
-    status: 'free' | 'occupied' | 'reserved' | 'cleaning';
+    status: 'free' | 'occupied' | 'bill_requested' | 'reserved' | 'cleaning';
     current_sale_id?: string;
     occupied_since?: string;
     current_amount?: number;
     covers?: number;
+    waiter_name?: string | null;
     zone?: string;
     pos_x?: number | null;
     pos_y?: number | null;
@@ -56,6 +57,13 @@ const STATUS_COLORS: Record<string, { border: string; bg: string; text: string; 
         badge: 'bg-[#f59e0b]/15 text-[#f59e0b] border-[#f59e0b]/30',
         dot: 'bg-[#f59e0b]',
     },
+    bill_requested: {
+        border: 'border-[#8b5cf6]/60',
+        bg: 'hover:bg-[#8b5cf6]/5',
+        text: 'text-[#a78bfa]',
+        badge: 'bg-[#8b5cf6]/15 text-[#c4b5fd] border-[#8b5cf6]/30',
+        dot: 'bg-[#8b5cf6]',
+    },
     reserved: {
         border: 'border-[#3b82f6]/50',
         bg: 'hover:bg-[#3b82f6]/5',
@@ -74,30 +82,38 @@ const STATUS_COLORS: Record<string, { border: string; bg: string; text: string; 
 
 const STATUS_LABELS: Record<string, string> = {
     free: 'Libre',
-    occupied: 'Occupee',
-    reserved: 'Reservee',
+    occupied: 'Occupée',
+    bill_requested: 'Addition demandée',
+    reserved: 'Réservée',
     cleaning: 'Nettoyage',
 };
 
-const TABLE_ACTIONS: Record<Table['status'], Array<{ action: 'reserve' | 'seat' | 'clean' | 'free'; label: string }>> = {
+type TableActionType = 'reserve' | 'seat' | 'bill' | 'clean' | 'free';
+
+const TABLE_ACTIONS: Record<Table['status'], Array<{ action: TableActionType; label: string }>> = {
     free: [
-        { action: 'reserve', label: 'Reserver' },
+        { action: 'reserve', label: 'Réserver' },
         { action: 'seat', label: 'Installer' },
     ],
     reserved: [
-        { action: 'seat', label: 'Marquer arrivee' },
-        { action: 'free', label: 'Liberer' },
+        { action: 'seat', label: 'Marquer arrivée' },
+        { action: 'free', label: 'Libérer' },
     ],
     occupied: [
+        { action: 'bill', label: "Demander l'addition" },
         { action: 'clean', label: 'Passer en nettoyage' },
+    ],
+    bill_requested: [
+        { action: 'clean', label: 'Passer en nettoyage' },
+        { action: 'free', label: 'Libérer' },
     ],
     cleaning: [
         { action: 'free', label: 'Marquer propre' },
-        { action: 'reserve', label: 'Reserver' },
+        { action: 'reserve', label: 'Réserver' },
     ],
 };
 
-type FilterTab = 'all' | 'free' | 'occupied' | 'reserved' | 'cleaning';
+type FilterTab = 'all' | 'free' | 'occupied' | 'bill_requested' | 'reserved' | 'cleaning';
 
 function formatElapsed(dateStr: string): string {
     const diffMs = Date.now() - new Date(dateStr).getTime();
@@ -118,7 +134,7 @@ interface ContextMenuProps {
     table: Table;
     position: { x: number; y: number };
     onClose: () => void;
-    onAction: (table: Table, action: 'reserve' | 'seat' | 'clean' | 'free') => void;
+    onAction: (table: Table, action: TableActionType) => void;
     onTransfer: (table: Table) => void;
     onMerge: (table: Table) => void;
     onDelete: (id: string) => void;
@@ -160,11 +176,13 @@ function ContextMenu({ table, position, onClose, onAction, onTransfer, onMerge, 
                     const targetStatus =
                         action === 'seat'
                             ? 'occupied'
-                            : action === 'clean'
-                                ? 'cleaning'
-                                : action === 'reserve'
-                                    ? 'reserved'
-                                    : 'free';
+                            : action === 'bill'
+                                ? 'bill_requested'
+                                : action === 'clean'
+                                    ? 'cleaning'
+                                    : action === 'reserve'
+                                        ? 'reserved'
+                                        : 'free';
                     return (
                         <button
                             key={action}
@@ -179,7 +197,7 @@ function ContextMenu({ table, position, onClose, onAction, onTransfer, onMerge, 
                         </button>
                     );
                 })}
-                {table.status === 'occupied' && (
+                {(table.status === 'occupied' || table.status === 'bill_requested') && (
                     <>
                         <button
                             onClick={() => {
@@ -291,9 +309,14 @@ function TableCard({ table, onClick, onContextMenu }: TableCardProps) {
                 </span>
             </div>
 
-            {table.status === 'occupied' && (
+            {(table.status === 'occupied' || table.status === 'bill_requested') && (
                 <div className="space-y-1.5 border-t border-white/5 pt-2.5">
                     {table.occupied_since && <OccupiedTimer since={table.occupied_since} />}
+                    {table.waiter_name && (
+                        <div className="text-[11px] font-medium text-sky-300 truncate">
+                            Serveur : {table.waiter_name}
+                        </div>
+                    )}
                     {table.covers != null && table.covers > 0 && (
                         <div className="flex items-center gap-1 text-xs text-slate-400">
                             <UtensilsCrossed size={11} />
@@ -359,7 +382,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
         onTableSelect?.(table);
     };
 
-    const handleTableAction = async (table: Table, action: 'reserve' | 'seat' | 'clean' | 'free') => {
+    const handleTableAction = async (table: Table, action: TableActionType) => {
         try {
             const updated = action === 'seat'
                 ? await tablesApi.seat(table.table_id, { covers: table.covers })
@@ -420,6 +443,7 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
     const counts = {
         free: tableList.filter(t => t.status === 'free').length,
         occupied: tableList.filter(t => t.status === 'occupied').length,
+        bill_requested: tableList.filter(t => t.status === 'bill_requested').length,
         reserved: tableList.filter(t => t.status === 'reserved').length,
         cleaning: tableList.filter(t => t.status === 'cleaning').length,
     };
@@ -427,8 +451,9 @@ export default function TableManagement({ onTableSelect }: TableManagementProps)
     const filterTabs: { key: FilterTab; label: string; count: number }[] = [
         { key: 'all', label: 'Toutes', count: tableList.length },
         { key: 'free', label: 'Libres', count: counts.free },
-        { key: 'occupied', label: 'Occupees', count: counts.occupied },
-        { key: 'reserved', label: 'Reservees', count: counts.reserved },
+        { key: 'occupied', label: 'Occupées', count: counts.occupied },
+        { key: 'bill_requested', label: 'Addition', count: counts.bill_requested },
+        { key: 'reserved', label: 'Réservées', count: counts.reserved },
         { key: 'cleaning', label: 'Nettoyage', count: counts.cleaning },
     ];
 

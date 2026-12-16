@@ -9,9 +9,11 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { kitchen, userFeatures } from '../../services/api';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import OfflineSyncBanner from '../../components/OfflineSyncBanner';
+import { DEFAULT_KITCHEN_STATIONS, matchesKitchenStation } from '../../../shared/restaurant';
 
 type KitchenItem = {
   item_idx?: number;
+  product_id?: string;
   product_name?: string;
   quantity?: number;
   station?: string;
@@ -71,14 +73,15 @@ export default function KitchenScreen() {
   const [actionKey, setActionKey] = useState<string | null>(null);
   const [warningMinutes, setWarningMinutes] = useState(10);
   const [urgencyMinutes, setUrgencyMinutes] = useState(15);
-  const [customStations, setCustomStations] = useState<string[]>([]);
+  const [customStations, setCustomStations] = useState<string[]>([...DEFAULT_KITCHEN_STATIONS]);
+  const [serviceMode, setServiceMode] = useState<'table' | 'counter' | 'hybrid'>('table');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const load = useCallback(async (silent = false) => {
     try {
       if (!silent) setLoading(true);
       const [pendingData, readyData] = await Promise.all([
-        kitchen.pending(stationFilter || undefined),
+        kitchen.pending(),
         kitchen.ready().catch(() => []),
       ]);
       setTickets(Array.isArray(pendingData) ? pendingData : []);
@@ -86,16 +89,19 @@ export default function KitchenScreen() {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [stationFilter]);
+  }, []);
 
   useEffect(() => {
     userFeatures.get()
       .then((f) => {
         const rs = f?.restaurant_settings;
+        if (f?.restaurant_service_mode === 'counter' || f?.restaurant_service_mode === 'hybrid' || f?.restaurant_service_mode === 'table') {
+          setServiceMode(f.restaurant_service_mode);
+        }
         if (rs) {
           setWarningMinutes(rs.kitchen_warning_minutes);
           setUrgencyMinutes(rs.kitchen_urgency_minutes);
-          setCustomStations(rs.kitchen_stations || []);
+          setCustomStations(rs.kitchen_stations?.length ? rs.kitchen_stations : [...DEFAULT_KITCHEN_STATIONS]);
         } else if (typeof f?.kitchen_urgency_minutes === 'number') {
           setUrgencyMinutes(f.kitchen_urgency_minutes);
         } else if (f?.restaurant_service_mode === 'counter' || f?.sector === 'fast_food') {
@@ -154,7 +160,45 @@ export default function KitchenScreen() {
     }
   }, [load, t]);
 
-  const displayedList = viewTab === 'pending' ? tickets : readyTickets;
+  const handleRecall = useCallback(async (saleId: string) => {
+    try {
+      setActionKey(`recall_${saleId}`);
+      await kitchen.recall(saleId);
+      setReadyTickets((prev) => prev.filter((tk) => tk.sale_id !== saleId));
+      await load(false);
+    } catch (err: any) {
+      Alert.alert(t('common.error', 'Erreur'), err?.message || 'Impossible de rappeler la commande.');
+    } finally {
+      setActionKey(null);
+    }
+  }, [load, t]);
+
+  const handleToggle86 = useCallback(async (productId: string, productName?: string) => {
+    try {
+      setActionKey(`86_${productId}`);
+      const res = await kitchen.toggle86(productId);
+      Alert.alert(
+        res.is_sold_out ? 'Plat épuisé (86)' : 'Plat remis disponible',
+        res.is_sold_out
+          ? `« ${res.name || productName || 'Ce plat'} » est maintenant bloqué en caisse.`
+          : `« ${res.name || productName || 'Ce plat'} » est à nouveau commandable en caisse.`
+      );
+    } catch (err: any) {
+      Alert.alert(t('common.error', 'Erreur'), err?.message || 'Impossible de modifier la disponibilité du plat.');
+    } finally {
+      setActionKey(null);
+    }
+  }, [t]);
+
+  const filteredPendingTickets = stationFilter
+    ? tickets
+        .map((tk) => ({
+          ...tk,
+          items: (tk.items || []).filter((it) => matchesKitchenStation(it.station, it.product_name, stationFilter, customStations)),
+        }))
+        .filter((tk) => (tk.items || []).length > 0)
+    : tickets;
+  const displayedList = viewTab === 'pending' ? filteredPendingTickets : readyTickets;
 
   return (
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
@@ -187,7 +231,7 @@ export default function KitchenScreen() {
             onPress={() => setViewTab('ready')}
           >
             <Text style={[styles.modeTabText, viewTab === 'ready' && { color: '#fff' }]}>
-              Prêts à remettre ({readyTickets.length})
+              {serviceMode === 'table' ? `Prêts à servir (${readyTickets.length})` : `Prêts à remettre (${readyTickets.length})`}
             </Text>
           </TouchableOpacity>
         </View>
@@ -291,17 +335,28 @@ export default function KitchenScreen() {
                           {item.item_notes ? <Text style={[styles.itemSubText, { color: colors.warning, fontWeight: '700' }]}>Note : {item.item_notes}</Text> : null}
                         </View>
                         {viewTab === 'pending' && (
-                          <TouchableOpacity
-                            style={[styles.itemAction, item.ready && styles.itemActionDone]}
-                            onPress={() => ticket.sale_id && handleReady(ticket.sale_id, realIdx)}
-                            disabled={!ticket.sale_id || item.ready || actionKey === `${ticket.sale_id}_${realIdx}`}
-                          >
-                            {actionKey === `${ticket.sale_id}_${realIdx}` ? (
-                              <ActivityIndicator size="small" color="#fff" />
-                            ) : (
-                              <Text style={styles.itemActionText}>{item.ready ? 'Prêt' : t('restaurant.mark_ready', 'Prêt')}</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            {!!item.product_id && (
+                              <TouchableOpacity
+                                style={[styles.itemAction, { backgroundColor: colors.danger + '22', borderWidth: 1, borderColor: colors.danger + '55' }]}
+                                onPress={() => void handleToggle86(item.product_id!, item.product_name)}
+                                disabled={actionKey === `86_${item.product_id}`}
+                              >
+                                <Text style={[styles.itemActionText, { color: colors.danger }]}>86</Text>
+                              </TouchableOpacity>
                             )}
-                          </TouchableOpacity>
+                            <TouchableOpacity
+                              style={[styles.itemAction, item.ready && styles.itemActionDone]}
+                              onPress={() => ticket.sale_id && handleReady(ticket.sale_id, realIdx)}
+                              disabled={!ticket.sale_id || item.ready || actionKey === `${ticket.sale_id}_${realIdx}`}
+                            >
+                              {actionKey === `${ticket.sale_id}_${realIdx}` ? (
+                                <ActivityIndicator size="small" color="#fff" />
+                              ) : (
+                                <Text style={styles.itemActionText}>{item.ready ? 'Prêt' : t('restaurant.mark_ready', 'Prêt')}</Text>
+                              )}
+                            </TouchableOpacity>
+                          </View>
                         )}
                       </View>
                     );
@@ -326,20 +381,34 @@ export default function KitchenScreen() {
                 )}
 
                 {!!ticket.sale_id && viewTab === 'ready' && (
-                  <TouchableOpacity
-                    style={[styles.serveButton, { backgroundColor: colors.primary }, actionKey === `pickup_${ticket.sale_id}` && { opacity: 0.6 }]}
-                    onPress={() => handlePickup(ticket.sale_id!)}
-                    disabled={actionKey === `pickup_${ticket.sale_id}`}
-                  >
-                    {actionKey === `pickup_${ticket.sale_id}` ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <>
-                        <Ionicons name="bag-check-outline" size={16} color="#fff" />
-                        <Text style={styles.serveButtonText}>Remis au client</Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity
+                      style={[
+                        styles.serveButton,
+                        { flex: 0.45, backgroundColor: colors.warning + '22', borderWidth: 1, borderColor: colors.warning },
+                        actionKey === `recall_${ticket.sale_id}` && { opacity: 0.6 },
+                      ]}
+                      onPress={() => void handleRecall(ticket.sale_id!)}
+                      disabled={actionKey === `recall_${ticket.sale_id}`}
+                    >
+                      <Ionicons name="return-up-back-outline" size={16} color={colors.warning} />
+                      <Text style={[styles.serveButtonText, { color: colors.warning }]}>Rappeler</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.serveButton, { flex: 1, backgroundColor: colors.primary }, actionKey === `pickup_${ticket.sale_id}` && { opacity: 0.6 }]}
+                      onPress={() => handlePickup(ticket.sale_id!)}
+                      disabled={actionKey === `pickup_${ticket.sale_id}`}
+                    >
+                      {actionKey === `pickup_${ticket.sale_id}` ? (
+                        <ActivityIndicator size="small" color="#fff" />
+                      ) : (
+                        <>
+                          <Ionicons name="bag-check-outline" size={16} color="#fff" />
+                          <Text style={styles.serveButtonText}>{serviceMode === 'table' ? 'Servi' : 'Remis au client'}</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
                 )}
               </View>
             );

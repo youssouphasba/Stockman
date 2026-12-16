@@ -70,6 +70,8 @@ import AnalyticsKpiDetailsModal from './analytics/AnalyticsKpiDetailsModal';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
 import { mergeAccountingOfflineState } from '../services/offlineState';
 import { hasModulePermission, getAccessContext } from '../utils/access';
+import { isRestaurantSector, RESTAURANT_EXPENSE_CATEGORIES } from '../../../shared/restaurant';
+import RestaurantZClosurePanel from './RestaurantZClosurePanel';
 
 type PeriodMode = '7d' | 'month' | 'quarter' | 'year' | 'custom';
 
@@ -242,6 +244,13 @@ export default function Accounting() {
     const [consolidatedStats, setConsolidatedStats] = useState<ConsolidatedStats | null>(null);
     const [storeList, setStoreList] = useState<Store[]>([]);
     const [currentUser, setCurrentUser] = useState<User | null>(null);
+    const isRestaurantAccount = isRestaurantSector(currentUser?.business_type || '');
+    const activeExpenseCategories = React.useMemo(
+        () => isRestaurantAccount
+            ? RESTAURANT_EXPENSE_CATEGORIES.map((c) => ({ value: c.key, labelKey: c.label, isDirectLabel: true }))
+            : EXPENSE_CATEGORY_KEYS.map((c) => ({ ...c, isDirectLabel: false })),
+        [isRestaurantAccount],
+    );
     const [expenses, setExpenses] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [periodMode, setPeriodMode] = useState<PeriodMode>('month');
@@ -1339,9 +1348,13 @@ export default function Accounting() {
                 </div>
             </Modal>
 
+            {isRestaurantAccount && <RestaurantZClosurePanel />}
+
             {workspaceTab === 'result' && (
                 <>
-                    <FinanceViewTabs view={financeView === 'treasury' ? 'overview' : financeView} onViewChange={setFinanceView} hideTreasury />
+                    {!isRestaurantAccount && (
+                        <FinanceViewTabs view={financeView === 'treasury' ? 'overview' : financeView} onViewChange={setFinanceView} hideTreasury />
+                    )}
 
                     {periodMode === '7d' && !isChannelView && (
                         <p className="mb-6 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
@@ -2551,8 +2564,8 @@ export default function Accounting() {
                                     value={newExpense.category}
                                     onChange={(e) => setNewExpense({ ...newExpense, category: e.target.value })}
                                 >
-                                    {EXPENSE_CATEGORY_KEYS.map(cat => (
-                                        <option key={cat.value} value={cat.value}>{t(cat.labelKey)}</option>
+                                    {activeExpenseCategories.map(cat => (
+                                        <option key={cat.value} value={cat.value}>{cat.isDirectLabel ? cat.labelKey : t(cat.labelKey)}</option>
                                     ))}
                                     {customCategories.filter(c => !EXPENSE_CATEGORY_KEYS.some(k => k.value === c)).map(cat => (
                                         <option key={cat} value={cat}>{cat}</option>

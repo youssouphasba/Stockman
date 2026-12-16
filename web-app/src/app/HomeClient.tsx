@@ -145,6 +145,7 @@ export default function Home() {
   const pendingPaymentPlanRef = useRef<string | null>(null);
 
   const [showSignup, setShowSignup] = useState(false);
+  const [pendingPosTableId, setPendingPosTableId] = useState<string | null>(null);
   const [academyAvailable, setAcademyAvailable] = useState(false);
 
   useEffect(() => {
@@ -1098,7 +1099,7 @@ export default function Home() {
                       />
                 )}
                 {activeTab === 'multi_stores' && <MultiStoreDashboard user={user} />}
-                {activeTab === 'pos' && <POS />}
+                {activeTab === 'pos' && <POS initialTableId={pendingPosTableId} onInitialTableHandled={() => setPendingPosTableId(null)} />}
                 {activeTab === 'inventory' && <Inventory />}
                 {activeTab === 'locations' && <Locations />}
                 {activeTab === 'orders' && <Orders ecommerceSetup={canOfferEcommerceSetupOnWeb(user) ? (
@@ -1117,7 +1118,7 @@ export default function Home() {
                 {activeTab === 'expiry_alerts' && <ExpiryAlerts />}
                 {activeTab === 'subscription' && <Subscription enterpriseOfferRequest={enterpriseOfferRequest} onEnterpriseOfferShown={clearEnterpriseOfferRequest} />}
                 {activeTab === 'production' && <ProductionView onNavigate={setActiveTab} />}
-                {activeTab === 'tables' && <TableManagement />}
+                {activeTab === 'tables' && <TableManagement onTableSelect={(tb: { table_id: string }) => { setPendingPosTableId(tb.table_id); setActiveTab('pos'); }} />}
                 {activeTab === 'reservations' && <Reservations />}
                 {activeTab === 'kitchen' && <KitchenDisplay />}
                 {activeTab === 'admin' && <AdminDashboard />}

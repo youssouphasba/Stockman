@@ -2678,6 +2678,7 @@ export type Product = {
   is_menu_item?: boolean;
   menu_category?: string;
   kitchen_station?: string;
+  is_sold_out?: boolean;
   production_mode?: 'prepped' | 'on_demand' | 'hybrid';
   linked_recipe_id?: string;
   modifier_groups?: ProductModifierGroup[];
@@ -4154,7 +4155,7 @@ export const tables = {
       if (res?.offline_pending) return applyOfflineTableUpdate(id, data);
       return res;
     },
-    act: async (id: string, action: 'reserve' | 'seat' | 'clean' | 'free', data?: { covers?: number }) => {
+    act: async (id: string, action: 'reserve' | 'seat' | 'clean' | 'free' | 'bill', data?: { covers?: number }) => {
       const res = await request<any>(`/tables/${id}/actions/${action}`, { method: 'POST', body: data || {} });
       if (res?.offline_pending) return applyOfflineTableAction(id, action, data);
       return res;
@@ -4163,6 +4164,7 @@ export const tables = {
     seat: (id: string, data?: { covers?: number }) => tables.act(id, 'seat', data),
     clean: (id: string) => tables.act(id, 'clean'),
     free: (id: string) => tables.act(id, 'free'),
+    requestBill: (id: string) => tables.act(id, 'bill'),
     transfer: async (tableId: string, targetTableId: string) => {
       const res = await request<any>(`/tables/${tableId}/transfer`, { method: 'POST', body: { target_table_id: targetTableId } });
       if (res?.offline_pending) return applyOfflineTableTransfer(tableId, targetTableId);
@@ -4218,6 +4220,12 @@ export const kitchen = {
       if (res?.offline_pending) await applyOfflineKitchenServeOrPickup(saleId, 'serve');
       return res;
     },
+    recall: (saleId: string) => request<any>(`/sales/${saleId}/recall`, { method: 'POST' }),
+    toggle86: (productId: string, isSoldOut?: boolean) =>
+      request<{ product_id: string; name: string; is_sold_out: boolean }>(
+        `/kitchen/products/${productId}/toggle-86`,
+        { method: 'POST', body: typeof isSoldOut === 'boolean' ? { is_sold_out: isSoldOut } : {} },
+      ),
 };
 
 export const restaurantOrders = {
@@ -4238,6 +4246,15 @@ export const restaurantOrders = {
         request<any>(`/sales/${saleId}/finalize`, { method: 'POST', body: data }),
     cancel: (saleId: string, reason?: string) =>
         request<any>(`/sales/${saleId}/cancel`, { method: 'POST', body: reason ? { reason } : {} }),
+    stats: (period?: 'today' | '7d' | '30d' | 'month') =>
+        request<any>(`/restaurant/stats${period ? `?period=${period}` : ''}`),
+    openCashSession: (data: { opening_cash: number; service_label?: string; notes?: string }) =>
+        request<any>('/restaurant/cash-session/open', { method: 'POST', body: data }),
+    currentCashSession: () =>
+        request<{ open: boolean; session: any | null; summary: any | null; blind_cash_close?: boolean }>('/restaurant/cash-session/current'),
+    closeCashSession: (data: { counted_cash: number; notes?: string }) =>
+        request<any>('/restaurant/cash-session/close', { method: 'POST', body: data }),
+    zReports: () => request<any[]>('/restaurant/z-reports'),
 };
 
 export type PinOperator = {

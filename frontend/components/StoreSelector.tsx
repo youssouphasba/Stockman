@@ -16,7 +16,7 @@ type StoreSelectorProps = {
 export default function StoreSelector({ compact = false }: StoreSelectorProps) {
     const { t } = useTranslation();
     const { colors, glassStyle } = useTheme();
-    const { user, switchStore, isLoading: authLoading } = useAuth();
+    const { user, switchStore, isLoading: authLoading, isRestaurant } = useAuth();
     const [stores, setStores] = useState<Store[]>([]);
     const [showModal, setShowModal] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -73,7 +73,7 @@ export default function StoreSelector({ compact = false }: StoreSelectorProps) {
         }
     }
 
-    const activeStore = stores.find(s => s.store_id === user?.active_store_id) || { name: t('store_selector.default_name') };
+    const activeStore = stores.find(s => s.store_id === user?.active_store_id) || { name: isRestaurant ? 'Mon établissement' : t('store_selector.default_name') };
     const styles = createStyles(colors, glassStyle, compact);
 
     if (!user || user.role !== 'shopkeeper') return null;
@@ -84,7 +84,7 @@ export default function StoreSelector({ compact = false }: StoreSelectorProps) {
                 style={styles.selectorBtn}
                 onPress={() => setShowModal(true)}
             >
-                <Ionicons name="storefront-outline" size={compact ? 18 : 20} color={colors.text} />
+                <Ionicons name={isRestaurant ? "restaurant-outline" : "storefront-outline"} size={compact ? 18 : 20} color={colors.text} />
                 <Text style={styles.selectorText} numberOfLines={1} ellipsizeMode="tail">{activeStore.name}</Text>
                 <Ionicons name="chevron-down" size={compact ? 14 : 16} color={colors.textMuted} />
             </TouchableOpacity>
@@ -93,7 +93,7 @@ export default function StoreSelector({ compact = false }: StoreSelectorProps) {
                 <KeyboardOverlay style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>{t('store_selector.my_stores')}</Text>
+                            <Text style={styles.modalTitle}>{isRestaurant ? 'Mes établissements' : t('store_selector.my_stores')}</Text>
                             <TouchableOpacity onPress={() => setShowModal(false)}>
                                 <Ionicons name="close" size={24} color={colors.text} />
                             </TouchableOpacity>
@@ -130,15 +130,15 @@ export default function StoreSelector({ compact = false }: StoreSelectorProps) {
 
                                         <TouchableOpacity style={styles.createBtn} onPress={() => setShowCreateForm(true)}>
                                             <Ionicons name="add" size={20} color={colors.primary} />
-                                            <Text style={styles.createBtnText}>{t('store_selector.new_store')}</Text>
+                                            <Text style={styles.createBtnText}>{isRestaurant ? 'Nouvel établissement' : t('store_selector.new_store')}</Text>
                                         </TouchableOpacity>
                                     </>
                                 ) : (
                                     <View style={styles.createForm}>
-                                        <Text style={styles.subTitle}>{t('store_selector.new_store')}</Text>
+                                        <Text style={styles.subTitle}>{isRestaurant ? 'Nouvel établissement' : t('store_selector.new_store')}</Text>
                                         <TextInput
                                             style={styles.input}
-                                            placeholder={t('store_selector.store_name_placeholder')}
+                                            placeholder={isRestaurant ? 'Nom de l’établissement' : t('store_selector.store_name_placeholder')}
                                             placeholderTextColor={colors.textMuted}
                                             value={newStoreName}
                                             onChangeText={setNewStoreName}

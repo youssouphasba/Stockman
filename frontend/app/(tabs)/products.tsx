@@ -378,6 +378,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   catalogOnlineRef.current = isConnected;
   const [visibleCatalogKey, setVisibleCatalogKey] = useState<string | null>(null);
   const [catalogError, setCatalogError] = useState(false);
+  const [showRestaurantProduction, setShowRestaurantProduction] = useState(false);
   const lastImportNotificationRef = useRef<string | null>(null);
   const lastDeleteNotificationRef = useRef<string | null>(null);
   const lastBulkDeletedIdsRef = useRef<string[]>([]);
@@ -385,7 +386,14 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   // Register drawer menu items
   useFocusEffect(
     useCallback(() => {
-      setDrawerContent(t('tabs.products'), [
+      setDrawerContent(isRestaurant ? 'Carte & Fiches' : t('tabs.products'), isRestaurant ? [
+        { label: 'Ajouter un plat / ingrédient', icon: 'add-circle-outline', onPress: () => { setShowRestaurantProduction(false); openNewProductModal(); } },
+        { label: showRestaurantProduction ? 'Voir la Carte (Plats)' : 'Fiches techniques & Recettes', icon: 'flask-outline', onPress: () => setShowRestaurantProduction((v) => !v) },
+        { label: 'Gérer les catégories de carte', icon: 'pricetags-outline', onPress: () => setShowCategoryModal(true) },
+        { label: '', icon: '', onPress: () => {}, separator: true },
+        { label: 'Historique mouvements', icon: 'time-outline', onPress: () => router.push({ pathname: '/(tabs)', params: { openModal: 'history' } } as any) },
+        { label: t('products.trash', 'Corbeille'), icon: 'trash-outline', onPress: () => setShowTrashModal(true), destructive: true },
+      ] : [
         { label: t('products.add_product', 'Ajouter un produit'), icon: 'add-circle-outline', onPress: () => openNewProductModal() },
         { label: t('products.batch_scan', 'Scanner en lot'), icon: 'barcode-outline', onPress: () => router.push('/inventory/batch-scan' as any) },
         { label: t('products.import_csv', 'Import CSV'), icon: 'cloud-upload-outline', onPress: () => setShowBulkImportModal(true) },
@@ -400,7 +408,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
         { label: t('common.export_csv', 'Exporter CSV'), icon: 'download-outline', onPress: () => handleExportCSV() },
         { label: t('products.trash', 'Corbeille'), icon: 'trash-outline', onPress: () => setShowTrashModal(true), destructive: true },
       ]);
-    }, [t, user?.parent_user_id])
+    }, [t, user?.parent_user_id, isRestaurant, showRestaurantProduction])
   );
 
   // Apply filter from notification deep-link
@@ -421,8 +429,10 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setShowAddMenu(true);
   }, [actionParam, sourceParam]);
 
+  const [restaurantCatalogTab, setRestaurantCatalogTab] = useState<'menu' | 'ingredients'>('menu');
+  const restaurantMenuFilter = isRestaurant ? (restaurantCatalogTab === 'menu' ? true : false) : undefined;
   const serverProductStatus = filterType === 'deadstock' || filterType === 'all' ? undefined : filterType;
-  const catalogRequestKey = JSON.stringify([selectedCategory, productSortMode, serverProductStatus, isRestaurant, isConnected]);
+  const catalogRequestKey = JSON.stringify([selectedCategory, productSortMode, serverProductStatus, isRestaurant, restaurantCatalogTab, isConnected]);
   const catalogKeyRef = useRef(catalogRequestKey);
   catalogKeyRef.current = catalogRequestKey;
   const searchRequestKey = JSON.stringify([catalogRequestKey, debouncedSearch]);
@@ -1097,7 +1107,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
       return;
     }
     setServerSearchLoading(true);
-    productsApi.list(selectedCategory ?? undefined, 0, PRODUCTS_PAGE_SIZE, isRestaurant ? true : undefined, debouncedSearch, {
+    productsApi.list(selectedCategory ?? undefined, 0, PRODUCTS_PAGE_SIZE, restaurantMenuFilter, debouncedSearch, {
       sort_by: productSortMode,
       product_status: serverProductStatus,
     })
@@ -1268,7 +1278,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
 
         const cached = visibleCatalogRef.current === null ? readCachedCatalog(false) : undefined;
         try {
-          const response = await productsApi.list(selectedCategory ?? undefined, 0, PRODUCTS_PAGE_SIZE, isRestaurant ? true : undefined, undefined, {
+          const response = await productsApi.list(selectedCategory ?? undefined, 0, PRODUCTS_PAGE_SIZE, restaurantMenuFilter, undefined, {
             sort_by: productSortMode,
             product_status: serverProductStatus,
           });
@@ -1503,7 +1513,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
           selectedCategory ?? undefined,
           serverSearchResults.length,
           PRODUCTS_PAGE_SIZE,
-          isRestaurant ? true : undefined,
+          restaurantMenuFilter,
           debouncedSearch,
           {
             sort_by: productSortMode,
@@ -1532,7 +1542,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
         selectedCategory ?? undefined,
         productList.length,
         PRODUCTS_PAGE_SIZE,
-        isRestaurant ? true : undefined,
+        restaurantMenuFilter,
         undefined,
         {
           sort_by: productSortMode,
@@ -1664,14 +1674,14 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
       ? serverSearchResults
       : (productList || []);
     if (!Array.isArray(sourceList)) return [];
-    return sourceList.filter((product) => (!isRestaurant || product.is_menu_item)
+    return sourceList.filter((product) => (!isRestaurant || (restaurantCatalogTab === 'menu' ? product.is_menu_item !== false : product.is_menu_item === false))
       && (!selectedCategory || product.category_id === selectedCategory)
       && matchesActiveProductFilters(product)
       && (!debouncedSearch || serverSearchResults !== null || fuzzyMatch(
         [product.name, product.sku, product.subcategory, categoryNameById.get(product.category_id || '')].filter(Boolean).join(' '),
         debouncedSearch,
       )));
-  }, [productList, serverSearchResults, debouncedSearch, selectedCategory, isRestaurant, matchesActiveProductFilters, categoryNameById]);
+  }, [productList, serverSearchResults, debouncedSearch, selectedCategory, isRestaurant, restaurantCatalogTab, matchesActiveProductFilters, categoryNameById]);
 
   useEffect(() => {
     if (!focusedProductId || filtered.length === 0) return;
@@ -1866,7 +1876,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
         selectedCategory ?? undefined,
         skip,
         PRODUCTS_PAGE_SIZE,
-        isRestaurant ? true : undefined,
+        restaurantMenuFilter,
         usingServerSearch ? debouncedSearch : undefined,
         {
           sort_by: productSortMode,
@@ -3839,6 +3849,61 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   function renderProductsHeader() {
     return (
       <>
+        {isRestaurant && (
+          <View style={{
+            flexDirection: 'row',
+            gap: 6,
+            padding: 4,
+            marginBottom: Spacing.sm,
+            borderRadius: BorderRadius.md,
+            borderWidth: 1,
+            borderColor: colors.glassBorder,
+            backgroundColor: colors.glass,
+          }}>
+            <TouchableOpacity
+              onPress={() => setRestaurantCatalogTab('menu')}
+              style={{
+                flex: 1,
+                paddingVertical: 9,
+                borderRadius: BorderRadius.sm,
+                alignItems: 'center',
+                backgroundColor: restaurantCatalogTab === 'menu' ? colors.primary : 'transparent',
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '800', color: restaurantCatalogTab === 'menu' ? '#fff' : colors.textSecondary }}>
+                La Carte
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setRestaurantCatalogTab('ingredients')}
+              style={{
+                flex: 1,
+                paddingVertical: 9,
+                borderRadius: BorderRadius.sm,
+                alignItems: 'center',
+                backgroundColor: restaurantCatalogTab === 'ingredients' ? colors.primary : 'transparent',
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '800', color: restaurantCatalogTab === 'ingredients' ? '#fff' : colors.textSecondary }}>
+                Ingrédients
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setShowRestaurantProduction(true)}
+              style={{
+                flex: 1,
+                paddingVertical: 9,
+                borderRadius: BorderRadius.sm,
+                alignItems: 'center',
+                backgroundColor: 'transparent',
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '800', color: colors.textSecondary }}>
+                Fiches tech.
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
         {trackedDeleteJob && (trackedDeleteJob.status === 'queued' || trackedDeleteJob.status === 'running') && (
           <View style={[styles.supplyCard, { borderColor: colors.danger + '40', backgroundColor: colors.danger + '12' }]}>
             <ActivityIndicator color={colors.danger} />
@@ -4656,9 +4721,24 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     );
   }
 
-  // If production mode → show the ProductionView instead
-  if (hasProduction && !isRestaurant) {
-    return <ProductionView currency={user?.currency || 'FCFA'} />;
+  // If production mode → show the ProductionView instead (or when toggled from restaurant menu)
+  if ((hasProduction && !isRestaurant) || (isRestaurant && showRestaurantProduction)) {
+    return (
+      <View style={{ flex: 1 }}>
+        {isRestaurant && (
+          <View style={{ paddingHorizontal: Spacing.md, paddingTop: insets.top + 6, paddingBottom: 6, backgroundColor: colors.bgDark, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ color: colors.text, fontWeight: '800', fontSize: FontSize.sm }}>Fiches techniques & Recettes</Text>
+            <TouchableOpacity
+              onPress={() => setShowRestaurantProduction(false)}
+              style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: BorderRadius.full, backgroundColor: colors.primary + '22', borderWidth: 1, borderColor: colors.primary }}
+            >
+              <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12 }}>Retour à la Carte</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        <ProductionView currency={user?.currency || 'FCFA'} />
+      </View>
+    );
   }
 
   if (accessDenied) {

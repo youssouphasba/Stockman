@@ -912,6 +912,10 @@ function POSWorkspace() {
     };
 
     const addToCart = (product: Product) => {
+        if (product?.is_sold_out) {
+            Alert.alert('Plat épuisé', `« ${product.name} » a été marqué épuisé (86) par la cuisine.`);
+            return;
+        }
         if ((product.modifier_groups?.length || 0) > 0 || (product.combo_components?.length || 0) > 0) {
             setCustomizingProduct(product);
             return;
@@ -1262,9 +1266,13 @@ function POSWorkspace() {
             setShowSplitBillModal(false);
             setCovers(1);
             setTipPercent(0);
-            setServiceChargePercent(0);
+            setServiceChargePercent(restaurantSettings?.default_service_charge_percent || 0);
             setOrderNotes('');
-            if (restaurantServiceMode === 'counter') setServiceType('takeaway');
+            if (restaurantSettings?.default_order_type) {
+                setServiceType(restaurantSettings.default_order_type);
+            } else if (restaurantServiceMode === 'counter') {
+                setServiceType('takeaway');
+            }
             void loadCustomers(true);
             void loadOpenOrders();
             await loadProducts({ replace: true });
@@ -1769,21 +1777,24 @@ function POSWorkspace() {
                             </TouchableOpacity>
                         )}
                     </View>
-                    {restaurantServiceMode !== 'counter' && (
-                        <TouchableOpacity
-                            style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, backgroundColor: colors.card, borderRadius: 12 }}
-                            onPress={() => setShowRestaurantOptions(!showRestaurantOptions)}
-                        >
-                            <Text style={{ color: colors.text, fontWeight: '600', fontSize: 14 }}>
-                                {selectedTable ? `${selectedTable.name} · ${covers} couv.` : t('pos.restaurant_options')}
-                            </Text>
-                            <Ionicons name={showRestaurantOptions ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
-                        </TouchableOpacity>
-                    )}
+                    <TouchableOpacity
+                        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, backgroundColor: colors.card, borderRadius: 12 }}
+                        onPress={() => setShowRestaurantOptions(!showRestaurantOptions)}
+                    >
+                        <Text style={{ color: colors.text, fontWeight: '600', fontSize: 14 }}>
+                            {selectedTable
+                                ? `${selectedTable.name} · ${covers} couv.`
+                                : restaurantServiceMode === 'counter'
+                                    ? 'Options commande (notes, emballage, frais)'
+                                    : t('pos.restaurant_options')}
+                        </Text>
+                        <Ionicons name={showRestaurantOptions ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
+                    </TouchableOpacity>
 
                     {showRestaurantOptions && (
                         <View style={{ backgroundColor: colors.card, borderRadius: 12, padding: 12, gap: 10 }}>
                             {/* Table */}
+                            {restaurantServiceMode !== 'counter' && (
                             <TouchableOpacity
                                 style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
                                 onPress={() => setShowTableModal(true)}
@@ -1793,6 +1804,7 @@ function POSWorkspace() {
                                     {selectedTable ? selectedTable.name : t('pos.select_table')}
                                 </Text>
                             </TouchableOpacity>
+                            )}
 
                             {loadingTableOrder && (
                                 <Text style={{ color: colors.primary, fontSize: 11 }}>{t('pos.loading_open_order', 'Chargement de la commande ouverte...')}</Text>
@@ -1832,6 +1844,7 @@ function POSWorkspace() {
                             </View>
 
                             {/* Tip */}
+                            {restaurantSettings?.enable_tips !== false && (
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <Text style={{ color: colors.textMuted, fontSize: 13 }}>{t('pos.tip_label')}</Text>
                                 <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -1846,6 +1859,7 @@ function POSWorkspace() {
                                     ))}
                                 </View>
                             </View>
+                            )}
 
                             {/* Notes */}
                             <TextInput
@@ -2045,19 +2059,21 @@ function POSWorkspace() {
                                     <Ionicons name="search" size={20} color={colors.textMuted} />
                                     <TextInput
                                         style={styles.searchInput}
-                                        placeholder={t('pos.search_placeholder')}
+                                        placeholder={restaurantMode ? 'Rechercher un plat, une boisson...' : t('pos.search_placeholder')}
                                         placeholderTextColor={colors.textMuted}
                                         value={search}
                                         onChangeText={setSearch}
                                     />
                                 </View>
-                                <TouchableOpacity
-                                    style={styles.scanButton}
-                                    onPress={openPosScanner}
-                                >
-                                    <Ionicons name="barcode-outline" size={24} color="#fff" />
-                                    {isMobile && <Text style={styles.scanButtonText}>{t('pos_screen.scanner')}</Text>}
-                                </TouchableOpacity>
+                                {!restaurantMode && (
+                                    <TouchableOpacity
+                                        style={styles.scanButton}
+                                        onPress={openPosScanner}
+                                    >
+                                        <Ionicons name="barcode-outline" size={24} color="#fff" />
+                                        {isMobile && <Text style={styles.scanButtonText}>{t('pos_screen.scanner')}</Text>}
+                                    </TouchableOpacity>
+                                )}
                                 {isMobile && (
                                     <TouchableOpacity style={styles.closePanelBtn} onPress={() => setShowProductList(false)}>
                                         <Ionicons name="close" size={28} color={colors.text} />
@@ -2084,7 +2100,11 @@ function POSWorkspace() {
                         <View style={styles.rightPanel}>
                             <View style={styles.cartHeader}>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, flexWrap: 'wrap' }}>
-                                    <Text style={styles.cartTitle}>{t('pos.cart_title')}</Text>
+                                    <Text style={styles.cartTitle}>
+                                        {restaurantMode
+                                            ? (selectedTable ? `Addition · ${selectedTable.name}` : restaurantServiceMode === 'counter' ? 'Commande comptoir' : 'Addition')
+                                            : t('pos.cart_title')}
+                                    </Text>
                                 </View>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                                     <TouchableOpacity onPress={() => updateActiveSession(s => ({ ...s, cart: openOrderId ? s.cart.filter(item => item.persisted) : [] }))}>
@@ -2151,14 +2171,18 @@ function POSWorkspace() {
                             <ScrollView style={styles.cartItems}>
                                 {cart.length === 0 ? (
                                     <View style={styles.emptyCart}>
-                                        <Ionicons name="cart-outline" size={48} color={colors.textMuted} />
-                                        <Text style={styles.emptyText}>{t('pos.empty_cart')}</Text>
-                                        <Text style={styles.emptyCartHint}>{t('pos.empty_cart_hint', "Commencez par ajouter des produits au panier pour réaliser une vente.")}</Text>
+                                        <Ionicons name={restaurantMode ? 'restaurant-outline' : 'cart-outline'} size={48} color={colors.textMuted} />
+                                        <Text style={styles.emptyText}>{restaurantMode ? 'Addition vide' : t('pos.empty_cart')}</Text>
+                                        <Text style={styles.emptyCartHint}>
+                                            {restaurantMode
+                                                ? 'Ouvrez la carte pour sélectionner des plats, boissons ou formules.'
+                                                : t('pos.empty_cart_hint', "Commencez par ajouter des produits au panier pour réaliser une vente.")}
+                                        </Text>
                                         <View style={styles.emptyCartActions}>
                                             {isMobile && (
                                                 <TouchableOpacity style={styles.emptyCartAction} onPress={() => setShowProductList(true)}>
-                                                    <Ionicons name="grid-outline" size={18} color={colors.primary} />
-                                                    <Text style={styles.emptyCartActionText}>{t('pos.browse_products', 'Parcourir les produits')}</Text>
+                                                    <Ionicons name={restaurantMode ? 'restaurant-outline' : 'grid-outline'} size={18} color={colors.primary} />
+                                                    <Text style={styles.emptyCartActionText}>{restaurantMode ? 'Ouvrir la carte' : t('pos.browse_products', 'Parcourir les produits')}</Text>
                                                 </TouchableOpacity>
                                             )}
                                             <TouchableOpacity style={styles.emptyCartAction} onPress={startVoiceRecording}>
@@ -2174,7 +2198,21 @@ function POSWorkspace() {
                                                 style={{ flex: 1 }}
                                                 onPress={() => openLineDiscount(item)}
                                             >
-                                                <Text style={styles.cartItemName} numberOfLines={1}>{item.product.name}</Text>
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                                    <Text style={styles.cartItemName} numberOfLines={1}>{item.product.name}</Text>
+                                                    {restaurantMode && (
+                                                        <View style={{
+                                                            paddingHorizontal: 6,
+                                                            paddingVertical: 2,
+                                                            borderRadius: 999,
+                                                            backgroundColor: item.persisted ? colors.success + '22' : colors.warning + '22',
+                                                        }}>
+                                                            <Text style={{ fontSize: 9, fontWeight: '800', color: item.persisted ? colors.success : colors.warning }}>
+                                                                {item.persisted ? 'EN CUISINE' : 'À ENVOYER'}
+                                                            </Text>
+                                                        </View>
+                                                    )}
+                                                </View>
                                                 <View style={styles.cartLineActions}>
                                                     <TouchableOpacity
                                                         style={[styles.discountLineBtn, item.persisted && styles.discountLineBtnDisabled]}

@@ -1,6 +1,6 @@
 ﻿import React, { useCallback, useRef, useState } from 'react';
 import { useScrollToTop } from '@react-navigation/native';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, DeviceEventEmitter } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -19,7 +19,7 @@ type Shortcut = {
   label: string;
   description: string;
   icon: keyof typeof Ionicons.glyphMap;
-  route: '/pos' | '/products' | '/tables' | '/reservations' | '/kitchen' | '/accounting' | '/crm' | '/alerts';
+  route: '/' | '/pos' | '/products' | '/tables' | '/reservations' | '/kitchen' | '/accounting' | '/crm' | '/alerts' | '/settings';
 };
 
 const SERVICE_MODES: { id: RestaurantServiceMode; label: string; hint: string }[] = [
@@ -64,20 +64,35 @@ export default function RestaurantHubScreen() {
     }, [loadFeatures])
   );
 
-  const switchServiceMode = async (mode: RestaurantServiceMode) => {
+  const switchServiceMode = (mode: RestaurantServiceMode) => {
     if (savingMode || mode === serviceMode) return;
-    try {
-      setSavingMode(true);
-      const updated = await userFeatures.updateRestaurantSettings({
-        restaurant_service_mode: mode,
-        kitchen_urgency_minutes: getKitchenUrgencyMinutes(mode, undefined, sector),
-      });
-      setServiceMode(getRestaurantServiceMode(updated));
-    } catch (error: any) {
-      Alert.alert(t('common.error', 'Erreur'), error?.message || 'Impossible de modifier le mode de service.');
-    } finally {
-      setSavingMode(false);
-    }
+    const modeLabel = SERVICE_MODES.find((m) => m.id === mode)?.label || mode;
+    Alert.alert(
+      'Changer de mode de service ?',
+      `Passer l’établissement en « ${modeLabel} » ? Vos délais cuisine et autres réglages seront conservés.`,
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Confirmer',
+          onPress: async () => {
+            try {
+              setSavingMode(true);
+              const updated = await userFeatures.updateRestaurantSettings({
+                restaurant_service_mode: mode,
+              });
+              const nextMode = getRestaurantServiceMode(updated);
+              setServiceMode(nextMode);
+              DeviceEventEmitter.emit('restaurant:service-mode-changed', nextMode);
+              if (updated?.restaurant_settings) setRestaurantSettings(updated.restaurant_settings);
+            } catch (error: any) {
+              Alert.alert(t('common.error', 'Erreur'), error?.message || 'Impossible de modifier le mode de service.');
+            } finally {
+              setSavingMode(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const isCounterOnly = serviceMode === 'counter';
@@ -133,15 +148,15 @@ export default function RestaurantHubScreen() {
       icon: 'flame-outline' as const,
       route: '/kitchen' as const,
     }] : []),
-    ...(isTraiteur && canCrm ? [{
-      label: 'Clients & Crédits',
-      description: 'Suivre vos clients réguliers, événements, acomptes et créances.',
+    ...(canCrm ? [{
+      label: 'Clients & Ardoises',
+      description: 'Suivre vos habitués, ardoises, acomptes et fidélité.',
       icon: 'people-outline' as const,
       route: '/crm' as const,
     }] : []),
-    ...((isFastFood || isTraiteur) && canStock ? [{
-      label: 'Alertes Stock',
-      description: 'Surveiller les ruptures d’ingrédients, pains, boissons ou emballages.',
+    ...(canStock ? [{
+      label: 'Alertes Ingrédients',
+      description: 'Surveiller les ruptures d’ingrédients, boissons ou emballages.',
       icon: 'warning-outline' as const,
       route: '/alerts' as const,
     }] : []),
@@ -151,6 +166,12 @@ export default function RestaurantHubScreen() {
       icon: 'bar-chart-outline' as const,
       route: '/accounting' as const,
     }] : []),
+    {
+      label: 'Paramètres & Établissement',
+      description: 'Équipe, abonnement, imprimantes, compte et préférences générales.',
+      icon: 'settings-outline' as const,
+      route: '/settings' as const,
+    },
   ];
 
   return (

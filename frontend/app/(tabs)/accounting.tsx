@@ -53,6 +53,8 @@ import { isStarterShopkeeper } from '../../utils/accountRouting';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTheme } from '../../contexts/ThemeContext';
 import FiscalLedgerPanel from '../../components/FiscalLedgerPanel';
+import RestaurantZClosureCard from '../../components/RestaurantZClosureCard';
+import { RESTAURANT_EXPENSE_CATEGORIES } from '../../../shared/restaurant';
 import { useDrawer } from '../../contexts/DrawerContext';
 import PremiumGate from '../../components/PremiumGate';
 import AccessDenied from '../../components/AccessDenied';
@@ -179,11 +181,14 @@ function normalizeExpenseCategory(category: string) {
     return category.trim().replace(/\s+/g, ' ');
 }
 
-function buildExpenseCategories(savedCategories: string[] = [], expenses: Expense[] = []) {
+function buildExpenseCategories(savedCategories: string[] = [], expenses: Expense[] = [], isRestaurant = false) {
     const seen = new Set<string>();
     const merged: string[] = [];
+    const baseCategories = isRestaurant
+        ? RESTAURANT_EXPENSE_CATEGORIES.map((c) => c.label)
+        : DEFAULT_EXPENSE_CATEGORIES;
 
-    [...DEFAULT_EXPENSE_CATEGORIES, ...savedCategories, ...expenses.map((expense) => expense.category)].forEach((category) => {
+    [...baseCategories, ...savedCategories, ...expenses.map((expense) => expense.category)].forEach((category) => {
         const value = normalizeExpenseCategory(String(category || ''));
         if (!value) return;
         const key = value.toLocaleLowerCase('fr-FR');
@@ -274,7 +279,7 @@ function AccountingWorkspace() {
     const invoicesStatus = historyStatus.invoiceKey === invoiceKey ? historyStatus.invoices : 'loading';
     const latestQuery = useRef({ reportDays, reportStart, reportEnd, invoiceKey, statsKey, salesChannel, activeMonthKey });
     latestQuery.current = { reportDays, reportStart, reportEnd, invoiceKey, statsKey, salesChannel, activeMonthKey };
-    const { user, isSuperAdmin } = useAuth();
+    const { user, isSuperAdmin, isRestaurant } = useAuth();
     const canSelectToday = Platform.OS !== 'web' && isStarterShopkeeper(user);
     const periodLabel = periodMode === 'today' ? t('common.today') : activeRange.label;
     const suppliersModuleOn = hasPlatformModule(user, 'suppliers');
@@ -304,7 +309,7 @@ function AccountingWorkspace() {
     // Expenses
     const [expensesList, setExpensesList] = useState<Expense[]>([]);
     const [settingsData, setSettingsData] = useState<UserSettings | null>(null);
-    const expenseCategories = React.useMemo(() => buildExpenseCategories(settingsData?.expense_categories || [], expensesList), [settingsData, expensesList]);
+    const expenseCategories = React.useMemo(() => buildExpenseCategories(settingsData?.expense_categories || [], expensesList, isRestaurant), [settingsData, expensesList, isRestaurant]);
     const confirmedHistory = useRef({
         recentSales: [] as AccountingSaleHistoryItem[],
         invoiceHistory: [] as CustomerInvoice[],
@@ -1417,6 +1422,11 @@ function AccountingWorkspace() {
                         onScroll={trackTabScroll}
                         scrollEventThrottle={100}
                     >
+                        {isRestaurant && (
+                            <View style={{ paddingTop: Spacing.xs }}>
+                                <RestaurantZClosureCard currencyLabel={getCurrencySymbol(user?.currency)} />
+                            </View>
+                        )}
                         {/* Header */}
                         <View style={{ paddingTop: Spacing.xs, marginBottom: Spacing.sm }}>
                             <Text style={styles.subtitle}>{periodLabel}</Text>
