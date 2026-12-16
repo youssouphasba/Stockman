@@ -107,6 +107,7 @@ from ecommerce_addresses import DomainInputError, normalize_ecommerce_slug, pars
 from ecommerce_domains import MARKER_SERVICE, DomainServiceError, EcommerceDomainService, VercelDomains
 from ecommerce_denkma import DenkmaError, EcommerceDenkmaService, serves as denkma_serves
 import ecommerce_payment
+import restaurant_payments
 import ecommerce_sale
 from ecommerce_catalog import PRODUCT_ID_PATTERN, PublicCatalog
 import finance_report
@@ -4094,6 +4095,9 @@ class Sale(BaseModel):
     service_type: str = "dine_in"  # dine_in | takeaway | delivery
     occupied_since: Optional[datetime] = None  # quand la table a été occupée
     current_amount: float = 0.0  # total provisoire avant paiement
+    partial_payments: List[dict] = Field(default_factory=list)  # règlements partiels encaissés, table encore ouverte
+    paid_amount: float = 0.0  # déjà encaissé sur l'addition ouverte
+    remaining_due: Optional[float] = None  # reste dû calculé serveur
     loyalty_points_earned: int = 0
     customer_total_spent_increment: float = 0.0
     credit_debt_applied: float = 0.0
@@ -24081,6 +24085,34 @@ async def toggle_kitchen_product_86(
     return {"product_id": product_id, "name": product.get("name"), "is_sold_out": next_val}
 
 
+async def _restaurant_payment_options_for_owner(owner_id: str) -> dict:
+    """Wave/Orange Money affichables : Sénégal + configuration du propriétaire.
+
+    Réutilise la configuration e-commerce existante (numéro/lien Wave, numéro
+    ou code marchand Orange Money) ; aucun second système.
+    """
+    account_doc = await db.business_accounts.find_one(
+        {"owner_user_id": owner_id},
+        {"_id": 0, "country_code": 1, "currency": 1,
+         "ecommerce_wave_phone": 1, "ecommerce_wave_link": 1,
+         "ecommerce_orange_money_phone": 1, "ecommerce_orange_money_merchant_code": 1},
+    ) or {}
+    return restaurant_payments.payment_options(
+        account_doc,
+        mobile_money_offered=ecommerce_payment.mobile_money_offered(account_doc),
+    )
+
+
+@api_router.get("/restaurant/payment-options")
+async def get_restaurant_payment_options(user: User = Depends(require_any_read("pos", "kitchen"))):
+    """Moyens de paiement que la caisse a le droit d'afficher.
+
+    Hors Sénégal ou non configuré : Wave et Orange Money sont absents,
+    sans numéro ni lien.
+    """
+    return await _restaurant_payment_options_for_owner(get_owner_id(user))
+
+
 @api_router.get("/restaurant/open-orders")
 async def list_open_restaurant_orders(user: User = Depends(require_any_read("pos", "kitchen"))):
     """Liste toutes les commandes ouvertes (tables et comptoir/à emporter)."""
@@ -24090,6 +24122,12 @@ async def list_open_restaurant_orders(user: User = Depends(require_any_read("pos
     if store_id:
         query["store_id"] = store_id
     sales = await db.sales.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    for sale in sales:
+        partials = sale.get("partial_payments") or []
+        sale["paid_amount"] = restaurant_payments.paid_amount(partials)
+        sale["remaining_due"] = restaurant_payments.remaining_due(
+            sale.get("total_amount") or sale.get("current_amount") or 0, partials
+        )
     return sales
 
 # ─── RESTAURANT STATS ────────────────────────────────────────────────────────
@@ -24851,15 +24889,34 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
                     )
 
         payment_method = data.get("payment_method", "cash")
-        payments = data.get("payments", [])
-        if payments:
-            paid_sum = round(sum(float(p.get("amount", 0)) for p in payments), 2)
-            if paid_sum != actual_total:
-                raise HTTPException(status_code=400, detail=f"Paiements ({paid_sum}) ne couvrent pas le total ({actual_total})")
+        payments = data.get("payments", []) or []
+        # Règlements partiels déjà encaissés : la clôture n'a lieu que soldée.
+        # Wave/Orange Money exigent Sénégal + configuration du propriétaire,
+        # y compris ici (un ancien client ne peut pas les inventer).
+        pay_options = await _restaurant_payment_options_for_owner(owner_id)
+        prior_partials = sale.get("partial_payments") or []
+        try:
+            if payments:
+                payments, _added, remaining = restaurant_payments.merge_partial_payments(
+                    prior_partials, payments, total_amount=actual_total, options=pay_options
+                )
+                if remaining > 0.01:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Reste dû ({remaining}) : encaissez une part via le partage, la table reste ouverte.",
+                    )
+            else:
+                primary_method = restaurant_payments.normalize_method(payment_method, pay_options)
+                remaining_before = restaurant_payments.remaining_due(actual_total, prior_partials)
+                payments = [dict(p) for p in prior_partials] + (
+                    [{"method": primary_method, "amount": remaining_before}] if remaining_before > 0 else []
+                )
+        except restaurant_payments.RestaurantPaymentError as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.message)
+        if any(p.get("method") == "credit" for p in payments) and not sale.get("customer_id"):
+            raise HTTPException(status_code=422, detail="Ardoise : associez un client avant d'encaisser.")
         if payments:
             primary_method = payments[0].get("method", "cash")
-        else:
-            primary_method = payment_method
         customer_effects = await _compute_sale_customer_effects(
             owner_id,
             sale.get("customer_id"),
@@ -24899,6 +24956,9 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
             "subtotal_ht": totals["subtotal_ht"],
             "payment_method": primary_method,
             "payments": payments,
+            "partial_payments": payments,
+            "paid_amount": actual_total,
+            "remaining_due": 0,
             "operator_user_id": user.user_id,
             "operator_name": user.name,
             "covers": data.get("covers", sale.get("covers")),
@@ -24930,6 +24990,100 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
     updated.pop("_id", None)
     await fiscal_record_sale(owner_id, updated, actor_id=user.user_id)
     return updated
+
+@api_router.post("/sales/{sale_id}/partial-payments")
+async def add_partial_payments(sale_id: str, data: dict = Body(...), user: User = Depends(require_permission("pos", "write"))):
+    """Encaisser une part d'une addition ouverte ; la table reste ouverte.
+
+    Idempotent par client_payment_id, reste dû calculé serveur, clôture
+    (inventaire, fiscal, libération de table) seulement quand soldé, via
+    finalize_order. Un convive qui part tôt paie sa part, les autres restent.
+    """
+    ensure_subscription_write_allowed(user)
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    entries = data.get("payments") or []
+    if not entries:
+        raise HTTPException(status_code=422, detail="Aucun règlement à encaisser.")
+    if any(not str(e.get("client_payment_id") or "").strip() for e in entries if isinstance(e, dict)):
+        raise HTTPException(status_code=422, detail="client_payment_id requis pour chaque règlement (idempotence).")
+    started_at = datetime.now(timezone.utc)
+    sale = await db.sales.find_one_and_update(
+        {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "open"},
+        {"$set": {"status": "finalizing", "finalizing_at": started_at}},
+        return_document=False,
+    )
+    if not sale:
+        existing = await db.sales.find_one({"sale_id": sale_id, "user_id": owner_id, "store_id": store_id}, {"_id": 0})
+        if not existing:
+            raise HTTPException(status_code=404, detail="Commande ouverte non trouvee")
+        if existing.get("status") == "completed":
+            # Rejeu après clôture : renvoyer l'état soldé, ne rien ré-encaisser.
+            existing["remaining_due"] = 0
+            return existing
+        raise HTTPException(status_code=409, detail="Cette commande est deja en cours de finalisation")
+    try:
+        tax_settings = await _load_tax_settings_for_user(user)
+        sale_tax_mode = _normalize_tax_mode(sale.get("tax_mode") or tax_settings["tax_mode"])
+        items = await _enrich_sale_items_with_product_tax(
+            owner_id, sale.get("items", []),
+            store_tax_enabled=tax_settings["tax_enabled"],
+            store_tax_rate=tax_settings["tax_rate"],
+            tax_mode=sale_tax_mode,
+        )
+        totals = _compute_sale_totals(
+            items,
+            tax_mode=sale_tax_mode,
+            order_discount=float(data.get("discount_amount", sale.get("discount_amount", 0))),
+            service_charge_percent=float(data.get("service_charge_percent", sale.get("service_charge_percent", 0))),
+            tip_amount=float(data.get("tip_amount", sale.get("tip_amount", 0))),
+            packaging_fee=float(data.get("packaging_fee", sale.get("packaging_fee", 0))),
+        )
+        actual_total = totals["total_amount"]
+        pay_options = await _restaurant_payment_options_for_owner(owner_id)
+        try:
+            merged, _added, remaining = restaurant_payments.merge_partial_payments(
+                sale.get("partial_payments") or [], entries,
+                total_amount=actual_total, options=pay_options,
+            )
+        except restaurant_payments.RestaurantPaymentError as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.message)
+        if any(p.get("method") == "credit" for p in merged) and not sale.get("customer_id"):
+            raise HTTPException(status_code=422, detail="Ardoise : associez un client avant d'encaisser.")
+    except Exception:
+        await db.sales.update_one(
+            {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "finalizing"},
+            {"$set": {"status": "open"}, "$unset": {"finalizing_at": ""}},
+        )
+        raise
+    paid = restaurant_payments.paid_amount(merged)
+    await db.sales.update_one(
+        {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "finalizing"},
+        {"$set": {
+            "status": "open",
+            "partial_payments": merged,
+            "paid_amount": paid,
+            "remaining_due": remaining,
+            "total_amount": actual_total,
+            "current_amount": actual_total,
+            "items": totals["items"],
+            "tax_total": totals["tax_total"],
+            "tax_mode": totals["tax_mode"],
+            "subtotal_ht": totals["subtotal_ht"],
+        }, "$unset": {"finalizing_at": ""}},
+    )
+    if remaining <= 0.01:
+        # Soldé : clôture complète par le chemin existant (dédup par
+        # client_payment_id, inventaire et fiscal une seule fois).
+        return await finalize_order(sale_id, {**data, "payments": merged}, user)
+    updated = await db.sales.find_one({"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "open"}, {"_id": 0})
+    await log_activity(
+        user=user, action="sale_partial_payment", module="pos",
+        description=f"Règlement partiel {paid:,} FCFA, reste dû {remaining:,} FCFA",
+        details={"sale_id": sale_id, "paid_amount": paid, "remaining_due": remaining},
+    )
+    return updated
+
 
 @api_router.post("/sales/{sale_id}/cancel", response_model=Sale)
 async def cancel_sale(
@@ -27325,6 +27479,19 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
     # 4. Paiements (seulement pour ventes complètes)
     payments: List[dict] = []
     primary_method = sale_data.payment_method
+    if not is_open_order:
+        # Wave/Orange Money : Sénégal + configurés par le propriétaire, sinon refus.
+        _methods = [str(sale_data.payment_method or "")] + [str(p.get("method") or "") for p in (sale_data.payments or [])]
+        if any(m in ("wave", "orange_money", "mobile_money") for m in _methods):
+            _pay_options = await _restaurant_payment_options_for_owner(owner_id)
+            try:
+                if sale_data.payment_method in ("wave", "orange_money", "mobile_money"):
+                    primary_method = restaurant_payments.normalize_method(sale_data.payment_method, _pay_options)
+                for _payment in sale_data.payments or []:
+                    if _payment.get("method") in ("wave", "orange_money", "mobile_money"):
+                        _payment["method"] = restaurant_payments.normalize_method(_payment.get("method"), _pay_options)
+            except restaurant_payments.RestaurantPaymentError as exc:
+                raise HTTPException(status_code=exc.status, detail=exc.message)
     if not is_open_order and sale_data.payments:
         paid_sum = sum(p.get("amount", 0) for p in sale_data.payments)
         if round(paid_sum, 2) != actual_total:

@@ -17,7 +17,7 @@ import {
   applyOfflineTableUpdate,
 } from './restaurantOffline';
 import { getActiveStoredAccountId, updateStoredAccountTokens } from './accountSessions';
-import type { RestaurantServiceMode, RestaurantServiceSettings } from '../../shared/restaurant';
+import type { RestaurantPaymentOptions, RestaurantServiceMode, RestaurantServiceSettings } from '../../shared/restaurant';
 
 import Constants from 'expo-constants';
 import { getLocales } from 'expo-localization';
@@ -4230,6 +4230,7 @@ export const kitchen = {
 
 export const restaurantOrders = {
     listOpen: () => request<any[]>('/restaurant/open-orders'),
+    paymentOptions: () => request<RestaurantPaymentOptions>('/restaurant/payment-options'),
     getTableOrder: (tableId: string) => request<any>(`/tables/${tableId}/order`),
     openOrder: async (data: { table_id?: string; covers?: number; items: any[]; notes?: string; service_type?: string; kitchen_sent?: boolean; table_name?: string; total_amount?: number }) => {
       const res = await request<any>('/sales', { method: 'POST', body: { ...data, status: 'open', payment_method: 'cash' } });
@@ -4244,6 +4245,8 @@ export const restaurantOrders = {
         }),
     finalize: (saleId: string, data: { payment_method?: string; payments?: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
         request<any>(`/sales/${saleId}/finalize`, { method: 'POST', body: data }),
+    partialPayments: (saleId: string, data: { payments: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
+        request<any>(`/sales/${saleId}/partial-payments`, { method: 'POST', body: data }),
     cancel: (saleId: string, reason?: string) =>
         request<any>(`/sales/${saleId}/cancel`, { method: 'POST', body: reason ? { reason } : {} }),
     stats: (period?: 'today' | '7d' | '30d' | 'month') =>

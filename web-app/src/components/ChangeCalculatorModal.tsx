@@ -61,6 +61,16 @@ export default function ChangeCalculatorModal({ isOpen, onClose, totalAmount, on
                     </div>
                 )}
 
+                {/* Billets rapides FCFA : pas de 20 000 */}
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                    {[{ label: 'Compte juste', value: Math.ceil(totalAmount) }, { label: '500', value: 500 }, { label: '1 000', value: 1000 }, { label: '2 000', value: 2000 }, { label: '5 000', value: 5000 }, { label: '10 000', value: 10000 }].map((bill) => (
+                        <button key={bill.label} onClick={() => setReceived(String(bill.value))}
+                            className="px-2.5 py-1.5 rounded-full border border-white/15 bg-white/5 text-xs font-bold text-white hover:bg-white/10">
+                            {bill.label}
+                        </button>
+                    ))}
+                </div>
+
                 {/* Numpad */}
                 <div className="grid grid-cols-3 gap-2 mb-4">
                     {['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(k => (
