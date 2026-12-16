@@ -10,6 +10,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { RestaurantServiceMode, userFeatures } from '../../services/api';
 import { getRestaurantServiceMode } from '../../utils/business';
+import { hasPlatformModule } from '../../utils/access';
 import { getKitchenUrgencyMinutes } from '../../../shared/restaurant';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import StaffPinSwitchModal from '../../components/StaffPinSwitchModal';
@@ -19,7 +20,7 @@ type Shortcut = {
   label: string;
   description: string;
   icon: keyof typeof Ionicons.glyphMap;
-  route: '/' | '/pos' | '/products' | '/tables' | '/reservations' | '/kitchen' | '/accounting' | '/crm' | '/alerts' | '/settings';
+  route: '/' | '/pos' | '/products' | '/tables' | '/reservations' | '/kitchen' | '/accounting' | '/crm' | '/alerts' | '/suppliers' | '/settings';
 };
 
 const SERVICE_MODES: { id: RestaurantServiceMode; label: string; hint: string }[] = [
@@ -104,6 +105,7 @@ export default function RestaurantHubScreen() {
   const canKitchen = hasPermission('kitchen', 'read');
   const canCrm = hasPermission('crm', 'read');
   const canAccounting = hasPermission('accounting', 'read');
+  const canSuppliers = hasPlatformModule(user, 'suppliers') && hasPermission('suppliers', 'read');
 
   const shortcuts: Shortcut[] = [
     ...(canPos ? [{
@@ -159,6 +161,12 @@ export default function RestaurantHubScreen() {
       description: 'Surveiller les ruptures d’ingrédients, boissons ou emballages.',
       icon: 'warning-outline' as const,
       route: '/alerts' as const,
+    }] : []),
+    ...(canSuppliers ? [{
+      label: 'Fournisseurs',
+      description: 'Gérer vos fournisseurs d’ingrédients et commandes de réapprovisionnement.',
+      icon: 'car-outline' as const,
+      route: '/suppliers' as const,
     }] : []),
     ...(canAccounting ? [{
       label: t('tabs.accounting', 'Comptabilité'),

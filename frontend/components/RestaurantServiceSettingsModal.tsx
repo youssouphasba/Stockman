@@ -437,6 +437,21 @@ export default function RestaurantServiceSettingsModal({
                     />
                   </View>
 
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.label, { color: colors.text }]}>
+                        Clôture de caisse à l’aveugle (Z)
+                      </Text>
+                      <Text style={[styles.hint, { color: colors.textMuted }]}>
+                        Masque le montant attendu en tiroir avant la saisie des espèces comptées
+                      </Text>
+                    </View>
+                    <Switch
+                      value={form.blind_cash_close}
+                      onValueChange={(v) => updateField('blind_cash_close', v)}
+                    />
+                  </View>
+
 
                 </View>
               )}

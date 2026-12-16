@@ -4,6 +4,7 @@ import { hasModulePermission } from './access';
 type StarterNavigationOptions = {
   modules?: Record<string, boolean>;
   isRestaurant?: boolean;
+  restaurantServiceMode?: 'table' | 'counter' | 'hybrid';
 };
 
 export function getCommercialPlan(user: User | null): User['plan'] | undefined {
@@ -30,7 +31,15 @@ export function isEnterpriseSettingsAccount(user: User | null): boolean {
 
 export function getStarterRoute(user: User | null, options: StarterNavigationOptions = {}): string {
   const modules = options.modules || {};
-  if ((options.isRestaurant || modules.stock_management !== false) && hasModulePermission(user, 'stock', 'read')) {
+  if (options.isRestaurant) {
+    if (options.restaurantServiceMode === 'counter' && hasModulePermission(user, 'pos', 'read')) {
+      return '/(tabs)/pos';
+    }
+    if (hasModulePermission(user, 'pos', 'read')) return '/(tabs)/tables';
+    if (hasModulePermission(user, 'kitchen', 'read')) return '/(tabs)/kitchen';
+    return '/(tabs)/restaurant';
+  }
+  if (modules.stock_management !== false && hasModulePermission(user, 'stock', 'read')) {
     return '/(tabs)/products';
   }
   if (hasModulePermission(user, 'pos', 'read')) return '/(tabs)/pos';

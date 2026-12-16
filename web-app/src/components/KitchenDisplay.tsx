@@ -141,12 +141,13 @@ interface TicketCardProps {
     readyItems: Set<number>;
     warningMs: number;
     urgencyMs: number;
+    canServeWholeTicket: boolean;
     onItemReady: (saleId: string, itemIdx: number, checked: boolean) => void;
     onServed: (saleId: string) => void;
     onToggle86: (productId: string, productName: string) => void;
 }
 
-function TicketCard({ ticket, readyItems, warningMs, urgencyMs, onItemReady, onServed, onToggle86 }: TicketCardProps) {
+function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTicket, onItemReady, onServed, onToggle86 }: TicketCardProps) {
     const ms = elapsedMs(ticket.kitchen_sent_at);
     const urgent = ms >= urgencyMs;
     const warning = !urgent && ms >= warningMs;
@@ -304,17 +305,19 @@ function TicketCard({ ticket, readyItems, warningMs, urgencyMs, onItemReady, onS
             <div className="px-4 pb-4">
                 {allReady ? (
                     <div className="flex items-center gap-2">
-                        <div className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-emerald-500/15 rounded-xl text-emerald-400 text-sm font-bold border border-emerald-500/30">
-                            <CheckCircle2 size={15} /> Prêt à servir
+                        <div className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-emerald-500/15 rounded-xl text-emerald-400 text-xs font-bold border border-emerald-500/30">
+                            <CheckCircle2 size={15} /> {canServeWholeTicket ? 'Prêt à servir' : 'Poste prêt · attente autres postes'}
                         </div>
-                        <button
-                            onClick={handleServed}
-                            disabled={serving}
-                            className="btn-primary px-3 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 disabled:opacity-60"
-                        >
-                            <CheckCheck size={14} />
-                            {serving ? '…' : 'Servi'}
-                        </button>
+                        {canServeWholeTicket && (
+                            <button
+                                onClick={handleServed}
+                                disabled={serving}
+                                className="btn-primary px-3 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 disabled:opacity-60"
+                            >
+                                <CheckCheck size={14} />
+                                {serving ? '…' : 'Servi'}
+                            </button>
+                        )}
                     </div>
                 ) : (
                     <div className="flex items-center justify-between">
@@ -680,18 +683,26 @@ export default function KitchenDisplay() {
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {filteredTickets.map(ticket => (
-                            <TicketCard
-                                key={ticket.sale_id}
-                                ticket={ticket}
-                                readyItems={readyMap.get(ticket.sale_id) ?? new Set()}
-                                warningMs={warningMs}
-                                urgencyMs={urgencyMs}
-                                onItemReady={handleItemReady}
-                                onServed={handleServed}
-                                onToggle86={handleToggle86}
-                            />
-                        ))}
+                        {filteredTickets.map(ticket => {
+                            const fullTicket = tickets.find(t => t.sale_id === ticket.sale_id) || ticket;
+                            const ticketReadySet = readyMap.get(ticket.sale_id) ?? new Set<number>();
+                            const fullReady = fullTicket.items.length > 0 && fullTicket.items.every((it, idx) =>
+                                ticketReadySet.has(typeof it.item_idx === 'number' ? it.item_idx : idx) || Boolean(it.ready)
+                            );
+                            return (
+                                <TicketCard
+                                    key={ticket.sale_id}
+                                    ticket={ticket}
+                                    readyItems={ticketReadySet}
+                                    warningMs={warningMs}
+                                    urgencyMs={urgencyMs}
+                                    canServeWholeTicket={activeStation === 'all' || fullReady}
+                                    onItemReady={handleItemReady}
+                                    onServed={handleServed}
+                                    onToggle86={handleToggle86}
+                                />
+                            );
+                        })}
                     </div>
                 )}
             </div>

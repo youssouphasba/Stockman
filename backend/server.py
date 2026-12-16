@@ -3511,6 +3511,7 @@ class Product(BaseModel):
     is_menu_item: bool = False
     menu_category: Optional[str] = None
     kitchen_station: str = "plat"  # entree | plat | dessert | boisson | autre
+    is_sold_out: bool = False
     production_mode: str = "prepped"  # prepped | on_demand | hybrid
     linked_recipe_id: Optional[str] = None  # Service recipe used for on_demand / hybrid items
     user_id: str
@@ -17823,9 +17824,19 @@ async def get_user_features(user: User = Depends(require_auth)):
 @api_router.put("/user/restaurant-settings")
 async def update_restaurant_settings(
     data: dict = Body(...),
-    user: User = Depends(require_permission("settings", "write")),
+    user: User = Depends(require_auth),
 ):
     """Configure les réglages de service (restaurant, fast-food, boulangerie ou traiteur)."""
+    ensure_subscription_write_allowed(user)
+    eff_perms = getattr(user, "effective_permissions", None) or getattr(user, "permissions", None) or {}
+    is_manager_allowed = (
+        user.role in ("shopkeeper", "admin", "superadmin")
+        or "org_admin" in (getattr(user, "account_roles", None) or [])
+        or getattr(user, "staff_role_preset", None) == "manager"
+        or (eff_perms.get("pos") == "write" and eff_perms.get("staff") == "write")
+    )
+    if not is_manager_allowed:
+        raise HTTPException(status_code=403, detail="Accès réservé au propriétaire ou au gérant de l'établissement.")
     owner_id = get_owner_id(user)
     sector = normalize_sector(user.business_type or "")
     current = await _load_restaurant_settings_for_user(user) if sector in FOOD_HOSPITALITY_SECTORS else _default_restaurant_settings(sector)
@@ -24208,7 +24219,11 @@ async def _compute_cash_session_summary(owner_id: str, store_id: Optional[str], 
     sales_q: dict = {
         "user_id": owner_id,
         "status": "completed",
-        "created_at": {"$gte": opened_at},
+        "$or": [
+            {"finalized_at": {"$gte": opened_at}},
+            {"finalized_at": {"$exists": False}, "created_at": {"$gte": opened_at}},
+            {"finalized_at": None, "created_at": {"$gte": opened_at}},
+        ],
     }
     if store_id:
         sales_q["store_id"] = store_id
@@ -24365,16 +24380,8 @@ async def get_current_restaurant_cash_session(user: User = Depends(require_any_r
 
 @api_router.post("/restaurant/cash-session/close")
 async def close_restaurant_cash_session(body: dict, user: User = Depends(require_permission("pos", "write"))):
-    """Clôturer la session de caisse ouverte et émettre un rapport Z inaltérable."""
+    """Clôturer atomiquement la session de caisse ouverte et émettre un rapport Z chaîné (SHA-256)."""
     ensure_subscription_write_allowed(user)
-    owner_id = get_owner_id(user)
-    store_id = user.active_store_id
-    session = await db.restaurant_cash_sessions.find_one(
-        {"user_id": owner_id, "store_id": store_id, "status": "open"},
-        {"_id": 0},
-    )
-    if not session:
-        raise HTTPException(status_code=404, detail="Aucune session de caisse ouverte à clôturer.")
     try:
         counted_cash = float(body.get("counted_cash", 0))
     except (TypeError, ValueError):
@@ -24382,59 +24389,98 @@ async def close_restaurant_cash_session(body: dict, user: User = Depends(require
     if counted_cash < 0:
         raise HTTPException(status_code=400, detail="Les espèces comptées ne peuvent pas être négatives.")
 
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
     now = datetime.now(timezone.utc)
-    opened_at = session.get("opened_at") or now
-    if isinstance(opened_at, str):
-        opened_at = datetime.fromisoformat(opened_at.replace("Z", "+00:00"))
-    opening_cash = float(session.get("opening_cash") or 0)
-    summary = await _compute_cash_session_summary(owner_id, store_id, opened_at, opening_cash)
-    expected_cash = float(summary["expected_cash"])
-    cash_variance = round(counted_cash - expected_cash, 2)
+    # Verrou atomique pour empêcher une double clôture concurrente sur la même session
+    session = await db.restaurant_cash_sessions.find_one_and_update(
+        {"user_id": owner_id, "store_id": store_id, "status": "open"},
+        {"$set": {"status": "closing", "closing_started_at": now}},
+        return_document=False,
+    )
+    if not session:
+        raise HTTPException(status_code=404, detail="Aucune session de caisse ouverte à clôturer.")
 
-    year_prefix = f"Z-{now.year}-"
-    existing_z_count = await db.restaurant_z_reports.count_documents({
-        "user_id": owner_id,
-        "store_id": store_id,
-        "z_number": {"$regex": f"^{year_prefix}"},
-    })
-    z_number = f"{year_prefix}{existing_z_count + 1:04d}"
+    try:
+        opened_at = session.get("opened_at") or now
+        if isinstance(opened_at, str):
+            opened_at = datetime.fromisoformat(opened_at.replace("Z", "+00:00"))
+        opening_cash = float(session.get("opening_cash") or 0)
+        summary = await _compute_cash_session_summary(owner_id, store_id, opened_at, opening_cash)
+        expected_cash = float(summary["expected_cash"])
+        cash_variance = round(counted_cash - expected_cash, 2)
 
-    z_doc = {
-        "z_id": f"zrep_{uuid.uuid4().hex[:12]}",
-        "z_number": z_number,
-        "session_id": session["session_id"],
-        "user_id": owner_id,
-        "store_id": store_id,
-        "service_label": session.get("service_label") or "Service du jour",
-        "opened_at": opened_at,
-        "closed_at": now,
-        "opened_by_name": session.get("opened_by_name") or "",
-        "closed_by_user_id": user.user_id,
-        "closed_by_name": user.name or user.email,
-        "opening_cash": round(opening_cash, 2),
-        "expected_cash": round(expected_cash, 2),
-        "counted_cash": round(counted_cash, 2),
-        "cash_variance": cash_variance,
-        "notes": str(body.get("notes") or "").strip()[:300],
-        "summary": summary,
-    }
-    await db.restaurant_z_reports.insert_one(z_doc)
-    await db.restaurant_cash_sessions.update_one(
-        {"session_id": session["session_id"], "user_id": owner_id},
-        {"$set": {
-            "status": "closed",
+        # Compteur atomique par établissement et par année (zéro doublon possible)
+        counter_id = f"z_report:{owner_id}:{store_id or 'default'}:{now.year}"
+        counter_doc = await db.counters.find_one_and_update(
+            {"_id": counter_id},
+            {"$inc": {"seq": 1}},
+            upsert=True,
+            return_document=True,
+        )
+        seq_num = int((counter_doc or {}).get("seq") or 1)
+        z_number = f"Z-{now.year}-{seq_num:04d}"
+
+        # Chaînage cryptographique SHA-256 (+ signature HMAC si FISCAL_LEDGER_SECRET est défini)
+        prev_z = await db.restaurant_z_reports.find_one(
+            {"user_id": owner_id, "store_id": store_id},
+            {"_id": 0, "hash": 1},
+            sort=[("closed_at", -1)],
+        )
+        prev_hash = (prev_z or {}).get("hash") or ("0" * 64)
+
+        z_doc = {
+            "z_id": f"zrep_{uuid.uuid4().hex[:12]}",
+            "z_number": z_number,
+            "seq": seq_num,
+            "session_id": session["session_id"],
+            "user_id": owner_id,
+            "store_id": store_id,
+            "service_label": session.get("service_label") or "Service du jour",
+            "opened_at": opened_at,
             "closed_at": now,
+            "opened_by_name": session.get("opened_by_name") or "",
             "closed_by_user_id": user.user_id,
             "closed_by_name": user.name or user.email,
-            "counted_cash": round(counted_cash, 2),
+            "opening_cash": round(opening_cash, 2),
             "expected_cash": round(expected_cash, 2),
+            "counted_cash": round(counted_cash, 2),
             "cash_variance": cash_variance,
-            "z_id": z_doc["z_id"],
-            "z_number": z_number,
-        }},
-    )
-    z_doc.pop("_id", None)
-    return z_doc
+            "notes": str(body.get("notes") or "").strip()[:300],
+            "summary": summary,
+            "prev_hash": prev_hash,
+        }
+        canonical = json.dumps(z_doc, sort_keys=True, default=str, ensure_ascii=False).encode("utf-8")
+        z_hash = hashlib.sha256(canonical).hexdigest()
+        z_doc["hash"] = z_hash
+        ledger_secret = (os.environ.get("FISCAL_LEDGER_SECRET") or "").strip().encode("utf-8")
+        if ledger_secret:
+            z_doc["signature"] = hmac.new(ledger_secret, z_hash.encode("utf-8"), hashlib.sha256).hexdigest()
+
+        await db.restaurant_z_reports.insert_one(z_doc)
+        await db.restaurant_cash_sessions.update_one(
+            {"session_id": session["session_id"], "user_id": owner_id},
+            {"$set": {
+                "status": "closed",
+                "closed_at": now,
+                "closed_by_user_id": user.user_id,
+                "closed_by_name": user.name or user.email,
+                "counted_cash": round(counted_cash, 2),
+                "expected_cash": round(expected_cash, 2),
+                "cash_variance": cash_variance,
+                "z_id": z_doc["z_id"],
+                "z_number": z_number,
+                "z_hash": z_hash,
+            }, "$unset": {"closing_started_at": ""}},
+        )
+        z_doc.pop("_id", None)
+        return z_doc
+    except Exception:
+        await db.restaurant_cash_sessions.update_one(
+            {"session_id": session["session_id"], "user_id": owner_id, "status": "closing"},
+            {"$set": {"status": "open"}, "$unset": {"closing_started_at": ""}},
+        )
+        raise
 
 
 @api_router.get("/restaurant/z-reports")
@@ -24482,6 +24528,8 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
     new_items = data.get("items", [])
     sale_items_raw = sale.get("items", [])
 
+    rest_settings_add = await _load_restaurant_settings_for_user(user)
+    block_on_stockout_add = rest_settings_add.get("stockout_behavior") == "block"
     for item in new_items:
         prod_id = item["product_id"]
         product_query = {"product_id": prod_id, "user_id": owner_id, "is_active": {"$ne": False}}
@@ -24490,7 +24538,12 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
         product = await db.products.find_one(product_query)
         if not product:
             raise HTTPException(status_code=400, detail=f"Produit {prod_id} indisponible (corbeille ou introuvable)")
+        if product.get("is_sold_out"):
+            raise HTTPException(status_code=400, detail=f"« {product.get('name', prod_id)} » est épuisé (86).")
         product = normalize_product_measurement_fields(product)
+        if block_on_stockout_add and product.get("production_mode", "prepped") == "prepped":
+            if float(product.get("quantity") or 0) <= 0:
+                raise HTTPException(status_code=400, detail=f"« {product.get('name', prod_id)} » est en rupture de stock.")
         try:
             quantity_context = build_sale_quantity_context(product, item)
         except ValueError as exc:
@@ -24833,6 +24886,7 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
         {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "finalizing"},
         {"$set": {
             "status": "completed",
+            "finalized_at": datetime.now(timezone.utc),
             "items": totals["items"],
             "total_amount": actual_total,
             "current_amount": actual_total,
@@ -24863,7 +24917,7 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
         next_table_status = "cleaning" if rest_settings.get("table_status_after_pay") == "cleaning" else "free"
         await db.tables.update_one(
             {"table_id": sale["table_id"], "user_id": owner_id, "store_id": store_id, "current_sale_id": sale_id},
-            {"$set": {"status": next_table_status, "current_sale_id": None, "current_amount": 0, "occupied_since": None, "covers": 0, "merged_table_names": []}}
+            {"$set": {"status": next_table_status, "current_sale_id": None, "current_amount": 0, "occupied_since": None, "covers": 0, "waiter_name": None, "merged_table_names": []}}
         )
 
     await log_activity(

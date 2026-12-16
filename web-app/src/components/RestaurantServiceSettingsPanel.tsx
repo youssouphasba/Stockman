@@ -350,6 +350,7 @@ export default function RestaurantServiceSettingsPanel({ sector, foodProfile, on
                                     : []),
                                 { key: 'require_manager_pin_for_void', label: 'PIN gérant pour annuler un plat envoyé en cuisine', hint: 'Bloque l’annulation par un serveur sans code PIN gérant' },
                                 { key: 'require_manager_pin_for_discount', label: 'PIN gérant pour accorder une remise', hint: 'Protège contre les remises non autorisées' },
+                                { key: 'blind_cash_close', label: 'Clôture de caisse à l’aveugle (Z)', hint: 'Masque le montant attendu en tiroir avant le comptage des espèces lors de la clôture Z' },
                             ] as Array<{ key: keyof RestaurantServiceSettings; label: string; hint: string }>).map((item) => {
                                 const checked = Boolean(form[item.key]);
                                 return (

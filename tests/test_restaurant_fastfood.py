@@ -1322,5 +1322,140 @@ class RestaurantAndFastFoodUnitTest(unittest.TestCase):
         asyncio.run(_run())
 
 
+
+    def test_hardening_manager_settings_z_chain_preopen_table_and_86_add_items(self):
+        import uuid
+        from datetime import datetime, timedelta, timezone
+        from fastapi import HTTPException
+
+        async def _run():
+            now = datetime.now(timezone.utc)
+            owner_id = f"owner_hard_{uuid.uuid4().hex[:6]}"
+            store_id = f"store_hard_{uuid.uuid4().hex[:6]}"
+            owner = server.User(
+                user_id=owner_id,
+                email="owner_hard@stockman.pro",
+                name="Patron Hard",
+                role="shopkeeper",
+                business_type="restaurant",
+                account_roles=["restaurant"],
+                active_store_id=store_id,
+                store_ids=[store_id],
+                plan="enterprise",
+                can_write_data=True,
+                created_at=now,
+            )
+            manager = server.User(
+                user_id=f"mgr_hard_{uuid.uuid4().hex[:6]}",
+                parent_user_id=owner_id,
+                email="mgr_hard@stockman.pro",
+                name="Gérant Non-Proprio",
+                role="staff",
+                business_type="restaurant",
+                account_roles=[],
+                staff_role_preset="manager",
+                permissions={"pos": "write", "kitchen": "write", "stock": "write", "staff": "write"},
+                effective_permissions={"pos": "write", "kitchen": "write", "stock": "write", "staff": "write"},
+                active_store_id=store_id,
+                store_ids=[store_id],
+                can_write_data=True,
+                created_at=now,
+            )
+            waiter = server.User(
+                user_id=f"waiter_hard_{uuid.uuid4().hex[:6]}",
+                parent_user_id=owner_id,
+                email="waiter_hard@stockman.pro",
+                name="Serveur Simple",
+                role="staff",
+                business_type="restaurant",
+                account_roles=[],
+                staff_role_preset="waiter",
+                permissions={"pos": "write", "kitchen": "read", "stock": "none", "staff": "none"},
+                effective_permissions={"pos": "write", "kitchen": "read", "stock": "none", "staff": "none"},
+                active_store_id=store_id,
+                store_ids=[store_id],
+                can_write_data=True,
+                created_at=now,
+            )
+            await server.db.stores.insert_one({
+                "store_id": store_id,
+                "user_id": owner_id,
+                "name": "Resto Hard",
+                "business_type": "restaurant",
+            })
+
+            # 1. Non-owner manager CAN update restaurant settings; regular waiter gets 403
+            updated = await server.update_restaurant_settings({"blind_cash_close": True}, manager)
+            self.assertTrue(updated["restaurant_settings"]["blind_cash_close"])
+
+            with self.assertRaises(HTTPException) as ctx_waiter:
+                await server.update_restaurant_settings({"blind_cash_close": False}, waiter)
+            self.assertEqual(ctx_waiter.exception.status_code, 403)
+
+            # 2. Product model preserves is_sold_out & add_items_to_order blocks 86'd items
+            prod_id = f"prod_hard_{uuid.uuid4().hex[:6]}"
+            prod_doc = {
+                "product_id": prod_id,
+                "user_id": owner_id,
+                "store_id": store_id,
+                "name": "Mafé Bœuf",
+                "selling_price": 4000.0,
+                "purchase_price": 1600.0,
+                "quantity": 10,
+                "production_mode": "made_to_order",
+                "is_menu_item": True,
+                "is_sold_out": False,
+                "is_active": True,
+            }
+            await server.db.products.insert_one(prod_doc)
+
+            # Open table order BEFORE opening cash session (created 10 minutes earlier)
+            open_sale = await server.create_sale(
+                server.SaleCreate(
+                    items=[{"product_id": prod_id, "quantity": 1}],
+                    status="open",
+                    service_type="dine_in",
+                ),
+                owner,
+            )
+            await server.db.sales.update_one(
+                {"sale_id": open_sale.sale_id},
+                {"$set": {"created_at": now - timedelta(minutes=10)}},
+            )
+
+            # Mark dish 86 -> Product model keeps is_sold_out=True & add_items_to_order rejects with 400
+            await server.toggle_kitchen_product_86(prod_id, {"is_sold_out": True}, owner)
+            reloaded_doc = await server.db.products.find_one({"product_id": prod_id}, {"_id": 0})
+            self.assertTrue(server.Product(**reloaded_doc).is_sold_out)
+
+            with self.assertRaises(HTTPException) as ctx_add86:
+                await server.add_items_to_order(
+                    open_sale.sale_id,
+                    {"items": [{"product_id": prod_id, "quantity": 1}]},
+                    owner,
+                )
+            self.assertEqual(ctx_add86.exception.status_code, 400)
+
+            # 3. Open cash session AFTER table was created, then finalize table -> included in Z!
+            await server.open_restaurant_cash_session({"opening_cash": 10000, "service_label": "Midi"}, owner)
+            await server.finalize_order(open_sale.sale_id, {"payment_method": "cash"}, owner)
+
+            z1 = await server.close_restaurant_cash_session({"counted_cash": 14000}, owner)
+            self.assertEqual(z1["summary"]["total_revenue"], 4000.0)
+            self.assertEqual(z1["expected_cash"], 14000.0)
+            self.assertEqual(z1["cash_variance"], 0.0)
+            self.assertEqual(len(z1["hash"]), 64)
+            self.assertEqual(z1["prev_hash"], "0" * 64)
+
+            # 4. Second Z report chains hash to z1 and increments atomic z_number
+            await server.open_restaurant_cash_session({"opening_cash": 5000, "service_label": "Soir"}, owner)
+            z2 = await server.close_restaurant_cash_session({"counted_cash": 5000}, owner)
+            self.assertEqual(z2["prev_hash"], z1["hash"])
+            self.assertNotEqual(z2["z_number"], z1["z_number"])
+            self.assertEqual(z2["seq"], z1["seq"] + 1)
+
+        asyncio.run(_run())
+
+
 if __name__ == "__main__":
     unittest.main()

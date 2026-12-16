@@ -319,12 +319,12 @@ function TabLayoutInner() {
     }
     // Module Fournisseurs coupé : un lien ou une notification ne doit pas rouvrir ses écrans.
     if (user && !suppliersModuleOn && (currentRoute === 'suppliers' || currentRoute === 'supplier-orders')) {
-      router.replace((isStarterShopkeeper ? getStarterRoute(user, { modules, isRestaurant }) : '/(tabs)') as any);
+      router.replace((isStarterShopkeeper ? getStarterRoute(user, { modules, isRestaurant, restaurantServiceMode }) : '/(tabs)') as any);
       return;
     }
     if (user && isStarterShopkeeper) {
       if (!settingsReady) return;
-      const target = getStarterNavigationRedirect(user, currentRoute, openModal, { modules, isRestaurant });
+      const target = getStarterNavigationRedirect(user, currentRoute, openModal, { modules, isRestaurant, restaurantServiceMode });
       if (target) router.replace(target as any);
       return;
     }
@@ -613,7 +613,7 @@ function TabLayoutInner() {
         </View>
       </KeyboardAwareModal>
       <Tabs
-        initialRouteName={isStarterShopkeeper ? getStarterRoute(user, { modules, isRestaurant }).split('/').pop() : undefined}
+        initialRouteName={isStarterShopkeeper ? getStarterRoute(user, { modules, isRestaurant, restaurantServiceMode }).split('/').pop() : undefined}
         backBehavior={isStarterShopkeeper ? 'initialRoute' : undefined}
         detachInactiveScreens={false}
         screenOptions={{

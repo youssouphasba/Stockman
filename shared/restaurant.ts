@@ -102,13 +102,13 @@ export const RESTAURANT_SUBSCRIPTION_FEATURES: Record<'starter' | 'pro' | 'enter
 }> = {
   starter: {
     storesLabel: '1 établissement',
-    usersLabel: 'Propriétaire seul',
+    usersLabel: '1 personne (propriétaire seul)',
     features: [
-      'Application mobile restauration complète',
-      '1 établissement',
-      'Salle, tables, cuisine (KDS) et réservations',
-      'Carte, formules, suppléments et fiches techniques',
-      'Encaissement espèces, Mobile Money et reçu WhatsApp',
+      'Application mobile restauration complète (1 personne, 1 établissement)',
+      'Salle, tables, réservations et cuisine (KDS) sur mobile',
+      'Carte, formules, suppléments, fiches techniques et rupture 86',
+      'Encaissement espèces, Mobile Money, reçu WhatsApp et clôture Z',
+      'Accès web en consultation uniquement',
     ],
   },
   pro: {
@@ -118,19 +118,19 @@ export const RESTAURANT_SUBSCRIPTION_FEATURES: Record<'starter' | 'pro' | 'enter
       'Tout Starter + 2 établissements',
       'Jusqu’à 5 comptes équipe (Serveur, Caissier, Cuisinier, Gérant)',
       'Code PIN rapide en caisse et permissions à la carte',
-      'Alertes ruptures d’ingrédients et suivi des ardoises clients',
-      'Support opérationnel renforcé',
+      'Alertes ingrédients, clients & ardoises et suivi Food Cost %',
+      'Accès web en consultation uniquement (mobile complet)',
     ],
   },
   enterprise: {
     storesLabel: 'Établissements illimités',
     usersLabel: 'Équipe illimitée',
     features: [
-      'Établissements et équipes illimités',
-      'Back-office web complet (Caisse, KDS, Plan de salle, Fiches techniques)',
-      'Partage d’addition avancé, comptabilité et rapports complets',
-      'Commande en ligne, gestion fournisseurs et clients/ardoises',
-      'Support prioritaire',
+      'Établissements et équipe illimités',
+      'Service & Gestion web complets en écriture (Caisse, KDS, Plan de salle)',
+      'Partage d’addition, clôtures Z chaînées, comptabilité et rapports complets',
+      'Fournisseurs d’ingrédients, commande en ligne et clients/ardoises',
+      'Support prioritaire dédié',
     ],
   },
 };
