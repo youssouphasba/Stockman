@@ -659,9 +659,12 @@ function POSWorkspace() {
         handledTableParamRef.current = paramKey;
         setSelectedTable(target);
         setServiceType('dine_in');
+        const coversParam = Number((params as any)?.covers);
+        if (Number.isFinite(coversParam) && coversParam >= 1) setCovers(Math.floor(coversParam));
+        else if (target.covers) setCovers(target.covers);
         void loadOpenTableOrder(target);
-        router.setParams({ table_id: undefined, open_nonce: undefined } as any);
-    }, [params?.table_id, params?.open_nonce, tableList, loadOpenTableOrder, router]);
+        router.setParams({ table_id: undefined, open_nonce: undefined, covers: undefined } as any);
+    }, [params?.table_id, params?.open_nonce, (params as any)?.covers, tableList, loadOpenTableOrder, router]);
 
     const confirmWeightedSelection = () => {
         if (!weightedDraftProduct) return;
@@ -910,6 +913,25 @@ function POSWorkspace() {
         if (isMobile && !restaurantMode) setShowProductList(false);
         guideSignal('cart.added', { product_id: product.product_id });
     };
+
+    // 86 depuis la caisse : marquer épuisé / remettre disponible sans quitter le service.
+    const [toggling86Id, setToggling86Id] = useState<string | null>(null);
+    const toggleDish86 = async (product: Product) => {
+        if (toggling86Id) return;
+        try {
+            setToggling86Id(product.product_id);
+            const res = await kitchen.toggle86(product.product_id, !product.is_sold_out);
+            setProductList((prev) => prev.map((p) => (p.product_id === product.product_id ? { ...p, is_sold_out: res.is_sold_out } : p)));
+            setRemoteSearchProducts((prev) => prev.map((p) => (p.product_id === product.product_id ? { ...p, is_sold_out: res.is_sold_out } : p)));
+        } catch (error: any) {
+            Alert.alert(t('common.error', 'Erreur'), error?.message || 'Impossible de modifier la disponibilité du plat.');
+        } finally {
+            setToggling86Id(null);
+        }
+    };
+    const soldOutProducts = restaurantMode
+        ? productList.filter((p) => p.is_menu_item !== false && p.is_sold_out)
+        : [];
 
     const addToCart = (product: Product) => {
         if (product?.is_sold_out) {
@@ -1624,7 +1646,8 @@ function POSWorkspace() {
             <TouchableOpacity
                 style={[styles.productCard, unavailable && { opacity: 0.45 }]}
                 onPress={() => addToCart(product)}
-                disabled={unavailable}
+                onLongPress={() => { if (restaurantMode) void toggleDish86(product); }}
+                disabled={unavailable && !isSoldOut}
             >
                 <View style={[styles.stockBadge, { backgroundColor: isSoldOut ? colors.danger : requiresFinishedStock(product) ? (product.quantity === 0 ? colors.danger : colors.success) : colors.info }]}>
                     <Text style={styles.stockText} numberOfLines={1} ellipsizeMode="tail">
@@ -1652,6 +1675,22 @@ function POSWorkspace() {
                             {product.kitchen_station || t('pos.station_default')}{product.linked_recipe_id ? ` · ${t('pos.recipe_linked')}` : ''}
                         </Text>
                     </>
+                )}
+                {restaurantMode && (
+                    <TouchableOpacity
+                        onPress={() => void toggleDish86(product)}
+                        disabled={toggling86Id === product.product_id}
+                        style={{
+                            marginTop: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4,
+                            borderRadius: 999, borderWidth: 1,
+                            borderColor: isSoldOut ? colors.success + '70' : colors.danger + '55',
+                            backgroundColor: isSoldOut ? colors.success + '18' : colors.danger + '12',
+                        }}
+                    >
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: isSoldOut ? colors.success : colors.danger }}>
+                            {isSoldOut ? 'Épuisé · Remettre' : 'Marquer épuisé (86)'}
+                        </Text>
+                    </TouchableOpacity>
                 )}
                 <Text style={styles.productPrice} numberOfLines={1} ellipsizeMode="tail">
                     {formatUserCurrency(product.selling_price, user)}
@@ -2073,6 +2112,61 @@ function POSWorkspace() {
                     {/* Left Side: Product Selection (Modal or Panel) */}
                     {(showProductList || !isMobile) && (
                         <View style={[styles.leftPanel, isMobile && [styles.mobileProductPanel, { paddingTop: insets.top, paddingBottom: insets.bottom }]]}>
+                            {restaurantMode && (
+                                <View style={{
+                                    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+                                    marginHorizontal: Spacing.md, marginTop: Spacing.sm, marginBottom: 4,
+                                    paddingHorizontal: 10, paddingVertical: 7, borderRadius: BorderRadius.md,
+                                    borderWidth: 1, borderColor: colors.primary + '40', backgroundColor: colors.primary + '12',
+                                }}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                                        <Ionicons name="restaurant-outline" size={14} color={colors.primary} />
+                                        <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
+                                            {selectedTable
+                                                ? `${selectedTable.name} · ${covers} couv. · Sur place`
+                                                : serviceType === 'takeaway'
+                                                    ? 'À emporter'
+                                                    : serviceType === 'delivery'
+                                                        ? 'Livraison'
+                                                        : 'Sur place (sans table)'}
+                                        </Text>
+                                    </View>
+                                    {selectedTable && (
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                            <TouchableOpacity
+                                                onPress={() => setCovers((c) => Math.max(1, c - 1))}
+                                                style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' }}
+                                            >
+                                                <Text style={{ color: colors.text, fontWeight: '900' }}>−</Text>
+                                            </TouchableOpacity>
+                                            <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800' }}>{covers}</Text>
+                                            <TouchableOpacity
+                                                onPress={() => setCovers((c) => c + 1)}
+                                                style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' }}
+                                            >
+                                                <Text style={{ color: colors.text, fontWeight: '900' }}>+</Text>
+                                            </TouchableOpacity>
+                                        </View>
+                                    )}
+                                </View>
+                            )}
+                            {soldOutProducts.length > 0 && (
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: Spacing.md, paddingVertical: 4 }}>
+                                    <Text style={{ color: colors.danger, fontSize: 11, fontWeight: '800', alignSelf: 'center' }}>
+                                        Épuisés ({soldOutProducts.length}) :
+                                    </Text>
+                                    {soldOutProducts.map((dish) => (
+                                        <TouchableOpacity
+                                            key={dish.product_id}
+                                            onPress={() => void toggleDish86(dish)}
+                                            disabled={toggling86Id === dish.product_id}
+                                            style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1, borderColor: colors.danger + '60', backgroundColor: colors.danger + '14' }}
+                                        >
+                                            <Text style={{ color: colors.danger, fontSize: 11, fontWeight: '700' }}>{dish.name} · remettre</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+                            )}
                             <View style={styles.searchContainer}>
                                 <View style={styles.searchBar}>
                                     <Ionicons name="search" size={20} color={colors.textMuted} />

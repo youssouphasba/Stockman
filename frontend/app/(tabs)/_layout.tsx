@@ -271,9 +271,34 @@ function TabLayoutInner() {
   );
 
   const segments = useSegments();
+  const routeForDrawer = segments[segments.length - 1] || 'index';
+  const drawerRouteRef = useRef<string | null>(null);
+  useEffect(() => {
+    // Hamburger effacé à chaque onglet : seul l'écran courant peut le remplir.
+    if (drawerRouteRef.current !== null && drawerRouteRef.current !== routeForDrawer) {
+      drawer.clearDrawer();
+    }
+    drawerRouteRef.current = routeForDrawer;
+  }, [routeForDrawer, drawer]);
   const { openModal } = useGlobalSearchParams<{ openModal?: string }>();
   const lastSegment = segments[segments.length - 1];
   const currentRoute = !lastSegment || lastSegment === '(tabs)' ? 'index' : lastSegment as string;
+  const restaurantScreenTitles: Record<string, string> = {
+    tables: 'Salle',
+    reservations: 'Réservations',
+    kitchen: 'Cuisine',
+    pos: restaurantServiceMode === 'counter' ? 'Comptoir' : 'Caisse',
+    products: 'Carte',
+    restaurant: 'Gestion',
+    accounting: 'Compta',
+    crm: 'Clients & Ardoises',
+    alerts: 'Alertes ingrédients',
+    settings: 'Paramètres',
+    users: 'Équipe',
+    subscription: 'Abonnement',
+    index: 'Gestion',
+  };
+  const headerScreenTitle = isRestaurant ? (restaurantScreenTitles[currentRoute] || '') : '';
   // Première configuration du site : proposée une seule fois (état serveur partagé) dans E-com ou Paramètres.
   const canOfferEcommerceSetup = Platform.OS !== 'web' && isOrgAdmin && !user?.is_demo && user?.can_write_data !== false;
   const onEcommerceSetupScreen = currentRoute === 'settings' || currentRoute === 'ecommerce' || currentRoute === 'orders';
@@ -364,6 +389,15 @@ function TabLayoutInner() {
 
   const [showAiModal, setShowAiModal] = useState(false);
   const [showHelpCenter, setShowHelpCenter] = useState(false);
+  useEffect(() => {
+    const subs = [
+      DeviceEventEmitter.addListener('header:open-ai', () => setShowAiModal(true)),
+      DeviceEventEmitter.addListener('header:open-help', () => setShowHelpCenter(true)),
+      DeviceEventEmitter.addListener('header:open-guide', () => setShowGuide(true)),
+      DeviceEventEmitter.addListener('header:open-academy', () => openStockmanAcademy()),
+    ];
+    return () => subs.forEach((sub) => sub.remove());
+  }, []);
   const [showChat, setShowChat] = useState(false);
   const [guideOverride, setGuideOverride] = useState<{ title: string; steps: any[] } | null>(null);
   const [demoSessionInfo, setDemoSessionInfo] = useState<DemoSessionInfo | null>(null);
@@ -625,7 +659,8 @@ function TabLayoutInner() {
             shadowOpacity: 0,
             elevation: 0,
           },
-          headerTitle: '',
+          headerTitle: headerScreenTitle,
+          headerTitleAlign: 'left',
           headerTitleStyle: {
             color: colors.text,
             fontWeight: '700',
@@ -637,7 +672,7 @@ function TabLayoutInner() {
           ) : undefined,
           headerRight: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: compactHeader ? 8 : 16, gap: compactHeader ? 6 : 12, maxWidth: width - (compactHeader ? 62 : 88) }}>
-              {hasOperationalAccess && !(isStarterShopkeeper && Platform.OS !== 'web') && ecommerceSite?.enabled && (
+              {!isRestaurant && hasOperationalAccess && !(isStarterShopkeeper && Platform.OS !== 'web') && ecommerceSite?.enabled && (
                 <TouchableOpacity
                   onPress={() => setShowEcommerceActions(true)}
                   disabled={openingEcommerceSite}
@@ -696,7 +731,7 @@ function TabLayoutInner() {
               )}
               {/* Starter n'a pas d'Accueil : ses deux boutons utiles (messages de l'admin, thème) passent dans l'en-tête. */}
               {isStarterShopkeeper && <AdminMessagesButton compact={compactHeader} />}
-              {isStarterShopkeeper && (
+              {isStarterShopkeeper && !isRestaurant && (
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel={t('settings.dark_mode')}
@@ -706,7 +741,7 @@ function TabLayoutInner() {
                   <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} size={compactHeader ? 22 : 24} color={colors.text} />
                 </TouchableOpacity>
               )}
-              {academyAvailable && (
+              {!isRestaurant && academyAvailable && (
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Stockman Academy"
@@ -722,13 +757,17 @@ function TabLayoutInner() {
                   <Ionicons name="school-outline" size={compactHeader ? 20 : 22} color={colors.success} />
                 </TouchableOpacity>
               )}
+              {!isRestaurant && (
               <TouchableOpacity onPress={() => setShowAiModal(true)} style={{ padding: compactHeader ? 3 : 4 }}>
                 <Ionicons name="sparkles-outline" size={compactHeader ? 22 : 24} color={colors.primary} />
               </TouchableOpacity>
+              )}
+              {!isRestaurant && (
               <TouchableOpacity onPress={() => setShowHelpCenter(true)} style={{ padding: compactHeader ? 3 : 4 }}>
                 <Ionicons name="book-outline" size={compactHeader ? 22 : 24} color={colors.text} />
               </TouchableOpacity>
-              {currentGuide && (
+              )}
+              {!isRestaurant && currentGuide && (
                 <TouchableOpacity onPress={() => setShowGuide(true)} style={{ padding: compactHeader ? 3 : 4 }}>
                   <Ionicons name="help-circle-outline" size={compactHeader ? 22 : 24} color={colors.text} />
                 </TouchableOpacity>

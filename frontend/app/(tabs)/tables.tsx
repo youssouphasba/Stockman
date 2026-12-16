@@ -18,12 +18,12 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
-import { tables } from '../../services/api';
+import { restaurantOrders, tables } from '../../services/api';
 import { syncService } from '../../services/sync';
 import { getRestaurantPendingSyncCount } from '../../services/restaurantOffline';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
-import { TABLE_SHAPES, TABLE_ZONES, TableShape } from '../../../shared/restaurant';
+import { TABLE_SHAPES, TABLE_ZONES, TableShape, canReleaseTable, computeBillBreakdown } from '../../../shared/restaurant';
 
 type TableItem = {
   table_id: string;
@@ -72,6 +72,14 @@ export default function TablesScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [transferSource, setTransferSource] = useState<TableItem | null>(null);
+  // Couverts demandés à l'ouverture d'une table libre/réservée.
+  const [coversTarget, setCoversTarget] = useState<TableItem | null>(null);
+  const [coversDraft, setCoversDraft] = useState(2);
+  // Addition réelle (détail, suppléments, frais) depuis la Salle.
+  const [billTable, setBillTable] = useState<TableItem | null>(null);
+  const [billOrder, setBillOrder] = useState<any | null>(null);
+  const [billLoading, setBillLoading] = useState(false);
+  const [billError, setBillError] = useState(false);
   const [mergeTarget, setMergeTarget] = useState<TableItem | null>(null);
   const [mergeSelectedIds, setMergeSelectedIds] = useState<string[]>([]);
 
@@ -107,11 +115,63 @@ export default function TablesScreen() {
     }
   };
 
-  const openTableInPos = (table: TableItem) => {
-    router.push({ pathname: '/(tabs)/pos', params: { table_id: table.table_id, open_nonce: String(Date.now()) } } as any);
+  const openTableInPos = (table: TableItem, covers?: number) => {
+    router.push({
+      pathname: '/(tabs)/pos',
+      params: { table_id: table.table_id, open_nonce: String(Date.now()), ...(covers ? { covers: String(covers) } : {}) },
+    } as any);
+  };
+
+  // Ouverture d'une table sans commande : on demande les couverts d'abord.
+  const startTable = (table: TableItem) => {
+    if (!table.current_sale_id && (table.status === 'free' || table.status === 'reserved')) {
+      setCoversDraft(Math.min(Math.max(1, table.covers || 2), Math.max(1, table.capacity || 12)));
+      setCoversTarget(table);
+      return;
+    }
+    openTableInPos(table);
+  };
+
+  const confirmCovers = async () => {
+    if (!coversTarget) return;
+    const table = coversTarget;
+    const covers = Math.max(1, coversDraft);
+    setCoversTarget(null);
+    try {
+      setBusyId(table.table_id);
+      await tables.seat(table.table_id, { covers });
+    } catch {
+      // Hors-ligne / échec : la caisse ouvrira quand même avec les couverts choisis.
+    } finally {
+      setBusyId(null);
+    }
+    openTableInPos({ ...table, covers, status: 'occupied' }, covers);
+  };
+
+  const openBill = async (table: TableItem) => {
+    setBillTable(table);
+    setBillOrder(null);
+    setBillError(false);
+    setBillLoading(true);
+    try {
+      const order = await restaurantOrders.getTableOrder(table.table_id);
+      setBillOrder(order?.sale_id ? order : null);
+      if (!order?.sale_id) setBillError(true);
+    } catch {
+      setBillError(true);
+    } finally {
+      setBillLoading(false);
+    }
   };
 
   const runAction = async (table: TableItem, action: 'reserve' | 'seat' | 'bill' | 'clean' | 'free') => {
+    if ((action === 'clean' || action === 'free') && !canReleaseTable(table)) {
+      Alert.alert(
+        'Commande non payée',
+        `« ${table.name} » a une commande ouverte non payée : encaissez l'addition avant de nettoyer ou libérer la table.`
+      );
+      return;
+    }
     try {
       setBusyId(table.table_id);
       const updated = action === 'seat'
@@ -426,7 +486,7 @@ export default function TablesScreen() {
                       if (editPlanMode) {
                         setMovingTableId((curr) => (curr === item.table_id ? null : item.table_id));
                       } else {
-                        openTableInPos(item);
+                        startTable(item);
                       }
                     }}
                     style={[
@@ -471,7 +531,7 @@ export default function TablesScreen() {
                 key={item.table_id}
                 style={styles.card}
                 activeOpacity={0.85}
-                onPress={() => openTableInPos(item)}
+                onPress={() => startTable(item)}
               >
                 <View style={styles.cardRow}>
                   <View style={{ flex: 1 }}>
@@ -505,7 +565,7 @@ export default function TablesScreen() {
                 <View style={styles.actionsRow}>
                   <TouchableOpacity
                     style={[styles.chipBtn, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '40' }]}
-                    onPress={() => openTableInPos(item)}
+                    onPress={() => startTable(item)}
                   >
                     <Ionicons name="receipt-outline" size={14} color={colors.primary} />
                     <Text style={[styles.chipText, { color: colors.primary }]}>
@@ -513,10 +573,10 @@ export default function TablesScreen() {
                     </Text>
                   </TouchableOpacity>
 
-                  {item.status === 'occupied' && (
+                  {(item.status === 'occupied' || item.status === 'bill_requested') && hasOrder && (
                     <TouchableOpacity
                       style={[styles.chipBtn, { borderColor: '#8B5CF655', backgroundColor: '#8B5CF618' }]}
-                      onPress={() => runAction(item, 'bill')}
+                      onPress={() => void openBill(item)}
                       disabled={isBusy}
                     >
                       <Ionicons name="document-text-outline" size={14} color="#8B5CF6" />
@@ -558,7 +618,7 @@ export default function TablesScreen() {
                   {item.status === 'reserved' && (
                     <TouchableOpacity
                       style={[styles.chipBtn, { borderColor: colors.warning + '40', backgroundColor: colors.warning + '15' }]}
-                      onPress={() => runAction(item, 'seat')}
+                      onPress={() => startTable(item)}
                       disabled={isBusy}
                     >
                       <Text style={[styles.chipText, { color: colors.warning }]}>Installer</Text>
@@ -575,7 +635,7 @@ export default function TablesScreen() {
                     </TouchableOpacity>
                   )}
 
-                  {item.status === 'bill_requested' && (
+                  {item.status === 'bill_requested' && canReleaseTable(item) && (
                     <TouchableOpacity
                       style={[styles.chipBtn, { borderColor: colors.divider, backgroundColor: colors.glass }]}
                       onPress={() => runAction(item, 'clean')}
@@ -585,7 +645,7 @@ export default function TablesScreen() {
                     </TouchableOpacity>
                   )}
 
-                  {(item.status === 'cleaning' || item.status === 'bill_requested') && (
+                  {(item.status === 'cleaning' || item.status === 'bill_requested') && canReleaseTable(item) && (
                     <TouchableOpacity
                       style={[styles.chipBtn, { borderColor: colors.success + '40', backgroundColor: colors.success + '15' }]}
                       onPress={() => runAction(item, 'free')}
@@ -618,6 +678,134 @@ export default function TablesScreen() {
           })
         )}
       </ScrollView>
+
+      {coversTarget && (
+        <Modal visible transparent animationType="fade" onRequestClose={() => setCoversTarget(null)}>
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>{coversTarget.name} — combien de couverts ?</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => (
+                  <TouchableOpacity
+                    key={n}
+                    onPress={() => setCoversDraft(n)}
+                    style={[styles.zoneChip, {
+                      borderColor: coversDraft === n ? colors.primary : colors.divider,
+                      backgroundColor: coversDraft === n ? colors.primary + '22' : 'transparent',
+                      paddingHorizontal: 16, paddingVertical: 10,
+                    }]}
+                  >
+                    <Text style={{ color: coversDraft === n ? colors.primary : colors.text, fontSize: 15, fontWeight: '800' }}>{n}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <View style={styles.modalActions}>
+                <TouchableOpacity style={styles.secondaryButton} onPress={() => setCoversTarget(null)}>
+                  <Text style={styles.secondaryText}>Annuler</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.primaryButton} onPress={() => void confirmCovers()}>
+                  <Text style={styles.primaryText}>Ouvrir · {coversDraft} couvert{coversDraft > 1 ? 's' : ''}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      )}
+
+      {billTable && (
+        <Modal visible transparent animationType="slide" onRequestClose={() => setBillTable(null)}>
+          <View style={styles.modalBackdrop}>
+            <View style={[styles.modalCard, { maxHeight: '85%' }]}>
+              <Text style={styles.modalTitle}>
+                Addition · {billTable.name}{billOrder?.covers ? ` · ${billOrder.covers} couv.` : billTable.covers ? ` · ${billTable.covers} couv.` : ''}
+              </Text>
+              {billLoading ? (
+                <ActivityIndicator size="large" color={colors.primary} />
+              ) : billError || !billOrder ? (
+                <Text style={{ color: colors.danger, fontSize: 13, fontWeight: '600' }}>
+                  Impossible de charger l'addition de cette table. Vérifiez la connexion puis réessayez.
+                </Text>
+              ) : (() => {
+                const bill = computeBillBreakdown(billOrder);
+                const money = (v: number) => `${Math.round(v).toLocaleString()} F`;
+                return (
+                  <ScrollView>
+                    {bill.lines.map((line, idx) => (
+                      <View key={idx} style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.divider, opacity: line.voided ? 0.45 : 1 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                          <Text style={{ color: colors.text, flex: 1, fontWeight: '600' }}>
+                            {line.quantity} × {line.name}{line.voided ? ' (annulé)' : ''}
+                          </Text>
+                          <Text style={{ color: colors.text, fontWeight: '700' }}>{money(line.lineTotal)}</Text>
+                        </View>
+                        {line.modifiers.map((m, mi) => (
+                          <View key={mi} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 14 }}>
+                            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>+ {m.label}</Text>
+                            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{m.amount ? money(m.amount) : 'inclus'}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    ))}
+                    <View style={{ gap: 4, paddingTop: 10 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <Text style={{ color: colors.textSecondary }}>Sous-total plats</Text>
+                        <Text style={{ color: colors.text }}>{money(bill.subtotal)}</Text>
+                      </View>
+                      {bill.modifiersTotal > 0 && (
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                          <Text style={{ color: colors.textSecondary }}>Suppléments</Text>
+                          <Text style={{ color: colors.text }}>{money(bill.modifiersTotal)}</Text>
+                        </View>
+                      )}
+                      {bill.discount > 0 && (
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                          <Text style={{ color: colors.textSecondary }}>Remise</Text>
+                          <Text style={{ color: colors.success }}>-{money(bill.discount)}</Text>
+                        </View>
+                      )}
+                      {bill.serviceCharge > 0 && (
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                          <Text style={{ color: colors.textSecondary }}>Frais de service</Text>
+                          <Text style={{ color: colors.text }}>{money(bill.serviceCharge)}</Text>
+                        </View>
+                      )}
+                      {bill.tip > 0 && (
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                          <Text style={{ color: colors.textSecondary }}>Pourboire</Text>
+                          <Text style={{ color: colors.text }}>{money(bill.tip)}</Text>
+                        </View>
+                      )}
+                      {bill.packagingFee > 0 && (
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                          <Text style={{ color: colors.textSecondary }}>Emballage</Text>
+                          <Text style={{ color: colors.text }}>{money(bill.packagingFee)}</Text>
+                        </View>
+                      )}
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.divider }}>
+                        <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>Total à régler</Text>
+                        <Text style={{ color: colors.primary, fontWeight: '900', fontSize: 18 }}>{money(bill.total)}</Text>
+                      </View>
+                    </View>
+                  </ScrollView>
+                );
+              })()}
+              <View style={styles.modalActions}>
+                <TouchableOpacity style={styles.secondaryButton} onPress={() => setBillTable(null)}>
+                  <Text style={styles.secondaryText}>Fermer</Text>
+                </TouchableOpacity>
+                {!!billOrder && (
+                  <TouchableOpacity
+                    style={styles.primaryButton}
+                    onPress={() => { const tb = billTable; setBillTable(null); openTableInPos(tb); }}
+                  >
+                    <Text style={styles.primaryText}>Encaisser en caisse</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          </View>
+        </Modal>
+      )}
 
       {showCreate && (
         <Modal visible={showCreate} transparent animationType="slide" onRequestClose={() => setShowCreate(false)}>
