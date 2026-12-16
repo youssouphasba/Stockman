@@ -4210,8 +4210,8 @@ export const kitchen = {
       return res;
     },
     sendToKitchen: (saleId: string) => request<any>(`/sales/${saleId}/send-kitchen`, { method: 'POST' }),
-    markItemReady: async (saleId: string, itemIdx: number) => {
-      const res = await request<any>(`/kitchen/${saleId}/items/${itemIdx}/ready`, { method: 'PUT' });
+    markItemReady: async (saleId: string, itemIdx: number, ready: boolean = true) => {
+      const res = await request<any>(`/kitchen/${saleId}/items/${itemIdx}/ready`, { method: 'PUT', body: { ready } });
       if (res?.offline_pending) await applyOfflineKitchenItemReady(saleId, itemIdx);
       return res;
     },

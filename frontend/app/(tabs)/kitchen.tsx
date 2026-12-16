@@ -128,13 +128,13 @@ export default function KitchenScreen() {
     }, [load])
   );
 
-  const handleReady = useCallback(async (saleId: string, itemIdx: number) => {
+  const handleReady = useCallback(async (saleId: string, itemIdx: number, nextReady: boolean = true) => {
     try {
       setActionKey(`${saleId}_${itemIdx}`);
-      await kitchen.markItemReady(saleId, itemIdx);
+      await kitchen.markItemReady(saleId, itemIdx, nextReady);
       await load(true);
     } catch (error: any) {
-      Alert.alert(t('common.error'), error?.message || t('restaurant.kitchen_ready_error', 'Impossible de marquer cet article comme prêt.'));
+      Alert.alert(t('common.error'), error?.message || t('restaurant.kitchen_ready_error', 'Impossible de mettre à jour cet article.'));
     } finally {
       setActionKey(null);
     }
@@ -361,13 +361,13 @@ export default function KitchenScreen() {
                             )}
                             <TouchableOpacity
                               style={[styles.itemAction, item.ready && styles.itemActionDone]}
-                              onPress={() => ticket.sale_id && handleReady(ticket.sale_id, realIdx)}
-                              disabled={!ticket.sale_id || item.ready || actionKey === `${ticket.sale_id}_${realIdx}`}
+                              onPress={() => ticket.sale_id && handleReady(ticket.sale_id, realIdx, !item.ready)}
+                              disabled={!ticket.sale_id || actionKey === `${ticket.sale_id}_${realIdx}`}
                             >
                               {actionKey === `${ticket.sale_id}_${realIdx}` ? (
                                 <ActivityIndicator size="small" color="#fff" />
                               ) : (
-                                <Text style={styles.itemActionText}>{item.ready ? 'Prêt' : t('restaurant.mark_ready', 'Prêt')}</Text>
+                                <Text style={styles.itemActionText}>{item.ready ? 'Prêt ↺' : t('restaurant.mark_ready', 'Prêt')}</Text>
                               )}
                             </TouchableOpacity>
                           </View>

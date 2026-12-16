@@ -1,6 +1,6 @@
 ﻿import React, { useCallback, useState } from 'react';
 import Button from '../../components/ui/Button';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, Modal, Alert, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, Modal, Alert, Platform, Linking } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -195,20 +195,39 @@ export default function ReservationsScreen() {
                   </View>
                   <Text style={[styles.statusText, { color: getStatusColor(colors, item.status) }]}>{getStatusLabel(t, item.status)}</Text>
                 </View>
-                {item.phone ? <Text style={styles.cardText}>{item.phone}</Text> : null}
+                {item.phone ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <Text style={styles.cardText}>{item.phone}</Text>
+                    <TouchableOpacity onPress={() => void Linking.openURL(`tel:${item.phone}`)}>
+                      <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>Appeler</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => void Linking.openURL(`https://wa.me/${String(item.phone).replace(/[^0-9+]/g, '')}`)}>
+                      <Text style={{ color: colors.success, fontSize: 12, fontWeight: '700' }}>WhatsApp</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
+                {(item as any).notes ? (
+                  <Text style={[styles.cardText, { color: colors.warning, fontStyle: 'italic' }]}>Note : {(item as any).notes}</Text>
+                ) : null}
                 <View style={styles.actions}>
-                  <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'confirmed')}>
-                    <Text style={styles.actionText}>{t('restaurant.reservations.confirm', 'Confirmer')}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'arrived')}>
-                    <Text style={styles.actionText}>{t('restaurant.reservations.arrived', 'Arrivé')}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'no_show')}>
-                    <Text style={styles.actionText}>No-show</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'cancelled')}>
-                    <Text style={styles.actionText}>{t('common.cancel', 'Annuler')}</Text>
-                  </TouchableOpacity>
+                  {item.status === 'pending' && (
+                    <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'confirmed')}>
+                      <Text style={styles.actionText}>{t('restaurant.reservations.confirm', 'Confirmer')}</Text>
+                    </TouchableOpacity>
+                  )}
+                  {(item.status === 'pending' || item.status === 'confirmed') && (
+                    <>
+                      <TouchableOpacity style={[styles.actionButton, { borderColor: colors.success + '55' }]} onPress={() => updateStatus(item, 'arrived')}>
+                        <Text style={[styles.actionText, { color: colors.success }]}>{t('restaurant.reservations.arrived', 'Arrivé')}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'no_show')}>
+                        <Text style={styles.actionText}>No-show</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.actionButton} onPress={() => updateStatus(item, 'cancelled')}>
+                        <Text style={styles.actionText}>{t('common.cancel', 'Annuler')}</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
                 </View>
               </View>
             );

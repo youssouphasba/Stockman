@@ -25335,8 +25335,13 @@ async def serve_order(sale_id: str, user: User = Depends(_require_kitchen_permis
 
 
 @api_router.put("/kitchen/{sale_id}/items/{item_idx}/ready")
-async def mark_kitchen_item_ready(sale_id: str, item_idx: int, user: User = Depends(_require_kitchen_permission("write"))):
-    """Marquer un article d'une commande comme prêt en cuisine."""
+async def mark_kitchen_item_ready(
+    sale_id: str,
+    item_idx: int,
+    data: Optional[dict] = Body(default=None),
+    user: User = Depends(_require_kitchen_permission("write")),
+):
+    """Marquer ou décocher (rappel ligne) un article d'une commande en cuisine."""
     ensure_subscription_write_allowed(user)
     owner_id = get_owner_id(user)
     store_id = user.active_store_id
@@ -25346,7 +25351,8 @@ async def mark_kitchen_item_ready(sale_id: str, item_idx: int, user: User = Depe
     items = sale.get("items", [])
     if item_idx < 0 or item_idx >= len(items):
         raise HTTPException(status_code=400, detail="Index invalide")
-    items[item_idx]["ready"] = True
+    next_ready = True if data is None or "ready" not in data else bool(data.get("ready"))
+    items[item_idx]["ready"] = next_ready
     all_ready = all(it.get("ready", False) or it.get("voided", False) for it in items)
     await db.sales.update_one(
         {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id},

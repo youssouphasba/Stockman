@@ -1295,6 +1295,10 @@
       "q18_z_closure_food_cost": {
         "question": "Comment faire l’ouverture de caisse, la clôture de service (Z) et suivre le Food Cost % ?",
         "answer": "Dans l'onglet Comptabilité (mobile et web), ouvrez votre service (Midi, Soir ou Journée) en indiquant le fond de caisse initial. Pendant le service, la lecture X affiche en direct le chiffre d'affaires, les couverts, le Food Cost %, la ventilation par moyen de paiement (Espèces, Wave, Orange Money, Carte, Ardoise), les pourboires, remises et annulations. En fin de service, saisissez les espèces comptées en tiroir pour émettre une clôture Z inaltérable (Z-AAAA-0001) avec calcul automatique de l'écart de caisse. Le registre fiscal inaltérable est également actif pour les établissements de restauration, et les charges proposent des catégories dédiées (Marché & Ingrédients, Gaz, Salaires & Extras, Pertes/Casse, Commissions livraison, Frais Wave/OM)."
+      },
+      "q18_service_flow": {
+        "question": "Comment encaisser en espèces avec rendu de monnaie, payer par Wave ou rappeler une seule ligne en cuisine ?",
+        "answer": "En mode restaurant sur mobile, le bandeau en haut de l'addition affiche en permanence la table, les couverts et le canal (Sur place, À emporter ou Livraison). Le bouton Espèces ouvre la calculatrice avec des billets rapides FCFA (Compte juste, 2 000, 5 000, 10 000, 20 000) et affiche la monnaie à rendre avant validation. Le bouton Mobile propose Wave, QR Orange Money et les autres opérateurs. En cuisine (KDS), toucher une ligne déjà marquée « Prêt » la renvoie immédiatement en préparation sans toucher au reste du ticket. Dans Réservations, les notes sont affichées, seuls les boutons pertinents apparaissent selon le statut, et le numéro permet d'appeler ou d'ouvrir WhatsApp en un geste."
       }
     },
     "faq_title": "QUESTIONS FRÉQUENTES",

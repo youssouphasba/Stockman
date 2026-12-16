@@ -110,6 +110,30 @@ export default function ChangeCalculatorModal({
                                 <Text style={[styles.changeValue, { color: colors.success }]}>{formatUserCurrency(change, user)}</Text>
                             </View>
                         )}
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                            {[
+                                { label: 'Compte juste', value: Math.ceil(totalAmount) },
+                                { label: '2 000', value: 2000 },
+                                { label: '5 000', value: 5000 },
+                                { label: '10 000', value: 10000 },
+                                { label: '20 000', value: 20000 },
+                            ].map((bill) => (
+                                <TouchableOpacity
+                                    key={bill.label}
+                                    onPress={() => setReceivedAmount(String(bill.value))}
+                                    style={{
+                                        paddingHorizontal: 10,
+                                        paddingVertical: 6,
+                                        borderRadius: BorderRadius.full,
+                                        borderWidth: 1,
+                                        borderColor: colors.primary + '55',
+                                        backgroundColor: colors.primary + '16',
+                                    }}
+                                >
+                                    <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '800' }}>{bill.label}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
                     </View>
 
                     {Platform.OS !== 'web' && (

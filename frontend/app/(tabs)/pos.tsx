@@ -1997,7 +1997,13 @@ function POSWorkspace() {
                 <GuideTarget id="pos.payCash" style={{ flex: 1 }}>
                 <TouchableOpacity
                     style={[styles.payButton, { backgroundColor: colors.success }, paymentDisabled && { opacity: 0.5 }]}
-                    onPress={() => handleCheckout('cash')}
+                    onPress={() => {
+                        if (restaurantMode) {
+                            setShowCalculator(true);
+                        } else {
+                            handleCheckout('cash');
+                        }
+                    }}
                     disabled={paymentDisabled}
                 >
                     <Ionicons name="cash-outline" size={20} color="#fff" />
@@ -2152,6 +2158,54 @@ function POSWorkspace() {
                                     </TouchableOpacity>
                                 </View>
                             </View>
+                            {restaurantMode && (
+                                <View style={{
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: 8,
+                                    marginBottom: 8,
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 7,
+                                    borderRadius: BorderRadius.md,
+                                    borderWidth: 1,
+                                    borderColor: colors.primary + '40',
+                                    backgroundColor: colors.primary + '12',
+                                }}>
+                                    <TouchableOpacity
+                                        onPress={() => setShowRestaurantOptions((v) => !v)}
+                                        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}
+                                    >
+                                        <Ionicons name="restaurant-outline" size={14} color={colors.primary} />
+                                        <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
+                                            {selectedTable
+                                                ? `${selectedTable.name} · ${covers} couv.`
+                                                : serviceType === 'takeaway'
+                                                    ? 'À emporter'
+                                                    : serviceType === 'delivery'
+                                                        ? 'Livraison'
+                                                        : 'Sur place (sans table)'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                    {selectedTable && (
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                            <TouchableOpacity
+                                                onPress={() => setCovers((c) => Math.max(1, c - 1))}
+                                                style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' }}
+                                            >
+                                                <Text style={{ color: colors.text, fontWeight: '900' }}>−</Text>
+                                            </TouchableOpacity>
+                                            <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800' }}>{covers}</Text>
+                                            <TouchableOpacity
+                                                onPress={() => setCovers((c) => c + 1)}
+                                                style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center' }}
+                                            >
+                                                <Text style={{ color: colors.text, fontWeight: '900' }}>+</Text>
+                                            </TouchableOpacity>
+                                        </View>
+                                    )}
+                                </View>
+                            )}
 
                             {isCompactPOS && cart.length > 0 ? (
                                 <View style={styles.compactCustomerSelector}>
@@ -2387,8 +2441,9 @@ function POSWorkspace() {
                 visible={showCalculator}
                 onClose={() => setShowCalculator(false)}
                 totalAmount={restaurantMode ? calculateGrandTotal() : (taxMode === 'ht' && effectiveTaxEnabled ? total + calculateTaxAmount() : total)}
-                onConfirm={(received) => {
+                onConfirm={(_received) => {
                     setShowCalculator(false);
+                    void handleCheckout('cash');
                 }}
             />
 
