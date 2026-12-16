@@ -119,7 +119,7 @@ export default function RestaurantHubScreen() {
       route: '/pos' as const,
     }] : []),
     ...(canStock ? [{
-      label: isTraiteur ? 'Catalogue & Fiches' : t('tabs.menu', 'Carte / Menu'),
+      label: isTraiteur ? 'Catalogue & Fiches' : 'Carte & Ingrédients',
       description: isTraiteur
         ? 'Fiches techniques, coûts matières et formules buffets.'
         : 'Gérer vos plats, formules, suppléments, recettes et prix.',
@@ -128,7 +128,7 @@ export default function RestaurantHubScreen() {
     }] : []),
     ...(!isCounterOnly && canPos ? [
       {
-        label: t('tabs.tables', 'Tables'),
+        label: 'Salle & Tables',
         description: t('restaurant.hub.tables_desc', 'Ouvrir les commandes en salle et transférer les tables.'),
         icon: 'grid-outline' as const,
         route: '/tables' as const,

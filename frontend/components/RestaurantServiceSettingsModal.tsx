@@ -142,7 +142,7 @@ export default function RestaurantServiceSettingsModal({
           {loading ? (
             <ActivityIndicator color={colors.primary} style={{ marginVertical: 40 }} />
           ) : (
-            <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.body, { paddingBottom: 28 }]} showsVerticalScrollIndicator={false}>
               {/* NIVEAU 1 : ESSENTIELS */}
               <Text style={[styles.sectionHeader, { color: colors.primary }]}>Essentiels</Text>
 
@@ -486,7 +486,7 @@ export default function RestaurantServiceSettingsModal({
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
-  sheet: { maxHeight: '90%', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  sheet: { height: '88%', maxHeight: '92%', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   header: { flexDirection: 'row', alignItems: 'center', padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' },
   title: { fontSize: FontSize.lg, fontWeight: '800' },
   subtitle: { fontSize: FontSize.xs, marginTop: 2 },

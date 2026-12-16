@@ -87,6 +87,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
 
     // Modals & UI state
     const [isScannerOpen, setIsScannerOpen] = useState(false);
+    const [mobileCartOpen, setMobileCartOpen] = useState(false);
     const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
     const [isReceiptOpen, setIsReceiptOpen] = useState(false);
     const [lastSale, setLastSale] = useState<any>(null);
@@ -1029,10 +1030,37 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                         ))}
                     </div>
                 </div>
+
+                {/* Sticky tablet/mobile bar under 1024px so cart & checkout are always reachable */}
+                <div className="lg:hidden mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-slate-400">
+                            {cart.reduce((s, i) => s + (i.quantity || 1), 0)} {restaurantMode ? 'plat(s)' : 'article(s)'}
+                            {selectedTable ? ` · ${selectedTable.name}` : ''}
+                        </p>
+                        <p className="text-lg font-black text-white">{formatCurrency(calculateTotal())}</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setMobileCartOpen(true)}
+                        className="btn-primary px-5 py-3 rounded-2xl text-sm font-black flex items-center gap-2 shrink-0"
+                    >
+                        {restaurantMode ? <Utensils size={16} /> : <ShoppingCart size={16} />}
+                        {restaurantMode ? 'Voir l’addition' : 'Voir le panier'}
+                    </button>
+                </div>
             </div>
 
-            {/* Cart Column */}
-            <div className="pos-cart-panel hidden lg:flex w-[450px] bg-surface/95 border-l border-white/10 flex-col p-6 backdrop-blur-3xl overflow-y-auto custom-scrollbar shadow-[-24px_0_80px_-60px_rgba(0,0,0,0.95)]" id="pos-cart">
+            {/* Backdrop for < 1024px cart drawer */}
+            {mobileCartOpen && (
+                <div
+                    className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
+                    onClick={() => setMobileCartOpen(false)}
+                />
+            )}
+
+            {/* Cart Column (always visible on lg+, slide-over drawer on < 1024px) */}
+            <div className={`pos-cart-panel ${mobileCartOpen ? 'fixed inset-y-0 right-0 z-50 flex w-full max-w-[450px]' : 'hidden lg:flex w-[450px]'} bg-surface/95 border-l border-white/10 flex-col p-6 backdrop-blur-3xl overflow-y-auto custom-scrollbar shadow-[-24px_0_80px_-60px_rgba(0,0,0,0.95)]`} id="pos-cart">
                 <div className="flex-1 flex flex-col min-h-0">
                     <div className="flex justify-between items-center mb-4">
                         <div className="min-w-0">
@@ -1054,11 +1082,21 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 </p>
                             )}
                         </div>
-                        {cart.length > 0 && (
-                            <button onClick={() => setCart(current => openOrderId ? current.filter(item => item.persisted) : [])} className="text-[10px] font-black text-rose-400 hover:text-rose-300 uppercase tracking-widest bg-rose-400/10 px-3 py-1 rounded-full">
-                                Vider
+                        <div className="flex items-center gap-2">
+                            {cart.length > 0 && (
+                                <button onClick={() => setCart(current => openOrderId ? current.filter(item => item.persisted) : [])} className="text-[10px] font-black text-rose-400 hover:text-rose-300 uppercase tracking-widest bg-rose-400/10 px-3 py-1 rounded-full">
+                                    Vider
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => setMobileCartOpen(false)}
+                                className="lg:hidden p-2 rounded-xl bg-white/5 text-slate-300 hover:text-white"
+                                aria-label="Fermer l’addition"
+                            >
+                                <X size={18} />
                             </button>
-                        )}
+                        </div>
                     </div>
 
                     {/* Customer Section */}

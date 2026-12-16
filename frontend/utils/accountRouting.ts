@@ -58,7 +58,8 @@ export function getStarterNavigationRedirect(
   if (route === 'index') {
     return openModal === 'history' || openModal === 'statistics' ? null : target;
   }
-  if (route === 'products' && target !== '/(tabs)/products') return target;
+  // En restauration Starter, la Carte (products) reste toujours accessible depuis l'onglet ou le hub Gestion.
+  if (route === 'products' && !options.isRestaurant && target !== '/(tabs)/products') return target;
   return null;
 }
 

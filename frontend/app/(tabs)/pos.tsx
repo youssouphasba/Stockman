@@ -907,7 +907,7 @@ function POSWorkspace() {
                 },
             ],
         }));
-        if (isMobile) setShowProductList(false);
+        if (isMobile && !restaurantMode) setShowProductList(false);
         guideSignal('cart.added', { product_id: product.product_id });
     };
 
@@ -947,7 +947,7 @@ function POSWorkspace() {
                 cart: [...s.cart, { cartKey: `draft_${product.product_id}_${Date.now()}`, product, quantity: 1, persisted: false }]
             };
         });
-        if (isMobile) setShowProductList(false);
+        if (isMobile && !restaurantMode) setShowProductList(false);
         guideSignal('cart.added', { product_id: product.product_id });
     };
 
@@ -1618,18 +1618,21 @@ function POSWorkspace() {
         ? [filteredProducts[guideProductIndex], ...filteredProducts.slice(0, guideProductIndex), ...filteredProducts.slice(guideProductIndex + 1)]
         : filteredProducts;
     const renderProduct = ({ item: product, index }: { item: Product; index: number }) => {
-        const unavailable = requiresFinishedStock(product) && product.quantity <= 0;
+        const isSoldOut = Boolean(product.is_sold_out);
+        const unavailable = isSoldOut || (requiresFinishedStock(product) && product.quantity <= 0);
         const card = (
             <TouchableOpacity
-                style={styles.productCard}
+                style={[styles.productCard, unavailable && { opacity: 0.45 }]}
                 onPress={() => addToCart(product)}
                 disabled={unavailable}
             >
-                <View style={[styles.stockBadge, { backgroundColor: requiresFinishedStock(product) ? (product.quantity === 0 ? colors.danger : colors.success) : colors.info }]}>
+                <View style={[styles.stockBadge, { backgroundColor: isSoldOut ? colors.danger : requiresFinishedStock(product) ? (product.quantity === 0 ? colors.danger : colors.success) : colors.info }]}>
                     <Text style={styles.stockText} numberOfLines={1} ellipsizeMode="tail">
-                        {requiresFinishedStock(product)
-                            ? formatMeasurementQuantity(product.quantity, product.display_unit || product.unit)
-                            : t('pos.cmd_prefix')}
+                        {isSoldOut
+                            ? 'Épuisé (86)'
+                            : requiresFinishedStock(product)
+                                ? formatMeasurementQuantity(product.quantity, product.display_unit || product.unit)
+                                : t('pos.cmd_prefix')}
                     </Text>
                 </View>
                 <Text style={styles.productName} numberOfLines={2} ellipsizeMode="tail">{product.name}</Text>
@@ -2022,33 +2025,35 @@ function POSWorkspace() {
                 <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.container}>
                     <View style={[styles.content, { paddingTop: insets.top, paddingBottom: isMobile ? 0 : insets.bottom }]}>
 
-                {/* 1. Session Tabs */}
-                <View style={styles.tabsContainer}>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sessionScroll}>
-                        {sessions.map(s => (
-                            <TouchableOpacity
-                                key={s.id}
-                                style={[styles.sessionTab, activeSessionId === s.id && styles.activeSessionTab]}
-                                onPress={() => {
-                                    setActiveSessionId(s.id);
-                                    if (isMobile) setShowProductList(false);
-                                }}
-                            >
-                                <Text style={[styles.sessionTabText, activeSessionId === s.id && styles.activeSessionTabText]}>
-                                    {s.name} {s.cart.length > 0 ? `(${s.cart.length})` : ''}
-                                </Text>
-                                {sessions.length > 1 && (
-                                    <TouchableOpacity onPress={() => removeSession(s.id)} style={{ paddingLeft: 8 }}>
-                                        <Ionicons name="close-circle" size={16} color={activeSessionId === s.id ? '#fff' : colors.textMuted} />
-                                    </TouchableOpacity>
-                                )}
+                {/* 1. Session Tabs (Commerce uniquement : en restauration, la table/commande est la session) */}
+                {!restaurantMode && (
+                    <View style={styles.tabsContainer}>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sessionScroll}>
+                            {sessions.map(s => (
+                                <TouchableOpacity
+                                    key={s.id}
+                                    style={[styles.sessionTab, activeSessionId === s.id && styles.activeSessionTab]}
+                                    onPress={() => {
+                                        setActiveSessionId(s.id);
+                                        if (isMobile) setShowProductList(false);
+                                    }}
+                                >
+                                    <Text style={[styles.sessionTabText, activeSessionId === s.id && styles.activeSessionTabText]}>
+                                        {s.name} {s.cart.length > 0 ? `(${s.cart.length})` : ''}
+                                    </Text>
+                                    {sessions.length > 1 && (
+                                        <TouchableOpacity onPress={() => removeSession(s.id)} style={{ paddingLeft: 8 }}>
+                                            <Ionicons name="close-circle" size={16} color={activeSessionId === s.id ? '#fff' : colors.textMuted} />
+                                        </TouchableOpacity>
+                                    )}
+                                </TouchableOpacity>
+                            ))}
+                            <TouchableOpacity style={styles.addSessionBtn} onPress={addSession}>
+                                <Ionicons name="add" size={20} color={colors.primary} />
                             </TouchableOpacity>
-                        ))}
-                        <TouchableOpacity style={styles.addSessionBtn} onPress={addSession}>
-                            <Ionicons name="add" size={20} color={colors.primary} />
-                        </TouchableOpacity>
-                    </ScrollView>
-                </View>
+                        </ScrollView>
+                    </View>
+                )}
 
                 <View style={{ flex: 1, flexDirection: isMobile ? 'column' : 'row' }}>
                     {/* Left Side: Product Selection (Modal or Panel) */}
@@ -2092,6 +2097,33 @@ function POSWorkspace() {
                                 initialNumToRender={INITIAL_PRODUCT_CARDS}
                                 keyboardShouldPersistTaps="handled"
                             />
+                            {isMobile && restaurantMode && (
+                                <TouchableOpacity
+                                    onPress={() => setShowProductList(false)}
+                                    style={{
+                                        marginHorizontal: Spacing.md,
+                                        marginTop: Spacing.xs,
+                                        marginBottom: Spacing.sm,
+                                        backgroundColor: colors.primary,
+                                        borderRadius: BorderRadius.lg,
+                                        paddingVertical: 14,
+                                        paddingHorizontal: 16,
+                                        flexDirection: 'row',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                    }}
+                                >
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                        <Ionicons name="receipt-outline" size={18} color="#fff" />
+                                        <Text style={{ color: '#fff', fontWeight: '800', fontSize: FontSize.sm }}>
+                                            Voir l’addition ({cart.reduce((sum, it) => sum + (it.quantity || 1), 0)} plat{cart.reduce((sum, it) => sum + (it.quantity || 1), 0) > 1 ? 's' : ''})
+                                        </Text>
+                                    </View>
+                                    <Text style={{ color: '#fff', fontWeight: '900', fontSize: FontSize.md }}>
+                                        {formatUserCurrency(total, user)}
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
                         </View>
                     )}
 
@@ -2309,17 +2341,19 @@ function POSWorkspace() {
                                     style={[styles.mobileFloatingAction, { backgroundColor: colors.primary }]}
                                     onPress={() => setShowProductList(true)}
                                 >
-                                    <Ionicons name="grid" size={20} color="#fff" />
-                                    <Text style={styles.mobileFloatingActionText} numberOfLines={1} ellipsizeMode="tail">{t('pos.products_btn', 'Produits')}</Text>
+                                    <Ionicons name={restaurantMode ? 'book-outline' : 'grid'} size={20} color="#fff" />
+                                    <Text style={styles.mobileFloatingActionText} numberOfLines={1} ellipsizeMode="tail">{restaurantMode ? 'Carte' : t('pos.products_btn', 'Produits')}</Text>
                                 </TouchableOpacity>
                                 </GuideTarget>
-                                <TouchableOpacity
-                                    style={[styles.mobileFloatingAction, { backgroundColor: colors.info }]}
-                                    onPress={openPosScanner}
-                                >
-                                    <Ionicons name="barcode" size={18} color="#fff" />
-                                    <Text style={styles.mobileFloatingActionText} numberOfLines={1} ellipsizeMode="tail">{t('pos.scanner_btn', 'Scanner')}</Text>
-                                </TouchableOpacity>
+                                {!restaurantMode && (
+                                    <TouchableOpacity
+                                        style={[styles.mobileFloatingAction, { backgroundColor: colors.info }]}
+                                        onPress={openPosScanner}
+                                    >
+                                        <Ionicons name="barcode" size={18} color="#fff" />
+                                        <Text style={styles.mobileFloatingActionText} numberOfLines={1} ellipsizeMode="tail">{t('pos.scanner_btn', 'Scanner')}</Text>
+                                    </TouchableOpacity>
+                                )}
                                 <TouchableOpacity
                                     style={[styles.mobileFloatingAction, { backgroundColor: colors.secondary }]}
                                     onPress={startVoiceRecording}

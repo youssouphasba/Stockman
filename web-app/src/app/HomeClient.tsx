@@ -1098,11 +1098,25 @@ export default function Home() {
                         canUseAdvancedAnalytics={effectivePlan === 'enterprise' || user?.role === 'admin' || user?.role === 'superadmin'}
                       />
                 )}
+                {user?.can_write_data === false && (
+                  <div className="mx-4 mt-3 mb-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100">
+                    <span>
+                      <strong>Mode consultation web (plan {String(effectivePlan || 'Starter').toUpperCase()})</strong> — L’encaissement et les modifications se font sur l’application mobile. Passez à Enterprise pour piloter le service depuis le navigateur.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('subscription')}
+                      className="rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-black text-slate-950 hover:bg-amber-300 transition"
+                    >
+                      Voir l’abonnement
+                    </button>
+                  </div>
+                )}
                 {activeTab === 'multi_stores' && <MultiStoreDashboard user={user} />}
                 {activeTab === 'pos' && <POS initialTableId={pendingPosTableId} onInitialTableHandled={() => setPendingPosTableId(null)} />}
                 {activeTab === 'inventory' && <Inventory />}
                 {activeTab === 'locations' && <Locations />}
-                {activeTab === 'orders' && <Orders ecommerceSetup={canOfferEcommerceSetupOnWeb(user) ? (
+                {(activeTab === 'orders' || activeTab === 'ecommerce') && <Orders ecommerceSetup={canOfferEcommerceSetupOnWeb(user) ? (
                   <EcommerceSetupInvitation key={`${user?.user_id}:${user?.active_store_id || ''}`} onConfigure={openEcommerceSettings} />
                 ) : null} />}
                 {activeTab === 'accounting' && <Accounting />}

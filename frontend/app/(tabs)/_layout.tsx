@@ -242,12 +242,12 @@ function TabLayoutInner() {
   const compactTabBar = width <= 400;
 
   const productsTabTitle = isRestaurant
-    ? t('tabs.menu', 'Menu')
+    ? 'Carte'
     : hasProduction
       ? t('tabs.production', 'Production')
       : t('tabs.products');
   const productsTabIcon = isRestaurant
-    ? 'restaurant-outline'
+    ? 'book-outline'
     : hasProduction
       ? 'flask-outline'
       : 'cube-outline';
@@ -761,218 +761,230 @@ function TabLayoutInner() {
           },
         }}
       >
-        <Tabs.Screen
-          name="index"
-          options={{
-            title: t('tabs.home'),
-            tabBarLabel: renderTabLabel(t('tabs.home')),
-            href: (isRestaurant || isStarterShopkeeper || billingOnly || hideDashboard) ? null : '/',
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="grid-outline" size={size} color={color} />
+        {(() => {
+          const accountingLabel = isRestaurant ? 'Compta' : t('tabs.accounting');
+          const screens: Record<string, React.ReactElement> = {
+            index: (
+              <Tabs.Screen
+                key="index"
+                name="index"
+                options={{
+                  title: t('tabs.home'),
+                  tabBarLabel: renderTabLabel(t('tabs.home')),
+                  href: (isRestaurant || isStarterShopkeeper || billingOnly || hideDashboard) ? null : '/',
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name="grid-outline" size={size} color={color} />
+                  ),
+                }}
+              />
             ),
-          }}
-        />
-        <Tabs.Screen
-          name="products"
-          options={{
-            title: productsTabTitle,
-            tabBarLabel: renderTabLabel(productsTabTitle),
-            href: (isRestaurant ? (showRestoCarteTab ? '/products' : null) : (hideProductsTab ? null : '/products')),
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name={productsTabIcon as any} size={size} color={color} />
+            products: (
+              <Tabs.Screen
+                key="products"
+                name="products"
+                options={{
+                  title: productsTabTitle,
+                  tabBarLabel: renderTabLabel(productsTabTitle),
+                  href: (isRestaurant ? (showRestoCarteTab ? '/products' : null) : (hideProductsTab ? null : '/products')),
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name={productsTabIcon as any} size={size} color={color} />
+                  ),
+                }}
+              />
             ),
-          }}
-        />
-        <Tabs.Screen
-          name="pos"
-          options={{
-            title: isRestaurant && restaurantServiceMode === 'counter' ? 'Comptoir' : t('tabs.pos'),
-            tabBarLabel: renderTabLabel(isRestaurant && restaurantServiceMode === 'counter' ? 'Comptoir' : t('tabs.pos')),
-            href: hidePos ? null : '/pos',
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name={isRestaurant ? (restaurantServiceMode === 'counter' ? 'fast-food-outline' : 'receipt-outline') : 'calculator-outline'} size={size} color={color} />
+            pos: (
+              <Tabs.Screen
+                key="pos"
+                name="pos"
+                options={{
+                  title: isRestaurant && restaurantServiceMode === 'counter' ? 'Comptoir' : t('tabs.pos'),
+                  tabBarLabel: renderTabLabel(isRestaurant && restaurantServiceMode === 'counter' ? 'Comptoir' : t('tabs.pos')),
+                  href: hidePos ? null : '/pos',
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name={isRestaurant ? (restaurantServiceMode === 'counter' ? 'fast-food-outline' : 'receipt-outline') : 'calculator-outline'} size={size} color={color} />
+                  ),
+                }}
+              />
             ),
-          }}
-        />
-        <Tabs.Screen
-          name="accounting"
-          options={{
-            title: t('tabs.accounting'),
-            tabBarLabel: renderTabLabel(t('tabs.accounting')),
-            href: (isRestaurant ? (showRestoAccountingTab ? '/accounting' : null) : (hideAccounting ? null : '/accounting')),
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="bar-chart-outline" size={size} color={color} />
+            accounting: (
+              <Tabs.Screen
+                key="accounting"
+                name="accounting"
+                options={{
+                  title: accountingLabel,
+                  tabBarLabel: renderTabLabel(accountingLabel),
+                  href: (isRestaurant ? (showRestoAccountingTab ? '/accounting' : null) : (hideAccounting ? null : '/accounting')),
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name="bar-chart-outline" size={size} color={color} />
+                  ),
+                }}
+              />
             ),
-          }}
-        />
-        <Tabs.Screen
-          name="suppliers"
-          options={{
-            title: t('tabs.suppliers'),
-            tabBarLabel: renderTabLabel(t('tabs.suppliers')),
-            href: hideSuppliers ? null : '/suppliers',
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="people-outline" size={size} color={color} />
+            suppliers: (
+              <Tabs.Screen
+                key="suppliers"
+                name="suppliers"
+                options={{
+                  title: t('tabs.suppliers'),
+                  tabBarLabel: renderTabLabel(t('tabs.suppliers')),
+                  href: hideSuppliers ? null : '/suppliers',
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name="people-outline" size={size} color={color} />
+                  ),
+                }}
+              />
             ),
-          }}
-        />
-        <Tabs.Screen
-          name="crm"
-          options={{
-            title: t('tabs.crm'),
-            tabBarLabel: renderTabLabel(t('tabs.crm')),
-            href: (isRestaurant || hideCrm) ? null : '/crm',
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="person-add-outline" size={size} color={color} />
+            crm: (
+              <Tabs.Screen
+                key="crm"
+                name="crm"
+                options={{
+                  title: t('tabs.crm'),
+                  tabBarLabel: renderTabLabel(t('tabs.crm')),
+                  href: (isRestaurant || hideCrm) ? null : '/crm',
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name="person-add-outline" size={size} color={color} />
+                  ),
+                }}
+              />
             ),
-          }}
-        />
-        <Tabs.Screen
-          name="orders"
-          options={{
-            title: mobileEcommerceAccount ? 'E-com' : t('tabs.orders'),
-            tabBarLabel: renderTabLabel(mobileEcommerceAccount ? 'E-com' : t('tabs.orders')),
-            href: (isRestaurant || isStarterShopkeeper || hideOrders || (!mobileEcommerceAccount && !ecommerceSite?.enabled)) ? null : '/orders',
-            tabBarBadge: ecommerceTabBadge,
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="receipt-outline" size={size} color={color} />
+            orders: (
+              <Tabs.Screen
+                key="orders"
+                name="orders"
+                options={{
+                  title: mobileEcommerceAccount ? 'E-com' : t('tabs.orders'),
+                  tabBarLabel: renderTabLabel(mobileEcommerceAccount ? 'E-com' : t('tabs.orders')),
+                  href: (isRestaurant || isStarterShopkeeper || hideOrders || (!mobileEcommerceAccount && !ecommerceSite?.enabled)) ? null : '/orders',
+                  tabBarBadge: ecommerceTabBadge,
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name="receipt-outline" size={size} color={color} />
+                  ),
+                }}
+              />
             ),
-          }}
-        />
-        <Tabs.Screen
-          name="restaurant"
-          options={{
-            title: 'Gestion',
-            tabBarLabel: renderTabLabel('Gestion'),
-            href: showRestaurantTab ? '/restaurant' : null,
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="apps-outline" size={size} color={color} />
+            restaurant: (
+              <Tabs.Screen
+                key="restaurant"
+                name="restaurant"
+                options={{
+                  title: 'Gestion',
+                  tabBarLabel: renderTabLabel('Gestion'),
+                  href: showRestaurantTab ? '/restaurant' : null,
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name="apps-outline" size={size} color={color} />
+                  ),
+                }}
+              />
             ),
-          }}
-        />
-        <Tabs.Screen
-          name="alerts"
-          options={{
-            title: t('tabs.alerts'),
-            href: null,
-          }}
-        />
-        <Tabs.Screen
-          name="ecommerce"
-          options={{
-            title: t('tabs_layout.e_com'),
-            tabBarLabel: renderTabLabel('E-com'),
-            href: isStarterShopkeeper && mobileEcommerceAccount && hasOperationalAccess && !hideOrders ? '/ecommerce' : null,
-            tabBarBadge: ecommerceTabBadge,
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="storefront-outline" size={size} color={color} />
+            alerts: (
+              <Tabs.Screen key="alerts" name="alerts" options={{ title: t('tabs.alerts'), href: null }} />
             ),
-          }}
-        />
-        <Tabs.Screen
-          name="settings"
-          options={{
-            title: t('tabs.settings'),
-            tabBarLabel: renderTabLabel(t('tabs.settings')),
-            href: isRestaurant ? null : '/settings',
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="settings-outline" size={size} color={color} />
+            ecommerce: (
+              <Tabs.Screen
+                key="ecommerce"
+                name="ecommerce"
+                options={{
+                  title: t('tabs_layout.e_com'),
+                  tabBarLabel: renderTabLabel('E-com'),
+                  href: (!isRestaurant && isStarterShopkeeper && mobileEcommerceAccount && hasOperationalAccess && !hideOrders) ? '/ecommerce' : null,
+                  tabBarBadge: ecommerceTabBadge,
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name="storefront-outline" size={size} color={color} />
+                  ),
+                }}
+              />
             ),
-          }}
-        />
-        <Tabs.Screen
-          name="users"
-          options={{
-            title: t('tabs.users'),
-            href: null,
-          }}
-        />
-        <Tabs.Screen
-          name="activity"
-          options={{
-            title: t('tabs.activity'),
-            href: null,
-          }}
-        />
-        <Tabs.Screen
-          name="admin"
-          options={{
-            title: t('tabs.admin'),
-            tabBarLabel: renderTabLabel(t('tabs.admin')),
-            href: (isStarterShopkeeper ? null : (isSuperAdmin ? '/(admin)' : null)) as any,
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="shield-checkmark-outline" size={size} color={color} />
+            settings: (
+              <Tabs.Screen
+                key="settings"
+                name="settings"
+                options={{
+                  title: t('tabs.settings'),
+                  tabBarLabel: renderTabLabel(t('tabs.settings')),
+                  href: isRestaurant ? null : '/settings',
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name="settings-outline" size={size} color={color} />
+                  ),
+                }}
+              />
             ),
-          }}
-        />
-        <Tabs.Screen
-          name="subscription"
-          options={{
-            title: t('tabs.subscription'),
-            href: null,
-          }}
-        />
-        <Tabs.Screen
-          name="enterprise"
-          options={{
-            title: t('tabs_layout.enterprise'),
-            href: null,
-          }}
-        />
-        <Tabs.Screen
-          name="planner"
-          options={{
-            title: t('planner.title'),
-            href: null,
-          }}
-        />
-        <Tabs.Screen
-          name="supplier-orders"
-          options={{
-            title: t('orders.supplier_title', 'Commandes fournisseurs'),
-            href: null,
-          }}
-        />
-        <Tabs.Screen
-          name="locations"
-          options={{
-            title: t('tabs.locations', 'Emplacements'),
-            href: null,
-          }}
-        />
-        <Tabs.Screen
-          name="tables"
-          options={{
-            title: 'Salle',
-            tabBarLabel: renderTabLabel('Salle'),
-            href: showRestoTablesTab ? '/tables' : null,
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="restaurant-outline" size={size} color={color} />
+            users: <Tabs.Screen key="users" name="users" options={{ title: t('tabs.users'), href: null }} />,
+            activity: <Tabs.Screen key="activity" name="activity" options={{ title: t('tabs.activity'), href: null }} />,
+            admin: (
+              <Tabs.Screen
+                key="admin"
+                name="admin"
+                options={{
+                  title: t('tabs.admin'),
+                  tabBarLabel: renderTabLabel(t('tabs.admin')),
+                  href: (isStarterShopkeeper ? null : (isSuperAdmin ? '/(admin)' : null)) as any,
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name="shield-checkmark-outline" size={size} color={color} />
+                  ),
+                }}
+              />
             ),
-          }}
-        />
-        <Tabs.Screen
-          name="reservations"
-          options={{
-            title: 'Résas',
-            tabBarLabel: renderTabLabel('Résas'),
-            href: showRestoReservationsTab ? '/reservations' : null,
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="calendar-outline" size={size} color={color} />
+            subscription: <Tabs.Screen key="subscription" name="subscription" options={{ title: t('tabs.subscription'), href: null }} />,
+            enterprise: <Tabs.Screen key="enterprise" name="enterprise" options={{ title: t('tabs_layout.enterprise'), href: null }} />,
+            planner: <Tabs.Screen key="planner" name="planner" options={{ title: t('planner.title'), href: null }} />,
+            'supplier-orders': <Tabs.Screen key="supplier-orders" name="supplier-orders" options={{ title: t('orders.supplier_title', 'Commandes fournisseurs'), href: null }} />,
+            locations: <Tabs.Screen key="locations" name="locations" options={{ title: t('tabs.locations', 'Emplacements'), href: null }} />,
+            tables: (
+              <Tabs.Screen
+                key="tables"
+                name="tables"
+                options={{
+                  title: 'Salle',
+                  tabBarLabel: renderTabLabel('Salle'),
+                  href: showRestoTablesTab ? '/tables' : null,
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name="restaurant-outline" size={size} color={color} />
+                  ),
+                }}
+              />
             ),
-          }}
-        />
-        <Tabs.Screen
-          name="kitchen"
-          options={{
-            title: 'Cuisine',
-            tabBarLabel: renderTabLabel('Cuisine'),
-            href: showRestoKitchenTab ? '/kitchen' : null,
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="flame-outline" size={size} color={color} />
+            reservations: (
+              <Tabs.Screen
+                key="reservations"
+                name="reservations"
+                options={{
+                  title: 'Résas',
+                  tabBarLabel: renderTabLabel('Résas'),
+                  href: showRestoReservationsTab ? '/reservations' : null,
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name="calendar-outline" size={size} color={color} />
+                  ),
+                }}
+              />
             ),
-          }}
-        />
+            kitchen: (
+              <Tabs.Screen
+                key="kitchen"
+                name="kitchen"
+                options={{
+                  title: 'Cuisine',
+                  tabBarLabel: renderTabLabel('Cuisine'),
+                  href: showRestoKitchenTab ? '/kitchen' : null,
+                  tabBarIcon: ({ color, size }) => (
+                    <Ionicons name="flame-outline" size={size} color={color} />
+                  ),
+                }}
+              />
+            ),
+          };
+
+          const allKeys = Object.keys(screens);
+          const primaryOrder = isRestaurant
+            ? restaurantServiceMode === 'counter'
+              ? ['pos', 'kitchen', 'products', 'accounting', 'restaurant']
+              : restaurantServiceMode === 'hybrid'
+                ? ['tables', 'pos', 'kitchen', 'products', 'restaurant']
+                : ['tables', 'reservations', 'kitchen', 'pos', 'restaurant']
+            : allKeys;
+          const orderedKeys = [...primaryOrder, ...allKeys.filter((k) => !primaryOrder.includes(k))];
+          return orderedKeys.map((k) => screens[k]);
+        })()}
       </Tabs>
 
       {/* Les messages de l'administrateur s'affichent d'abord en fenêtre, jamais pendant le guide de démarrage.

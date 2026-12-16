@@ -144,10 +144,11 @@ interface TicketCardProps {
     canServeWholeTicket: boolean;
     onItemReady: (saleId: string, itemIdx: number, checked: boolean) => void;
     onServed: (saleId: string) => void;
+    onError: (message: string) => void;
     onToggle86: (productId: string, productName: string) => void;
 }
 
-function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTicket, onItemReady, onServed, onToggle86 }: TicketCardProps) {
+function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTicket, onItemReady, onServed, onError, onToggle86 }: TicketCardProps) {
     const ms = elapsedMs(ticket.kitchen_sent_at);
     const urgent = ms >= urgencyMs;
     const warning = !urgent && ms >= warningMs;
@@ -159,10 +160,12 @@ function TicketCard({ ticket, readyItems, warningMs, urgencyMs, canServeWholeTic
         setServing(true);
         try {
             await apiRequest(`/sales/${ticket.sale_id}/serve`, 'POST');
-        } catch {
-            // Even on error, remove from local display
+            onServed(ticket.sale_id);
+        } catch (err: any) {
+            onError(err?.message || "Impossible de marquer le ticket servi. Vérifiez la connexion.");
+        } finally {
+            setServing(false);
         }
-        onServed(ticket.sale_id);
     };
 
     return (
@@ -658,8 +661,13 @@ export default function KitchenDisplay() {
                                         <button
                                             type="button"
                                             onClick={async () => {
-                                                await apiRequest(`/sales/${ticket.sale_id}/pickup`, 'POST').catch(() => {});
-                                                setReadyTickets(prev => prev.filter(r => r.sale_id !== ticket.sale_id));
+                                                setActionError(null);
+                                                try {
+                                                    await apiRequest(`/sales/${ticket.sale_id}/pickup`, 'POST');
+                                                    setReadyTickets(prev => prev.filter(r => r.sale_id !== ticket.sale_id));
+                                                } catch (err: any) {
+                                                    setActionError(err?.message || "Impossible de valider la remise. Vérifiez la connexion.");
+                                                }
                                             }}
                                             className="flex-1 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90"
                                         >
@@ -699,6 +707,7 @@ export default function KitchenDisplay() {
                                     canServeWholeTicket={activeStation === 'all' || fullReady}
                                     onItemReady={handleItemReady}
                                     onServed={handleServed}
+                                    onError={(msg) => setActionError(msg)}
                                     onToggle86={handleToggle86}
                                 />
                             );
