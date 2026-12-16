@@ -255,7 +255,7 @@ export default function SplitBillModal({
                             <select
                                 value={shareMethods[idx] || 'cash'}
                                 onChange={(e) => {
-                                    const next = [...methods];
+                                    const next = [...shareMethods];
                                     next[idx] = e.target.value as RestaurantPaymentMethod;
                                     setShareMethods(next);
                                 }}
