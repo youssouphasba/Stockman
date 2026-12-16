@@ -4259,6 +4259,8 @@ export const restaurantOrders = {
         request<any>(`/restaurant/stats${period ? `?period=${period}` : ''}`),
     openCashSession: (data: { opening_cash: number; service_label?: string; notes?: string }) =>
         request<any>('/restaurant/cash-session/open', { method: 'POST', body: data }),
+    cancelCashSessionOpening: () =>
+        request<any>('/restaurant/cash-session/cancel-opening', { method: 'POST' }),
     currentCashSession: () =>
         request<{ open: boolean; session: any | null; summary: any | null; blind_cash_close?: boolean }>('/restaurant/cash-session/current'),
     closeCashSession: (data: { counted_cash: number; notes?: string }) =>

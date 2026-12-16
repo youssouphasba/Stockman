@@ -24566,8 +24566,10 @@ async def open_restaurant_cash_session(body: dict, user: User = Depends(require_
     })
     if existing:
         raise HTTPException(status_code=409, detail="Une session de caisse est déjà ouverte pour cet établissement.")
+    if body.get("opening_cash") is None or body.get("opening_cash") == "":
+        raise HTTPException(status_code=400, detail="Saisissez le fond de caisse réellement présent dans le tiroir (0 si aucun).")
     try:
-        opening_cash = float(body.get("opening_cash", 0))
+        opening_cash = float(body.get("opening_cash"))
     except (TypeError, ValueError):
         raise HTTPException(status_code=400, detail="Montant du fond de caisse invalide.")
     if opening_cash < 0:
@@ -24591,6 +24593,40 @@ async def open_restaurant_cash_session(body: dict, user: User = Depends(require_
     session_doc.pop("_id", None)
     summary = await _compute_cash_session_summary(owner_id, store_id, now, opening_cash)
     return {"open": True, "session": session_doc, "summary": summary}
+
+
+@api_router.post("/restaurant/cash-session/cancel-opening")
+async def cancel_restaurant_cash_session_opening(user: User = Depends(require_permission("pos", "write"))):
+    """Annuler une ouverture de caisse sans aucune vente, sans émettre de clôture Z."""
+    ensure_subscription_write_allowed(user)
+    owner_id = get_owner_id(user)
+    store_id = user.active_store_id
+    session = await db.restaurant_cash_sessions.find_one(
+        {"user_id": owner_id, "store_id": store_id, "status": "open"}, {"_id": 0}
+    )
+    if not session:
+        raise HTTPException(status_code=404, detail="Aucune session de caisse ouverte à annuler.")
+    opened_at = session.get("opened_at") or datetime.now(timezone.utc)
+    if isinstance(opened_at, str):
+        opened_at = datetime.fromisoformat(opened_at.replace("Z", "+00:00"))
+    summary = await _compute_cash_session_summary(
+        owner_id, store_id, opened_at, float(session.get("opening_cash") or 0)
+    )
+    if summary["sales_count"] > 0 or summary["total_revenue"] > 0:
+        raise HTTPException(
+            status_code=409,
+            detail="Des ventes existent sur ce service : clôturez la caisse (Z) au lieu d'annuler l'ouverture.",
+        )
+    await db.restaurant_cash_sessions.update_one(
+        {"session_id": session["session_id"], "user_id": owner_id, "status": "open"},
+        {"$set": {
+            "status": "cancelled",
+            "cancelled_at": datetime.now(timezone.utc),
+            "cancelled_by_user_id": user.user_id,
+            "cancelled_by_name": user.name or user.email,
+        }},
+    )
+    return {"open": False, "cancelled": True, "session_id": session["session_id"]}
 
 
 @api_router.get("/restaurant/cash-session/current")

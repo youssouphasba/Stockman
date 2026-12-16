@@ -39,7 +39,7 @@ export default function RestaurantZClosurePanel() {
     const [blindClose, setBlindClose] = useState(false);
     const [zHistory, setZHistory] = useState<any[]>([]);
 
-    const [openingCash, setOpeningCash] = useState('20000');
+    const [openingCash, setOpeningCash] = useState('');
     const [serviceLabel, setServiceLabel] = useState('Journée complète');
     const [countedCash, setCountedCash] = useState('');
     const [closeNotes, setCloseNotes] = useState('');
@@ -70,6 +70,10 @@ export default function RestaurantZClosurePanel() {
     }, [load]);
 
     const handleOpen = async () => {
+        if (!openingCash.trim()) {
+            setError('Saisissez le fond de caisse réellement présent dans le tiroir (0 si aucun).');
+            return;
+        }
         const amount = parseFloat(openingCash.replace(',', '.'));
         if (Number.isNaN(amount) || amount < 0) {
             setError('Saisissez un fond de caisse valide (0 ou plus).');
@@ -87,6 +91,22 @@ export default function RestaurantZClosurePanel() {
             await load();
         } catch (err: any) {
             setError(err?.message || "Impossible d'ouvrir la caisse.");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleCancelOpening = async () => {
+        setBusy(true);
+        setError(null);
+        setSuccessMsg(null);
+        try {
+            await restaurantApi.cancelCashSessionOpening();
+            setOpeningCash('');
+            setSuccessMsg('Ouverture annulée : aucune vente, aucune clôture Z émise.');
+            await load();
+        } catch (err: any) {
+            setError(err?.message || "Impossible d'annuler l'ouverture.");
         } finally {
             setBusy(false);
         }
@@ -190,14 +210,14 @@ export default function RestaurantZClosurePanel() {
                                 value={openingCash}
                                 onChange={(e) => setOpeningCash(e.target.value)}
                                 className="w-full rounded-xl border border-white/10 bg-slate-900 px-3.5 py-2.5 text-sm font-bold text-white outline-none focus:border-primary"
-                                placeholder="Ex: 20000"
+                                placeholder="0 si aucun"
                             />
                         </div>
                         <div>
                             <button
                                 type="button"
                                 onClick={() => void handleOpen()}
-                                disabled={busy}
+                                disabled={busy || !openingCash.trim()}
                                 className="btn-primary w-full rounded-xl py-2.5 px-4 text-sm font-black flex items-center justify-center gap-2 disabled:opacity-50"
                             >
                                 <Play size={15} /> {busy ? 'Ouverture...' : 'Ouvrir la caisse'}
@@ -260,6 +280,17 @@ export default function RestaurantZClosurePanel() {
                                     </span>
                                 ))}
                         </div>
+                    )}
+
+                    {(!summary || (summary.sales_count || 0) === 0) && (
+                        <button
+                            type="button"
+                            onClick={() => void handleCancelOpening()}
+                            disabled={busy}
+                            className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-slate-300 hover:bg-white/10 disabled:opacity-50"
+                        >
+                            Annuler cette ouverture (aucune vente)
+                        </button>
                     )}
 
                     <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-4 grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
