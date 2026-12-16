@@ -17920,7 +17920,6 @@ async def _load_restaurant_settings_for_user(user: User) -> Dict[str, Any]:
     return _merge_restaurant_settings(sector, store_doc, owner_doc)
 
 
-@api_router.get("/user/features")
 def _enforce_restaurant_service_rules(
     cfg: Dict[str, Any],
     *,
@@ -17973,6 +17972,7 @@ async def _enforce_mobile_money_methods(owner_id: str, methods: List[Optional[st
         raise HTTPException(status_code=400, detail="Aucun compte Wave ou Orange Money du propriétaire n'est configuré pour ce commerce au Sénégal.")
 
 
+@api_router.get("/user/features")
 async def get_user_features(user: User = Depends(require_auth), request: Request = None):
     """Retourne les features activées pour l'utilisateur (ex: has_production, food_profile, restaurant_settings)."""
     sector = normalize_sector(user.business_type or "")
