@@ -8,6 +8,7 @@ type DrawerContextType = {
   items: DrawerItem[];
   title: string;
   setDrawerContent: (title: string, items: DrawerItem[]) => void;
+  clearDrawer: () => void;
 };
 
 const DrawerContext = createContext<DrawerContextType>({
@@ -17,6 +18,7 @@ const DrawerContext = createContext<DrawerContextType>({
   items: [],
   title: '',
   setDrawerContent: () => {},
+  clearDrawer: () => {},
 });
 
 export function DrawerProvider({ children }: { children: React.ReactNode }) {
@@ -30,9 +32,15 @@ export function DrawerProvider({ children }: { children: React.ReactNode }) {
     setTitle(t);
     setItems(i);
   }, []);
+  // Effacé à chaque changement d'onglet : plus de menu fantôme d'un autre écran.
+  const clearDrawer = useCallback(() => {
+    setTitle('');
+    setItems([]);
+    setIsOpen(false);
+  }, []);
 
   return (
-    <DrawerContext.Provider value={{ isOpen, open, close, items, title, setDrawerContent }}>
+    <DrawerContext.Provider value={{ isOpen, open, close, items, title, setDrawerContent, clearDrawer }}>
       {children}
     </DrawerContext.Provider>
   );

@@ -6,10 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
-import { kitchen, userFeatures } from '../../services/api';
+import { kitchen, products as productsApi, userFeatures } from '../../services/api';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
 import OfflineSyncBanner from '../../components/OfflineSyncBanner';
-import { DEFAULT_KITCHEN_STATIONS, matchesKitchenStation } from '../../../shared/restaurant';
+import { DEFAULT_KITCHEN_STATIONS, matchesKitchenStation, soldOutDishes } from '../../../shared/restaurant';
 
 type KitchenItem = {
   item_idx?: number;
@@ -77,6 +77,8 @@ export default function KitchenScreen() {
   const [customStations, setCustomStations] = useState<string[]>([...DEFAULT_KITCHEN_STATIONS]);
   const [serviceMode, setServiceMode] = useState<'table' | 'counter' | 'hybrid'>('table');
   const [nowMs, setNowMs] = useState(() => Date.now());
+  // Plats épuisés (86) : état visible avant le service, sans dépendre d'un ticket.
+  const [soldOut, setSoldOut] = useState<Array<{ product_id: string; name: string }>>([]);
 
   const load = useCallback(async (silent = false) => {
     try {
@@ -87,6 +89,11 @@ export default function KitchenScreen() {
       ]);
       setTickets(Array.isArray(pendingData) ? pendingData : []);
       setReadyTickets(Array.isArray(readyData) ? readyData : []);
+      try {
+        const menu = await productsApi.list(undefined, 0, 200, true);
+        const items = Array.isArray((menu as any)?.items) ? (menu as any).items : Array.isArray(menu) ? menu : [];
+        setSoldOut(soldOutDishes(items).map((d: any) => ({ product_id: d.product_id, name: d.name })));
+      } catch { /* la liste 86 ne doit pas masquer les tickets */ }
       setLoadError(false);
     } catch {
       setLoadError(true);
@@ -181,6 +188,9 @@ export default function KitchenScreen() {
     try {
       setActionKey(`86_${productId}`);
       const res = await kitchen.toggle86(productId);
+      setSoldOut((prev) => res.is_sold_out
+        ? [...prev.filter((d) => d.product_id !== productId), { product_id: productId, name: res.name || productName || 'Plat' }]
+        : prev.filter((d) => d.product_id !== productId));
       Alert.alert(
         res.is_sold_out ? 'Plat épuisé (86)' : 'Plat remis disponible',
         res.is_sold_out
@@ -220,6 +230,25 @@ export default function KitchenScreen() {
         </View>
 
         <OfflineSyncBanner onSynced={() => void load(false)} />
+        {soldOut.length > 0 && (
+          <View style={{ padding: 10, borderRadius: BorderRadius.md, backgroundColor: colors.danger + '14', borderWidth: 1, borderColor: colors.danger + '45', gap: 6 }}>
+            <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '800' }}>
+              Plats épuisés (86) : {soldOut.length}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {soldOut.map((dish) => (
+                <TouchableOpacity
+                  key={dish.product_id}
+                  onPress={() => void handleToggle86(dish.product_id, dish.name)}
+                  disabled={actionKey === `86_${dish.product_id}`}
+                  style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.danger + '60', backgroundColor: colors.danger + '18' }}
+                >
+                  <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '700' }}>{dish.name} · Épuisé — remettre</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
         {loadError && (
           <TouchableOpacity
             onPress={() => void load(false)}
@@ -356,7 +385,9 @@ export default function KitchenScreen() {
                                 onPress={() => void handleToggle86(item.product_id!, item.product_name)}
                                 disabled={actionKey === `86_${item.product_id}`}
                               >
-                                <Text style={[styles.itemActionText, { color: colors.danger }]}>86</Text>
+                                <Text style={[styles.itemActionText, { color: colors.danger }]}>
+                                  {soldOut.some((d) => d.product_id === item.product_id) ? 'Épuisé ✓' : 'Épuisé (86)'}
+                                </Text>
                               </TouchableOpacity>
                             )}
                             <TouchableOpacity
@@ -371,6 +402,15 @@ export default function KitchenScreen() {
                               )}
                             </TouchableOpacity>
                           </View>
+                        )}
+                        {viewTab === 'ready' && !!ticket.sale_id && (
+                          <TouchableOpacity
+                            style={[styles.itemAction, { backgroundColor: colors.warning + '22', borderWidth: 1, borderColor: colors.warning + '70' }]}
+                            onPress={() => handleReady(ticket.sale_id!, realIdx, false)}
+                            disabled={actionKey === `${ticket.sale_id}_${realIdx}`}
+                          >
+                            <Text style={[styles.itemActionText, { color: colors.warning }]}>Renvoyer en préparation</Text>
+                          </TouchableOpacity>
                         )}
                       </View>
                     );

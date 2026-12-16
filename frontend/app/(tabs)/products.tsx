@@ -65,6 +65,7 @@ import {
   uploads,
   ApiError,
   userFeatures as userFeaturesApi,
+  kitchen as kitchenApi,
   suppliers as suppliersApi,
   supplierProducts as spApi,
   ProductImportJob,
@@ -98,6 +99,7 @@ import {
   inferMeasurementType,
   normalizeProductMeasurement,
 } from '../../utils/measurement';
+import { DEFAULT_KITCHEN_STATIONS, normalizeKitchenStation, soldOutDishes } from '../../../shared/restaurant';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GuideTarget from '../../onboarding/GuideTarget';
@@ -788,7 +790,12 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   const [aiPriceReasoning, setAiPriceReasoning] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [formMenuCategory, setFormMenuCategory] = useState('');
-  const [formKitchenStation, setFormKitchenStation] = useState<'plat' | 'grill' | 'froid' | 'boisson' | 'dessert'>('plat');
+  // Une seule source de stations : celles configurées dans les réglages du service.
+  const [dishStations, setDishStations] = useState<string[]>([...DEFAULT_KITCHEN_STATIONS]);
+  const [formKitchenStation, setFormKitchenStation] = useState<string>(DEFAULT_KITCHEN_STATIONS[0]);
+  const [formAvailable, setFormAvailable] = useState(true);
+  const [showAdvancedDish, setShowAdvancedDish] = useState(false);
+  const [toggling86Id, setToggling86Id] = useState<string | null>(null);
   const [formProductionMode, setFormProductionMode] = useState<'prepped' | 'on_demand' | 'hybrid'>(isRestaurant ? 'on_demand' : 'prepped');
   const [formLinkedRecipeId, setFormLinkedRecipeId] = useState('');
   const [formModifierGroups, setFormModifierGroups] = useState<ProductModifierGroup[]>([]);
@@ -1373,7 +1380,11 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   // Load user sector for catalog import
   useEffect(() => {
     if (isConnected) {
-      userFeaturesApi.get().then((f: any) => setUserSector(f?.sector || '')).catch(() => {});
+      userFeaturesApi.get().then((f: any) => {
+        setUserSector(f?.sector || '');
+        const stations = f?.restaurant_settings?.kitchen_stations;
+        if (Array.isArray(stations) && stations.length > 0) setDishStations(stations);
+      }).catch(() => {});
     }
   }, [isConnected]);
 
@@ -2164,7 +2175,9 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setFormExpiryDate('');
     setFormDescription('');
     setFormMenuCategory('');
-    setFormKitchenStation('plat');
+    setFormKitchenStation(dishStations[0] || DEFAULT_KITCHEN_STATIONS[0]);
+    setFormAvailable(true);
+    setShowAdvancedDish(false);
     setFormProductionMode(isRestaurant && restaurantCatalogTab === 'menu' ? 'on_demand' : 'prepped');
     setFormLinkedRecipeId('');
     setFormModifierGroups([]);
@@ -2286,8 +2299,10 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setFormLocationId(product.location_id || '');
     setFormDescription(product.description || '');
     setFormMenuCategory(product.menu_category || '');
-    setFormKitchenStation((product.kitchen_station as 'plat' | 'grill' | 'froid' | 'boisson' | 'dessert') || 'plat');
-    setFormProductionMode((product.production_mode as 'prepped' | 'on_demand' | 'hybrid') || 'prepped');
+    setFormKitchenStation(normalizeKitchenStation(product.kitchen_station, dishStations));
+    setFormAvailable(!product.is_sold_out);
+    setShowAdvancedDish(false);
+    setFormProductionMode((product.production_mode as 'prepped' | 'on_demand' | 'hybrid') || (isRestaurant ? 'on_demand' : 'prepped'));
     setFormLinkedRecipeId(product.linked_recipe_id || '');
     setFormModifierGroups(Array.isArray(product.modifier_groups) ? product.modifier_groups : []);
     setFormComboComponents(Array.isArray(product.combo_components) ? product.combo_components : []);
@@ -2374,12 +2389,26 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     }
   }
 
+  // 86 depuis la Carte : état visible, bascule sans ouvrir le formulaire.
+  const toggleDish86 = async (product: Product) => {
+    if (toggling86Id) return;
+    try {
+      setToggling86Id(product.product_id);
+      const res = await kitchenApi.toggle86(product.product_id, !product.is_sold_out);
+      setProductList((prev) => prev.map((p) => (p.product_id === product.product_id ? { ...p, is_sold_out: res.is_sold_out } : p)));
+    } catch (error: any) {
+      Alert.alert(t('common.error', 'Erreur'), error?.message || 'Impossible de modifier la disponibilité du plat.');
+    } finally {
+      setToggling86Id(null);
+    }
+  };
+  const soldOutMenuDishes = isRestaurant ? soldOutDishes(productList) : [];
+  const showDishAdvanced = !isRestaurant || restaurantCatalogTab !== 'menu' || showAdvancedDish;
+
   async function handleSubmitProduct() {
     if (!formName.trim()) return;
-    if (isRestaurant && formProductionMode !== 'prepped' && !formLinkedRecipeId) {
-      Alert.alert(t('common.error'), t('restaurant.recipe_required', 'Veuillez lier une recette de service pour ce plat.'));
-      return;
-    }
+    // Recette jamais obligatoire : un plat « à la commande » est vendable tel quel,
+    // la fiche technique reste un enrichissement (coût/marge) dans les options avancées.
     // Quantité d'un produit simple modifiée : la raison choisie sous le champ est obligatoire.
     const stockChangeKind = formStockDirection ? formStockChangeKind : null;
     if (formStockDirection && !stockChangeKind) {
@@ -2415,7 +2444,9 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
         selling_price: parseFloat(formSellingPrice) || 0,
         min_stock: parseFloat(formMinStock) || 0,
         max_stock: parseFloat(formMaxStock) || 100,
-        category_id: formCategory || undefined,
+        category_id: isRestaurant
+          ? (categoryList.find((c) => c.name.trim().toLowerCase() === formMenuCategory.trim().toLowerCase())?.category_id || undefined)
+          : (formCategory || undefined),
         subcategory: formSubcategory.trim() || undefined,
         image: normalizedImage,
 
@@ -2431,13 +2462,15 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
           : [],
         has_variants: formHasVariants,
         location_id: hasEnterpriseLocations && !isRestaurant ? (formLocationId || undefined) : undefined,
+        // Une seule catégorie en restaurant : la catégorie de carte (menu_category).
+        // Un ingrédient (is_menu_item=false) n'apparaît jamais en caisse.
         is_menu_item: isRestaurant ? (editingProduct ? editingProduct.is_menu_item !== false : restaurantCatalogTab === 'menu') : undefined,
-        menu_category: isRestaurant ? (formMenuCategory.trim() || formCategoryName || undefined) : undefined,
-        kitchen_station: isRestaurant ? formKitchenStation : undefined,
-        production_mode: isRestaurant ? formProductionMode : undefined,
-        linked_recipe_id: isRestaurant ? (formLinkedRecipeId || undefined) : undefined,
-        modifier_groups: isRestaurant ? formModifierGroups : undefined,
-        combo_components: isRestaurant ? formComboComponents : undefined,
+        menu_category: isRestaurant && restaurantCatalogTab === 'menu' ? (formMenuCategory.trim() || undefined) : undefined,
+        kitchen_station: isRestaurant && restaurantCatalogTab === 'menu' ? normalizeKitchenStation(formKitchenStation, dishStations) : undefined,
+        production_mode: isRestaurant && restaurantCatalogTab === 'menu' ? formProductionMode : undefined,
+        linked_recipe_id: isRestaurant && restaurantCatalogTab === 'menu' ? (formLinkedRecipeId || undefined) : undefined,
+        modifier_groups: isRestaurant && restaurantCatalogTab === 'menu' ? formModifierGroups : undefined,
+        combo_components: isRestaurant && restaurantCatalogTab === 'menu' ? formComboComponents : undefined,
         ...(stockChangeKind ? { stock_change_kind: stockChangeKind } : {}),
       } as ProductCreate;
 
@@ -2459,6 +2492,14 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
           if (!created) return;
           savedProductId = created.product_id;
           guideSignal('product.created', { product_id: created.product_id, name: created.name || data.name });
+        }
+        // Disponibilité du plat (86) : appliquée via l'endpoint dédié si elle a changé.
+        if (savedProductId && isRestaurant && restaurantCatalogTab === 'menu') {
+          const desiredSoldOut = !formAvailable;
+          const wasSoldOut = Boolean(editingProduct?.is_sold_out);
+          if (desiredSoldOut !== wasSoldOut) {
+            try { await kitchenApi.toggle86(savedProductId, desiredSoldOut); } catch { /* plat enregistré, 86 ajustable depuis la Carte */ }
+          }
         }
         // Sync supplier links (multi-suppliers + primary supplier)
         if (savedProductId && !isRestaurant && suppliersModuleOn) {
@@ -3904,6 +3945,25 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
             </TouchableOpacity>
           </View>
         )}
+        {isRestaurant && restaurantCatalogTab === 'menu' && soldOutMenuDishes.length > 0 && (
+          <View style={{ padding: 10, borderRadius: BorderRadius.md, backgroundColor: colors.danger + '12', borderWidth: 1, borderColor: colors.danger + '45', marginBottom: Spacing.sm, gap: 6 }}>
+            <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '800' }}>
+              Plats épuisés (86) : {soldOutMenuDishes.length} — touchez pour remettre disponible
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {soldOutMenuDishes.map((dish) => (
+                <TouchableOpacity
+                  key={dish.product_id}
+                  onPress={() => void toggleDish86(dish)}
+                  disabled={toggling86Id === dish.product_id}
+                  style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.danger + '60', backgroundColor: colors.danger + '16' }}
+                >
+                  <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '700' }}>{dish.name} · Épuisé — remettre</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
         {trackedDeleteJob && (trackedDeleteJob.status === 'queued' || trackedDeleteJob.status === 'running') && (
           <View style={[styles.supplyCard, { borderColor: colors.danger + '40', backgroundColor: colors.danger + '12' }]}>
             <ActivityIndicator color={colors.danger} />
@@ -4494,8 +4554,24 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                   ) : null}
                 </View>
                 <Text style={[styles.productSku, { marginTop: 6 }]}>
-                  {t('restaurant.station_label', 'Station')}: {product.kitchen_station || 'plat'}{product.linked_recipe_id ? ` · ${t('restaurant.recipe_linked', 'Recette liée')}` : ''}
+                  {t('restaurant.station_label', 'Station')}: {normalizeKitchenStation(product.kitchen_station, dishStations)}{product.linked_recipe_id ? ` · ${t('restaurant.recipe_linked', 'Recette liée')}` : ''}
                 </Text>
+                {product.is_menu_item !== false && (
+                  <TouchableOpacity
+                    onPress={() => void toggleDish86(product)}
+                    disabled={toggling86Id === product.product_id}
+                    style={{
+                      marginTop: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5,
+                      borderRadius: 999, borderWidth: 1,
+                      borderColor: product.is_sold_out ? colors.success + '70' : colors.danger + '55',
+                      backgroundColor: product.is_sold_out ? colors.success + '16' : colors.danger + '10',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: product.is_sold_out ? colors.success : colors.danger }}>
+                      {product.is_sold_out ? 'Épuisé (86) · Remettre disponible' : 'Disponible · Marquer épuisé (86)'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </>
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -4572,7 +4648,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                 </View>
                 <View style={styles.detailItem}>
                   <Text style={styles.detailLabel}>{t('common.recipe', 'Recette')}</Text>
-                  <Text style={styles.detailValue}>{product.linked_recipe_id ? t('restaurant.recipe_linked', 'Recette liée') : t('restaurant.recipe_to_define', 'À définir')}</Text>
+                  <Text style={styles.detailValue}>{product.linked_recipe_id ? t('restaurant.recipe_linked', 'Recette liée') : 'Sans recette (optionnel)'}</Text>
                 </View>
                 <View style={styles.detailItem}>
                   <Text style={styles.detailLabel}>{t('restaurant.production_label', 'Production')}</Text>
@@ -4951,6 +5027,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                 contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
                 keyboardShouldPersistTaps="handled"
               >
+{(showDishAdvanced) && (<>
                 <TouchableOpacity onPress={pickImage} style={styles.imagePickerBtn} disabled={imageUploading}>
                   {imageUploading ? (
                     <View style={styles.imagePlaceholder}>
@@ -4966,6 +5043,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                     </View>
                   )}
                 </TouchableOpacity>
+</>)}
                 <View style={styles.inputRowWithAction}>
                   <View style={{ flex: 1 }}>
                     <GuideTarget id="product.name" value={formName} scrollRef={productFormScrollRef}>
@@ -4990,6 +5068,82 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                     {t('products.ai_cat_hint')}
                   </Text>
                 )}
+                {isRestaurant && restaurantCatalogTab === 'menu' && (
+                  <View style={{ gap: 4, marginBottom: Spacing.sm }}>
+                    <FormField
+                      label={t('restaurant.sale_price', 'Prix de vente')}
+                      value={formSellingPrice}
+                      onChangeText={setFormSellingPrice}
+                      keyboardType="numeric"
+                      colors={colors}
+                      styles={styles}
+                    />
+                    <FormField
+                      label={t('restaurant.menu_category', 'Catégorie')}
+                      value={formMenuCategory}
+                      onChangeText={setFormMenuCategory}
+                      placeholder={t('restaurant.menu_category_placeholder', 'Ex: Grillades, Entrées, Desserts')}
+                      colors={colors}
+                      styles={styles}
+                    />
+                    <Text style={[styles.formLabel, { marginBottom: 6 }]}>{t('restaurant.station_label', 'Station cuisine')}</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+                      {dishStations.map((station) => (
+                        <TouchableOpacity
+                          key={station}
+                          onPress={() => setFormKitchenStation(station)}
+                          style={{
+                            paddingHorizontal: 12, paddingVertical: 8, marginRight: 8, borderRadius: 20, borderWidth: 1,
+                            backgroundColor: formKitchenStation === station ? colors.primary : colors.glass,
+                            borderColor: formKitchenStation === station ? colors.primary : colors.glassBorder,
+                          }}
+                        >
+                          <Text style={{ color: formKitchenStation === station ? '#fff' : colors.text, fontSize: 13 }}>{station}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                    <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
+                      {[
+                        { value: true, label: 'Disponible' },
+                        { value: false, label: 'Épuisé (86)' },
+                      ].map((opt) => (
+                        <TouchableOpacity
+                          key={String(opt.value)}
+                          onPress={() => setFormAvailable(opt.value)}
+                          style={{
+                            flex: 1, paddingVertical: 10, borderRadius: 12, borderWidth: 1.5, alignItems: 'center',
+                            backgroundColor: formAvailable === opt.value ? (opt.value ? colors.success + '20' : colors.danger + '20') : 'transparent',
+                            borderColor: formAvailable === opt.value ? (opt.value ? colors.success : colors.danger) : colors.glassBorder,
+                          }}
+                        >
+                          <Text style={{ color: formAvailable === opt.value ? (opt.value ? colors.success : colors.danger) : colors.textMuted, fontWeight: '700', fontSize: 13 }}>
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    <Text style={{ color: colors.textMuted, fontSize: 11, lineHeight: 16 }}>
+                      Préparé à la commande par défaut : vendable immédiatement, sans recette obligatoire.
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => setShowAdvancedDish((v) => !v)}
+                      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }}
+                    >
+                      <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '700' }}>
+                        Options avancées (photo, recette, suppléments, stock…)
+                      </Text>
+                      <Ionicons name={showAdvancedDish ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
+                    </TouchableOpacity>
+                  </View>
+                )}
+                {isRestaurant && restaurantCatalogTab === 'ingredients' && (
+                  <View style={{ backgroundColor: colors.info + '12', borderRadius: BorderRadius.md, padding: Spacing.sm, marginBottom: Spacing.md, borderWidth: 1, borderColor: colors.info + '30' }}>
+                    <Text style={{ color: colors.text, fontSize: 12, lineHeight: 18 }}>
+                      Ingrédient de cuisine : il sert aux fiches techniques et au stock, il n'apparaîtra jamais en caisse.
+                    </Text>
+                  </View>
+                )}
+{(showDishAdvanced) && (<>
                 <View>
                   <View style={styles.inputRowWithAction}>
                     <View style={{ flex: 1 }}>
@@ -5038,14 +5192,6 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                 )}
                 {isRestaurant && (
                   <>
-                    <FormField
-                      label={t('restaurant.menu_category', 'Catégorie menu')}
-                      value={formMenuCategory}
-                      onChangeText={setFormMenuCategory}
-                      placeholder={t('restaurant.menu_category_placeholder', 'Ex: Grillades, Entrées, Desserts')}
-                      colors={colors}
-                      styles={styles}
-                    />
                     <View style={{ marginBottom: 16 }}>
                       <Text style={[styles.formLabel, { marginBottom: 8 }]}>{t('restaurant.production_label', 'Production')}</Text>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -5073,36 +5219,6 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                           </TouchableOpacity>
                         ))}
                       </View>
-                    </View>
-                    <View style={{ marginBottom: 16 }}>
-                      <Text style={[styles.formLabel, { marginBottom: 8 }]}>{t('restaurant.station_label', 'Station cuisine')}</Text>
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 4 }}>
-                        {[
-                          { value: 'plat', label: t('restaurant.station_plat', 'Plat') },
-                          { value: 'grill', label: t('restaurant.station_grill', 'Grill') },
-                          { value: 'froid', label: t('restaurant.station_froid', 'Froid') },
-                          { value: 'boisson', label: t('restaurant.station_boisson', 'Boisson') },
-                          { value: 'dessert', label: t('restaurant.station_dessert', 'Dessert') },
-                        ].map((station) => (
-                          <TouchableOpacity
-                            key={station.value}
-                            onPress={() => setFormKitchenStation(station.value as 'plat' | 'grill' | 'froid' | 'boisson' | 'dessert')}
-                            style={{
-                              paddingHorizontal: 12,
-                              paddingVertical: 8,
-                              backgroundColor: formKitchenStation === station.value ? colors.primary : colors.glass,
-                              borderRadius: 20,
-                              marginRight: 8,
-                              borderWidth: 1,
-                              borderColor: formKitchenStation === station.value ? colors.primary : colors.glassBorder,
-                            }}
-                          >
-                            <Text style={{ color: formKitchenStation === station.value ? '#fff' : colors.text, fontSize: 13 }}>
-                              {station.label}
-                            </Text>
-                          </TouchableOpacity>
-                        ))}
-                      </ScrollView>
                     </View>
                     <View style={{ marginBottom: 16 }}>
                       <Text style={[styles.formLabel, { marginBottom: 8 }]}>{t('restaurant.service_recipe', 'Recette de service')}</Text>
@@ -5143,14 +5259,16 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                           </TouchableOpacity>
                         ))}
                       </ScrollView>
-                      {(formProductionMode === 'on_demand' || formProductionMode === 'hybrid') && !formLinkedRecipeId && (
-                        <Text style={{ color: colors.warning, fontSize: 11, marginTop: 6 }}>
-                          {t('restaurant.recipe_required', 'Veuillez lier une recette de service pour ce plat.')}
+                      {!formLinkedRecipeId && (
+                        <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 6 }}>
+                          Recette optionnelle : elle sert au coût et à la marge, le plat reste vendable sans.
                         </Text>
                       )}
                     </View>
                   </>
                 )}
+</>)}
+{(showDishAdvanced) && (<>
                 <View style={styles.inputRowWithAction}>
                   <View style={{ flex: 1 }}>
                     <FormField label={t('products.field_sku')} value={formSku} onChangeText={setFormSku} placeholder={t('products.field_sku_placeholder')} colors={colors} styles={styles} />
@@ -5160,6 +5278,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                   </TouchableOpacity>
                 </View>
 
+</>)}
                 {!isRestaurant && suppliersModuleOn && allSuppliers.length > 0 && (
                   <View style={styles.supplySection}>
                     <View style={styles.supplySectionHeader}>
@@ -5382,6 +5501,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                   </View>
                 )}
 
+{(showDishAdvanced) && (<>
                 <View style={styles.formRow}>
                   <View style={styles.formHalf}>
                     <GuideTarget id="product.quantity" value={formQuantity} scrollRef={productFormScrollRef}>
@@ -5716,6 +5836,8 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                   />
                 )}
 
+</>)}
+{(!isRestaurant) && (<>
                 <CategorySubcategoryPicker
                   selectedCategory={formCategoryName}
                   selectedSubcategory={formSubcategory}
@@ -5741,6 +5863,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                   }}
                 />
 
+</>)}
                 <GuideTarget id="product.save" scrollRef={productFormScrollRef}>
                   <TouchableOpacity
                     style={[styles.submitBtn, formLoading && styles.submitBtnDisabled]}

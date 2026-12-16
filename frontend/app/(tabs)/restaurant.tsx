@@ -31,7 +31,7 @@ const SERVICE_MODES: { id: RestaurantServiceMode; label: string; hint: string }[
 
 export default function RestaurantHubScreen() {
   const { t } = useTranslation();
-  const { colors, glassStyle } = useTheme();
+  const { colors, glassStyle, isDark, setTheme } = useTheme();
   const { user, isOrgAdmin, hasPermission } = useAuth();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
@@ -311,6 +311,25 @@ export default function RestaurantHubScreen() {
               Accédez aux écrans autorisés pour votre poste.
             </Text>
           )}
+        </View>
+
+        {/* Icônes retirées de l'en-tête restaurant : reléguées ici, avec libellés. */}
+        <View style={styles.grid}>
+          {[
+            { label: 'Assistant IA', description: 'Poser une question sur votre établissement.', icon: 'sparkles-outline' as const, action: () => DeviceEventEmitter.emit('header:open-ai') },
+            { label: 'Aide', description: 'Centre d’aide et réponses fréquentes.', icon: 'book-outline' as const, action: () => DeviceEventEmitter.emit('header:open-help') },
+            { label: 'Guide de l’écran', description: 'Revoir le guide de l’écran Gestion.', icon: 'help-circle-outline' as const, action: () => DeviceEventEmitter.emit('header:open-guide') },
+            { label: 'Stockman Academy', description: 'Formations pour vous et votre équipe.', icon: 'school-outline' as const, action: () => DeviceEventEmitter.emit('header:open-academy') },
+            { label: isDark ? 'Thème clair' : 'Thème sombre', description: 'Basculer l’apparence de l’application.', icon: (isDark ? 'sunny-outline' : 'moon-outline') as const, action: () => void setTheme(isDark ? 'light' : 'dark') },
+          ].map((item) => (
+            <TouchableOpacity key={item.label} style={styles.card} onPress={item.action}>
+              <View style={styles.iconWrap}>
+                <Ionicons name={item.icon} size={22} color={colors.primary} />
+              </View>
+              <Text style={styles.cardTitle}>{item.label}</Text>
+              <Text style={styles.cardText}>{item.description}</Text>
+            </TouchableOpacity>
+          ))}
         </View>
 
         <View style={styles.grid}>
