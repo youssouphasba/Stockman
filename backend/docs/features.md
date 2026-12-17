@@ -188,7 +188,7 @@ Sur mobile, pour un commerce, le bouton **Ajouter un produit** de l'écran **Auc
 - Une photo produit ne doit pas dépendre d'un fichier temporaire du serveur backend, car ce fichier peut disparaître lors d'un redéploiement ou d'un redémarrage.
 
 ### Site e-commerce automatique
-- Wave, Orange Money et la livraison Denkma sont réservés aux comptes commerçants du Sénégal en francs CFA (XOF). En France et dans les autres pays, le commerçant indique ses consignes de paiement et organise lui-même la livraison ; l'accès aux commandes en ligne est conservé.
+- Wave, Orange Money et la livraison Denkma sont réservés aux comptes commerçants du Sénégal en francs CFA (XOF). En France (compte en euros, tous plans), le commerçant peut activer le paiement par carte Stripe Connect de sa boutique en ligne : compte Express à son nom, argent versé directement chez lui, commission Stockman de 0 %, remboursements partiels ou totaux depuis Stockman ; la carte n'apparaît que si son compte Stripe est vérifié et l'option activée. Dans les autres pays, le commerçant indique ses consignes de paiement et organise lui-même la livraison ; l'accès aux commandes en ligne est conservé.
 - Le guide E-com et le centre d'aide mobile n'affichent les instructions Wave, Orange Money ou Denkma que si le service correspondant est disponible pour le compte.
 - Le nom du site web est personnalisable dans les paramètres e-commerce et s'affiche dans l'en-tête de la vitrine publique.
 - Le domaine du site se connecte depuis la rubrique « Nom de domaine » (Paramètres > Site e-commerce, ou Boutique en ligne sur mobile Starter) : voir `ecommerce-domain.md` pour le parcours complet.

@@ -40,6 +40,8 @@ import EcommerceSetupInvitation, { canOfferEcommerceSetupOnWeb } from './Ecommer
 import EcommerceAppearancePanel from './EcommerceAppearancePanel';
 import EcommerceDomainPanel from './EcommerceDomainPanel';
 import EcommercePaymentSettings from './EcommercePaymentSettings';
+import StripeConnectPanel from './StripeConnectPanel';
+import type { StripeConnectStatus } from '../services/api';
 import DenkmaSettingsPanel from './DenkmaSettingsPanel';
 import RestaurantServiceSettingsPanel from './RestaurantServiceSettingsPanel';
 
@@ -244,6 +246,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const [ecommerceSite, setEcommerceSite] = useState<any>(null);
     const [ecommerceDraft, setEcommerceDraft] = useState<any>({});
     const [ecommerceStep, setEcommerceStep] = useState<EcommerceStepId | null>(null);
+    // État Stripe Connect relu par le panneau carte ; il nourrit le résumé de l'étape Paiement.
+    const [stripeStatus, setStripeStatus] = useState<StripeConnectStatus | null>(null);
     const [sector, setSector] = useState('');
     const [foodProfile, setFoodProfile] = useState<string | null>(null);
 
@@ -354,14 +358,34 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
         (ecommerceDraft.wave_phone || '').trim() ? 'Wave' : '',
         (ecommerceDraft.orange_money_phone || '').trim() || (ecommerceDraft.orange_money_merchant_code || '').trim() ? 'Orange Money' : '',
     ].filter(Boolean);
-    const ecommercePaymentSummary = ecommerceWallets.length
-        ? `${ecommerceWallets.join(', ')}${ecommerceDraft.pay_on_delivery !== false ? ', à la livraison' : ''}`
+    // La carte Stripe compte dans le résumé comme les comptes Wave et Orange Money : une boutique
+    // française carte seule n'est pas « à compléter ». Avant l'ouverture du panneau, l'état vient
+    // du site chargé ; ensuite, du statut Stripe relu par le panneau.
+    const stripeCardAvailable = stripeStatus ? stripeStatus.card_available : Boolean(ecommerceSite?.stripe_card_available);
+    // « À connecter » seulement si la plateforme est ouverte ; avant l'ouverture du panneau,
+    // on ne le sait pas encore, l'éligibilité du site suffit à annoncer la carte.
+    const stripeEligible = stripeStatus
+        ? stripeStatus.eligible && stripeStatus.platform_enabled && stripeStatus.configured
+        : Boolean(ecommerceSite?.stripe_connect_eligible);
+    const ecommercePaymentParts = [
+        stripeCardAvailable ? 'Carte bancaire (Stripe)' : stripeEligible ? 'Carte bancaire à connecter' : '',
+        ...ecommerceWallets,
+        ecommerceDraft.pay_on_delivery !== false && (stripeCardAvailable || ecommerceWallets.length) ? 'à la livraison' : '',
+    ].filter(Boolean);
+    const ecommercePaymentSummary = ecommercePaymentParts.length
+        ? ecommercePaymentParts.join(', ')
         : (ecommerceDraft.payment_instructions || '').trim() ? 'Consignes de paiement renseignées' : '';
     const toggleEcommerceStep = (step: EcommerceStepId) => setEcommerceStep((current) => (current === step ? null : step));
     const visibleModules = MODULE_OPTIONS.filter((item) => (item.showFor === 'all' || ['restaurant', 'traiteur'].includes(sector)) && (item.key !== 'suppliers' || suppliersModuleOn));
 
     useEffect(() => {
         void loadSettings();
+        // Retour de l'inscription ou de l'espace Stripe : rouvrir l'étape Paiement, où le
+        // panneau carte resynchronise son état.
+        if (new URLSearchParams(window.location.search).has('stripe_connect')) {
+            setRequestedTab('ecommerce');
+            setEcommerceStep('payment');
+        }
     }, []);
 
     useEffect(() => {
@@ -938,11 +962,12 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     icon={<CreditCard size={18} />}
                                     title="Paiement"
                                     summary={ecommercePaymentSummary || 'À compléter'}
-                                    incomplete={!ecommercePaymentSummary}
+                                    incomplete={!ecommercePaymentSummary || (stripeEligible && !stripeCardAvailable && ecommerceWallets.length === 0 && !(ecommerceDraft.payment_instructions || '').trim())}
                                     open={ecommerceStep === 'payment'}
                                     onToggle={() => toggleEcommerceStep('payment')}
                                 >
                                     <EcommercePaymentSettings draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
+                                    <StripeConnectPanel onStatusChange={setStripeStatus} onNotice={(tone, message) => setBanner({ tone, message })} />
                                 </EcommerceStep>
 
                                 <EcommerceStep
@@ -999,6 +1024,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 <div className="space-y-3">
                                     <p className="text-sm text-slate-300" role="status">Les réglages du site n’ont pas pu être chargés.</p>
                                     <button type="button" className="btn-primary" onClick={() => void loadSettings()}>Réessayer</button>
+                                    <StripeConnectPanel onStatusChange={setStripeStatus} onNotice={(tone, message) => setBanner({ tone, message })} />
                                 </div>
                             )}
                         </SectionCard>

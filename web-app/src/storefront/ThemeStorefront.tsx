@@ -85,9 +85,10 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
     // Fiche produit ouverte : elle a sa propre adresse sur le site public (partage, référencement).
     const productRoute = useProductRoute(slug, payload?.products, preview);
     const product = productRoute.product;
-    // Le client revient de l'application de son opérateur : la page de paiement de sa commande se rouvre.
+    // Le client revient de l'application de son opérateur ou de la page Stripe : la page de
+    // paiement de sa commande se rouvre, y compris si Stripe a déjà confirmé le paiement.
     const placedOrder = commerce.placedOrder.placed;
-    const paymentExpected = Boolean(placedOrder && placedOrder.status !== 'paid' && !['on_delivery', 'other'].includes(placedOrder.method));
+    const paymentExpected = Boolean(placedOrder && (commerce.placedOrder.stripeReturn || (placedOrder.status !== 'paid' && !['on_delivery', 'other'].includes(placedOrder.method))));
     useEffect(() => {
         if (paymentExpected) setCartOpen(true);
     }, [paymentExpected]);

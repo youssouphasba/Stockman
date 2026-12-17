@@ -52,9 +52,9 @@ import OrderStatusProgressBar from '../../components/OrderStatusProgressBar';
 import DeliveryConfirmationModal from '../../components/DeliveryConfirmationModal';
 import PeriodSelector, { Period } from '../../components/PeriodSelector';
 import { generateAndSharePdf, generatePurchaseOrderPdf } from '../../utils/pdfReports';
-import { formatCurrency, formatUserCurrency, formatNumber } from '../../utils/format';
+import { formatCurrency, formatCurrencyDecimal, formatMinorCurrency, formatUserCurrency, formatNumber } from '../../utils/format';
 import DenkmaShipModal from '../../components/DenkmaShipModal';
-import { canConfirmPayment, canUndoPayment, deliveryPaymentQuestion, nextStep, orderStatusLabel, paymentState, unpaidReadyWarning } from '../../utils/orderPayment';
+import { canConfirmPayment, canRefundStripe, canUndoPayment, deliveryPaymentQuestion, minorToEuroInput, nextStep, orderStatusLabel, parseEuroToMinor, paymentState, stripeCancelBlocked, stripePaidMinor, stripeRefundRemainingMinor, stripeRefundedMinor, unpaidReadyWarning } from '../../utils/orderPayment';
 import { ActionGlow, OrderActionButton } from '../../components/EcommerceOrderUi';
 import { amountDue, canShipWithDenkma, collectionCode, denkmaDelivery, denkmaDestination, denkmaState } from '../../utils/denkmaShipping';
 import { useAuth } from '../../contexts/AuthContext';
@@ -192,6 +192,15 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
   const [showWebOrderDetailModal, setShowWebOrderDetailModal] = useState(false);
   // Commande en cours d'expédition avec Denkma (fenêtre ouverte depuis le détail).
   const [denkmaShipOrder, setDenkmaShipOrder] = useState<any | null>(null);
+  // Remboursement Stripe : commande visée, montant saisi en euros, étape de confirmation.
+  // La clé d'idempotence identifie une tentative (commande + montant) : un réessai après échec
+  // réutilise la même clé, donc le même remboursement, jamais un second.
+  const [refundOrder, setRefundOrder] = useState<any | null>(null);
+  const [refundAmountInput, setRefundAmountInput] = useState('');
+  const [refundConfirming, setRefundConfirming] = useState(false);
+  const [refundBusy, setRefundBusy] = useState(false);
+  const [refundError, setRefundError] = useState<string | null>(null);
+  const refundAttemptRef = useRef<{ orderId: string; amountMinor: number; key: string } | null>(null);
 
   // Create return modal
   const [showReturnModal, setShowReturnModal] = useState(false);
@@ -468,6 +477,69 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
     }
   };
 
+  const openStripeRefund = (order: any) => {
+    const remaining = stripeRefundRemainingMinor(order);
+    setRefundOrder(order);
+    // Aucun montant inventé : la saisie part du reste remboursable réel de la commande.
+    setRefundAmountInput(remaining !== null ? minorToEuroInput(remaining) : '');
+    setRefundConfirming(false);
+    setRefundError(null);
+  };
+
+  const closeStripeRefund = () => {
+    if (refundBusy) return;
+    setRefundOrder(null);
+    setRefundConfirming(false);
+    setRefundError(null);
+  };
+
+  const submitStripeRefund = async () => {
+    if (!refundOrder || refundBusy) return;
+    const amountMinor = parseEuroToMinor(refundAmountInput);
+    const remaining = stripeRefundRemainingMinor(refundOrder);
+    if (amountMinor === null) { setRefundError(t('stripe_refund.invalid_amount')); setRefundConfirming(false); return; }
+    if (remaining !== null && amountMinor > remaining) {
+      setRefundError(t('stripe_refund.exceeds', { amount: formatMinorCurrency(remaining) }));
+      setRefundConfirming(false);
+      return;
+    }
+    const attempt = refundAttemptRef.current;
+    const key = attempt && attempt.orderId === refundOrder.order_id && attempt.amountMinor === amountMinor
+      ? attempt.key
+      : `stockman-refund-${refundOrder.order_id}-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    refundAttemptRef.current = { orderId: refundOrder.order_id, amountMinor, key };
+    setRefundBusy(true);
+    setRefundError(null);
+    try {
+      const result = await ecommerceApi.refundOrderWithStripe(refundOrder.order_id, { amount_minor: amountMinor }, key);
+      refundAttemptRef.current = null;
+      const updated = result.order;
+      if (updated) setSelectedWebOrder((current: any) => (current?.order_id === updated.order_id ? updated : current));
+      setRefundOrder(null);
+      setRefundConfirming(false);
+      await loadWebOrders();
+      if (ecommerceWorkspace) setEcommerceRefreshKey((value) => value + 1);
+      Alert.alert(t('stripe_refund.title'), t('stripe_refund.success', { amount: formatMinorCurrency(amountMinor) }));
+    } catch (err: any) {
+      // La tentative garde sa clé : réessayer reprend le même remboursement.
+      setRefundError(err?.message || t('stripe_refund.error'));
+    } finally {
+      setRefundBusy(false);
+    }
+  };
+
+  // Annuler une commande payée par carte attend le remboursement intégral du client.
+  const requestCancelWebOrder = (order: any, done?: () => void) => {
+    if (!stripeCancelBlocked(order)) {
+      void updateWebOrderStatus(order.order_id, 'cancelled').then(() => done?.());
+      return;
+    }
+    Alert.alert(t('stripe_refund.cancel_blocked_title'), t('stripe_refund.cancel_blocked_desc'), [
+      { text: t('stripe_refund.stay'), style: 'cancel' },
+      { text: t('stripe_refund.cancel_blocked_refund'), onPress: () => { done?.(); openStripeRefund(order); } },
+    ]);
+  };
+
   // « Prête » fait venir le livreur : le commerçant est prévenu si le client devait payer avant et ne l'a pas fait.
   const markWebOrderReady = (order: any, done?: () => void) => {
     const proceed = async () => {
@@ -513,7 +585,12 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
     }
   };
 
-  const paymentToneColor = (tone: string) => (tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : tone === 'progress' ? colors.primary : colors.textMuted);
+  // En euros, les centimes comptent (paiement par carte) : les totaux gardent leurs décimales.
+  const formatOrderAmount = (amount: number) => (
+    (user?.currency || '').toUpperCase() === 'EUR' ? formatCurrencyDecimal(amount, 'EUR') : formatCurrency(amount, user?.currency)
+  );
+
+  const paymentToneColor = (tone: string) => (tone === 'success' ? colors.success : tone === 'danger' ? colors.danger : tone === 'warning' ? colors.warning : tone === 'progress' ? colors.primary : colors.textMuted);
 
   // Register drawer menu items
   useFocusEffect(
@@ -1338,7 +1415,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                     </View>
                     <View style={styles.orderDetail}>
                       <Text style={styles.orderDetailLabel}>{t('orders_screen.total')}</Text>
-                      <Text style={styles.orderDetailValue}>{formatCurrency(amountDue(order), user?.currency)}</Text>
+                      <Text style={styles.orderDetailValue}>{formatOrderAmount(amountDue(order))}</Text>
                     </View>
                   </View>
                   <Text style={[styles.orderDate, { color: paymentToneColor(paymentState(order).tone), fontWeight: '600' }]}>{paymentState(order).label}</Text>
@@ -1348,7 +1425,8 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                   <View style={styles.orderActions}>
                     {step?.action === 'payment' && <OrderActionButton variant="primary" color={colors.success} icon="checkmark-circle-outline" label={t('orders_screen.paiement_recu')} onPress={() => updateWebOrderPayment(order.order_id, true)} />}
                     {step?.action && step.action !== 'payment' && <OrderActionButton variant="primary" color={colors.primary} icon="arrow-forward-circle-outline" label={step.label} onPress={() => runWebOrderStep(order, step.action)} />}
-                    {['pending', 'confirmed'].includes(order.status) && <OrderActionButton color={colors.danger} icon="close-outline" label={t('orders_screen.annuler')} onPress={() => updateWebOrderStatus(order.order_id, 'cancelled')} />}
+                    {canRefundStripe(order) && <OrderActionButton variant="subtle" icon="arrow-undo-outline" label={t('stripe_refund.button')} onPress={() => openStripeRefund(order)} />}
+                    {['pending', 'confirmed'].includes(order.status) && <OrderActionButton color={colors.danger} icon="close-outline" label={t('orders_screen.annuler')} onPress={() => requestCancelWebOrder(order)} />}
                   </View>
                 </TouchableOpacity>
                 </ActionGlow>
@@ -1850,7 +1928,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                         <Text style={styles.detailRowText}>{item.product_name}</Text>
                         <Text style={styles.detailRowSubtext}>{t('orders_screen.quantite')} {item.quantity}</Text>
                       </View>
-                      <Text style={styles.detailRowText}>{formatCurrency(item.total || 0, user?.currency)}</Text>
+                      <Text style={styles.detailRowText}>{formatOrderAmount(item.total || 0)}</Text>
                     </View>
                   ))}
                 </View>
@@ -1903,7 +1981,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                   ) : null}
                   <View style={styles.orderDetail}>
                     <Text style={styles.orderDetailLabel}>{t('orders_screen.total')}</Text>
-                    <Text style={styles.orderDetailValue}>{formatCurrency(amountDue(selectedWebOrder), user?.currency)}</Text>
+                    <Text style={styles.orderDetailValue}>{formatOrderAmount(amountDue(selectedWebOrder))}</Text>
                   </View>
                 </View>
                 {(() => {
@@ -1922,6 +2000,15 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                             label={t('orders_screen.paiement_recu')}
                             style={{ alignSelf: 'flex-start', marginTop: Spacing.sm }}
                             onPress={() => updateWebOrderPayment(selectedWebOrder.order_id, true)}
+                          />
+                        ) : null}
+                        {canRefundStripe(selectedWebOrder) ? (
+                          <OrderActionButton
+                            variant="subtle"
+                            icon="arrow-undo-outline"
+                            label={t('stripe_refund.button')}
+                            style={{ alignSelf: 'flex-start', marginTop: Spacing.sm }}
+                            onPress={() => { setShowWebOrderDetailModal(false); openStripeRefund(selectedWebOrder); }}
                           />
                         ) : null}
                         {canUndoPayment(selectedWebOrder) ? (
@@ -1957,7 +2044,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                 })()}
                 <View style={[styles.orderActions, { marginTop: Spacing.lg }]}>
                   {!nextStep(selectedWebOrder)?.action && canShipWithDenkma(selectedWebOrder) && <OrderActionButton color="#2563EB" icon="bicycle-outline" label={t('orders_screen.livrer_avec_denkma')} onPress={() => setDenkmaShipOrder(selectedWebOrder)} />}
-                  {['pending', 'confirmed'].includes(selectedWebOrder.status) && <OrderActionButton color={colors.danger} icon="close-outline" label={t('orders_screen.annuler')} onPress={async () => { await updateWebOrderStatus(selectedWebOrder.order_id, 'cancelled'); setShowWebOrderDetailModal(false); }} />}
+                  {['pending', 'confirmed'].includes(selectedWebOrder.status) && <OrderActionButton color={colors.danger} icon="close-outline" label={t('orders_screen.annuler')} onPress={() => requestCancelWebOrder(selectedWebOrder, () => setShowWebOrderDetailModal(false))} />}
                 </View>
               </ScrollView>
             </View>
@@ -1975,6 +2062,113 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
               }}
             />
           )}
+        </Modal>}
+
+        {/* Remboursement Stripe, partiel ou total : saisie en euros convertie en centimes exacts,
+            plafonnée au reste remboursable, puis confirmation explicite du montant. */}
+        {refundOrder && <Modal visible={Boolean(refundOrder)} animationType="slide" transparent onRequestClose={closeStripeRefund}>
+          <KeyboardOverlay style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              <View style={styles.modalHeader}>
+                <View>
+                  <Text style={styles.modalTitle}>{t('stripe_refund.title')}</Text>
+                  <Text style={styles.modalSubtitle}>{refundOrder.order_number}</Text>
+                </View>
+                <TouchableOpacity onPress={closeStripeRefund} disabled={refundBusy} accessibilityLabel={t('stripe_refund.cancel')}>
+                  <Ionicons name="close" size={24} color={colors.text} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                {(() => {
+                  const paidMinor = stripePaidMinor(refundOrder);
+                  const refundedMinor = stripeRefundedMinor(refundOrder);
+                  const remainingMinor = stripeRefundRemainingMinor(refundOrder);
+                  const amountMinor = parseEuroToMinor(refundAmountInput);
+                  const amountValid = amountMinor !== null && (remainingMinor === null || amountMinor <= remainingMinor);
+                  return (
+                    <View style={{ gap: Spacing.sm }}>
+                      <Text style={styles.infoCardText}>{t('stripe_refund.desc')}</Text>
+                      {paidMinor !== null ? <Text style={styles.infoCardText}>{t('stripe_refund.paid', { amount: formatMinorCurrency(paidMinor) })}</Text> : null}
+                      {refundedMinor > 0 ? <Text style={styles.infoCardText}>{t('stripe_refund.already_refunded', { amount: formatMinorCurrency(refundedMinor) })}</Text> : null}
+                      {remainingMinor !== null ? (
+                        <Text style={[styles.infoCardText, { fontWeight: '700', color: colors.text }]}>{t('stripe_refund.remaining', { amount: formatMinorCurrency(remainingMinor) })}</Text>
+                      ) : null}
+                      {!refundConfirming ? (
+                        <>
+                          <Text style={[styles.infoCardText, { fontWeight: '600', color: colors.text, marginTop: Spacing.sm }]}>{t('stripe_refund.amount_label')}</Text>
+                          <TextInput
+                            style={styles.formInput}
+                            value={refundAmountInput}
+                            onChangeText={(value) => { setRefundAmountInput(value); setRefundError(null); }}
+                            placeholder={t('stripe_refund.amount_placeholder')}
+                            placeholderTextColor={colors.textMuted}
+                            keyboardType="decimal-pad"
+                            editable={!refundBusy}
+                            accessibilityLabel={t('stripe_refund.amount_label')}
+                          />
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
+                            {remainingMinor !== null && refundedMinor > 0 ? (
+                              <OrderActionButton
+                                variant="subtle"
+                                label={t('stripe_refund.shortcut_remaining', { amount: formatMinorCurrency(remainingMinor) })}
+                                onPress={() => { setRefundAmountInput(minorToEuroInput(remainingMinor)); setRefundError(null); }}
+                              />
+                            ) : null}
+                            {paidMinor !== null && remainingMinor !== null && paidMinor === remainingMinor ? (
+                              <OrderActionButton
+                                variant="subtle"
+                                label={t('stripe_refund.shortcut_total', { amount: formatMinorCurrency(paidMinor) })}
+                                onPress={() => { setRefundAmountInput(minorToEuroInput(paidMinor)); setRefundError(null); }}
+                              />
+                            ) : null}
+                          </View>
+                          {refundError ? <Text style={[styles.infoCardText, { color: colors.danger }]}>{refundError}</Text> : null}
+                          <View style={[styles.orderActions, { marginTop: Spacing.md }]}>
+                            <OrderActionButton label={t('stripe_refund.cancel')} onPress={closeStripeRefund} />
+                            <OrderActionButton
+                              variant="primary"
+                              color={colors.danger}
+                              icon="arrow-undo-outline"
+                              label={amountValid ? t('stripe_refund.confirm_button', { amount: formatMinorCurrency(amountMinor) }) : t('stripe_refund.button')}
+                              onPress={() => {
+                                if (amountMinor === null) { setRefundError(t('stripe_refund.invalid_amount')); return; }
+                                if (remainingMinor !== null && amountMinor > remainingMinor) {
+                                  setRefundError(t('stripe_refund.exceeds', { amount: formatMinorCurrency(remainingMinor) }));
+                                  return;
+                                }
+                                setRefundError(null);
+                                setRefundConfirming(true);
+                              }}
+                            />
+                          </View>
+                        </>
+                      ) : (
+                        <>
+                          <View style={[styles.infoCard, { marginTop: Spacing.sm, borderColor: colors.danger + '55' }]}>
+                            <Text style={[styles.infoCardTitle, { color: colors.danger }]}>{t('stripe_refund.confirm_title')}</Text>
+                            <Text style={styles.infoCardText}>
+                              {t('stripe_refund.confirm_desc', { amount: formatMinorCurrency(amountMinor) })}
+                            </Text>
+                          </View>
+                          {refundError ? <Text style={[styles.infoCardText, { color: colors.danger }]}>{refundError}</Text> : null}
+                          <View style={[styles.orderActions, { marginTop: Spacing.md }]}>
+                            <OrderActionButton label={t('stripe_refund.stay')} onPress={() => { if (!refundBusy) setRefundConfirming(false); }} />
+                            <OrderActionButton
+                              variant="primary"
+                              color={colors.danger}
+                              icon="arrow-undo-outline"
+                              label={refundBusy ? t('stripe_refund.processing') : t('stripe_refund.confirm_button', { amount: formatMinorCurrency(amountMinor) })}
+                              onPress={() => void submitStripeRefund()}
+                            />
+                          </View>
+                        </>
+                      )}
+                    </View>
+                  );
+                })()}
+              </ScrollView>
+            </View>
+          </KeyboardOverlay>
         </Modal>}
 
         {/* Order Detail Modal */}

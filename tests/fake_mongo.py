@@ -137,7 +137,14 @@ def _apply_update(doc, update, inserting):
                 _unset_path(doc, key)
         elif op == "$inc":
             for key, value in fields.items():
-                doc[key] = doc.get(key, 0) + value
+                current = _get(doc, key)
+                _set_path(doc, key, (0 if current is _MISSING or current is None else current) + value)
+        elif op == "$push":
+            for key, value in fields.items():
+                current = _get(doc, key)
+                values = [] if current is _MISSING or current is None else list(current)
+                values.append(copy.deepcopy(value))
+                _set_path(doc, key, values)
         else:
             raise NotImplementedError(op)
 
@@ -192,18 +199,21 @@ class FakeCollection:
         return None
 
     def _check_unique(self, candidate, ignore=None):
-        for fields in [("_id",), *self.unique_indexes]:
+        indexes = [(("_id",), False)]
+        for item in self.unique_indexes:
+            indexes.append(item if isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], bool) else (item, False))
+        for fields, sparse in indexes:
             key = tuple(candidate.get(field, _MISSING) for field in fields)
-            if _MISSING in key:
+            if _MISSING in key or (sparse and None in key):
                 continue
             for doc in self.docs:
                 if doc is not ignore and tuple(doc.get(field, _MISSING) for field in fields) == key:
                     raise DuplicateKeyError(f"duplicate key {fields}")
 
-    async def create_index(self, keys, unique=False, **_kwargs):
+    async def create_index(self, keys, unique=False, sparse=False, **_kwargs):
         if unique:
             fields = tuple(key for key, _direction in keys) if isinstance(keys, list) else (keys,)
-            self.unique_indexes.append(fields)
+            self.unique_indexes.append((fields, bool(sparse)))
         return "index"
 
     async def insert_one(self, doc):

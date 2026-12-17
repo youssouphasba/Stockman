@@ -1,8 +1,10 @@
 import asyncio
+import os
 import sys
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
@@ -61,7 +63,7 @@ class SettingsTest(unittest.TestCase):
 
     def test_a_shop_with_wave_offers_wave_and_delivery_unless_refused(self):
         options = payment.public_options(WAVE_ACCOUNT)
-        self.assertEqual(options, {"wallets": [{"id": "wave", "label": "Wave", "phone": "+221770000003", "name": "Boutique Test", "link": None}], "on_delivery": True})
+        self.assertEqual(options, {"wallets": [{"id": "wave", "label": "Wave", "phone": "+221770000003", "name": "Boutique Test", "link": None}], "card": {"available": False}, "on_delivery": True})
         self.assertEqual(payment.choose_method(WAVE_ACCOUNT, "wave"), "wave")
         self.assertEqual(payment.choose_method(WAVE_ACCOUNT, "on_delivery"), "on_delivery")
         # Une page restée ouverte avant le réglage n'envoie aucun choix : la commande reste possible.
@@ -102,7 +104,7 @@ class SettingsTest(unittest.TestCase):
         self.assertTrue(payment.settings_view({})["mobile_money_available"])
 
     def test_the_sale_keeps_the_payment_method_of_the_order(self):
-        for method, expected in (("wave", "mobile_money"), ("orange_money", "mobile_money"), ("on_delivery", "cash"), ("other", "cash")):
+        for method, expected in (("wave", "mobile_money"), ("orange_money", "mobile_money"), ("on_delivery", "cash"), ("other", "cash"), ("stripe", "card")):
             self.assertEqual(payment.sale_payment_method({"payment": {"method": method}}), expected)
         self.assertEqual(payment.sale_payment_method({}), "cash")
         self.assertEqual(payment.sale_payment_method({"payment_method": "credit"}), "credit")
@@ -131,6 +133,24 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(payment.settings_view(both)["orange_money_phone"], "+221780000005")
 
 
+    def test_card_is_offered_first_only_to_a_configured_french_shop(self):
+        account = {"country_code": "FR", "currency": "EUR", "ecommerce_stripe_enabled": True, "ecommerce_stripe_charges_enabled": True}
+        with patch.dict(os.environ, {"STRIPE_CONNECT_ENABLED": "true"}):
+            self.assertEqual(payment.public_options(account), {"wallets": [], "card": {"available": True}, "on_delivery": True})
+            self.assertEqual(payment.choose_method(account, None), "stripe")
+            self.assertEqual(payment.choose_method(account, "stripe"), "stripe")
+            self.assertEqual(payment.choose_method(account, "on_delivery"), "on_delivery")
+            for changed in ({"country_code": "SN", "currency": "XOF"}, {"currency": "USD"}, {"ecommerce_stripe_enabled": False}, {"ecommerce_stripe_charges_enabled": False}):
+                unavailable = {**account, **changed}
+                self.assertFalse(payment.stripe_card_offered(unavailable))
+                with self.assertRaises(PaymentError):
+                    payment.choose_method(unavailable, "stripe")
+        with patch.dict(os.environ, {"STRIPE_CONNECT_ENABLED": "false"}):
+            self.assertIsNone(payment.public_options(account))
+            with self.assertRaises(PaymentError):
+                payment.choose_method(account, "stripe")
+
+
 class PaymentFlowTest(unittest.TestCase):
     def setUp(self):
         self.db = FakeDatabase()
@@ -147,7 +167,7 @@ class PaymentFlowTest(unittest.TestCase):
 
     def test_the_customer_follows_the_payment_with_the_token_only(self):
         state = run(self.service.state("boutique-test", "eord_test", self.token))
-        self.assertEqual(state, {"order_number": "WEB-TEST", "order_status": "pending", "amount_due": 11500, "currency": "XOF", "method": "wave", "status": "awaiting"})
+        self.assertEqual(state, {"order_number": "WEB-TEST", "order_status": "pending", "amount_due": 11500, "currency": "XOF", "method": "wave", "status": "awaiting", "refund_status": "none", "refunded_amount_minor": 0, "amount_minor": None, "dispute_status": None})
         for slug, order_id, token in (("boutique-test", "eord_test", "wrong"), ("autre", "eord_test", self.token), ("boutique-test", "eord_x", self.token), ("boutique-test", "eord_test", "")):
             with self.assertRaises(PaymentError) as refused:
                 run(self.service.state(slug, order_id, token))
@@ -157,7 +177,7 @@ class PaymentFlowTest(unittest.TestCase):
         self.assertNotIn(self.token, str(self.stored()))
         view = payment.merchant_view(self.stored())
         self.assertNotIn("token_hash", view["payment"])
-        self.assertEqual(view["payment"], {"method": "wave", "status": "awaiting"})
+        self.assertEqual(view["payment"], {"method": "wave", "status": "awaiting", "refund_status": "none", "refunded_amount_minor": 0})
         self.assertEqual(payment.merchant_view({"order_id": "old"}), {"order_id": "old"})
 
     def test_declaring_twice_alerts_the_merchant_once(self):
@@ -208,6 +228,21 @@ class PaymentFlowTest(unittest.TestCase):
         self.assertEqual(paid["order"]["payment"]["method"], "other")
         self.assertEqual(paid["order"]["payment"]["status"], "paid")
         self.assertEqual(payment.public_state(old)["amount_due"], 5000)
+
+    def test_a_card_payment_cannot_be_declared_or_confirmed_manually(self):
+        created = payment.new_payment("stripe")
+        order = {**self.order, "order_id": "eord_card", "currency": "EUR", "payment": created["payment"]}
+        run(self.db.ecommerce_orders.insert_one(dict(order)))
+        with self.assertRaises(PaymentError) as declared:
+            run(self.service.declare("boutique-test", "eord_card", created["token"]))
+        self.assertEqual(declared.exception.code, "stripe_payment_online")
+        with self.assertRaises(PaymentError) as manual:
+            run(self.service.mark(order, paid=True, actor_id="user_test"))
+        self.assertEqual(manual.exception.code, "stripe_payment_managed")
+        paid = run(self.service.mark(order, paid=True, actor_id="stripe", confirmed_by="stripe"))
+        self.assertTrue(paid["changed"])
+        with self.assertRaises(PaymentError):
+            run(self.service.mark(paid["order"], paid=False, actor_id="user_test"))
 
     def test_a_delivered_order_keeps_its_payment(self):
         run(self.service.mark(self.stored(), paid=True, actor_id="user_test"))

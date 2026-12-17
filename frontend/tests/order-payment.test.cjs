@@ -138,3 +138,78 @@ test('Merchant screens confirm a payment through the payment route, on web and m
   assert.match(draft, /orange_money_phone: site\?\.orange_money_phone \?\? ''/);
   assert.match(draft, /pay_on_delivery: site\?\.pay_on_delivery !== false/);
 });
+
+test('A card payment is expected, then confirmed by Stripe, never by hand', () => {
+  const p = loadPayment();
+  const awaiting = { status: 'pending', payment: { method: 'stripe', status: 'awaiting', refund_status: 'none', refunded_amount_minor: 0 } };
+  assert.equal(p.paymentState(awaiting).label, 'Paiement par carte attendu');
+  assert.match(p.paymentState(awaiting).hint, /automatiquement/);
+  assert.equal(p.canConfirmPayment(awaiting), false);
+  // Même une déclaration improbable ne crée pas de geste « Paiement reçu » pour la carte.
+  assert.equal(p.nextStep({ ...awaiting, payment: { method: 'stripe', status: 'declared' } }).action, 'confirm');
+  assert.equal(p.nextStep(awaiting).action, 'confirm');
+  assert.match(p.nextStep(awaiting).hint, /pas encore payé par carte/);
+  const paid = { status: 'confirmed', payment: { method: 'stripe', status: 'paid', amount_minor: 1234, refund_status: 'none', refunded_amount_minor: 0 } };
+  assert.equal(p.paymentState(paid).label, 'Payée par carte');
+  assert.match(p.paymentState(paid).hint, /confirmé par Stripe/);
+  assert.equal(p.canUndoPayment(paid), false);
+  assert.equal(p.deliveryPaymentQuestion({ status: 'ready', payment: { method: 'stripe', status: 'awaiting' } }), null);
+  assert.match(p.unpaidReadyWarning({ status: 'confirmed', payment: { method: 'stripe', status: 'awaiting' } }), /pas encore payé par carte/);
+  assert.equal(p.unpaidReadyWarning(paid), null);
+});
+
+test('Partial and full Stripe refunds show what was returned and what remains', () => {
+  const p = loadPayment();
+  const base = { status: 'confirmed', payment: { method: 'stripe', status: 'paid', amount_minor: 10000 } };
+  const partial = { ...base, payment: { ...base.payment, refund_status: 'partial', refunded_amount_minor: 2500 } };
+  assert.equal(p.paymentState(partial).label, 'Remboursée partiellement');
+  assert.match(p.paymentState(partial).hint, /25,00 €/);
+  assert.match(p.paymentState(partial).hint, /75,00 €/);
+  assert.equal(p.stripeRefundRemainingMinor(partial), 7500);
+  assert.equal(p.canRefundStripe(partial), true);
+  assert.equal(p.isFullyRefunded(partial), false);
+  assert.equal(p.stripeCancelBlocked(partial), true);
+  const full = { ...base, payment: { ...base.payment, refund_status: 'full', refunded_amount_minor: 10000 } };
+  assert.equal(p.paymentState(full).label, 'Remboursée intégralement');
+  assert.equal(p.canRefundStripe(full), false);
+  assert.equal(p.isFullyRefunded(full), true);
+  assert.equal(p.stripeCancelBlocked(full), false);
+  // Commande payée par carte non remboursée : annulation bloquée jusqu'au remboursement intégral.
+  assert.equal(p.stripeCancelBlocked(base), true);
+  assert.equal(p.canRefundStripe({ status: 'pending', payment: { method: 'stripe', status: 'awaiting' } }), false);
+  assert.equal(p.canRefundStripe({ status: 'confirmed', payment: { method: 'wave', status: 'paid' } }), false);
+});
+
+test('An open dispute comes before every other payment state', () => {
+  const p = loadPayment();
+  const disputed = { status: 'delivered', payment: { method: 'stripe', status: 'paid', amount_minor: 5000, refund_status: 'partial', refunded_amount_minor: 1000, dispute_status: 'needs_response' } };
+  assert.equal(p.paymentState(disputed).label, 'Litige en cours');
+  assert.equal(p.paymentState(disputed).tone, 'danger');
+  assert.match(p.paymentState(disputed).hint, /tableau de bord Stripe/);
+  assert.equal(p.hasActiveDispute(disputed), true);
+  // Pendant un litige, on ne rembourse pas en plus : la banque et Stripe tranchent.
+  assert.equal(p.canRefundStripe(disputed), false);
+  const underReview = { ...disputed, payment: { ...disputed.payment, dispute_status: 'under_review' } };
+  assert.match(p.paymentState(underReview).hint, /examine le dossier/);
+  const won = { ...disputed, payment: { ...disputed.payment, dispute_status: 'won' } };
+  assert.equal(p.hasActiveDispute(won), false);
+  assert.equal(p.paymentState(won).label, 'Remboursée partiellement');
+});
+
+test('Euro input is converted to exact cents, never through decimals', () => {
+  const p = loadPayment();
+  assert.equal(p.parseEuroToMinor('12'), 1200);
+  assert.equal(p.parseEuroToMinor('12,3'), 1230);
+  assert.equal(p.parseEuroToMinor('12.34'), 1234);
+  assert.equal(p.parseEuroToMinor(' 0,01 € '), 1);
+  assert.equal(p.parseEuroToMinor('12,345'), null);
+  assert.equal(p.parseEuroToMinor('-5'), null);
+  assert.equal(p.parseEuroToMinor('0'), null);
+  assert.equal(p.parseEuroToMinor('abc'), null);
+  assert.equal(p.parseEuroToMinor(''), null);
+  assert.equal(p.formatMinorAmount(1234), '12,34 €');
+  assert.equal(p.formatMinorAmount(100000), '1 000,00 €');
+  assert.equal(p.formatMinorAmount(5), '0,05 €');
+  assert.equal(p.minorToEuroInput(7500), '75,00');
+  assert.equal(p.parseEuroToMinor(p.minorToEuroInput(1234)), 1234);
+});

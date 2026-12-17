@@ -1,0 +1,185 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ts = require('typescript');
+const { test } = require('node:test');
+
+const root = path.resolve(__dirname, '../..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const locale = (language) => JSON.parse(read(`frontend/locales/${language}.json`));
+
+function loadView() {
+  const exports = {};
+  const compiled = ts.transpileModule(read('frontend/utils/stripeConnect.ts'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  vm.runInNewContext(compiled, { exports });
+  return exports.stripeConnectView;
+}
+
+// États techniques de test, tels que le serveur les renvoie.
+const status = (overrides = {}) => ({
+  eligible: true,
+  reason_code: 'not_connected',
+  platform_enabled: true,
+  platform_configured: true,
+  livemode: true,
+  country_code: 'FR',
+  currency: 'EUR',
+  commission_percent: 0,
+  connected: false,
+  enabled: false,
+  charges_enabled: false,
+  payouts_enabled: false,
+  card_payments_status: 'not_connected',
+  onboarding_status: 'not_connected',
+  dashboard_available: false,
+  onboarding_available: true,
+  card_available: false,
+  ...overrides,
+});
+
+test('Each Stripe state shows only the gestures that make sense in it', () => {
+  const view = loadView();
+  assert.equal(view(null).canConnect, false);
+
+  const notEligible = view(status({ eligible: false, reason_code: 'country_currency_not_eligible', onboarding_available: false }));
+  assert.equal(notEligible.stateKey, 'not_eligible');
+  assert.equal(notEligible.canConnect, false);
+
+  for (const reason of ['platform_disabled', 'not_configured']) {
+    assert.equal(view(status({ reason_code: reason, onboarding_available: false })).canConnect, false, reason);
+  }
+
+  const notConnected = view(status());
+  assert.equal(notConnected.stateKey, 'not_connected');
+  assert.equal(notConnected.canConnect, true);
+  assert.equal(notConnected.canOpenDashboard, false);
+  assert.equal(notConnected.canToggle, false);
+
+  const incomplete = view(status({ reason_code: 'onboarding_incomplete', connected: true, dashboard_available: true }));
+  assert.equal(incomplete.canConnect, false);
+  assert.equal(incomplete.canContinueOnboarding, true);
+  assert.equal(incomplete.canOpenDashboard, true);
+  assert.equal(incomplete.canDisconnect, true);
+
+  for (const reason of ['action_required', 'restricted', 'verification_pending']) {
+    const current = view(status({ reason_code: reason, connected: true, dashboard_available: true }));
+    assert.equal(current.stateKey, reason);
+    assert.equal(current.canContinueOnboarding, true, reason);
+    assert.equal(current.canToggle, false, reason);
+  }
+
+  const active = view(status({
+    reason_code: 'active', connected: true, enabled: true, charges_enabled: true,
+    payouts_enabled: true, card_available: true, dashboard_available: true,
+  }));
+  assert.equal(active.stateKey, 'active');
+  assert.equal(active.tone, 'success');
+  assert.equal(active.canToggle, true);
+  assert.equal(active.canContinueOnboarding, false);
+  assert.equal(active.canDisconnect, true);
+
+  const disabled = view(status({ reason_code: 'disabled_by_merchant', connected: true, charges_enabled: true, dashboard_available: true }));
+  assert.equal(disabled.canToggle, true);
+
+  const disconnected = view(status({ reason_code: 'disconnected', connected: true, dashboard_available: true }));
+  assert.equal(disconnected.canConnect, true);
+  assert.equal(disconnected.canToggle, false);
+  assert.equal(disconnected.canDisconnect, false);
+
+  for (const reason of ['closed', 'rejected', 'unsupported']) {
+    const current = view(status({ reason_code: reason, connected: true, dashboard_available: reason !== 'closed' }));
+    assert.equal(current.stateKey, reason);
+    assert.equal(current.tone, 'danger');
+    assert.equal(current.canToggle, false, reason);
+  }
+  assert.equal(view(status({ reason_code: 'closed', connected: true })).canDisconnect, false);
+});
+
+test('The API calls the Stripe Connect routes, with the refund idempotency key', () => {
+  const api = read('frontend/services/api.ts');
+  assert.match(api, /\/ecommerce\/stripe-connect\/status\?refresh=/);
+  assert.match(api, /'\/ecommerce\/stripe-connect\/account', \{ method: 'POST' \}/);
+  assert.match(api, /'\/ecommerce\/stripe-connect\/onboarding-link', \{ method: 'POST' \}/);
+  assert.match(api, /'\/ecommerce\/stripe-connect\/dashboard-link', \{ method: 'POST' \}/);
+  assert.match(api, /'\/ecommerce\/stripe-connect\/enabled', \{ method: 'PUT', body: \{ enabled \} \}/);
+  assert.match(api, /'\/ecommerce\/stripe-connect', \{ method: 'DELETE' \}/);
+  assert.match(api, /\/stripe-refund`/);
+  assert.match(api, /headers: \{ 'Idempotency-Key': idempotencyKey \}/);
+  // Argent Stripe : jamais de cache ni de file hors ligne.
+  assert.match(api, /endpoint\.startsWith\('\/ecommerce\/stripe-connect'\) \|\| endpoint\.includes\('\/stripe-refund'\)\) return rawRequest/);
+  // Aucun SDK Stripe dans l'application mobile.
+  assert.doesNotMatch(read('frontend/package.json'), /@stripe|stripe-react-native/);
+});
+
+test('The settings card opens Stripe by link, refreshes on return and respects canEdit', () => {
+  const card = read('frontend/components/StripeConnectCard.tsx');
+  assert.match(card, /Linking\.openURL\(link\.url\)/);
+  assert.match(card, /AppState\.addEventListener\('change'/);
+  assert.match(card, /load\(true\)/);
+  assert.match(card, /createStripeConnectAccount\(\)/);
+  assert.match(card, /createStripeOnboardingLink\(\)/);
+  assert.match(card, /createStripeDashboardLink\(\)/);
+  assert.match(card, /setStripeConnectEnabled\(enabled\)/);
+  assert.match(card, /disconnectStripeConnect\(\)/);
+  assert.match(card, /canEdit && view\.canConnect/);
+  assert.match(card, /canEdit && view\.canToggle/);
+  assert.match(card, /canEdit && view\.canDisconnect/);
+  assert.doesNotMatch(card, /@stripe/);
+
+  // Dans les réglages : toujours dans la rubrique Paiement, sans condition mobile money ni formule.
+  const settings = read('frontend/app/(tabs)/settings.tsx');
+  const line = settings.split('\n').find((entry) => entry.includes('<StripeConnectCard'));
+  assert.ok(line, 'StripeConnectCard is rendered in settings');
+  assert.doesNotMatch(line, /mobileMoney|mobile_money|plan|premium|enterprise/i);
+});
+
+test('Orders refund through Stripe with a capped amount and a reused attempt key', () => {
+  const orders = read('frontend/app/(tabs)/orders.tsx');
+  assert.match(orders, /canRefundStripe\(order\)/);
+  assert.match(orders, /canRefundStripe\(selectedWebOrder\)/);
+  assert.match(orders, /parseEuroToMinor\(refundAmountInput\)/);
+  assert.match(orders, /amountMinor > remaining/);
+  assert.match(orders, /shortcut_remaining/);
+  assert.match(orders, /shortcut_total/);
+  assert.match(orders, /confirm_desc/);
+  // La clé de la tentative est conservée et réutilisée au réessai du même montant.
+  assert.match(orders, /refundAttemptRef\.current = \{ orderId: refundOrder\.order_id, amountMinor, key \}/);
+  assert.match(orders, /attempt\.orderId === refundOrder\.order_id && attempt\.amountMinor === amountMinor/);
+  assert.match(orders, /refundOrderWithStripe\(refundOrder\.order_id, \{ amount_minor: amountMinor \}, key\)/);
+  // Annulation gardée pour les commandes payées par carte, dans la liste et le détail.
+  assert.match(orders, /stripeCancelBlocked\(order\)/);
+  assert.equal((orders.match(/requestCancelWebOrder\(/g) || []).length, 2);
+});
+
+test('Stripe texts exist in French and English, with the same keys', () => {
+  const fr = locale('fr');
+  const en = locale('en');
+  for (const namespace of ['stripe_connect', 'stripe_refund']) {
+    assert.deepEqual(Object.keys(fr[namespace]).sort(), Object.keys(en[namespace]).sort(), namespace);
+    for (const value of Object.values(fr[namespace])) assert.ok(String(value).trim(), namespace);
+    for (const value of Object.values(en[namespace])) assert.ok(String(value).trim(), namespace);
+  }
+  const stripeOrderKeys = Object.keys(fr.order_payment).filter((key) => key.includes('stripe'));
+  assert.ok(stripeOrderKeys.length >= 10);
+  for (const key of stripeOrderKeys) assert.ok(en.order_payment[key]?.trim(), key);
+  // Les explications qui comptent : argent direct, 0 %, frais Stripe, responsabilité, déconnexion.
+  assert.match(fr.stripe_connect.subtitle, /directement sur votre compte Stripe/);
+  assert.match(fr.stripe_connect.subtitle, /0 % de commission/);
+  assert.match(fr.stripe_connect.subtitle, /Stripe prélève ses propres frais/);
+  assert.match(fr.stripe_connect.responsibility, /remboursements et les litiges/);
+  assert.match(fr.stripe_connect.disconnect_desc, /ne ferme pas votre compte Stripe/);
+  // Guide et aide.
+  for (const dictionary of [fr, en]) {
+    assert.ok(dictionary.screen_guide.ecommerce.stripe_title?.trim());
+    assert.ok(dictionary.screen_guide.ecommerce.stripe_description?.trim());
+    assert.ok(dictionary.help.faq.q24.q?.trim());
+    assert.ok(dictionary.help.faq.q24.a?.trim());
+  }
+  assert.match(read('frontend/constants/guides.ts'), /stripe_title.*ecommerce_stripe_connect_eligible/);
+  assert.match(read('frontend/constants/helpContent.ts'), /stripe_title.*ecommerce_stripe_connect_eligible/);
+  assert.match(read('frontend/constants/helpContent.ts'), /help\.faq\.q24\.q/);
+  assert.match(read('frontend/utils/ecommerceGuideFeatures.ts'), /ecommerce_stripe_connect_eligible/);
+});

@@ -79,6 +79,7 @@ export const HELP_MODULES: HelpModule[] = [
       { icon: 'storefront-outline', title: 'help_content.products.f6.t', description: 'help_content.products.f6.d' },
       { icon: 'share-social-outline', title: 'help_content.products.f7.t', description: 'help_content.products.f7.d' },
       { icon: 'phone-portrait-outline', title: 'screen_guide.ecommerce.mobile_money_title', description: 'screen_guide.ecommerce.mobile_money_description', requires: 'ecommerce_mobile_money_available' },
+      { icon: 'card-outline', title: 'screen_guide.ecommerce.stripe_title', description: 'screen_guide.ecommerce.stripe_description', requires: 'ecommerce_stripe_connect_eligible' },
       { icon: 'bicycle-outline', title: 'screen_guide.ecommerce.denkma_title', description: 'screen_guide.ecommerce.denkma_description', requires: 'ecommerce_denkma_available' },
       { icon: 'receipt-outline', title: 'help_content.products.f8.t', description: 'help_content.products.f8.d' },
       { icon: 'cash-outline', title: 'help_content.products.f9.t', description: 'help_content.products.f9.d' },
@@ -484,5 +485,6 @@ export const FAQ: FAQItem[] = [
   { question: 'help.faq.q21.q', answer: "help.faq.q21.a" },
   { question: 'help.faq.q22.q', answer: "help.faq.q22.a" },
   { question: 'help.faq.q23.q', answer: "help.faq.q23.a", audience: 'default' },
+  { question: 'help.faq.q24.q', answer: "help.faq.q24.a", audience: 'default' },
 ];
 

@@ -12,7 +12,7 @@ firebase-admin
 httpx
 pydantic[email]
 python-multipart
-stripe
+stripe==17.1.0
 Pillow
 reportlab
 redis[hiredis]

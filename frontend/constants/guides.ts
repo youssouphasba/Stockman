@@ -517,6 +517,7 @@ export const GUIDES: Record<string, { title: string; steps: GuideStep[] }> = {
             { icon: "receipt-outline", title: "screen_guide.ecommerce.orders_title", description: "screen_guide.ecommerce.orders_description" },
             { icon: "wallet-outline", title: "screen_guide.ecommerce.payment_title", description: "screen_guide.ecommerce.payment_description" },
             { icon: "phone-portrait-outline", title: "screen_guide.ecommerce.mobile_money_title", description: "screen_guide.ecommerce.mobile_money_description", requires: "ecommerce_mobile_money_available" },
+            { icon: "card-outline", title: "screen_guide.ecommerce.stripe_title", description: "screen_guide.ecommerce.stripe_description", requires: "ecommerce_stripe_connect_eligible" },
             { icon: "checkmark-circle-outline", title: "screen_guide.ecommerce.delivery_title", description: "screen_guide.ecommerce.delivery_description" },
             { icon: "stats-chart-outline", title: "screen_guide.ecommerce.stats_title", description: "screen_guide.ecommerce.stats_description" },
             { icon: "settings-outline", title: "screen_guide.ecommerce.site_title", description: "screen_guide.ecommerce.site_description" },

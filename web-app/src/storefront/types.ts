@@ -31,7 +31,9 @@ export type StorefrontSite = {
     delivery_info?: string | null;
     whatsapp_phone?: string | null;
     payment_instructions?: string | null;
-    // Comptes Wave et Orange Money de la boutique, paiement à la livraison ; absent : consignes écrites seulement.
+    // Moyens de paiement proposés : carte Stripe (card.available), comptes Wave et Orange Money
+    // (wallets, parfois vide pour une boutique carte seule), paiement à la livraison.
+    // Absent : consignes écrites seulement.
     payment?: PaymentOptions | null;
     // Livraison Denkma : position ou point relais choisi sur la carte Denkma, sans adresse écrite.
     denkma_delivery?: boolean;

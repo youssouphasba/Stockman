@@ -16,6 +16,7 @@ const NON_CACHEABLE_GET_PREFIXES = [
     '/ecommerce/site/onboarding',
     '/ecommerce/site/theme',
     '/ecommerce/site/media',
+    '/ecommerce/stripe-connect',
     '/auth/',
     '/demo/session',
     '/demo/session/',
@@ -140,6 +141,7 @@ const ONLINE_ONLY_MUTATION_PREFIXES = [
     '/auth/resend',
     '/auth/complete',
     '/billing',
+    '/ecommerce/stripe-connect',
     '/subscription/sync',
     '/ai/',
 ];
@@ -368,6 +370,9 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
     if (endpoint.startsWith('/ecommerce/site/onboarding')) return performRequest<T>(endpoint, options);
     // Apparence du site : jamais de cache ni de file hors ligne pour un brouillon ou une publication.
     if (endpoint.startsWith('/ecommerce/site/theme') || endpoint.startsWith('/ecommerce/site/media')) return performRequest<T>(endpoint, options);
+    // Stripe Connect : état toujours frais (jamais de cache), liens éphémères et remboursement
+    // jamais mis en file hors ligne — une action rejouée plus tard serait fausse ou en double.
+    if (endpoint.startsWith('/ecommerce/stripe-connect') || endpoint.endsWith('/stripe-refund')) return performRequest<T>(endpoint, options);
 
     if (method === 'GET') {
         if (!online) {
@@ -2059,6 +2064,9 @@ export type EcommerceSite = {
     pay_on_delivery?: boolean;
     // Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
     mobile_money_available?: boolean;
+    // Paiement par carte Stripe Connect : boutique éligible (France, EUR), carte proposée aux clients.
+    stripe_connect_eligible?: boolean;
+    stripe_card_available?: boolean;
     show_out_of_stock_products?: boolean;
 };
 
@@ -2121,6 +2129,79 @@ export type EcommerceStats = {
     out_of_stock_products: number;
     top_cart_products: Array<{ product_id: string; name: string; quantity: number; events: number }>;
     top_ordered_products: Array<{ product_id: string; name: string; quantity: number; amount: number }>;
+};
+
+// ─── Stripe Connect (paiement par carte des commandes en ligne) ───
+// Le client paie directement le compte Stripe Express du commerçant : Stockman ne détient
+// jamais les fonds et ne prend aucune commission. Aucun SDK Stripe côté web : le serveur
+// renvoie des liens hébergés par Stripe (inscription, espace commerçant, page de paiement).
+
+export type StripeConnectRequirements = {
+    counts?: Record<string, number>;
+    minimum_deadline_status?: string | null;
+    entries_count?: number;
+};
+
+export type StripeConnectStatus = {
+    // Boutique éligible à la v1 (France, EUR) ; available est l'alias historique du serveur.
+    eligible: boolean;
+    available?: boolean;
+    // Raison de l'état courant : active, not_connected, onboarding_incomplete,
+    // verification_pending, action_required, restricted, rejected, unsupported, closed,
+    // disconnected, disabled_by_merchant, platform_disabled, not_configured,
+    // country_currency_not_eligible.
+    reason_code: string;
+    platform_enabled: boolean;
+    configured: boolean;
+    platform_configured?: boolean;
+    livemode: boolean | null;
+    country: string;
+    country_code?: string;
+    currency: string;
+    // Commission Stockman : 0 %. Les frais Stripe restent à la charge du commerçant.
+    commission_percent: number;
+    fees_collector: string | null;
+    losses_collector: string | null;
+    connected: boolean;
+    // Carte proposée aux clients par le commerçant (interrupteur Stockman).
+    enabled: boolean;
+    charges_enabled: boolean;
+    payouts_enabled: boolean;
+    card_payments_status: string;
+    onboarding_status: string;
+    requirements_action_required?: boolean;
+    requirements: StripeConnectRequirements;
+    requirements_summary?: StripeConnectRequirements;
+    dashboard_available: boolean;
+    onboarding_available: boolean;
+    card_available: boolean;
+    last_synced_at: string | null;
+    sync_error: string | null;
+};
+
+// Lien hébergé par Stripe, à ouvrir tout de suite : il expire vite et ne se réutilise pas.
+export type StripeConnectLink = {
+    url: string;
+    expires_at?: string | number | null;
+    status: StripeConnectStatus;
+};
+
+export type StripeRefundReason = 'duplicate' | 'fraudulent' | 'requested_by_customer';
+
+export type StripeOrderRefund = {
+    refund_id: string | null;
+    status: string;
+    amount_minor: number;
+    amount: number;
+    currency: string;
+    failure_reason?: string | null;
+    created_at?: string | null;
+};
+
+export type StripeRefundResult = {
+    refund: StripeOrderRefund;
+    order: any;
+    idempotent: boolean;
 };
 
 export const ecommerce = {
@@ -2201,6 +2282,37 @@ export const ecommerce = {
     // « Paiement reçu » : le commerçant confirme que le client l'a payé (paid: false corrige une erreur).
     updateOrderPayment: (orderId: string, paid: boolean) =>
         request<{ order: any; changed: boolean }>(`/ecommerce/orders/${encodeURIComponent(orderId)}/payment`, { method: 'PUT', body: { paid } }),
+    // Stripe Connect : état du compte carte du commerçant. refresh=true resynchronise depuis
+    // Stripe (au retour de l'inscription) ; la réponse n'est jamais mise en cache.
+    getStripeConnectStatus: (refresh = false) =>
+        request<StripeConnectStatus>('/ecommerce/stripe-connect/status', { params: refresh ? { refresh: true } : undefined }),
+    // Crée le compte Express s'il n'existe pas encore, ou reprend celui déjà créé.
+    createStripeConnectAccount: () =>
+        request<StripeConnectStatus>('/ecommerce/stripe-connect/account', { method: 'POST' }),
+    // Lien d'inscription ou de reprise hébergé par Stripe (crée le compte au besoin).
+    createStripeOnboardingLink: () =>
+        request<StripeConnectLink>('/ecommerce/stripe-connect/onboarding-link', { method: 'POST' }),
+    // Lien vers l'espace Stripe du commerçant (versements, litiges, documents).
+    createStripeDashboardLink: () =>
+        request<StripeConnectLink>('/ecommerce/stripe-connect/dashboard-link', { method: 'POST' }),
+    // Proposer ou retirer la carte dans la boutique, sans déconnecter le compte Stripe.
+    setStripeConnectEnabled: (enabled: boolean) =>
+        request<StripeConnectStatus>('/ecommerce/stripe-connect/enabled', { method: 'PUT', body: { enabled } }),
+    // Déconnecte Stockman du compte Stripe : la carte disparaît de la boutique, le compte
+    // Stripe et son historique restent chez Stripe.
+    disconnectStripeConnect: () =>
+        request<StripeConnectStatus>('/ecommerce/stripe-connect', { method: 'DELETE' }),
+    // Remboursement Stripe total (sans montant) ou partiel (amountMinor en centimes d'euro).
+    // La clé d'idempotence est fournie par l'écran : un même geste rejoué ne rembourse pas deux fois.
+    refundOrderWithStripe: (orderId: string, data: { amountMinor?: number; reason?: StripeRefundReason }, idempotencyKey: string) =>
+        request<StripeRefundResult>(`/ecommerce/orders/${encodeURIComponent(orderId)}/stripe-refund`, {
+            method: 'POST',
+            body: {
+                ...(data.amountMinor === undefined ? {} : { amount_minor: data.amountMinor }),
+                ...(data.reason ? { reason: data.reason } : {}),
+            },
+            headers: { 'Idempotency-Key': idempotencyKey },
+        }),
 };
 
 export const projects = {
@@ -3767,7 +3879,8 @@ export const orangeMoney = {
         }),
     getPaymentStatus: (paymentRef: string, token?: string) =>
         request<OrangeMoneyIntent>(
-            `/orange-money/payments/${encodeURIComponent(paymentRef)}${token ? `?token=${encodeURIComponent(token)}` : ''}`
+            `/orange-money/payments/${encodeURIComponent(paymentRef)}`,
+            token ? { headers: { 'X-Order-Token': token } } : {}
         ),
     simulateSandboxPayment: (paymentRef: string, status: 'SUCCESS' | 'FAILED' | 'CANCELLED' = 'SUCCESS', token?: string) =>
         request<{ ok: boolean; idempotent: boolean; payment: OrangeMoneyIntent }>(

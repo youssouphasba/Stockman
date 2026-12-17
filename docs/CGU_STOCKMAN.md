@@ -216,6 +216,17 @@ L'Utilisateur reconnaît que :
 
 Les conditions applicables aux prestataires de paiement, stores et services tiers s'ajoutent aux présentes CGU lorsqu'ils interviennent dans une opération.
 
+### Paiement par carte des commandes en ligne (Stripe Connect)
+
+Lorsque cette fonctionnalité est ouverte à son pays et à sa devise, le commerçant peut activer le paiement par carte de ses commandes en ligne via Stripe Connect, quel que soit son plan Stockman. Dans ce cas :
+
+- le compte de paiement est ouvert au nom du commerçant, qui est le vendeur de ses produits et services ;
+- le paiement du client est versé directement sur le compte Stripe du commerçant : l'Éditeur ne détient jamais ces fonds et ne prélève aucune commission sur ces paiements ;
+- les frais de paiement Stripe sont prélevés au commerçant selon les conditions de Stripe ; lors d'un remboursement, les frais du paiement d'origine ne sont pas automatiquement restitués ;
+- les remboursements, contestations (litiges), vérifications d'identité et versements relèvent du commerçant et de Stripe ; le commerçant reste responsable de ses obligations de vendeur, notamment la conformité des produits, la livraison, les retours et la fiscalité ;
+- la carte n'est proposée aux clients que si le compte Stripe du commerçant est vérifié et l'option activée par lui ; déconnecter Stripe de Stockman ne ferme pas son compte Stripe ;
+- l'ouverture de cette fonctionnalité peut être progressive selon les pays et les devises ; elle ne remplace pas les moyens de paiement locaux déjà proposés, notamment Wave et Orange Money au Sénégal.
+
 ## 21. Services tiers et dépendances externes
 
 La Plateforme peut s'appuyer sur des services tiers d'authentification, de vérification, de messagerie, de paiement, de notification, d'hébergement, de traduction, d'intelligence artificielle, de statistiques, de stockage, de sécurité ou de distribution.

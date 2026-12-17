@@ -239,7 +239,7 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                 <div className="flex-1 overflow-y-auto px-6 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
                     {commerce.order.success && <p role="status" className="mb-5 rounded-[var(--sf-radius)] bg-[var(--sf-accent-soft)] p-4 text-sm font-medium">{commerce.order.success}</p>}
                     {commerce.placedOrder.placed && (
-                        <div className="mb-5"><OrderPaymentPanel state={commerce.placedOrder} options={site.payment} variant="theme" format={formatAmount} /></div>
+                        <div className="mb-5"><OrderPaymentPanel state={commerce.placedOrder} options={site.payment} variant="theme" format={formatAmount} preview={preview} /></div>
                     )}
                     {commerce.lines.length === 0 ? (
                         commerce.placedOrder.placed ? null :

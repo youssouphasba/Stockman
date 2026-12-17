@@ -1,4 +1,5 @@
 ﻿import { User } from '../services/api';
+import { formatMinorAmount } from './orderPayment';
 
 /**
  * Centrally formats an amount according to the user's currency.
@@ -75,4 +76,28 @@ export function formatNumber(amount: number | string | null | undefined): string
  */
 export function formatUserCurrency(amount: number, user: User | null): string {
     return formatCurrency(amount, user?.currency || 'XOF');
+}
+
+/**
+ * Montant en euros avec ses centimes (« 12,34 € »), pour les paiements par carte
+ * où les centimes comptent. Le montant est en euros, pas en centimes.
+ */
+export function formatCurrencyDecimal(amount: number | string | null | undefined, currency: string = 'EUR'): string {
+    const numericAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+    if (numericAmount === undefined || numericAmount === null || isNaN(numericAmount)) {
+        return `0,00 ${getCurrencySymbol(currency)}`;
+    }
+    const formatted = numericAmount.toLocaleString('fr-FR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+    return `${formatted} ${getCurrencySymbol(currency)}`;
+}
+
+/**
+ * Montant Stripe en centimes (« 1234 » devient « 12,34 € »), sans conversion décimale.
+ */
+export function formatMinorCurrency(minor: number | null | undefined, currency: string = 'EUR'): string {
+    if ((currency || 'EUR').toUpperCase() === 'EUR') return formatMinorAmount(minor);
+    return formatCurrencyDecimal((minor || 0) / 100, currency);
 }
