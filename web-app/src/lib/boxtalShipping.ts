@@ -47,6 +47,9 @@ export type BoxtalStatus = {
   available: boolean;
   eligible: boolean;
   platform_enabled: boolean;
+  // Pilote sandbox : boutique test du superadmin autorisée à se connecter en test
+  // alors que l'interrupteur global Boxtal reste fermé (platform_enabled faux).
+  sandbox_pilot?: boolean;
   connected: boolean;
   enabled: boolean;
   environment?: BoxtalEnvironment | null;
@@ -166,7 +169,9 @@ export function boxtalSettingsView(status: BoxtalStatus | null | undefined): Box
   if (!visible) {
     return { visible, stateKey: 'not_eligible', tone: 'neutral', canConnect: false, canDisconnect: false, ready: false };
   }
-  if (!status.connected && status.platform_enabled === false) {
+  // Pilote sandbox : malgré l'interrupteur global fermé, la boutique test peut se
+  // connecter (environnement sandbox forcé par l'écran de réglages).
+  if (!status.connected && status.platform_enabled === false && !status.sandbox_pilot) {
     return { visible, stateKey: 'platform_disabled', tone: 'neutral', canConnect: false, canDisconnect: false, ready: false };
   }
   if (!status.connected) {

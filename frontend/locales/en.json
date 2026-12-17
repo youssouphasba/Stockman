@@ -7214,6 +7214,7 @@
     "connected_with_key": "Boxtal account connected (key …{{hint}})",
     "environment_production": "Production",
     "environment_sandbox": "Test (sandbox)",
+    "sandbox_pilot_note": "Pilot mode: test (sandbox) connection only, no real label will be created.",
     "step1_title": "1. Create your free Boxtal account",
     "step1_desc": "Sign up on the Boxtal website with your business details.",
     "step1_link": "Create my Boxtal account",

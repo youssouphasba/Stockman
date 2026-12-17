@@ -67,6 +67,32 @@ test('Each Boxtal connection state shows only the gestures that make sense in it
   assert.equal(active.canDisconnect, true);
 });
 
+test('Sandbox pilot can connect in test mode while the platform switch stays closed', () => {
+  const s = loadShipping();
+  // Pilote : interrupteur global fermé, mais la boutique test peut se connecter.
+  const pilot = s.boxtalSettingsView({ ...status, connected: false, platform_enabled: false, sandbox_pilot: true });
+  assert.equal(pilot.stateKey, 'not_connected');
+  assert.equal(pilot.canConnect, true);
+  assert.equal(pilot.visible, true);
+  // Sans pilote, l'interrupteur fermé bloque toujours la connexion.
+  const closed = s.boxtalSettingsView({ ...status, connected: false, platform_enabled: false, sandbox_pilot: false });
+  assert.equal(closed.stateKey, 'platform_disabled');
+  assert.equal(closed.canConnect, false);
+  // Pilote avec plateforme ouverte : flux normal inchangé.
+  assert.equal(s.boxtalSettingsView({ ...status, connected: false, sandbox_pilot: true }).stateKey, 'not_connected');
+  // Les écrans forcent l'environnement sandbox et n'affichent que le choix test en pilote.
+  for (const file of ['frontend/components/BoxtalSettingsCard.tsx', 'web-app/src/components/BoxtalSettingsPanel.tsx']) {
+    const source = read(file);
+    assert.match(source, /status\?\.sandbox_pilot\) && status\?\.platform_enabled === false/, file);
+    assert.match(source, /environment: sandboxPilot \? 'sandbox' : environment/, file);
+    assert.match(source, /boxtal_settings\.sandbox_pilot_note/, file);
+  }
+  assert.equal(
+    frText('boxtal_settings.sandbox_pilot_note'),
+    'Mode pilote : connexion en test (sandbox) uniquement, aucune étiquette réelle ne sera créée.',
+  );
+});
+
 test('Settings draft validates sender, parcel, offers, grids and threshold before saving', () => {
   const s = loadShipping();
   const draft = s.boxtalDraftFromStatus(status);
