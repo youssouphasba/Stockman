@@ -21,6 +21,7 @@ import ar from '../locales/ar.json';
 import ru from '../locales/ru.json';
 import { setOrderPaymentTranslator } from '../utils/orderPayment';
 import { setDenkmaShippingTranslator } from '../utils/denkmaShipping';
+import { setBoxtalShippingTranslator } from '../utils/boxtalShipping';
 import { setDenkmaSignupTranslator } from '../utils/denkmaSignup';
 import { setEcommerceAppearanceTranslator } from '../utils/ecommerceAppearance';
 import { setEcommerceDomainTranslator } from '../utils/ecommerceDomain';
@@ -106,6 +107,7 @@ i18n
 // Libellés de paiement des commandes en ligne (fichier partagé avec le web, sans dépendance à i18next).
 setOrderPaymentTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: fallback, ...(vars || {}) }));
 setDenkmaShippingTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: fallback, ...(vars || {}) }));
+setBoxtalShippingTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: fallback, ...(vars || {}) }));
 setDenkmaSignupTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: fallback, ...(vars || {}) }));
 setEcommerceAppearanceTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: fallback, ...(vars || {}) }));
 setEcommerceDomainTranslator((key, fallback, vars) => i18n.t(key, { defaultValue: fallback, ...(vars || {}) }));

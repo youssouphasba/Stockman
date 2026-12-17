@@ -51,8 +51,8 @@ test('The storefront replaces the written address by the Denkma choice and sends
   assert.match(picker, /event\.origin === origin && event\.data\?\.type === 'denkma-destination'/);
   assert.match(picker, /allow="geolocation"/);
   const cart = read('web-app/src/storefront/commerce-ui.tsx');
-  assert.match(cart, /denkma\.available \|\| denkma\.loading \? \(/);
-  assert.match(cart, /commerce\.submitOrder\(form, denkma\.choice \? \{ destination_session_id: denkma\.choice\.sessionId \} : null, paymentMethod\)/);
+  assert.match(cart, /denkma\.available \|\| denkma\.loading \|\| boxtal\.available \|\| boxtal\.loading \? \(/);
+  assert.match(cart, /commerce\.submitOrder\(form, provider === 'denkma' && denkma\.choice \? \{ destination_session_id: denkma\.choice\.sessionId \} : boxtalChoice \? \{ boxtal: boxtalChoice \} : null, paymentMethod\)/);
   const config = read('web-app/next.config.ts');
   assert.match(config, /frame-src [^"]*https:\/\/api\.denkma\.com/);
   assert.match(config, /geolocation=\(self "https:\/\/api\.denkma\.com"\)/);

@@ -18,6 +18,13 @@ import {
 } from './restaurantOffline';
 import { getActiveStoredAccountId, updateStoredAccountTokens } from './accountSessions';
 import type { RestaurantPaymentOptions, RestaurantServiceMode, RestaurantServiceSettings } from '../../shared/restaurant';
+import type {
+  BoxtalContentCategory as BoxtalCategory,
+  BoxtalEnvironment as BoxtalEnv,
+  BoxtalParcelDimensions as BoxtalDims,
+  BoxtalSettingsPayload as BoxtalSettings,
+  BoxtalStatus as BoxtalState,
+} from '../utils/boxtalShipping';
 
 import Constants from 'expo-constants';
 import { getLocales } from 'expo-localization';
@@ -269,6 +276,9 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
   // Argent Stripe : jamais de cache ni de file hors ligne. Un état périmé ou un remboursement
   // rejoué plus tard serait dangereux ; sans connexion, l'action échoue et le commerçant réessaie.
   if (endpoint.startsWith('/ecommerce/stripe-connect') || endpoint.includes('/stripe-refund')) return rawRequest<T>(endpoint, options);
+  // Boxtal : clés API du commerçant, étiquettes et suivi toujours frais, jamais de cache ni de
+  // file hors ligne (une étiquette rejouée plus tard serait facturée deux fois sur son compte).
+  if (endpoint.startsWith('/ecommerce/boxtal') || endpoint.includes('/boxtal/')) return rawRequest<T>(endpoint, options);
   // Apparence du site : jamais de cache ni de file hors ligne pour un brouillon ou une publication.
   if (endpoint.startsWith('/ecommerce/site/theme') || endpoint.startsWith('/ecommerce/site/media')) return rawRequest<T>(endpoint, options);
   const { method = 'GET', body, headers = {} } = options;
@@ -983,6 +993,8 @@ export type EcommerceSite = {
   stripe_connect_eligible?: boolean;
   stripe_available?: boolean;
   stripe_card_available?: boolean;
+  // Livraison Boxtal proposée aux clients (compte du commerçant connecté, réglages complets, activée).
+  boxtal_delivery?: boolean;
   show_out_of_stock_products?: boolean;
 };
 
@@ -1017,6 +1029,16 @@ export type DenkmaSignup = {
     geopin: { lat: number; lng: number; accuracy?: number | null; source: 'gps' | 'manual' };
   };
 };
+
+// Livraison Boxtal : le commerçant connecte son propre compte Boxtal avec ses clés API v3.
+// Les frais de transport sont prélevés sur son compte Boxtal ; Stockman ne supporte rien.
+export type {
+  BoxtalContentCategory,
+  BoxtalEnvironment,
+  BoxtalParcelDimensions,
+  BoxtalSettingsPayload,
+  BoxtalStatus,
+} from '../utils/boxtalShipping';
 
 // Paiement en ligne Stripe Connect (compte Express du commerçant). L'argent va directement
 // sur son compte Stripe : Stockman prend 0 % de commission, Stripe prélève ses propres frais.
@@ -1168,6 +1190,28 @@ export const ecommerce = {
     request<any>(`/ecommerce/orders/${encodeURIComponent(orderId)}/denkma/ship`, { method: 'POST', body: data }),
   refreshDenkma: (orderId: string) =>
     request<any>(`/ecommerce/orders/${encodeURIComponent(orderId)}/denkma/refresh`, { method: 'POST' }),
+  // Livraison Boxtal : état de la connexion, connexion par clés API, réglages, déconnexion,
+  // catégories de contenu, puis étiquette, suivi, annulation et retour par commande.
+  getBoxtalStatus: () =>
+    request<BoxtalState>('/ecommerce/boxtal/status'),
+  connectBoxtal: (data: { access_key: string; secret_key: string; environment: BoxtalEnv }) =>
+    request<BoxtalState>('/ecommerce/boxtal/connect', { method: 'POST', body: data }),
+  updateBoxtalSettings: (data: BoxtalSettings) =>
+    request<BoxtalState>('/ecommerce/boxtal/settings', { method: 'PUT', body: data }),
+  disconnectBoxtal: () =>
+    request<BoxtalState>('/ecommerce/boxtal', { method: 'DELETE' }),
+  getBoxtalContentCategories: () =>
+    request<{ categories: BoxtalCategory[] }>('/ecommerce/boxtal/content-categories'),
+  shipWithBoxtal: (orderId: string, data: BoxtalDims) =>
+    request<any>(`/ecommerce/orders/${encodeURIComponent(orderId)}/boxtal/ship`, { method: 'POST', body: data }),
+  getBoxtalLabel: (orderId: string) =>
+    request<{ label_url: string }>(`/ecommerce/orders/${encodeURIComponent(orderId)}/boxtal/label`),
+  refreshBoxtal: (orderId: string) =>
+    request<any>(`/ecommerce/orders/${encodeURIComponent(orderId)}/boxtal/refresh`, { method: 'POST' }),
+  cancelBoxtal: (orderId: string) =>
+    request<any>(`/ecommerce/orders/${encodeURIComponent(orderId)}/boxtal/cancel`, { method: 'POST' }),
+  returnWithBoxtal: (orderId: string, data: BoxtalDims) =>
+    request<any>(`/ecommerce/orders/${encodeURIComponent(orderId)}/boxtal/return`, { method: 'POST', body: data }),
   getStats: () =>
     request<EcommerceStats>('/ecommerce/stats'),
   listOrders: (status?: string, skip = 0, limit = 50) => {
@@ -2686,6 +2730,7 @@ export type User = {
   ecommerce_mobile_money_available?: boolean;
   ecommerce_stripe_connect_eligible?: boolean;
   ecommerce_denkma_available?: boolean;
+  ecommerce_boxtal_available?: boolean;
   // Modules activés par l'admin Stockman pour le compte (ex. suppliers).
   platform_modules?: Record<string, boolean>;
   demo_session_id?: string | null;
