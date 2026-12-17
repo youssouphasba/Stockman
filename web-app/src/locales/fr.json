@@ -3698,6 +3698,7 @@
     "connected_with_key": "Compte Boxtal connecté (clé …{{hint}})",
     "environment_production": "Production",
     "environment_sandbox": "Test (sandbox)",
+    "sandbox_pilot_note": "Mode pilote : connexion en test (sandbox) uniquement, aucune étiquette réelle ne sera créée.",
     "step1_title": "1. Créez votre compte Boxtal gratuit",
     "step1_desc": "L’inscription se fait sur le site de Boxtal, avec les coordonnées de votre entreprise.",
     "step1_link": "Créer mon compte Boxtal",

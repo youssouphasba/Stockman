@@ -127,9 +127,45 @@ def eligible(account: Mapping[str, Any]) -> bool:
     )
 
 
-def available(account: Mapping[str, Any]) -> bool:
-    """Boxtal peut être proposé à ce compte : éligible et plateforme ouverte."""
-    return eligible(account) and platform_enabled()
+# --- Mode pilote sandbox -------------------------------------------------------
+# Interrupteur global fermé, la boutique test du superadmin peut quand même
+# connecter Boxtal en sandbox uniquement, pour valider point relais, étiquette,
+# suivi et webhook sans ouvrir Boxtal aux commerçants ni créer d'étiquette
+# réelle. L'éligibilité pilote vient du rôle superadmin de l'acteur au moment de
+# la connexion (marque `sandbox_pilot` alors stockée dans les réglages de la
+# boutique, pour que vitrine et checkout la reconnaissent sans session), ou
+# d'une liste blanche serveur BOXTAL_SANDBOX_PILOT_ACCOUNT_IDS (account_id ou
+# owner_user_id, séparés par des virgules). Les clés de production sont
+# refusées tant que l'interrupteur global est fermé, pilote compris.
+
+
+def sandbox_pilot_whitelisted(account: Mapping[str, Any]) -> bool:
+    raw = os.environ.get("BOXTAL_SANDBOX_PILOT_ACCOUNT_IDS", "")
+    allowed = {value.strip() for value in raw.split(",") if value.strip()}
+    if not allowed:
+        return False
+    return str(account.get("account_id") or "") in allowed or str(account.get("owner_user_id") or "") in allowed
+
+
+def sandbox_pilot_marked(account: Mapping[str, Any]) -> bool:
+    """Boutique déjà connectée en pilote sandbox (marque posée à la connexion)."""
+    raw = account.get("ecommerce_boxtal")
+    settings = raw if isinstance(raw, Mapping) else {}
+    return settings.get("sandbox_pilot") is True and settings.get("environment") == "sandbox"
+
+
+def sandbox_pilot(account: Mapping[str, Any], actor_role: Optional[str] = None) -> bool:
+    """Ce compte peut utiliser Boxtal en sandbox malgré l'interrupteur fermé."""
+    return bool(
+        eligible(account)
+        and (actor_role == "superadmin" or sandbox_pilot_whitelisted(account) or sandbox_pilot_marked(account))
+    )
+
+
+def available(account: Mapping[str, Any], actor_role: Optional[str] = None) -> bool:
+    """Boxtal peut être proposé à ce compte : éligible et plateforme ouverte,
+    ou boutique pilote sandbox (sandbox uniquement, voir ci-dessus)."""
+    return eligible(account) and (platform_enabled() or sandbox_pilot(account, actor_role))
 
 
 class BoxtalError(Exception):
@@ -656,7 +692,9 @@ class EcommerceBoxtalService:
 
     def offered(self, account: Mapping[str, Any],
                 policy: Optional[Mapping[str, bool]] = None) -> bool:
-        """La boutique propose la livraison Boxtal à ses clients."""
+        """La boutique propose la livraison Boxtal à ses clients. En pilote
+        sandbox (interrupteur fermé), seule la boutique marquée pilote et
+        connectée en sandbox propose Boxtal, sur sa vitrine de test."""
         return bool(
             available(account)
             and self.is_connected(account)
@@ -665,15 +703,17 @@ class EcommerceBoxtalService:
         )
 
     def status(self, account: Mapping[str, Any],
-               policy: Optional[Mapping[str, bool]] = None) -> Dict[str, Any]:
+               policy: Optional[Mapping[str, bool]] = None,
+               actor_role: Optional[str] = None) -> Dict[str, Any]:
         raw = self.settings(account)
         view = self._view_settings(account)
         resolved = policy if policy is not None else self.default_platform_policy()
         missing = self.missing(account, resolved)
         setup = not missing
+        pilot = sandbox_pilot(account, actor_role)
         if not eligible(account):
             reason = "country_currency_not_eligible"
-        elif not platform_enabled():
+        elif not platform_enabled() and not pilot:
             reason = "platform_disabled"
         elif not self.is_connected(account):
             reason = "not_connected"
@@ -684,9 +724,12 @@ class EcommerceBoxtalService:
         else:
             reason = "active"
         return {
-            "available": available(account),
+            "available": available(account, actor_role),
             "eligible": eligible(account),
             "platform_enabled": platform_enabled(),
+            # Pilote sandbox : connexion possible en sandbox uniquement malgré
+            # l'interrupteur global fermé (boutique test du superadmin).
+            "sandbox_pilot": bool(pilot and not platform_enabled()),
             "connected": self.is_connected(account),
             "enabled": view["enabled"],
             "environment": raw.get("environment") if raw.get("environment") in ENVIRONMENTS else None,
@@ -715,6 +758,11 @@ class EcommerceBoxtalService:
         link = self.connection(account)
         if not link:
             raise BoxtalError(409, "boxtal_not_connected", "Connectez d'abord Boxtal dans Paramètres > Site e-commerce.")
+        if not platform_enabled() and not sandbox_pilot_marked(account):
+            # Interrupteur global fermé : aucun appel Boxtal, sauf la boutique
+            # pilote connectée en sandbox. Des clés de production connectées
+            # avant la fermeture ne servent donc plus tant qu'il est fermé.
+            raise BoxtalError(503, "boxtal_disabled", "La livraison Boxtal n'est pas encore ouverte sur Stockman.")
         try:
             box = self._box_factory()
             return box.open(link["access_key"]), box.open(link["secret_key"]), link.get("environment") or "production"
@@ -723,18 +771,32 @@ class EcommerceBoxtalService:
         except Exception:
             raise BoxtalError(409, "boxtal_not_connected", "La connexion à Boxtal doit être refaite. Reconnectez Boxtal dans Paramètres > Site e-commerce.")
 
-    def _require_available(self, account: Mapping[str, Any]) -> None:
+    def _require_available(self, account: Mapping[str, Any], environment: str,
+                           actor_role: Optional[str] = None) -> bool:
+        """Vrai si la connexion se fait en pilote sandbox. Interrupteur global
+        fermé, seul le pilote sandbox passe, et uniquement en sandbox : les
+        clés de production sont refusées avant tout appel à Boxtal."""
         if not eligible(account):
             raise BoxtalError(403, "boxtal_country", NOT_ELIGIBLE)
-        if not platform_enabled():
+        if platform_enabled():
+            return False
+        if not sandbox_pilot(account, actor_role):
             raise BoxtalError(503, "boxtal_disabled", "La livraison Boxtal n'est pas encore ouverte sur Stockman.")
+        if environment != "sandbox":
+            raise BoxtalError(
+                403, "boxtal_sandbox_pilot_only",
+                "Mode pilote : la connexion Boxtal est possible en test (sandbox) uniquement. "
+                "Choisissez « Test (sandbox) » et collez les clés de votre application sandbox.",
+            )
+        return True
 
     async def _fresh(self, account: Mapping[str, Any]) -> Dict[str, Any]:
         fresh = await self.accounts.find_one({"account_id": account.get("account_id")}, {"_id": 0})
         return fresh or dict(account)
 
-    async def connect(self, account: Mapping[str, Any], access_key: str, secret_key: str, environment: str) -> Dict[str, Any]:
-        self._require_available(account)
+    async def connect(self, account: Mapping[str, Any], access_key: str, secret_key: str, environment: str,
+                      actor_role: Optional[str] = None) -> Dict[str, Any]:
+        pilot = self._require_available(account, environment, actor_role)
         access_key, secret_key = (access_key or "").strip(), (secret_key or "").strip()
         if environment not in ENVIRONMENTS:
             raise BoxtalError(422, "boxtal_environment", "Choisissez l'environnement de production ou la sandbox Boxtal.")
@@ -756,6 +818,9 @@ class EcommerceBoxtalService:
             "webhook_secret": box.seal(webhook_secret),
             "webhook_registered": False,
             "connected_at": self.clock(),
+            # Marque pilote : posée seulement lors d'une connexion sandbox
+            # autorisée interrupteur fermé ; effacée à la déconnexion.
+            "sandbox_pilot": pilot,
         }
         await self.accounts.update_one({"account_id": account["account_id"]}, {"$set": {"ecommerce_boxtal": stored}})
         # Enregistrement des webhooks best-effort : un échec ne bloque pas la connexion,
@@ -772,9 +837,10 @@ class EcommerceBoxtalService:
             )
         except Exception as exc:
             logger.info("Boxtal webhook registration failed for %s: %s", account.get("account_id"), type(exc).__name__)
-        return self.status(await self._fresh(account), await self.platform_offers_policy())
+        return self.status(await self._fresh(account), await self.platform_offers_policy(), actor_role)
 
-    async def update_settings(self, account: Mapping[str, Any], data: Mapping[str, Any]) -> Dict[str, Any]:
+    async def update_settings(self, account: Mapping[str, Any], data: Mapping[str, Any],
+                              actor_role: Optional[str] = None) -> Dict[str, Any]:
         # Préparable même interrupteur fermé ; l'offre aux clients attend l'ouverture.
         if not eligible(account):
             raise BoxtalError(403, "boxtal_country", NOT_ELIGIBLE)
@@ -831,17 +897,18 @@ class EcommerceBoxtalService:
             "label_type": label_type,
         }
         await self.accounts.update_one({"account_id": account["account_id"]}, {"$set": {"ecommerce_boxtal": stored}})
-        return self.status(await self._fresh(account), await self.platform_offers_policy())
+        return self.status(await self._fresh(account), await self.platform_offers_policy(), actor_role)
 
-    async def disconnect(self, account: Mapping[str, Any]) -> Dict[str, Any]:
+    async def disconnect(self, account: Mapping[str, Any],
+                         actor_role: Optional[str] = None) -> Dict[str, Any]:
         """Efface les clés et le secret webhook ; les réglages non secrets sont conservés."""
         stored = dict(self.settings(account))
-        for field in ("access_key", "secret_key", "key_hint", "environment", "webhook_secret", "connected_at"):
+        for field in ("access_key", "secret_key", "key_hint", "environment", "webhook_secret", "connected_at", "sandbox_pilot"):
             stored.pop(field, None)
         stored["webhook_registered"] = False
         stored["enabled"] = False
         await self.accounts.update_one({"account_id": account["account_id"]}, {"$set": {"ecommerce_boxtal": stored}})
-        return self.status(await self._fresh(account), await self.platform_offers_policy())
+        return self.status(await self._fresh(account), await self.platform_offers_policy(), actor_role)
 
     async def content_categories(self, account: Mapping[str, Any]) -> Dict[str, Any]:
         access_key, secret_key, environment = self._credentials(account)
@@ -1269,6 +1336,11 @@ class EcommerceBoxtalService:
             raise BoxtalError(401, "boxtal_signature", "Secret de connexion illisible : reconnectez Boxtal.")
         if not verify_signature(secret, signature, raw):
             raise BoxtalError(401, "boxtal_signature", "Signature invalide.")
+        if not platform_enabled() and not sandbox_pilot_marked(account or {}):
+            # Interrupteur global fermé : seuls les événements de la boutique
+            # pilote sandbox sont traités ; les autres sont acquittés sans
+            # effet pour ne pas provoquer de renvois en boucle.
+            return {"handled": False}
         try:
             event = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):

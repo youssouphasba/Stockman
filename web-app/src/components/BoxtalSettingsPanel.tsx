@@ -40,6 +40,9 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
     const [showMissing, setShowMissing] = useState(false);
     const mountedRef = useRef(true);
     const draftReadyRef = useRef(false);
+    // Pilote sandbox : interrupteur global fermé, mais boutique test autorisée à se
+    // connecter en test uniquement (aucune étiquette réelle).
+    const sandboxPilot = Boolean(status?.sandbox_pilot) && status?.platform_enabled === false;
 
     useEffect(() => {
         mountedRef.current = true;
@@ -97,7 +100,7 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
         }
         setBusy('connect');
         try {
-            const next = await ecommerceApi.connectBoxtal({ access_key: accessKey.trim(), secret_key: secretKey.trim(), environment });
+            const next = await ecommerceApi.connectBoxtal({ access_key: accessKey.trim(), secret_key: secretKey.trim(), environment: sandboxPilot ? 'sandbox' : environment });
             // Les clés ne restent jamais dans l'écran après la connexion.
             setAccessKey('');
             setSecretKey('');
@@ -297,9 +300,10 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
                             <div className="space-y-3">
                                 <p className="text-sm font-bold text-white">{t('boxtal_settings.step4_title')}</p>
                                 <p className="text-sm leading-6 text-slate-400">{t('boxtal_settings.step4_desc')}</p>
+                                {sandboxPilot && <p className="text-sm leading-6 text-slate-400">{t('boxtal_settings.sandbox_pilot_note')}</p>}
                                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('boxtal_settings.step4_title')}>
-                                    {chip(t('boxtal_settings.environment_production'), environment === 'production', () => setEnvironment('production'))}
-                                    {chip(t('boxtal_settings.environment_sandbox'), environment === 'sandbox', () => setEnvironment('sandbox'))}
+                                    {!sandboxPilot && chip(t('boxtal_settings.environment_production'), environment === 'production', () => setEnvironment('production'))}
+                                    {chip(t('boxtal_settings.environment_sandbox'), sandboxPilot || environment === 'sandbox', () => setEnvironment('sandbox'))}
                                 </div>
                                 <div className="grid gap-4 md:grid-cols-2">
                                     {textField(t('boxtal_settings.access_key'), accessKey, setAccessKey)}

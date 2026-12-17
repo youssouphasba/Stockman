@@ -6433,7 +6433,7 @@ async def build_user_from_doc(user_doc: dict, request: Request = None) -> User:
     source_doc["ecommerce_stripe_connect_eligible"] = account_doc is not None and ecommerce_payment.stripe_card_eligible(account_doc)
     source_doc["ecommerce_denkma_available"] = account_doc is not None and not account_doc.get("is_demo") and denkma_serves(account_doc)
     # Éligible (France, EUR) et plateforme ouverte : les guides Boxtal peuvent s'afficher.
-    source_doc["ecommerce_boxtal_available"] = account_doc is not None and not account_doc.get("is_demo") and boxtal_available_for_account(account_doc)
+    source_doc["ecommerce_boxtal_available"] = account_doc is not None and not account_doc.get("is_demo") and boxtal_available_for_account(account_doc, user_doc.get("role"))
     source_doc["is_demo"] = bool((account_doc or {}).get("is_demo") or user_doc.get("is_demo"))
     source_doc["has_pos_pin"] = bool(user_doc.get("pos_pin_hash") or user_doc.get("has_pos_pin"))
     source_doc["staff_role_preset"] = user_doc.get("staff_role_preset")
@@ -21399,27 +21399,27 @@ async def get_boxtal_account(user: User, request: Request, *, write: bool) -> Di
 async def get_ecommerce_boxtal_status(request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=False)
     policy = await ecommerce_boxtal_service.platform_offers_policy()
-    return ecommerce_boxtal_service.status(account_doc, policy)
+    return ecommerce_boxtal_service.status(account_doc, policy, user.role)
 
 
 @api_router.post("/ecommerce/boxtal/connect")
 async def connect_ecommerce_boxtal(data: EcommerceBoxtalConnect, request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=True)
     return await run_boxtal_operation(
-        ecommerce_boxtal_service.connect(account_doc, data.access_key, data.secret_key, data.environment)
+        ecommerce_boxtal_service.connect(account_doc, data.access_key, data.secret_key, data.environment, user.role)
     )
 
 
 @api_router.put("/ecommerce/boxtal/settings")
 async def update_ecommerce_boxtal_settings(data: EcommerceBoxtalSettings, request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=True)
-    return await run_boxtal_operation(ecommerce_boxtal_service.update_settings(account_doc, data.model_dump()))
+    return await run_boxtal_operation(ecommerce_boxtal_service.update_settings(account_doc, data.model_dump(), user.role))
 
 
 @api_router.delete("/ecommerce/boxtal")
 async def disconnect_ecommerce_boxtal(request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=True)
-    return await run_boxtal_operation(ecommerce_boxtal_service.disconnect(account_doc))
+    return await run_boxtal_operation(ecommerce_boxtal_service.disconnect(account_doc, user.role))
 
 
 @api_router.get("/ecommerce/boxtal/content-categories")

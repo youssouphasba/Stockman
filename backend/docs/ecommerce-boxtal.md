@@ -38,3 +38,7 @@ Dans le détail d'une commande livrée par Boxtal, une fois la commande confirm�
 - « Complétez l'adresse d'expédition et le colis habituel » : ces réglages sont obligatoires avant la première expédition.
 - « Choisissez un point relais avant d'envoyer la commande » : le client n'a pas sélectionné de point relais.
 - Étiquette pas encore prête : elle arrive par l'événement Boxtal ou en rouvrant l'étiquette depuis la commande quelques instants plus tard.
+
+## Mode pilote sandbox (avant ouverture)
+
+Tant que l'interrupteur serveur `BOXTAL_ENABLED` est fermé, Boxtal n'est proposé à aucun commerçant. Seule exception : la boutique test du superadmin (ou une boutique inscrite dans la liste blanche serveur `BOXTAL_SANDBOX_PILOT_ACCOUNT_IDS`) peut connecter Boxtal en environnement **Test (sandbox)** uniquement, pour valider point relais, étiquette, suivi et webhook sans étiquette réelle. Les clés de production sont refusées dans ce mode, et aucun autre commerçant ne voit Boxtal. Le statut renvoie alors `sandbox_pilot: true` avec `platform_enabled: false`.

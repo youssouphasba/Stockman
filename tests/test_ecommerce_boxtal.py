@@ -189,6 +189,79 @@ class BoxtalServiceTest(unittest.TestCase):
             status = run(self.service.disconnect(account))
             self.assertFalse(status["connected"])
 
+    # --- Mode pilote sandbox (interrupteur global fermé) -------------------------------------
+
+    def test_pilote_sandbox_superadmin_connecte_et_propose(self):
+        with unittest.mock.patch.dict(os.environ, {"BOXTAL_ENABLED": ""}):
+            status = self.service.status(self.account, actor_role="superadmin")
+            self.assertFalse(status["platform_enabled"])
+            self.assertTrue(status["sandbox_pilot"])
+            self.assertTrue(status["available"])
+            self.assertEqual(status["reason_code"], "not_connected")
+            connected = run(self.service.connect(
+                self.fresh_account(), "cle-acces-1234", "cle-secrete-5678", "sandbox", "superadmin"))
+            self.assertTrue(connected["connected"])
+            self.assertTrue(connected["sandbox_pilot"])
+            self.assertEqual(connected["environment"], "sandbox")
+            self.configure()
+            account = self.fresh_account()
+            self.assertTrue(self.service.offered(account))
+            self.assertTrue(self.service.public_options(account)["available"])
+            order = self.make_order(account)
+            shipped = run(self.service.ship(account, order, {}))
+            self.assertEqual(shipped["boxtal_order_id"], "bxt-1")
+            categories = run(self.service.content_categories(account))
+            self.assertEqual(categories["categories"][0]["code"], "CAT1")
+
+    def test_pilote_sandbox_cles_production_refusees_sans_appel(self):
+        with unittest.mock.patch.dict(os.environ, {"BOXTAL_ENABLED": ""}):
+            with self.assertRaises(BoxtalError) as raised:
+                run(self.service.connect(
+                    self.fresh_account(), "cle-acces-1234", "cle-secrete-5678", "production", "superadmin"))
+            self.assertEqual(raised.exception.code, "boxtal_sandbox_pilot_only")
+            self.assertEqual(self.api.calls, [])
+            self.assertFalse(self.service.status(self.fresh_account(), actor_role="superadmin")["connected"])
+
+    def test_pilote_sandbox_autre_commercant_refuse(self):
+        with unittest.mock.patch.dict(os.environ, {"BOXTAL_ENABLED": ""}):
+            status = self.service.status(self.account, actor_role="shopkeeper")
+            self.assertFalse(status["sandbox_pilot"])
+            self.assertFalse(status["available"])
+            self.assertEqual(status["reason_code"], "platform_disabled")
+            with self.assertRaises(BoxtalError) as raised:
+                run(self.service.connect(
+                    self.fresh_account(), "cle-acces-1234", "cle-secrete-5678", "sandbox", "shopkeeper"))
+            self.assertEqual(raised.exception.code, "boxtal_disabled")
+            self.assertEqual(self.api.calls, [])
+
+    def test_pilote_sandbox_liste_blanche_serveur(self):
+        with unittest.mock.patch.dict(os.environ, {
+            "BOXTAL_ENABLED": "", "BOXTAL_SANDBOX_PILOT_ACCOUNT_IDS": "acct_1",
+        }):
+            connected = run(self.service.connect(
+                self.fresh_account(), "cle-acces-1234", "cle-secrete-5678", "sandbox"))
+            self.assertTrue(connected["sandbox_pilot"])
+
+    def test_flag_ferme_cles_production_connectees_aucun_appel(self):
+        # Connecté en production interrupteur ouvert, puis fermeture : plus
+        # aucun appel Boxtal, ni étiquette ni webhook traité.
+        run(self.service.connect(self.fresh_account(), "cle-acces-1234", "cle-secrete-5678", "production"))
+        self.configure()
+        account = self.fresh_account()
+        order = self.make_order(account)
+        hook_id, secret = self.hook()
+        raw, signature = self.signed(secret, {
+            "id": "evt-pilote", "type": "TRACKING_CHANGED",
+            "data": {"externalId": "eord_abc123", "status": "DELIVERED"},
+        })
+        with unittest.mock.patch.dict(os.environ, {"BOXTAL_ENABLED": ""}):
+            self.assertFalse(self.service.offered(account))
+            with self.assertRaises(BoxtalError) as raised:
+                run(self.service.ship(account, order, {}))
+            self.assertEqual(raised.exception.code, "boxtal_disabled")
+            self.assertEqual(run(self.service.handle_event(hook_id, signature, raw)), {"handled": False})
+        self.assertNotIn("create_shipping_order", self.api.calls)
+
     def test_non_eligible_hors_france_euro(self):
         account = {**self.account, "country_code": "SN", "currency": "XOF"}
         status = self.service.status(account)

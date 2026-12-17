@@ -41,6 +41,9 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
   const [showMissing, setShowMissing] = useState(false);
   const mountedRef = useRef(true);
   const draftReadyRef = useRef(false);
+  // Pilote sandbox : interrupteur global fermé, mais boutique test autorisée à se
+  // connecter en test uniquement (aucune étiquette réelle).
+  const sandboxPilot = Boolean(status?.sandbox_pilot) && status?.platform_enabled === false;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -106,7 +109,7 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
     }
     setBusy('connect');
     try {
-      const next = await ecommerce.connectBoxtal({ access_key: accessKey.trim(), secret_key: secretKey.trim(), environment });
+      const next = await ecommerce.connectBoxtal({ access_key: accessKey.trim(), secret_key: secretKey.trim(), environment: sandboxPilot ? 'sandbox' : environment });
       // Les clés ne restent jamais dans l'écran après la connexion.
       setAccessKey('');
       setSecretKey('');
@@ -314,10 +317,19 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
                 </>
               ))}
               {step(t('boxtal_settings.step4_title'), t('boxtal_settings.step4_desc'))}
-              <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
-                {chip(t('boxtal_settings.environment_production'), environment === 'production', () => setEnvironment('production'))}
-                {chip(t('boxtal_settings.environment_sandbox'), environment === 'sandbox', () => setEnvironment('sandbox'))}
-              </View>
+              {sandboxPilot ? (
+                <>
+                  <Text style={muted}>{t('boxtal_settings.sandbox_pilot_note')}</Text>
+                  <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
+                    {chip(t('boxtal_settings.environment_sandbox'), true, () => setEnvironment('sandbox'))}
+                  </View>
+                </>
+              ) : (
+                <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
+                  {chip(t('boxtal_settings.environment_production'), environment === 'production', () => setEnvironment('production'))}
+                  {chip(t('boxtal_settings.environment_sandbox'), environment === 'sandbox', () => setEnvironment('sandbox'))}
+                </View>
+              )}
               {field(t('boxtal_settings.access_key'), accessKey, setAccessKey, { autoCapitalize: 'none' })}
               {field(t('boxtal_settings.secret_key'), secretKey, setSecretKey, { autoCapitalize: 'none', secure: true })}
               <TouchableOpacity
