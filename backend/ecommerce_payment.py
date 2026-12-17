@@ -292,13 +292,17 @@ def new_payment(method: str) -> Dict[str, Any]:
 def action_required_query() -> Dict[str, Any]:
     """Commandes qui attendent un geste du commerçant (même règle que « Prochaine étape » dans l'application) :
     paiement annoncé à vérifier, commande à confirmer ou à préparer, ou livraison à enregistrer hors Denkma.
-    Une livraison Denkma en cours ne demande rien : la commande passe à « Livrée » toute seule."""
+    Une livraison Denkma en cours ne demande rien : la commande passe à « Livrée » toute seule.
+    Même règle pour Boxtal une fois l'étiquette créée ; sans étiquette, le geste reste à faire."""
     return {
         "status": {"$nin": ["delivered", *CLOSED_WITHOUT_SALE]},
         "$or": [
             {"payment.status": DECLARED},
             {"status": {"$in": ["pending", "confirmed", "preparing"]}},
-            {"delivery.provider": {"$ne": "denkma"}},
+            {"delivery.provider": {"$nin": ["denkma", "boxtal"]}},
+            # Boxtal sans étiquette (ou étiquette annulée) : l'expédition reste à créer.
+            {"delivery.provider": "boxtal", "delivery.boxtal_order_id": None},
+            {"delivery.provider": "boxtal", "delivery.status": "cancelled"},
         ],
     }
 
