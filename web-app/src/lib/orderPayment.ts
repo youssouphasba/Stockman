@@ -1,14 +1,16 @@
 // Paiement d'une commande en ligne, côté commerçant : le client paie le commerçant directement
-// (carte via Stripe Connect, Wave, Orange Money ou à la livraison) et Stockman suit seulement l'état.
+// (en ligne via Stripe Connect, Wave, Orange Money ou à la livraison) et Stockman suit seulement l'état.
 // Ce fichier dit aussi quelle est la prochaine étape d'une commande, pour que l'écran ne mette en
 // avant qu'un seul geste. La copie web-app/src/lib/orderPayment.ts doit rester alignée sur ces règles.
 
 export type OrderPayment = {
   method?: string | null;
+  // Moyen précis utilisé chez Stripe (card, revolut_pay, sepa_debit…), quand il est connu.
+  method_type?: string | null;
   status?: string | null;
   declared_at?: string | null;
   paid_at?: string | null;
-  // Paiement par carte Stripe : montants en centimes, état du remboursement et du litige.
+  // Paiement en ligne Stripe : montants en centimes, état du remboursement et du litige.
   refund_status?: 'none' | 'partial' | 'full' | string | null;
   refunded_amount_minor?: number | null;
   amount_minor?: number | null;
@@ -53,7 +55,7 @@ export function walletLabel(method?: string | null): string | null {
   return WALLETS[method || ''] || null;
 }
 
-// --- Paiement par carte (Stripe Connect) -------------------------------------------------------
+// --- Paiement en ligne (Stripe Connect) -------------------------------------------------------
 // Le client paie sur la page sécurisée de Stripe et l'argent arrive directement sur le compte
 // Stripe du commerçant. La confirmation vient de Stripe : jamais de « Paiement reçu » manuel,
 // jamais d'annulation de la confirmation. Pour rendre l'argent, on rembourse par Stripe.
@@ -69,7 +71,7 @@ export function hasActiveDispute(order: OrderLike | null | undefined): boolean {
   return isStripePayment(order) && ACTIVE_DISPUTES.includes(order?.payment?.dispute_status || '');
 }
 
-// Montant payé par carte, en centimes. Null tant que Stripe ne l'a pas confirmé.
+// Montant payé en ligne, en centimes. Null tant que Stripe ne l'a pas confirmé.
 export function stripePaidMinor(order: OrderLike | null | undefined): number | null {
   const amount = order?.payment?.amount_minor;
   return typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? Math.trunc(amount) : null;
@@ -94,7 +96,7 @@ export function isFullyRefunded(order: OrderLike | null | undefined): boolean {
   return remaining !== null && remaining === 0 && stripeRefundedMinor(order) > 0;
 }
 
-// Remboursement possible : commande payée par carte, reste à rembourser, pas de litige ouvert
+// Remboursement possible : commande payée en ligne, reste à rembourser, pas de litige ouvert
 // (pendant un litige, c'est Stripe et la banque du client qui tranchent, on ne rembourse pas en plus).
 export function canRefundStripe(order: OrderLike | null | undefined): boolean {
   if (!isStripePayment(order) || !isPaid(order) || hasActiveDispute(order)) return false;
@@ -103,7 +105,7 @@ export function canRefundStripe(order: OrderLike | null | undefined): boolean {
   return remaining === null || remaining > 0;
 }
 
-// Annuler une commande payée par carte sans avoir tout remboursé laisserait le client payé sans
+// Annuler une commande payée en ligne sans avoir tout remboursé laisserait le client payé sans
 // commande : l'annulation attend le remboursement intégral.
 export function stripeCancelBlocked(order: OrderLike | null | undefined): boolean {
   return isStripePayment(order) && isPaid(order) && !isFullyRefunded(order);
@@ -169,7 +171,7 @@ export function paymentState(order: OrderLike | null | undefined): { label: stri
       };
     }
     if (isFullyRefunded(order)) {
-      return { label: tr('stripe_refunded_full', 'Remboursée intégralement'), tone: 'neutral', hint: tr('stripe_refunded_full_hint', 'Le client a été remboursé de {{amount}} par Stripe, sur sa carte.', { amount: formatMinorAmount(stripeRefundedMinor(order)) }) };
+      return { label: tr('stripe_refunded_full', 'Remboursée intégralement'), tone: 'neutral', hint: tr('stripe_refunded_full_hint', 'Le client a été remboursé de {{amount}} par Stripe, sur son moyen de paiement.', { amount: formatMinorAmount(stripeRefundedMinor(order)) }) };
     }
     if (payment?.refund_status === 'partial' || stripeRefundedMinor(order) > 0) {
       const remaining = stripeRefundRemainingMinor(order);
@@ -182,9 +184,9 @@ export function paymentState(order: OrderLike | null | undefined): { label: stri
       };
     }
     if (payment?.status === 'paid') {
-      return { label: tr('stripe_paid', 'Payée par carte'), tone: 'success', hint: tr('stripe_paid_hint', 'Paiement confirmé par Stripe. L’argent arrive directement sur votre compte Stripe, selon son calendrier de versement.') };
+      return { label: tr('stripe_paid', 'Payée en ligne'), tone: 'success', hint: tr('stripe_paid_hint', 'Paiement confirmé par Stripe. L’argent arrive directement sur votre compte Stripe, selon son calendrier de versement.') };
     }
-    return { label: tr('stripe_expected', 'Paiement par carte attendu'), tone: 'progress', hint: tr('stripe_expected_hint', 'Le client paie sur la page sécurisée de Stripe. La confirmation arrivera automatiquement ici : rien à confirmer à la main.') };
+    return { label: tr('stripe_expected', 'Paiement en ligne attendu'), tone: 'progress', hint: tr('stripe_expected_hint', 'Le client paie sur la page sécurisée de Stripe. La confirmation arrivera automatiquement ici : rien à confirmer à la main.') };
   }
   if (payment?.status === 'paid') return { label: tr('paid', 'Payée'), tone: 'success', hint: tr('paid_hint', 'Vous avez confirmé avoir reçu le paiement.') };
   // Autoriser l'expédition n'est pas confirmer l'encaissement : le paiement reste à suivre.
@@ -197,12 +199,12 @@ export function paymentState(order: OrderLike | null | undefined): { label: stri
 }
 
 export function canConfirmPayment(order: OrderLike | null | undefined): boolean {
-  // Un paiement par carte est confirmé par Stripe, jamais à la main.
+  // Un paiement en ligne est confirmé par Stripe, jamais à la main.
   return Boolean(order) && !isStripePayment(order) && !isPaid(order) && !['cancelled', 'rejected'].includes(order?.status || '');
 }
 
 export function canUndoPayment(order: OrderLike | null | undefined): boolean {
-  // Un paiement par carte ne s'annule pas : il se rembourse par Stripe.
+  // Un paiement en ligne ne s'annule pas : il se rembourse par Stripe.
   return !isStripePayment(order) && isPaid(order) && !CLOSED.includes(order?.status || '');
 }
 
@@ -212,8 +214,8 @@ export function unpaidReadyWarning(order: OrderLike | null | undefined): string 
   if (isPaid(order)) return null;
   if (isStripePayment(order)) {
     return usesDenkma(order)
-      ? tr('unpaid_ready_stripe_denkma', 'Le client n’a pas encore payé par carte. Demander quand même le livreur Denkma ?')
-      : tr('unpaid_ready_stripe', 'Le client n’a pas encore payé par carte. Marquer quand même la commande comme prête ?');
+      ? tr('unpaid_ready_stripe_denkma', 'Le client n’a pas encore payé en ligne. Demander quand même le livreur Denkma ?')
+      : tr('unpaid_ready_stripe', 'Le client n’a pas encore payé en ligne. Marquer quand même la commande comme prête ?');
   }
   if (!wallet) return null;
   return usesDenkma(order)
@@ -240,7 +242,7 @@ export function nextStep(order: OrderLike | null | undefined): NextStep | null {
       return { action: 'payment', label: tr('step_payment', 'Paiement reçu'), hint: tr('step_wallet_hint', 'Dès que le paiement {{wallet}} du client est arrivé, confirmez-le : la commande sera confirmée du même geste.', { wallet }) };
     }
     if (isStripePayment(order) && !isPaid(order)) {
-      return { action: 'confirm', label: tr('step_confirm', 'Confirmer la commande'), hint: tr('step_confirm_stripe_hint', 'Le client n’a pas encore payé par carte : la confirmation de Stripe arrivera automatiquement. Confirmez seulement si vous acceptez de préparer avant le paiement.') };
+      return { action: 'confirm', label: tr('step_confirm', 'Confirmer la commande'), hint: tr('step_confirm_stripe_hint', 'Le client n’a pas encore payé en ligne : la confirmation de Stripe arrivera automatiquement. Confirmez seulement si vous acceptez de préparer avant le paiement.') };
     }
     return { action: 'confirm', label: tr('step_confirm', 'Confirmer la commande'), hint: order.payment?.method === 'on_delivery' ? tr('step_confirm_on_delivery_hint', 'Le client paiera à la livraison. Confirmez si vous acceptez la commande.') : tr('step_confirm_hint', 'Confirmez la commande pour commencer à la préparer.') };
   }

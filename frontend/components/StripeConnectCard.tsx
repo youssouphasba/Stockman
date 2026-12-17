@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
-import { ecommerce, type StripeConnectStatus } from '../services/api';
+import { ecommerce, type StripeConnectStatus, type StripePaymentMethod } from '../services/api';
 import { stripeConnectView, type StripeConnectTone } from '../utils/stripeConnect';
 
 type Props = {
@@ -13,7 +13,7 @@ type Props = {
   onFeedback: (message: string, tone?: 'success' | 'error') => void;
 };
 
-// Paiement par carte Stripe Connect, dans les réglages de la boutique en ligne. Le commerçant a
+// Paiement en ligne Stripe Connect, dans les réglages de la boutique en ligne. Le commerçant a
 // son propre compte Stripe Express : l'argent des clients y arrive directement, Stockman prend
 // 0 % de commission et Stripe prélève ses frais. Aucun SDK Stripe ici : l'inscription et le
 // tableau de bord s'ouvrent dans le navigateur, par un lien généré au moment du clic.
@@ -24,6 +24,8 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [methods, setMethods] = useState<StripePaymentMethod[] | null>(null);
+  const [methodsError, setMethodsError] = useState(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -125,6 +127,31 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
   }
 
   const view = stripeConnectView(status);
+
+  // Les moyens proposés aux clients, choisis par le commerçant dans les limites de la
+  // plateforme. Chargés seulement quand le compte peut encaisser.
+  useEffect(() => {
+    if (!view.canManagePaymentMethods || methods !== null) return;
+    let cancelled = false;
+    ecommerce.getStripePaymentMethods()
+      .then((result) => { if (!cancelled && mountedRef.current) { setMethods(result.methods || []); setMethodsError(false); } })
+      .catch(() => { if (!cancelled && mountedRef.current) setMethodsError(true); });
+    return () => { cancelled = true; };
+  }, [view.canManagePaymentMethods, methods]);
+
+  async function toggleMethod(method: StripePaymentMethod, enabled: boolean) {
+    if (busy) return;
+    setBusy(`method:${method.id}`);
+    try {
+      const result = await ecommerce.setStripePaymentMethod(method.id, enabled);
+      if (mountedRef.current) setMethods(result.methods || []);
+      onFeedback(t(enabled ? 'stripe_connect.method_enabled' : 'stripe_connect.method_disabled'), 'success');
+    } catch (error: any) {
+      onFeedback(error?.message || t('stripe_connect.save_error'), 'error');
+    } finally {
+      if (mountedRef.current) setBusy(null);
+    }
+  }
   const toneColor = (tone: StripeConnectTone) => (
     tone === 'success' ? colors.success
       : tone === 'danger' ? colors.danger
@@ -145,7 +172,7 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
     >
       {busy === kind
         ? <ActivityIndicator color="#FFFFFF" />
-        : <Ionicons name="card-outline" size={18} color="#FFFFFF" />}
+        : <Ionicons name="wallet-outline" size={18} color="#FFFFFF" />}
       <Text style={{ color: '#FFFFFF', fontSize: FontSize.sm, fontWeight: '700', textAlign: 'center' }}>
         {busy === kind ? t('stripe_connect.opening') : label}
       </Text>
@@ -155,7 +182,7 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
   return (
     <View style={{ gap: Spacing.sm, marginTop: Spacing.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
-        <Ionicons name="card-outline" size={20} color={colors.primary} />
+        <Ionicons name="wallet-outline" size={20} color={colors.primary} />
         <Text style={[styles.settingLabel, { fontWeight: '700', flex: 1 }]}>{t('stripe_connect.title')}</Text>
       </View>
       <Text style={muted}>{t('stripe_connect.subtitle')}</Text>
@@ -215,6 +242,42 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
                 trackColor={{ false: colors.divider, true: colors.primary + '66' }}
                 thumbColor={status.enabled ? colors.primary : colors.textMuted}
               />
+            </View>
+          ) : null}
+
+          {view.canManagePaymentMethods ? (
+            <View style={{ gap: Spacing.xs, marginTop: Spacing.sm }}>
+              <Text style={[styles.settingLabel, { fontWeight: '700' }]}>{t('stripe_connect.methods_title')}</Text>
+              <Text style={muted}>{t('stripe_connect.methods_hint')}</Text>
+              {methods === null && !methodsError ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 44 }}>
+                  <ActivityIndicator color={colors.primary} />
+                  <Text style={muted}>{t('stripe_connect.methods_loading')}</Text>
+                </View>
+              ) : methodsError ? (
+                <Text style={[muted, { color: colors.warning }]}>{t('stripe_connect.methods_error')}</Text>
+              ) : (methods || []).map((method) => (
+                <View key={method.id} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48, opacity: method.overridable ? 1 : 0.55 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.settingLabel}>{method.label}</Text>
+                    {method.warning ? (
+                      <Text style={[muted, { color: colors.warning }]}>{t(`stripe_connect.method_warning_${method.warning_code || method.id}`, { defaultValue: method.warning })}</Text>
+                    ) : !method.overridable ? (
+                      <Text style={muted}>{t('stripe_connect.method_locked')}</Text>
+                    ) : method.enabled && !method.available ? (
+                      <Text style={muted}>{t('stripe_connect.method_pending')}</Text>
+                    ) : null}
+                  </View>
+                  <Switch
+                    value={Boolean(method.enabled)}
+                    onValueChange={(value) => void toggleMethod(method, value)}
+                    disabled={Boolean(busy) || !canEdit || !method.overridable}
+                    accessibilityLabel={method.label}
+                    trackColor={{ false: colors.divider, true: colors.primary + '66' }}
+                    thumbColor={method.enabled ? colors.primary : colors.textMuted}
+                  />
+                </View>
+              ))}
             </View>
           ) : null}
 

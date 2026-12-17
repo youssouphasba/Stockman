@@ -2,10 +2,10 @@
 
 /* eslint-disable @next/next/no-img-element -- logo d'opérateur : petit fichier statique, déjà à sa taille d'affichage. */
 // Paiement d'une commande dans la boutique. Le client paie le commerçant directement, une seule
-// fois (articles et livraison) : par carte sur la page sécurisée de Stripe (compte du commerçant),
+// fois (articles et livraison) : en ligne sur la page sécurisée de Stripe (compte du commerçant, moyens choisis par lui),
 // sur son compte Wave ou Orange Money, ou à la livraison.
-// Avant la commande : le choix du mode, la carte en premier quand elle est proposée. Après :
-// pour la carte, le bouton qui ouvre Stripe puis la confirmation automatique ; pour Wave et
+// Avant la commande : le choix du mode, le paiement en ligne en premier quand il est proposé. Après :
+// pour le paiement en ligne, le bouton qui ouvre Stripe puis la confirmation automatique ; pour Wave et
 // Orange Money, le montant, le numéro à copier, « J'ai payé », puis la confirmation de la boutique.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, CreditCard, ExternalLink, Loader2, QrCode, RefreshCw } from 'lucide-react';
@@ -18,10 +18,13 @@ export type PaymentWallet = {
     link?: string | null;
     has_qr_api?: boolean;
 };
-// Moyens proposés par la boutique. wallets peut être vide (boutique carte seule, en France) ;
-// card.available dit si le paiement par carte Stripe est proposé. Absent : pas de carte.
+// Moyens proposés par la boutique. wallets peut être vide (boutique en zone euro, paiement en ligne seul) ;
+// stripe.available dit si le paiement en ligne Stripe est proposé. Absent : pas de paiement en ligne.
 export type PaymentOptions = {
     wallets: PaymentWallet[];
+    // Paiement en ligne Stripe (moyens choisis par le commerçant). card est l'ancien nom,
+    // gardé pour les réponses serveur antérieures.
+    stripe?: { available: boolean } | null;
     card?: { available: boolean } | null;
     on_delivery: boolean;
 };
@@ -29,7 +32,7 @@ export type PaymentOptions = {
 export const CARD_METHOD = 'stripe';
 
 export function cardAvailable(options: PaymentOptions | null | undefined): boolean {
-    return options?.card?.available === true;
+    return options?.stripe?.available === true || options?.card?.available === true;
 }
 export type PaymentStatus = 'awaiting' | 'declared' | 'paid';
 
@@ -44,7 +47,7 @@ export type PlacedOrder = {
     method: string;
     status: PaymentStatus;
     orderStatus: string;
-    // Paiement par carte : remboursement et litige, tels que le serveur les rapporte.
+    // Paiement en ligne : remboursement et litige, tels que le serveur les rapporte.
     refundStatus?: string | null;
     refundedAmountMinor?: number | null;
     amountMinor?: number | null;
@@ -114,7 +117,7 @@ export function offeredPaymentMethod(options: PaymentOptions | null | undefined,
     return offered ? chosen : defaultPaymentMethod(options);
 }
 
-// La carte d'abord quand elle est proposée (boutiques en France), puis Wave et Orange Money,
+// Le paiement en ligne d'abord quand il est proposé (boutiques de la zone euro), puis Wave et Orange Money,
 // puis le paiement à la livraison.
 export function defaultPaymentMethod(options: PaymentOptions | null | undefined): string | null {
     if (!options) return null;
@@ -230,7 +233,7 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
     }, [merge, orderId, save, settled, slug, stripeReturn, token]);
 
     const declare = useCallback(async () => {
-        // Une commande par carte se confirme chez Stripe, jamais par une déclaration du client.
+        // Une commande payée en ligne se confirme chez Stripe, jamais par une déclaration du client.
         if (!orderId || !token || placed?.method === CARD_METHOD) return;
         setDeclaring(true);
         setError(null);
@@ -269,7 +272,7 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
     // une adresse. Dans l'aperçu privé, aucune session n'est créée.
     const startStripeCheckout = useCallback(async () => {
         if (!enabled) {
-            setCheckoutError('Aperçu privé : le paiement par carte est désactivé.');
+            setCheckoutError('Aperçu privé : le paiement en ligne est désactivé.');
             return;
         }
         if (!orderId || !token || !slug || startingCheckout) return;
@@ -282,17 +285,17 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
             );
             const data = await response.json().catch(() => null);
             if (!response.ok) {
-                throw new Error(typeof data?.detail === 'string' ? data.detail : 'Impossible d’ouvrir le paiement par carte pour le moment.');
+                throw new Error(typeof data?.detail === 'string' ? data.detail : 'Impossible d’ouvrir le paiement en ligne pour le moment.');
             }
             const url = typeof data?.url === 'string' ? data.url : typeof data?.checkout_url === 'string' ? data.checkout_url : '';
             let parsed: URL | null = null;
             try { parsed = new URL(url); } catch { parsed = null; }
             if (!parsed || parsed.protocol !== 'https:' || !(parsed.hostname === 'stripe.com' || parsed.hostname.endsWith('.stripe.com'))) {
-                throw new Error('Le paiement par carte n’a pas renvoyé d’adresse sécurisée. Réessayez dans un instant.');
+                throw new Error('Le paiement en ligne n’a pas renvoyé d’adresse sécurisée. Réessayez dans un instant.');
             }
             window.location.assign(parsed.toString());
         } catch (err) {
-            setCheckoutError(err instanceof Error && err.message ? err.message : 'Impossible d’ouvrir le paiement par carte pour le moment.');
+            setCheckoutError(err instanceof Error && err.message ? err.message : 'Impossible d’ouvrir le paiement en ligne pour le moment.');
             // L'état a pu changer entre-temps (déjà payée, annulée) : le relire avant de réessayer.
             void refresh();
             setStartingCheckout(false);
@@ -365,14 +368,14 @@ export function PaymentChoice({ options, value, onChange, variant }: {
     variant: Variant;
 }) {
     const s = STYLES[variant];
-    // La carte en premier quand la boutique la propose, y compris sans aucun compte Wave ou
-    // Orange Money (boutique carte seule).
+    // Le paiement en ligne en premier quand la boutique le propose, y compris sans aucun compte Wave ou
+    // Orange Money.
     const choices = [
         ...(cardAvailable(options) ? [{
             id: CARD_METHOD,
             wallet: null as string | null,
-            label: 'Payer par carte',
-            text: 'Vous payez sur la page sécurisée de Stripe, juste après la commande. L’argent va directement à la boutique.',
+            label: 'Payer en ligne (Stripe)',
+            text: 'Carte et autres moyens acceptés par la boutique, sur la page sécurisée de Stripe, juste après la commande. L’argent va directement à la boutique.',
         }] : []),
         ...options.wallets.map((wallet) => ({
             id: wallet.id,
@@ -655,13 +658,13 @@ export function OrderPaymentPanel({ state, options, variant, format, preview }: 
         <div className="space-y-3">
             {state.stripeReturn === 'return' ? (
                 <div role="status" className={s.good}>
-                    <p className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Nous confirmons votre paiement par carte…</p>
+                    <p className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Nous confirmons votre paiement…</p>
                     <p className={`mt-1 font-normal ${s.muted}`}>Stripe vient de vous ramener ici. La confirmation arrive dans quelques instants et s’affichera sur cette page toute seule : ne payez pas une deuxième fois.</p>
                 </div>
             ) : state.stripeReturn === 'cancelled' ? (
                 <p role="status" className={s.box}>Paiement abandonné sur la page Stripe : cette tentative n’a rien débité. Votre commande est gardée, vous pouvez réessayer quand vous voulez.</p>
             ) : (
-                <p className={s.muted}>Payez {amount} par carte sur la page sécurisée de Stripe. Vous reviendrez ensuite ici, où la confirmation s’affichera toute seule.</p>
+                <p className={s.muted}>Payez {amount} sur la page sécurisée de Stripe. Vous reviendrez ensuite ici, où la confirmation s’affichera toute seule.</p>
             )}
             <button
                 type="button"
@@ -677,11 +680,11 @@ export function OrderPaymentPanel({ state, options, variant, format, preview }: 
                         : state.stripeReturn === 'return'
                             ? 'Le paiement a échoué chez Stripe ? Réessayer'
                             : state.stripeReturn === 'cancelled'
-                                ? `Réessayer : payer ${amount} par carte`
-                                : `Payer ${amount} par carte`}
+                                ? `Réessayer : payer ${amount} en ligne`
+                                : `Payer ${amount} en ligne`}
             </button>
             {state.checkoutError && <p role="alert" className={s.error}>{state.checkoutError}</p>}
-            <p className={`text-xs leading-5 ${s.muted}`}>Paiement traité par Stripe pour le compte de la boutique : vos coordonnées de carte ne passent jamais par ce site.</p>
+            <p className={`text-xs leading-5 ${s.muted}`}>Paiement traité par Stripe pour le compte de la boutique : vos coordonnées de paiement ne passent jamais par ce site.</p>
         </div>
     );
 
@@ -697,12 +700,12 @@ export function OrderPaymentPanel({ state, options, variant, format, preview }: 
                 <p role="status" className={s.error}>La boutique a annulé cette commande. Ne payez pas ; contactez-la si vous avez déjà payé.</p>
             ) : placed.status === 'paid' ? (
                 <div role="status" className={s.good}>
-                    <p><Check className="mr-2 inline h-4 w-4" aria-hidden="true" />{isCard ? 'Paiement par carte confirmé. Votre commande est en préparation.' : 'Paiement confirmé par la boutique. Votre commande est en préparation.'}</p>
+                    <p><Check className="mr-2 inline h-4 w-4" aria-hidden="true" />{isCard ? 'Paiement en ligne confirmé. Votre commande est en préparation.' : 'Paiement confirmé par la boutique. Votre commande est en préparation.'}</p>
                     {refundedMinor > 0 && (
                         <p className={`mt-1 font-normal ${s.muted}`}>
                             {placed.refundStatus === 'full'
-                                ? `La boutique vous a remboursé intégralement (${format(refundedMinor / 100, placed.currency)}) sur votre carte.`
-                                : `La boutique vous a remboursé ${format(refundedMinor / 100, placed.currency)} sur votre carte.`}
+                                ? `La boutique vous a remboursé intégralement (${format(refundedMinor / 100, placed.currency)}) sur votre moyen de paiement.`
+                                : `La boutique vous a remboursé ${format(refundedMinor / 100, placed.currency)} sur votre moyen de paiement.`}
                         </p>
                     )}
                 </div>

@@ -1,6 +1,6 @@
 'use client';
 
-// Paiement par carte des commandes en ligne, via Stripe Connect (compte Express du commerçant).
+// Paiement en ligne des commandes, via Stripe Connect (compte Express du commerçant).
 // Le client paie directement le compte Stripe du commerçant : Stockman ne détient jamais les
 // fonds et ne prend aucune commission. L'inscription, l'espace commerçant et la page de paiement
 // sont hébergés par Stripe ; Stockman ne fait que demander des liens au serveur et les ouvrir.
@@ -8,11 +8,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, CheckCircle2, CreditCard, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
-import { ecommerce as ecommerceApi, type StripeConnectStatus } from '../services/api';
+import { ecommerce as ecommerceApi, type StripeConnectStatus, type StripePaymentMethod } from '../services/api';
 import { useFeedback } from './ui/Feedback';
 import Button from './ui/Button';
 
-type BusyAction = 'onboarding' | 'dashboard' | 'enabled' | 'disconnect' | 'refresh' | null;
+type BusyAction = 'onboarding' | 'dashboard' | 'enabled' | 'disconnect' | 'refresh' | `method:${string}` | null;
 
 // Un lien Stripe ne s'ouvre que s'il mène bien chez Stripe, en HTTPS.
 function isStripeUrl(value: string): boolean {
@@ -35,6 +35,8 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const [busy, setBusy] = useState<BusyAction>(null);
+    const [methods, setMethods] = useState<StripePaymentMethod[] | null>(null);
+    const [methodsError, setMethodsError] = useState<string | null>(null);
     const lastSyncRef = useRef(0);
     const mountedRef = useRef(true);
 
@@ -54,7 +56,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
             applyStatus(await ecommerceApi.getStripeConnectStatus(refresh));
         } catch (err: any) {
             if (!mountedRef.current) return;
-            setLoadError(err?.message || t('stripe_connect.load_error', 'Impossible de lire l’état du paiement par carte pour le moment.'));
+            setLoadError(err?.message || t('stripe_connect.load_error', 'Impossible de lire l’état du paiement en ligne pour le moment.'));
         } finally {
             if (mountedRef.current) setLoading(false);
         }
@@ -83,6 +85,32 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
             document.removeEventListener('visibilitychange', onVisibility);
         };
     }, [load]);
+
+    const canManageMethods = Boolean(status?.connected && status.charges_enabled && status.payment_methods_available !== false && status.reason_code !== 'closed' && status.reason_code !== 'disconnected');
+    useEffect(() => {
+        if (!canManageMethods || methods !== null) return;
+        let cancelled = false;
+        ecommerceApi.getStripePaymentMethods()
+            .then((result) => { if (!cancelled && mountedRef.current) { setMethods(result.methods || []); setMethodsError(null); } })
+            .catch((err: any) => { if (!cancelled && mountedRef.current) setMethodsError(err?.message || t('stripe_connect.methods_error', 'Impossible de lire vos moyens de paiement pour le moment.')); });
+        return () => { cancelled = true; };
+    }, [canManageMethods, methods, t]);
+
+    const toggleMethod = async (method: StripePaymentMethod, enabled: boolean) => {
+        setBusy(`method:${method.id}`);
+        setActionError(null);
+        try {
+            const result = await ecommerceApi.setStripePaymentMethod(method.id, enabled);
+            if (mountedRef.current) setMethods(result.methods || []);
+            onNotice?.('success', enabled
+                ? t('stripe_connect.method_enabled', 'Ce moyen de paiement est proposé à vos clients.')
+                : t('stripe_connect.method_disabled', 'Ce moyen de paiement n’est plus proposé à vos clients.'));
+        } catch (err: any) {
+            setActionError(err?.message || t('stripe_connect.methods_save_error', 'Impossible de changer ce moyen de paiement pour le moment.'));
+        } finally {
+            if (mountedRef.current) setBusy(null);
+        }
+    };
 
     // Le lien est demandé au clic puis ouvert dans un nouvel onglet : il expire vite,
     // il ne doit jamais être gardé en réserve ni réutilisé.
@@ -115,8 +143,8 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
         try {
             applyStatus(await ecommerceApi.setStripeConnectEnabled(enabled));
             onNotice?.('success', enabled
-                ? t('stripe_connect.enabled_notice', 'Le paiement par carte est proposé à vos clients.')
-                : t('stripe_connect.disabled_notice', 'Le paiement par carte n’est plus proposé à vos clients.'));
+                ? t('stripe_connect.enabled_notice', 'Le paiement en ligne est proposé à vos clients.')
+                : t('stripe_connect.disabled_notice', 'Le paiement en ligne n’est plus proposé à vos clients.'));
         } catch (err: any) {
             setActionError(err?.message || t('stripe_connect.enabled_error', 'Impossible de changer ce réglage pour le moment.'));
             void load(true, true);
@@ -128,7 +156,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
     const disconnect = async () => {
         const confirmed = await confirmDialog({
             title: t('stripe_connect.disconnect_title', 'Déconnecter Stripe ?'),
-            message: t('stripe_connect.disconnect_message', 'La carte disparaîtra de votre boutique et vos clients ne pourront plus payer par carte. Votre compte Stripe, votre argent et votre historique restent chez Stripe, et les commandes déjà payées restent remboursables depuis Stockman. Vous pourrez reconnecter le même compte plus tard.'),
+            message: t('stripe_connect.disconnect_message', 'Le paiement en ligne disparaîtra de votre boutique et vos clients ne pourront plus payer en ligne. Votre compte Stripe, votre argent et votre historique restent chez Stripe, et les commandes déjà payées restent remboursables depuis Stockman. Vous pourrez reconnecter le même compte plus tard.'),
             confirmLabel: t('stripe_connect.disconnect_confirm', 'Déconnecter'),
             danger: true,
         });
@@ -137,7 +165,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
         setActionError(null);
         try {
             applyStatus(await ecommerceApi.disconnectStripeConnect());
-            onNotice?.('success', t('stripe_connect.disconnected_notice', 'Stripe est déconnecté : la carte n’est plus proposée dans votre boutique.'));
+            onNotice?.('success', t('stripe_connect.disconnected_notice', 'Stripe est déconnecté : le paiement en ligne n’est plus proposé dans votre boutique.'));
         } catch (err: any) {
             setActionError(err?.message || t('stripe_connect.disconnect_error', 'Impossible de déconnecter Stripe pour le moment.'));
         } finally {
@@ -156,7 +184,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
     const requirementsCount = typeof requirements.entries_count === 'number' ? requirements.entries_count : null;
     const actionRequired = Boolean(status?.requirements_action_required) || reason === 'action_required';
     const onboardingLabel = !status?.connected
-        ? t('stripe_connect.connect', 'Connecter Stripe et activer la carte')
+        ? t('stripe_connect.connect', 'Connecter Stripe')
         : reason === 'disconnected'
             ? t('stripe_connect.reconnect', 'Reconnecter mon compte Stripe')
             : t('stripe_connect.continue_onboarding', 'Continuer l’inscription Stripe');
@@ -166,45 +194,45 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
         if (!status.eligible) {
             return {
                 tone: 'neutral' as const,
-                title: t('stripe_connect.not_eligible_title', 'Carte bancaire : boutiques en France, en euros'),
-                text: t('stripe_connect.not_eligible_text', 'Le paiement par carte Stripe est proposé aux boutiques situées en France et facturant en euros. Votre boutique ne remplit pas encore ces conditions ; vos autres moyens de paiement restent inchangés.'),
+                title: t('stripe_connect.not_eligible_title', 'Paiement en ligne : boutiques de la zone euro, en euros'),
+                text: t('stripe_connect.not_eligible_text', 'Le paiement en ligne Stripe est proposé aux boutiques situées dans la zone euro et facturant en euros. Votre boutique ne remplit pas encore ces conditions ; vos autres moyens de paiement restent inchangés.'),
             };
         }
         if (!status.platform_enabled || !(status.configured ?? status.platform_configured)) {
             return {
                 tone: 'neutral' as const,
-                title: t('stripe_connect.not_open_title', 'Le paiement par carte arrive bientôt'),
-                text: t('stripe_connect.not_open_text', 'Stockman n’a pas encore ouvert le paiement par carte Stripe. Rien à faire de votre côté pour le moment : cette rubrique vous permettra de connecter votre compte dès l’ouverture.'),
+                title: t('stripe_connect.not_open_title', 'Le paiement en ligne arrive bientôt'),
+                text: t('stripe_connect.not_open_text', 'Stockman n’a pas encore ouvert le paiement en ligne Stripe. Rien à faire de votre côté pour le moment : cette rubrique vous permettra de connecter votre compte dès l’ouverture.'),
             };
         }
         if (reason === 'closed') {
             return {
                 tone: 'error' as const,
                 title: t('stripe_connect.closed_title', 'Votre compte Stripe est fermé'),
-                text: t('stripe_connect.closed_text', 'Stripe a fermé ce compte : la carte n’est plus proposée à vos clients. Contactez le support Stockman avant d’en ouvrir un autre.'),
+                text: t('stripe_connect.closed_text', 'Stripe a fermé ce compte : le paiement en ligne n’est plus proposé à vos clients. Contactez le support Stockman avant d’en ouvrir un autre.'),
             };
         }
         if (reason === 'rejected' || reason === 'unsupported') {
             return {
                 tone: 'error' as const,
-                title: t('stripe_connect.rejected_title', 'Stripe ne peut pas activer la carte pour ce compte'),
-                text: t('stripe_connect.rejected_text', 'Après vérification, Stripe n’autorise pas les paiements par carte sur ce compte. Ouvrez votre espace Stripe pour voir le motif et, si possible, le corriger.'),
+                title: t('stripe_connect.rejected_title', 'Stripe ne peut pas activer le paiement en ligne pour ce compte'),
+                text: t('stripe_connect.rejected_text', 'Après vérification, Stripe n’autorise pas les paiements en ligne sur ce compte. Ouvrez votre espace Stripe pour voir le motif et, si possible, le corriger.'),
             };
         }
         if (status.card_available) {
             return {
                 tone: 'success' as const,
-                title: t('stripe_connect.active_title', 'Vos clients peuvent payer par carte'),
+                title: t('stripe_connect.active_title', 'Vos clients peuvent payer en ligne'),
                 text: status.payouts_enabled
-                    ? t('stripe_connect.active_text', 'La carte est proposée dans votre boutique. Stripe verse l’argent directement sur votre compte bancaire, selon son calendrier de versement.')
-                    : t('stripe_connect.active_no_payout_text', 'La carte est proposée dans votre boutique. Les versements vers votre compte bancaire ne sont pas encore actifs : vérifiez votre espace Stripe.'),
+                    ? t('stripe_connect.active_text', 'Le paiement en ligne est proposé dans votre boutique. Stripe verse l’argent directement sur votre compte bancaire, selon son calendrier de versement.')
+                    : t('stripe_connect.active_no_payout_text', 'Le paiement en ligne est proposé dans votre boutique. Les versements vers votre compte bancaire ne sont pas encore actifs : vérifiez votre espace Stripe.'),
             };
         }
         if (status.charges_enabled && !status.enabled) {
             return {
                 tone: 'neutral' as const,
-                title: t('stripe_connect.paused_title', 'Carte prête, mais non proposée'),
-                text: t('stripe_connect.paused_text', 'Votre compte Stripe peut encaisser par carte, mais vous avez retiré ce moyen de paiement de votre boutique. Réactivez-le quand vous voulez.'),
+                title: t('stripe_connect.paused_title', 'Paiement en ligne prêt, mais non proposé'),
+                text: t('stripe_connect.paused_text', 'Votre compte Stripe peut encaisser en ligne, mais vous avez retiré ce moyen de paiement de votre boutique. Réactivez-le quand vous voulez.'),
             };
         }
         if (actionRequired || reason === 'restricted') {
@@ -212,8 +240,8 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                 tone: 'warning' as const,
                 title: t('stripe_connect.action_required_title', 'Stripe attend des informations de votre part'),
                 text: requirementsCount
-                    ? t('stripe_connect.action_required_count_text', 'Il reste {{count}} point(s) à compléter chez Stripe pour activer ou garder la carte. Continuez l’inscription pour les fournir.', { count: requirementsCount })
-                    : t('stripe_connect.action_required_text', 'Continuez l’inscription Stripe pour fournir les informations demandées et activer la carte.'),
+                    ? t('stripe_connect.action_required_count_text', 'Il reste {{count}} point(s) à compléter chez Stripe pour activer ou garder le paiement en ligne. Continuez l’inscription pour les fournir.', { count: requirementsCount })
+                    : t('stripe_connect.action_required_text', 'Continuez l’inscription Stripe pour fournir les informations demandées et activer le paiement en ligne.'),
             };
         }
         if (reason === 'verification_pending') {
@@ -227,13 +255,13 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
             return {
                 tone: 'warning' as const,
                 title: t('stripe_connect.incomplete_title', 'Terminez votre inscription Stripe'),
-                text: t('stripe_connect.incomplete_text', 'Votre compte Stripe est créé, mais l’inscription n’est pas terminée : la carte ne sera proposée à vos clients qu’une fois l’activation confirmée par Stripe.'),
+                text: t('stripe_connect.incomplete_text', 'Votre compte Stripe est créé, mais l’inscription n’est pas terminée : le paiement en ligne ne sera proposé à vos clients qu’une fois l’activation confirmée par Stripe.'),
             };
         }
         return {
             tone: 'neutral' as const,
-            title: t('stripe_connect.not_connected_title', 'Encaissez par carte, directement sur votre compte'),
-            text: t('stripe_connect.not_connected_text', 'Connectez un compte Stripe Express en quelques minutes : vos clients paieront par carte sur la page sécurisée de Stripe, et l’argent arrivera directement sur votre compte, sans passer par Stockman.'),
+            title: t('stripe_connect.not_connected_title', 'Encaissez en ligne, directement sur votre compte'),
+            text: t('stripe_connect.not_connected_text', 'Connectez un compte Stripe Express en quelques minutes : vos clients paieront sur la page sécurisée de Stripe, avec les moyens que vous choisissez, et l’argent arrivera directement sur votre compte, sans passer par Stockman.'),
         };
     })();
 
@@ -250,10 +278,10 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                 <div>
                     <h3 id="stripe-connect-title" className="flex items-center gap-2 text-base font-black text-white">
                         <CreditCard className="h-5 w-5 text-primary" aria-hidden="true" />
-                        {t('stripe_connect.title', 'Paiement par carte (Stripe)')}
+                        {t('stripe_connect.title', 'Paiements en ligne (Stripe)')}
                     </h3>
                     <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-400">
-                        {t('stripe_connect.intro', 'Vos clients paient par carte sur la page sécurisée de Stripe. L’argent est versé directement sur votre compte Stripe, puis sur votre compte bancaire : Stockman ne détient jamais ces fonds et ne prend aucune commission (0 %).')}
+                        {t('stripe_connect.intro', 'Vos clients paient sur la page sécurisée de Stripe, par carte ou avec les autres moyens que vous activez. L’argent est versé directement sur votre compte Stripe, puis sur votre compte bancaire : Stockman ne détient jamais ces fonds et ne prend aucune commission (0 %).')}
                     </p>
                 </div>
                 <button
@@ -270,7 +298,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
             {loading && !status ? (
                 <p role="status" className="flex items-center gap-2 text-sm text-slate-300">
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    {t('stripe_connect.loading', 'Lecture de l’état du paiement par carte…')}
+                    {t('stripe_connect.loading', 'Lecture de l’état du paiement en ligne…')}
                 </p>
             ) : loadError && !status ? (
                 <div role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm leading-6 text-rose-100">
@@ -319,24 +347,70 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                     {showToggle && (
                         <div className="flex items-start justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                             <div>
-                                <p className="text-sm font-black text-white">{t('stripe_connect.toggle_label', 'Proposer la carte dans ma boutique')}</p>
+                                <p className="text-sm font-black text-white">{t('stripe_connect.toggle_label', 'Proposer le paiement en ligne dans ma boutique')}</p>
                                 <p className="mt-1 text-sm leading-6 text-slate-400">
                                     {status.enabled
-                                        ? t('stripe_connect.toggle_on_hint', 'Vos clients voient le paiement par carte en premier au moment de commander.')
-                                        : t('stripe_connect.toggle_off_hint', 'La carte est retirée de votre boutique ; votre compte Stripe reste connecté.')}
+                                        ? t('stripe_connect.toggle_on_hint', 'Vos clients voient le paiement en ligne en premier au moment de commander.')
+                                        : t('stripe_connect.toggle_off_hint', 'Le paiement en ligne est retiré de votre boutique ; votre compte Stripe reste connecté.')}
                                 </p>
                             </div>
                             <button
                                 type="button"
                                 role="switch"
                                 aria-checked={status.enabled}
-                                aria-label={t('stripe_connect.toggle_label', 'Proposer la carte dans ma boutique')}
+                                aria-label={t('stripe_connect.toggle_label', 'Proposer le paiement en ligne dans ma boutique')}
                                 disabled={busy !== null}
                                 onClick={() => void toggleEnabled(!status.enabled)}
                                 className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ${status.enabled ? 'bg-primary' : 'bg-white/15'}`}
                             >
                                 <span aria-hidden="true" className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${status.enabled ? 'left-6' : 'left-1'}`} />
                             </button>
+                        </div>
+                    )}
+
+                    {canManageMethods && (
+                        <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                            <p className="text-sm font-black text-white">{t('stripe_connect.methods_title', 'Moyens de paiement proposés à vos clients')}</p>
+                            <p className="mt-1 text-sm leading-6 text-slate-400">{t('stripe_connect.methods_hint', 'Choisissez les moyens que vos clients voient sur la page de paiement Stripe. Les frais de chaque moyen sont prélevés par Stripe sur vos encaissements ; Stockman prend 0 %.')}</p>
+                            {methods === null && !methodsError ? (
+                                <p role="status" className="mt-3 flex items-center gap-2 text-sm text-slate-300">
+                                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                    {t('stripe_connect.methods_loading', 'Lecture de vos moyens de paiement…')}
+                                </p>
+                            ) : methodsError ? (
+                                <p role="alert" className="mt-3 text-sm leading-6 text-amber-200">{methodsError}</p>
+                            ) : (
+                                <ul className="mt-2 divide-y divide-white/5">
+                                    {(methods || []).map((method) => (
+                                        <li key={method.id} className={`flex items-start justify-between gap-4 py-3 ${method.overridable ? '' : 'opacity-55'}`}>
+                                            <div>
+                                                <p className="text-sm font-bold text-slate-100">{method.label}</p>
+                                                {method.warning ? (
+                                                    <p className="mt-0.5 flex items-start gap-1.5 text-xs leading-5 text-amber-200">
+                                                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                                        {t(`stripe_connect.method_warning_${method.warning_code || method.id}`, method.warning)}
+                                                    </p>
+                                                ) : !method.overridable ? (
+                                                    <p className="mt-0.5 text-xs leading-5 text-slate-500">{t('stripe_connect.method_locked', 'Réglé au niveau de la plateforme, non modifiable ici.')}</p>
+                                                ) : method.enabled && !method.available ? (
+                                                    <p className="mt-0.5 text-xs leading-5 text-slate-500">{t('stripe_connect.method_pending', 'Activé, en attente d’activation par Stripe : vos clients ne le voient pas encore.')}</p>
+                                                ) : null}
+                                            </div>
+                                            <button
+                                                type="button"
+                                                role="switch"
+                                                aria-checked={method.enabled}
+                                                aria-label={method.label}
+                                                disabled={busy !== null || !method.overridable}
+                                                onClick={() => void toggleMethod(method, !method.enabled)}
+                                                className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ${method.enabled ? 'bg-primary' : 'bg-white/15'}`}
+                                            >
+                                                <span aria-hidden="true" className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${method.enabled ? 'left-6' : 'left-1'}`} />
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                         </div>
                     )}
 
@@ -367,7 +441,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-400">
                         <p className="font-black text-slate-200">{t('stripe_connect.money_title', 'Où va l’argent, et qui paie quoi')}</p>
                         <ul className="mt-2 list-disc space-y-1 pl-5">
-                            <li>{t('stripe_connect.money_direct', 'Chaque paiement par carte est versé directement sur votre compte Stripe : Stockman ne reçoit, ne garde et ne reverse jamais cet argent.')}</li>
+                            <li>{t('stripe_connect.money_direct', 'Chaque paiement en ligne est versé directement sur votre compte Stripe : Stockman ne reçoit, ne garde et ne reverse jamais cet argent.')}</li>
                             <li>{t('stripe_connect.money_commission', 'Commission Stockman : 0 %. Vous ne payez que les frais de Stripe, prélevés par Stripe sur vos encaissements selon ses tarifs en vigueur.')}</li>
                             <li>{t('stripe_connect.money_responsibility', 'Vous restez le vendeur : remboursements, litiges clients, TVA et obligations légales de vos ventes vous incombent. Les remboursements se font depuis la commande, dans Stockman.')}</li>
                         </ul>

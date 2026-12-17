@@ -315,7 +315,7 @@ Le POS est votre caisse enregistreuse numérique.
 
 ### 4.2 Choisir le type de transaction
 
-Lors d'une vente en caisse, vous indiquez **comment le client a payé** afin d'avoir un suivi comptable précis. Stockman enregistre le type d'encaissement pour vos rapports. Pour les commandes de votre boutique en ligne, le paiement par carte peut en plus être encaissé via Stripe quand il est activé (voir § 12.8) : l'argent va alors directement sur votre compte Stripe, jamais chez Stockman.
+Lors d'une vente en caisse, vous indiquez **comment le client a payé** afin d'avoir un suivi comptable précis. Stockman enregistre le type d'encaissement pour vos rapports. Pour les commandes de votre boutique en ligne, le paiement en ligne peut en plus être encaissé via Stripe quand il est activé (zone euro, moyens choisis par le commerçant) (voir § 12.8) : l'argent va alors directement sur votre compte Stripe, jamais chez Stockman.
 
 | Type | Icône | Quand l'utiliser |
 |------|-------|-----------------|
@@ -864,15 +864,15 @@ Conformément au RGPD et aux lois de protection des données :
 2. Un fichier JSON complet de toutes vos données est généré.
 3. Téléchargez-le ou partagez-le.
 
-### 12.8 Paiement par carte de la boutique en ligne (France)
+### 12.8 Paiement en ligne de la boutique (zone euro)
 
-Si votre boutique est en France et en euros, vous pouvez accepter la carte bancaire sur votre boutique en ligne, quel que soit votre plan Stockman :
+Si votre boutique est dans la zone euro et en euros, vous pouvez accepter le paiement en ligne sur votre boutique, quel que soit votre plan Stockman :
 
-1. Dans les paramètres de la boutique en ligne, ouvrez la carte **Paiement par carte Stripe** et lancez l'activation.
+1. Dans les paramètres de la boutique en ligne, ouvrez la carte **Paiements en ligne (Stripe)** et lancez l'activation.
 2. Stripe vous demande votre identité et votre compte bancaire sur ses pages sécurisées : le compte Stripe est à votre nom, vous êtes le vendeur.
-3. Une fois le compte vérifié, activez l'option : la carte apparaît sur votre boutique, proposée en premier au client.
+3. Une fois le compte vérifié, activez l'option, puis choisissez vos moyens de paiement (carte, portefeuilles, moyens locaux de votre pays ; prélèvement SEPA et Klarna en option, avec leurs avertissements) : le paiement en ligne apparaît sur votre boutique, proposé en premier au client.
 
-L'argent des commandes est versé directement sur votre compte Stripe puis sur votre compte bancaire. Stockman ne détient jamais ces fonds et ne prend aucune commission ; seuls les frais Stripe s'appliquent. Une commande payée par carte est confirmée automatiquement dès que Stripe confirme le paiement. Vous pouvez rembourser tout ou partie d'une commande depuis son détail ; les frais Stripe du paiement d'origine ne sont pas automatiquement rendus. Au Sénégal, les paiements en ligne restent Wave et Orange Money.
+L'argent des commandes est versé directement sur votre compte Stripe puis sur votre compte bancaire. Stockman ne détient jamais ces fonds et ne prend aucune commission ; seuls les frais Stripe s'appliquent. Une commande payée en ligne est confirmée automatiquement dès que Stripe confirme le paiement ; certains moyens, comme le prélèvement SEPA, confirment avec plusieurs jours de délai : n'expédiez pas avant la confirmation. Vous pouvez rembourser tout ou partie d'une commande depuis son détail ; les frais Stripe du paiement d'origine ne sont pas automatiquement rendus. Au Sénégal, les paiements en ligne restent Wave et Orange Money.
 
 ### 12.9 Supprimer son compte
 

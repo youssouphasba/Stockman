@@ -136,6 +136,29 @@ def create_stripe_connect_router(
         except StripeConnectError as exc:
             _raise(exc)
 
+    @router.get("/api/ecommerce/stripe-connect/payment-methods")
+    async def stripe_connect_payment_methods(response: Response, user: Any = Depends(require_auth)):
+        response.headers.update(NO_STORE)
+        account_doc, _owner_doc = await context(user, money_access=True)
+        try:
+            return await stripe_service.payment_methods(account_doc)
+        except StripeConnectError as exc:
+            _raise(exc)
+
+    @router.put("/api/ecommerce/stripe-connect/payment-methods/{method}")
+    async def stripe_connect_payment_method_update(
+        payload: StripeEnabledRequest,
+        response: Response,
+        method: str = Path(..., pattern="^[a-z][a-z0-9_]{1,60}$"),
+        user: Any = Depends(require_auth),
+    ):
+        response.headers.update(NO_STORE)
+        account_doc, _owner_doc = await context(user, money_access=True)
+        try:
+            return await stripe_service.set_payment_method(account_doc, method, payload.enabled)
+        except StripeConnectError as exc:
+            _raise(exc)
+
     @router.delete("/api/ecommerce/stripe-connect")
     async def stripe_connect_disconnect(response: Response, user: Any = Depends(require_auth)):
         response.headers.update(NO_STORE)

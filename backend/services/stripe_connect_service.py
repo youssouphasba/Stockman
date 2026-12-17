@@ -31,6 +31,59 @@ ACCOUNT_INCLUDE = ["configuration.merchant", "requirements", "defaults", "identi
 CHECKOUT_TTL_SECONDS = 30 * 60
 CLAIM_TTL_SECONDS = 2 * 60
 
+# Langue du compte Stripe selon le pays de la boutique ; repli en anglais.
+COUNTRY_LOCALES: Dict[str, str] = {
+    "FR": "fr-FR",
+    "BE": "fr-FR",
+    "LU": "fr-FR",
+    "DE": "de-DE",
+    "AT": "de-AT",
+    "ES": "es-ES",
+    "IT": "it-IT",
+    "PT": "pt-PT",
+    "NL": "nl-NL",
+    "IE": "en-IE",
+}
+
+# Moyens de paiement Stripe connus, dans l'ordre d'affichage souhaité côté commerçant.
+# Tout autre moyen présent dans la configuration Stripe du commerçant est aussi renvoyé,
+# pour qu'il puisse le couper : seuls les libellés connus sont traduits.
+PAYMENT_METHOD_LABELS: Dict[str, str] = {
+    "card": "Carte bancaire",
+    "cartes_bancaires": "Cartes Bancaires",
+    "apple_pay": "Apple Pay",
+    "google_pay": "Google Pay",
+    "link": "Link",
+    "revolut_pay": "Revolut Pay",
+    "bancontact": "Bancontact",
+    "ideal": "iDEAL | Wero",
+    "eps": "EPS",
+    "giropay": "giropay",
+    "bizum": "Bizum",
+    "blik": "BLIK",
+    "mb_way": "MB WAY",
+    "multibanco": "Multibanco",
+    "p24": "Przelewy24",
+    "satispay": "Satispay",
+    "paypal": "PayPal",
+    "amazon_pay": "Amazon Pay",
+    "alma": "Alma",
+    "sepa_debit": "Prélèvement SEPA",
+    "klarna": "Klarna",
+}
+PAYMENT_METHOD_ORDER = list(PAYMENT_METHOD_LABELS)
+PAYMENT_METHOD_WARNINGS: Dict[str, str] = {
+    "sepa_debit": (
+        "Confirmation différée de plusieurs jours : la commande ne passe « payée » qu'après la "
+        "confirmation de Stripe, et un prélèvement peut encore être rejeté ensuite. "
+        "N'expédiez pas avant la confirmation."
+    ),
+    "klarna": (
+        "Klarna coûte nettement plus cher que la carte : les frais sont prélevés par Stripe sur "
+        "chaque commande. Activez-le seulement si vos clients le demandent."
+    ),
+}
+
 
 class StripeConnectError(Exception):
     def __init__(self, message: str, status_code: int = 400, code: str = "stripe_connect_error"):
@@ -83,7 +136,7 @@ def _clean_text(value: Any, limit: int = 160) -> Optional[str]:
 def amount_to_minor(value: Any, currency: str = "EUR") -> int:
     """Convertit un montant serveur en centimes, sans passer par un flottant binaire."""
     if str(currency or "").upper() != "EUR":
-        raise StripeConnectError("Le paiement par carte Stripe est proposé en euros.", 422, "currency_not_supported")
+        raise StripeConnectError("Le paiement en ligne Stripe est proposé en euros.", 422, "currency_not_supported")
     try:
         amount = Decimal(str(value))
     except (InvalidOperation, ValueError, TypeError):
@@ -167,6 +220,23 @@ class StripeGateway:
             )
         )
 
+    async def list_payment_method_configurations(self, *, stripe_account_id: str) -> Dict[str, Any]:
+        """Configurations des moyens de paiement du compte connecté (configuration enfant)."""
+        return await self._call(
+            lambda client: client.v1.payment_method_configurations.list(
+                {"limit": 100}, {"stripe_account": stripe_account_id}
+            )
+        )
+
+    async def update_payment_method_configuration(
+        self, configuration_id: str, params: Dict[str, Any], *, stripe_account_id: str
+    ) -> Dict[str, Any]:
+        return await self._call(
+            lambda client: client.v1.payment_method_configurations.update(
+                configuration_id, params, {"stripe_account": stripe_account_id}
+            )
+        )
+
     def construct_event(self, payload: bytes, signature: str, secret: str) -> Dict[str, Any]:
         import stripe
 
@@ -184,7 +254,7 @@ def _translate_stripe_error(exc: Exception) -> StripeConnectError:
     lowered = f"{code} {message}".lower()
     if "account_token" in lowered or "account token" in lowered:
         return StripeConnectError(
-            "Stripe demande une étape d'identité supplémentaire pour ce compte français. "
+            "Stripe demande une étape d'identité supplémentaire pour ce compte. "
             "L'activation ne peut pas continuer tant qu'elle n'est pas terminée.",
             422,
             "stripe_account_token_required",
@@ -244,7 +314,7 @@ class StripeConnectService:
 
     def _gateway(self) -> Any:
         if not self.platform_enabled:
-            raise StripeConnectError("Le paiement par carte Stripe n'est pas encore ouvert.", 503, "platform_disabled")
+            raise StripeConnectError("Le paiement en ligne Stripe n'est pas encore ouvert.", 503, "platform_disabled")
         if not self.configured:
             raise StripeConnectError("Stripe Connect n'est pas encore configuré sur le serveur.", 503, "not_configured")
         return self.gateway_factory(self.secret_key)
@@ -257,10 +327,14 @@ class StripeConnectService:
             or "https://app.stockman.pro"
         ).rstrip("/")
 
+    @staticmethod
+    def _account_country(account_doc: Mapping[str, Any]) -> str:
+        return str(account_doc.get("country_code") or "").strip().upper()
+
     def _require_eligible(self, account_doc: Mapping[str, Any]) -> None:
-        if not ecommerce_payment.stripe_card_eligible(account_doc):
+        if not ecommerce_payment.stripe_eligible(account_doc):
             raise StripeConnectError(
-                "Le paiement par carte Stripe est proposé aux boutiques en France, en euros.",
+                "Le paiement en ligne Stripe est proposé aux boutiques de la zone euro, en euros.",
                 422,
                 "country_currency_not_eligible",
             )
@@ -296,8 +370,10 @@ class StripeConnectService:
         *,
         sync_error: Optional[str] = None,
     ) -> Dict[str, Any]:
-        eligible = ecommerce_payment.stripe_card_eligible(account_doc)
+        eligible = ecommerce_payment.stripe_eligible(account_doc)
         doc = dict(connect_doc or {})
+        # Pays réel de la boutique ; à défaut, celui enregistré à la création du compte Stripe.
+        country = self._account_country(account_doc) or str(doc.get("country") or "").strip().upper() or None
         connected = bool(doc.get("stripe_account_id"))
         capability = str(doc.get("card_payments_status") or ("not_connected" if not connected else "pending"))
         charges_enabled = bool(connected and capability == "active" and not doc.get("closed_at"))
@@ -333,7 +409,7 @@ class StripeConnectService:
             "platform_enabled": self.platform_enabled,
             "configured": self.configured,
             "livemode": self.expected_livemode,
-            "country": "FR",
+            "country": country,
             "currency": "EUR",
             "commission_percent": 0,
             "fees_collector": "stripe",
@@ -348,8 +424,22 @@ class StripeConnectService:
             "requirements": doc.get("requirements_summary") or {},
             "dashboard_available": bool(connected and not doc.get("closed_at")),
             "onboarding_available": bool(eligible and self.platform_enabled and self.configured and not doc.get("closed_at")),
+            "stripe_available": bool(
+                eligible and self.platform_enabled and self.configured and charges_enabled and enabled
+            ),
+            # Alias historique pour les écrans qui lisent encore l'ancien nom.
             "card_available": bool(
                 eligible and self.platform_enabled and self.configured and charges_enabled and enabled
+            ),
+            # L'écran « Moyens de paiement » est utilisable dès que le compte Stripe existe,
+            # même si l'inscription n'est pas encore terminée.
+            "payment_methods_available": bool(
+                eligible
+                and self.platform_enabled
+                and self.configured
+                and connected
+                and not doc.get("closed_at")
+                and not doc.get("disconnected_at")
             ),
             "last_synced_at": _iso(doc.get("last_synced_at")),
             "sync_error": sync_error,
@@ -376,14 +466,15 @@ class StripeConnectService:
             return existing
         now = self.clock()
         livemode = self.expected_livemode
+        country = self._account_country(account_doc)
         idempotency_key = "stockman-connect-" + hashlib.sha256(
-            f"{account_id}:{livemode}".encode("utf-8")
+            f"{account_id}:{livemode}:{country}".encode("utf-8")
         ).hexdigest()[:40]
         doc = {
             "account_id": account_id,
             "owner_user_id": owner_id,
             "stripe_account_id": None,
-            "country": "FR",
+            "country": country,
             "currency": "EUR",
             "livemode": livemode,
             "enabled": True,
@@ -429,6 +520,10 @@ class StripeConnectService:
                 pass
             return doc
 
+        country = self._account_country(account_doc)
+        if str(doc.get("country") or "").upper() != country:
+            # Compte local créé avant l'ouverture de la zone euro : aligner le pays réel.
+            doc = await self._update_connect_doc(doc, {"country": country})
         owner = dict(owner_doc or {})
         email = _clean_text(account_doc.get("ecommerce_contact_email") or owner.get("email"), 254)
         display_name = _clean_text(
@@ -436,11 +531,11 @@ class StripeConnectService:
         )
         params: Dict[str, Any] = {
             "dashboard": "express",
-            "identity": {"country": "fr"},
+            "identity": {"country": country.lower()},
             "configuration": {"merchant": {"capabilities": {"card_payments": {"requested": True}}}},
             "defaults": {
                 "currency": "eur",
-                "locales": ["fr-FR"],
+                "locales": [COUNTRY_LOCALES.get(country, "en")],
                 "responsibilities": {"fees_collector": "stripe", "losses_collector": "stripe"},
             },
             "metadata": {
@@ -567,7 +662,8 @@ class StripeConnectService:
             onboarding = "verification_pending"
         else:
             onboarding = capability_status
-        return {
+        identity_country = str(_nested(stripe_account, "identity", "country") or "").strip().upper()
+        parsed: Dict[str, Any] = {
             "livemode": stripe_account.get("livemode") if isinstance(stripe_account.get("livemode"), bool) else self.expected_livemode,
             "dashboard": stripe_account.get("dashboard"),
             "fees_collector": responsibilities.get("fees_collector") if isinstance(responsibilities, Mapping) else None,
@@ -585,6 +681,9 @@ class StripeConnectService:
             "onboarding_status": onboarding,
             "closed_at": self.clock() if closed else None,
         }
+        if identity_country:
+            parsed["country"] = identity_country
+        return parsed
 
     async def sync_account(
         self, account_doc: Mapping[str, Any], doc: Optional[Mapping[str, Any]] = None
@@ -645,11 +744,11 @@ class StripeConnectService:
             raise StripeConnectError("Connectez d'abord votre compte Stripe.", 409, "not_connected")
         if enabled:
             if not self.platform_enabled or not self.configured:
-                raise StripeConnectError("Le paiement par carte Stripe n'est pas encore ouvert.", 503, "platform_disabled")
+                raise StripeConnectError("Le paiement en ligne Stripe n'est pas encore ouvert.", 503, "platform_disabled")
             doc = await self.sync_account(account_doc, doc)
             if doc.get("card_payments_status") != "active" or doc.get("closed_at"):
                 raise StripeConnectError(
-                    "Terminez l'inscription Stripe avant de proposer la carte à vos clients.",
+                    "Terminez l'inscription Stripe avant de proposer le paiement en ligne à vos clients.",
                     409,
                     "onboarding_incomplete",
                 )
@@ -667,6 +766,146 @@ class StripeConnectService:
         )
         await self._sync_mirror(account_doc, doc)
         return self.status_view(account_doc, doc)
+
+    # ------------------------------------------------------------------ payment methods
+    async def _payment_methods_context(
+        self, account_doc: Mapping[str, Any]
+    ) -> tuple[Any, Dict[str, Any]]:
+        self._require_eligible(account_doc)
+        gateway = self._gateway()
+        doc = await self.get_connect_doc(account_doc)
+        if not doc or not doc.get("stripe_account_id"):
+            raise StripeConnectError("Connectez d'abord votre compte Stripe.", 409, "not_connected")
+        if doc.get("closed_at"):
+            raise StripeConnectError("Ce compte Stripe est fermé.", 409, "account_closed")
+        if doc.get("disconnected_at"):
+            raise StripeConnectError("Le paiement en ligne est déconnecté pour cette boutique.", 409, "disconnected")
+        return gateway, doc
+
+    @staticmethod
+    def _method_entries(configuration: Mapping[str, Any]) -> Dict[str, Mapping[str, Any]]:
+        """Entrées « moyen de paiement » d'une configuration Stripe : tout champ qui porte une
+        préférence d'affichage. Les moyens inconnus de Stockman sont conservés tels quels, pour
+        que le commerçant puisse les couper s'ils sont activés par défaut."""
+        entries: Dict[str, Mapping[str, Any]] = {}
+        for key, value in configuration.items():
+            if isinstance(value, Mapping) and ("display_preference" in value or "available" in value):
+                entries[str(key)] = value
+        return entries
+
+    @classmethod
+    def _payment_methods_view(cls, configuration: Mapping[str, Any]) -> Dict[str, Any]:
+        entries = cls._method_entries(configuration)
+        ordered = [method for method in PAYMENT_METHOD_ORDER if method in entries]
+        ordered += sorted(method for method in entries if method not in PAYMENT_METHOD_LABELS)
+        methods = []
+        for method in ordered:
+            entry = entries[method]
+            preference = entry.get("display_preference")
+            preference = preference if isinstance(preference, Mapping) else {}
+            value = preference.get("value")
+            chosen = preference.get("preference")
+            methods.append(
+                {
+                    "id": method,
+                    "label": PAYMENT_METHOD_LABELS.get(method, method),
+                    # Disponible au paiement : préférence activée et capacité Stripe active.
+                    "available": bool(entry.get("available")),
+                    "enabled": value == "on" if value in {"on", "off"} else chosen == "on",
+                    # Faux quand la plateforme bloque ce moyen : le commerçant ne peut pas le changer.
+                    "overridable": preference.get("overridable") is not False,
+                    "preference": chosen if chosen in {"on", "off", "none"} else None,
+                    "warning": PAYMENT_METHOD_WARNINGS.get(method),
+                    "warning_code": method if method in PAYMENT_METHOD_WARNINGS else None,
+                }
+            )
+        return {
+            "configuration_id": configuration.get("id"),
+            "is_default": bool(configuration.get("is_default")),
+            "methods": methods,
+        }
+
+    async def _default_payment_method_configuration(
+        self, gateway: Any, stripe_account_id: str
+    ) -> Dict[str, Any]:
+        listing = _as_dict(
+            await _maybe_await(
+                gateway.list_payment_method_configurations(stripe_account_id=stripe_account_id)
+            )
+        )
+        configurations = [
+            _as_dict(item) for item in listing.get("data") or [] if isinstance(item, Mapping)
+        ]
+        active = [item for item in configurations if item.get("active") is True]
+        chosen = next((item for item in active if item.get("is_default") is True), None)
+        if chosen is None and active:
+            chosen = active[0]
+        if chosen is None or not chosen.get("id"):
+            raise StripeConnectError(
+                "Stripe n'a pas encore créé la configuration des moyens de paiement de ce compte. "
+                "Terminez l'inscription Stripe, puis réessayez.",
+                409,
+                "payment_method_configuration_missing",
+            )
+        return chosen
+
+    async def payment_methods(self, account_doc: Mapping[str, Any]) -> Dict[str, Any]:
+        gateway, doc = await self._payment_methods_context(account_doc)
+        configuration = await self._default_payment_method_configuration(
+            gateway, str(doc["stripe_account_id"])
+        )
+        return self._payment_methods_view(configuration)
+
+    async def set_payment_method(
+        self, account_doc: Mapping[str, Any], method: str, enabled: bool
+    ) -> Dict[str, Any]:
+        method_id = str(method or "").strip().lower()
+        if not re.fullmatch(r"[a-z][a-z0-9_]{1,60}", method_id):
+            raise StripeConnectError("Ce moyen de paiement n'est pas reconnu.", 422, "payment_method_invalid")
+        gateway, doc = await self._payment_methods_context(account_doc)
+        stripe_account_id = str(doc["stripe_account_id"])
+        configuration = await self._default_payment_method_configuration(gateway, stripe_account_id)
+        view = self._payment_methods_view(configuration)
+        current = next((item for item in view["methods"] if item["id"] == method_id), None)
+        if current is None:
+            raise StripeConnectError(
+                "Ce moyen de paiement n'est pas proposé pour ce compte Stripe.",
+                404,
+                "payment_method_not_found",
+            )
+        if not current["overridable"]:
+            raise StripeConnectError(
+                "Ce moyen de paiement est réglé au niveau de la plateforme et ne peut pas être "
+                "modifié ici.",
+                409,
+                "payment_method_not_overridable",
+            )
+        if not enabled and current["enabled"]:
+            others_enabled = [
+                item for item in view["methods"] if item["id"] != method_id and item["enabled"]
+            ]
+            if not others_enabled:
+                raise StripeConnectError(
+                    "Gardez au moins un moyen de paiement activé, sinon vos clients ne pourront "
+                    "plus payer en ligne.",
+                    409,
+                    "last_payment_method",
+                )
+        desired = "on" if enabled else "off"
+        if current["preference"] == desired:
+            return view
+        updated = _as_dict(
+            await _maybe_await(
+                gateway.update_payment_method_configuration(
+                    str(configuration["id"]),
+                    {method_id: {"display_preference": {"preference": desired}}},
+                    stripe_account_id=stripe_account_id,
+                )
+            )
+        )
+        if not updated.get("id") or not self._method_entries(updated):
+            updated = await self._default_payment_method_configuration(gateway, stripe_account_id)
+        return self._payment_methods_view(updated)
 
     # ------------------------------------------------------------------ checkout
     async def _active_attempt(self, order_id: str) -> Optional[Dict[str, Any]]:
@@ -703,31 +942,40 @@ class StripeConnectService:
         gateway = self._gateway()
         payment = order.get("payment") if isinstance(order.get("payment"), Mapping) else {}
         if payment.get("method") != ecommerce_payment.STRIPE:
-            raise StripeConnectError("Cette commande n'a pas été créée avec le paiement par carte.", 409, "payment_method_mismatch")
+            raise StripeConnectError("Cette commande n'a pas été créée avec le paiement en ligne.", 409, "payment_method_mismatch")
         if payment.get("status") == ecommerce_payment.PAID:
             raise StripeConnectError("Cette commande est déjà payée.", 409, "already_paid")
         if order.get("status") in ecommerce_payment.CLOSED_WITHOUT_SALE:
             raise StripeConnectError("Cette commande est annulée. Contactez la boutique avant de payer.", 409, "order_closed")
         if str(order.get("currency") or "").upper() != "EUR":
-            raise StripeConnectError("Le paiement par carte Stripe est proposé en euros.", 422, "currency_not_supported")
+            raise StripeConnectError("Le paiement en ligne Stripe est proposé en euros.", 422, "currency_not_supported")
         amount_minor = amount_to_minor(
             order.get("amount_due") if order.get("amount_due") is not None else order.get("total_amount"),
             "EUR",
         )
         connect_doc = await self.get_connect_doc(account_doc)
         if not connect_doc or not connect_doc.get("stripe_account_id"):
-            raise StripeConnectError("Cette boutique ne propose plus le paiement par carte.", 409, "not_connected")
+            raise StripeConnectError("Cette boutique ne propose plus le paiement en ligne.", 409, "not_connected")
         if connect_doc.get("disconnected_at") or connect_doc.get("enabled") is not True:
-            raise StripeConnectError("Cette boutique ne propose plus le paiement par carte.", 409, "card_disabled")
-        # Resynchronisation avant encaissement : une restriction Stripe retire la carte immédiatement.
+            raise StripeConnectError("Cette boutique ne propose plus le paiement en ligne.", 409, "card_disabled")
+        # Resynchronisation avant encaissement : une restriction Stripe retire le paiement en ligne immédiatement.
         connect_doc = await self.sync_account(account_doc, connect_doc)
         if connect_doc.get("card_payments_status") != "active" or connect_doc.get("closed_at"):
-            raise StripeConnectError("Cette boutique ne peut plus encaisser par carte pour le moment.", 409, "charges_disabled")
+            raise StripeConnectError("Cette boutique ne peut plus encaisser en ligne pour le moment.", 409, "charges_disabled")
 
         order_id = str(order.get("order_id") or "")
         now = self.clock()
         existing = await self._active_attempt(order_id)
         if existing:
+            if existing.get("status") == "processing":
+                # Confirmation différée en cours (par exemple un prélèvement SEPA) : ne jamais
+                # ouvrir une deuxième session, le webhook de Stripe tranchera.
+                raise StripeConnectError(
+                    "Le paiement de cette commande est en cours de confirmation par Stripe. "
+                    "Ne payez pas une deuxième fois.",
+                    409,
+                    "payment_processing",
+                )
             expires_at = _aware(existing.get("expires_at"))
             if existing.get("status") == "open" and existing.get("checkout_url") and expires_at and expires_at > now:
                 if int(existing.get("amount_minor") or 0) != amount_minor:
@@ -786,7 +1034,8 @@ class StripeConnectService:
         }
         params: Dict[str, Any] = {
             "mode": "payment",
-            "allowed_payment_method_types": ["card"],
+            # Moyens dynamiques : aucune liste figée ici, Stripe affiche les moyens que le
+            # commerçant a activés dans sa configuration (carte, portefeuilles, Bancontact…).
             "line_items": [
                 {
                     "quantity": 1,
@@ -806,7 +1055,8 @@ class StripeConnectService:
             "success_url": f"{base}/shop/{slug}?stripe_checkout=return",
             "cancel_url": f"{base}/shop/{slug}?stripe_checkout=cancelled",
             "expires_at": int((now + timedelta(seconds=CHECKOUT_TTL_SECONDS)).timestamp()),
-            "locale": "fr",
+            # Stripe suit la langue du navigateur du client, dans toute la zone euro.
+            "locale": "auto",
         }
         customer_email = _clean_text(order.get("customer_email"), 254)
         if customer_email and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", customer_email):
@@ -862,7 +1112,9 @@ class StripeConnectService:
                     "payment.checkout_expires_at": expires_dt,
                     "payment.checkout_status": "open",
                     "updated_at": self.clock(),
-                }
+                },
+                # Nouvelle tentative : le moyen d'une tentative précédente ne doit pas rester affiché.
+                "$unset": {"payment.method_type": ""},
             },
         )
         return self._checkout_view(updated)
@@ -888,7 +1140,7 @@ class StripeConnectService:
         order_id = str(order.get("order_id") or "")
         payment = order.get("payment") if isinstance(order.get("payment"), Mapping) else {}
         if payment.get("method") != ecommerce_payment.STRIPE or payment.get("status") != ecommerce_payment.PAID:
-            raise StripeConnectError("Seule une commande payée par carte peut être remboursée par Stripe.", 409, "order_not_paid_by_card")
+            raise StripeConnectError("Seule une commande payée en ligne via Stripe peut être remboursée par Stripe.", 409, "order_not_paid_by_card")
         if not idempotency_key or len(idempotency_key) > 200:
             raise StripeConnectError("Clé d'idempotence de remboursement invalide.", 422, "idempotency_key_invalid")
         existing = await self.db.stripe_connect_refunds.find_one({"idempotency_key": idempotency_key}, {"_id": 0})
@@ -1064,7 +1316,7 @@ class StripeConnectService:
         notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]] = None,
     ) -> Dict[str, Any]:
         if not self.platform_enabled:
-            raise StripeConnectError("Le paiement par carte Stripe n'est pas encore ouvert.", 503, "platform_disabled")
+            raise StripeConnectError("Le paiement en ligne Stripe n'est pas encore ouvert.", 503, "platform_disabled")
         if not self.configured:
             raise StripeConnectError("Stripe Connect n'est pas encore configuré sur le serveur.", 503, "not_configured")
         secret = self._webhook_secret(scope)
@@ -1177,6 +1429,8 @@ class StripeConnectService:
             return await self._checkout_closed(event, obj, failed=event_type.endswith("failed"))
         if event_type == "payment_intent.succeeded":
             return await self._payment_intent_paid(event, obj, confirm_paid_cb=confirm_paid_cb, notify_cb=notify_cb)
+        if event_type == "payment_intent.processing":
+            return await self._payment_intent_processing(event, obj)
         if event_type == "payment_intent.payment_failed":
             return await self._payment_intent_failed(event, obj)
         if event_type == "charge.refunded":
@@ -1227,7 +1481,7 @@ class StripeConnectService:
             await notify_cb(
                 str(connect_doc.get("owner_user_id") or ""),
                 "Action requise sur votre compte Stripe",
-                "Stripe demande une vérification pour continuer à encaisser par carte. Ouvrez les réglages de paiement dans Stockman.",
+                "Stripe demande une vérification pour continuer à encaisser en ligne. Ouvrez les réglages de paiement dans Stockman.",
                 "",
             )
         return {"account_synced": True, "card_payments_status": connect_doc.get("card_payments_status")}
@@ -1243,12 +1497,33 @@ class StripeConnectService:
             {"checkout_session_id": session.get("id")}, {"_id": 0}
         )
 
-    def _validate_paid_session(
-        self, event: Mapping[str, Any], session: Mapping[str, Any], attempt: Mapping[str, Any]
+    @staticmethod
+    def _method_type(obj: Mapping[str, Any], *, from_payment_intent: bool = False) -> Optional[str]:
+        """Moyen réellement utilisé, quand Stripe le dit sans ambiguïté.
+
+        La liste payment_method_types d'une session Checkout contient les moyens proposés,
+        pas celui choisi : elle n'est lue que sur un PaymentIntent, où elle désigne le moyen
+        du paiement. Sur une charge, payment_method_details.type fait foi."""
+        details = obj.get("payment_method_details")
+        if isinstance(details, Mapping) and details.get("type"):
+            return str(details["type"])
+        if from_payment_intent:
+            types = obj.get("payment_method_types")
+            if isinstance(types, (list, tuple)) and types:
+                return str(types[0])
+        return None
+
+    def _validate_session(
+        self,
+        event: Mapping[str, Any],
+        session: Mapping[str, Any],
+        attempt: Mapping[str, Any],
+        *,
+        paid: bool,
     ) -> None:
         metadata = session.get("metadata") if isinstance(session.get("metadata"), Mapping) else {}
         checks = [
-            session.get("payment_status") == "paid",
+            session.get("payment_status") == ("paid" if paid else "unpaid"),
             session.get("mode") == "payment",
             str(session.get("currency") or "").lower() == "eur",
             int(session.get("amount_total") or -1) == int(attempt.get("amount_minor") or -2),
@@ -1272,13 +1547,85 @@ class StripeConnectService:
         attempt = await self._attempt_for_session(session)
         if not attempt:
             raise StripeConnectError("Tentative de paiement Stripe introuvable.", 404, "stripe_attempt_not_found")
-        self._validate_paid_session(event, session, attempt)
+        if session.get("payment_status") == "unpaid" and event.get("type") == "checkout.session.completed":
+            # Moyen à confirmation différée (par exemple un prélèvement SEPA) : la session est
+            # terminée mais l'argent n'est pas confirmé. La commande reste en attente jusqu'au
+            # webhook async_payment_succeeded ; le retour du client ne confirme jamais rien.
+            self._validate_session(event, session, attempt, paid=False)
+            return await self._mark_processing(
+                attempt,
+                payment_intent_id=session.get("payment_intent"),
+                method_type=self._method_type(session),
+            )
+        self._validate_session(event, session, attempt, paid=True)
         return await self._record_paid_attempt(
             attempt,
             payment_intent_id=session.get("payment_intent"),
             charge_id=None,
+            method_type=self._method_type(session),
             confirm_paid_cb=confirm_paid_cb,
             notify_cb=notify_cb,
+        )
+
+    async def _mark_processing(
+        self,
+        attempt: Mapping[str, Any],
+        *,
+        payment_intent_id: Any,
+        method_type: Optional[str],
+    ) -> Dict[str, Any]:
+        if attempt.get("status") == "paid":
+            return {"order_id": attempt.get("order_id"), "paid": True, "processing": False}
+        now = self.clock()
+        attempt_updates: Dict[str, Any] = {"status": "processing", "updated_at": now}
+        if payment_intent_id:
+            attempt_updates["payment_intent_id"] = payment_intent_id
+        if method_type:
+            attempt_updates["method_type"] = method_type
+        # active_order_id est conservé : aucune deuxième session tant que Stripe n'a pas tranché.
+        await self.db.stripe_connect_payments.update_one(
+            {"attempt_id": attempt.get("attempt_id")}, {"$set": attempt_updates}
+        )
+        order_updates: Dict[str, Any] = {"payment.checkout_status": "processing", "updated_at": now}
+        if method_type:
+            order_updates["payment.method_type"] = method_type
+        await self.db.ecommerce_orders.update_one(
+            {"order_id": attempt.get("order_id"), "payment.status": ecommerce_payment.AWAITING},
+            {"$set": order_updates},
+        )
+        return {
+            "order_id": attempt.get("order_id"),
+            "paid": False,
+            "processing": True,
+            "checkout_status": "processing",
+        }
+
+    async def _attempt_for_intent(self, payment_intent: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+        metadata = payment_intent.get("metadata") if isinstance(payment_intent.get("metadata"), Mapping) else {}
+        if metadata.get("stockman_attempt_id"):
+            attempt = await self.db.stripe_connect_payments.find_one(
+                {"attempt_id": metadata.get("stockman_attempt_id")}, {"_id": 0}
+            )
+            if attempt:
+                return attempt
+        if payment_intent.get("id"):
+            return await self.db.stripe_connect_payments.find_one(
+                {"payment_intent_id": payment_intent.get("id")}, {"_id": 0}
+            )
+        return None
+
+    async def _payment_intent_processing(
+        self, event: Mapping[str, Any], payment_intent: Mapping[str, Any]
+    ) -> Dict[str, Any]:
+        attempt = await self._attempt_for_intent(payment_intent)
+        if not attempt:
+            return {"ignored": True, "reason": "unknown_payment_intent"}
+        if event.get("account") and event.get("account") != attempt.get("stripe_account_id"):
+            raise StripeConnectError("Compte Stripe incohérent.", 400, "stripe_account_mismatch")
+        return await self._mark_processing(
+            attempt,
+            payment_intent_id=payment_intent.get("id"),
+            method_type=self._method_type(payment_intent, from_payment_intent=True),
         )
 
     async def _payment_intent_paid(
@@ -1289,16 +1636,7 @@ class StripeConnectService:
         confirm_paid_cb: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
         notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]] = None,
     ) -> Dict[str, Any]:
-        metadata = payment_intent.get("metadata") if isinstance(payment_intent.get("metadata"), Mapping) else {}
-        attempt = None
-        if metadata.get("stockman_attempt_id"):
-            attempt = await self.db.stripe_connect_payments.find_one(
-                {"attempt_id": metadata.get("stockman_attempt_id")}, {"_id": 0}
-            )
-        if not attempt:
-            attempt = await self.db.stripe_connect_payments.find_one(
-                {"payment_intent_id": payment_intent.get("id")}, {"_id": 0}
-            )
+        attempt = await self._attempt_for_intent(payment_intent)
         if not attempt:
             return {"ignored": True, "reason": "unknown_payment_intent"}
         checks = [
@@ -1316,6 +1654,7 @@ class StripeConnectService:
             attempt,
             payment_intent_id=payment_intent.get("id"),
             charge_id=payment_intent.get("latest_charge"),
+            method_type=self._method_type(payment_intent, from_payment_intent=True),
             confirm_paid_cb=confirm_paid_cb,
             notify_cb=notify_cb,
         )
@@ -1326,8 +1665,9 @@ class StripeConnectService:
         *,
         payment_intent_id: Any,
         charge_id: Any,
-        confirm_paid_cb: Optional[Callable[[Dict[str, Any]], Awaitable[None]]],
-        notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]],
+        method_type: Optional[str] = None,
+        confirm_paid_cb: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
+        notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]] = None,
     ) -> Dict[str, Any]:
         order_id = str(attempt.get("order_id") or "")
         order = await self.db.ecommerce_orders.find_one({"order_id": order_id}, {"_id": 0})
@@ -1349,31 +1689,32 @@ class StripeConnectService:
             )
 
         now = self.clock()
+        # Le moyen précis peut n'arriver qu'avec le PaymentIntent, après la session : ne jamais
+        # écraser un moyen déjà connu par une valeur absente.
+        known_method_type = method_type or attempt.get("method_type")
+        attempt_updates: Dict[str, Any] = {
+            "status": "paid",
+            "payment_intent_id": payment_intent_id or attempt.get("payment_intent_id"),
+            "charge_id": charge_id or attempt.get("charge_id"),
+            "paid_at": attempt.get("paid_at") or now,
+            "updated_at": now,
+        }
+        if known_method_type:
+            attempt_updates["method_type"] = known_method_type
         await self.db.stripe_connect_payments.update_one(
             {"attempt_id": attempt.get("attempt_id")},
-            {
-                "$set": {
-                    "status": "paid",
-                    "payment_intent_id": payment_intent_id or attempt.get("payment_intent_id"),
-                    "charge_id": charge_id or attempt.get("charge_id"),
-                    "paid_at": attempt.get("paid_at") or now,
-                    "updated_at": now,
-                },
-                "$unset": {"active_order_id": "", "checkout_url": ""},
-            },
+            {"$set": attempt_updates, "$unset": {"active_order_id": "", "checkout_url": ""}},
         )
-        await self.db.ecommerce_orders.update_one(
-            {"order_id": order_id},
-            {
-                "$set": {
-                    "payment.amount_minor": int(attempt.get("amount_minor") or 0),
-                    "payment.currency": "EUR",
-                    "payment.checkout_status": "paid",
-                    "payment.payment_intent_id": payment_intent_id,
-                    "updated_at": now,
-                }
-            },
-        )
+        order_updates: Dict[str, Any] = {
+            "payment.amount_minor": int(attempt.get("amount_minor") or 0),
+            "payment.currency": "EUR",
+            "payment.checkout_status": "paid",
+            "payment.payment_intent_id": payment_intent_id,
+            "updated_at": now,
+        }
+        if known_method_type:
+            order_updates["payment.method_type"] = known_method_type
+        await self.db.ecommerce_orders.update_one({"order_id": order_id}, {"$set": order_updates})
         fresh_order = await self.db.ecommerce_orders.find_one({"order_id": order_id}, {"_id": 0}) or order
         if confirm_paid_cb:
             await confirm_paid_cb(fresh_order)
@@ -1381,8 +1722,8 @@ class StripeConnectService:
         if notify_cb and (fresh_order.get("payment") or {}).get("status") == ecommerce_payment.PAID:
             await notify_cb(
                 str(attempt.get("owner_user_id") or ""),
-                "Paiement par carte confirmé",
-                f"La commande {fresh_order.get('order_number') or order_id} a été payée par carte via Stripe.",
+                "Paiement en ligne confirmé",
+                f"La commande {fresh_order.get('order_number') or order_id} a été payée en ligne via Stripe.",
                 order_id,
             )
         return {"order_id": order_id, "paid": True}
@@ -1435,7 +1776,7 @@ class StripeConnectService:
             await notify_cb(
                 str(attempt.get("owner_user_id") or ""),
                 "Paiement Stripe remboursé automatiquement",
-                "Un paiement par carte en double ou sur une commande annulée a été remboursé automatiquement au client.",
+                "Un paiement en ligne en double ou sur une commande annulée a été remboursé automatiquement au client.",
                 str(attempt.get("order_id") or ""),
             )
         return {"order_id": attempt.get("order_id"), "unexpected_payment_refunded": True}
@@ -1457,17 +1798,22 @@ class StripeConnectService:
         return {"order_id": attempt.get("order_id"), "checkout_status": status}
 
     async def _payment_intent_failed(self, event: Mapping[str, Any], payment_intent: Mapping[str, Any]) -> Dict[str, Any]:
-        metadata = payment_intent.get("metadata") if isinstance(payment_intent.get("metadata"), Mapping) else {}
-        attempt = None
-        if metadata.get("stockman_attempt_id"):
-            attempt = await self.db.stripe_connect_payments.find_one(
-                {"attempt_id": metadata.get("stockman_attempt_id")}, {"_id": 0}
-            )
-        if not attempt:
+        attempt = await self._attempt_for_intent(payment_intent)
+        if not attempt or attempt.get("status") == "paid":
             return {"ignored": True}
         if event.get("account") and event.get("account") != attempt.get("stripe_account_id"):
             raise StripeConnectError("Compte Stripe incohérent.", 400, "stripe_account_mismatch")
         error = payment_intent.get("last_payment_error") if isinstance(payment_intent.get("last_payment_error"), Mapping) else {}
+        if attempt.get("status") == "processing":
+            # Échec d'un moyen différé (prélèvement rejeté, par exemple) : libérer la commande
+            # pour que le client puisse payer autrement. Pendant une session encore ouverte,
+            # au contraire, le client peut réessayer dans la même session : on ne libère pas.
+            await self._release_attempt(attempt, "failed", last_failure_code=error.get("code"))
+            await self.db.ecommerce_orders.update_one(
+                {"order_id": attempt.get("order_id"), "payment.status": ecommerce_payment.AWAITING},
+                {"$set": {"payment.checkout_status": "failed", "updated_at": self.clock()}},
+            )
+            return {"order_id": attempt.get("order_id"), "payment_failed": True, "checkout_status": "failed"}
         await self.db.stripe_connect_payments.update_one(
             {"attempt_id": attempt.get("attempt_id")},
             {"$set": {"last_failure_code": error.get("code"), "updated_at": self.clock()}},
@@ -1506,22 +1852,28 @@ class StripeConnectService:
         # Une réservation locale en cours peut être en avance sur le cumul Stripe ; ne pas la faire reculer.
         effective_refunded = max(current_refunded, refunded_minor)
         refund_status = "none" if effective_refunded == 0 else "full" if effective_refunded >= paid_minor else "partial"
+        method_type = self._method_type(charge) or attempt.get("method_type")
+        attempt_updates: Dict[str, Any] = {
+            "charge_id": charge.get("id"),
+            "refunded_amount_minor": effective_refunded,
+            "updated_at": self.clock(),
+        }
+        if method_type:
+            attempt_updates["method_type"] = method_type
         await self.db.stripe_connect_payments.update_one(
-            {"attempt_id": attempt.get("attempt_id")},
-            {
-                "$set": {
-                    "charge_id": charge.get("id"),
-                    "refunded_amount_minor": effective_refunded,
-                    "updated_at": self.clock(),
-                }
-            },
+            {"attempt_id": attempt.get("attempt_id")}, {"$set": attempt_updates}
         )
+        order_updates: Dict[str, Any] = {
+            "payment.refunded_amount_minor": effective_refunded,
+            "payment.refund_status": refund_status,
+        }
+        if method_type:
+            order_updates["payment.method_type"] = method_type
         await self.db.ecommerce_orders.update_one(
             {"order_id": attempt.get("order_id")},
             {
                 "$set": {
-                    "payment.refunded_amount_minor": effective_refunded,
-                    "payment.refund_status": refund_status,
+                    **order_updates,
                     "updated_at": self.clock(),
                 }
             },
@@ -1635,7 +1987,7 @@ class StripeConnectService:
             await notify_cb(
                 str(attempt.get("owner_user_id") or ""),
                 "Litige de paiement Stripe",
-                "Un client conteste un paiement par carte. Ouvrez votre espace Stripe pour répondre dans le délai indiqué.",
+                "Un client conteste un paiement en ligne. Ouvrez votre espace Stripe pour répondre dans le délai indiqué.",
                 str(attempt.get("order_id") or ""),
             )
         return {"order_id": attempt.get("order_id"), "dispute_status": status}

@@ -114,23 +114,45 @@ def stripe_connect_platform_enabled() -> bool:
     return os.environ.get("STRIPE_CONNECT_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
-def stripe_card_eligible(account: Mapping[str, Any]) -> bool:
-    """Pays et devise éligibles à la v1, sans préjuger de la configuration du commerçant."""
-    return str(account.get("country_code") or "").upper() == "FR" and str(account.get("currency") or "").upper() == "EUR"
+# Pays de la zone euro ouverts au paiement en ligne Stripe Connect (décision du 17 décembre 2026).
+EUROZONE_COUNTRIES = frozenset({
+    "DE", "AT", "BE", "BG", "CY", "HR", "ES", "EE", "FI", "FR", "GR",
+    "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PT", "SK", "SI",
+})
 
 
-def stripe_card_offered(account: Mapping[str, Any]) -> bool:
-    """Carte proposée seulement si la plateforme est ouverte et si le propriétaire a activé un compte
-    Stripe dont la capacité carte est active. Les booléens miroirs ne contiennent aucun identifiant Stripe."""
+def stripe_eligible(account: Mapping[str, Any]) -> bool:
+    """Pays de la zone euro et devise euro, sans préjuger de la configuration du commerçant."""
+    return (
+        str(account.get("country_code") or "").upper() in EUROZONE_COUNTRIES
+        and str(account.get("currency") or "").upper() == "EUR"
+    )
+
+
+# Alias historique : le paiement Stripe ne se limite plus à la carte.
+stripe_card_eligible = stripe_eligible
+
+
+def stripe_offered(account: Mapping[str, Any]) -> bool:
+    """Paiement en ligne proposé seulement si la plateforme est ouverte et si le propriétaire a activé
+    un compte Stripe dont l'encaissement est actif. Les booléens miroirs ne contiennent aucun
+    identifiant Stripe. Les moyens précis (carte, portefeuilles, Bancontact, iDEAL…) sont ceux que
+    le commerçant a activés dans sa configuration Stripe : Stripe les affiche lui-même au client."""
     return bool(
         stripe_connect_platform_enabled()
-        and stripe_card_eligible(account)
+        and stripe_eligible(account)
         and account.get("ecommerce_stripe_enabled") is True
         and account.get("ecommerce_stripe_charges_enabled") is True
     )
 
 
+# Alias historique, même règle que stripe_offered.
+stripe_card_offered = stripe_offered
+
+
 # Moyen de paiement de la vente enregistrée à la livraison, selon celui de la commande en ligne.
+# Tout paiement en ligne Stripe (carte, portefeuille, Bancontact, prélèvement…) reste classé dans
+# la rubrique « card » de la comptabilité des ventes ; le moyen précis est dans payment.method_type.
 SALE_METHODS: Dict[str, str] = {WAVE: "mobile_money", ORANGE_MONEY: "mobile_money", ON_DELIVERY: "cash", OTHER: "cash", STRIPE: "card"}
 
 
@@ -190,8 +212,10 @@ def settings_view(account: Mapping[str, Any]) -> Dict[str, Any]:
     view["pay_on_delivery"] = account.get("ecommerce_pay_on_delivery") is not False
     # Faux : l'écran de réglage ne montre pas les comptes Wave et Orange Money.
     view["mobile_money_available"] = mobile_money_offered(account)
-    view["stripe_connect_eligible"] = stripe_card_eligible(account)
-    view["stripe_card_available"] = stripe_card_offered(account)
+    view["stripe_connect_eligible"] = stripe_eligible(account)
+    view["stripe_available"] = stripe_offered(account)
+    # Alias historique pour les écrans qui lisent encore l'ancien nom.
+    view["stripe_card_available"] = view["stripe_available"]
     return view
 
 
@@ -201,7 +225,7 @@ def public_options(account: Mapping[str, Any], *, denkma_delivery: bool = False)
 
     denkma_delivery=True (commande livrée par Denkma) retire le paiement à la livraison : le livreur
     Denkma n'encaisse jamais pour la boutique, le colis se paie donc avant son départ."""
-    card_available = stripe_card_offered(account)
+    stripe_available = stripe_offered(account)
     wallets = []
     if mobile_money_offered(account):
         wallets = [
@@ -216,12 +240,15 @@ def public_options(account: Mapping[str, Any], *, denkma_delivery: bool = False)
             for wallet, label in WALLETS.items()
             if account.get(f"ecommerce_{wallet}_phone") or (wallet == ORANGE_MONEY and account.get("ecommerce_orange_money_merchant_code"))
         ]
-    if not wallets and not card_available:
+    if not wallets and not stripe_available:
         return None
     on_delivery = account.get("ecommerce_pay_on_delivery") is not False
     return {
         "wallets": wallets,
-        "card": {"available": card_available},
+        # Aucun moyen précis n'est promis ici : la page Stripe affiche ceux du commerçant.
+        "stripe": {"available": stripe_available},
+        # Alias historique pour les vitrines qui lisent encore l'ancien nom.
+        "card": {"available": stripe_available},
         "on_delivery": on_delivery and not denkma_delivery,
     }
 
@@ -234,9 +261,9 @@ def wallet_account(account: Mapping[str, Any], method: Optional[str]) -> Optiona
 def choose_method(account: Mapping[str, Any], requested: Optional[str], *, denkma_delivery: bool = False) -> str:
     options = public_options(account, denkma_delivery=denkma_delivery)
     if requested == STRIPE:
-        if options and options["card"]["available"]:
+        if options and options["stripe"]["available"]:
             return STRIPE
-        raise PaymentError(422, "payment_method_unavailable", "Cette boutique ne propose pas le paiement par carte. Rechargez la page, puis choisissez un autre mode.")
+        raise PaymentError(422, "payment_method_unavailable", "Cette boutique ne propose pas le paiement en ligne. Rechargez la page, puis choisissez un autre mode.")
     if not options:
         return OTHER
     offered = [wallet["id"] for wallet in options["wallets"]]
@@ -245,8 +272,8 @@ def choose_method(account: Mapping[str, Any], requested: Optional[str], *, denkm
     if requested == ON_DELIVERY and options["on_delivery"]:
         return ON_DELIVERY
     if requested is None:
-        # En France, la carte est le moyen proposé en premier.
-        if options["card"]["available"]:
+        # En zone euro, le paiement en ligne est le moyen proposé en premier.
+        if options["stripe"]["available"]:
             return STRIPE
         if options["on_delivery"]:
             return ON_DELIVERY
@@ -293,6 +320,10 @@ def public_state(order: Mapping[str, Any]) -> Dict[str, Any]:
         "amount_due": order.get("amount_due") if order.get("amount_due") is not None else order.get("total_amount"),
         "currency": order.get("currency") or "XOF",
         "method": payment.get("method") or OTHER,
+        # Moyen réellement utilisé chez Stripe (card, bancontact, sepa_debit…), une fois connu.
+        "method_type": payment.get("method_type"),
+        # open, processing (confirmation différée, par exemple un prélèvement SEPA), paid, failed…
+        "checkout_status": payment.get("checkout_status"),
         "status": payment.get("status") or AWAITING,
         "refund_status": payment.get("refund_status") or "none",
         "refunded_amount_minor": int(payment.get("refunded_amount_minor") or 0),
@@ -324,7 +355,7 @@ class EcommercePaymentService:
         if order.get("status") in CLOSED_WITHOUT_SALE:
             raise PaymentError(409, "order_closed", "Cette commande a été annulée. Contactez la boutique avant de payer.")
         if (order.get("payment") or {}).get("method") == STRIPE:
-            raise PaymentError(409, "stripe_payment_online", "Cette commande se paie par carte sur la page sécurisée Stripe.")
+            raise PaymentError(409, "stripe_payment_online", "Cette commande se paie en ligne sur la page sécurisée Stripe.")
         updated = await self.orders.find_one_and_update(
             {"order_id": order_id, "site_slug": slug, "payment.status": AWAITING, "status": {"$nin": list(CLOSED_WITHOUT_SALE)}},
             {"$set": {"payment.status": DECLARED, "payment.declared_at": self.clock(), "updated_at": self.clock()}},
@@ -346,7 +377,7 @@ class EcommercePaymentService:
             raise PaymentError(409, "order_closed", "Cette commande est livrée : son paiement ne peut plus être modifié.")
         current = dict(order.get("payment") or {})
         if current.get("method") == STRIPE and (not paid or confirmed_by != STRIPE):
-            raise PaymentError(409, "stripe_payment_managed", "Un paiement par carte est confirmé par Stripe et ne peut pas être modifié manuellement. Utilisez le remboursement Stripe si nécessaire.")
+            raise PaymentError(409, "stripe_payment_managed", "Un paiement en ligne est confirmé par Stripe et ne peut pas être modifié manuellement. Utilisez le remboursement Stripe si nécessaire.")
         was_paid = current.get("status") == PAID
         if paid == was_paid:
             return {"order": dict(order), "changed": False}

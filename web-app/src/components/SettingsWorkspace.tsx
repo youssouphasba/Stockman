@@ -358,17 +358,17 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
         (ecommerceDraft.wave_phone || '').trim() ? 'Wave' : '',
         (ecommerceDraft.orange_money_phone || '').trim() || (ecommerceDraft.orange_money_merchant_code || '').trim() ? 'Orange Money' : '',
     ].filter(Boolean);
-    // La carte Stripe compte dans le résumé comme les comptes Wave et Orange Money : une boutique
+    // Le paiement en ligne Stripe compte dans le résumé comme les comptes Wave et Orange Money : une boutique
     // française carte seule n'est pas « à compléter ». Avant l'ouverture du panneau, l'état vient
     // du site chargé ; ensuite, du statut Stripe relu par le panneau.
-    const stripeCardAvailable = stripeStatus ? stripeStatus.card_available : Boolean(ecommerceSite?.stripe_card_available);
+    const stripeCardAvailable = stripeStatus ? (stripeStatus.stripe_available ?? stripeStatus.card_available) : Boolean(ecommerceSite?.stripe_available ?? ecommerceSite?.stripe_card_available);
     // « À connecter » seulement si la plateforme est ouverte ; avant l'ouverture du panneau,
     // on ne le sait pas encore, l'éligibilité du site suffit à annoncer la carte.
     const stripeEligible = stripeStatus
         ? stripeStatus.eligible && stripeStatus.platform_enabled && stripeStatus.configured
         : Boolean(ecommerceSite?.stripe_connect_eligible);
     const ecommercePaymentParts = [
-        stripeCardAvailable ? 'Carte bancaire (Stripe)' : stripeEligible ? 'Carte bancaire à connecter' : '',
+        stripeCardAvailable ? 'Paiement en ligne (Stripe)' : stripeEligible ? 'Stripe à connecter' : '',
         ...ecommerceWallets,
         ecommerceDraft.pay_on_delivery !== false && (stripeCardAvailable || ecommerceWallets.length) ? 'à la livraison' : '',
     ].filter(Boolean);
