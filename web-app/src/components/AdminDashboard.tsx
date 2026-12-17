@@ -32,6 +32,7 @@ import AdminAccessCard from './admin/AdminAccessCard';
 import AdminTeamPanel from './admin/AdminTeamPanel';
 import AdminTrialExtensionCard from './admin/AdminTrialExtensionCard';
 import AdminPlanCard from './admin/AdminPlanCard';
+import AdminBoxtalPilotCard from './admin/AdminBoxtalPilotCard';
 import AdminSignupTrialCard from './admin/AdminSignupTrialCard';
 import AdminAcademyPanel from './admin/AdminAcademyPanel';
 
@@ -1708,6 +1709,14 @@ export default function AdminDashboard() {
                                             setDetailUser((current: any) => (current ? { ...current, plan } : current));
                                             setUsers((prev: any[]) => prev.map((u: any) => (u.user_id === detailUser.user_id ? { ...u, plan } : u)));
                                         }}
+                                    />
+                                ) : null}
+                                {drawerTab === 'info' && myAccess?.is_superadmin && detailUser.role && !['supplier', 'staff'].includes(detailUser.role) && !detailUser.parent_user_id ? (
+                                    <AdminBoxtalPilotCard
+                                        userId={detailUser.user_id}
+                                        account={detailData.account}
+                                        showToast={showToast}
+                                        onChanged={(enabled) => setDetailData((current: any) => (current ? { ...current, account: { ...(current.account || {}), boxtal_sandbox_pilot_allowed: enabled } } : current))}
                                     />
                                 ) : null}
                                 {drawerTab === 'info' && detailUser.role && !['supplier', 'staff', 'admin', 'superadmin'].includes(detailUser.role) && !detailUser.parent_user_id

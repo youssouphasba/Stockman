@@ -242,6 +242,26 @@ class BoxtalServiceTest(unittest.TestCase):
                 self.fresh_account(), "cle-acces-1234", "cle-secrete-5678", "sandbox"))
             self.assertTrue(connected["sandbox_pilot"])
 
+    def test_pilote_sandbox_autorise_depuis_admin_compte_boutique(self):
+        # Boutique test connectée avec son compte propriétaire (shopkeeper),
+        # pilote autorisé depuis l'admin sur la fiche du compte : l'écran ne
+        # doit plus afficher « bientôt disponible ».
+        account = self.fresh_account()
+        account["ecommerce_boxtal"] = {"sandbox_pilot_allowed": True}
+        with unittest.mock.patch.dict(os.environ, {"BOXTAL_ENABLED": ""}):
+            status = self.service.status(account, actor_role="shopkeeper")
+            self.assertTrue(status["sandbox_pilot"])
+            self.assertTrue(status["available"])
+            self.assertEqual(status["reason_code"], "not_connected")
+            connected = run(self.service.connect(
+                account, "cle-acces-1234", "cle-secrete-5678", "sandbox", "shopkeeper"))
+            self.assertTrue(connected["connected"])
+            self.assertTrue(connected["sandbox_pilot"])
+            with self.assertRaises(BoxtalError) as raised:
+                run(self.service.connect(
+                    self.fresh_account(), "cle-acces-1234", "cle-secrete-5678", "production", "shopkeeper"))
+            self.assertEqual(raised.exception.code, "boxtal_sandbox_pilot_only")
+
     def test_flag_ferme_cles_production_connectees_aucun_appel(self):
         # Connecté en production interrupteur ouvert, puis fermeture : plus
         # aucun appel Boxtal, ni étiquette ni webhook traité.

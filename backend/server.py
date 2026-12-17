@@ -9727,6 +9727,7 @@ async def admin_user_detail(user_id: str, admin: User = Depends(require_admin_ac
         "_id": 0, "account_id": 1, "plan": 1, "subscription_status": 1, "subscription_provider": 1,
         "subscription_end": 1, "trial_ends_at": 1, "manual_access_grace_until": 1, "manual_read_only_enabled": 1,
         "plan_source": 1, "plan_changed_at": 1, "plan_changed_by": 1,
+        "ecommerce_boxtal.sandbox_pilot_allowed": 1, "country_code": 1, "currency": 1,
     }
     account = await db.business_accounts.find_one({"account_id": user_id}, account_projection)
     if not account:
@@ -9742,6 +9743,9 @@ async def admin_user_detail(user_id: str, admin: User = Depends(require_admin_ac
             {"account_id": account["account_id"]},
             {"_id": 0, "event_type": 1, "provider": 1, "status": 1, "amount": 1, "currency": 1, "plan": 1, "created_at": 1, "message": 1},
         ).sort("created_at", -1).limit(10).to_list(10)
+    if account:
+        boxtal_settings = account.pop("ecommerce_boxtal", None) or {}
+        account["boxtal_sandbox_pilot_allowed"] = boxtal_settings.get("sandbox_pilot_allowed") is True
     admin_actions = await admin_ops.list_admin_actions(db, target_user_id=user_id, limit=30)
 
     return {
@@ -10186,6 +10190,37 @@ async def admin_set_account_plan(user_id: str, data: AdminPlanRequest, admin: Us
     if not result:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable")
     return result
+
+
+class AdminBoxtalSandboxPilotRequest(BaseModel):
+    enabled: bool
+
+
+@admin_router.put("/users/{user_id}/boxtal-sandbox-pilot")
+async def admin_set_boxtal_sandbox_pilot(user_id: str, data: AdminBoxtalSandboxPilotRequest, admin: User = Depends(require_admin_access)):
+    """Autoriser (ou retirer) le pilote sandbox Boxtal pour une boutique.
+
+    Réservé au superadmin par les règles d'accès admin, tracé dans le journal
+    admin. La boutique test est connectée avec son compte propriétaire, pas
+    avec le compte superadmin : sans cette marque sur le compte, l'écran
+    Boxtal reste « bientôt disponible » malgré le mode pilote. Sandbox
+    uniquement, aucune étiquette réelle, interrupteur global inchangé.
+    """
+    account = await db.business_accounts.find_one({"account_id": user_id}, {"_id": 0, "account_id": 1})
+    if not account:
+        account = await db.business_accounts.find_one({"owner_user_id": user_id}, {"_id": 0, "account_id": 1})
+    if not account:
+        raise HTTPException(status_code=404, detail="Compte commercial introuvable")
+    await db.business_accounts.update_one(
+        {"account_id": account["account_id"]},
+        {"$set": {
+            "ecommerce_boxtal.sandbox_pilot_allowed": bool(data.enabled),
+            "ecommerce_boxtal.sandbox_pilot_changed_at": datetime.now(timezone.utc).isoformat(),
+            "ecommerce_boxtal.sandbox_pilot_changed_by": admin.user_id,
+        }},
+    )
+    return {"status": "ok", "user_id": user_id, "account_id": account["account_id"],
+            "boxtal_sandbox_pilot_allowed": bool(data.enabled)}
 
 
 class AdminBulkPlanRequest(BaseModel):
@@ -21462,31 +21497,44 @@ async def get_boxtal_account(user: User, request: Request, *, write: bool) -> Di
     return account_doc
 
 
+async def boxtal_actor_role(user: User, account_doc: Dict[str, Any]) -> str:
+    """Rôle effectif pour le pilote sandbox : acteur superadmin, ou boutique
+    dont le propriétaire est superadmin (connexion avec le compte boutique)."""
+    if user.role == "superadmin":
+        return "superadmin"
+    owner_id = account_doc.get("owner_user_id")
+    if owner_id and owner_id != user.user_id:
+        owner = await db.users.find_one({"user_id": owner_id}, {"_id": 0, "role": 1})
+        if owner and owner.get("role") == "superadmin":
+            return "superadmin"
+    return user.role
+
+
 @api_router.get("/ecommerce/boxtal/status")
 async def get_ecommerce_boxtal_status(request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=False)
     policy = await ecommerce_boxtal_service.platform_offers_policy()
-    return ecommerce_boxtal_service.status(account_doc, policy, user.role)
+    return ecommerce_boxtal_service.status(account_doc, policy, await boxtal_actor_role(user, account_doc))
 
 
 @api_router.post("/ecommerce/boxtal/connect")
 async def connect_ecommerce_boxtal(data: EcommerceBoxtalConnect, request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=True)
     return await run_boxtal_operation(
-        ecommerce_boxtal_service.connect(account_doc, data.access_key, data.secret_key, data.environment, user.role)
+        ecommerce_boxtal_service.connect(account_doc, data.access_key, data.secret_key, data.environment, await boxtal_actor_role(user, account_doc))
     )
 
 
 @api_router.put("/ecommerce/boxtal/settings")
 async def update_ecommerce_boxtal_settings(data: EcommerceBoxtalSettings, request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=True)
-    return await run_boxtal_operation(ecommerce_boxtal_service.update_settings(account_doc, data.model_dump(), user.role))
+    return await run_boxtal_operation(ecommerce_boxtal_service.update_settings(account_doc, data.model_dump(), await boxtal_actor_role(user, account_doc)))
 
 
 @api_router.delete("/ecommerce/boxtal")
 async def disconnect_ecommerce_boxtal(request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=True)
-    return await run_boxtal_operation(ecommerce_boxtal_service.disconnect(account_doc, user.role))
+    return await run_boxtal_operation(ecommerce_boxtal_service.disconnect(account_doc, await boxtal_actor_role(user, account_doc)))
 
 
 @api_router.get("/ecommerce/boxtal/content-categories")

@@ -135,7 +135,11 @@ def eligible(account: Mapping[str, Any]) -> bool:
 # la connexion (marque `sandbox_pilot` alors stockée dans les réglages de la
 # boutique, pour que vitrine et checkout la reconnaissent sans session), ou
 # d'une liste blanche serveur BOXTAL_SANDBOX_PILOT_ACCOUNT_IDS (account_id ou
-# owner_user_id, séparés par des virgules). Les clés de production sont
+# owner_user_id, séparés par des virgules), ou de la marque pilote posée depuis
+# l'admin sur la fiche du compte boutique (sandbox_pilot_allowed) : la boutique
+# test est connectée avec son compte propriétaire, pas avec le compte
+# superadmin, l'acteur seul ne suffit donc pas à la reconnaître. Les clés de
+# production sont
 # refusées tant que l'interrupteur global est fermé, pilote compris.
 
 
@@ -145,6 +149,13 @@ def sandbox_pilot_whitelisted(account: Mapping[str, Any]) -> bool:
     if not allowed:
         return False
     return str(account.get("account_id") or "") in allowed or str(account.get("owner_user_id") or "") in allowed
+
+
+def sandbox_pilot_allowed(account: Mapping[str, Any]) -> bool:
+    """Boutique autorisée pilote sandbox depuis l'admin (fiche du compte)."""
+    raw = account.get("ecommerce_boxtal")
+    settings = raw if isinstance(raw, Mapping) else {}
+    return settings.get("sandbox_pilot_allowed") is True
 
 
 def sandbox_pilot_marked(account: Mapping[str, Any]) -> bool:
@@ -158,7 +169,8 @@ def sandbox_pilot(account: Mapping[str, Any], actor_role: Optional[str] = None) 
     """Ce compte peut utiliser Boxtal en sandbox malgré l'interrupteur fermé."""
     return bool(
         eligible(account)
-        and (actor_role == "superadmin" or sandbox_pilot_whitelisted(account) or sandbox_pilot_marked(account))
+        and (actor_role == "superadmin" or sandbox_pilot_whitelisted(account)
+             or sandbox_pilot_allowed(account) or sandbox_pilot_marked(account))
     )
 
 

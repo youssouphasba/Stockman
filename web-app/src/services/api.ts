@@ -3643,6 +3643,7 @@ export const admin = {
     toggleUser: (id: string) => request<any>(`/admin/users/${id}/toggle`, { method: 'PUT' }),
     deleteUser: (email: string) => request<any>(`/admin/users?email=${encodeURIComponent(email)}`, { method: 'DELETE' }),
     setUserPlan: (userId: string, plan: string) => request<any>(`/admin/users/${encodeURIComponent(userId)}/plan`, { method: 'PUT', body: { plan } }),
+    setBoxtalSandboxPilot: (userId: string, enabled: boolean) => request<{ status: string; user_id: string; account_id: string; boxtal_sandbox_pilot_allowed: boolean }>(`/admin/users/${encodeURIComponent(userId)}/boxtal-sandbox-pilot`, { method: 'PUT', body: { enabled } }),
     setAccountPlan: (userId: string, plan: string) => request<{ status: string; user_id: string; account_id: string; previous_plan: string; plan: string; subscription_status: string }>(`/admin/users/${encodeURIComponent(userId)}/plan`, { method: 'PUT', body: { plan } }),
     bulkSetUserPlan: (userIds: string[], plan: string) => request<any>('/admin/users/bulk-plan', { method: 'POST', body: { user_ids: userIds, plan } }),
     updateUserNote: (userId: string, note: string) => request<any>(`/admin/users/${userId}/note`, { method: 'PUT', body: { note } }),

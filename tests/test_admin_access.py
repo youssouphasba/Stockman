@@ -44,6 +44,8 @@ class AdminAccessRulesTests(unittest.TestCase):
             "/api/admin/health",
             "/api/admin/set-plan",
             "/api/admin/trial-settings",
+            "/api/admin/users/u1/boxtal-sandbox-pilot",
+            "/api/admin/users/u1/plan",
         ):
             self.assertFalse(aa.can_access("admin", every_scope, path), path)
 
