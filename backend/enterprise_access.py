@@ -320,6 +320,22 @@ def compute_subscription_access_policy(source_doc: Optional[dict]) -> Dict[str, 
     trial_ends_at = source.get("trial_ends_at")
     manual_grace_until = source.get("manual_access_grace_until")
     manual_read_only_enabled = bool(source.get("manual_read_only_enabled"))
+    # Forfait forcé par le superadmin depuis l'admin : il fait foi tant qu'un
+    # paiement fournisseur ne le remplace pas. L'expiration d'essai ou d'un
+    # ancien abonnement ne doit pas l'annuler en silence.
+    if source.get("plan_source") == "admin_manual":
+        return {
+            "subscription_access_phase": "read_only" if manual_read_only_enabled else "active",
+            "grace_until": None,
+            "read_only_after": None,
+            "manual_read_only_enabled": manual_read_only_enabled,
+            "requires_payment_attention": False,
+            "can_write_data": not manual_read_only_enabled,
+            "can_use_advanced_features": not manual_read_only_enabled,
+            "is_paying": provider not in ("none", "", None) or bool(subscription_end),
+            "status": "active",
+            "provider": provider,
+        }
 
     is_paying = provider not in ("none", "", None) or bool(subscription_end)
     anchor = subscription_end or trial_ends_at

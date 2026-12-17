@@ -58,6 +58,7 @@ _RULES: List[Tuple[re.Pattern, Optional[str]]] = [(re.compile(pattern), scope) f
     (r"^/admin/boxtal(/|$)", None),
     (r"^/admin/users/[^/]+/admin-access$", None),
     (r"^/admin/users/bulk-plan$", None),
+    (r"^/admin/users/[^/]+/plan$", None),
     (r"^/admin/team$", None),
     # Ouvert à toute l'équipe.
     (r"^/admin/(today|search|me/access)$", SHARED),

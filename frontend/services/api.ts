@@ -2161,6 +2161,8 @@ export const admin = {
   // User management
   toggleUser: (userId: string) =>
     request<{ user_id: string; is_active: boolean }>(`/admin/users/${userId}/toggle`, { method: 'PUT' }),
+  setAccountPlan: (userId: string, plan: string) =>
+    request<{ status: string; user_id: string; account_id: string; previous_plan: string; plan: string }>(`/admin/users/${encodeURIComponent(userId)}/plan`, { method: 'PUT', body: { plan } }),
   deleteUser: (email: string) =>
     request<{ status: string; deleted_email: string; details: Record<string, number> }>(`/admin/users?email=${encodeURIComponent(email)}`, { method: 'DELETE' }),
 
