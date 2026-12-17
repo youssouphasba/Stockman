@@ -1,0 +1,461 @@
+// Livraison Boxtal de la boutique en ligne : le commerçant connecte son propre compte Boxtal
+// (ses clés API, son contrat, ses frais de transport). Stockman ne supporte aucun coût de
+// livraison et ne détient jamais les fonds du transport. Ce fichier contient les règles pures
+// partagées : état affiché, gestes possibles, validation des réglages et de l'adresse client.
+// Copie identique dans web-app/src/lib/boxtalShipping.ts.
+
+export type BoxtalMode = 'relay' | 'home';
+export type BoxtalEnvironment = 'production' | 'sandbox';
+export type BoxtalLabelType = 'PDF_A4' | 'PDF_10x15';
+
+export type BoxtalSender = {
+  first_name?: string | null;
+  last_name?: string | null;
+  company?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  street?: string | null;
+  number?: string | null;
+  postal_code?: string | null;
+  city?: string | null;
+  country?: string | null;
+};
+
+export type BoxtalParcel = {
+  weight_kg?: number | null;
+  length_cm?: number | null;
+  width_cm?: number | null;
+  height_cm?: number | null;
+  content_category?: string | null;
+};
+
+export type BoxtalOfferCatalogItem = {
+  code: string;
+  label: string;
+  mode: BoxtalMode;
+  network?: string | null;
+};
+
+export type BoxtalGridRow = { max_weight_kg: number; price: number };
+export type BoxtalGrids = { relay: BoxtalGridRow[]; home: BoxtalGridRow[] };
+
+export type BoxtalStatus = {
+  available: boolean;
+  eligible: boolean;
+  platform_enabled: boolean;
+  connected: boolean;
+  enabled: boolean;
+  environment?: BoxtalEnvironment | null;
+  key_hint?: string | null;
+  reason_code?: string | null;
+  sender?: BoxtalSender | null;
+  parcel?: BoxtalParcel | null;
+  offers_catalog?: BoxtalOfferCatalogItem[];
+  offers?: string[];
+  grids?: Partial<BoxtalGrids> | null;
+  free_shipping_threshold?: number | null;
+  label_type?: BoxtalLabelType | string | null;
+  signup_url?: string | null;
+  developer_url?: string | null;
+  setup_complete: boolean;
+  missing?: string[];
+};
+
+export type BoxtalSettingsPayload = {
+  enabled: boolean;
+  sender: Required<{ [K in keyof BoxtalSender]: string }>;
+  parcel: { weight_kg: number; length_cm: number; width_cm: number; height_cm: number; content_category: string };
+  offers: string[];
+  grids: BoxtalGrids;
+  free_shipping_threshold: number | null;
+  label_type: BoxtalLabelType;
+};
+
+export type BoxtalContentCategory = { code: string; label: string };
+
+export type BoxtalPublicOption = { offer_code: string; label: string; mode: BoxtalMode; fee: number };
+export type BoxtalPublicOptions = { available: boolean; options: BoxtalPublicOption[]; free_shipping_threshold?: number | null };
+export type BoxtalParcelPoint = { code: string; name: string; street?: string | null; postal_code?: string | null; city?: string | null };
+
+export type BoxtalCustomerAddress = {
+  first_name: string;
+  last_name: string;
+  street: string;
+  number: string;
+  postal_code: string;
+  city: string;
+  country: string;
+  phone: string;
+  email: string;
+};
+
+// Choix de livraison envoyé avec la commande publique.
+export type BoxtalDeliveryChoice = {
+  provider: 'boxtal';
+  offer_code: string;
+  mode: BoxtalMode;
+  address: BoxtalCustomerAddress;
+  parcel_point: { code: string; name: string; street: string; postal_code: string; city: string } | null;
+};
+
+export type BoxtalParcelDimensions = { weight_kg: number; length_cm: number; width_cm: number; height_cm: number };
+
+export type BoxtalReturn = {
+  boxtal_order_id?: string | null;
+  label_url?: string | null;
+  tracking_code?: string | null;
+  status?: string | null;
+};
+
+export type BoxtalOrderDelivery = {
+  provider?: string;
+  mode?: BoxtalMode | string | null;
+  offer_code?: string | null;
+  offer_label?: string | null;
+  fee?: number | null;
+  address?: Partial<BoxtalCustomerAddress> | null;
+  parcel_point?: BoxtalParcelPoint | null;
+  status?: string | null;
+  boxtal_order_id?: string | null;
+  tracking_code?: string | null;
+  tracking_url?: string | null;
+  label_url?: string | null;
+  parcel?: BoxtalParcel | null;
+  events?: Array<{ status?: string | null; label?: string | null; message?: string | null; at?: string | null; date?: string | null }> | null;
+  cancel_state?: string | null;
+  return?: BoxtalReturn | null;
+  error?: string | null;
+};
+
+type OrderLike = { status?: string; total_amount?: number | null; amount_due?: number | null; delivery_fee?: number | null; delivery?: BoxtalOrderDelivery | null };
+
+// Traduction des textes affichés : français par défaut, branchée sur i18n par l'application.
+type TextTranslator = (key: string, fallback: string, vars?: Record<string, string | number>) => string;
+const fillText = (text: string, vars?: Record<string, string | number>) => text.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(vars?.[name] ?? ''));
+let translateText: TextTranslator = (_key, fallback, vars) => fillText(fallback, vars);
+export function setBoxtalShippingTranslator(fn: TextTranslator): void {
+  translateText = fn;
+}
+const tr = (key: string, fallback: string, vars?: Record<string, string | number>) => translateText(`boxtal_shipping.${key}`, fallback, vars);
+
+// --- État de la connexion, traduit en ce que l'écran de réglages doit montrer ---
+
+export type BoxtalSettingsView = {
+  visible: boolean;
+  stateKey: 'loading' | 'not_eligible' | 'platform_disabled' | 'not_connected' | 'setup_incomplete' | 'disabled' | 'active';
+  tone: 'neutral' | 'progress' | 'warning' | 'success';
+  canConnect: boolean;
+  canDisconnect: boolean;
+  // Connecté, réglages complets et livraison proposée aux clients.
+  ready: boolean;
+};
+
+export function boxtalSettingsView(status: BoxtalStatus | null | undefined): BoxtalSettingsView {
+  if (!status) {
+    return { visible: true, stateKey: 'loading', tone: 'neutral', canConnect: false, canDisconnect: false, ready: false };
+  }
+  const eligible = status.eligible !== false;
+  // Comme Denkma : la carte n'est pas proposée aux commerces non éligibles, sauf si un compte
+  // est déjà connecté (le commerçant doit pouvoir voir et déconnecter son compte).
+  const visible = eligible || status.connected;
+  if (!visible) {
+    return { visible, stateKey: 'not_eligible', tone: 'neutral', canConnect: false, canDisconnect: false, ready: false };
+  }
+  if (!status.connected && status.platform_enabled === false) {
+    return { visible, stateKey: 'platform_disabled', tone: 'neutral', canConnect: false, canDisconnect: false, ready: false };
+  }
+  if (!status.connected) {
+    return { visible, stateKey: 'not_connected', tone: 'neutral', canConnect: true, canDisconnect: false, ready: false };
+  }
+  const ready = Boolean(status.enabled && status.setup_complete);
+  if (!status.setup_complete) {
+    return { visible, stateKey: 'setup_incomplete', tone: 'warning', canConnect: false, canDisconnect: true, ready };
+  }
+  if (!status.enabled) {
+    return { visible, stateKey: 'disabled', tone: 'progress', canConnect: false, canDisconnect: true, ready };
+  }
+  return { visible, stateKey: 'active', tone: 'success', canConnect: false, canDisconnect: true, ready };
+}
+
+// --- Brouillon des réglages (chaînes saisies, converties seulement à l'enregistrement) ---
+
+export type BoxtalGridDraftRow = { max_weight_kg: string; price: string };
+export type BoxtalSettingsDraft = {
+  enabled: boolean;
+  sender: Record<keyof BoxtalSender, string>;
+  parcel: { weight_kg: string; length_cm: string; width_cm: string; height_cm: string; content_category: string };
+  offers: string[];
+  grids: { relay: BoxtalGridDraftRow[]; home: BoxtalGridDraftRow[] };
+  free_shipping_threshold: string;
+  label_type: BoxtalLabelType;
+};
+
+export function parseDecimal(value: string): number | null {
+  const normalized = String(value ?? '').trim().replace(/\s/g, '').replace(',', '.');
+  if (!normalized) return null;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function decimalInput(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '';
+  return String(value).replace('.', ',');
+}
+
+const senderDraft = (sender?: BoxtalSender | null): BoxtalSettingsDraft['sender'] => ({
+  first_name: sender?.first_name || '',
+  last_name: sender?.last_name || '',
+  company: sender?.company || '',
+  email: sender?.email || '',
+  phone: sender?.phone || '',
+  street: sender?.street || '',
+  number: sender?.number || '',
+  postal_code: sender?.postal_code || '',
+  city: sender?.city || '',
+  country: sender?.country || 'FR',
+});
+
+const gridDraft = (rows?: BoxtalGridRow[] | null): BoxtalGridDraftRow[] =>
+  (rows || []).map((row) => ({ max_weight_kg: decimalInput(row.max_weight_kg), price: decimalInput(row.price) }));
+
+export function boxtalDraftFromStatus(status: BoxtalStatus | null | undefined): BoxtalSettingsDraft {
+  return {
+    enabled: Boolean(status?.enabled),
+    sender: senderDraft(status?.sender),
+    parcel: {
+      weight_kg: decimalInput(status?.parcel?.weight_kg),
+      length_cm: decimalInput(status?.parcel?.length_cm),
+      width_cm: decimalInput(status?.parcel?.width_cm),
+      height_cm: decimalInput(status?.parcel?.height_cm),
+      content_category: status?.parcel?.content_category || '',
+    },
+    offers: [...(status?.offers || [])],
+    grids: { relay: gridDraft(status?.grids?.relay), home: gridDraft(status?.grids?.home) },
+    free_shipping_threshold: decimalInput(status?.free_shipping_threshold),
+    label_type: status?.label_type === 'PDF_10x15' ? 'PDF_10x15' : 'PDF_A4',
+  };
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Codes des éléments manquants ou invalides, dans l'ordre d'affichage du formulaire.
+export function validateBoxtalSettings(draft: BoxtalSettingsDraft, catalog: BoxtalOfferCatalogItem[] = []): string[] {
+  const missing: string[] = [];
+  const sender = draft.sender;
+  if (!sender.first_name.trim()) missing.push('sender_first_name');
+  if (!sender.last_name.trim()) missing.push('sender_last_name');
+  if (!EMAIL_PATTERN.test(sender.email.trim())) missing.push('sender_email');
+  if (!sender.phone.trim()) missing.push('sender_phone');
+  if (!sender.street.trim()) missing.push('sender_street');
+  if (!sender.number.trim()) missing.push('sender_number');
+  if (!sender.postal_code.trim()) missing.push('sender_postal_code');
+  if (!sender.city.trim()) missing.push('sender_city');
+  if (!sender.country.trim()) missing.push('sender_country');
+  const weight = parseDecimal(draft.parcel.weight_kg);
+  if (weight === null || weight <= 0) missing.push('parcel_weight');
+  for (const field of ['length_cm', 'width_cm', 'height_cm'] as const) {
+    const value = parseDecimal(draft.parcel[field]);
+    if (value === null || value <= 0) missing.push(`parcel_${field}`);
+  }
+  if (!draft.parcel.content_category.trim()) missing.push('content_category');
+  if (draft.offers.length === 0) missing.push('offers');
+  const modesWithOffer = new Set<BoxtalMode>();
+  for (const code of draft.offers) {
+    const item = catalog.find((offer) => offer.code === code);
+    if (item) modesWithOffer.add(item.mode);
+  }
+  // Sans catalogue chargé, une grille remplie par mode reste exigée pour chaque mode présent.
+  for (const mode of ['relay', 'home'] as BoxtalMode[]) {
+    const rows = draft.grids[mode];
+    const required = catalog.length > 0 ? modesWithOffer.has(mode) : rows.length > 0;
+    if (required && rows.length === 0) {
+      missing.push(`grid_${mode}`);
+      continue;
+    }
+    let previous = 0;
+    for (const row of rows) {
+      const maxWeight = parseDecimal(row.max_weight_kg);
+      const price = parseDecimal(row.price);
+      if (maxWeight === null || maxWeight <= previous || price === null || price < 0) {
+        missing.push(`grid_${mode}`);
+        break;
+      }
+      previous = maxWeight;
+    }
+  }
+  if (draft.free_shipping_threshold.trim()) {
+    const threshold = parseDecimal(draft.free_shipping_threshold);
+    if (threshold === null || threshold < 0) missing.push('free_shipping_threshold');
+  }
+  return missing;
+}
+
+export function boxtalSettingsPayload(draft: BoxtalSettingsDraft): BoxtalSettingsPayload {
+  const rows = (list: BoxtalGridDraftRow[]): BoxtalGridRow[] => list
+    .map((row) => ({ max_weight_kg: parseDecimal(row.max_weight_kg) || 0, price: parseDecimal(row.price) || 0 }))
+    .sort((a, b) => a.max_weight_kg - b.max_weight_kg);
+  const sender = draft.sender;
+  return {
+    enabled: draft.enabled,
+    sender: {
+      first_name: sender.first_name.trim(),
+      last_name: sender.last_name.trim(),
+      company: sender.company.trim(),
+      email: sender.email.trim(),
+      phone: sender.phone.trim(),
+      street: sender.street.trim(),
+      number: sender.number.trim(),
+      postal_code: sender.postal_code.trim(),
+      city: sender.city.trim(),
+      country: sender.country.trim().toUpperCase(),
+    },
+    parcel: {
+      weight_kg: parseDecimal(draft.parcel.weight_kg) || 0,
+      length_cm: parseDecimal(draft.parcel.length_cm) || 0,
+      width_cm: parseDecimal(draft.parcel.width_cm) || 0,
+      height_cm: parseDecimal(draft.parcel.height_cm) || 0,
+      content_category: draft.parcel.content_category.trim(),
+    },
+    offers: [...draft.offers],
+    grids: { relay: rows(draft.grids.relay), home: rows(draft.grids.home) },
+    free_shipping_threshold: draft.free_shipping_threshold.trim() ? parseDecimal(draft.free_shipping_threshold) : null,
+    label_type: draft.label_type,
+  };
+}
+
+export function toggleBoxtalOffer(offers: string[], code: string): string[] {
+  return offers.includes(code) ? offers.filter((item) => item !== code) : [...offers, code];
+}
+
+// --- Vitrine : frais, franco et adresse du client ---
+
+// Livraison offerte dès que le total des articles atteint le seuil du commerçant.
+export function boxtalDeliveryFee(fee: number, itemsTotal: number, freeShippingThreshold?: number | null): number {
+  if (freeShippingThreshold !== null && freeShippingThreshold !== undefined && itemsTotal >= freeShippingThreshold) return 0;
+  return fee || 0;
+}
+
+export function validateBoxtalAddress(address: BoxtalCustomerAddress): string[] {
+  const missing: string[] = [];
+  if (!address.first_name.trim()) missing.push('first_name');
+  if (!address.last_name.trim()) missing.push('last_name');
+  if (!address.street.trim()) missing.push('street');
+  if (!address.number.trim()) missing.push('number');
+  if (!address.postal_code.trim()) missing.push('postal_code');
+  if (!address.city.trim()) missing.push('city');
+  if (!address.country.trim()) missing.push('country');
+  if (!address.phone.trim()) missing.push('phone');
+  if (!EMAIL_PATTERN.test(address.email.trim())) missing.push('email');
+  return missing;
+}
+
+export function boxtalChoicePayload(
+  option: BoxtalPublicOption,
+  address: BoxtalCustomerAddress,
+  parcelPoint: BoxtalParcelPoint | null,
+): BoxtalDeliveryChoice {
+  return {
+    provider: 'boxtal',
+    offer_code: option.offer_code,
+    mode: option.mode,
+    address: {
+      first_name: address.first_name.trim(),
+      last_name: address.last_name.trim(),
+      street: address.street.trim(),
+      number: address.number.trim(),
+      postal_code: address.postal_code.trim(),
+      city: address.city.trim(),
+      country: address.country.trim().toUpperCase(),
+      phone: address.phone.trim(),
+      email: address.email.trim(),
+    },
+    parcel_point: option.mode === 'relay' && parcelPoint
+      ? {
+          code: parcelPoint.code,
+          name: parcelPoint.name,
+          street: parcelPoint.street || '',
+          postal_code: parcelPoint.postal_code || '',
+          city: parcelPoint.city || '',
+        }
+      : null,
+  };
+}
+
+// --- Commande du commerçant : destination, état et gestes possibles ---
+
+const DELIVERY_STATES: Record<string, string> = {
+  pending: 'À expédier : créez l’étiquette Boxtal',
+  label_created: 'Étiquette créée : déposez le colis',
+  in_transit: 'En transit',
+  available_pickup: 'Disponible au point relais',
+  delivered: 'Livré',
+  cancelled: 'Expédition annulée',
+  exception: 'Incident de livraison : vérifiez le suivi',
+  returned: 'Colis retourné',
+};
+
+const OPEN_ORDER_STATUSES = ['pending', 'confirmed', 'preparing', 'ready'];
+
+export function boxtalDelivery(order: OrderLike | null | undefined): BoxtalOrderDelivery | null {
+  return order?.delivery && order.delivery.provider === 'boxtal' ? order.delivery : null;
+}
+
+export function boxtalAddressLine(address?: Partial<BoxtalCustomerAddress> | null): string {
+  if (!address) return '';
+  const street = [address.number, address.street].filter(Boolean).join(' ');
+  const city = [address.postal_code, address.city].filter(Boolean).join(' ');
+  return [street, city, address.country].filter(Boolean).join(', ');
+}
+
+export function boxtalDestination(delivery: BoxtalOrderDelivery): string {
+  if (delivery.mode === 'relay' || delivery.parcel_point) {
+    const point = delivery.parcel_point;
+    const name = point?.name || tr('relay_chosen', 'choisi par le client');
+    const place = [point?.street, [point?.postal_code, point?.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    return place
+      ? tr('relay_point_address', 'Point relais : {{name}} ({{address}})', { name, address: place })
+      : tr('relay_point', 'Point relais : {{name}}', { name });
+  }
+  const line = boxtalAddressLine(delivery.address);
+  return line
+    ? tr('home_address', 'À domicile : {{address}}', { address: line })
+    : tr('home_delivery', 'À domicile');
+}
+
+export function boxtalState(delivery: BoxtalOrderDelivery): { label: string; tone: 'neutral' | 'progress' | 'warning' | 'success' } {
+  if (delivery.cancel_state === 'pending') return { label: tr('cancel_pending', 'Annulation de l’expédition en cours chez Boxtal'), tone: 'warning' };
+  if (delivery.cancel_state === 'refused') return { label: delivery.error || tr('cancel_refused', 'Boxtal n’a pas pu annuler cette expédition'), tone: 'warning' };
+  const status = delivery.status || 'pending';
+  const label = DELIVERY_STATES[status] ? tr(`state_${status}`, DELIVERY_STATES[status]) : status;
+  const tone = status === 'delivered'
+    ? 'success'
+    : ['cancelled', 'exception', 'returned'].includes(status)
+      ? 'warning'
+      : status === 'pending'
+        ? 'neutral'
+        : 'progress';
+  return { label, tone };
+}
+
+export function canShipWithBoxtal(order: OrderLike | null | undefined): boolean {
+  const delivery = boxtalDelivery(order);
+  if (!delivery || !OPEN_ORDER_STATUSES.includes(order?.status || '')) return false;
+  return !delivery.status || delivery.status === 'pending';
+}
+
+// L'annulation n'est proposée que tant que le colis n'est pas parti.
+export function canCancelBoxtal(order: OrderLike | null | undefined): boolean {
+  const delivery = boxtalDelivery(order);
+  return Boolean(delivery && delivery.status === 'label_created' && delivery.cancel_state !== 'pending');
+}
+
+export function canCreateBoxtalReturn(order: OrderLike | null | undefined): boolean {
+  const delivery = boxtalDelivery(order);
+  if (!delivery || delivery.return?.label_url) return false;
+  return ['label_created', 'in_transit', 'available_pickup', 'delivered'].includes(delivery.status || '');
+}
+
+export function boxtalAmountDue(order: OrderLike | null | undefined): number {
+  if (typeof order?.amount_due === 'number') return order.amount_due;
+  return (order?.total_amount || 0) + (order?.delivery_fee || boxtalDelivery(order)?.fee || 0);
+}
