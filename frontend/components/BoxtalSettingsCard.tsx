@@ -389,16 +389,18 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
                 <Text style={muted}>{t('boxtal_settings.offers_desc')}</Text>
                 {catalog.map((offer) => {
                   const active = draft.offers.includes(offer.code);
+                  const locked = offer.platform_enabled === false;
                   return (
-                    <View key={offer.code} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48 }}>
+                    <View key={offer.code} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48, opacity: locked ? 0.55 : 1 }}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.settingLabel}>{offer.label}</Text>
-                        <Text style={muted}>{[t(offer.mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home'), offer.network].filter(Boolean).join(' · ')}</Text>
+                        <Text style={muted}>{locked ? t('boxtal_settings.offer_platform_disabled') : [t(offer.mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home'), offer.network].filter(Boolean).join(' · ')}</Text>
                       </View>
                       <Switch
-                        value={active}
+                        value={active && !locked}
+                        disabled={locked}
                         onValueChange={() => setDraft({ ...draft, offers: toggleBoxtalOffer(draft.offers, offer.code) })}
-                        accessibilityLabel={offer.label}
+                        accessibilityLabel={locked ? `${offer.label} — ${t('boxtal_settings.offer_platform_disabled')}` : offer.label}
                         trackColor={{ false: colors.divider, true: colors.primary + '66' }}
                         thumbColor={active ? colors.primary : colors.textMuted}
                       />

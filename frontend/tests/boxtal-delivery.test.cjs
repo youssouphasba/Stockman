@@ -94,6 +94,30 @@ test('Settings draft validates sender, parcel, offers, grids and threshold befor
   assert.equal(s.parseDecimal(''), null);
 });
 
+test('Offers not enabled by Stockman in the admin do not count as chosen offers', () => {
+  const s = loadShipping();
+  const draft = s.boxtalDraftFromStatus(status);
+  const lockedCatalog = catalog.map((offer) => ({ ...offer, platform_enabled: offer.code !== 'relay-a' }));
+  // L'offre relais verrouillée ne suffit plus : sa grille n'est plus exigée,
+  // l'offre domicile activée garde les réglages valides.
+  const relayLocked = { ...draft, grids: { relay: [], home: draft.grids.home } };
+  assert.deepEqual([...s.validateBoxtalSettings(relayLocked, lockedCatalog)], []);
+  // Si toutes les offres choisies sont verrouillées, il manque une offre.
+  const allLocked = catalog.map((offer) => ({ ...offer, platform_enabled: false }));
+  assert.ok(s.validateBoxtalSettings(draft, allLocked).includes('offers'));
+  // Les écrans commerçant verrouillent l'interrupteur des offres non activées.
+  for (const file of ['frontend/components/BoxtalSettingsCard.tsx', 'web-app/src/components/BoxtalSettingsPanel.tsx']) {
+    const source = read(file);
+    assert.match(source, /platform_enabled === false/, file);
+    assert.match(source, /offer_platform_disabled/, file);
+  }
+  // Le panneau admin pilote les offres plateforme, comme les moyens Stripe.
+  const panel = read('web-app/src/components/admin/AdminBoxtalOffersPanel.tsx');
+  assert.match(panel, /getBoxtalPlatformOffers/);
+  assert.match(panel, /setBoxtalPlatformOffer/);
+  assert.match(read('web-app/src/components/AdminDashboard.tsx'), /AdminBoxtalOffersPanel/);
+});
+
 test('Storefront fee is free from the merchant threshold, and the choice payload matches the contract', () => {
   const s = loadShipping();
   assert.equal(s.boxtalDeliveryFee(4.9, 79.99, 80), 4.9);

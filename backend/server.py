@@ -2181,7 +2181,8 @@ async def _boxtal_checkout(account_doc: Dict[str, Any], payload: Any, items_tota
         payload.customer_phone = address["phone"]
     if not payload.customer_email and address.get("email"):
         payload.customer_email = address["email"]
-    return ecommerce_boxtal_service.checkout_delivery(account_doc, choice, items_total)
+    policy = await ecommerce_boxtal_service.platform_offers_policy()
+    return ecommerce_boxtal_service.checkout_delivery(account_doc, choice, items_total, policy)
 
 
 @app.post("/api/public/ecommerce/boxtal/events/{hook_id}")
@@ -2197,7 +2198,8 @@ async def boxtal_order_events(request: Request, hook_id: str = Path(..., min_len
 @app.get("/api/public/ecommerce/{slug}/boxtal/options")
 async def public_ecommerce_boxtal_options(slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$")):
     account_doc = await get_public_denkma_account(slug)
-    return ecommerce_boxtal_service.public_options(account_doc)
+    policy = await ecommerce_boxtal_service.platform_offers_policy()
+    return ecommerce_boxtal_service.public_options(account_doc, policy)
 
 
 @app.post("/api/public/ecommerce/{slug}/boxtal/parcel-points")
@@ -5086,7 +5088,9 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
             # Le client choisit alors sa position ou un point relais Denkma au lieu d'écrire une adresse.
             "denkma_delivery": ecommerce_denkma_service.offered(account_doc),
             # Vrai seulement si Boxtal est ouvert, connecté, activé et entièrement configuré.
-            "boxtal_delivery": ecommerce_boxtal_service.offered(account_doc),
+            "boxtal_delivery": ecommerce_boxtal_service.offered(
+                account_doc, await ecommerce_boxtal_service.platform_offers_policy()
+            ),
         },
         "products": catalog["products"],
         "catalog": {"total": catalog["total"], "truncated": catalog["truncated"]},
@@ -21394,7 +21398,8 @@ async def get_boxtal_account(user: User, request: Request, *, write: bool) -> Di
 @api_router.get("/ecommerce/boxtal/status")
 async def get_ecommerce_boxtal_status(request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=False)
-    return ecommerce_boxtal_service.status(account_doc)
+    policy = await ecommerce_boxtal_service.platform_offers_policy()
+    return ecommerce_boxtal_service.status(account_doc, policy)
 
 
 @api_router.post("/ecommerce/boxtal/connect")
@@ -21421,6 +21426,32 @@ async def disconnect_ecommerce_boxtal(request: Request, user: User = Depends(req
 async def get_ecommerce_boxtal_content_categories(request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=False)
     return await run_boxtal_operation(ecommerce_boxtal_service.content_categories(account_doc))
+
+
+class AdminBoxtalOfferRequest(BaseModel):
+    enabled: bool
+
+
+@api_router.get("/admin/boxtal/offers", dependencies=[Depends(audit_admin_request)])
+async def admin_boxtal_offers(admin: User = Depends(require_admin_access)):
+    """Offres Boxtal de la plateforme : une offre coupée ici est verrouillée chez
+    tous les commerçants et absente de toutes les vitrines (superadmin, voir
+    admin_access : aucun périmètre d'équipe ne couvre /admin/boxtal)."""
+    return await run_boxtal_operation(ecommerce_boxtal_service.platform_offers_admin_view())
+
+
+@api_router.put(
+    "/admin/boxtal/offers/{offer_code}",
+    dependencies=[Depends(audit_admin_request)],
+)
+async def admin_boxtal_offer_update(
+    data: AdminBoxtalOfferRequest,
+    offer_code: str = Path(..., pattern="^[A-Za-z]{4}-[A-Za-z0-9]{2,60}$"),
+    admin: User = Depends(require_admin_access),
+):
+    return await run_boxtal_operation(
+        ecommerce_boxtal_service.set_platform_offer(offer_code, data.enabled, admin.user_id)
+    )
 
 
 async def get_boxtal_order(order_id: str, user: User, *, write: bool) -> Tuple[Dict[str, Any], Dict[str, Any]]:
