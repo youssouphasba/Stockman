@@ -4104,7 +4104,7 @@
       "stats_description": "在“统计”中查看所选期间的订单总数与待处理数、网店营业额、平均订单金额、访问量和转化率。",
       "stats_title": "跟踪网店销售",
       "boxtal_title": "Livraison Boxtal",
-      "boxtal_description": "Ouvrez la rubrique « Livraison » des réglages du site, puis suivez les étapes Boxtal : créez votre compte Boxtal gratuit, activez le paiement différé par prélèvement (obligatoire pour l’API), créez une application API v3 dans l’espace développeur et collez vos clés dans Stockman. Renseignez ensuite votre adresse d’expédition, votre colis habituel, les offres en point relais ou à domicile et vos frais de livraison, puis activez la livraison. Les frais de transport sont prélevés sur votre compte Boxtal. Pour chaque commande, créez l’étiquette depuis la commande, imprimez-la, déposez le colis et suivez sa livraison ; une étiquette retour peut aussi être créée."
+      "boxtal_description": "Ouvrez la rubrique « Livraison » des réglages du site, puis suivez les étapes Boxtal : créez votre compte Boxtal gratuit, activez le paiement différé par prélèvement (obligatoire pour l’API), créez une application API v3 dans l’espace développeur et collez vos clés dans Stockman. Renseignez ensuite votre adresse d’expédition, votre colis habituel, les offres en point relais ou à domicile activées par Stockman et vos frais de livraison, puis activez la livraison. Les frais de transport sont prélevés sur votre compte Boxtal. Pour chaque commande, créez l’étiquette depuis la commande, imprimez-la, déposez le colis et suivez sa livraison ; une étiquette retour peut aussi être créée."
     },
     "finish": "完成",
     "help_answer": "使用返回箭头或“下一步”切换步骤，也可左右滑动；较长的步骤可上下滚动阅读；随时点按关闭按钮退出。",
@@ -6938,7 +6938,8 @@
     "content_category_placeholder": "Choisissez une catégorie",
     "categories_error": "Les catégories de contenu Boxtal n’ont pas pu être chargées. Réessayez dans un moment.",
     "offers_title": "Offres proposées à vos clients",
-    "offers_desc": "Activez les offres Boxtal que vos clients pourront choisir : en point relais, à domicile, ou les deux.",
+    "offers_desc": "Activez les offres Boxtal que vos clients pourront choisir, en point relais ou à domicile. Seules les offres activées par Stockman sont choisissables : les autres sont verrouillées.",
+    "offer_platform_disabled": "Non activée par Stockman",
     "mode_relay": "Point relais",
     "mode_home": "À domicile",
     "grids_title": "Vos frais de livraison",

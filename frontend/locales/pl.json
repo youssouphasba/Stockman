@@ -4185,7 +4185,7 @@
       "stats_description": "W Statystykach zobaczysz łączne i oczekujące zamówienia, przychód online, średnią wartość zamówienia, wizyty i konwersję w wybranym okresie.",
       "stats_title": "Śledź sprzedaż online",
       "boxtal_title": "Livraison Boxtal",
-      "boxtal_description": "Ouvrez la rubrique « Livraison » des réglages du site, puis suivez les étapes Boxtal : créez votre compte Boxtal gratuit, activez le paiement différé par prélèvement (obligatoire pour l’API), créez une application API v3 dans l’espace développeur et collez vos clés dans Stockman. Renseignez ensuite votre adresse d’expédition, votre colis habituel, les offres en point relais ou à domicile et vos frais de livraison, puis activez la livraison. Les frais de transport sont prélevés sur votre compte Boxtal. Pour chaque commande, créez l’étiquette depuis la commande, imprimez-la, déposez le colis et suivez sa livraison ; une étiquette retour peut aussi être créée."
+      "boxtal_description": "Ouvrez la rubrique « Livraison » des réglages du site, puis suivez les étapes Boxtal : créez votre compte Boxtal gratuit, activez le paiement différé par prélèvement (obligatoire pour l’API), créez une application API v3 dans l’espace développeur et collez vos clés dans Stockman. Renseignez ensuite votre adresse d’expédition, votre colis habituel, les offres en point relais ou à domicile activées par Stockman et vos frais de livraison, puis activez la livraison. Les frais de transport sont prélevés sur votre compte Boxtal. Pour chaque commande, créez l’étiquette depuis la commande, imprimez-la, déposez le colis et suivez sa livraison ; une étiquette retour peut aussi être créée."
     },
     "finish": "Gotowe",
     "help_answer": "Zmieniaj kroki strzałką wstecz lub przyciskiem Dalej albo przesuwaj w poziomie. Przewijaj w pionie, by czytać dłuższe kroki. Przycisk zamknięcia kończy w dowolnej chwili.",
@@ -7019,7 +7019,8 @@
     "content_category_placeholder": "Choisissez une catégorie",
     "categories_error": "Les catégories de contenu Boxtal n’ont pas pu être chargées. Réessayez dans un moment.",
     "offers_title": "Offres proposées à vos clients",
-    "offers_desc": "Activez les offres Boxtal que vos clients pourront choisir : en point relais, à domicile, ou les deux.",
+    "offers_desc": "Activez les offres Boxtal que vos clients pourront choisir, en point relais ou à domicile. Seules les offres activées par Stockman sont choisissables : les autres sont verrouillées.",
+    "offer_platform_disabled": "Non activée par Stockman",
     "mode_relay": "Point relais",
     "mode_home": "À domicile",
     "grids_title": "Vos frais de livraison",
