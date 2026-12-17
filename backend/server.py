@@ -106,6 +106,8 @@ from ecommerce_media import EcommerceMediaLibrary
 from ecommerce_addresses import DomainInputError, normalize_ecommerce_slug, parse_domain_input
 from ecommerce_domains import MARKER_SERVICE, DomainServiceError, EcommerceDomainService, VercelDomains
 from ecommerce_denkma import DenkmaError, EcommerceDenkmaService, serves as denkma_serves
+from ecommerce_boxtal import BoxtalError, EcommerceBoxtalService, address_label as boxtal_address_label
+from ecommerce_boxtal import available as boxtal_available_for_account
 import ecommerce_payment
 import restaurant_payments
 import ecommerce_sale
@@ -1806,9 +1808,36 @@ class PublicEcommerceOrderItem(BaseModel):
     quantity: float = Field(..., gt=0)
 
 
+class PublicBoxtalAddress(BaseModel):
+    first_name: str = Field(default="", max_length=120)
+    last_name: str = Field(default="", max_length=120)
+    street: str = Field(default="", max_length=200)
+    number: str = Field(default="", max_length=20)
+    postal_code: str = Field(default="", max_length=10)
+    city: str = Field(default="", max_length=120)
+    country: str = Field(default="FR", max_length=2)
+    phone: str = Field(default="", max_length=40)
+    email: str = Field(default="", max_length=200)
+
+
+class PublicBoxtalParcelPoint(BaseModel):
+    code: str = Field(default="", max_length=80)
+    name: str = Field(default="", max_length=200)
+    street: str = Field(default="", max_length=200)
+    postal_code: str = Field(default="", max_length=10)
+    city: str = Field(default="", max_length=120)
+
+
 class PublicEcommerceDeliveryChoice(BaseModel):
-    provider: Literal["denkma"] = "denkma"
-    destination_session_id: str = Field(..., min_length=3, max_length=80, pattern="^[A-Za-z0-9_-]+$")
+    provider: Literal["denkma", "boxtal"] = "denkma"
+    # Denkma : position ou point relais confirmé sur la page Denkma.
+    destination_session_id: Optional[str] = Field(default=None, min_length=3, max_length=80, pattern="^[A-Za-z0-9_-]+$")
+    # Boxtal : offre choisie, adresse structurée et point relais éventuel.
+    # Les frais sont toujours recalculés côté serveur d'après la grille du commerçant.
+    offer_code: Optional[str] = Field(default=None, max_length=80)
+    mode: Optional[Literal["relay", "home"]] = None
+    address: Optional[PublicBoxtalAddress] = None
+    parcel_point: Optional[PublicBoxtalParcelPoint] = None
 
 
 class PublicEcommerceOrderCreate(BaseModel):
@@ -1840,6 +1869,67 @@ class PublicDenkmaSessionCreate(BaseModel):
 class EcommerceDenkmaSettings(BaseModel):
     weight_kg: float = Field(..., gt=0, le=1000)
     parcel_category: Literal["small", "large"] = "small"
+
+
+class EcommerceBoxtalConnect(BaseModel):
+    access_key: str = Field(..., min_length=1, max_length=300)
+    secret_key: str = Field(..., min_length=1, max_length=300)
+    environment: Literal["production", "sandbox"] = "production"
+
+
+class EcommerceBoxtalSender(BaseModel):
+    first_name: str = Field(default="", max_length=120)
+    last_name: str = Field(default="", max_length=120)
+    company: str = Field(default="", max_length=160)
+    email: str = Field(default="", max_length=200)
+    phone: str = Field(default="", max_length=40)
+    street: str = Field(default="", max_length=200)
+    number: str = Field(default="", max_length=20)
+    postal_code: str = Field(default="", max_length=10)
+    city: str = Field(default="", max_length=120)
+    country: str = Field(default="FR", max_length=2)
+
+
+class EcommerceBoxtalParcel(BaseModel):
+    weight_kg: float = Field(default=1.0, gt=0, le=200)
+    length_cm: float = Field(default=30.0, gt=0, le=300)
+    width_cm: float = Field(default=20.0, gt=0, le=300)
+    height_cm: float = Field(default=10.0, gt=0, le=300)
+    content_category: Optional[str] = Field(default=None, max_length=80)
+
+
+class EcommerceBoxtalGridRow(BaseModel):
+    max_weight_kg: float = Field(..., gt=0, le=200)
+    price: float = Field(..., ge=0)
+
+
+class EcommerceBoxtalGrids(BaseModel):
+    relay: List[EcommerceBoxtalGridRow] = Field(default_factory=list)
+    home: List[EcommerceBoxtalGridRow] = Field(default_factory=list)
+
+
+class EcommerceBoxtalSettings(BaseModel):
+    enabled: bool = False
+    sender: EcommerceBoxtalSender = Field(default_factory=EcommerceBoxtalSender)
+    parcel: EcommerceBoxtalParcel = Field(default_factory=EcommerceBoxtalParcel)
+    offers: List[str] = Field(default_factory=list)
+    grids: EcommerceBoxtalGrids = Field(default_factory=EcommerceBoxtalGrids)
+    free_shipping_threshold: Optional[float] = Field(default=None, ge=0)
+    label_type: Literal["PDF_A4", "PDF_10x15"] = "PDF_A4"
+
+
+class PublicBoxtalParcelPointsRequest(BaseModel):
+    offer_code: str = Field(..., min_length=1, max_length=80)
+    postal_code: str = Field(..., min_length=1, max_length=10)
+    city: str = Field(default="", max_length=120)
+    street: Optional[str] = Field(default=None, max_length=200)
+
+
+class EcommerceBoxtalShipmentRequest(BaseModel):
+    weight_kg: Optional[float] = Field(default=None, gt=0, le=200)
+    length_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    width_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    height_cm: Optional[float] = Field(default=None, gt=0, le=300)
 
 
 class DenkmaGeoPin(BaseModel):
@@ -2074,6 +2164,53 @@ async def public_ecommerce_delivery_session_state(
 ):
     account_doc = await get_public_denkma_account(slug)
     return await run_denkma_operation(ecommerce_denkma_service.destination_quote(account_doc, session_id))
+
+
+async def run_boxtal_operation(operation):
+    try:
+        return await operation
+    except BoxtalError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message, headers={"X-Error-Code": exc.code})
+
+
+async def _boxtal_checkout(account_doc: Dict[str, Any], payload: Any, items_total: float) -> Dict[str, Any]:
+    choice = payload.delivery.model_dump() if payload.delivery else {}
+    address = choice.get("address") or {}
+    # Le téléphone et l'e-mail de l'adresse servent aussi de coordonnées du client.
+    if not (payload.customer_phone or "").strip() and address.get("phone"):
+        payload.customer_phone = address["phone"]
+    if not payload.customer_email and address.get("email"):
+        payload.customer_email = address["email"]
+    return ecommerce_boxtal_service.checkout_delivery(account_doc, choice, items_total)
+
+
+@app.post("/api/public/ecommerce/boxtal/events/{hook_id}")
+async def boxtal_order_events(request: Request, hook_id: str = Path(..., min_length=10, max_length=64, pattern="^[A-Za-z0-9_-]+$")):
+    # Événements signés de Boxtal (document créé, suivi du colis) ; réponse rapide,
+    # y compris pour une commande inconnue, pour éviter les renvois inutiles.
+    raw = await request.body()
+    return await run_boxtal_operation(
+        ecommerce_boxtal_service.handle_event(hook_id, request.headers.get("x-bxt-signature"), raw)
+    )
+
+
+@app.get("/api/public/ecommerce/{slug}/boxtal/options")
+async def public_ecommerce_boxtal_options(slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$")):
+    account_doc = await get_public_denkma_account(slug)
+    return ecommerce_boxtal_service.public_options(account_doc)
+
+
+@app.post("/api/public/ecommerce/{slug}/boxtal/parcel-points")
+@limiter.limit("20/minute")
+async def public_ecommerce_boxtal_parcel_points(
+    request: Request,
+    data: PublicBoxtalParcelPointsRequest,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+):
+    account_doc = await get_public_denkma_account(slug)
+    return await run_boxtal_operation(
+        ecommerce_boxtal_service.parcel_points(account_doc, data.offer_code, data.postal_code, data.city, data.street)
+    )
 
 
 async def run_payment_operation(operation):
@@ -2525,7 +2662,12 @@ async def create_public_ecommerce_order(
     if not payload.items:
         raise HTTPException(status_code=400, detail="Le panier est vide")
     try:
-        payment_method = ecommerce_payment.choose_method(account_doc, payload.payment_method, denkma_delivery=bool(payload.delivery))
+        # Seul Denkma retire le paiement à la livraison ; avec Boxtal, le commerçant
+        # expédie et encaisse selon son réglage, le paiement à la livraison reste proposé.
+        payment_method = ecommerce_payment.choose_method(
+            account_doc, payload.payment_method,
+            denkma_delivery=bool(payload.delivery and payload.delivery.provider == "denkma"),
+        )
     except PaymentError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
 
@@ -2577,7 +2719,12 @@ async def create_public_ecommerce_order(
         })
 
     delivery = None
-    if payload.delivery:
+    if payload.delivery and payload.delivery.provider == "boxtal":
+        # Frais calculés côté serveur d'après la grille du commerçant et le total des articles.
+        delivery = await run_boxtal_operation(_boxtal_checkout(account_doc, payload, total_amount))
+    elif payload.delivery:
+        if not payload.delivery.destination_session_id:
+            raise HTTPException(status_code=422, detail="Choisissez votre position ou votre point relais avant d'envoyer la commande.")
         delivery = await run_denkma_operation(ecommerce_denkma_service.checkout_delivery(account_doc, payload.delivery.destination_session_id, payload.customer_phone))
     delivery_fee = float((delivery or {}).get("fee") or 0)
     amount_due = round(total_amount + delivery_fee, 2)
@@ -2600,7 +2747,11 @@ async def create_public_ecommerce_order(
         "customer_id": customer_id,
         "customer_phone": (payload.customer_phone or "").strip() or None,
         "customer_email": str(payload.customer_email) if payload.customer_email else None,
-        "customer_address": denkma_address_label(delivery) if delivery else (payload.customer_address or "").strip() or None,
+        "customer_address": (
+            boxtal_address_label(delivery) if delivery and delivery.get("provider") == "boxtal"
+            else denkma_address_label(delivery) if delivery
+            else (payload.customer_address or "").strip() or None
+        ),
         "notes": (payload.notes or "").strip() or None,
         "items": order_items,
         "total_amount": round(total_amount, 2),
@@ -2613,11 +2764,12 @@ async def create_public_ecommerce_order(
         "updated_at": now,
     }
     await db.ecommerce_orders.insert_one(order_doc)
-    if delivery:
+    if delivery and delivery.get("provider") == "denkma":
         # Un échec reste visible sur la commande : « Livrer avec Denkma » le reprendra.
         order_doc["delivery"] = await ecommerce_denkma_service.register_order(account_doc, order_doc)
     title = "Nouvelle commande E-com"
-    delivery_note = f" (livraison Denkma de {format_order_amount(delivery_fee)} {account_doc.get('currency') or 'XOF'} comprise)" if delivery else ""
+    delivery_label = "Boxtal" if delivery and delivery.get("provider") == "boxtal" else "Denkma"
+    delivery_note = f" (livraison {delivery_label} de {format_order_amount(delivery_fee)} {account_doc.get('currency') or 'XOF'} comprise)" if delivery else ""
     message = f"{payload.customer_name.strip()} a envoyé une commande de {amount_due} {account_doc.get('currency') or 'XOF'}{delivery_note}."
     wallet = ecommerce_payment.wallet_account(account_doc, payment_method)
     payment_text = ""
@@ -3282,6 +3434,7 @@ class User(UserBase):
     ecommerce_mobile_money_available: bool = False
     ecommerce_stripe_connect_eligible: bool = False
     ecommerce_denkma_available: bool = False
+    ecommerce_boxtal_available: bool = False
     language: str = "fr" # User preferred language
     is_demo: bool = False
     demo_session_id: Optional[str] = None
@@ -4682,6 +4835,9 @@ def get_ecommerce_domain_target() -> str:
 ecommerce_domain_service = EcommerceDomainService(db, hosting=VercelDomains.from_env(), legacy_target=get_ecommerce_domain_target())
 # Livraison des commandes en ligne avec Denkma Pro ; les clés sont chiffrées avec JWT_SECRET.
 ecommerce_denkma_service = EcommerceDenkmaService(db, web_base_url=get_web_app_base_url(), on_delivered=lambda order: mark_denkma_order_delivered(order))
+# Livraison des commandes en ligne avec Boxtal, sur le compte Boxtal du commerçant ;
+# ses clés sont chiffrées (BOXTAL_ENCRYPTION_KEY, à défaut JWT_SECRET).
+ecommerce_boxtal_service = EcommerceBoxtalService(db, web_base_url=get_web_app_base_url(), on_delivered=lambda order: mark_boxtal_order_delivered(order))
 # Paiement des commandes en ligne : le client paie le commerçant, Stockman suit seulement l'état.
 ecommerce_payment_service = EcommercePaymentService(db)
 
@@ -4929,6 +5085,8 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
             "show_out_of_stock_products": bool(account_doc.get("ecommerce_show_out_of_stock_products") is True),
             # Le client choisit alors sa position ou un point relais Denkma au lieu d'écrire une adresse.
             "denkma_delivery": ecommerce_denkma_service.offered(account_doc),
+            # Vrai seulement si Boxtal est ouvert, connecté, activé et entièrement configuré.
+            "boxtal_delivery": ecommerce_boxtal_service.offered(account_doc),
         },
         "products": catalog["products"],
         "catalog": {"total": catalog["total"], "truncated": catalog["truncated"]},
@@ -6270,6 +6428,8 @@ async def build_user_from_doc(user_doc: dict, request: Request = None) -> User:
     source_doc["ecommerce_mobile_money_available"] = account_doc is not None and ecommerce_payment.mobile_money_offered(account_doc)
     source_doc["ecommerce_stripe_connect_eligible"] = account_doc is not None and ecommerce_payment.stripe_card_eligible(account_doc)
     source_doc["ecommerce_denkma_available"] = account_doc is not None and not account_doc.get("is_demo") and denkma_serves(account_doc)
+    # Éligible (France, EUR) et plateforme ouverte : les guides Boxtal peuvent s'afficher.
+    source_doc["ecommerce_boxtal_available"] = account_doc is not None and not account_doc.get("is_demo") and boxtal_available_for_account(account_doc)
     source_doc["is_demo"] = bool((account_doc or {}).get("is_demo") or user_doc.get("is_demo"))
     source_doc["has_pos_pin"] = bool(user_doc.get("pos_pin_hash") or user_doc.get("has_pos_pin"))
     source_doc["staff_role_preset"] = user_doc.get("staff_role_preset")
@@ -21214,27 +21374,143 @@ async def refresh_ecommerce_order_denkma(order_id: str, request: Request, user: 
     return await db.ecommerce_orders.find_one({"order_id": order_id}, {"_id": 0})
 
 
+async def get_boxtal_account(user: User, request: Request, *, write: bool) -> Dict[str, Any]:
+    # Comme Stripe Connect : ouvert à tous les plans, sans blocage d'écriture web
+    # Starter/Pro (ensure_subscription_write_allowed sans la requête ne contrôle que
+    # l'abonnement). Réservé au propriétaire ou à un administrateur de la boutique,
+    # jamais aux comptes démo.
+    owner_id = get_owner_id(user)
+    if user.is_demo or not (is_org_admin_user(user) or owner_id == user.user_id):
+        raise HTTPException(status_code=403, detail="Seuls le propriétaire ou un administrateur de la boutique peuvent gérer la livraison Boxtal.")
+    if write:
+        ensure_subscription_write_allowed(user)
+    await ensure_ecommerce_site_for_owner(owner_id, user.active_store_id)
+    account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0})
+    if not account_doc:
+        raise HTTPException(status_code=404, detail="Compte commercial introuvable")
+    return account_doc
+
+
+@api_router.get("/ecommerce/boxtal/status")
+async def get_ecommerce_boxtal_status(request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_boxtal_account(user, request, write=False)
+    return ecommerce_boxtal_service.status(account_doc)
+
+
+@api_router.post("/ecommerce/boxtal/connect")
+async def connect_ecommerce_boxtal(data: EcommerceBoxtalConnect, request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_boxtal_account(user, request, write=True)
+    return await run_boxtal_operation(
+        ecommerce_boxtal_service.connect(account_doc, data.access_key, data.secret_key, data.environment)
+    )
+
+
+@api_router.put("/ecommerce/boxtal/settings")
+async def update_ecommerce_boxtal_settings(data: EcommerceBoxtalSettings, request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_boxtal_account(user, request, write=True)
+    return await run_boxtal_operation(ecommerce_boxtal_service.update_settings(account_doc, data.model_dump()))
+
+
+@api_router.delete("/ecommerce/boxtal")
+async def disconnect_ecommerce_boxtal(request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_boxtal_account(user, request, write=True)
+    return await run_boxtal_operation(ecommerce_boxtal_service.disconnect(account_doc))
+
+
+@api_router.get("/ecommerce/boxtal/content-categories")
+async def get_ecommerce_boxtal_content_categories(request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_boxtal_account(user, request, write=False)
+    return await run_boxtal_operation(ecommerce_boxtal_service.content_categories(account_doc))
+
+
+async def get_boxtal_order(order_id: str, user: User, *, write: bool) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    if write:
+        # Sans la requête : pas de blocage web Starter/Pro, seul l'abonnement compte.
+        ensure_subscription_write_allowed(user)
+    owner_id = get_owner_id(user)
+    query: Dict[str, Any] = {"order_id": order_id, "user_id": owner_id}
+    if user.active_store_id:
+        query["store_id"] = user.active_store_id
+    order = await db.ecommerce_orders.find_one(query, {"_id": 0})
+    if not order:
+        raise HTTPException(status_code=404, detail="Commande E-com introuvable")
+    account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0})
+    if not account_doc:
+        raise HTTPException(status_code=404, detail="Compte commercial introuvable")
+    return account_doc, order
+
+
+@api_router.post("/ecommerce/orders/{order_id}/boxtal/ship")
+async def ship_ecommerce_order_with_boxtal(
+    order_id: str,
+    payload: Optional[EcommerceBoxtalShipmentRequest] = None,
+    user: User = Depends(require_permission("stock", "write")),
+):
+    """« Créer l'étiquette Boxtal » : expédition achetée sur le compte Boxtal du commerçant."""
+    account_doc, order = await get_boxtal_order(order_id, user, write=True)
+    overrides = payload.model_dump(exclude_none=True) if payload else {}
+    return await run_boxtal_operation(ecommerce_boxtal_service.ship(account_doc, order, overrides))
+
+
+@api_router.get("/ecommerce/orders/{order_id}/boxtal/label")
+async def get_ecommerce_order_boxtal_label(order_id: str, user: User = Depends(require_permission("stock", "read"))):
+    account_doc, order = await get_boxtal_order(order_id, user, write=False)
+    return await run_boxtal_operation(ecommerce_boxtal_service.label(account_doc, order))
+
+
+@api_router.post("/ecommerce/orders/{order_id}/boxtal/refresh")
+async def refresh_ecommerce_order_boxtal(order_id: str, user: User = Depends(require_permission("stock", "read"))):
+    account_doc, order = await get_boxtal_order(order_id, user, write=False)
+    return await run_boxtal_operation(ecommerce_boxtal_service.refresh(account_doc, order))
+
+
+@api_router.post("/ecommerce/orders/{order_id}/boxtal/cancel")
+async def cancel_ecommerce_order_boxtal(order_id: str, user: User = Depends(require_permission("stock", "write"))):
+    account_doc, order = await get_boxtal_order(order_id, user, write=True)
+    return await run_boxtal_operation(ecommerce_boxtal_service.cancel_shipment(account_doc, order))
+
+
+@api_router.post("/ecommerce/orders/{order_id}/boxtal/return")
+async def return_ecommerce_order_boxtal(
+    order_id: str,
+    payload: Optional[EcommerceBoxtalShipmentRequest] = None,
+    user: User = Depends(require_permission("stock", "write")),
+):
+    """Étiquette de retour prépayée sur le compte Boxtal du commerçant."""
+    account_doc, order = await get_boxtal_order(order_id, user, write=True)
+    overrides = payload.model_dump(exclude_none=True) if payload else {}
+    return await run_boxtal_operation(ecommerce_boxtal_service.return_shipment(account_doc, order, overrides))
+
+
+async def mark_boxtal_order_delivered(order: Dict[str, Any]) -> None:
+    await mark_delivery_order_delivered(order, "Boxtal")
+
+
 async def mark_denkma_order_delivered(order: Dict[str, Any]) -> None:
-    """Colis remis par Denkma : la commande passe à « livrée » et devient une vente, une seule fois."""
+    await mark_delivery_order_delivered(order, "Denkma")
+
+
+async def mark_delivery_order_delivered(order: Dict[str, Any], provider_label: str) -> None:
+    """Colis remis au client : la commande passe à « livrée » et devient une vente, une seule fois."""
     current = await db.ecommerce_orders.find_one({"order_id": order.get("order_id")}, {"_id": 0})
     if not current or current.get("status") in {"delivered", "cancelled", "rejected"} or current.get("sale_id") or current.get("sale_claim"):
         return
     owner_id = current.get("user_id")
     reference = current.get("order_number") or current.get("order_id")
-    title = "Commande livrée par Denkma"
+    title = f"Commande livrée par {provider_label}"
     try:
         owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
         if not owner_doc:
             return
         await convert_ecommerce_order_to_sale(current, User(**sanitize_user_doc(owner_doc)))
-        message = f"La commande {reference} a été livrée par Denkma : la vente est enregistrée."
+        message = f"La commande {reference} a été livrée par {provider_label} : la vente est enregistrée."
     except Exception as exc:
-        logger.warning("Denkma delivered order %s not converted automatically: %s", current.get("order_id"), exc)
-        message = f"Denkma a livré la commande {reference}. Marquez-la comme livrée dans Stockman pour enregistrer la vente."
+        logger.warning("%s delivered order %s not converted automatically: %s", provider_label, current.get("order_id"), exc)
+        message = f"{provider_label} a livré la commande {reference}. Marquez-la comme livrée dans Stockman pour enregistrer la vente."
     try:
         await notification_service.notify_user(db, owner_id, title, message, {"type": "ecommerce_order", "order_id": current.get("order_id")})
     except Exception as notify_err:
-        logger.warning(f"Denkma delivery notification failed: {notify_err}")
+        logger.warning(f"{provider_label} delivery notification failed: {notify_err}")
 
 
 async def get_ecommerce_setup_context(user: User, site_slug: Optional[str] = None):
@@ -22079,6 +22355,10 @@ async def update_ecommerce_order_status(
     if payload.status in {"cancelled", "rejected"} and (order.get("delivery") or {}).get("provider") == "denkma":
         denkma_account = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
         await ecommerce_denkma_service.cancel_order(denkma_account, order)
+    elif payload.status in {"cancelled", "rejected"} and (order.get("delivery") or {}).get("provider") == "boxtal":
+        # L'étiquette Boxtal est annulée avant dépôt ; un refus reste affiché sur la commande.
+        boxtal_account = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
+        await ecommerce_boxtal_service.cancel_order(boxtal_account, order)
     elif payload.status in {"confirmed", "preparing", "ready"} and (order.get("delivery") or {}).get("provider") == "denkma":
         # Confirmer ou Préparer : Denkma réserve le transport. « Prête » : le colis est emballé, un livreur est demandé.
         denkma_account = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
@@ -34751,8 +35031,10 @@ def _build_ai_ecommerce_market_guidance(user: User) -> str:
         payment = "Wave et Orange Money ne sont pas disponibles pour ce compte. Pour le site, indique uniquement le champ de consignes de paiement."
     if user.ecommerce_denkma_available:
         delivery = "La livraison Denkma est disponible si le commerçant connecte un compte Denkma Pro."
+    elif user.ecommerce_boxtal_available:
+        delivery = "La livraison Boxtal est disponible si le commerçant connecte son compte Boxtal et configure ses offres et ses grilles de prix."
     else:
-        delivery = "La livraison Denkma n'est pas disponible pour ce compte. Ne recommande pas de la configurer ni de l'utiliser pour ses commandes."
+        delivery = "Ni la livraison Denkma ni la livraison Boxtal ne sont disponibles pour ce compte. Ne recommande pas de les configurer ni de les utiliser pour ses commandes."
     return f"Ces règles concernent le site e-commerce, pas le paiement de l'abonnement. {payment} {delivery}"
 
 
