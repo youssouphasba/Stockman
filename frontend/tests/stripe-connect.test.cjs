@@ -37,6 +37,8 @@ const status = (overrides = {}) => ({
   dashboard_available: false,
   onboarding_available: true,
   card_available: false,
+  stripe_available: false,
+  payment_methods_available: false,
   ...overrides,
 });
 
@@ -78,6 +80,14 @@ test('Each Stripe state shows only the gestures that make sense in it', () => {
   assert.equal(active.stateKey, 'active');
   assert.equal(active.tone, 'success');
   assert.equal(active.canToggle, true);
+  assert.equal(active.canManagePaymentMethods, false);
+  const activeWithMethods = view(status({
+    reason_code: 'active', connected: true, enabled: true, charges_enabled: true,
+    payouts_enabled: true, card_available: true, stripe_available: true,
+    payment_methods_available: true, dashboard_available: true,
+  }));
+  assert.equal(activeWithMethods.canManagePaymentMethods, true);
+  assert.equal(view(status({ reason_code: 'active', connected: true, payment_methods_available: true })).canManagePaymentMethods, false);
   assert.equal(active.canContinueOnboarding, false);
   assert.equal(active.canDisconnect, true);
 
@@ -106,6 +116,9 @@ test('The API calls the Stripe Connect routes, with the refund idempotency key',
   assert.match(api, /'\/ecommerce\/stripe-connect\/dashboard-link', \{ method: 'POST' \}/);
   assert.match(api, /'\/ecommerce\/stripe-connect\/enabled', \{ method: 'PUT', body: \{ enabled \} \}/);
   assert.match(api, /'\/ecommerce\/stripe-connect', \{ method: 'DELETE' \}/);
+  assert.match(api, /'\/ecommerce\/stripe-connect\/payment-methods'/);
+  assert.match(api, /\/ecommerce\/stripe-connect\/payment-methods\/\$\{encodeURIComponent\(method\)\}/);
+  assert.match(api, /method: 'PUT',\s+body: \{ enabled \}/);
   assert.match(api, /\/stripe-refund`/);
   assert.match(api, /headers: \{ 'Idempotency-Key': idempotencyKey \}/);
   // Argent Stripe : jamais de cache ni de file hors ligne.
@@ -127,6 +140,10 @@ test('The settings card opens Stripe by link, refreshes on return and respects c
   assert.match(card, /canEdit && view\.canConnect/);
   assert.match(card, /canEdit && view\.canToggle/);
   assert.match(card, /canEdit && view\.canDisconnect/);
+  assert.match(card, /canManagePaymentMethods/);
+  assert.match(card, /getStripePaymentMethods\(\)/);
+  assert.match(card, /setStripePaymentMethod\(method\.id, enabled\)/);
+  assert.match(card, /method_warning_\$\{method\.warning_code \|\| method\.id\}/);
   assert.doesNotMatch(card, /@stripe/);
 
   // Dans les réglages : toujours dans la rubrique Paiement, sans condition mobile money ni formule.
@@ -171,6 +188,14 @@ test('Stripe texts exist in French and English, with the same keys', () => {
   assert.match(fr.stripe_connect.subtitle, /Stripe prélève ses propres frais/);
   assert.match(fr.stripe_connect.responsibility, /remboursements et les litiges/);
   assert.match(fr.stripe_connect.disconnect_desc, /ne ferme pas votre compte Stripe/);
+  for (const key of ['methods_title', 'methods_hint', 'method_locked', 'method_pending', 'method_warning_sepa_debit', 'method_warning_klarna']) {
+    assert.ok(fr.stripe_connect[key]?.trim(), key);
+    assert.ok(en.stripe_connect[key]?.trim(), key);
+  }
+  assert.match(fr.stripe_connect.state_not_eligible_desc, /zone euro/);
+  assert.match(fr.stripe_connect.method_warning_sepa_debit, /N’expédiez pas avant la confirmation/);
+  assert.match(fr.screen_guide.ecommerce.stripe_description, /zone euro/);
+  assert.match(fr.help.faq.q24.a, /choisissez ensuite vos moyens de paiement/);
   // Guide et aide.
   for (const dictionary of [fr, en]) {
     assert.ok(dictionary.screen_guide.ecommerce.stripe_title?.trim());

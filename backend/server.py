@@ -1705,6 +1705,7 @@ class EcommerceSiteInfo(BaseModel):
     # Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
     mobile_money_available: bool = True
     stripe_connect_eligible: bool = False
+    stripe_available: bool = False
     stripe_card_available: bool = False
     show_out_of_stock_products: bool = False
 

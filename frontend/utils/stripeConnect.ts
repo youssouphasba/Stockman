@@ -14,9 +14,11 @@ export type StripeConnectView = {
   // Compte déjà créé : rouvrir l'inscription Stripe là où elle s'était arrêtée.
   canContinueOnboarding: boolean;
   canOpenDashboard: boolean;
-  // Interrupteur « Proposer le paiement par carte » : seulement quand Stripe autorise l'encaissement.
+  // Interrupteur « Proposer le paiement en ligne » : seulement quand Stripe autorise l'encaissement.
   canToggle: boolean;
   canDisconnect: boolean;
+  // Écran des moyens de paiement : compte connecté et encaissement actif.
+  canManagePaymentMethods: boolean;
 };
 
 const STATE_BY_REASON: Record<string, { stateKey: string; tone: StripeConnectTone }> = {
@@ -46,6 +48,7 @@ export function stripeConnectView(status: StripeConnectStatus | null | undefined
       canOpenDashboard: false,
       canToggle: false,
       canDisconnect: false,
+      canManagePaymentMethods: false,
     };
   }
   const reason = status.reason_code || '';
@@ -67,5 +70,6 @@ export function stripeConnectView(status: StripeConnectStatus | null | undefined
     canOpenDashboard: Boolean(status.dashboard_available),
     canToggle: Boolean(status.charges_enabled) && !disconnected && !closed,
     canDisconnect: Boolean(status.connected) && !disconnected && !closed,
+    canManagePaymentMethods: Boolean(status.connected && status.charges_enabled && status.payment_methods_available !== false) && !disconnected && !closed,
   };
 }

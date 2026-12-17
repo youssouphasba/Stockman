@@ -941,8 +941,13 @@ export default function SettingsScreen() {
     (ecommerceDraft.wave_phone || '').trim() ? 'Wave' : '',
     (ecommerceDraft.orange_money_phone || '').trim() || (ecommerceDraft.orange_money_merchant_code || '').trim() ? 'Orange Money' : '',
   ].filter(Boolean);
-  const ecommercePaymentSummary = ecommerceWallets.length
-    ? `${ecommerceWallets.join(', ')}${ecommerceDraft.pay_on_delivery !== false ? t('settings_screen.a_la_livraison') : ''}`
+  const ecommerceStripeAvailable = Boolean(ecommerceSite?.stripe_available ?? ecommerceSite?.stripe_card_available);
+  const ecommercePaymentParts = [
+    ...(ecommerceStripeAvailable ? ['Stripe'] : []),
+    ...ecommerceWallets,
+  ];
+  const ecommercePaymentSummary = ecommercePaymentParts.length
+    ? `${ecommercePaymentParts.join(', ')}${ecommerceDraft.pay_on_delivery !== false ? t('settings_screen.a_la_livraison') : ''}`
     : (ecommerceDraft.payment_instructions || '').trim() ? t('settings_screen.consignes_de_paiement_renseignees') : '';
   const ecommerceFieldLabel = { color: colors.text, fontSize: FontSize.sm, fontWeight: '600' as const, marginTop: Spacing.xs };
   const toggleEcommerceStep = (step: EcommerceStepId) => setEcommerceStep((current) => (current === step ? null : step));

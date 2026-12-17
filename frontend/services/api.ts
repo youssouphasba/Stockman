@@ -980,6 +980,9 @@ export type EcommerceSite = {
   pay_on_delivery?: boolean;
   // Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
   mobile_money_available?: boolean;
+  stripe_connect_eligible?: boolean;
+  stripe_available?: boolean;
+  stripe_card_available?: boolean;
   show_out_of_stock_products?: boolean;
 };
 
@@ -1015,7 +1018,7 @@ export type DenkmaSignup = {
   };
 };
 
-// Paiement par carte Stripe Connect (compte Express du commerçant). L'argent va directement
+// Paiement en ligne Stripe Connect (compte Express du commerçant). L'argent va directement
 // sur son compte Stripe : Stockman prend 0 % de commission, Stripe prélève ses propres frais.
 // Aucun SDK Stripe dans l'application : l'inscription et le tableau de bord s'ouvrent par des
 // liens générés par le serveur au moment du clic.
@@ -1044,8 +1047,27 @@ export type StripeConnectStatus = {
   dashboard_available: boolean;
   onboarding_available: boolean;
   card_available: boolean;
+  stripe_available?: boolean;
+  payment_methods_available?: boolean;
   last_synced_at?: string | null;
   sync_error?: string | null;
+};
+
+export type StripePaymentMethod = {
+  id: string;
+  label: string;
+  available: boolean;
+  enabled: boolean;
+  overridable: boolean;
+  preference?: string | null;
+  warning?: string | null;
+  warning_code?: string | null;
+};
+
+export type StripePaymentMethods = {
+  configuration_id?: string | null;
+  is_default?: boolean;
+  methods: StripePaymentMethod[];
 };
 
 export type StripeConnectLink = {
@@ -1175,6 +1197,15 @@ export const ecommerce = {
     request<StripeConnectStatus>('/ecommerce/stripe-connect/enabled', { method: 'PUT', body: { enabled } }),
   disconnectStripeConnect: () =>
     request<StripeConnectStatus>('/ecommerce/stripe-connect', { method: 'DELETE' }),
+  // Moyens de paiement du commerçant : il choisit ceux qu'il propose, dans les limites
+  // réglées par la plateforme. Le serveur parle à Stripe, aucun SDK ici.
+  getStripePaymentMethods: () =>
+    request<StripePaymentMethods>('/ecommerce/stripe-connect/payment-methods'),
+  setStripePaymentMethod: (method: string, enabled: boolean) =>
+    request<StripePaymentMethods>(`/ecommerce/stripe-connect/payment-methods/${encodeURIComponent(method)}`, {
+      method: 'PUT',
+      body: { enabled },
+    }),
   // Remboursement Stripe, partiel ou total. La clé d'idempotence identifie une tentative :
   // la réutiliser au réessai évite tout double remboursement.
   refundOrderWithStripe: (orderId: string, data: { amount_minor?: number; reason?: string }, idempotencyKey: string) =>

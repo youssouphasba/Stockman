@@ -139,22 +139,22 @@ test('Merchant screens confirm a payment through the payment route, on web and m
   assert.match(draft, /pay_on_delivery: site\?\.pay_on_delivery !== false/);
 });
 
-test('A card payment is expected, then confirmed by Stripe, never by hand', () => {
+test('An online payment is expected, then confirmed by Stripe, never by hand', () => {
   const p = loadPayment();
   const awaiting = { status: 'pending', payment: { method: 'stripe', status: 'awaiting', refund_status: 'none', refunded_amount_minor: 0 } };
-  assert.equal(p.paymentState(awaiting).label, 'Paiement par carte attendu');
+  assert.equal(p.paymentState(awaiting).label, 'Paiement en ligne attendu');
   assert.match(p.paymentState(awaiting).hint, /automatiquement/);
   assert.equal(p.canConfirmPayment(awaiting), false);
-  // Même une déclaration improbable ne crée pas de geste « Paiement reçu » pour la carte.
+  // Même une déclaration improbable ne crée pas de geste « Paiement reçu » pour le paiement en ligne.
   assert.equal(p.nextStep({ ...awaiting, payment: { method: 'stripe', status: 'declared' } }).action, 'confirm');
   assert.equal(p.nextStep(awaiting).action, 'confirm');
-  assert.match(p.nextStep(awaiting).hint, /pas encore payé par carte/);
+  assert.match(p.nextStep(awaiting).hint, /pas encore payé en ligne/);
   const paid = { status: 'confirmed', payment: { method: 'stripe', status: 'paid', amount_minor: 1234, refund_status: 'none', refunded_amount_minor: 0 } };
-  assert.equal(p.paymentState(paid).label, 'Payée par carte');
+  assert.equal(p.paymentState(paid).label, 'Payée en ligne');
   assert.match(p.paymentState(paid).hint, /confirmé par Stripe/);
   assert.equal(p.canUndoPayment(paid), false);
   assert.equal(p.deliveryPaymentQuestion({ status: 'ready', payment: { method: 'stripe', status: 'awaiting' } }), null);
-  assert.match(p.unpaidReadyWarning({ status: 'confirmed', payment: { method: 'stripe', status: 'awaiting' } }), /pas encore payé par carte/);
+  assert.match(p.unpaidReadyWarning({ status: 'confirmed', payment: { method: 'stripe', status: 'awaiting' } }), /pas encore payé en ligne/);
   assert.equal(p.unpaidReadyWarning(paid), null);
 });
 
@@ -174,7 +174,7 @@ test('Partial and full Stripe refunds show what was returned and what remains', 
   assert.equal(p.canRefundStripe(full), false);
   assert.equal(p.isFullyRefunded(full), true);
   assert.equal(p.stripeCancelBlocked(full), false);
-  // Commande payée par carte non remboursée : annulation bloquée jusqu'au remboursement intégral.
+  // Commande payée en ligne non remboursée : annulation bloquée jusqu'au remboursement intégral.
   assert.equal(p.stripeCancelBlocked(base), true);
   assert.equal(p.canRefundStripe({ status: 'pending', payment: { method: 'stripe', status: 'awaiting' } }), false);
   assert.equal(p.canRefundStripe({ status: 'confirmed', payment: { method: 'wave', status: 'paid' } }), false);

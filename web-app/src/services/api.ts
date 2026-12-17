@@ -2038,6 +2038,7 @@ export type EcommerceSite = {
     domain_dns_mode?: string | null;
     domain_connection_steps?: string[];
     domain_connection_warning?: string | null;
+    warning_code?: string | null;
     domain_state?: string | null;
     domain_records?: Array<{ type: string; name: string; host?: string; value: string; purpose: string }>;
     domain_redirect_from?: string | null;
@@ -2066,6 +2067,7 @@ export type EcommerceSite = {
     mobile_money_available?: boolean;
     // Paiement par carte Stripe Connect : boutique éligible (France, EUR), carte proposée aux clients.
     stripe_connect_eligible?: boolean;
+    stripe_available?: boolean;
     stripe_card_available?: boolean;
     show_out_of_stock_products?: boolean;
 };
@@ -2143,7 +2145,7 @@ export type StripeConnectRequirements = {
 };
 
 export type StripeConnectStatus = {
-    // Boutique éligible à la v1 (France, EUR) ; available est l'alias historique du serveur.
+    // Boutique éligible (zone euro, EUR) ; available est l'alias historique du serveur.
     eligible: boolean;
     available?: boolean;
     // Raison de l'état courant : active, not_connected, onboarding_incomplete,
@@ -2163,7 +2165,7 @@ export type StripeConnectStatus = {
     fees_collector: string | null;
     losses_collector: string | null;
     connected: boolean;
-    // Carte proposée aux clients par le commerçant (interrupteur Stockman).
+    // Paiement en ligne proposé aux clients par le commerçant (interrupteur Stockman).
     enabled: boolean;
     charges_enabled: boolean;
     payouts_enabled: boolean;
@@ -2175,8 +2177,27 @@ export type StripeConnectStatus = {
     dashboard_available: boolean;
     onboarding_available: boolean;
     card_available: boolean;
+    stripe_available?: boolean;
+    payment_methods_available?: boolean;
     last_synced_at: string | null;
     sync_error: string | null;
+};
+
+export type StripePaymentMethod = {
+    id: string;
+    label: string;
+    available: boolean;
+    enabled: boolean;
+    overridable: boolean;
+    preference?: string | null;
+    warning?: string | null;
+    warning_code?: string | null;
+};
+
+export type StripePaymentMethods = {
+    configuration_id?: string | null;
+    is_default?: boolean;
+    methods: StripePaymentMethod[];
 };
 
 // Lien hébergé par Stripe, à ouvrir tout de suite : il expire vite et ne se réutilise pas.
@@ -2282,7 +2303,7 @@ export const ecommerce = {
     // « Paiement reçu » : le commerçant confirme que le client l'a payé (paid: false corrige une erreur).
     updateOrderPayment: (orderId: string, paid: boolean) =>
         request<{ order: any; changed: boolean }>(`/ecommerce/orders/${encodeURIComponent(orderId)}/payment`, { method: 'PUT', body: { paid } }),
-    // Stripe Connect : état du compte carte du commerçant. refresh=true resynchronise depuis
+    // Stripe Connect : état du compte Stripe du commerçant. refresh=true resynchronise depuis
     // Stripe (au retour de l'inscription) ; la réponse n'est jamais mise en cache.
     getStripeConnectStatus: (refresh = false) =>
         request<StripeConnectStatus>('/ecommerce/stripe-connect/status', { params: refresh ? { refresh: true } : undefined }),
@@ -2295,13 +2316,21 @@ export const ecommerce = {
     // Lien vers l'espace Stripe du commerçant (versements, litiges, documents).
     createStripeDashboardLink: () =>
         request<StripeConnectLink>('/ecommerce/stripe-connect/dashboard-link', { method: 'POST' }),
-    // Proposer ou retirer la carte dans la boutique, sans déconnecter le compte Stripe.
+    // Proposer ou retirer le paiement en ligne dans la boutique, sans déconnecter le compte Stripe.
     setStripeConnectEnabled: (enabled: boolean) =>
         request<StripeConnectStatus>('/ecommerce/stripe-connect/enabled', { method: 'PUT', body: { enabled } }),
-    // Déconnecte Stockman du compte Stripe : la carte disparaît de la boutique, le compte
+    // Déconnecte Stockman du compte Stripe : le paiement en ligne disparaît de la boutique, le compte
     // Stripe et son historique restent chez Stripe.
     disconnectStripeConnect: () =>
         request<StripeConnectStatus>('/ecommerce/stripe-connect', { method: 'DELETE' }),
+    // Moyens de paiement choisis par le commerçant, dans les limites de la plateforme.
+    getStripePaymentMethods: () =>
+        request<StripePaymentMethods>('/ecommerce/stripe-connect/payment-methods'),
+    setStripePaymentMethod: (method: string, enabled: boolean) =>
+        request<StripePaymentMethods>(`/ecommerce/stripe-connect/payment-methods/${encodeURIComponent(method)}`, {
+            method: 'PUT',
+            body: { enabled },
+        }),
     // Remboursement Stripe total (sans montant) ou partiel (amountMinor en centimes d'euro).
     // La clé d'idempotence est fournie par l'écran : un même geste rejoué ne rembourse pas deux fois.
     refundOrderWithStripe: (orderId: string, data: { amountMinor?: number; reason?: StripeRefundReason }, idempotencyKey: string) =>

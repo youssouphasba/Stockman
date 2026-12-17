@@ -160,8 +160,8 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
             refundKeyRef.current = null;
             setRefundOrder(null);
             notify(result.refund?.status === 'pending'
-                ? t('orders.stripe_refund_pending', 'Remboursement de {{amount}} en cours chez Stripe. Le client le verra sur sa carte selon les délais de sa banque.', { amount: formatMinorAmount(result.refund.amount_minor) })
-                : t('orders.stripe_refund_done', 'Remboursement de {{amount}} envoyé par Stripe sur la carte du client.', { amount: formatMinorAmount(result.refund?.amount_minor) }), 'success');
+                ? t('orders.stripe_refund_pending', 'Remboursement de {{amount}} en cours chez Stripe. Le client le verra sur son moyen de paiement selon les délais de sa banque.', { amount: formatMinorAmount(result.refund.amount_minor) })
+                : t('orders.stripe_refund_done', 'Remboursement de {{amount}} envoyé par Stripe sur le moyen de paiement du client.', { amount: formatMinorAmount(result.refund?.amount_minor) }), 'success');
         } catch (err: any) {
             setRefundError(err?.message || t('orders.stripe_refund_error', 'Stripe n’a pas pu effectuer ce remboursement. Vérifiez la commande, puis réessayez.'));
         } finally {
@@ -211,8 +211,8 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
             details: [
                 { label: t('guide.orders.online_payment', "Paiement reçu"), description: t('guide.orders.online_payment_desc', "À utiliser quand le client vous a payé. Le stock de la commande est alors réservé."), type: 'button' },
                 { label: t('guide.orders.online_deliver', "Livrer et créer la vente"), description: t('guide.orders.online_deliver_desc', "Enregistre la vente. Si le paiement n'est pas confirmé, vous indiquez si le client a payé à la réception ; sinon, la vente est enregistrée à crédit."), type: 'button' },
-                { label: t('guide.orders.online_cancel', "Annuler la commande"), description: t('guide.orders.online_cancel_desc', "Libère le stock réservé pour cette commande. Une commande payée par carte ne s'annule qu'après remboursement intégral par Stripe."), type: 'button' },
-                { label: t('guide.orders.online_refund', "Rembourser par Stripe"), description: t('guide.orders.online_refund_desc', "Pour une commande payée par carte, remboursez tout ou partie du montant : l'argent repart sur la carte du client. La confirmation d'un paiement par carte vient de Stripe, jamais d'un geste manuel."), type: 'button' },
+                { label: t('guide.orders.online_cancel', "Annuler la commande"), description: t('guide.orders.online_cancel_desc', "Libère le stock réservé pour cette commande. Une commande payée en ligne ne s'annule qu'après remboursement intégral par Stripe."), type: 'button' },
+                { label: t('guide.orders.online_refund', "Rembourser par Stripe"), description: t('guide.orders.online_refund_desc', "Pour une commande payée en ligne, remboursez tout ou partie du montant : l'argent repart sur le moyen de paiement du client. La confirmation d'un paiement en ligne vient de Stripe, jamais d'un geste manuel."), type: 'button' },
             ],
         },
     ];
@@ -284,7 +284,7 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
                                 <div className={`mt-4 rounded-2xl border p-4 text-sm ${hasActiveDispute(order) ? 'border-rose-400/40 bg-rose-500/10' : 'border-white/10 bg-white/[0.03]'}`}>
                                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                         <div className="space-y-1">
-                                            <p className="font-bold text-white">{t('orders.stripe_card_title', 'Paiement par carte (Stripe)')}</p>
+                                            <p className="font-bold text-white">{t('orders.stripe_card_title', 'Paiement en ligne (Stripe)')}</p>
                                             {paidMinor !== null && (
                                                 <p className="text-slate-300">
                                                     {t('orders.stripe_paid_amount', 'Payé par le client : {{amount}}', { amount: formatMinorAmount(paidMinor) })}
@@ -292,7 +292,7 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
                                                     {remainingMinor !== null && refundedMinor > 0 && remainingMinor > 0 && <> · {t('orders.stripe_refund_remaining', 'reste remboursable : {{amount}}', { amount: formatMinorAmount(remainingMinor) })}</>}
                                                 </p>
                                             )}
-                                            {isFullyRefunded(order) && <p className="text-slate-300">{t('orders.stripe_refunded_full_note', 'Cette commande a été remboursée intégralement sur la carte du client.')}</p>}
+                                            {isFullyRefunded(order) && <p className="text-slate-300">{t('orders.stripe_refunded_full_note', 'Cette commande a été remboursée intégralement sur le moyen de paiement du client.')}</p>}
                                             {disputeStatus && (
                                                 <p className={hasActiveDispute(order) ? 'font-bold text-rose-200' : 'text-slate-300'}>
                                                     {t('orders.stripe_dispute_label', 'Litige Stripe : {{status}}', { status: DISPUTE_LABELS[disputeStatus] || disputeStatus })}
@@ -402,10 +402,10 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
                     <Modal isOpen onClose={() => { if (!refundBusy) setRefundOrder(null); }} title={t('orders.stripe_refund_title', 'Rembourser par Stripe')} maxWidth="md">
                         <div className="space-y-5">
                             <p className="text-sm leading-6 text-slate-300">
-                                {t('orders.stripe_refund_intro', 'L’argent repart directement sur la carte du client, via Stripe. Un remboursement envoyé ne peut pas être annulé.')}
+                                {t('orders.stripe_refund_intro', 'L’argent repart directement sur le moyen de paiement du client, via Stripe. Un remboursement envoyé ne peut pas être annulé.')}
                             </p>
                             <dl className="space-y-1 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm">
-                                {paidMinor !== null && <div className="flex justify-between gap-4"><dt className="text-slate-400">{t('orders.stripe_paid_label', 'Payé par carte')}</dt><dd className="font-bold text-white">{formatMinorAmount(paidMinor)}</dd></div>}
+                                {paidMinor !== null && <div className="flex justify-between gap-4"><dt className="text-slate-400">{t('orders.stripe_paid_label', 'Payé en ligne')}</dt><dd className="font-bold text-white">{formatMinorAmount(paidMinor)}</dd></div>}
                                 {refundedMinor > 0 && <div className="flex justify-between gap-4"><dt className="text-slate-400">{t('orders.stripe_already_refunded_label', 'Déjà remboursé')}</dt><dd className="font-bold text-white">{formatMinorAmount(refundedMinor)}</dd></div>}
                                 {remainingMinor !== null && <div className="flex justify-between gap-4"><dt className="text-slate-400">{t('orders.stripe_remaining_label', 'Reste remboursable')}</dt><dd className="font-bold text-white">{formatMinorAmount(remainingMinor)}</dd></div>}
                             </dl>

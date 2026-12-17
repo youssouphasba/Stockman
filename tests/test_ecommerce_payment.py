@@ -63,7 +63,7 @@ class SettingsTest(unittest.TestCase):
 
     def test_a_shop_with_wave_offers_wave_and_delivery_unless_refused(self):
         options = payment.public_options(WAVE_ACCOUNT)
-        self.assertEqual(options, {"wallets": [{"id": "wave", "label": "Wave", "phone": "+221770000003", "name": "Boutique Test", "link": None}], "card": {"available": False}, "on_delivery": True})
+        self.assertEqual(options, {"wallets": [{"id": "wave", "label": "Wave", "phone": "+221770000003", "name": "Boutique Test", "link": None}], "stripe": {"available": False}, "card": {"available": False}, "on_delivery": True})
         self.assertEqual(payment.choose_method(WAVE_ACCOUNT, "wave"), "wave")
         self.assertEqual(payment.choose_method(WAVE_ACCOUNT, "on_delivery"), "on_delivery")
         # Une page restée ouverte avant le réglage n'envoie aucun choix : la commande reste possible.
@@ -133,15 +133,20 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(payment.settings_view(both)["orange_money_phone"], "+221780000005")
 
 
-    def test_card_is_offered_first_only_to_a_configured_french_shop(self):
+    def test_online_payment_is_offered_first_only_to_a_configured_eurozone_shop(self):
         account = {"country_code": "FR", "currency": "EUR", "ecommerce_stripe_enabled": True, "ecommerce_stripe_charges_enabled": True}
         with patch.dict(os.environ, {"STRIPE_CONNECT_ENABLED": "true"}):
-            self.assertEqual(payment.public_options(account), {"wallets": [], "card": {"available": True}, "on_delivery": True})
+            self.assertEqual(payment.public_options(account), {"wallets": [], "stripe": {"available": True}, "card": {"available": True}, "on_delivery": True})
             self.assertEqual(payment.choose_method(account, None), "stripe")
             self.assertEqual(payment.choose_method(account, "stripe"), "stripe")
             self.assertEqual(payment.choose_method(account, "on_delivery"), "on_delivery")
+            view = payment.settings_view(account)
+            self.assertTrue(view["stripe_available"])
+            self.assertEqual(view["stripe_card_available"], view["stripe_available"])
+            self.assertTrue(view["stripe_connect_eligible"])
             for changed in ({"country_code": "SN", "currency": "XOF"}, {"currency": "USD"}, {"ecommerce_stripe_enabled": False}, {"ecommerce_stripe_charges_enabled": False}):
                 unavailable = {**account, **changed}
+                self.assertFalse(payment.stripe_offered(unavailable))
                 self.assertFalse(payment.stripe_card_offered(unavailable))
                 with self.assertRaises(PaymentError):
                     payment.choose_method(unavailable, "stripe")
@@ -149,6 +154,24 @@ class SettingsTest(unittest.TestCase):
             self.assertIsNone(payment.public_options(account))
             with self.assertRaises(PaymentError):
                 payment.choose_method(account, "stripe")
+
+    def test_every_eurozone_country_is_eligible_and_others_are_not(self):
+        self.assertEqual(len(payment.EUROZONE_COUNTRIES), 21)
+        for country in sorted(payment.EUROZONE_COUNTRIES):
+            account = {"country_code": country, "currency": "EUR"}
+            self.assertTrue(payment.stripe_eligible(account), country)
+            self.assertTrue(payment.stripe_card_eligible(account), country)
+        for account in (
+            {"country_code": "SN", "currency": "XOF"},
+            {"country_code": "CH", "currency": "EUR"},
+            {"country_code": "GB", "currency": "EUR"},
+            {"country_code": "PL", "currency": "EUR"},
+            {"country_code": "FR", "currency": "XOF"},
+            {"country_code": "FR"},
+            {"currency": "EUR"},
+            {},
+        ):
+            self.assertFalse(payment.stripe_eligible(account), account)
 
 
 class PaymentFlowTest(unittest.TestCase):
@@ -167,7 +190,7 @@ class PaymentFlowTest(unittest.TestCase):
 
     def test_the_customer_follows_the_payment_with_the_token_only(self):
         state = run(self.service.state("boutique-test", "eord_test", self.token))
-        self.assertEqual(state, {"order_number": "WEB-TEST", "order_status": "pending", "amount_due": 11500, "currency": "XOF", "method": "wave", "status": "awaiting", "refund_status": "none", "refunded_amount_minor": 0, "amount_minor": None, "dispute_status": None})
+        self.assertEqual(state, {"order_number": "WEB-TEST", "order_status": "pending", "amount_due": 11500, "currency": "XOF", "method": "wave", "method_type": None, "checkout_status": None, "status": "awaiting", "refund_status": "none", "refunded_amount_minor": 0, "amount_minor": None, "dispute_status": None})
         for slug, order_id, token in (("boutique-test", "eord_test", "wrong"), ("autre", "eord_test", self.token), ("boutique-test", "eord_x", self.token), ("boutique-test", "eord_test", "")):
             with self.assertRaises(PaymentError) as refused:
                 run(self.service.state(slug, order_id, token))
@@ -179,6 +202,17 @@ class PaymentFlowTest(unittest.TestCase):
         self.assertNotIn("token_hash", view["payment"])
         self.assertEqual(view["payment"], {"method": "wave", "status": "awaiting", "refund_status": "none", "refunded_amount_minor": 0})
         self.assertEqual(payment.merchant_view({"order_id": "old"}), {"order_id": "old"})
+
+    def test_the_real_stripe_method_and_processing_state_are_exposed(self):
+        order = {**self.order, "currency": "EUR", "payment": {"method": "stripe", "status": "awaiting",
+                 "method_type": "sepa_debit", "checkout_status": "processing", "token_hash": "secret"}}
+        state = payment.public_state(order)
+        self.assertEqual(state["method_type"], "sepa_debit")
+        self.assertEqual(state["checkout_status"], "processing")
+        self.assertEqual(state["status"], "awaiting")
+        view = payment.merchant_view(order)
+        self.assertEqual(view["payment"]["method_type"], "sepa_debit")
+        self.assertNotIn("token_hash", view["payment"])
 
     def test_declaring_twice_alerts_the_merchant_once(self):
         first = run(self.service.declare("boutique-test", "eord_test", self.token))

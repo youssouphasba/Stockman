@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import json
 import os
 import sys
@@ -43,6 +44,65 @@ class FakeGateway:
         self.refund_status = "succeeded"
         self.session_counter = 0
         self.refund_counter = 0
+        self.account_country = "fr"
+        self.pm_config_list_calls = []
+        self.pm_config_update_calls = []
+        self.payment_method_configurations = self._pm_configurations()
+
+    @staticmethod
+    def _pm_entry(*, available, value, overridable=True, preference="none"):
+        return {
+            "available": available,
+            "display_preference": {"overridable": overridable, "preference": preference, "value": value},
+        }
+
+    @classmethod
+    def _pm_configurations(cls):
+        entry = cls._pm_entry
+        return [
+            # Configuration inactive et par défaut : ne doit jamais être choisie.
+            {"id": "pmc_inactive", "object": "payment_method_configuration", "active": False,
+             "is_default": True, "card": entry(available=False, value="off")},
+            # Configuration active mais pas par défaut.
+            {"id": "pmc_secondary", "object": "payment_method_configuration", "active": True,
+             "is_default": False, "card": entry(available=True, value="on")},
+            # Configuration enfant par défaut du compte connecté.
+            {
+                "id": "pmc_default", "object": "payment_method_configuration", "active": True,
+                "is_default": True, "parent": "pmc_parent", "livemode": False,
+                "card": entry(available=True, value="on"),
+                "cartes_bancaires": entry(available=True, value="on"),
+                "apple_pay": entry(available=True, value="on"),
+                "revolut_pay": entry(available=True, value="on"),
+                "bancontact": entry(available=True, value="on"),
+                "ideal": entry(available=True, value="on"),
+                # Réglé par la plateforme : le commerçant ne peut pas le couper.
+                "link": entry(available=True, value="on", overridable=False),
+                "sepa_debit": entry(available=False, value="off"),
+                "klarna": entry(available=False, value="off"),
+                # Moyen inconnu de Stockman, activé par défaut : doit rester visible et coupable.
+                "xyz_pay": entry(available=True, value="on"),
+                "paypal": None,
+            },
+        ]
+
+    async def list_payment_method_configurations(self, *, stripe_account_id):
+        self.pm_config_list_calls.append(stripe_account_id)
+        return {"object": "list", "data": copy.deepcopy(self.payment_method_configurations)}
+
+    async def update_payment_method_configuration(self, configuration_id, params, *, stripe_account_id):
+        self.pm_config_update_calls.append((configuration_id, copy.deepcopy(params), stripe_account_id))
+        for configuration in self.payment_method_configurations:
+            if configuration["id"] == configuration_id:
+                for method, change in params.items():
+                    preference = change["display_preference"]["preference"]
+                    current = configuration[method]["display_preference"]
+                    current["preference"] = preference
+                    current["value"] = preference
+                    # Klarna reste indisponible dans ce faux compte (capacité non active).
+                    configuration[method]["available"] = preference == "on" and method != "klarna"
+                return copy.deepcopy(configuration)
+        raise AssertionError(configuration_id)
 
     def account_payload(self):
         entries = []
@@ -52,6 +112,7 @@ class FakeGateway:
             "id": "acct_test_stockman",
             "livemode": False,
             "dashboard": "express",
+            "identity": {"country": self.account_country},
             "defaults": {
                 "currency": "eur",
                 "responsibilities": {"fees_collector": "stripe", "losses_collector": "stripe"},
@@ -72,6 +133,7 @@ class FakeGateway:
 
     async def create_account(self, params, *, idempotency_key):
         self.create_account_calls.append((params, idempotency_key))
+        self.account_country = params["identity"]["country"]
         return self.account_payload()
 
     async def retrieve_account(self, stripe_account_id):
@@ -238,12 +300,17 @@ class StripeConnectTest(unittest.TestCase):
         self.assertEqual(len(self.gateway.create_account_calls), 1)
         status = run(self.service.status(self.account))
         self.assertEqual(status["reason_code"], "onboarding_incomplete")
-        self.assertFalse(status["card_available"])
+        self.assertFalse(status["stripe_available"])
+        self.assertEqual(status["card_available"], status["stripe_available"])
+        self.assertEqual(status["country"], "FR")
+        # Le compte existe : l'écran des moyens est déjà utilisable.
+        self.assertTrue(status["payment_methods_available"])
         self.assertNotIn("acct_test_stockman", str(status))
 
         self.gateway.account_status = "active"
         status = run(self.service.status(self.account, refresh=True))
         self.assertEqual(status["reason_code"], "active")
+        self.assertTrue(status["stripe_available"])
         self.assertTrue(status["card_available"])
         self.assertTrue(self.stored_account()["ecommerce_stripe_charges_enabled"])
         self.assertTrue(self.stored_account()["ecommerce_stripe_enabled"])
@@ -270,7 +337,7 @@ class StripeConnectTest(unittest.TestCase):
         with patch.dict(os.environ, {"STRIPE_SECRET_KEY": ""}):
             self.assertEqual(run(self.service.status(self.account))["reason_code"], "not_configured")
 
-    def test_checkout_is_direct_card_only_without_commission_and_reused(self):
+    def test_checkout_is_direct_dynamic_methods_without_commission_and_reused(self):
         first = self.checkout()
         second = run(
             self.service.create_checkout(
@@ -282,12 +349,15 @@ class StripeConnectTest(unittest.TestCase):
         self.assertEqual(len(self.gateway.checkout_calls), 1)
         params, stripe_account_id, _key = self.gateway.checkout_calls[0]
         self.assertEqual(stripe_account_id, "acct_test_stockman")
-        self.assertEqual(params["allowed_payment_method_types"], ["card"])
+        # Moyens dynamiques : aucune liste figée, ce sont les réglages du commerçant qui décident.
+        self.assertNotIn("allowed_payment_method_types", params)
+        self.assertNotIn("payment_method_types", params)
+        self.assertNotIn("payment_method_configuration", params)
+        self.assertEqual(params["locale"], "auto")
         self.assertEqual(params["line_items"][0]["price_data"]["unit_amount"], 4250)
         serialized = json.dumps(params)
         for forbidden in ("application_fee_amount", "transfer_data", "on_behalf_of"):
             self.assertNotIn(forbidden, serialized)
-        self.assertNotIn("payment_method_types", params)
         self.assertNotIn(self.order_token, serialized)
 
     def test_expired_checkout_is_replaced(self):
@@ -498,10 +568,12 @@ class StripeConnectTest(unittest.TestCase):
                 "type": "charge.refunded",
                 "livemode": False,
                 "account": "acct_test_stockman",
-                "data": {"object": {"id": "ch_test_1", "payment_intent": "pi_test_1", "amount_refunded": 2000}},
+                "data": {"object": {"id": "ch_test_1", "payment_intent": "pi_test_1", "amount_refunded": 2000,
+                                    "payment_method_details": {"type": "ideal"}}},
             }
         )
         self.assertEqual(result["refund_status"], "partial")
+        self.assertEqual(self.stored_order()["payment"]["method_type"], "ideal")
         result = self.send_event(
             {
                 "id": "evt_dispute",
@@ -548,6 +620,238 @@ class StripeConnectTest(unittest.TestCase):
         self.assertTrue(result["account_synced"])
         self.assertEqual(result["card_payments_status"], "active")
         self.assertTrue(self.stored_account()["ecommerce_stripe_charges_enabled"])
+
+    def test_eurozone_account_uses_shop_country_and_locale(self):
+        for country, locale in (
+            ("BE", "fr-FR"), ("LU", "fr-FR"), ("NL", "nl-NL"), ("DE", "de-DE"),
+            ("AT", "de-AT"), ("ES", "es-ES"), ("IT", "it-IT"), ("PT", "pt-PT"),
+            ("IE", "en-IE"), ("GR", "en"), ("BG", "en"),
+        ):
+            db = FakeDatabase()
+            gateway = FakeGateway()
+            service = StripeConnectService(db, gateway_factory=lambda _secret: gateway, clock=lambda: NOW)
+            account = {**self.account, "country_code": country}
+            run(db.business_accounts.insert_one(dict(account)))
+            doc = run(service.create_or_resume_account(account, self.owner))
+            params, _key = gateway.create_account_calls[0]
+            self.assertEqual(params["identity"], {"country": country.lower()}, country)
+            self.assertEqual(params["defaults"]["locales"], [locale], country)
+            self.assertEqual(params["defaults"]["currency"], "eur")
+            self.assertEqual(doc["country"], country)
+            self.assertEqual(service.status_view(account, doc)["country"], country)
+
+    def test_payment_methods_come_from_the_default_child_configuration(self):
+        with self.assertRaises(StripeConnectError) as refused:
+            run(self.service.payment_methods(self.account))
+        self.assertEqual(refused.exception.code, "not_connected")
+        self.connect_active()
+        view = run(self.service.payment_methods(self.stored_account()))
+        self.assertEqual(self.gateway.pm_config_list_calls, ["acct_test_stockman"])
+        self.assertEqual(view["configuration_id"], "pmc_default")
+        self.assertTrue(view["is_default"])
+        self.assertEqual(
+            [method["id"] for method in view["methods"]],
+            ["card", "cartes_bancaires", "apple_pay", "link", "revolut_pay",
+             "bancontact", "ideal", "sepa_debit", "klarna", "xyz_pay"],
+        )
+        by_id = {method["id"]: method for method in view["methods"]}
+        self.assertEqual(by_id["card"]["label"], "Carte bancaire")
+        self.assertEqual(by_id["ideal"]["label"], "iDEAL | Wero")
+        self.assertEqual(by_id["xyz_pay"]["label"], "xyz_pay")
+        self.assertTrue(by_id["bancontact"]["enabled"])
+        self.assertTrue(by_id["bancontact"]["available"])
+        self.assertFalse(by_id["link"]["overridable"])
+        self.assertFalse(by_id["sepa_debit"]["enabled"])
+        self.assertIn("différée", by_id["sepa_debit"]["warning"])
+        self.assertIn("plus cher", by_id["klarna"]["warning"])
+        self.assertIsNone(by_id["card"]["warning"])
+
+    def test_merchant_can_toggle_payment_methods(self):
+        self.connect_active()
+        account = self.stored_account()
+        view = run(self.service.set_payment_method(account, "bancontact", False))
+        self.assertEqual(
+            self.gateway.pm_config_update_calls[-1],
+            ("pmc_default", {"bancontact": {"display_preference": {"preference": "off"}}}, "acct_test_stockman"),
+        )
+        bancontact = next(m for m in view["methods"] if m["id"] == "bancontact")
+        self.assertFalse(bancontact["enabled"])
+        self.assertEqual(bancontact["preference"], "off")
+        # Même choix répété : aucun nouvel appel Stripe.
+        calls = len(self.gateway.pm_config_update_calls)
+        run(self.service.set_payment_method(account, "bancontact", False))
+        self.assertEqual(len(self.gateway.pm_config_update_calls), calls)
+        view = run(self.service.set_payment_method(account, "sepa_debit", True))
+        sepa = next(m for m in view["methods"] if m["id"] == "sepa_debit")
+        self.assertTrue(sepa["enabled"])
+        self.assertTrue(sepa["available"])
+        view = run(self.service.set_payment_method(account, "klarna", True))
+        klarna = next(m for m in view["methods"] if m["id"] == "klarna")
+        self.assertTrue(klarna["enabled"])
+        # Activé par le commerçant, mais capacité Stripe pas encore active.
+        self.assertFalse(klarna["available"])
+        view = run(self.service.set_payment_method(account, "xyz_pay", False))
+        self.assertFalse(next(m for m in view["methods"] if m["id"] == "xyz_pay")["enabled"])
+
+    def test_payment_method_refusals(self):
+        self.connect_active()
+        account = self.stored_account()
+        with self.assertRaises(StripeConnectError) as refused:
+            run(self.service.set_payment_method(account, "link", False))
+        self.assertEqual((refused.exception.status_code, refused.exception.code), (409, "payment_method_not_overridable"))
+        with self.assertRaises(StripeConnectError) as refused:
+            run(self.service.set_payment_method(account, "paypal", True))
+        self.assertEqual(refused.exception.status_code, 404)
+        with self.assertRaises(StripeConnectError) as refused:
+            run(self.service.set_payment_method(account, "Card!", True))
+        self.assertEqual(refused.exception.status_code, 422)
+        self.assertEqual(self.gateway.pm_config_update_calls, [])
+        # Dernier moyen activé : impossible de le couper.
+        self.gateway.payment_method_configurations = [{
+            "id": "pmc_only_card", "active": True, "is_default": True,
+            "card": FakeGateway._pm_entry(available=True, value="on"),
+        }]
+        with self.assertRaises(StripeConnectError) as refused:
+            run(self.service.set_payment_method(account, "card", False))
+        self.assertEqual(refused.exception.code, "last_payment_method")
+        # Aucune configuration active chez Stripe.
+        self.gateway.payment_method_configurations = [
+            {"id": "pmc_off", "active": False, "is_default": True,
+             "card": FakeGateway._pm_entry(available=False, value="off")}
+        ]
+        with self.assertRaises(StripeConnectError) as refused:
+            run(self.service.payment_methods(account))
+        self.assertEqual(refused.exception.code, "payment_method_configuration_missing")
+        with patch.dict(os.environ, {"STRIPE_CONNECT_ENABLED": "false"}):
+            with self.assertRaises(StripeConnectError) as refused:
+                run(self.service.payment_methods(account))
+            self.assertEqual(refused.exception.code, "platform_disabled")
+
+    def _confirm_cb(self, confirmations=None):
+        async def confirm(order):
+            if confirmations is not None:
+                confirmations.append(order["order_id"])
+            service = EcommercePaymentService(self.db, clock=lambda: NOW)
+            await service.mark(order, paid=True, actor_id="stripe", confirmed_by="stripe")
+
+        return confirm
+
+    def test_unpaid_completed_session_waits_for_async_confirmation(self):
+        self.checkout()
+        confirmations = []
+        event = self.paid_event(event_id="evt_sepa_completed")
+        event["data"]["object"]["payment_status"] = "unpaid"
+        # Liste des moyens proposés par la session : ne dit pas lequel a été choisi.
+        event["data"]["object"]["payment_method_types"] = ["card", "sepa_debit"]
+        result = self.send_event(event, confirm=self._confirm_cb(confirmations))
+        self.assertTrue(result["processing"])
+        self.assertFalse(result["paid"])
+        self.assertEqual(confirmations, [])
+        order = self.stored_order()
+        self.assertEqual(order["payment"]["status"], "awaiting")
+        self.assertEqual(order["payment"]["checkout_status"], "processing")
+        self.assertNotIn("method_type", order["payment"])
+        attempt = run(self.db.stripe_connect_payments.find_one({"order_id": self.order["order_id"]}, {"_id": 0}))
+        self.assertEqual(attempt["status"], "processing")
+        self.assertEqual(attempt["active_order_id"], self.order["order_id"])
+        # Aucune deuxième session pendant la confirmation différée.
+        with self.assertRaises(StripeConnectError) as refused:
+            run(self.service.create_checkout(
+                slug="boutique-test", order=self.stored_order(), account_doc=self.stored_account()))
+        self.assertEqual(refused.exception.code, "payment_processing")
+        self.assertEqual(len(self.gateway.checkout_calls), 1)
+        # Le PaymentIntent dit le moyen réel, toujours sans confirmer.
+        result = self.send_event({
+            "id": "evt_sepa_processing", "type": "payment_intent.processing", "livemode": False,
+            "account": "acct_test_stockman",
+            "data": {"object": {"id": "pi_test_1", "status": "processing", "currency": "eur",
+                                "payment_method_types": ["sepa_debit"],
+                                "metadata": {"stockman_attempt_id": attempt["attempt_id"]}}},
+        }, confirm=self._confirm_cb(confirmations))
+        self.assertTrue(result["processing"])
+        self.assertEqual(confirmations, [])
+        self.assertEqual(self.stored_order()["payment"]["method_type"], "sepa_debit")
+        self.assertEqual(self.stored_order()["payment"]["status"], "awaiting")
+        # Confirmation asynchrone signée : la commande passe payée, moyen conservé.
+        event = self.paid_event(event_id="evt_sepa_succeeded")
+        event["type"] = "checkout.session.async_payment_succeeded"
+        result = self.send_event(event, confirm=self._confirm_cb(confirmations))
+        self.assertTrue(result["paid"])
+        self.assertEqual(len(confirmations), 1)
+        order = self.stored_order()
+        self.assertEqual(order["payment"]["status"], "paid")
+        self.assertEqual(order["payment"]["checkout_status"], "paid")
+        self.assertEqual(order["payment"]["method_type"], "sepa_debit")
+        attempt = run(self.db.stripe_connect_payments.find_one({"order_id": self.order["order_id"]}, {"_id": 0}))
+        self.assertEqual(attempt["method_type"], "sepa_debit")
+        self.assertNotIn("active_order_id", attempt)
+
+    def test_async_payment_failure_releases_the_order(self):
+        first = self.checkout()
+        event = self.paid_event(event_id="evt_async_completed")
+        event["data"]["object"]["payment_status"] = "unpaid"
+        self.send_event(event)
+        event = self.paid_event(event_id="evt_async_failed")
+        event["type"] = "checkout.session.async_payment_failed"
+        event["data"]["object"]["payment_status"] = "unpaid"
+        result = self.send_event(event)
+        self.assertEqual(result["checkout_status"], "failed")
+        order = self.stored_order()
+        self.assertEqual(order["payment"]["status"], "awaiting")
+        self.assertEqual(order["payment"]["checkout_status"], "failed")
+        attempt = run(self.db.stripe_connect_payments.find_one(
+            {"checkout_session_id": first["session_id"]}, {"_id": 0}))
+        self.assertEqual(attempt["status"], "failed")
+        self.assertNotIn("active_order_id", attempt)
+        # Le client peut payer autrement, avec une nouvelle session.
+        second = run(self.service.create_checkout(
+            slug="boutique-test", order=self.stored_order(), account_doc=self.stored_account()))
+        self.assertNotEqual(second["session_id"], first["session_id"])
+        self.assertEqual(self.stored_order()["payment"]["checkout_status"], "open")
+
+    def test_payment_intent_failure_after_processing_releases_the_order(self):
+        self.checkout()
+        attempt = run(self.db.stripe_connect_payments.find_one({"order_id": self.order["order_id"]}, {"_id": 0}))
+        metadata = {"stockman_attempt_id": attempt["attempt_id"]}
+        self.send_event({
+            "id": "evt_pi_processing", "type": "payment_intent.processing", "livemode": False,
+            "account": "acct_test_stockman",
+            "data": {"object": {"id": "pi_test_1", "status": "processing", "currency": "eur",
+                                "payment_method_types": ["sepa_debit"], "metadata": metadata}},
+        })
+        result = self.send_event({
+            "id": "evt_pi_failed", "type": "payment_intent.payment_failed", "livemode": False,
+            "account": "acct_test_stockman",
+            "data": {"object": {"id": "pi_test_1", "status": "requires_payment_method", "currency": "eur",
+                                "last_payment_error": {"code": "payment_intent_authentication_failure"},
+                                "metadata": metadata}},
+        })
+        self.assertTrue(result["payment_failed"])
+        self.assertEqual(self.stored_order()["payment"]["checkout_status"], "failed")
+        self.assertEqual(self.stored_order()["payment"]["status"], "awaiting")
+        attempt = run(self.db.stripe_connect_payments.find_one({"attempt_id": attempt["attempt_id"]}, {"_id": 0}))
+        self.assertEqual(attempt["status"], "failed")
+        self.assertNotIn("active_order_id", attempt)
+
+    def test_real_method_type_arrives_with_the_payment_intent(self):
+        self.checkout()
+        self.send_event(self.paid_event(), confirm=self._confirm_cb())
+        self.assertNotIn("method_type", self.stored_order()["payment"])
+        attempt = run(self.db.stripe_connect_payments.find_one({"order_id": self.order["order_id"]}, {"_id": 0}))
+        result = self.send_event({
+            "id": "evt_pi_succeeded", "type": "payment_intent.succeeded", "livemode": False,
+            "account": "acct_test_stockman",
+            "data": {"object": {"id": "pi_test_1", "status": "succeeded", "currency": "eur",
+                                "amount_received": 4250, "latest_charge": "ch_test_1",
+                                "payment_method_types": ["bancontact"],
+                                "metadata": {"stockman_attempt_id": attempt["attempt_id"]}}},
+        }, confirm=self._confirm_cb())
+        self.assertTrue(result["paid"])
+        self.assertEqual(self.stored_order()["payment"]["method_type"], "bancontact")
+        self.assertEqual(self.stored_order()["payment"]["status"], "paid")
+        self.assertEqual(
+            ecommerce_payment.merchant_view(self.stored_order())["payment"]["method_type"], "bancontact")
+        self.assertEqual(ecommerce_payment.public_state(self.stored_order())["method_type"], "bancontact")
 
     def test_webhook_fails_closed_without_secret_or_signature(self):
         with patch.dict(os.environ, {"STRIPE_CONNECT_WEBHOOK_SECRET": ""}):
@@ -656,6 +960,36 @@ class StripeConnectRoutesTest(unittest.TestCase):
                 "/api/ecommerce/stripe-connect/status", headers={"x-test-user": user}
             )
             self.assertEqual(response.status_code, 403)
+
+    def test_payment_methods_routes_require_money_access(self):
+        self.client.post("/api/ecommerce/stripe-connect/onboarding-link", headers={"x-test-user": "owner"})
+        url = "/api/ecommerce/stripe-connect/payment-methods"
+        response = self.client.get(url, headers={"x-test-user": "org"})
+        self.assertEqual(response.status_code, 403)
+        response = self.client.get(url, headers={"x-test-user": "billing"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["cache-control"], "no-store, max-age=0")
+        methods = {method["id"]: method for method in response.json()["methods"]}
+        self.assertTrue(methods["bancontact"]["enabled"])
+        self.assertFalse(methods["sepa_debit"]["enabled"])
+        self.assertIn("warning", methods["sepa_debit"])
+        response = self.client.put(f"{url}/bancontact", json={"enabled": False}, headers={"x-test-user": "org"})
+        self.assertEqual(response.status_code, 403)
+        response = self.client.put(f"{url}/bancontact", json={"enabled": False}, headers={"x-test-user": "billing"})
+        self.assertEqual(response.status_code, 200)
+        methods = {method["id"]: method for method in response.json()["methods"]}
+        self.assertFalse(methods["bancontact"]["enabled"])
+        # Moyen bloqué par la plateforme, moyen absent, identifiant invalide.
+        response = self.client.put(f"{url}/link", json={"enabled": False}, headers={"x-test-user": "owner"})
+        self.assertEqual(response.status_code, 409)
+        response = self.client.put(f"{url}/paypal", json={"enabled": True}, headers={"x-test-user": "owner"})
+        self.assertEqual(response.status_code, 404)
+        response = self.client.put(f"{url}/BAD", json={"enabled": True}, headers={"x-test-user": "owner"})
+        self.assertEqual(response.status_code, 422)
+        status = self.client.get("/api/ecommerce/stripe-connect/status", headers={"x-test-user": "owner"}).json()
+        self.assertTrue(status["payment_methods_available"])
+        self.assertEqual(status["country"], "FR")
+        self.assertEqual(status["stripe_available"], status["card_available"])
 
     def test_public_checkout_requires_order_token_header(self):
         self.client.post("/api/ecommerce/stripe-connect/onboarding-link", headers={"x-test-user": "owner"})
