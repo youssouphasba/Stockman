@@ -228,6 +228,17 @@ Lorsque cette fonctionnalité est ouverte à son pays et à sa devise, le commer
 - le commerçant choisit, parmi les moyens proposés par Stripe dans son pays (carte, portefeuilles, moyens locaux, prélèvement SEPA, paiement différé notamment), ceux qu'il active pour sa boutique ; chaque moyen a ses propres frais Stripe, prélevés au commerçant, et certains moyens confirment le paiement avec un délai de plusieurs jours ou peuvent être rejetés après coup : la commande n'est alors confirmée qu'à la confirmation de Stripe, et le commerçant assume le risque d'expédier avant ;
 - l'ouverture de cette fonctionnalité peut être progressive selon les pays et les devises ; elle ne remplace pas les moyens de paiement locaux déjà proposés, notamment Wave et Orange Money au Sénégal.
 
+### Livraison des commandes en ligne (Boxtal)
+
+Lorsque cette fonctionnalité est ouverte à son pays et à sa devise, le commerçant peut connecter son propre compte Boxtal depuis les réglages de livraison de sa boutique en ligne, quel que soit son plan Stockman. Dans ce cas :
+
+- le compte Boxtal est ouvert au nom du commerçant, qui reste l'expéditeur de ses colis et le vendeur de ses produits ; l'Éditeur ne supporte ni le transport, ni son coût, ni les fonds correspondants ;
+- les étiquettes d'expédition et de retour sont achetées sur le compte Boxtal du commerçant et facturées par Boxtal directement au commerçant, selon les conditions de Boxtal et des transporteurs choisis, y compris les régularisations de poids ou de dimensions et les réclamations ;
+- les frais de livraison affichés au client sont fixés par le commerçant dans Stockman (grilles par tranche de poids, seuil de livraison offerte éventuel) et peuvent différer du coût réel de l'étiquette supporté par le commerçant ;
+- la livraison Boxtal n'est proposée aux clients que si le compte du commerçant est connecté et l'option activée par lui ; déconnecter Boxtal de Stockman ne ferme pas son compte Boxtal ;
+- le commerçant reste responsable de l'exactitude des adresses, du poids et des dimensions déclarés, de l'emballage, du dépôt ou de la remise des colis, ainsi que de ses obligations de vendeur, notamment les retours et la fiscalité ;
+- l'ouverture de cette fonctionnalité peut être progressive selon les pays et les devises ; elle ne remplace pas les services de livraison locaux déjà proposés, notamment Denkma au Sénégal.
+
 ## 21. Services tiers et dépendances externes
 
 La Plateforme peut s'appuyer sur des services tiers d'authentification, de vérification, de messagerie, de paiement, de notification, d'hébergement, de traduction, d'intelligence artificielle, de statistiques, de stockage, de sécurité ou de distribution.

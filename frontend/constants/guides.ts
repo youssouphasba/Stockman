@@ -522,6 +522,7 @@ export const GUIDES: Record<string, { title: string; steps: GuideStep[] }> = {
             { icon: "stats-chart-outline", title: "screen_guide.ecommerce.stats_title", description: "screen_guide.ecommerce.stats_description" },
             { icon: "settings-outline", title: "screen_guide.ecommerce.site_title", description: "screen_guide.ecommerce.site_description" },
             { icon: "bicycle-outline", title: "screen_guide.ecommerce.denkma_title", description: "screen_guide.ecommerce.denkma_description", requires: "ecommerce_denkma_available" },
+            { icon: "cube-outline", title: "screen_guide.ecommerce.boxtal_title", description: "screen_guide.ecommerce.boxtal_description", requires: "ecommerce_boxtal_available" },
         ]
     },
     mobileSettings: {

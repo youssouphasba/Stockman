@@ -179,6 +179,10 @@ Stockman ne stocke pas, à sa connaissance, les données complètes de carte ban
 
 Quand un commerçant active le paiement en ligne de sa boutique, le paiement est exécuté par Stripe sur ses pages sécurisées, directement au profit du compte Stripe du commerçant. Stockman ne reçoit ni ne conserve les coordonnées de paiement des clients (numéros de carte, IBAN ou identifiants de portefeuille). Stockman conserve les identifiants techniques nécessaires au suivi de la commande : identifiant du compte Stripe connecté, identifiants de session de paiement, de transaction et de remboursement, montants, devises, statuts de paiement, de remboursement et de litige, ainsi que les journaux des notifications techniques envoyées par Stripe. Les données d'identité et bancaires demandées pour l'ouverture du compte de paiement sont collectées par Stripe selon sa propre politique de confidentialité.
 
+### Livraison des commandes en ligne (Boxtal)
+
+Quand un commerçant connecte son compte Boxtal, Stockman transmet à Boxtal les données nécessaires à l'expédition : nom, adresse structurée, téléphone et adresse électronique du client, point relais choisi, ainsi que l'adresse d'expédition du commerçant et les caractéristiques du colis. Stockman conserve les identifiants techniques nécessaires au suivi : identifiant de commande Boxtal, numéro et lien de suivi, étiquette, statuts et événements de livraison, ainsi que les clés d'application Boxtal du commerçant, chiffrées côté serveur et jamais affichées en clair. Les données de facturation du compte Boxtal sont collectées par Boxtal selon sa propre politique de confidentialité.
+
 ## 12. Cookies, stockage local et technologies similaires
 
 Selon les environnements utilisés, Stockman peut recourir à des mécanismes techniques tels que :

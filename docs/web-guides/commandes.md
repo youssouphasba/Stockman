@@ -16,6 +16,7 @@ Barre latérale -> **Commandes**.
 - voir pour chaque commande une seule « Prochaine étape » ;
 - confirmer le paiement reçu, préparer, marquer la commande prête, puis la livrer ;
 - expédier avec Denkma quand la livraison Denkma est active ;
+- créer et imprimer l'étiquette Boxtal, suivre le colis, annuler l'expédition avant dépôt ou créer une étiquette retour quand la livraison Boxtal est active ;
 - annuler une commande.
 
 ## 4. Paiement et livraison
