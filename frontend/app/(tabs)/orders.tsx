@@ -54,6 +54,8 @@ import PeriodSelector, { Period } from '../../components/PeriodSelector';
 import { generateAndSharePdf, generatePurchaseOrderPdf } from '../../utils/pdfReports';
 import { formatCurrency, formatCurrencyDecimal, formatMinorCurrency, formatUserCurrency, formatNumber } from '../../utils/format';
 import DenkmaShipModal from '../../components/DenkmaShipModal';
+import BoxtalOrderCard from '../../components/BoxtalOrderCard';
+import { boxtalDelivery } from '../../utils/boxtalShipping';
 import { canConfirmPayment, canRefundStripe, canUndoPayment, deliveryPaymentQuestion, minorToEuroInput, nextStep, orderStatusLabel, parseEuroToMinor, paymentState, stripeCancelBlocked, stripePaidMinor, stripeRefundRemainingMinor, stripeRefundedMinor, unpaidReadyWarning } from '../../utils/orderPayment';
 import { ActionGlow, OrderActionButton } from '../../components/EcommerceOrderUi';
 import { amountDue, canShipWithDenkma, collectionCode, denkmaDelivery, denkmaDestination, denkmaState } from '../../utils/denkmaShipping';
@@ -1968,15 +1970,23 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                     />
                   </View>
                 ) : null}
+                {boxtalDelivery(selectedWebOrder) ? (
+                  <BoxtalOrderCard
+                    order={selectedWebOrder}
+                    styles={styles}
+                    formatAmount={(amount) => formatCurrency(amount, user?.currency)}
+                    onUpdated={(updated) => { setSelectedWebOrder(updated); void loadWebOrders(); }}
+                  />
+                ) : null}
                 <View style={[styles.orderDetails, { marginTop: Spacing.md }]}>
                   <View style={styles.orderDetail}>
                     <Text style={styles.orderDetailLabel}>{t('orders_screen.articles')}</Text>
                     <Text style={styles.orderDetailValue}>{(selectedWebOrder.items || []).length}</Text>
                   </View>
-                  {denkmaDelivery(selectedWebOrder) ? (
+                  {denkmaDelivery(selectedWebOrder) || boxtalDelivery(selectedWebOrder) ? (
                     <View style={styles.orderDetail}>
                       <Text style={styles.orderDetailLabel}>{t('orders_screen.livraison')}</Text>
-                      <Text style={styles.orderDetailValue}>{formatCurrency(selectedWebOrder.delivery_fee || denkmaDelivery(selectedWebOrder)?.fee || 0, user?.currency)}</Text>
+                      <Text style={styles.orderDetailValue}>{formatCurrency(selectedWebOrder.delivery_fee ?? denkmaDelivery(selectedWebOrder)?.fee ?? boxtalDelivery(selectedWebOrder)?.fee ?? 0, user?.currency)}</Text>
                     </View>
                   ) : null}
                   <View style={styles.orderDetail}>

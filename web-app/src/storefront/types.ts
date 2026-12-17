@@ -37,6 +37,8 @@ export type StorefrontSite = {
     payment?: PaymentOptions | null;
     // Livraison Denkma : position ou point relais choisi sur la carte Denkma, sans adresse écrite.
     denkma_delivery?: boolean;
+    // Livraison Boxtal : offres en point relais ou à domicile du compte Boxtal du commerçant.
+    boxtal_delivery?: boolean;
 };
 
 export type StorefrontMedia = {

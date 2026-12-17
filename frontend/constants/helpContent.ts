@@ -81,6 +81,7 @@ export const HELP_MODULES: HelpModule[] = [
       { icon: 'phone-portrait-outline', title: 'screen_guide.ecommerce.mobile_money_title', description: 'screen_guide.ecommerce.mobile_money_description', requires: 'ecommerce_mobile_money_available' },
       { icon: 'card-outline', title: 'screen_guide.ecommerce.stripe_title', description: 'screen_guide.ecommerce.stripe_description', requires: 'ecommerce_stripe_connect_eligible' },
       { icon: 'bicycle-outline', title: 'screen_guide.ecommerce.denkma_title', description: 'screen_guide.ecommerce.denkma_description', requires: 'ecommerce_denkma_available' },
+      { icon: 'cube-outline', title: 'screen_guide.ecommerce.boxtal_title', description: 'screen_guide.ecommerce.boxtal_description', requires: 'ecommerce_boxtal_available' },
       { icon: 'receipt-outline', title: 'help_content.products.f8.t', description: 'help_content.products.f8.d' },
       { icon: 'cash-outline', title: 'help_content.products.f9.t', description: 'help_content.products.f9.d' },
       { icon: 'pricetag-outline', title: 'help_content.products.f10.t', description: 'help_content.products.f10.d' },

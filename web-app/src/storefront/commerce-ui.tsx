@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, Minus, Plus, Send, ShoppingBag, Trash2, X } from 'lucide-react';
 import { formatAmount, type OrderForm, type StorefrontCommerce } from './useStorefrontCommerce';
 import DenkmaDeliveryPicker, { useDenkmaDelivery } from './DenkmaDelivery';
+import BoxtalDeliveryPicker, { useBoxtalDelivery } from './BoxtalDelivery';
 import { OrderPaymentPanel, PaymentChoice, offeredPaymentMethod, paymentOptionsFor } from './OrderPayment';
 import type { StorefrontProduct, StorefrontSite } from './types';
 
@@ -218,12 +219,24 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
     useEffect(() => { closeRef.current?.focus(); }, []);
     const currency = site.currency || 'XOF';
     const denkma = useDenkmaDelivery(site.slug, Boolean(site.denkma_delivery), preview);
-    const paymentOptions = paymentOptionsFor(site.payment, denkma.available);
+    const boxtal = useBoxtalDelivery(site.slug, Boolean(site.boxtal_delivery), preview, commerce.total);
+    // Denkma et Boxtal peuvent coexister : le client choisit son mode de livraison. Le paiement
+    // à la livraison reste possible avec Boxtal ; seul Denkma le retire (le livreur n'encaisse pas).
+    const [chosenProvider, setChosenProvider] = useState<'denkma' | 'boxtal' | null>(null);
+    const bothProviders = denkma.available && boxtal.available;
+    const provider = bothProviders ? (chosenProvider || 'denkma') : denkma.available ? 'denkma' : boxtal.available ? 'boxtal' : null;
+    const deliveryFee = provider === 'denkma' ? denkma.fee : provider === 'boxtal' ? boxtal.fee : 0;
+    const paymentOptions = paymentOptionsFor(site.payment, provider === 'denkma');
     const [chosenPayment, setPaymentMethod] = useState<string | null>(null);
     const paymentMethod = offeredPaymentMethod(paymentOptions, chosenPayment);
     // Avec Denkma, le lieu de livraison et un téléphone joignable par le livreur sont indispensables.
-    const deliveryReady = !denkma.available || Boolean(denkma.choice && form.phone.trim());
-    const canSubmit = !preview && !commerce.order.submitting && form.name.trim() && commerce.lines.length > 0 && !denkma.loading && deliveryReady;
+    // Avec Boxtal, l'offre, l'adresse structurée complète et le point relais choisi sont exigés.
+    const deliveryReady = provider === 'denkma'
+        ? Boolean(denkma.choice && form.phone.trim())
+        : provider === 'boxtal'
+            ? boxtal.ready
+            : true;
+    const canSubmit = !preview && !commerce.order.submitting && form.name.trim() && commerce.lines.length > 0 && !denkma.loading && !boxtal.loading && deliveryReady;
     const update = (key: keyof OrderForm) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((current) => ({ ...current, [key]: event.target.value }));
 
     return (
@@ -264,25 +277,38 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                         </ul>
                     )}
                     {commerce.lines.length > 0 && (
-                        <form className="mt-6 space-y-3 border-t border-[var(--sf-border)] pt-6" onSubmit={(event) => { event.preventDefault(); void commerce.submitOrder(form, denkma.choice ? { destination_session_id: denkma.choice.sessionId } : null, paymentMethod).then((ok) => { if (ok) { setForm(EMPTY_ORDER); denkma.reset(); } }); }}>
-                            {denkma.choice && (
+                        <form className="mt-6 space-y-3 border-t border-[var(--sf-border)] pt-6" onSubmit={(event) => { event.preventDefault(); const boxtalChoice = provider === 'boxtal' ? boxtal.payload() : null; void commerce.submitOrder(form, provider === 'denkma' && denkma.choice ? { destination_session_id: denkma.choice.sessionId } : boxtalChoice ? { boxtal: boxtalChoice } : null, paymentMethod).then((ok) => { if (ok) { setForm(EMPTY_ORDER); denkma.reset(); boxtal.reset(); } }); }}>
+                            {((provider === 'denkma' && denkma.choice) || (provider === 'boxtal' && boxtal.selected)) && (
                                 <>
                                     <div className="flex items-baseline justify-between text-sm text-[var(--sf-muted)]"><span>Articles</span><span>{formatAmount(commerce.total, currency)}</span></div>
-                                    <div className="flex items-baseline justify-between text-sm text-[var(--sf-muted)]"><span>Livraison Denkma</span><span>{formatAmount(denkma.fee, currency)}</span></div>
+                                    <div className="flex items-baseline justify-between text-sm text-[var(--sf-muted)]"><span>{provider === 'boxtal' ? 'Livraison Boxtal' : 'Livraison Denkma'}</span><span>{deliveryFee === 0 ? 'Offerte' : formatAmount(deliveryFee, currency)}</span></div>
                                 </>
                             )}
                             <div className="flex items-baseline justify-between">
                                 <span className="text-sm text-[var(--sf-muted)]">Total</span>
-                                <span className="text-xl font-semibold">{formatAmount(commerce.total + denkma.fee, currency)}</span>
+                                <span className="text-xl font-semibold">{formatAmount(commerce.total + deliveryFee, currency)}</span>
                             </div>
                             <label className="block text-sm font-medium" htmlFor="sf-order-name">Nom complet <span aria-hidden="true">*</span></label>
                             <input id="sf-order-name" required value={form.name} onChange={update('name')} autoComplete="name" className={fieldClass} />
-                            <label className="block text-sm font-medium" htmlFor="sf-order-phone">Téléphone{denkma.available && <> <span aria-hidden="true">*</span> <span className="font-normal text-[var(--sf-muted)]">(pour le livreur)</span></>}</label>
-                            <input id="sf-order-phone" type="tel" required={denkma.available} value={form.phone} onChange={update('phone')} autoComplete="tel" className={fieldClass} />
+                            <label className="block text-sm font-medium" htmlFor="sf-order-phone">Téléphone{provider === 'denkma' && <> <span aria-hidden="true">*</span> <span className="font-normal text-[var(--sf-muted)]">(pour le livreur)</span></>}</label>
+                            <input id="sf-order-phone" type="tel" required={provider === 'denkma'} value={form.phone} onChange={update('phone')} autoComplete="tel" className={fieldClass} />
                             <label className="block text-sm font-medium" htmlFor="sf-order-email">E-mail</label>
                             <input id="sf-order-email" type="email" value={form.email} onChange={update('email')} autoComplete="email" className={fieldClass} />
-                            {denkma.available || denkma.loading ? (
-                                <DenkmaDeliveryPicker delivery={denkma} variant="theme" format={(amount) => formatAmount(amount, currency)} />
+                            {denkma.available || denkma.loading || boxtal.available || boxtal.loading ? (
+                                <div className="space-y-3">
+                                    {bothProviders && (
+                                        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Transporteur">
+                                            {([['denkma', 'Livraison Denkma'], ['boxtal', 'Livraison Boxtal']] as const).map(([value, label]) => (
+                                                <button key={value} type="button" role="radio" aria-checked={provider === value} onClick={() => setChosenProvider(value)} className={`min-h-11 rounded-[var(--sf-radius)] border px-4 text-sm font-semibold ${provider === value ? 'border-[var(--sf-accent)] ring-1 ring-[var(--sf-accent)]' : 'border-[var(--sf-border)]'}`}>{label}</button>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {provider === 'boxtal' ? (
+                                        <BoxtalDeliveryPicker delivery={boxtal} variant="theme" format={(amount) => formatAmount(amount, currency)} itemsTotal={commerce.total} contact={{ name: form.name, phone: form.phone, email: form.email }} onContactChange={(contact) => setForm((current) => ({ ...current, ...contact }))} />
+                                    ) : (
+                                        <DenkmaDeliveryPicker delivery={denkma} variant="theme" format={(amount) => formatAmount(amount, currency)} />
+                                    )}
+                                </div>
                             ) : (
                                 <>
                                     <label className="block text-sm font-medium" htmlFor="sf-order-address">Adresse de livraison</label>

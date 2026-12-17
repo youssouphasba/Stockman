@@ -47,6 +47,7 @@ import EcommerceAppearanceEditor from '../../components/EcommerceAppearanceEdito
 import EcommerceDomainCard from '../../components/EcommerceDomainCard';
 import EcommercePaymentCard from '../../components/EcommercePaymentCard';
 import DenkmaSettingsCard from '../../components/DenkmaSettingsCard';
+import BoxtalSettingsCard from '../../components/BoxtalSettingsCard';
 import StripeConnectCard from '../../components/StripeConnectCard';
 import EcommerceStep from '../../components/EcommerceSettingsStep';
 import Constants from 'expo-constants';
@@ -326,6 +327,9 @@ export default function SettingsScreen() {
   const [starterSection, setStarterSection] = useState<StarterSettingsGroup | null>(null);
   const [showDocumentOptions, setShowDocumentOptions] = useState(false);
   const [ecommerceStep, setEcommerceStep] = useState<EcommerceStepId | null>(null);
+  // Livraison Boxtal connectée, complète et activée : l'étape livraison est alors validée,
+  // même sans consignes de livraison écrites.
+  const [boxtalReady, setBoxtalReady] = useState(false);
   const [showNotificationOptions, setShowNotificationOptions] = useState(false);
   const [showBillingOptions, setShowBillingOptions] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -1377,8 +1381,8 @@ export default function SettingsScreen() {
 
           <EcommerceStep
             title={t('settings_screen.livraison')}
-            summary={(ecommerceDraft.delivery_info || '').trim() ? t('settings_screen.consignes_renseignees') : t('settings_screen.consignes_a_completer')}
-            incomplete={!(ecommerceDraft.delivery_info || '').trim()}
+            summary={boxtalReady || ecommerceSite?.boxtal_delivery ? t('boxtal_settings.state_active') : (ecommerceDraft.delivery_info || '').trim() ? t('settings_screen.consignes_renseignees') : t('settings_screen.consignes_a_completer')}
+            incomplete={!boxtalReady && !ecommerceSite?.boxtal_delivery && !(ecommerceDraft.delivery_info || '').trim()}
             icon="bicycle-outline"
             open={ecommerceStep === 'delivery'}
             onToggle={() => toggleEcommerceStep('delivery')}
@@ -1396,6 +1400,7 @@ export default function SettingsScreen() {
               accessibilityLabel={t('settings_screen.consignes_de_livraison')}
             />
             <DenkmaSettingsCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} />
+            <BoxtalSettingsCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} onStatusChange={(status) => setBoxtalReady(Boolean(status?.connected && status.enabled && status.setup_complete))} />
           </EcommerceStep>
 
           <EcommerceStep

@@ -1,6 +1,6 @@
 # Paiement des commandes en ligne
 
-Dans une boutique en ligne Stockman, le client paie le commerçant directement, en une seule fois : le total comprend les articles et, si le client a choisi Denkma, la livraison. Stockman ne reçoit et ne garde jamais cet argent. Il affiche au client le compte sur lequel payer, puis suit l'état du paiement.
+Dans une boutique en ligne Stockman, le client paie le commerçant directement, en une seule fois : le total comprend les articles et, si le client a choisi Denkma ou Boxtal, la livraison. Stockman ne reçoit et ne garde jamais cet argent. Il affiche au client le compte sur lequel payer, puis suit l'état du paiement.
 
 ## Régler les moyens de paiement
 
@@ -51,6 +51,7 @@ La commande suit les étapes dans l'ordre et ne propose qu'un seul geste à la f
 
 - Wave et Orange Money sont proposés aux boutiques du Sénégal (compte en XOF). Le paiement en ligne Stripe est proposé aux boutiques de la zone euro (compte en euros), quel que soit leur plan, une fois leur compte Stripe vérifié et l'option activée. Une boutique d'un autre pays garde sa boutique en ligne : le réglage n'affiche que les consignes de paiement écrites, que le client lit avant de commander.
 - Une commande livrée par Denkma ne propose pas « Payer à la livraison » : le livreur Denkma n'encaisse jamais pour la boutique, le client paie donc avant le départ du colis.
+- Une commande livrée par Boxtal (boutiques de France, en euros) conserve le paiement à la livraison si le commerçant l'accepte : c'est lui qui expédie depuis son compte Boxtal et qui encaisse. Les frais de livraison payés par le client suivent les grilles du commerçant ; l'étiquette Boxtal est payée par le commerçant sur son compte Boxtal, Stockman ne supporte rien.
 - Si le commerçant fait partir une commande dont le paiement n'est pas confirmé, la commande affiche « Expédiée sans paiement confirmé » jusqu'à « Paiement reçu ».
 - À la livraison, la vente enregistrée reprend le moyen de paiement de la commande : Wave et Orange Money sont classés en paiement mobile, le paiement en ligne Stripe en carte, pas en espèces.
 - Dès que le paiement d'une commande est confirmé, ses articles sont réservés : ils sortent du stock tout de suite, pour qu'une vente en caisse ne les prenne pas avant la livraison. Si la commande est annulée avant la livraison, les articles reviennent en stock.

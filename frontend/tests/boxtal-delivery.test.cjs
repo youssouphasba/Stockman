@@ -1,0 +1,291 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ts = require('typescript');
+const { test } = require('node:test');
+const { frText } = require('./helpers/frT.cjs');
+
+const root = path.resolve(__dirname, '../..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const readJson = (file) => JSON.parse(read(file).replace(/^\uFEFF/, ''));
+
+function loadShipping() {
+  const exports = {};
+  const compiled = ts.transpileModule(read('frontend/utils/boxtalShipping.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  vm.runInNewContext(compiled, { exports });
+  return exports;
+}
+
+// Réglages techniques de test : valeurs neutres, jamais affichées par l'application.
+const catalog = [
+  { code: 'relay-a', label: 'Relais A', mode: 'relay', network: 'Réseau A' },
+  { code: 'home-a', label: 'Domicile A', mode: 'home', network: null },
+];
+const status = {
+  available: true,
+  eligible: true,
+  platform_enabled: true,
+  connected: true,
+  enabled: true,
+  environment: 'production',
+  key_hint: '1234',
+  reason_code: 'active',
+  sender: { first_name: 'Prénom', last_name: 'Nom', company: 'Boutique A', email: 'contact@boutique.example', phone: '0600000000', street: 'rue des Tests', number: '1', postal_code: '75001', city: 'Paris', country: 'FR' },
+  parcel: { weight_kg: 1.5, length_cm: 30, width_cm: 20, height_cm: 10, content_category: 'category-a' },
+  offers_catalog: catalog,
+  offers: ['relay-a', 'home-a'],
+  grids: { relay: [{ max_weight_kg: 1, price: 4.9 }, { max_weight_kg: 5, price: 7.9 }], home: [{ max_weight_kg: 2, price: 6.9 }] },
+  free_shipping_threshold: 80,
+  label_type: 'PDF_10x15',
+  signup_url: 'https://example.invalid/inscription',
+  developer_url: 'https://example.invalid/developpeur',
+  setup_complete: true,
+  missing: [],
+};
+
+test('Mobile and web share the same Boxtal rules', () => {
+  assert.equal(read('frontend/utils/boxtalShipping.ts'), read('web-app/src/lib/boxtalShipping.ts'));
+});
+
+test('Each Boxtal connection state shows only the gestures that make sense in it', () => {
+  const s = loadShipping();
+  assert.equal(s.boxtalSettingsView(null).stateKey, 'loading');
+  // Non éligible et non connecté : carte masquée, comme Denkma.
+  assert.deepEqual({ ...s.boxtalSettingsView({ ...status, eligible: false, connected: false }) }, {
+    visible: false, stateKey: 'not_eligible', tone: 'neutral', canConnect: false, canDisconnect: false, ready: false,
+  });
+  // Connecté mais devenu non éligible : la carte reste visible pour pouvoir déconnecter.
+  assert.equal(s.boxtalSettingsView({ ...status, eligible: false }).visible, true);
+  assert.equal(s.boxtalSettingsView({ ...status, connected: false, platform_enabled: false }).stateKey, 'platform_disabled');
+  assert.equal(s.boxtalSettingsView({ ...status, connected: false }).canConnect, true);
+  assert.equal(s.boxtalSettingsView({ ...status, setup_complete: false }).stateKey, 'setup_incomplete');
+  assert.equal(s.boxtalSettingsView({ ...status, enabled: false }).stateKey, 'disabled');
+  const active = s.boxtalSettingsView(status);
+  assert.equal(active.stateKey, 'active');
+  assert.equal(active.ready, true);
+  assert.equal(active.canDisconnect, true);
+});
+
+test('Settings draft validates sender, parcel, offers, grids and threshold before saving', () => {
+  const s = loadShipping();
+  const draft = s.boxtalDraftFromStatus(status);
+  assert.deepEqual([...s.validateBoxtalSettings(draft, catalog)], []);
+  const payload = s.boxtalSettingsPayload(draft);
+  assert.equal(payload.sender.country, 'FR');
+  assert.equal(payload.parcel.weight_kg, 1.5);
+  assert.equal(payload.free_shipping_threshold, 80);
+  assert.equal(payload.label_type, 'PDF_10x15');
+  assert.deepEqual(JSON.parse(JSON.stringify(payload.grids.relay)), [{ max_weight_kg: 1, price: 4.9 }, { max_weight_kg: 5, price: 7.9 }]);
+
+  const empty = s.boxtalDraftFromStatus({ ...status, sender: null, parcel: null, offers: [], grids: { relay: [], home: [] }, free_shipping_threshold: null });
+  const missing = s.validateBoxtalSettings(empty, catalog);
+  for (const code of ['sender_first_name', 'sender_email', 'parcel_weight', 'content_category', 'offers']) assert.ok(missing.includes(code), code);
+  assert.equal(s.boxtalSettingsPayload(empty).free_shipping_threshold, null);
+
+  // Une grille dont les poids ne croissent pas est refusée ; sans offre relais, sa grille n'est pas exigée.
+  const badGrid = { ...draft, grids: { ...draft.grids, relay: [{ max_weight_kg: '5', price: '7,90' }, { max_weight_kg: '1', price: '4,90' }] } };
+  assert.ok(s.validateBoxtalSettings(badGrid, catalog).includes('grid_relay'));
+  const homeOnly = { ...draft, offers: ['home-a'], grids: { relay: [], home: draft.grids.home } };
+  assert.deepEqual([...s.validateBoxtalSettings(homeOnly, catalog)], []);
+  assert.deepEqual([...s.toggleBoxtalOffer(['home-a'], 'relay-a')], ['home-a', 'relay-a']);
+  assert.deepEqual([...s.toggleBoxtalOffer(['home-a', 'relay-a'], 'relay-a')], ['home-a']);
+  assert.equal(s.parseDecimal('1,5'), 1.5);
+  assert.equal(s.parseDecimal(''), null);
+});
+
+test('Storefront fee is free from the merchant threshold, and the choice payload matches the contract', () => {
+  const s = loadShipping();
+  assert.equal(s.boxtalDeliveryFee(4.9, 79.99, 80), 4.9);
+  assert.equal(s.boxtalDeliveryFee(4.9, 80, 80), 0);
+  assert.equal(s.boxtalDeliveryFee(4.9, 500, null), 4.9);
+  const address = { first_name: 'Prénom', last_name: 'Nom', street: 'rue des Tests', number: '2', postal_code: '69001', city: 'Lyon', country: 'fr', phone: '0600000000', email: 'client@example.invalid' };
+  assert.deepEqual([...s.validateBoxtalAddress(address)], []);
+  assert.ok(s.validateBoxtalAddress({ ...address, email: 'pas-un-email' }).includes('email'));
+  const relay = s.boxtalChoicePayload({ offer_code: 'relay-a', label: 'Relais A', mode: 'relay', fee: 4.9 }, address, { code: 'point-a', name: 'Point A', street: 'rue du Point', postal_code: '69001', city: 'Lyon' });
+  assert.equal(relay.provider, 'boxtal');
+  assert.equal(relay.address.country, 'FR');
+  assert.equal(relay.parcel_point.code, 'point-a');
+  const home = s.boxtalChoicePayload({ offer_code: 'home-a', label: 'Domicile A', mode: 'home', fee: 6.9 }, address, { code: 'point-a', name: 'Point A' });
+  assert.equal(home.parcel_point, null);
+});
+
+test('A Boxtal order shows its destination and state, and each gesture is gated by the shipment state', () => {
+  const s = loadShipping();
+  const order = {
+    status: 'confirmed', total_amount: 50, delivery_fee: 4.9, amount_due: 54.9,
+    delivery: {
+      provider: 'boxtal', mode: 'relay', offer_code: 'relay-a', offer_label: 'Relais A', fee: 4.9,
+      address: { first_name: 'Prénom', last_name: 'Nom', street: 'rue des Tests', number: '2', postal_code: '69001', city: 'Lyon', country: 'FR', phone: '0600000000', email: 'client@example.invalid' },
+      parcel_point: { code: 'point-a', name: 'Point A', street: 'rue du Point', postal_code: '69001', city: 'Lyon' },
+      status: 'pending',
+    },
+  };
+  assert.equal(s.boxtalDestination(order.delivery), 'Point relais : Point A (rue du Point, 69001 Lyon)');
+  assert.equal(s.boxtalDestination({ mode: 'home', address: order.delivery.address }), 'À domicile : 2 rue des Tests, 69001 Lyon, FR');
+  assert.deepEqual({ ...s.boxtalState(order.delivery) }, { label: 'À expédier : créez l’étiquette Boxtal', tone: 'neutral' });
+  assert.equal(s.boxtalState({ ...order.delivery, status: 'delivered' }).tone, 'success');
+  assert.equal(s.boxtalState({ ...order.delivery, status: 'exception' }).tone, 'warning');
+  assert.equal(s.boxtalState({ ...order.delivery, status: 'label_created', cancel_state: 'pending' }).tone, 'warning');
+  assert.equal(s.canShipWithBoxtal(order), true);
+  assert.equal(s.canShipWithBoxtal({ ...order, delivery: { ...order.delivery, status: 'label_created' } }), false);
+  assert.equal(s.canShipWithBoxtal({ ...order, status: 'delivered' }), false);
+  assert.equal(s.canCancelBoxtal({ ...order, delivery: { ...order.delivery, status: 'label_created' } }), true);
+  assert.equal(s.canCancelBoxtal({ ...order, delivery: { ...order.delivery, status: 'in_transit' } }), false);
+  assert.equal(s.canCreateBoxtalReturn({ ...order, delivery: { ...order.delivery, status: 'delivered' } }), true);
+  assert.equal(s.canCreateBoxtalReturn({ ...order, delivery: { ...order.delivery, status: 'delivered', return: { label_url: 'https://example.invalid/retour.pdf' } } }), false);
+  assert.equal(s.boxtalAmountDue(order), 54.9);
+  assert.equal(s.boxtalAmountDue({ total_amount: 50, delivery: { provider: 'boxtal', fee: 4.9 } }), 54.9);
+});
+
+test('The API calls the Boxtal routes, outside the cache and the offline queue', () => {
+  for (const file of ['frontend/services/api.ts', 'web-app/src/services/api.ts']) {
+    const source = read(file);
+    for (const route of [
+      "'/ecommerce/boxtal/status'",
+      "'/ecommerce/boxtal/connect'",
+      "'/ecommerce/boxtal/settings'",
+      "'/ecommerce/boxtal/content-categories'",
+      '/boxtal/ship`',
+      '/boxtal/label`',
+      '/boxtal/refresh`',
+      '/boxtal/cancel`',
+      '/boxtal/return`',
+    ]) assert.ok(source.includes(route), `${file} ${route}`);
+    assert.match(source, /endpoint\.startsWith\('\/ecommerce\/boxtal'\) \|\| endpoint\.includes\('\/boxtal\/'\)/);
+    assert.match(source, /boxtal_delivery\?: boolean/);
+  }
+  assert.match(read('web-app/src/services/api.ts'), /NON_CACHEABLE_GET_PREFIXES = \[[\s\S]*?'\/ecommerce\/boxtal'/);
+  assert.match(read('web-app/src/services/api.ts'), /ONLINE_ONLY_MUTATION_PREFIXES = \[[\s\S]*?'\/ecommerce\/boxtal'/);
+});
+
+test('Guided connection and settings live in the delivery step, after Denkma, on mobile and web', () => {
+  const card = read('frontend/components/BoxtalSettingsCard.tsx');
+  const panel = read('web-app/src/components/BoxtalSettingsPanel.tsx');
+  for (const source of [card, panel]) {
+    for (const key of ['step1_title', 'step2_title', 'step2_desc', 'step3_title', 'step3_secret_warning', 'step4_title', 'sender_title', 'parcel_title', 'offers_title', 'grids_title', 'free_shipping_threshold', 'label_type', 'enabled_title', 'disconnect_desc']) {
+      assert.ok(source.includes(`boxtal_settings.${key}`), key);
+    }
+    assert.match(source, /if \(status && !view\.visible\) return null;/);
+    assert.match(source, /signup_url/);
+    assert.match(source, /developer_url/);
+    assert.match(source, /getBoxtalContentCategories/);
+    assert.match(source, /validateBoxtalSettings\(draft, catalog\)/);
+  }
+  assert.match(frText('boxtal_settings.step2_desc'), /paiement différé par prélèvement bancaire : il est obligatoire pour utiliser l’API Boxtal/);
+  assert.match(frText('boxtal_settings.step3_secret_warning'), /ne s’affiche qu’une seule fois/);
+  assert.match(frText('boxtal_settings.disconnect_desc'), /Votre compte Boxtal, lui, reste ouvert chez Boxtal/);
+  assert.match(frText('boxtal_settings.intro'), /Stockman ne supporte aucun coût de livraison/);
+
+  const settings = read('frontend/app/(tabs)/settings.tsx');
+  assert.ok(settings.indexOf('<DenkmaSettingsCard') < settings.indexOf('<BoxtalSettingsCard'));
+  assert.match(settings, /incomplete=\{!boxtalReady && !ecommerceSite\?\.boxtal_delivery && !\(ecommerceDraft\.delivery_info \|\| ''\)\.trim\(\)\}/);
+  const workspace = read('web-app/src/components/SettingsWorkspace.tsx');
+  assert.ok(workspace.indexOf('<DenkmaSettingsPanel') < workspace.indexOf('<BoxtalSettingsPanel'));
+  assert.match(workspace, /canEdit=\{canManageOrgSettings && !webConsultationOnly\}[\s\S]*?<BoxtalSettingsPanel|BoxtalSettingsPanel[\s\S]*?canEdit=\{canManageOrgSettings && !webConsultationOnly\}/);
+  assert.match(workspace, /incomplete=\{!boxtalReady && !ecommerceSite\?\.boxtal_delivery/);
+});
+
+test('Both storefronts offer Boxtal, coexist with Denkma and keep payment on delivery', () => {
+  const picker = read('web-app/src/storefront/BoxtalDelivery.tsx');
+  assert.match(picker, /\/boxtal\/options`/);
+  assert.match(picker, /\/boxtal\/parcel-points`/);
+  assert.match(picker, /country: 'FR'/);
+  assert.match(picker, /Livraison offerte dès/);
+  assert.match(picker, /Rechercher les points relais/);
+  for (const file of ['web-app/src/app/shop/[slug]/StorefrontClient.tsx', 'web-app/src/storefront/commerce-ui.tsx']) {
+    const source = read(file);
+    assert.match(source, /useBoxtalDelivery\(/);
+    assert.match(source, /bothProviders/);
+    assert.match(source, /Livraison Boxtal/);
+    // Le paiement à la livraison n'est retiré que pour Denkma, pas pour Boxtal.
+    assert.match(source, /paymentOptionsFor\([^,]+, provider === 'denkma'\)/);
+    assert.match(source, /boxtal\.reset\(\)/);
+  }
+  assert.match(read('web-app/src/storefront/useStorefrontCommerce.ts'), /'boxtal' in delivery \? delivery\.boxtal/);
+  assert.match(read('web-app/src/storefront/types.ts'), /boxtal_delivery\?: boolean/);
+});
+
+test('Both storefront layouts render the Boxtal picker with offers, address and relay search', () => {
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const shipping = loadShipping();
+  const exports = {};
+  const compiled = ts.transpileModule(read('web-app/src/storefront/BoxtalDelivery.tsx'), {
+    reportDiagnostics: true,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+  });
+  assert.deepEqual(compiled.diagnostics.filter((item) => item.category === ts.DiagnosticCategory.Error), []);
+  const fakeRequire = (request) => {
+    if (request === 'react') return React;
+    if (request === 'react/jsx-runtime') return require('react/jsx-runtime');
+    if (request === '../lib/boxtalShipping') return shipping;
+    throw new Error(request);
+  };
+  vm.runInNewContext(compiled.outputText, { exports, require: fakeRequire });
+  const address = { first_name: '', last_name: '', street: '', number: '', postal_code: '', city: '', country: 'FR', phone: '', email: '' };
+  for (const variant of ['theme', 'basic']) {
+    const markup = renderToStaticMarkup(React.createElement(exports.default, {
+      variant,
+      format: (amount) => `${amount} €`,
+      itemsTotal: 50,
+      delivery: {
+        loading: false,
+        options: [
+          { offer_code: 'relay-a', label: 'Relais A', mode: 'relay', fee: 4.9 },
+          { offer_code: 'home-a', label: 'Domicile A', mode: 'home', fee: 6.9 },
+        ],
+        freeShippingThreshold: 80,
+        selected: { offer_code: 'relay-a', label: 'Relais A', mode: 'relay', fee: 4.9 },
+        selectOffer() {},
+        address,
+        setAddressField() {},
+        parcelPoint: null,
+        setParcelPoint() {},
+        points: [{ code: 'point-a', name: 'Point A', street: 'rue du Point', postal_code: '69001', city: 'Lyon' }],
+        searching: false,
+        searchPoints() {},
+        error: null,
+      },
+    }));
+    assert.match(markup, /Livraison Boxtal/);
+    assert.match(markup, /Relais A · 4\.9 €/);
+    assert.match(markup, /Livraison offerte dès 80 €/);
+    assert.match(markup, /Rechercher les points relais/);
+    assert.match(markup, /Point A/);
+    assert.match(markup, /Code postal/);
+  }
+});
+
+test('Order cards create and open labels, refresh, cancel and create returns on mobile and web', () => {
+  for (const file of ['frontend/components/BoxtalOrderCard.tsx', 'web-app/src/components/BoxtalOrderCard.tsx']) {
+    const source = read(file);
+    for (const call of ['shipWithBoxtal', 'getBoxtalLabel', 'refreshBoxtal', 'cancelBoxtal', 'returnWithBoxtal']) {
+      assert.ok(source.includes(call), `${file} ${call}`);
+    }
+    assert.match(source, /boxtalDestination\(delivery\)/);
+    assert.match(source, /boxtalState\(delivery\)/);
+    assert.match(source, /canShipWithBoxtal\(order\)/);
+    assert.match(source, /canCancelBoxtal\(order\)/);
+    assert.match(source, /canCreateBoxtalReturn\(order\)/);
+  }
+  assert.match(read('frontend/app/(tabs)/orders.tsx'), /<BoxtalOrderCard/);
+  assert.match(read('web-app/src/components/Orders.tsx'), /<BoxtalOrderCard/);
+});
+
+test('Boxtal texts exist in French and English with the same keys, and the guide is conditional', () => {
+  const sections = ['boxtal_settings', 'boxtal_ship', 'boxtal_shipping'];
+  for (const folder of ['frontend/locales', 'web-app/src/locales', 'web-app/public/locales']) {
+    const fr = readJson(`${folder}/fr.json`);
+    const en = readJson(`${folder}/en.json`);
+    for (const section of sections) {
+      assert.deepEqual(Object.keys(en[section]).sort(), Object.keys(fr[section]).sort(), `${folder} ${section}`);
+      for (const value of Object.values(fr[section])) assert.ok(String(value).trim(), `${folder} ${section}`);
+    }
+  }
+  for (const file of ['frontend/constants/guides.ts', 'frontend/constants/helpContent.ts']) {
+    assert.match(read(file), /boxtal_title[\s\S]*?requires: ["']ecommerce_boxtal_available["']/);
+  }
+  assert.match(read('frontend/utils/ecommerceGuideFeatures.ts'), /ecommerce_boxtal_available/);
+  assert.ok(frText('screen_guide.ecommerce.boxtal_description').includes('paiement différé par prélèvement'));
+});
