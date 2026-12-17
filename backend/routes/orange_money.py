@@ -402,6 +402,9 @@ def create_orange_money_routers(
         token: Optional[str] = None,
         user: Optional[Any] = Depends(get_current_user),
     ):
+        # Le jeton du client voyage dans l'en-tête X-Order-Token, jamais dans
+        # l'adresse ; le paramètre reste accepté pour les anciens clients.
+        token = request.headers.get("x-order-token") or token
         intent = await orange_money_service.get_payment_intent(db, payment_ref)
         if not intent:
             raise HTTPException(status_code=404, detail="Intention de paiement Orange Money introuvable.")

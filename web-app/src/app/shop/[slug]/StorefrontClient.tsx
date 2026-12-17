@@ -37,7 +37,8 @@ type PublicSite = {
   delivery_info?: string | null;
   whatsapp_phone?: string | null;
   payment_instructions?: string | null;
-  // Comptes Wave et Orange Money de la boutique, paiement à la livraison ; absent : consignes écrites seulement.
+  // Moyens de paiement proposés : carte Stripe, comptes Wave et Orange Money (parfois aucun,
+  // boutique carte seule), paiement à la livraison ; absent : consignes écrites seulement.
   payment?: PaymentOptions | null;
   show_out_of_stock_products?: boolean;
   denkma_delivery?: boolean;
@@ -228,9 +229,10 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
   const paymentMethod = offeredPaymentMethod(paymentOptions, chosenPayment);
   const placedOrder = usePlacedOrder(slug, !isPreview);
   const placed = placedOrder.placed;
-  const paymentExpected = Boolean(placed && placed.status !== 'paid' && !['on_delivery', 'other'].includes(placed.method));
+  const paymentExpected = Boolean(placed && (placedOrder.stripeReturn || (placed.status !== 'paid' && !['on_delivery', 'other'].includes(placed.method))));
   useEffect(() => {
-    // Le client revient de l'application de son opérateur : la page de paiement se rouvre.
+    // Le client revient de l'application de son opérateur ou de la page Stripe : la page de
+    // paiement se rouvre, y compris si Stripe a déjà confirmé le paiement.
     if (paymentExpected) setCartOpen(true);
   }, [paymentExpected]);
   const siteMark = (payload?.site.name || 'SM')
@@ -465,7 +467,7 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
         </div>
       )}
       {placed && (
-        <div className="mb-4"><OrderPaymentPanel state={placedOrder} options={paymentOptions} variant="basic" format={formatAmount} /></div>
+        <div className="mb-4"><OrderPaymentPanel state={placedOrder} options={paymentOptions} variant="basic" format={formatAmount} preview={isPreview} /></div>
       )}
       {error && payload && (
         <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-700">

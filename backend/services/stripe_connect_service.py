@@ -1,0 +1,1675 @@
+"""Stripe Connect pour les commandes des boutiques Stockman.
+
+Modèle retenu : paiements directs sur le compte Express du commerçant, frais et
+pertes chez Stripe, aucune commission Stockman. Stockman ne détient jamais les
+fonds. La confirmation d'une commande vient uniquement d'un webhook signé.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import inspect
+import logging
+import os
+import re
+import uuid
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from typing import Any, Awaitable, Callable, Dict, Mapping, Optional
+from urllib.parse import urlsplit
+
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
+
+import ecommerce_payment
+
+logger = logging.getLogger("stockman.stripe_connect")
+
+API_VERSION = "2026-11-18.endive"
+ACCOUNT_INCLUDE = ["configuration.merchant", "requirements", "defaults", "identity"]
+CHECKOUT_TTL_SECONDS = 30 * 60
+CLAIM_TTL_SECONDS = 2 * 60
+
+
+class StripeConnectError(Exception):
+    def __init__(self, message: str, status_code: int = 400, code: str = "stripe_connect_error"):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+        self.code = code
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _aware(value: Any) -> Optional[datetime]:
+    if not isinstance(value, datetime):
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def _iso(value: Any) -> Optional[str]:
+    parsed = _aware(value)
+    return parsed.isoformat() if parsed else None
+
+
+def _as_dict(value: Any) -> Dict[str, Any]:
+    if isinstance(value, dict):
+        return dict(value)
+    if hasattr(value, "to_dict"):
+        converted = value.to_dict()
+        return dict(converted) if isinstance(converted, dict) else {}
+    if hasattr(value, "__dict__"):
+        return {key: item for key, item in vars(value).items() if not key.startswith("_")}
+    return {}
+
+
+def _nested(data: Mapping[str, Any], *keys: str) -> Any:
+    current: Any = data
+    for key in keys:
+        if not isinstance(current, Mapping):
+            return None
+        current = current.get(key)
+    return current
+
+
+def _clean_text(value: Any, limit: int = 160) -> Optional[str]:
+    text = str(value or "").strip()
+    return text[:limit] or None
+
+
+def amount_to_minor(value: Any, currency: str = "EUR") -> int:
+    """Convertit un montant serveur en centimes, sans passer par un flottant binaire."""
+    if str(currency or "").upper() != "EUR":
+        raise StripeConnectError("Le paiement par carte Stripe est proposé en euros.", 422, "currency_not_supported")
+    try:
+        amount = Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError):
+        raise StripeConnectError("Montant de commande invalide.", 422, "amount_invalid")
+    if not amount.is_finite() or amount <= 0:
+        raise StripeConnectError("Montant de commande invalide.", 422, "amount_invalid")
+    minor = int((amount * Decimal(100)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    if minor <= 0:
+        raise StripeConnectError("Montant de commande invalide.", 422, "amount_invalid")
+    return minor
+
+
+def minor_to_amount(value: Any) -> float:
+    return float((Decimal(int(value or 0)) / Decimal(100)).quantize(Decimal("0.01")))
+
+
+class StripeGateway:
+    """Passerelle Stripe isolée : aucun état global, version d'API épinglée."""
+
+    def __init__(self, secret_key: str):
+        self.secret_key = secret_key
+
+    def _client(self):
+        import stripe
+
+        return stripe.StripeClient(self.secret_key, stripe_version=API_VERSION)
+
+    async def _call(self, operation: Callable[[Any], Any]) -> Dict[str, Any]:
+        def run() -> Any:
+            return operation(self._client())
+
+        try:
+            return _as_dict(await asyncio.to_thread(run))
+        except Exception as exc:  # L'erreur Stripe est traduite sans exposer de secret.
+            raise _translate_stripe_error(exc) from exc
+
+    async def create_account(self, params: Dict[str, Any], *, idempotency_key: str) -> Dict[str, Any]:
+        return await self._call(
+            lambda client: client.v2.core.accounts.create(params, {"idempotency_key": idempotency_key})
+        )
+
+    async def retrieve_account(self, stripe_account_id: str) -> Dict[str, Any]:
+        return await self._call(
+            lambda client: client.v2.core.accounts.retrieve(stripe_account_id, {"include": ACCOUNT_INCLUDE})
+        )
+
+    async def create_account_link(self, params: Dict[str, Any]) -> Dict[str, Any]:
+        return await self._call(lambda client: client.v2.core.account_links.create(params))
+
+    async def create_checkout_session(
+        self, params: Dict[str, Any], *, stripe_account_id: str, idempotency_key: str
+    ) -> Dict[str, Any]:
+        return await self._call(
+            lambda client: client.v1.checkout.sessions.create(
+                params,
+                {"stripe_account": stripe_account_id, "idempotency_key": idempotency_key},
+            )
+        )
+
+    async def retrieve_checkout_session(self, session_id: str, *, stripe_account_id: str) -> Dict[str, Any]:
+        return await self._call(
+            lambda client: client.v1.checkout.sessions.retrieve(
+                session_id, options={"stripe_account": stripe_account_id}
+            )
+        )
+
+    async def expire_checkout_session(self, session_id: str, *, stripe_account_id: str) -> Dict[str, Any]:
+        return await self._call(
+            lambda client: client.v1.checkout.sessions.expire(
+                session_id, options={"stripe_account": stripe_account_id}
+            )
+        )
+
+    async def create_refund(
+        self, params: Dict[str, Any], *, stripe_account_id: str, idempotency_key: str
+    ) -> Dict[str, Any]:
+        return await self._call(
+            lambda client: client.v1.refunds.create(
+                params,
+                {"stripe_account": stripe_account_id, "idempotency_key": idempotency_key},
+            )
+        )
+
+    def construct_event(self, payload: bytes, signature: str, secret: str) -> Dict[str, Any]:
+        import stripe
+
+        try:
+            return _as_dict(stripe.Webhook.construct_event(payload, signature, secret))
+        except Exception as exc:
+            raise StripeConnectError("Signature webhook Stripe invalide.", 400, "webhook_signature_invalid") from exc
+
+
+def _translate_stripe_error(exc: Exception) -> StripeConnectError:
+    if isinstance(exc, StripeConnectError):
+        return exc
+    code = str(getattr(exc, "code", "") or "")
+    message = str(getattr(exc, "user_message", "") or str(exc) or "")
+    lowered = f"{code} {message}".lower()
+    if "account_token" in lowered or "account token" in lowered:
+        return StripeConnectError(
+            "Stripe demande une étape d'identité supplémentaire pour ce compte français. "
+            "L'activation ne peut pas continuer tant qu'elle n'est pas terminée.",
+            422,
+            "stripe_account_token_required",
+        )
+    status = int(getattr(exc, "http_status", 0) or 0)
+    if status in {400, 401, 403, 404, 409, 422, 429}:
+        return StripeConnectError(
+            "Stripe a refusé cette demande. Vérifiez la configuration Connect, puis réessayez.",
+            502 if status in {401, 403} else status,
+            code or "stripe_request_refused",
+        )
+    logger.warning("Erreur Stripe Connect (%s): %s", type(exc).__name__, message[:240])
+    return StripeConnectError(
+        "Stripe est momentanément indisponible. Réessayez dans quelques instants.",
+        502,
+        code or "stripe_unavailable",
+    )
+
+
+async def _maybe_await(value: Any) -> Any:
+    return await value if inspect.isawaitable(value) else value
+
+
+class StripeConnectService:
+    def __init__(
+        self,
+        db: Any,
+        *,
+        gateway_factory: Optional[Callable[[str], Any]] = None,
+        clock: Callable[[], datetime] = _now,
+    ):
+        self.db = db
+        self.gateway_factory = gateway_factory or (lambda secret: StripeGateway(secret))
+        self.clock = clock
+
+    # ------------------------------------------------------------------ config
+    @property
+    def platform_enabled(self) -> bool:
+        return ecommerce_payment.stripe_connect_platform_enabled()
+
+    @property
+    def secret_key(self) -> str:
+        return os.environ.get("STRIPE_SECRET_KEY", "").strip()
+
+    @property
+    def expected_livemode(self) -> Optional[bool]:
+        secret = self.secret_key
+        if secret.startswith(("sk_live_", "rk_live_")):
+            return True
+        if secret.startswith(("sk_test_", "rk_test_")):
+            return False
+        return None
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.secret_key and self.expected_livemode is not None)
+
+    def _gateway(self) -> Any:
+        if not self.platform_enabled:
+            raise StripeConnectError("Le paiement par carte Stripe n'est pas encore ouvert.", 503, "platform_disabled")
+        if not self.configured:
+            raise StripeConnectError("Stripe Connect n'est pas encore configuré sur le serveur.", 503, "not_configured")
+        return self.gateway_factory(self.secret_key)
+
+    def _web_base_url(self) -> str:
+        return (
+            os.environ.get("WEB_APP_BASE_URL")
+            or os.environ.get("PUBLIC_WEB_URL")
+            or os.environ.get("FRONTEND_URL")
+            or "https://app.stockman.pro"
+        ).rstrip("/")
+
+    def _require_eligible(self, account_doc: Mapping[str, Any]) -> None:
+        if not ecommerce_payment.stripe_card_eligible(account_doc):
+            raise StripeConnectError(
+                "Le paiement par carte Stripe est proposé aux boutiques en France, en euros.",
+                422,
+                "country_currency_not_eligible",
+            )
+
+    # ------------------------------------------------------------------ indexes
+    async def ensure_indexes(self) -> None:
+        await self.db.stripe_connect_accounts.create_index("account_id", unique=True)
+        await self.db.stripe_connect_accounts.create_index("owner_user_id", unique=True)
+        await self.db.stripe_connect_accounts.create_index("stripe_account_id", unique=True, sparse=True)
+        await self.db.stripe_connect_payments.create_index("attempt_id", unique=True)
+        await self.db.stripe_connect_payments.create_index("active_order_id", unique=True, sparse=True)
+        await self.db.stripe_connect_payments.create_index("checkout_session_id", unique=True, sparse=True)
+        await self.db.stripe_connect_payments.create_index([("order_id", 1), ("created_at", -1)])
+        await self.db.stripe_connect_payments.create_index("payment_intent_id", sparse=True)
+        await self.db.stripe_connect_refunds.create_index("refund_record_id", unique=True)
+        await self.db.stripe_connect_refunds.create_index("idempotency_key", unique=True)
+        await self.db.stripe_connect_refunds.create_index("stripe_refund_id", unique=True, sparse=True)
+        await self.db.stripe_connect_refunds.create_index([("order_id", 1), ("created_at", -1)])
+        await self.db.stripe_webhook_events.create_index("event_id", unique=True)
+        await self.db.stripe_webhook_events.create_index([("status", 1), ("received_at", 1)])
+
+    # ------------------------------------------------------------------ status
+    async def get_connect_doc(self, account_doc: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+        account_id = account_doc.get("account_id")
+        owner_id = account_doc.get("owner_user_id")
+        query: Dict[str, Any] = {"account_id": account_id} if account_id else {"owner_user_id": owner_id}
+        return await self.db.stripe_connect_accounts.find_one(query, {"_id": 0})
+
+    def status_view(
+        self,
+        account_doc: Mapping[str, Any],
+        connect_doc: Optional[Mapping[str, Any]] = None,
+        *,
+        sync_error: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        eligible = ecommerce_payment.stripe_card_eligible(account_doc)
+        doc = dict(connect_doc or {})
+        connected = bool(doc.get("stripe_account_id"))
+        capability = str(doc.get("card_payments_status") or ("not_connected" if not connected else "pending"))
+        charges_enabled = bool(connected and capability == "active" and not doc.get("closed_at"))
+        enabled = bool(doc.get("enabled") is True and not doc.get("disconnected_at"))
+        if not eligible:
+            reason = "country_currency_not_eligible"
+        elif not self.platform_enabled:
+            reason = "platform_disabled"
+        elif not self.configured:
+            reason = "not_configured"
+        elif not connected:
+            reason = "not_connected"
+        elif doc.get("closed_at"):
+            reason = "closed"
+        elif doc.get("disconnected_at"):
+            reason = "disconnected"
+        elif capability in {"rejected", "unsupported"}:
+            reason = capability
+        elif capability == "restricted":
+            reason = "action_required" if doc.get("requirements_action_required") else "restricted"
+        elif capability == "pending":
+            reason = "onboarding_incomplete" if doc.get("requirements_action_required") else "verification_pending"
+        elif charges_enabled and not enabled:
+            reason = "disabled_by_merchant"
+        elif charges_enabled:
+            reason = "active"
+        else:
+            reason = capability or "pending"
+        return {
+            "available": eligible,
+            "eligible": eligible,
+            "reason_code": reason,
+            "platform_enabled": self.platform_enabled,
+            "configured": self.configured,
+            "livemode": self.expected_livemode,
+            "country": "FR",
+            "currency": "EUR",
+            "commission_percent": 0,
+            "fees_collector": "stripe",
+            "losses_collector": "stripe",
+            "connected": connected,
+            "enabled": enabled,
+            "charges_enabled": charges_enabled,
+            "payouts_enabled": bool(doc.get("payouts_enabled")),
+            "card_payments_status": capability,
+            "onboarding_status": doc.get("onboarding_status") or reason,
+            "requirements_action_required": bool(doc.get("requirements_action_required")),
+            "requirements": doc.get("requirements_summary") or {},
+            "dashboard_available": bool(connected and not doc.get("closed_at")),
+            "onboarding_available": bool(eligible and self.platform_enabled and self.configured and not doc.get("closed_at")),
+            "card_available": bool(
+                eligible and self.platform_enabled and self.configured and charges_enabled and enabled
+            ),
+            "last_synced_at": _iso(doc.get("last_synced_at")),
+            "sync_error": sync_error,
+        }
+
+    async def status(self, account_doc: Mapping[str, Any], *, refresh: bool = False) -> Dict[str, Any]:
+        doc = await self.get_connect_doc(account_doc)
+        sync_error = None
+        if refresh and doc and doc.get("stripe_account_id") and self.platform_enabled and self.configured:
+            try:
+                doc = await self.sync_account(account_doc, doc)
+            except StripeConnectError as exc:
+                sync_error = exc.message
+        return self.status_view(account_doc, doc, sync_error=sync_error)
+
+    # ------------------------------------------------------------------ account
+    async def _ensure_local_account(self, account_doc: Mapping[str, Any]) -> Dict[str, Any]:
+        account_id = str(account_doc.get("account_id") or "")
+        owner_id = str(account_doc.get("owner_user_id") or "")
+        if not account_id or not owner_id:
+            raise StripeConnectError("Compte commercial introuvable.", 404, "business_account_not_found")
+        existing = await self.get_connect_doc(account_doc)
+        if existing:
+            return existing
+        now = self.clock()
+        livemode = self.expected_livemode
+        idempotency_key = "stockman-connect-" + hashlib.sha256(
+            f"{account_id}:{livemode}".encode("utf-8")
+        ).hexdigest()[:40]
+        doc = {
+            "account_id": account_id,
+            "owner_user_id": owner_id,
+            "stripe_account_id": None,
+            "country": "FR",
+            "currency": "EUR",
+            "livemode": livemode,
+            "enabled": True,
+            "charges_enabled": False,
+            "payouts_enabled": False,
+            "card_payments_status": "not_connected",
+            "onboarding_status": "creating",
+            "requirements_action_required": True,
+            "requirements_summary": {},
+            "creation_idempotency_key": idempotency_key,
+            "created_at": now,
+            "updated_at": now,
+        }
+        try:
+            await self.db.stripe_connect_accounts.insert_one(doc)
+            return doc
+        except DuplicateKeyError:
+            existing = await self.get_connect_doc(account_doc)
+            if existing:
+                return existing
+            raise
+
+    async def create_or_resume_account(
+        self,
+        account_doc: Mapping[str, Any],
+        owner_doc: Optional[Mapping[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        self._require_eligible(account_doc)
+        gateway = self._gateway()
+        doc = await self._ensure_local_account(account_doc)
+        if doc.get("closed_at"):
+            raise StripeConnectError("Ce compte Stripe est fermé. Contactez Stockman avant d'en ouvrir un autre.", 409, "account_closed")
+        if doc.get("stripe_account_id"):
+            if doc.get("disconnected_at"):
+                doc = await self._update_connect_doc(
+                    doc,
+                    {"disconnected_at": None, "enabled": True, "onboarding_status": doc.get("onboarding_status") or "pending"},
+                )
+                await self._sync_mirror(account_doc, doc)
+            try:
+                doc = await self.sync_account(account_doc, doc)
+            except StripeConnectError:
+                pass
+            return doc
+
+        owner = dict(owner_doc or {})
+        email = _clean_text(account_doc.get("ecommerce_contact_email") or owner.get("email"), 254)
+        display_name = _clean_text(
+            account_doc.get("ecommerce_site_name") or account_doc.get("business_name") or owner.get("name"), 120
+        )
+        params: Dict[str, Any] = {
+            "dashboard": "express",
+            "identity": {"country": "fr"},
+            "configuration": {"merchant": {"capabilities": {"card_payments": {"requested": True}}}},
+            "defaults": {
+                "currency": "eur",
+                "locales": ["fr-FR"],
+                "responsibilities": {"fees_collector": "stripe", "losses_collector": "stripe"},
+            },
+            "metadata": {
+                "stockman_account_id": str(account_doc.get("account_id") or ""),
+                "stockman_owner_user_id": str(account_doc.get("owner_user_id") or ""),
+            },
+            "include": ACCOUNT_INCLUDE,
+        }
+        if email and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            params["contact_email"] = email.lower()
+        if display_name:
+            params["display_name"] = display_name
+        try:
+            stripe_account = await _maybe_await(
+                gateway.create_account(params, idempotency_key=str(doc["creation_idempotency_key"]))
+            )
+        except StripeConnectError as exc:
+            await self._update_connect_doc(
+                doc,
+                {"onboarding_status": "creation_failed", "creation_error_code": exc.code},
+            )
+            raise
+        stripe_account = _as_dict(stripe_account)
+        if not stripe_account.get("id"):
+            raise StripeConnectError("Stripe n'a pas renvoyé le compte créé.", 502, "stripe_account_missing")
+        return await self._store_stripe_account(account_doc, doc, stripe_account)
+
+    async def _update_connect_doc(self, doc: Mapping[str, Any], updates: Mapping[str, Any]) -> Dict[str, Any]:
+        payload = {**dict(updates), "updated_at": self.clock()}
+        updated = await self.db.stripe_connect_accounts.find_one_and_update(
+            {"account_id": doc.get("account_id")},
+            {"$set": payload},
+            projection={"_id": 0},
+            return_document=ReturnDocument.AFTER,
+        )
+        return updated or {**dict(doc), **payload}
+
+    async def _sync_mirror(self, account_doc: Mapping[str, Any], doc: Mapping[str, Any]) -> None:
+        charges = bool(
+            doc.get("stripe_account_id")
+            and doc.get("card_payments_status") == "active"
+            and not doc.get("closed_at")
+        )
+        enabled = bool(doc.get("enabled") is True and not doc.get("disconnected_at") and not doc.get("closed_at"))
+        await self.db.business_accounts.update_one(
+            {"account_id": account_doc.get("account_id")},
+            {
+                "$set": {
+                    "ecommerce_stripe_charges_enabled": charges,
+                    "ecommerce_stripe_enabled": enabled,
+                    "updated_at": self.clock(),
+                }
+            },
+        )
+
+    async def _store_stripe_account(
+        self,
+        account_doc: Mapping[str, Any],
+        doc: Mapping[str, Any],
+        stripe_account: Mapping[str, Any],
+    ) -> Dict[str, Any]:
+        parsed = self._parse_stripe_account(stripe_account)
+        if parsed["livemode"] is not None and self.expected_livemode is not None and parsed["livemode"] != self.expected_livemode:
+            raise StripeConnectError("Le mode du compte Stripe ne correspond pas à la clé serveur.", 502, "livemode_mismatch")
+        updates = {
+            **parsed,
+            "stripe_account_id": stripe_account.get("id") or doc.get("stripe_account_id"),
+            "creation_error_code": None,
+            "last_synced_at": self.clock(),
+        }
+        if updates.get("card_payments_status") == "active" and doc.get("enabled") is None:
+            updates["enabled"] = True
+        updated = await self._update_connect_doc(doc, updates)
+        await self._sync_mirror(account_doc, updated)
+        return updated
+
+    def _parse_stripe_account(self, stripe_account: Mapping[str, Any]) -> Dict[str, Any]:
+        capabilities = _nested(stripe_account, "configuration", "merchant", "capabilities") or {}
+        card = capabilities.get("card_payments") if isinstance(capabilities, Mapping) else {}
+        card = card if isinstance(card, Mapping) else {}
+        capability_status = str(card.get("status") or "pending")
+        status_details = []
+        for detail in card.get("status_details") or []:
+            if isinstance(detail, Mapping):
+                status_details.append(
+                    {
+                        "code": _clean_text(detail.get("code"), 80),
+                        "resolution": _clean_text(detail.get("resolution"), 120),
+                    }
+                )
+        payouts = None
+        for key in ("payouts", "stripe_balance.payouts"):
+            candidate = capabilities.get(key) if isinstance(capabilities, Mapping) else None
+            if isinstance(candidate, Mapping):
+                payouts = candidate
+                break
+        requirements = stripe_account.get("requirements") if isinstance(stripe_account.get("requirements"), Mapping) else {}
+        entries = requirements.get("entries") if isinstance(requirements, Mapping) else []
+        counts: Dict[str, int] = {}
+        action_required = False
+        for entry in entries or []:
+            if not isinstance(entry, Mapping):
+                continue
+            deadline = entry.get("minimum_deadline") if isinstance(entry.get("minimum_deadline"), Mapping) else {}
+            status = str(deadline.get("status") or "unknown")
+            counts[status] = counts.get(status, 0) + 1
+            if status in {"currently_due", "past_due"}:
+                action_required = True
+        summary = _nested(requirements, "summary", "minimum_deadline") if isinstance(requirements, Mapping) else None
+        summary_status = summary.get("status") if isinstance(summary, Mapping) else None
+        if summary_status in {"currently_due", "past_due"}:
+            action_required = True
+        if capability_status == "restricted" and counts:
+            action_required = True
+        responsibilities = _nested(stripe_account, "defaults", "responsibilities") or {}
+        closed = bool(stripe_account.get("closed") or stripe_account.get("deleted"))
+        if closed:
+            onboarding = "closed"
+        elif capability_status == "active":
+            onboarding = "complete"
+        elif action_required:
+            onboarding = "action_required"
+        elif capability_status == "pending":
+            onboarding = "verification_pending"
+        else:
+            onboarding = capability_status
+        return {
+            "livemode": stripe_account.get("livemode") if isinstance(stripe_account.get("livemode"), bool) else self.expected_livemode,
+            "dashboard": stripe_account.get("dashboard"),
+            "fees_collector": responsibilities.get("fees_collector") if isinstance(responsibilities, Mapping) else None,
+            "losses_collector": responsibilities.get("losses_collector") if isinstance(responsibilities, Mapping) else None,
+            "card_payments_status": capability_status,
+            "card_payments_status_details": status_details,
+            "charges_enabled": capability_status == "active" and not closed,
+            "payouts_enabled": bool(payouts and payouts.get("status") == "active"),
+            "requirements_action_required": action_required,
+            "requirements_summary": {
+                "counts": counts,
+                "minimum_deadline_status": summary_status,
+                "entries_count": len(entries or []),
+            },
+            "onboarding_status": onboarding,
+            "closed_at": self.clock() if closed else None,
+        }
+
+    async def sync_account(
+        self, account_doc: Mapping[str, Any], doc: Optional[Mapping[str, Any]] = None
+    ) -> Dict[str, Any]:
+        connect_doc = doc or await self.get_connect_doc(account_doc)
+        if not connect_doc or not connect_doc.get("stripe_account_id"):
+            raise StripeConnectError("Aucun compte Stripe n'est encore connecté.", 409, "not_connected")
+        gateway = self._gateway()
+        stripe_account = _as_dict(
+            await _maybe_await(gateway.retrieve_account(str(connect_doc["stripe_account_id"])))
+        )
+        if stripe_account.get("id") != connect_doc.get("stripe_account_id"):
+            raise StripeConnectError("Stripe a renvoyé un autre compte.", 502, "stripe_account_mismatch")
+        return await self._store_stripe_account(account_doc, connect_doc, stripe_account)
+
+    async def onboarding_link(self, account_doc: Mapping[str, Any], owner_doc: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+        doc = await self.create_or_resume_account(account_doc, owner_doc)
+        base = self._web_base_url()
+        params = {
+            "account": doc["stripe_account_id"],
+            "use_case": {
+                "type": "account_onboarding",
+                "account_onboarding": {
+                    "collection_options": {"fields": "eventually_due", "future_requirements": "include"},
+                    "return_url": f"{base}/settings?stripe_connect=return",
+                    "refresh_url": f"{base}/settings?stripe_connect=refresh",
+                },
+            },
+        }
+        link = _as_dict(await _maybe_await(self._gateway().create_account_link(params)))
+        return self._link_view(link, doc, account_doc)
+
+    async def dashboard_link(self, account_doc: Mapping[str, Any]) -> Dict[str, Any]:
+        doc = await self.get_connect_doc(account_doc)
+        if not doc or not doc.get("stripe_account_id"):
+            raise StripeConnectError("Aucun compte Stripe n'est encore connecté.", 409, "not_connected")
+        params = {
+            "account": doc["stripe_account_id"],
+            "use_case": {
+                "type": "account_dashboard",
+                "account_dashboard": {"refresh_url": f"{self._web_base_url()}/settings?stripe_connect=dashboard_refresh"},
+            },
+        }
+        link = _as_dict(await _maybe_await(self._gateway().create_account_link(params)))
+        return self._link_view(link, doc, account_doc)
+
+    def _link_view(self, link: Mapping[str, Any], doc: Mapping[str, Any], account_doc: Mapping[str, Any]) -> Dict[str, Any]:
+        url = str(link.get("url") or "")
+        parts = urlsplit(url)
+        if parts.scheme != "https" or not (parts.hostname or "").endswith("stripe.com"):
+            raise StripeConnectError("Stripe n'a pas renvoyé de lien sécurisé.", 502, "stripe_link_invalid")
+        return {"url": url, "expires_at": link.get("expires_at"), "status": self.status_view(account_doc, doc)}
+
+    async def set_enabled(self, account_doc: Mapping[str, Any], enabled: bool) -> Dict[str, Any]:
+        self._require_eligible(account_doc)
+        doc = await self.get_connect_doc(account_doc)
+        if not doc or not doc.get("stripe_account_id"):
+            raise StripeConnectError("Connectez d'abord votre compte Stripe.", 409, "not_connected")
+        if enabled:
+            if not self.platform_enabled or not self.configured:
+                raise StripeConnectError("Le paiement par carte Stripe n'est pas encore ouvert.", 503, "platform_disabled")
+            doc = await self.sync_account(account_doc, doc)
+            if doc.get("card_payments_status") != "active" or doc.get("closed_at"):
+                raise StripeConnectError(
+                    "Terminez l'inscription Stripe avant de proposer la carte à vos clients.",
+                    409,
+                    "onboarding_incomplete",
+                )
+        doc = await self._update_connect_doc(doc, {"enabled": bool(enabled), "disconnected_at": None})
+        await self._sync_mirror(account_doc, doc)
+        return self.status_view(account_doc, doc)
+
+    async def disconnect(self, account_doc: Mapping[str, Any]) -> Dict[str, Any]:
+        doc = await self.get_connect_doc(account_doc)
+        if not doc:
+            return self.status_view(account_doc, None)
+        doc = await self._update_connect_doc(
+            doc,
+            {"enabled": False, "disconnected_at": self.clock(), "onboarding_status": "disconnected"},
+        )
+        await self._sync_mirror(account_doc, doc)
+        return self.status_view(account_doc, doc)
+
+    # ------------------------------------------------------------------ checkout
+    async def _active_attempt(self, order_id: str) -> Optional[Dict[str, Any]]:
+        return await self.db.stripe_connect_payments.find_one({"active_order_id": order_id}, {"_id": 0})
+
+    async def _release_attempt(self, attempt: Mapping[str, Any], status: str, **updates: Any) -> None:
+        await self.db.stripe_connect_payments.update_one(
+            {"attempt_id": attempt.get("attempt_id")},
+            {
+                "$set": {"status": status, "updated_at": self.clock(), **updates},
+                "$unset": {"active_order_id": ""},
+            },
+        )
+
+    def _checkout_view(self, attempt: Mapping[str, Any], *, reused: bool = False) -> Dict[str, Any]:
+        return {
+            "url": attempt.get("checkout_url"),
+            "checkout_url": attempt.get("checkout_url"),
+            "session_id": attempt.get("checkout_session_id"),
+            "expires_at": _iso(attempt.get("expires_at")),
+            "amount_minor": attempt.get("amount_minor"),
+            "currency": attempt.get("currency") or "EUR",
+            "reused": reused,
+        }
+
+    async def create_checkout(
+        self,
+        *,
+        slug: str,
+        order: Mapping[str, Any],
+        account_doc: Mapping[str, Any],
+    ) -> Dict[str, Any]:
+        self._require_eligible(account_doc)
+        gateway = self._gateway()
+        payment = order.get("payment") if isinstance(order.get("payment"), Mapping) else {}
+        if payment.get("method") != ecommerce_payment.STRIPE:
+            raise StripeConnectError("Cette commande n'a pas été créée avec le paiement par carte.", 409, "payment_method_mismatch")
+        if payment.get("status") == ecommerce_payment.PAID:
+            raise StripeConnectError("Cette commande est déjà payée.", 409, "already_paid")
+        if order.get("status") in ecommerce_payment.CLOSED_WITHOUT_SALE:
+            raise StripeConnectError("Cette commande est annulée. Contactez la boutique avant de payer.", 409, "order_closed")
+        if str(order.get("currency") or "").upper() != "EUR":
+            raise StripeConnectError("Le paiement par carte Stripe est proposé en euros.", 422, "currency_not_supported")
+        amount_minor = amount_to_minor(
+            order.get("amount_due") if order.get("amount_due") is not None else order.get("total_amount"),
+            "EUR",
+        )
+        connect_doc = await self.get_connect_doc(account_doc)
+        if not connect_doc or not connect_doc.get("stripe_account_id"):
+            raise StripeConnectError("Cette boutique ne propose plus le paiement par carte.", 409, "not_connected")
+        if connect_doc.get("disconnected_at") or connect_doc.get("enabled") is not True:
+            raise StripeConnectError("Cette boutique ne propose plus le paiement par carte.", 409, "card_disabled")
+        # Resynchronisation avant encaissement : une restriction Stripe retire la carte immédiatement.
+        connect_doc = await self.sync_account(account_doc, connect_doc)
+        if connect_doc.get("card_payments_status") != "active" or connect_doc.get("closed_at"):
+            raise StripeConnectError("Cette boutique ne peut plus encaisser par carte pour le moment.", 409, "charges_disabled")
+
+        order_id = str(order.get("order_id") or "")
+        now = self.clock()
+        existing = await self._active_attempt(order_id)
+        if existing:
+            expires_at = _aware(existing.get("expires_at"))
+            if existing.get("status") == "open" and existing.get("checkout_url") and expires_at and expires_at > now:
+                if int(existing.get("amount_minor") or 0) != amount_minor:
+                    raise StripeConnectError("Le montant de la commande a changé. Rechargez la page.", 409, "amount_changed")
+                return self._checkout_view(existing, reused=True)
+            if existing.get("status") == "creating":
+                claim_expires = _aware(existing.get("claim_expires_at"))
+                if claim_expires and claim_expires > now:
+                    raise StripeConnectError("Le paiement est déjà en préparation. Réessayez dans quelques instants.", 409, "checkout_in_progress")
+            if existing.get("checkout_session_id") and existing.get("status") in {"open", "creating"}:
+                try:
+                    await _maybe_await(
+                        gateway.expire_checkout_session(
+                            str(existing["checkout_session_id"]),
+                            stripe_account_id=str(connect_doc["stripe_account_id"]),
+                        )
+                    )
+                except StripeConnectError:
+                    # Si Stripe refuse l'expiration parce que la session est terminée, le webhook fera foi.
+                    pass
+            await self._release_attempt(existing, "expired")
+
+        attempt_id = f"scpay_{uuid.uuid4().hex[:20]}"
+        attempt = {
+            "attempt_id": attempt_id,
+            "active_order_id": order_id,
+            "order_id": order_id,
+            "site_slug": slug,
+            "account_id": account_doc.get("account_id"),
+            "owner_user_id": account_doc.get("owner_user_id"),
+            "stripe_account_id": connect_doc.get("stripe_account_id"),
+            "amount_minor": amount_minor,
+            "currency": "EUR",
+            "livemode": self.expected_livemode,
+            "status": "creating",
+            "claim_expires_at": now + timedelta(seconds=CLAIM_TTL_SECONDS),
+            "created_at": now,
+            "updated_at": now,
+        }
+        try:
+            await self.db.stripe_connect_payments.insert_one(attempt)
+        except DuplicateKeyError:
+            concurrent = await self._active_attempt(order_id)
+            if concurrent and concurrent.get("status") == "open" and concurrent.get("checkout_url"):
+                return self._checkout_view(concurrent, reused=True)
+            raise StripeConnectError("Le paiement est déjà en préparation. Réessayez dans quelques instants.", 409, "checkout_in_progress")
+
+        base = self._web_base_url()
+        shop_name = _clean_text(account_doc.get("ecommerce_site_name") or account_doc.get("business_name") or slug, 80) or slug
+        order_number = _clean_text(order.get("order_number") or order_id, 80) or order_id
+        metadata = {
+            "stockman_order_id": order_id,
+            "stockman_account_id": str(account_doc.get("account_id") or ""),
+            "stockman_attempt_id": attempt_id,
+            "site_slug": slug,
+        }
+        params: Dict[str, Any] = {
+            "mode": "payment",
+            "allowed_payment_method_types": ["card"],
+            "line_items": [
+                {
+                    "quantity": 1,
+                    "price_data": {
+                        "currency": "eur",
+                        "unit_amount": amount_minor,
+                        "product_data": {"name": f"Commande {order_number} - {shop_name}"[:120]},
+                    },
+                }
+            ],
+            "client_reference_id": order_id,
+            "metadata": metadata,
+            "payment_intent_data": {
+                "metadata": metadata,
+                "description": f"Commande {order_number} - {shop_name}"[:200],
+            },
+            "success_url": f"{base}/shop/{slug}?stripe_checkout=return",
+            "cancel_url": f"{base}/shop/{slug}?stripe_checkout=cancelled",
+            "expires_at": int((now + timedelta(seconds=CHECKOUT_TTL_SECONDS)).timestamp()),
+            "locale": "fr",
+        }
+        customer_email = _clean_text(order.get("customer_email"), 254)
+        if customer_email and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", customer_email):
+            params["customer_email"] = customer_email.lower()
+        try:
+            session = _as_dict(
+                await _maybe_await(
+                    gateway.create_checkout_session(
+                        params,
+                        stripe_account_id=str(connect_doc["stripe_account_id"]),
+                        idempotency_key=attempt_id,
+                    )
+                )
+            )
+        except StripeConnectError as exc:
+            await self._release_attempt(attempt, "failed", failure_code=exc.code)
+            raise
+        session_url = str(session.get("url") or "")
+        parts = urlsplit(session_url)
+        if not session.get("id") or parts.scheme != "https" or not (parts.hostname or "").endswith("stripe.com"):
+            await self._release_attempt(attempt, "failed", failure_code="checkout_session_invalid")
+            raise StripeConnectError("Stripe n'a pas renvoyé de page de paiement sécurisée.", 502, "checkout_session_invalid")
+        expires_at = session.get("expires_at")
+        expires_dt = (
+            datetime.fromtimestamp(int(expires_at), tz=timezone.utc)
+            if isinstance(expires_at, (int, float))
+            else now + timedelta(seconds=CHECKOUT_TTL_SECONDS)
+        )
+        updated = await self.db.stripe_connect_payments.find_one_and_update(
+            {"attempt_id": attempt_id, "status": "creating"},
+            {
+                "$set": {
+                    "status": "open",
+                    "checkout_session_id": session.get("id"),
+                    "checkout_url": session_url,
+                    "payment_intent_id": session.get("payment_intent"),
+                    "expires_at": expires_dt,
+                    "updated_at": self.clock(),
+                }
+            },
+            projection={"_id": 0},
+            return_document=ReturnDocument.AFTER,
+        )
+        if not updated:
+            raise StripeConnectError("Le paiement a changé pendant sa préparation. Rechargez la page.", 409, "checkout_changed")
+        await self.db.ecommerce_orders.update_one(
+            {"order_id": order_id, "payment.method": ecommerce_payment.STRIPE, "payment.status": ecommerce_payment.AWAITING},
+            {
+                "$set": {
+                    "payment.amount_minor": amount_minor,
+                    "payment.currency": "EUR",
+                    "payment.checkout_session_id": session.get("id"),
+                    "payment.checkout_expires_at": expires_dt,
+                    "payment.checkout_status": "open",
+                    "updated_at": self.clock(),
+                }
+            },
+        )
+        return self._checkout_view(updated)
+
+    # ------------------------------------------------------------------ refunds
+    async def _paid_attempt(self, order_id: str) -> Optional[Dict[str, Any]]:
+        attempts = await self.db.stripe_connect_payments.find(
+            {"order_id": order_id, "status": "paid"}, {"_id": 0}
+        ).sort("created_at", -1).to_list(20)
+        return attempts[0] if attempts else None
+
+    async def refund_order(
+        self,
+        *,
+        order: Mapping[str, Any],
+        account_doc: Mapping[str, Any],
+        amount_minor: Optional[int],
+        idempotency_key: str,
+        actor_id: str,
+        reason: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        gateway = self._gateway()
+        order_id = str(order.get("order_id") or "")
+        payment = order.get("payment") if isinstance(order.get("payment"), Mapping) else {}
+        if payment.get("method") != ecommerce_payment.STRIPE or payment.get("status") != ecommerce_payment.PAID:
+            raise StripeConnectError("Seule une commande payée par carte peut être remboursée par Stripe.", 409, "order_not_paid_by_card")
+        if not idempotency_key or len(idempotency_key) > 200:
+            raise StripeConnectError("Clé d'idempotence de remboursement invalide.", 422, "idempotency_key_invalid")
+        existing = await self.db.stripe_connect_refunds.find_one({"idempotency_key": idempotency_key}, {"_id": 0})
+        if existing:
+            if existing.get("order_id") != order_id:
+                raise StripeConnectError("Cette clé de remboursement a déjà été utilisée pour une autre commande.", 409, "idempotency_key_reused")
+            if existing.get("status") in {"pending", "succeeded"}:
+                return {"refund": self._refund_view(existing), "order": dict(order), "idempotent": True}
+            if existing.get("status") == "creating":
+                raise StripeConnectError("Ce remboursement est déjà en cours.", 409, "refund_in_progress")
+
+        attempt = await self._paid_attempt(order_id)
+        if not attempt or not attempt.get("payment_intent_id"):
+            raise StripeConnectError("Le paiement Stripe de cette commande est introuvable.", 409, "stripe_payment_not_found")
+        connect_doc = await self.get_connect_doc(account_doc)
+        stripe_account_id = str(attempt.get("stripe_account_id") or (connect_doc or {}).get("stripe_account_id") or "")
+        if not stripe_account_id:
+            raise StripeConnectError("Le compte Stripe de cette commande est introuvable.", 409, "stripe_account_not_found")
+        paid_minor = int(attempt.get("amount_minor") or payment.get("amount_minor") or 0)
+        raw_refunded = payment.get("refunded_amount_minor")
+        refunded_minor = int(raw_refunded if raw_refunded is not None else attempt.get("refunded_amount_minor") or 0)
+        remaining = paid_minor - refunded_minor
+        requested = remaining if amount_minor is None else int(amount_minor)
+        if requested <= 0 or requested > remaining:
+            raise StripeConnectError("Le montant du remboursement dépasse le reste remboursable.", 422, "refund_amount_invalid")
+
+        # Réservation atomique du montant avant l'appel Stripe : deux remboursements concurrents
+        # ne peuvent pas dépasser ensemble le montant payé.
+        reserved = await self.db.ecommerce_orders.find_one_and_update(
+            {
+                "order_id": order_id,
+                "user_id": order.get("user_id"),
+                "payment.method": ecommerce_payment.STRIPE,
+                "payment.status": ecommerce_payment.PAID,
+                "payment.refunded_amount_minor": refunded_minor,
+            },
+            {
+                "$set": {
+                    "payment.refunded_amount_minor": refunded_minor + requested,
+                    "payment.refund_status": "full" if refunded_minor + requested >= paid_minor else "partial",
+                    "payment.refund_reservation_key": idempotency_key,
+                    "updated_at": self.clock(),
+                }
+            },
+            projection={"_id": 0},
+            return_document=ReturnDocument.AFTER,
+        )
+        if not reserved:
+            raise StripeConnectError("Le remboursement a changé pendant sa préparation. Rechargez la commande.", 409, "refund_changed")
+
+        record_id = f"scref_{uuid.uuid4().hex[:20]}"
+        record = {
+            "refund_record_id": record_id,
+            "idempotency_key": idempotency_key,
+            "order_id": order_id,
+            "account_id": account_doc.get("account_id"),
+            "owner_user_id": account_doc.get("owner_user_id"),
+            "stripe_account_id": stripe_account_id,
+            "payment_intent_id": attempt.get("payment_intent_id"),
+            "amount_minor": requested,
+            "currency": "EUR",
+            "status": "creating",
+            "actor_id": actor_id,
+            "reason": _clean_text(reason, 200),
+            "created_at": self.clock(),
+            "updated_at": self.clock(),
+        }
+        try:
+            await self.db.stripe_connect_refunds.insert_one(record)
+        except DuplicateKeyError:
+            await self._rollback_refund_reservation(order, refunded_minor, paid_minor, idempotency_key)
+            existing = await self.db.stripe_connect_refunds.find_one({"idempotency_key": idempotency_key}, {"_id": 0})
+            if existing and existing.get("order_id") == order_id:
+                return {"refund": self._refund_view(existing), "order": reserved, "idempotent": True}
+            raise StripeConnectError("Ce remboursement est déjà en cours.", 409, "refund_in_progress")
+
+        params: Dict[str, Any] = {
+            "payment_intent": attempt.get("payment_intent_id"),
+            "amount": requested,
+            "metadata": {
+                "stockman_order_id": order_id,
+                "stockman_account_id": str(account_doc.get("account_id") or ""),
+                "stockman_refund_record_id": record_id,
+            },
+        }
+        if reason in {"duplicate", "fraudulent", "requested_by_customer"}:
+            params["reason"] = reason
+        try:
+            refund = _as_dict(
+                await _maybe_await(
+                    gateway.create_refund(
+                        params,
+                        stripe_account_id=stripe_account_id,
+                        idempotency_key=idempotency_key,
+                    )
+                )
+            )
+        except StripeConnectError as exc:
+            await self.db.stripe_connect_refunds.update_one(
+                {"refund_record_id": record_id},
+                {"$set": {"status": "failed", "failure_code": exc.code, "updated_at": self.clock()}},
+            )
+            await self._rollback_refund_reservation(order, refunded_minor, paid_minor, idempotency_key)
+            raise
+        status = str(refund.get("status") or "pending")
+        if status not in {"pending", "succeeded", "failed", "canceled"}:
+            status = "pending"
+        await self.db.stripe_connect_refunds.update_one(
+            {"refund_record_id": record_id},
+            {
+                "$set": {
+                    "stripe_refund_id": refund.get("id"),
+                    "charge_id": refund.get("charge"),
+                    "status": status,
+                    "failure_reason": refund.get("failure_reason"),
+                    "updated_at": self.clock(),
+                }
+            },
+        )
+        if status in {"failed", "canceled"}:
+            await self._rollback_refund_reservation(order, refunded_minor, paid_minor, idempotency_key)
+            fresh = await self.db.ecommerce_orders.find_one({"order_id": order_id}, {"_id": 0}) or reserved
+            raise StripeConnectError("Stripe n'a pas pu effectuer ce remboursement.", 409, "refund_failed")
+        await self.db.stripe_connect_payments.update_one(
+            {"attempt_id": attempt.get("attempt_id")},
+            {"$set": {"refunded_amount_minor": refunded_minor + requested, "updated_at": self.clock()}},
+        )
+        fresh_record = await self.db.stripe_connect_refunds.find_one({"refund_record_id": record_id}, {"_id": 0}) or record
+        fresh_order = await self.db.ecommerce_orders.find_one({"order_id": order_id}, {"_id": 0}) or reserved
+        return {"refund": self._refund_view(fresh_record), "order": fresh_order, "idempotent": False}
+
+    async def _rollback_refund_reservation(
+        self, order: Mapping[str, Any], previous_refunded: int, paid_minor: int, idempotency_key: str
+    ) -> None:
+        await self.db.ecommerce_orders.update_one(
+            {"order_id": order.get("order_id"), "payment.refund_reservation_key": idempotency_key},
+            {
+                "$set": {
+                    "payment.refunded_amount_minor": previous_refunded,
+                    "payment.refund_status": (
+                        "none" if previous_refunded == 0 else "full" if previous_refunded >= paid_minor else "partial"
+                    ),
+                    "updated_at": self.clock(),
+                },
+                "$unset": {"payment.refund_reservation_key": ""},
+            },
+        )
+
+    def _refund_view(self, record: Mapping[str, Any]) -> Dict[str, Any]:
+        return {
+            "refund_id": record.get("stripe_refund_id"),
+            "status": record.get("status"),
+            "amount_minor": record.get("amount_minor"),
+            "amount": minor_to_amount(record.get("amount_minor")),
+            "currency": record.get("currency") or "EUR",
+            "failure_reason": record.get("failure_reason"),
+            "created_at": _iso(record.get("created_at")),
+        }
+
+    # ------------------------------------------------------------------ webhooks
+    def _webhook_secret(self, scope: str) -> str:
+        if scope == "platform":
+            return os.environ.get("STRIPE_CONNECT_PLATFORM_WEBHOOK_SECRET", "").strip()
+        return os.environ.get("STRIPE_CONNECT_WEBHOOK_SECRET", "").strip()
+
+    async def handle_webhook(
+        self,
+        *,
+        scope: str,
+        payload: bytes,
+        signature: str,
+        confirm_paid_cb: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
+        notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]] = None,
+    ) -> Dict[str, Any]:
+        if not self.platform_enabled:
+            raise StripeConnectError("Le paiement par carte Stripe n'est pas encore ouvert.", 503, "platform_disabled")
+        if not self.configured:
+            raise StripeConnectError("Stripe Connect n'est pas encore configuré sur le serveur.", 503, "not_configured")
+        secret = self._webhook_secret(scope)
+        if not secret:
+            # Fermé par défaut : un webhook non signé ne confirme jamais un paiement.
+            raise StripeConnectError("Secret webhook Stripe Connect absent.", 503, "webhook_secret_missing")
+        if not signature:
+            raise StripeConnectError("Signature webhook Stripe absente.", 400, "webhook_signature_missing")
+        gateway = self._gateway()
+        event = _as_dict(gateway.construct_event(payload, signature, secret))
+        event_id = str(event.get("id") or "")
+        event_type = str(event.get("type") or "")
+        if not event_id or not event_type:
+            raise StripeConnectError("Événement Stripe invalide.", 400, "webhook_event_invalid")
+        if isinstance(event.get("livemode"), bool) and event.get("livemode") != self.expected_livemode:
+            raise StripeConnectError("Mode Stripe incohérent pour cet événement.", 400, "livemode_mismatch")
+
+        claim = await self._claim_event(event, scope)
+        if claim == "processed":
+            return {"ok": True, "idempotent": True, "event_id": event_id, "type": event_type}
+        try:
+            result = await self._process_event(event, scope, confirm_paid_cb=confirm_paid_cb, notify_cb=notify_cb)
+        except Exception as exc:
+            await self.db.stripe_webhook_events.update_one(
+                {"event_id": event_id},
+                {
+                    "$set": {
+                        "status": "failed",
+                        "failure_code": getattr(exc, "code", type(exc).__name__),
+                        "failure_message": str(getattr(exc, "message", exc))[:300],
+                        "updated_at": self.clock(),
+                    },
+                    "$unset": {"claim_expires_at": ""},
+                },
+            )
+            raise
+        await self.db.stripe_webhook_events.update_one(
+            {"event_id": event_id},
+            {
+                "$set": {"status": "processed", "processed_at": self.clock(), "updated_at": self.clock()},
+                "$unset": {"claim_expires_at": ""},
+            },
+        )
+        return {"ok": True, "idempotent": False, "event_id": event_id, "type": event_type, **result}
+
+    async def _claim_event(self, event: Mapping[str, Any], scope: str) -> str:
+        event_id = str(event.get("id"))
+        now = self.clock()
+        data = event.get("data") if isinstance(event.get("data"), Mapping) else {}
+        obj = data.get("object") if isinstance(data, Mapping) else {}
+        related = event.get("related_object") if isinstance(event.get("related_object"), Mapping) else {}
+        doc = {
+            "event_id": event_id,
+            "type": event.get("type"),
+            "scope": scope,
+            "livemode": event.get("livemode"),
+            "stripe_account_id": event.get("account") or related.get("id"),
+            "object_id": obj.get("id") if isinstance(obj, Mapping) else related.get("id"),
+            "status": "processing",
+            "attempts": 1,
+            "claim_expires_at": now + timedelta(seconds=CLAIM_TTL_SECONDS),
+            "received_at": now,
+            "updated_at": now,
+        }
+        try:
+            await self.db.stripe_webhook_events.insert_one(doc)
+            return "claimed"
+        except DuplicateKeyError:
+            existing = await self.db.stripe_webhook_events.find_one({"event_id": event_id}, {"_id": 0}) or {}
+            if existing.get("status") == "processed":
+                return "processed"
+            claim_expires = _aware(existing.get("claim_expires_at"))
+            if existing.get("status") == "processing" and claim_expires and claim_expires > now:
+                raise StripeConnectError("Événement Stripe déjà en traitement.", 409, "webhook_in_progress")
+            claimed = await self.db.stripe_webhook_events.find_one_and_update(
+                {"event_id": event_id, "status": existing.get("status")},
+                {
+                    "$set": {
+                        "status": "processing",
+                        "claim_expires_at": now + timedelta(seconds=CLAIM_TTL_SECONDS),
+                        "updated_at": now,
+                    },
+                    "$inc": {"attempts": 1},
+                },
+                projection={"_id": 0},
+                return_document=ReturnDocument.AFTER,
+            )
+            if not claimed:
+                raise StripeConnectError("Événement Stripe déjà en traitement.", 409, "webhook_in_progress")
+            return "claimed"
+
+    async def _process_event(
+        self,
+        event: Mapping[str, Any],
+        scope: str,
+        *,
+        confirm_paid_cb: Optional[Callable[[Dict[str, Any]], Awaitable[None]]],
+        notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]],
+    ) -> Dict[str, Any]:
+        event_type = str(event.get("type") or "")
+        if scope == "platform":
+            return await self._process_platform_event(event, notify_cb=notify_cb)
+        data = event.get("data") if isinstance(event.get("data"), Mapping) else {}
+        obj = data.get("object") if isinstance(data, Mapping) else {}
+        if not isinstance(obj, Mapping):
+            return {"ignored": True}
+        if event_type in {"checkout.session.completed", "checkout.session.async_payment_succeeded"}:
+            return await self._checkout_paid(event, obj, confirm_paid_cb=confirm_paid_cb, notify_cb=notify_cb)
+        if event_type in {"checkout.session.expired", "checkout.session.async_payment_failed"}:
+            return await self._checkout_closed(event, obj, failed=event_type.endswith("failed"))
+        if event_type == "payment_intent.succeeded":
+            return await self._payment_intent_paid(event, obj, confirm_paid_cb=confirm_paid_cb, notify_cb=notify_cb)
+        if event_type == "payment_intent.payment_failed":
+            return await self._payment_intent_failed(event, obj)
+        if event_type == "charge.refunded":
+            return await self._charge_refunded(event, obj, notify_cb=notify_cb)
+        if event_type in {"refund.failed", "refund.updated", "charge.refund.updated"}:
+            return await self._refund_updated(event, obj, notify_cb=notify_cb)
+        if event_type.startswith("charge.dispute."):
+            return await self._dispute_updated(event, obj, notify_cb=notify_cb)
+        if event_type == "payout.failed":
+            return await self._payout_failed(event, obj, notify_cb=notify_cb)
+        return {"ignored": True}
+
+    async def _process_platform_event(
+        self,
+        event: Mapping[str, Any],
+        *,
+        notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]],
+    ) -> Dict[str, Any]:
+        event_type = str(event.get("type") or "")
+        related = event.get("related_object") if isinstance(event.get("related_object"), Mapping) else {}
+        data = event.get("data") if isinstance(event.get("data"), Mapping) else {}
+        obj = data.get("object") if isinstance(data, Mapping) else {}
+        stripe_account_id = str(related.get("id") or (obj.get("id") if isinstance(obj, Mapping) else "") or "")
+        if not event_type.startswith("v2.core.account") or not stripe_account_id:
+            return {"ignored": True}
+        connect_doc = await self.db.stripe_connect_accounts.find_one(
+            {"stripe_account_id": stripe_account_id}, {"_id": 0}
+        )
+        if not connect_doc:
+            return {"ignored": True, "reason": "unknown_account"}
+        account_doc = await self.db.business_accounts.find_one(
+            {"account_id": connect_doc.get("account_id")}, {"_id": 0}
+        ) or {"account_id": connect_doc.get("account_id"), "owner_user_id": connect_doc.get("owner_user_id")}
+        if event_type == "v2.core.account.closed":
+            connect_doc = await self._update_connect_doc(
+                connect_doc,
+                {
+                    "closed_at": self.clock(),
+                    "enabled": False,
+                    "charges_enabled": False,
+                    "onboarding_status": "closed",
+                },
+            )
+            await self._sync_mirror(account_doc, connect_doc)
+        else:
+            connect_doc = await self.sync_account(account_doc, connect_doc)
+        if notify_cb and connect_doc.get("card_payments_status") in {"restricted", "rejected"}:
+            await notify_cb(
+                str(connect_doc.get("owner_user_id") or ""),
+                "Action requise sur votre compte Stripe",
+                "Stripe demande une vérification pour continuer à encaisser par carte. Ouvrez les réglages de paiement dans Stockman.",
+                "",
+            )
+        return {"account_synced": True, "card_payments_status": connect_doc.get("card_payments_status")}
+
+    async def _attempt_for_session(self, session: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+        metadata = session.get("metadata") if isinstance(session.get("metadata"), Mapping) else {}
+        attempt_id = metadata.get("stockman_attempt_id")
+        if attempt_id:
+            attempt = await self.db.stripe_connect_payments.find_one({"attempt_id": attempt_id}, {"_id": 0})
+            if attempt:
+                return attempt
+        return await self.db.stripe_connect_payments.find_one(
+            {"checkout_session_id": session.get("id")}, {"_id": 0}
+        )
+
+    def _validate_paid_session(
+        self, event: Mapping[str, Any], session: Mapping[str, Any], attempt: Mapping[str, Any]
+    ) -> None:
+        metadata = session.get("metadata") if isinstance(session.get("metadata"), Mapping) else {}
+        checks = [
+            session.get("payment_status") == "paid",
+            session.get("mode") == "payment",
+            str(session.get("currency") or "").lower() == "eur",
+            int(session.get("amount_total") or -1) == int(attempt.get("amount_minor") or -2),
+            metadata.get("stockman_order_id") == attempt.get("order_id"),
+            metadata.get("stockman_account_id") == attempt.get("account_id"),
+            metadata.get("stockman_attempt_id") == attempt.get("attempt_id"),
+            not event.get("account") or event.get("account") == attempt.get("stripe_account_id"),
+            not isinstance(session.get("livemode"), bool) or session.get("livemode") == self.expected_livemode,
+        ]
+        if not all(checks):
+            raise StripeConnectError("Paiement Stripe incohérent avec la commande.", 400, "stripe_payment_mismatch")
+
+    async def _checkout_paid(
+        self,
+        event: Mapping[str, Any],
+        session: Mapping[str, Any],
+        *,
+        confirm_paid_cb: Optional[Callable[[Dict[str, Any]], Awaitable[None]]],
+        notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]],
+    ) -> Dict[str, Any]:
+        attempt = await self._attempt_for_session(session)
+        if not attempt:
+            raise StripeConnectError("Tentative de paiement Stripe introuvable.", 404, "stripe_attempt_not_found")
+        self._validate_paid_session(event, session, attempt)
+        return await self._record_paid_attempt(
+            attempt,
+            payment_intent_id=session.get("payment_intent"),
+            charge_id=None,
+            confirm_paid_cb=confirm_paid_cb,
+            notify_cb=notify_cb,
+        )
+
+    async def _payment_intent_paid(
+        self,
+        event: Mapping[str, Any],
+        payment_intent: Mapping[str, Any],
+        *,
+        confirm_paid_cb: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
+        notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]] = None,
+    ) -> Dict[str, Any]:
+        metadata = payment_intent.get("metadata") if isinstance(payment_intent.get("metadata"), Mapping) else {}
+        attempt = None
+        if metadata.get("stockman_attempt_id"):
+            attempt = await self.db.stripe_connect_payments.find_one(
+                {"attempt_id": metadata.get("stockman_attempt_id")}, {"_id": 0}
+            )
+        if not attempt:
+            attempt = await self.db.stripe_connect_payments.find_one(
+                {"payment_intent_id": payment_intent.get("id")}, {"_id": 0}
+            )
+        if not attempt:
+            return {"ignored": True, "reason": "unknown_payment_intent"}
+        checks = [
+            payment_intent.get("status") == "succeeded",
+            str(payment_intent.get("currency") or "").lower() == "eur",
+            int(payment_intent.get("amount_received") or payment_intent.get("amount") or -1)
+            == int(attempt.get("amount_minor") or -2),
+            not event.get("account") or event.get("account") == attempt.get("stripe_account_id"),
+            not isinstance(payment_intent.get("livemode"), bool)
+            or payment_intent.get("livemode") == self.expected_livemode,
+        ]
+        if not all(checks):
+            raise StripeConnectError("Paiement Stripe incohérent avec la commande.", 400, "stripe_payment_mismatch")
+        return await self._record_paid_attempt(
+            attempt,
+            payment_intent_id=payment_intent.get("id"),
+            charge_id=payment_intent.get("latest_charge"),
+            confirm_paid_cb=confirm_paid_cb,
+            notify_cb=notify_cb,
+        )
+
+    async def _record_paid_attempt(
+        self,
+        attempt: Mapping[str, Any],
+        *,
+        payment_intent_id: Any,
+        charge_id: Any,
+        confirm_paid_cb: Optional[Callable[[Dict[str, Any]], Awaitable[None]]],
+        notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]],
+    ) -> Dict[str, Any]:
+        order_id = str(attempt.get("order_id") or "")
+        order = await self.db.ecommerce_orders.find_one({"order_id": order_id}, {"_id": 0})
+        if not order:
+            raise StripeConnectError("Commande Stripe introuvable.", 404, "order_not_found")
+        paid_attempt = await self._paid_attempt(order_id)
+        duplicate = bool(
+            paid_attempt
+            and paid_attempt.get("attempt_id") != attempt.get("attempt_id")
+            and paid_attempt.get("payment_intent_id") != payment_intent_id
+        )
+        cancelled = order.get("status") in ecommerce_payment.CLOSED_WITHOUT_SALE
+        if duplicate or cancelled:
+            return await self._refund_unexpected_payment(
+                attempt,
+                payment_intent_id=payment_intent_id,
+                reason="duplicate" if duplicate else "requested_by_customer",
+                notify_cb=notify_cb,
+            )
+
+        now = self.clock()
+        await self.db.stripe_connect_payments.update_one(
+            {"attempt_id": attempt.get("attempt_id")},
+            {
+                "$set": {
+                    "status": "paid",
+                    "payment_intent_id": payment_intent_id or attempt.get("payment_intent_id"),
+                    "charge_id": charge_id or attempt.get("charge_id"),
+                    "paid_at": attempt.get("paid_at") or now,
+                    "updated_at": now,
+                },
+                "$unset": {"active_order_id": "", "checkout_url": ""},
+            },
+        )
+        await self.db.ecommerce_orders.update_one(
+            {"order_id": order_id},
+            {
+                "$set": {
+                    "payment.amount_minor": int(attempt.get("amount_minor") or 0),
+                    "payment.currency": "EUR",
+                    "payment.checkout_status": "paid",
+                    "payment.payment_intent_id": payment_intent_id,
+                    "updated_at": now,
+                }
+            },
+        )
+        fresh_order = await self.db.ecommerce_orders.find_one({"order_id": order_id}, {"_id": 0}) or order
+        if confirm_paid_cb:
+            await confirm_paid_cb(fresh_order)
+        fresh_order = await self.db.ecommerce_orders.find_one({"order_id": order_id}, {"_id": 0}) or fresh_order
+        if notify_cb and (fresh_order.get("payment") or {}).get("status") == ecommerce_payment.PAID:
+            await notify_cb(
+                str(attempt.get("owner_user_id") or ""),
+                "Paiement par carte confirmé",
+                f"La commande {fresh_order.get('order_number') or order_id} a été payée par carte via Stripe.",
+                order_id,
+            )
+        return {"order_id": order_id, "paid": True}
+
+    async def _refund_unexpected_payment(
+        self,
+        attempt: Mapping[str, Any],
+        *,
+        payment_intent_id: Any,
+        reason: str,
+        notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]],
+    ) -> Dict[str, Any]:
+        if attempt.get("status") in {"duplicate_refunded", "cancelled_refunded"}:
+            return {"order_id": attempt.get("order_id"), "unexpected_payment_refunded": True, "idempotent": True}
+        gateway = self._gateway()
+        idempotency_key = f"unexpected-{attempt.get('attempt_id')}"
+        refund = _as_dict(
+            await _maybe_await(
+                gateway.create_refund(
+                    {
+                        "payment_intent": payment_intent_id,
+                        "amount": int(attempt.get("amount_minor") or 0),
+                        "reason": reason,
+                        "metadata": {
+                            "stockman_order_id": str(attempt.get("order_id") or ""),
+                            "stockman_attempt_id": str(attempt.get("attempt_id") or ""),
+                            "stockman_unexpected_payment": "true",
+                        },
+                    },
+                    stripe_account_id=str(attempt.get("stripe_account_id") or ""),
+                    idempotency_key=idempotency_key,
+                )
+            )
+        )
+        status = "duplicate_refunded" if reason == "duplicate" else "cancelled_refunded"
+        await self.db.stripe_connect_payments.update_one(
+            {"attempt_id": attempt.get("attempt_id")},
+            {
+                "$set": {
+                    "status": status,
+                    "payment_intent_id": payment_intent_id,
+                    "unexpected_refund_id": refund.get("id"),
+                    "unexpected_refund_status": refund.get("status"),
+                    "updated_at": self.clock(),
+                },
+                "$unset": {"active_order_id": "", "checkout_url": ""},
+            },
+        )
+        if notify_cb:
+            await notify_cb(
+                str(attempt.get("owner_user_id") or ""),
+                "Paiement Stripe remboursé automatiquement",
+                "Un paiement par carte en double ou sur une commande annulée a été remboursé automatiquement au client.",
+                str(attempt.get("order_id") or ""),
+            )
+        return {"order_id": attempt.get("order_id"), "unexpected_payment_refunded": True}
+
+    async def _checkout_closed(
+        self, event: Mapping[str, Any], session: Mapping[str, Any], *, failed: bool
+    ) -> Dict[str, Any]:
+        attempt = await self._attempt_for_session(session)
+        if not attempt or attempt.get("status") == "paid":
+            return {"ignored": True}
+        if event.get("account") and event.get("account") != attempt.get("stripe_account_id"):
+            raise StripeConnectError("Compte Stripe incohérent.", 400, "stripe_account_mismatch")
+        status = "failed" if failed else "expired"
+        await self._release_attempt(attempt, status)
+        await self.db.ecommerce_orders.update_one(
+            {"order_id": attempt.get("order_id"), "payment.status": ecommerce_payment.AWAITING},
+            {"$set": {"payment.checkout_status": status, "updated_at": self.clock()}},
+        )
+        return {"order_id": attempt.get("order_id"), "checkout_status": status}
+
+    async def _payment_intent_failed(self, event: Mapping[str, Any], payment_intent: Mapping[str, Any]) -> Dict[str, Any]:
+        metadata = payment_intent.get("metadata") if isinstance(payment_intent.get("metadata"), Mapping) else {}
+        attempt = None
+        if metadata.get("stockman_attempt_id"):
+            attempt = await self.db.stripe_connect_payments.find_one(
+                {"attempt_id": metadata.get("stockman_attempt_id")}, {"_id": 0}
+            )
+        if not attempt:
+            return {"ignored": True}
+        if event.get("account") and event.get("account") != attempt.get("stripe_account_id"):
+            raise StripeConnectError("Compte Stripe incohérent.", 400, "stripe_account_mismatch")
+        error = payment_intent.get("last_payment_error") if isinstance(payment_intent.get("last_payment_error"), Mapping) else {}
+        await self.db.stripe_connect_payments.update_one(
+            {"attempt_id": attempt.get("attempt_id")},
+            {"$set": {"last_failure_code": error.get("code"), "updated_at": self.clock()}},
+        )
+        await self.db.ecommerce_orders.update_one(
+            {"order_id": attempt.get("order_id"), "payment.status": ecommerce_payment.AWAITING},
+            {"$set": {"payment.checkout_status": "payment_failed", "updated_at": self.clock()}},
+        )
+        return {"order_id": attempt.get("order_id"), "payment_failed": True}
+
+    async def _attempt_for_payment_intent(self, payment_intent_id: Any) -> Optional[Dict[str, Any]]:
+        if not payment_intent_id:
+            return None
+        attempts = await self.db.stripe_connect_payments.find(
+            {"payment_intent_id": payment_intent_id}, {"_id": 0}
+        ).sort("created_at", -1).to_list(20)
+        paid = [item for item in attempts if item.get("status") == "paid"]
+        return (paid or attempts or [None])[0]
+
+    async def _charge_refunded(
+        self,
+        event: Mapping[str, Any],
+        charge: Mapping[str, Any],
+        *,
+        notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]],
+    ) -> Dict[str, Any]:
+        attempt = await self._attempt_for_payment_intent(charge.get("payment_intent"))
+        if not attempt:
+            return {"ignored": True, "reason": "unknown_charge"}
+        if event.get("account") and event.get("account") != attempt.get("stripe_account_id"):
+            raise StripeConnectError("Compte Stripe incohérent.", 400, "stripe_account_mismatch")
+        paid_minor = int(attempt.get("amount_minor") or 0)
+        refunded_minor = max(0, min(paid_minor, int(charge.get("amount_refunded") or 0)))
+        order = await self.db.ecommerce_orders.find_one({"order_id": attempt.get("order_id")}, {"_id": 0}) or {}
+        current_refunded = int((order.get("payment") or {}).get("refunded_amount_minor") or 0)
+        # Une réservation locale en cours peut être en avance sur le cumul Stripe ; ne pas la faire reculer.
+        effective_refunded = max(current_refunded, refunded_minor)
+        refund_status = "none" if effective_refunded == 0 else "full" if effective_refunded >= paid_minor else "partial"
+        await self.db.stripe_connect_payments.update_one(
+            {"attempt_id": attempt.get("attempt_id")},
+            {
+                "$set": {
+                    "charge_id": charge.get("id"),
+                    "refunded_amount_minor": effective_refunded,
+                    "updated_at": self.clock(),
+                }
+            },
+        )
+        await self.db.ecommerce_orders.update_one(
+            {"order_id": attempt.get("order_id")},
+            {
+                "$set": {
+                    "payment.refunded_amount_minor": effective_refunded,
+                    "payment.refund_status": refund_status,
+                    "updated_at": self.clock(),
+                }
+            },
+        )
+        if notify_cb:
+            await notify_cb(
+                str(attempt.get("owner_user_id") or ""),
+                "Remboursement Stripe enregistré",
+                f"Le remboursement de la commande {order.get('order_number') or attempt.get('order_id')} a été enregistré par Stripe.",
+                str(attempt.get("order_id") or ""),
+            )
+        return {"order_id": attempt.get("order_id"), "refund_status": refund_status}
+
+    async def _refund_updated(
+        self,
+        event: Mapping[str, Any],
+        refund: Mapping[str, Any],
+        *,
+        notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]],
+    ) -> Dict[str, Any]:
+        metadata = refund.get("metadata") if isinstance(refund.get("metadata"), Mapping) else {}
+        record = None
+        if metadata.get("stockman_refund_record_id"):
+            record = await self.db.stripe_connect_refunds.find_one(
+                {"refund_record_id": metadata.get("stockman_refund_record_id")}, {"_id": 0}
+            )
+        if not record and refund.get("id"):
+            record = await self.db.stripe_connect_refunds.find_one(
+                {"stripe_refund_id": refund.get("id")}, {"_id": 0}
+            )
+        if not record:
+            return {"ignored": True, "reason": "unknown_refund"}
+        if event.get("account") and event.get("account") != record.get("stripe_account_id"):
+            raise StripeConnectError("Compte Stripe incohérent.", 400, "stripe_account_mismatch")
+        status = str(refund.get("status") or record.get("status") or "pending")
+        await self.db.stripe_connect_refunds.update_one(
+            {"refund_record_id": record.get("refund_record_id")},
+            {
+                "$set": {
+                    "stripe_refund_id": refund.get("id") or record.get("stripe_refund_id"),
+                    "charge_id": refund.get("charge") or record.get("charge_id"),
+                    "status": status,
+                    "failure_reason": refund.get("failure_reason"),
+                    "updated_at": self.clock(),
+                }
+            },
+        )
+        if status in {"failed", "canceled"} and not record.get("reservation_rolled_back"):
+            order = await self.db.ecommerce_orders.find_one({"order_id": record.get("order_id")}, {"_id": 0}) or {}
+            payment = order.get("payment") or {}
+            attempt = await self._paid_attempt(str(record.get("order_id") or "")) or {}
+            paid_minor = int(attempt.get("amount_minor") or payment.get("amount_minor") or 0)
+            previous = max(0, int(payment.get("refunded_amount_minor") or 0) - int(record.get("amount_minor") or 0))
+            await self._rollback_refund_reservation(
+                order, previous, paid_minor, str(record.get("idempotency_key") or "")
+            )
+            await self.db.stripe_connect_refunds.update_one(
+                {"refund_record_id": record.get("refund_record_id")},
+                {"$set": {"reservation_rolled_back": True, "updated_at": self.clock()}},
+            )
+            if notify_cb:
+                await notify_cb(
+                    str(record.get("owner_user_id") or ""),
+                    "Remboursement Stripe échoué",
+                    "Stripe n'a pas pu terminer un remboursement. Vérifiez la commande et votre espace Stripe.",
+                    str(record.get("order_id") or ""),
+                )
+        return {"order_id": record.get("order_id"), "refund_status": status}
+
+    async def _dispute_updated(
+        self,
+        event: Mapping[str, Any],
+        dispute: Mapping[str, Any],
+        *,
+        notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]],
+    ) -> Dict[str, Any]:
+        attempt = await self._attempt_for_payment_intent(dispute.get("payment_intent"))
+        if not attempt and dispute.get("charge"):
+            attempt = await self.db.stripe_connect_payments.find_one(
+                {"charge_id": dispute.get("charge")}, {"_id": 0}
+            )
+        if not attempt:
+            return {"ignored": True, "reason": "unknown_dispute"}
+        if event.get("account") and event.get("account") != attempt.get("stripe_account_id"):
+            raise StripeConnectError("Compte Stripe incohérent.", 400, "stripe_account_mismatch")
+        status = str(dispute.get("status") or "open")
+        await self.db.stripe_connect_payments.update_one(
+            {"attempt_id": attempt.get("attempt_id")},
+            {
+                "$set": {
+                    "dispute_id": dispute.get("id"),
+                    "dispute_status": status,
+                    "dispute_reason": dispute.get("reason"),
+                    "dispute_amount_minor": dispute.get("amount"),
+                    "updated_at": self.clock(),
+                }
+            },
+        )
+        await self.db.ecommerce_orders.update_one(
+            {"order_id": attempt.get("order_id")},
+            {
+                "$set": {
+                    "payment.dispute_status": status,
+                    "payment.dispute_reason": dispute.get("reason"),
+                    "payment.dispute_amount_minor": dispute.get("amount"),
+                    "updated_at": self.clock(),
+                }
+            },
+        )
+        if notify_cb and str(event.get("type") or "").endswith(".created"):
+            await notify_cb(
+                str(attempt.get("owner_user_id") or ""),
+                "Litige de paiement Stripe",
+                "Un client conteste un paiement par carte. Ouvrez votre espace Stripe pour répondre dans le délai indiqué.",
+                str(attempt.get("order_id") or ""),
+            )
+        return {"order_id": attempt.get("order_id"), "dispute_status": status}
+
+    async def _payout_failed(
+        self,
+        event: Mapping[str, Any],
+        payout: Mapping[str, Any],
+        *,
+        notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]],
+    ) -> Dict[str, Any]:
+        stripe_account_id = str(event.get("account") or "")
+        connect_doc = await self.db.stripe_connect_accounts.find_one(
+            {"stripe_account_id": stripe_account_id}, {"_id": 0}
+        )
+        if not connect_doc:
+            return {"ignored": True, "reason": "unknown_account"}
+        await self._update_connect_doc(
+            connect_doc,
+            {
+                "payouts_enabled": False,
+                "payout_failure_code": payout.get("failure_code"),
+                "payout_failed_at": self.clock(),
+            },
+        )
+        if notify_cb:
+            await notify_cb(
+                str(connect_doc.get("owner_user_id") or ""),
+                "Versement Stripe échoué",
+                "Un versement Stripe vers votre compte bancaire a échoué. Vérifiez vos coordonnées bancaires dans votre espace Stripe.",
+                "",
+            )
+        return {"payout_failed": True}
+
+
+async def ensure_stripe_connect_indexes(db: Any) -> None:
+    await StripeConnectService(db).ensure_indexes()

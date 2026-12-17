@@ -1217,6 +1217,8 @@ async def create_indexes_and_init():
                 try:
                     await ecommerce_theme_service.ensure_indexes()
                     await orange_money_service.ensure_orange_money_indexes(db)
+                    from services.stripe_connect_service import ensure_stripe_connect_indexes
+                    await ensure_stripe_connect_indexes(db)
                 except Exception as exc:
                     logger.warning(f"E-commerce theme indexes deferred: {exc}")
                 await db.sales.create_index([("store_id", 1), ("created_at", -1)])
@@ -1702,6 +1704,8 @@ class EcommerceSiteInfo(BaseModel):
     pay_on_delivery: bool = True
     # Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
     mobile_money_available: bool = True
+    stripe_connect_eligible: bool = False
+    stripe_card_available: bool = False
     show_out_of_stock_products: bool = False
 
 
@@ -1816,7 +1820,7 @@ class PublicEcommerceOrderCreate(BaseModel):
     # Livraison Denkma : position ou point relais confirmé sur la page Denkma, sans adresse écrite.
     delivery: Optional[PublicEcommerceDeliveryChoice] = None
     # Choix du client quand la boutique affiche un compte Wave ou Orange Money ; absent sur une page ouverte avant le réglage.
-    payment_method: Optional[Literal["wave", "orange_money", "on_delivery"]] = None
+    payment_method: Optional[Literal["wave", "orange_money", "on_delivery", "stripe"]] = None
 
 
 class PublicEcommercePaymentToken(BaseModel):
@@ -2631,6 +2635,9 @@ async def create_public_ecommerce_order(
     elif payment_method == ecommerce_payment.ON_DELIVERY:
         message += " Paiement choisi : à la livraison."
         payment_text = "Vous paierez la boutique à la réception de votre commande."
+    elif payment_method == ecommerce_payment.STRIPE:
+        message += " Paiement choisi : carte bancaire via Stripe."
+        payment_text = "Payez par carte sur la page sécurisée Stripe depuis votre page de suivi de commande. Le paiement est versé directement à la boutique."
     notification_deeplink = build_notification_deeplink("orders", {"order_id": order_id, "source": "ecommerce", "tab": "web"})
     try:
         await notification_service.notify_user(
@@ -3272,6 +3279,7 @@ class User(UserBase):
     needs_profile_completion: bool = False
     country_code: Optional[str] = "SN" # Default to Senegal
     ecommerce_mobile_money_available: bool = False
+    ecommerce_stripe_connect_eligible: bool = False
     ecommerce_denkma_available: bool = False
     language: str = "fr" # User preferred language
     is_demo: bool = False
@@ -6259,6 +6267,7 @@ async def build_user_from_doc(user_doc: dict, request: Request = None) -> User:
     source_doc["currency"] = (account_doc or {}).get("currency") or user_doc.get("currency", DEFAULT_CURRENCY)
     source_doc["country_code"] = (account_doc or {}).get("country_code") or user_doc.get("country_code", DEFAULT_COUNTRY_CODE)
     source_doc["ecommerce_mobile_money_available"] = account_doc is not None and ecommerce_payment.mobile_money_offered(account_doc)
+    source_doc["ecommerce_stripe_connect_eligible"] = account_doc is not None and ecommerce_payment.stripe_card_eligible(account_doc)
     source_doc["ecommerce_denkma_available"] = account_doc is not None and not account_doc.get("is_demo") and denkma_serves(account_doc)
     source_doc["is_demo"] = bool((account_doc or {}).get("is_demo") or user_doc.get("is_demo"))
     source_doc["has_pos_pin"] = bool(user_doc.get("pos_pin_hash") or user_doc.get("has_pos_pin"))
@@ -21178,6 +21187,8 @@ async def ship_ecommerce_order_with_denkma(
         content_type = (photo.content_type or "image/jpeg").lower()
         if content_type not in DENKMA_PHOTO_TYPES:
             raise HTTPException(status_code=422, detail="Utilisez une photo JPEG, PNG ou WebP.")
+    if customer_paid and (order.get("payment") or {}).get("method") == ecommerce_payment.STRIPE and not ecommerce_payment.settled(order):
+        raise HTTPException(status_code=409, detail="Un paiement par carte est confirmé par Stripe et ne peut pas être attesté manuellement.")
     await run_denkma_operation(ecommerce_denkma_service.ship(account_doc, order, customer_paid=customer_paid, photo=content or None, photo_type=content_type))
     if customer_paid and not ecommerce_payment.settled(order):
         # Le commerçant a attesté le paiement pour faire partir le colis : il est enregistré, et le stock réservé.
@@ -21963,6 +21974,45 @@ async def convert_ecommerce_order_to_sale(order: Dict[str, Any], user: User) -> 
     return updated
 
 
+async def confirm_paid_ecommerce_order(
+    order: Dict[str, Any],
+    user: User,
+    *,
+    actor_id: str,
+    confirmed_by: str = "merchant",
+) -> Dict[str, Any]:
+    """Confirmation unique d'une commande payée, rejouable sans double effet.
+
+    Utilisée par le geste commerçant, Orange Money et Stripe : dette soldée si la
+    commande est livrée, confirmation si elle est en attente, stock réservé et
+    transport Denkma validé. Même si le paiement était déjà marqué payé, les
+    effets sont repris : chacun est idempotent."""
+    owner_id = get_owner_id(user)
+    order_id = order.get("order_id")
+    result = await run_payment_operation(
+        ecommerce_payment_service.mark(order, paid=True, actor_id=actor_id, confirmed_by=confirmed_by)
+    )
+    updated = result["order"]
+    stock_warning: Optional[str] = None
+    if updated.get("status") == "delivered":
+        await settle_ecommerce_credit(updated, user)
+    if updated.get("status") == "pending":
+        confirmed = await db.ecommerce_orders.find_one_and_update(
+            {"order_id": order_id, "user_id": owner_id, "status": "pending"},
+            {"$set": {"status": "confirmed", "updated_at": datetime.now(timezone.utc)}},
+            projection={"_id": 0},
+            return_document=ReturnDocument.AFTER,
+        )
+        updated = confirmed or updated
+    if updated.get("status") not in {"delivered", "cancelled", "rejected"}:
+        stock_warning = await reserve_ecommerce_order_stock(updated, user)
+    if (updated.get("delivery") or {}).get("provider") == "denkma" and updated.get("status") in {"confirmed", "preparing"}:
+        denkma_account = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
+        await ecommerce_denkma_service.validated(denkma_account, updated)
+    fresh = await db.ecommerce_orders.find_one({"order_id": order_id, "user_id": owner_id}, {"_id": 0}) or updated
+    return {"order": fresh, "changed": result["changed"], "stock_warning": stock_warning}
+
+
 @api_router.put("/ecommerce/orders/{order_id}/status")
 async def update_ecommerce_order_status(
     order_id: str,
@@ -21982,6 +22032,10 @@ async def update_ecommerce_order_status(
         raise HTTPException(status_code=404, detail="Commande E-com introuvable")
     if order.get("status") in {"delivered", "cancelled", "rejected"}:
         raise HTTPException(status_code=400, detail="Cette commande est déjà clôturée")
+    if payload.status in {"cancelled", "rejected"}:
+        payment = order.get("payment") or {}
+        if payment.get("method") == ecommerce_payment.STRIPE and payment.get("status") == ecommerce_payment.PAID and payment.get("refund_status") != "full":
+            raise HTTPException(status_code=409, detail="Remboursez d'abord intégralement le paiement par carte Stripe, puis annulez la commande.")
     account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0, "ecommerce_site_name": 1, "ecommerce_slug": 1, "currency": 1}) or {}
     if payload.status == "delivered":
         if payload.paid and not ecommerce_payment.settled(order):
@@ -22072,31 +22126,18 @@ async def update_ecommerce_order_payment(
     order = await db.ecommerce_orders.find_one(query, {"_id": 0})
     if not order:
         raise HTTPException(status_code=404, detail="Commande E-com introuvable")
-    result = await run_payment_operation(ecommerce_payment_service.mark(order, paid=payload.paid, actor_id=user.user_id))
-    updated = result["order"]
     stock_warning: Optional[str] = None
-    if result["changed"] and not payload.paid:
-        # Paiement retiré avant la livraison : la réservation tombe.
-        await release_ecommerce_order_stock(updated, user, "(paiement retiré)")
+    if payload.paid:
+        result = await confirm_paid_ecommerce_order(order, user, actor_id=user.user_id)
+        updated = result["order"]
+        stock_warning = result["stock_warning"]
+    else:
+        result = await run_payment_operation(ecommerce_payment_service.mark(order, paid=False, actor_id=user.user_id))
+        updated = result["order"]
+        if result["changed"]:
+            # Paiement retiré avant la livraison : la réservation tombe.
+            await release_ecommerce_order_stock(updated, user, "(paiement retiré)")
     if result["changed"] and payload.paid:
-        if updated.get("status") == "delivered":
-            await settle_ecommerce_credit(updated, user)
-        if updated.get("status") == "pending":
-            # Une commande payée est confirmée du même geste : le commerçant n'a rien d'autre à valider.
-            confirmed = await db.ecommerce_orders.find_one_and_update(
-                {"order_id": order_id, "user_id": owner_id, "status": "pending"},
-                {"$set": {"status": "confirmed", "updated_at": datetime.now(timezone.utc)}},
-                projection={"_id": 0},
-                return_document=ReturnDocument.AFTER,
-            )
-            updated = confirmed or updated
-        if updated.get("status") not in {"delivered", "cancelled", "rejected"}:
-            stock_warning = await reserve_ecommerce_order_stock(updated, user)
-        if (updated.get("delivery") or {}).get("provider") == "denkma" and updated.get("status") in {"confirmed", "preparing"}:
-            # Denkma réserve le transport ; l'enlèvement attend toujours le geste « Prête ».
-            denkma_account = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
-            await ecommerce_denkma_service.validated(denkma_account, updated)
-        updated = await db.ecommerce_orders.find_one({"order_id": order_id, "user_id": owner_id}, {"_id": 0}) or updated
         customer_email = str(updated.get("customer_email") or "").strip().lower()
         if customer_email:
             try:
@@ -39545,28 +39586,11 @@ async def _om_confirm_ecommerce_order_cb(payment_doc: Dict[str, Any]) -> None:
     else:
         owner_user = User(user_id=owner_id, email="", name="Boutique", role="shopkeeper")
 
-    result = await run_payment_operation(
-        ecommerce_payment_service.mark(order, paid=True, actor_id="orange_money", confirmed_by="orange_money")
+    result = await confirm_paid_ecommerce_order(
+        order, owner_user, actor_id="orange_money", confirmed_by="orange_money"
     )
     updated = result["order"]
     if result["changed"]:
-        if updated.get("status") == "delivered":
-            await settle_ecommerce_credit(updated, owner_user)
-        if updated.get("status") == "pending":
-            confirmed = await db.ecommerce_orders.find_one_and_update(
-                {"order_id": order_id, "user_id": owner_id, "status": "pending"},
-                {"$set": {"status": "confirmed", "updated_at": datetime.now(timezone.utc)}},
-                projection={"_id": 0},
-                return_document=ReturnDocument.AFTER,
-            )
-            updated = confirmed or updated
-        if updated.get("status") not in {"delivered", "cancelled", "rejected"}:
-            await reserve_ecommerce_order_stock(updated, owner_user)
-        if (updated.get("delivery") or {}).get("provider") == "denkma" and updated.get("status") in {"confirmed", "preparing"}:
-            denkma_account = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
-            await ecommerce_denkma_service.validated(denkma_account, updated)
-
-        updated = await db.ecommerce_orders.find_one({"order_id": order_id, "user_id": owner_id}, {"_id": 0}) or updated
         customer_email = str(updated.get("customer_email") or "").strip().lower()
         if customer_email:
             try:
@@ -39608,6 +39632,89 @@ app.include_router(
     _admin_om_router,
     dependencies=[Depends(require_admin_access), Depends(audit_admin_request)],
 )
+from routes.stripe_connect import create_stripe_connect_router as _create_stripe_connect_router
+
+
+async def _stripe_confirm_paid_order_cb(order: Dict[str, Any]) -> None:
+    owner_id = str(order.get("user_id") or "")
+    if not owner_id:
+        raise ValueError("Commande Stripe sans propriétaire")
+    owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
+    if owner_doc:
+        try:
+            owner_user = User(**owner_doc)
+        except Exception:
+            owner_user = User(user_id=owner_id, email=owner_doc.get("email") or "", name=owner_doc.get("name") or "Boutique", role=owner_doc.get("role") or "shopkeeper")
+    else:
+        owner_user = User(user_id=owner_id, email="", name="Boutique", role="shopkeeper")
+    result = await confirm_paid_ecommerce_order(order, owner_user, actor_id="stripe", confirmed_by="stripe")
+    updated = result["order"]
+    if result["changed"]:
+        customer_email = str(updated.get("customer_email") or "").strip().lower()
+        if customer_email:
+            try:
+                reference = updated.get("order_number") or updated.get("order_id")
+                preparing = updated.get("status") != "delivered"
+                await notification_service.send_email_notification(
+                    [customer_email],
+                    f"Paiement par carte confirmé pour la commande {reference}",
+                    (
+                        f"<p>Bonjour {html.escape(str(updated.get('customer_name') or ''))},</p>"
+                        f"<p>Votre paiement par carte pour la commande <strong>{html.escape(str(reference))}</strong> est confirmé.</p>"
+                        + ("<p>La boutique prépare maintenant votre commande.</p>" if preparing else "<p>Merci.</p>")
+                    ),
+                    text_body=(
+                        f"Bonjour {updated.get('customer_name') or ''},\n"
+                        f"Votre paiement par carte pour la commande {reference} est confirmé."
+                        + (" La boutique prépare maintenant votre commande." if preparing else " Merci.")
+                    ),
+                )
+            except Exception as email_err:
+                logger.warning(f"Stripe e-commerce confirmation email failed: {email_err}")
+
+
+async def _stripe_notify_cb(owner_id: str, title: str, message: str, order_id: str) -> None:
+    if not owner_id:
+        return
+    if order_id:
+        await notify_ecommerce_owner(owner_id, title, message, order_id)
+        return
+    try:
+        await notification_service.notify_user(db, owner_id, title, message, {"type": "stripe_connect"})
+    except Exception as notify_err:
+        logger.warning(f"Stripe Connect push notification failed: {notify_err}")
+    try:
+        now = datetime.now(timezone.utc)
+        await db.admin_messages.insert_one({
+            "message_id": f"msg_{uuid.uuid4().hex[:12]}",
+            "title": title,
+            "content": message,
+            "message": message,
+            "type": "stripe_connect",
+            "target": owner_id,
+            "target_user_ids": [owner_id],
+            "sent_by": "system",
+            "sent_at": now,
+            "created_at": now,
+            "read_by": [],
+            "read_count": 0,
+            "metadata": {"source": "stripe_connect"},
+        })
+    except Exception as in_app_err:
+        logger.warning(f"Stripe Connect in-app notification failed: {in_app_err}")
+
+
+_stripe_connect_router = _create_stripe_connect_router(
+    db=db,
+    require_auth=require_auth,
+    get_owner_id=get_owner_id,
+    ensure_business_account_for_user_doc=ensure_business_account_for_user_doc,
+    ecommerce_payment_service=ecommerce_payment_service,
+    confirm_paid_cb=_stripe_confirm_paid_order_cb,
+    notify_cb=_stripe_notify_cb,
+    limiter=limiter,
+)
+app.include_router(_stripe_connect_router)
 app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 
 _is_production = os.environ.get("ENV", os.environ.get("ENVIRONMENT", "development")) == "production"

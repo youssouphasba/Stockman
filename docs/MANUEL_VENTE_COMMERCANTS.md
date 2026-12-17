@@ -213,6 +213,8 @@ Il faut dire :
 - promotions
 - relances
 - lecture des produits performants
+- boutique en ligne pour recevoir des commandes
+- en France, paiement par carte des commandes en ligne via Stripe : compte au nom du commercant, argent verse directement chez lui, aucune commission Stockman, seuls les frais Stripe s'appliquent ; au Senegal, Wave et Orange Money
 
 ### Si le prospect est un fournisseur
 

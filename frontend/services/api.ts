@@ -266,6 +266,9 @@ function buildOfflineMutationResponse<T>(endpoint: string, method: string, body:
 
 async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
   if (endpoint.startsWith('/ecommerce/site/onboarding')) return rawRequest<T>(endpoint, options);
+  // Argent Stripe : jamais de cache ni de file hors ligne. Un état périmé ou un remboursement
+  // rejoué plus tard serait dangereux ; sans connexion, l'action échoue et le commerçant réessaie.
+  if (endpoint.startsWith('/ecommerce/stripe-connect') || endpoint.includes('/stripe-refund')) return rawRequest<T>(endpoint, options);
   // Apparence du site : jamais de cache ni de file hors ligne pour un brouillon ou une publication.
   if (endpoint.startsWith('/ecommerce/site/theme') || endpoint.startsWith('/ecommerce/site/media')) return rawRequest<T>(endpoint, options);
   const { method = 'GET', body, headers = {} } = options;
@@ -1012,6 +1015,57 @@ export type DenkmaSignup = {
   };
 };
 
+// Paiement par carte Stripe Connect (compte Express du commerçant). L'argent va directement
+// sur son compte Stripe : Stockman prend 0 % de commission, Stripe prélève ses propres frais.
+// Aucun SDK Stripe dans l'application : l'inscription et le tableau de bord s'ouvrent par des
+// liens générés par le serveur au moment du clic.
+export type StripeConnectStatus = {
+  eligible: boolean;
+  reason_code: string;
+  platform_enabled: boolean;
+  platform_configured?: boolean;
+  configured?: boolean;
+  livemode?: boolean | null;
+  country_code?: string;
+  country?: string;
+  currency: string;
+  commission_percent: number;
+  fees_collector?: string | null;
+  losses_collector?: string | null;
+  connected: boolean;
+  enabled: boolean;
+  charges_enabled: boolean;
+  payouts_enabled: boolean;
+  card_payments_status: string;
+  onboarding_status: string;
+  requirements_summary?: Record<string, any>;
+  requirements?: Record<string, any>;
+  requirements_action_required?: boolean;
+  dashboard_available: boolean;
+  onboarding_available: boolean;
+  card_available: boolean;
+  last_synced_at?: string | null;
+  sync_error?: string | null;
+};
+
+export type StripeConnectLink = {
+  url: string;
+  expires_at?: string | number | null;
+  status?: StripeConnectStatus;
+};
+
+export type StripeRefundResult = {
+  refund: {
+    refund_record_id?: string;
+    status?: string;
+    amount_minor?: number;
+    currency?: string;
+    [key: string]: any;
+  };
+  order: any;
+  idempotent?: boolean;
+};
+
 export type EcommerceSiteUpdate = Partial<Pick<EcommerceSite,
   'enabled' | 'store_id' | 'custom_domain' | 'domain_mode' | 'domain_requested_name' | 'domain_request_notes' | 'hero_title' | 'site_name' | 'welcome_message' | 'brand_color' | 'contact_email' | 'contact_phone' | 'contact_address' | 'delivery_info' | 'whatsapp_phone' | 'payment_instructions' | 'wave_phone' | 'wave_name' | 'wave_link' | 'orange_money_phone' | 'orange_money_name' | 'orange_money_merchant_code' | 'pay_on_delivery' | 'show_out_of_stock_products'
 >>;
@@ -1107,6 +1161,28 @@ export const ecommerce = {
   // « Paiement reçu » : le commerçant confirme que le client l'a payé (paid: false corrige une erreur).
   updateOrderPayment: (orderId: string, paid: boolean) =>
     request<{ order: any; changed: boolean }>(`/ecommerce/orders/${encodeURIComponent(orderId)}/payment`, { method: 'PUT', body: { paid } }),
+  // Stripe Connect : état, création ou reprise du compte Express, liens d'inscription et de
+  // tableau de bord (générés au clic, jamais conservés), activation, déconnexion.
+  getStripeConnectStatus: (refresh = false) =>
+    request<StripeConnectStatus>(`/ecommerce/stripe-connect/status?refresh=${refresh ? 'true' : 'false'}`),
+  createStripeConnectAccount: () =>
+    request<StripeConnectStatus>('/ecommerce/stripe-connect/account', { method: 'POST' }),
+  createStripeOnboardingLink: () =>
+    request<StripeConnectLink>('/ecommerce/stripe-connect/onboarding-link', { method: 'POST' }),
+  createStripeDashboardLink: () =>
+    request<StripeConnectLink>('/ecommerce/stripe-connect/dashboard-link', { method: 'POST' }),
+  setStripeConnectEnabled: (enabled: boolean) =>
+    request<StripeConnectStatus>('/ecommerce/stripe-connect/enabled', { method: 'PUT', body: { enabled } }),
+  disconnectStripeConnect: () =>
+    request<StripeConnectStatus>('/ecommerce/stripe-connect', { method: 'DELETE' }),
+  // Remboursement Stripe, partiel ou total. La clé d'idempotence identifie une tentative :
+  // la réutiliser au réessai évite tout double remboursement.
+  refundOrderWithStripe: (orderId: string, data: { amount_minor?: number; reason?: string }, idempotencyKey: string) =>
+    request<StripeRefundResult>(`/ecommerce/orders/${encodeURIComponent(orderId)}/stripe-refund`, {
+      method: 'POST',
+      body: data,
+      headers: { 'Idempotency-Key': idempotencyKey },
+    }),
 };
 
 type ProjectAllocatePayload = {
@@ -2575,6 +2651,7 @@ export type User = {
   country_code?: string;
   is_demo?: boolean;
   ecommerce_mobile_money_available?: boolean;
+  ecommerce_stripe_connect_eligible?: boolean;
   ecommerce_denkma_available?: boolean;
   // Modules activés par l'admin Stockman pour le compte (ex. suppliers).
   platform_modules?: Record<string, boolean>;

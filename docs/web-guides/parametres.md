@@ -64,6 +64,16 @@ Cette zone centralise :
 
 Les alertes tres proches sur le meme sujet sont desormais mieux regroupees pour reduire le bruit.
 
+### Paiement par carte Stripe (boutiques en France, en euros)
+
+Les boutiques en France peuvent accepter la carte bancaire sur leur boutique en ligne, quel que soit leur plan Stockman. L'activation crée un compte Stripe Express au nom du commerçant : c'est lui le vendeur, l'argent des commandes est versé directement sur son compte Stripe puis sur son compte bancaire. Stockman ne détient jamais ces fonds et ne prend aucune commission ; seuls les frais Stripe du commerçant s'appliquent.
+
+- La vérification d'identité et les informations bancaires se font sur les pages sécurisées de Stripe, jamais dans Stockman.
+- La carte n'apparaît sur la boutique que lorsque le compte Stripe est vérifié et que le commerçant a activé l'option.
+- L'espace Stripe (versements, remboursements, litiges) s'ouvre depuis les paramètres ; les remboursements partiels ou totaux peuvent aussi partir de la commande dans Stockman.
+- Déconnecter Stripe de Stockman retire la carte de la boutique, mais ne ferme pas le compte Stripe du commerçant.
+- Au Sénégal, les paiements en ligne restent Wave et Orange Money : la carte Stripe n'y est pas proposée.
+
 ### Abonnement et facturation
 
 Cette section permet de :

@@ -1,6 +1,6 @@
 import type { User } from '../services/api';
 
-export type EcommerceGuideFeature = 'ecommerce_mobile_money_available' | 'ecommerce_denkma_available';
+export type EcommerceGuideFeature = 'ecommerce_mobile_money_available' | 'ecommerce_denkma_available' | 'ecommerce_stripe_connect_eligible';
 
 export function filterGuideContent<T extends { requires?: EcommerceGuideFeature }>(
   items: T[],

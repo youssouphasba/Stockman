@@ -47,6 +47,7 @@ import EcommerceAppearanceEditor from '../../components/EcommerceAppearanceEdito
 import EcommerceDomainCard from '../../components/EcommerceDomainCard';
 import EcommercePaymentCard from '../../components/EcommercePaymentCard';
 import DenkmaSettingsCard from '../../components/DenkmaSettingsCard';
+import StripeConnectCard from '../../components/StripeConnectCard';
 import EcommerceStep from '../../components/EcommerceSettingsStep';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
@@ -1403,6 +1404,7 @@ export default function SettingsScreen() {
             colors={colors}
           >
             <EcommercePaymentCard draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} canEdit={canManageStoreSettings} styles={styles} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
+            <StripeConnectCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} />
           </EcommerceStep>
 
           <EcommerceStep

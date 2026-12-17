@@ -175,6 +175,10 @@ Stockman peut conserver ou recevoir :
 
 Stockman ne stocke pas, à sa connaissance, les données complètes de carte bancaire lorsque le paiement est exécuté par un prestataire externe spécialisé.
 
+### Paiement par carte des commandes en ligne (Stripe Connect)
+
+Quand un commerçant active le paiement par carte de sa boutique en ligne, le paiement est exécuté par Stripe sur ses pages sécurisées, directement au profit du compte Stripe du commerçant. Stockman ne reçoit ni ne conserve les numéros de carte. Stockman conserve les identifiants techniques nécessaires au suivi de la commande : identifiant du compte Stripe connecté, identifiants de session de paiement, de transaction et de remboursement, montants, devises, statuts de paiement, de remboursement et de litige, ainsi que les journaux des notifications techniques envoyées par Stripe. Les données d'identité et bancaires demandées pour l'ouverture du compte de paiement sont collectées par Stripe selon sa propre politique de confidentialité.
+
 ## 12. Cookies, stockage local et technologies similaires
 
 Selon les environnements utilisés, Stockman peut recourir à des mécanismes techniques tels que :

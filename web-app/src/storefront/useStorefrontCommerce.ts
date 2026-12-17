@@ -109,7 +109,9 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
             const data = await response.json();
             setCart({});
             if (payload?.site.payment && data.payment_token) {
-                // La boutique affiche un compte de paiement : le panier montre la page de paiement de la commande.
+                // La boutique propose un paiement structuré (carte Stripe, Wave, Orange Money ou
+                // à la livraison) : le panier montre la page de paiement de la commande. Une
+                // boutique carte seule a wallets vide mais card.available, donc ce chemin aussi.
                 placeOrder({
                     orderId: data.order_id,
                     orderNumber: data.order_number,

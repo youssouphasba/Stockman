@@ -1,0 +1,262 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, AppState, Linking, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { useTheme } from '../contexts/ThemeContext';
+import { BorderRadius, FontSize, Spacing } from '../constants/theme';
+import { ecommerce, type StripeConnectStatus } from '../services/api';
+import { stripeConnectView, type StripeConnectTone } from '../utils/stripeConnect';
+
+type Props = {
+  canEdit: boolean;
+  styles: Record<string, any>;
+  onFeedback: (message: string, tone?: 'success' | 'error') => void;
+};
+
+// Paiement par carte Stripe Connect, dans les réglages de la boutique en ligne. Le commerçant a
+// son propre compte Stripe Express : l'argent des clients y arrive directement, Stockman prend
+// 0 % de commission et Stripe prélève ses frais. Aucun SDK Stripe ici : l'inscription et le
+// tableau de bord s'ouvrent dans le navigateur, par un lien généré au moment du clic.
+export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const [status, setStatus] = useState<StripeConnectStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  const load = useCallback(async (refresh: boolean) => {
+    try {
+      const next = await ecommerce.getStripeConnectStatus(refresh);
+      if (!mountedRef.current) return;
+      setStatus(next);
+      setLoadError(false);
+    } catch {
+      if (!mountedRef.current) return;
+      // Un état déjà affiché reste affiché : seul le premier chargement montre l'erreur.
+      setStatus((current) => {
+        if (!current) setLoadError(true);
+        return current;
+      });
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
+  }, []);
+
+  // Au retour du navigateur (inscription ou tableau de bord Stripe), l'état est relu chez Stripe.
+  useEffect(() => {
+    void load(false);
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void load(true);
+    });
+    return () => subscription.remove();
+  }, [load]);
+
+  // Le lien Stripe est demandé au serveur au moment du clic, jamais conservé dans l'application.
+  async function openStripePage(kind: 'connect' | 'onboarding' | 'dashboard') {
+    if (busy) return;
+    setBusy(kind);
+    let phase: 'account' | 'link' = kind === 'connect' ? 'account' : 'link';
+    try {
+      if (kind === 'connect') {
+        const created = await ecommerce.createStripeConnectAccount();
+        if (mountedRef.current) setStatus(created);
+        phase = 'link';
+      }
+      const link = kind === 'dashboard'
+        ? await ecommerce.createStripeDashboardLink()
+        : await ecommerce.createStripeOnboardingLink();
+      if (link.status && mountedRef.current) setStatus(link.status);
+      if (!link.url || !link.url.startsWith('https://')) throw new Error('invalid_stripe_link');
+      await Linking.openURL(link.url);
+    } catch (error: any) {
+      onFeedback(
+        error?.message && error.message !== 'invalid_stripe_link'
+          ? error.message
+          : t(phase === 'account' ? 'stripe_connect.account_error' : 'stripe_connect.open_error'),
+        'error',
+      );
+    } finally {
+      if (mountedRef.current) setBusy(null);
+    }
+  }
+
+  async function toggleEnabled(enabled: boolean) {
+    if (busy) return;
+    setBusy('toggle');
+    try {
+      const next = await ecommerce.setStripeConnectEnabled(enabled);
+      if (mountedRef.current) setStatus(next);
+      onFeedback(t(enabled ? 'stripe_connect.enabled_on' : 'stripe_connect.enabled_off'), 'success');
+    } catch (error: any) {
+      onFeedback(error?.message || t('stripe_connect.save_error'), 'error');
+    } finally {
+      if (mountedRef.current) setBusy(null);
+    }
+  }
+
+  function confirmDisconnect() {
+    Alert.alert(t('stripe_connect.disconnect_title'), t('stripe_connect.disconnect_desc'), [
+      { text: t('stripe_connect.cancel'), style: 'cancel' },
+      {
+        text: t('stripe_connect.disconnect_confirm'),
+        style: 'destructive',
+        onPress: async () => {
+          if (busy) return;
+          setBusy('disconnect');
+          try {
+            const next = await ecommerce.disconnectStripeConnect();
+            if (mountedRef.current) setStatus(next);
+            onFeedback(t('stripe_connect.disconnected'), 'success');
+          } catch (error: any) {
+            onFeedback(error?.message || t('stripe_connect.disconnect_error'), 'error');
+          } finally {
+            if (mountedRef.current) setBusy(null);
+          }
+        },
+      },
+    ]);
+  }
+
+  const view = stripeConnectView(status);
+  const toneColor = (tone: StripeConnectTone) => (
+    tone === 'success' ? colors.success
+      : tone === 'danger' ? colors.danger
+        : tone === 'warning' ? colors.warning
+          : tone === 'progress' ? colors.primary
+            : colors.textMuted
+  );
+  const tone = toneColor(view.tone);
+  const text = { color: colors.text, fontSize: FontSize.sm, lineHeight: 20 };
+  const muted = styles.settingDesc;
+
+  const primaryButton = (label: string, kind: 'connect' | 'onboarding') => (
+    <TouchableOpacity
+      accessibilityRole="button"
+      disabled={Boolean(busy)}
+      onPress={() => void openStripePage(kind)}
+      style={{ minHeight: 48, borderRadius: BorderRadius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: Spacing.sm, paddingHorizontal: Spacing.md, opacity: busy && busy !== kind ? 0.6 : 1 }}
+    >
+      {busy === kind
+        ? <ActivityIndicator color="#FFFFFF" />
+        : <Ionicons name="card-outline" size={18} color="#FFFFFF" />}
+      <Text style={{ color: '#FFFFFF', fontSize: FontSize.sm, fontWeight: '700', textAlign: 'center' }}>
+        {busy === kind ? t('stripe_connect.opening') : label}
+      </Text>
+    </TouchableOpacity>
+  );
+
+  return (
+    <View style={{ gap: Spacing.sm, marginTop: Spacing.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
+        <Ionicons name="card-outline" size={20} color={colors.primary} />
+        <Text style={[styles.settingLabel, { fontWeight: '700', flex: 1 }]}>{t('stripe_connect.title')}</Text>
+      </View>
+      <Text style={muted}>{t('stripe_connect.subtitle')}</Text>
+      <Text style={muted}>{t('stripe_connect.responsibility')}</Text>
+
+      {loading && !status ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 48 }}>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={muted}>{t('stripe_connect.loading')}</Text>
+        </View>
+      ) : loadError && !status ? (
+        <View style={{ gap: Spacing.sm }}>
+          <Text style={[text, { color: colors.danger }]}>{t('stripe_connect.load_error')}</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => { setLoading(true); void load(true); }}
+            style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.md, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.primary + '55' }}
+          >
+            <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>{t('stripe_connect.retry')}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : status ? (
+        <>
+          {status.livemode === false ? (
+            <View style={{ borderLeftWidth: 4, borderLeftColor: colors.warning, backgroundColor: colors.warning + '14', borderRadius: BorderRadius.md, padding: Spacing.md }}>
+              <Text style={[text, { fontWeight: '600' }]}>{t('stripe_connect.test_mode')}</Text>
+            </View>
+          ) : null}
+
+          <View style={{ borderLeftWidth: 4, borderLeftColor: tone, backgroundColor: tone + '14', borderRadius: BorderRadius.md, padding: Spacing.md, gap: 4 }}>
+            <Text style={[text, { fontWeight: '700' }]}>{t(`stripe_connect.state_${view.stateKey}`)}</Text>
+            <Text style={muted}>{t(`stripe_connect.state_${view.stateKey}_desc`)}</Text>
+            {status.connected && status.charges_enabled ? (
+              <Text style={muted}>{t(status.payouts_enabled ? 'stripe_connect.payouts_active' : 'stripe_connect.payouts_pending')}</Text>
+            ) : null}
+            {status.sync_error ? (
+              <Text style={[muted, { color: colors.warning }]}>{t('stripe_connect.sync_error')}</Text>
+            ) : null}
+          </View>
+
+          {!canEdit ? <Text style={muted}>{t('stripe_connect.read_only')}</Text> : null}
+
+          {canEdit && view.canConnect ? primaryButton(t('stripe_connect.connect'), 'connect') : null}
+          {canEdit && view.canContinueOnboarding ? primaryButton(t('stripe_connect.continue_onboarding'), 'onboarding') : null}
+
+          {canEdit && view.canToggle ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingLabel}>{t('stripe_connect.enable_label')}</Text>
+                <Text style={muted}>{t('stripe_connect.enable_hint')}</Text>
+              </View>
+              <Switch
+                value={Boolean(status.enabled)}
+                onValueChange={(value) => void toggleEnabled(value)}
+                disabled={Boolean(busy)}
+                accessibilityLabel={t('stripe_connect.enable_label')}
+                trackColor={{ false: colors.divider, true: colors.primary + '66' }}
+                thumbColor={status.enabled ? colors.primary : colors.textMuted}
+              />
+            </View>
+          ) : null}
+
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
+            {canEdit && view.canOpenDashboard ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={Boolean(busy)}
+                onPress={() => void openStripePage('dashboard')}
+                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.md, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.primary + '55', flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}
+              >
+                {busy === 'dashboard'
+                  ? <ActivityIndicator color={colors.primary} />
+                  : <Ionicons name="open-outline" size={16} color={colors.primary} />}
+                <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>
+                  {busy === 'dashboard' ? t('stripe_connect.opening') : t('stripe_connect.open_dashboard')}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={Boolean(busy)}
+              onPress={() => void load(true)}
+              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.md, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.divider, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}
+            >
+              <Ionicons name="refresh-outline" size={16} color={colors.textMuted} />
+              <Text style={{ color: colors.textMuted, fontSize: FontSize.sm, fontWeight: '600' }}>{t('stripe_connect.refresh')}</Text>
+            </TouchableOpacity>
+          </View>
+
+          {canEdit && view.canDisconnect ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={Boolean(busy)}
+              onPress={confirmDisconnect}
+              style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.md }}
+            >
+              <Text style={{ color: colors.danger, fontSize: FontSize.sm, fontWeight: '600' }}>{t('stripe_connect.disconnect')}</Text>
+            </TouchableOpacity>
+          ) : null}
+        </>
+      ) : null}
+    </View>
+  );
+}
