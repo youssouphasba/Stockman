@@ -31,6 +31,7 @@ import AdminUserHistory from './admin/AdminUserHistory';
 import AdminAccessCard from './admin/AdminAccessCard';
 import AdminTeamPanel from './admin/AdminTeamPanel';
 import AdminTrialExtensionCard from './admin/AdminTrialExtensionCard';
+import AdminPlanCard from './admin/AdminPlanCard';
 import AdminSignupTrialCard from './admin/AdminSignupTrialCard';
 import AdminAcademyPanel from './admin/AdminAcademyPanel';
 
@@ -1036,11 +1037,15 @@ export default function AdminDashboard() {
         const count = selectedUserIds.size;
         setBulkActionLoading(true);
         try {
-            await adminApi.bulkSetUserPlan(Array.from(selectedUserIds), bulkPlan);
-            setUsers(prev => prev.map(u => selectedUserIds.has(u.user_id) ? { ...u, plan: bulkPlan } : u));
+            const result = await adminApi.bulkSetUserPlan(Array.from(selectedUserIds), bulkPlan);
+            const failed = new Set<string>(result?.failed || []);
+            setUsers(prev => prev.map(u => selectedUserIds.has(u.user_id) && !failed.has(u.user_id) ? { ...u, plan: bulkPlan } : u));
             setSelectedUserIds(new Set());
             setBulkPlan('');
-            showToast(`Plan "${bulkPlan}" appliqué à ${count} utilisateur(s).`);
+            const updated = typeof result?.updated === 'number' ? result.updated : count - failed.size;
+            showToast(failed.size
+                ? `Plan "${bulkPlan}" appliqué à ${updated} utilisateur(s), ${failed.size} échec(s).`
+                : `Plan "${bulkPlan}" appliqué à ${updated} utilisateur(s).`, failed.size ? 'error' : 'success');
         } catch { showToast('Erreur lors du changement de plan.', 'error'); }
         finally { setBulkActionLoading(false); }
     };
@@ -1693,6 +1698,18 @@ export default function AdminDashboard() {
                                 })()}
 
                                 {/* Info tab */}
+                                {drawerTab === 'info' && myAccess?.is_superadmin && detailUser.role && !['supplier', 'staff'].includes(detailUser.role) && !detailUser.parent_user_id ? (
+                                    <AdminPlanCard
+                                        userId={detailUser.user_id}
+                                        account={detailData.account}
+                                        showToast={showToast}
+                                        onChanged={(plan) => {
+                                            setDetailData((current: any) => (current ? { ...current, account: { ...(current.account || {}), plan, subscription_status: 'active', plan_source: 'admin_manual' } } : current));
+                                            setDetailUser((current: any) => (current ? { ...current, plan } : current));
+                                            setUsers((prev: any[]) => prev.map((u: any) => (u.user_id === detailUser.user_id ? { ...u, plan } : u)));
+                                        }}
+                                    />
+                                ) : null}
                                 {drawerTab === 'info' && detailUser.role && !['supplier', 'staff', 'admin', 'superadmin'].includes(detailUser.role) && !detailUser.parent_user_id
                                     && (myAccess?.is_superadmin || myAccess?.scopes?.includes('finance')) ? (
                                     <AdminTrialExtensionCard

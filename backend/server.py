@@ -1513,6 +1513,7 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
                     "subscription_provider": "stripe",
                     "subscription_end": {"$lt": now},
                     "subscription_status": "active",
+                    "plan_source": {"$ne": "admin_manual"},
                 },
                 {"_id": 0, "owner_user_id": 1}
             ).to_list(length=None)
@@ -1534,6 +1535,7 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
                     "subscription_provider": "none",
                     "trial_ends_at": {"$lt": now},
                     "subscription_status": "active",
+                    "plan_source": {"$ne": "admin_manual"},
                 },
                 {"_id": 0, "owner_user_id": 1}
             ).to_list(length=None)
@@ -7724,6 +7726,7 @@ async def stripe_webhook(request: Request):
                     "subscription_provider": "stripe",
                     "subscription_provider_id": sub_id,
                     "subscription_end": sub_end,
+                    "plan_source": "stripe",
                 },
             )
             logger.info(f"Stripe invoice.paid: user={user_doc['user_id']} plan={plan} end={sub_end}")
@@ -7811,28 +7814,71 @@ async def mock_webhook(user_id: str, txn: str, method: Optional[str] = "MobileMo
     )
     return {"status": "ok"}
 
+ADMIN_PLANS = ("starter", "pro", "enterprise")
+
+
+async def apply_admin_plan_change(user_id: str, plan: str, admin: User) -> Optional[Dict[str, Any]]:
+    """Change le forfait d'un compte depuis l'admin (superadmin uniquement).
+
+    Effet immédiat : le compte entreprise et l'ancien champ utilisateur sont
+    mis à jour ensemble, donc mobile et web voient le même forfait dès la
+    prochaine lecture du compte. Le forfait est marqué ``admin_manual`` :
+    l'expiration d'un essai ou d'un ancien abonnement ne l'annule pas, seul
+    un nouveau paiement fournisseur ou un autre changement admin le remplace.
+    La facturation fournisseur éventuelle n'est pas touchée.
+    Retourne None si l'utilisateur n'existe pas.
+    """
+    if plan not in ADMIN_PLANS:
+        raise HTTPException(status_code=400, detail=f"Forfait invalide. Valeurs acceptées : {ADMIN_PLANS}")
+    user_doc = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    if not user_doc:
+        return None
+    owner_id = user_doc.get("parent_user_id") or user_id
+    account_before = await db.business_accounts.find_one(
+        {"$or": [{"owner_user_id": owner_id}, {"account_id": user_doc.get("account_id") or owner_id}]},
+        {"_id": 0, "plan": 1},
+    )
+    previous_plan = normalize_plan((account_before or {}).get("plan") or user_doc.get("plan"))
+    account = await update_business_account_for_owner(owner_id, {
+        "plan": plan,
+        "subscription_status": "active",
+        "plan_source": "admin_manual",
+        "plan_changed_at": datetime.now(timezone.utc),
+        "plan_changed_by": admin.user_id,
+    })
+    if not account:
+        return None
+    return {
+        "status": "ok",
+        "user_id": user_id,
+        "owner_user_id": owner_id,
+        "account_id": account.get("account_id"),
+        "previous_plan": previous_plan,
+        "plan": plan,
+        "subscription_status": "active",
+        "plan_source": "admin_manual",
+    }
+
+
 @api_router.post("/admin/set-plan", dependencies=[Depends(audit_admin_request)])
 async def admin_set_plan(user_id: str, plan: str, admin: User = Depends(require_superadmin)):
     """Force le plan d'un user — SUPERADMIN ONLY. Pour tests et migrations."""
-    valid_plans = ("starter", "pro", "enterprise")
-    if plan not in valid_plans:
-        raise HTTPException(status_code=400, detail=f"Plan invalide. Valeurs acceptées : {valid_plans}")
-    result = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    result = await apply_admin_plan_change(user_id, plan, admin)
     if not result:
         raise HTTPException(status_code=404, detail="User non trouvé")
-    await update_business_account_for_owner(user_id, {"plan": plan, "subscription_status": "active"})
-    return {"status": "ok", "user_id": user_id, "plan": plan}
+    return result
 
 @api_router.post("/admin/set-plan-all", dependencies=[Depends(audit_admin_request)])
 async def admin_set_plan_all(plan: str, role: str = "shopkeeper", admin: User = Depends(require_superadmin)):
     """Force le plan sur tous les users d'un rôle — SUPERADMIN ONLY. Pour tests."""
-    valid_plans = ("starter", "pro", "enterprise")
-    if plan not in valid_plans:
-        raise HTTPException(status_code=400, detail=f"Plan invalide. Valeurs acceptées : {valid_plans}")
+    if plan not in ADMIN_PLANS:
+        raise HTTPException(status_code=400, detail=f"Forfait invalide. Valeurs acceptées : {ADMIN_PLANS}")
     owners = await db.users.find({"role": role}, {"user_id": 1, "_id": 0}).to_list(None)
+    modified = 0
     for owner in owners:
-        await update_business_account_for_owner(owner["user_id"], {"plan": plan, "subscription_status": "active"})
-    return {"status": "ok", "modified": len(owners), "plan": plan}
+        if await apply_admin_plan_change(owner["user_id"], plan, admin):
+            modified += 1
+    return {"status": "ok", "modified": modified, "plan": plan}
 
 @api_router.delete("/admin/users", dependencies=[Depends(audit_admin_request)])
 async def admin_delete_user(email: str, admin: User = Depends(require_superadmin)):
@@ -9680,6 +9726,7 @@ async def admin_user_detail(user_id: str, admin: User = Depends(require_admin_ac
     account_projection = {
         "_id": 0, "account_id": 1, "plan": 1, "subscription_status": 1, "subscription_provider": 1,
         "subscription_end": 1, "trial_ends_at": 1, "manual_access_grace_until": 1, "manual_read_only_enabled": 1,
+        "plan_source": 1, "plan_changed_at": 1, "plan_changed_by": 1,
     }
     account = await db.business_accounts.find_one({"account_id": user_id}, account_projection)
     if not account:
@@ -10123,25 +10170,45 @@ async def admin_update_user_note(user_id: str, data: AdminUserNoteRequest, admin
     return {"status": "ok", "user_id": user_id}
 
 
+class AdminPlanRequest(BaseModel):
+    plan: str
+
+
+@admin_router.put("/users/{user_id}/plan")
+async def admin_set_account_plan(user_id: str, data: AdminPlanRequest, admin: User = Depends(require_admin_access)):
+    """Changer le forfait d'un compte depuis sa fiche admin.
+
+    Réservé au superadmin par les règles d'accès admin (voir admin_access),
+    tracé dans le journal admin par le montage du routeur. Effet immédiat
+    sur mobile et web ; ne touche pas à la facturation fournisseur.
+    """
+    result = await apply_admin_plan_change(user_id, data.plan, admin)
+    if not result:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+    return result
+
+
 class AdminBulkPlanRequest(BaseModel):
     user_ids: List[str]
     plan: str
 
 @admin_router.post("/users/bulk-plan")
 async def admin_bulk_set_plan(data: AdminBulkPlanRequest, admin: User = Depends(require_admin_access)):
-    """Changer le plan de plusieurs utilisateurs en une fois."""
-    valid_plans = ("starter", "pro", "enterprise")
-    if data.plan not in valid_plans:
-        raise HTTPException(status_code=400, detail=f"Plan invalide. Valeurs acceptées : {valid_plans}")
+    """Changer le plan de plusieurs utilisateurs en une fois (superadmin)."""
+    if data.plan not in ADMIN_PLANS:
+        raise HTTPException(status_code=400, detail=f"Forfait invalide. Valeurs acceptées : {ADMIN_PLANS}")
     updated = 0
+    failed: List[str] = []
     for uid in data.user_ids:
         try:
-            await update_business_account_for_owner(uid, {"plan": data.plan, "subscription_status": "active"})
-            updated += 1
+            if await apply_admin_plan_change(uid, data.plan, admin):
+                updated += 1
+            else:
+                failed.append(uid)
         except Exception:
-            pass
-    await log_activity(user_id=admin.user_id, module="admin", action="bulk_set_plan", details={"user_ids": data.user_ids, "plan": data.plan, "updated": updated})
-    return {"status": "ok", "updated": updated, "plan": data.plan}
+            failed.append(uid)
+    await log_activity(user_id=admin.user_id, module="admin", action="bulk_set_plan", details={"user_ids": data.user_ids, "plan": data.plan, "updated": updated, "failed": failed})
+    return {"status": "ok", "updated": updated, "failed": failed, "plan": data.plan}
 
 
 @admin_router.get("/products")
@@ -39724,11 +39791,17 @@ async def sync_subscription(
                 and current_provider == "stripe"
                 and incoming_plan in {"starter", "pro"}
             )
-            if not is_enterprise_managed_on_web:
+            plan_rank = {"starter": 1, "pro": 2, "enterprise": 3}
+            is_admin_manual_plan = (
+                source.get("plan_source") == "admin_manual"
+                and plan_rank.get(incoming_plan, 0) <= plan_rank.get(current_plan, 0)
+            )
+            if not is_enterprise_managed_on_web and not is_admin_manual_plan:
                 update_payload: Dict[str, Any] = {
                     "plan": incoming_plan,
                     "subscription_status": "active",
                     "subscription_provider": "revenuecat",
+                    "plan_source": "revenuecat",
                 }
                 if rc_state.get("subscription_end"):
                     update_payload["subscription_end"] = rc_state["subscription_end"]
@@ -39738,7 +39811,7 @@ async def sync_subscription(
                 current_plan = normalize_plan(source.get("plan"))
                 current_provider = (source.get("subscription_provider") or "none").strip().lower()
                 rc_synced = True
-        elif current_provider == "revenuecat" and current_plan in {"starter", "pro"}:
+        elif current_provider == "revenuecat" and current_plan in {"starter", "pro"} and source.get("plan_source") != "admin_manual":
             await update_business_account_for_owner(owner_id, {"subscription_status": "expired"})
             account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0})
             source = account_doc or owner_doc
@@ -39753,11 +39826,17 @@ async def sync_subscription(
             current_plan == "enterprise"
             and current_provider == "stripe"
         )
-        if not is_enterprise_managed_on_web and hint_plan != current_plan:
+        plan_rank = {"starter": 1, "pro": 2, "enterprise": 3}
+        is_admin_manual_plan = (
+            source.get("plan_source") == "admin_manual"
+            and plan_rank.get(hint_plan, 0) <= plan_rank.get(current_plan, 0)
+        )
+        if not is_enterprise_managed_on_web and not is_admin_manual_plan and hint_plan != current_plan:
             update_payload = {
                 "plan": hint_plan,
                 "subscription_status": "active",
                 "subscription_provider": "revenuecat",
+                "plan_source": "revenuecat",
                 "subscription_end": datetime.now(timezone.utc) + timedelta(days=30),
             }
             await update_business_account_for_owner(owner_id, update_payload)
@@ -39776,7 +39855,7 @@ async def sync_subscription(
             current_plan = normalize_plan(source.get("plan"))
 
     sub_end = parse_datetime_value(source.get("subscription_end"))
-    if sub_end and current_plan in ("pro", "enterprise"):
+    if sub_end and current_plan in ("pro", "enterprise") and source.get("plan_source") != "admin_manual":
         sub_end_aware = sub_end if sub_end.tzinfo else sub_end.replace(tzinfo=timezone.utc)
         if sub_end_aware < datetime.now(timezone.utc):
             await update_business_account_for_owner(owner_id, {"subscription_status": "expired"})

@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, TextInput, Alert, Animated, Dimensions, ActivityIndicator, Platform, Linking } from 'react-native';
 import { admin, system, SystemHealth, GlobalStats, DetailedStats, User, Product, Customer, SupportTicket, ActivityLog, StoreAdmin, setToken, setRefreshToken } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -104,7 +104,7 @@ const ADMIN_MESSAGE_DESTINATIONS: AdminMessageDestination[] = [
 export default function AdminDashboard() {
     const { t } = useTranslation();
     const { colors, isDark } = useTheme();
-    const { user, logout, restoreSession } = useAuth();
+    const { user, logout, restoreSession, isSuperAdmin } = useAuth();
 
     const SEGMENTS: { id: Segment; label: string; icon: string }[] = [
         { id: 'global', label: t('admin.segments.global'), icon: 'grid' },
@@ -381,6 +381,30 @@ export default function AdminDashboard() {
                             await admin.toggleUser(u.user_id);
                             loadData();
                             Alert.alert(t('admin.actions.success'));
+                        } catch {
+                            Alert.alert(t('admin.actions.error'));
+                        }
+                    }
+                }
+            ]
+        );
+    };
+    const handleSetPlan = async (u: any, plan: string) => {
+        const currentPlan = u.effective_plan || u.subscription_plan || u.plan || 'starter';
+        if (plan === currentPlan) return;
+        Alert.alert(
+            'Changer le forfait',
+            `Passer ${u.name || u.email} de ${formatPlanLabel(currentPlan)} à ${formatPlanLabel(plan)} ? Effet immédiat sur mobile et web. Un abonnement payant en cours n'est pas modifié ni annulé.`,
+            [
+                { text: t('admin.actions.cancel'), style: 'cancel' },
+                {
+                    text: `Passer en ${formatPlanLabel(plan)}`, onPress: async () => {
+                        try {
+                            await admin.setAccountPlan(u.user_id, plan);
+                            setUsers(prev => prev.map((item: any) => item.user_id === u.user_id
+                                ? { ...item, plan, effective_plan: plan, subscription_plan: plan, subscription_status: 'active', effective_subscription_status: 'active' }
+                                : item));
+                            Alert.alert(t('admin.actions.success'), `Forfait ${formatPlanLabel(plan)} appliqué immédiatement.`);
                         } catch {
                             Alert.alert(t('admin.actions.error'));
                         }
@@ -854,6 +878,23 @@ export default function AdminDashboard() {
                         {u.requires_payment_attention ? <Badge label={t('admin_screen.paiement_a_verifier')} color={colors.danger} /> : null}
                         {u.is_demo ? <Badge label={t('admin_screen.demo')} color="#8B5CF6" /> : null}
                     </View>
+                    {isSuperAdmin && !u.parent_user_id && u.role !== 'supplier' && u.role !== 'staff' ? (
+                        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 12, alignItems: 'center' }}>
+                            <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '700' }}>Forfait :</Text>
+                            {(['starter', 'pro', 'enterprise'] as const).map(plan => {
+                                const currentPlan = u.effective_plan || u.subscription_plan || u.plan || 'starter';
+                                return (
+                                    <ActionButton
+                                        key={plan}
+                                        label={formatPlanLabel(plan)}
+                                        icon={plan === currentPlan ? 'checkmark-circle' : 'card-outline'}
+                                        color={plan === currentPlan ? colors.primary : colors.textSecondary}
+                                        onPress={() => handleSetPlan(u, plan)}
+                                    />
+                                );
+                            })}
+                        </View>
+                    ) : null}
                     <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
                         {u.phone ? <ActionButton label={t('admin_screen.appeler')} icon="call-outline" color={colors.primary} onPress={() => handleCall(u.phone)} /> : null}
                         {u.email ? <ActionButton label={t('admin_screen.e_mail')} icon="mail-outline" color="#8B5CF6" onPress={() => handleEmail(u.email)} /> : null}
