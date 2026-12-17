@@ -25,6 +25,7 @@ const NON_CACHEABLE_GET_PREFIXES = [
     '/ecommerce/site/media',
     '/ecommerce/stripe-connect',
     '/admin/stripe-connect',
+    '/admin/boxtal',
     '/ecommerce/boxtal',
     '/auth/',
     '/demo/session',
@@ -152,6 +153,7 @@ const ONLINE_ONLY_MUTATION_PREFIXES = [
     '/billing',
     '/ecommerce/stripe-connect',
     '/admin/stripe-connect',
+    '/admin/boxtal',
     '/ecommerce/boxtal',
     '/subscription/sync',
     '/ai/',
@@ -3498,6 +3500,22 @@ export type StripePlatformPaymentMethods = {
     updated_by?: string | null;
 };
 
+// Offres Boxtal réglées au niveau plateforme (superadmin) : le commerçant ne
+// peut choisir que les offres activées ici.
+export type BoxtalPlatformOffer = {
+    code: string;
+    label: string;
+    carrier: string;
+    mode: 'relay' | 'home';
+    enabled: boolean;
+    default_enabled: boolean;
+};
+export type BoxtalPlatformOffers = {
+    offers: BoxtalPlatformOffer[];
+    updated_at?: string | null;
+    updated_by?: string | null;
+};
+
 export const admin = {
     getHealth: () => request<any>('/admin/health'),
     getGlobalStats: () => request<any>('/admin/stats'),
@@ -3634,6 +3652,8 @@ export const admin = {
     setSignupTrial: (months: number) => request<{ months: number; days: number }>('/admin/trial-settings', { method: 'PUT', body: { months } }),
     getStripePlatformMethods: () => request<StripePlatformPaymentMethods>('/admin/stripe-connect/payment-methods'),
     setStripePlatformMethod: (method: string, enabled: boolean) => request<StripePlatformPaymentMethods>(`/admin/stripe-connect/payment-methods/${encodeURIComponent(method)}`, { method: 'PUT', body: { enabled } }),
+    getBoxtalPlatformOffers: () => request<BoxtalPlatformOffers>('/admin/boxtal/offers'),
+    setBoxtalPlatformOffer: (code: string, enabled: boolean) => request<BoxtalPlatformOffers>(`/admin/boxtal/offers/${encodeURIComponent(code)}`, { method: 'PUT', body: { enabled } }),
     undoTrialExtension: (userId: string, notify: boolean) => request<{ user_id: string; cancelled_months: number; trial_ends_at: string | null; subscription_status: string }>(`/admin/users/${userId}/trial-extension/undo`, { method: 'POST', body: { notify } }),
     extendTrial: (userId: string, months: number, note = '') => request<{ user_id: string; months: number; trial_ends_at: string; previous_trial_ends_at?: string | null }>(`/admin/users/${userId}/trial-extension`, { method: 'POST', body: { months, note } }),
     getTeam: () => request<{ items: AdminTeamMember[]; catalog: AdminScopeInfo[] }>('/admin/team'),

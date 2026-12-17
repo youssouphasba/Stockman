@@ -177,7 +177,7 @@ class BoxtalServiceTest(unittest.TestCase):
         self.assertFalse(status["available"])
         self.assertTrue(status["eligible"])
         self.assertEqual(status["reason_code"], "platform_disabled")
-        self.assertEqual(len(status["offers_catalog"]), 7)
+        self.assertEqual(len(status["offers_catalog"]), len(ecommerce_boxtal.OFFERS_CATALOG))
         self.assertIn("connection", status["missing"])
 
     def test_flag_ferme_reglages_preparables_mais_rien_propose(self):
@@ -536,6 +536,88 @@ class BoxtalServiceTest(unittest.TestCase):
         self.assertTrue(matches(ready_without_label, query))
         self.assertFalse(matches(ready_denkma, query))
         self.assertTrue(matches(ready_manual, query))
+
+    # --- Catalogue étendu et politique plateforme (admin) ------------------------
+
+    def test_catalogue_etendu_defauts_v1(self):
+        codes = [offer["code"] for offer in ecommerce_boxtal.OFFERS_CATALOG]
+        self.assertEqual(len(codes), len(set(codes)))
+        self.assertGreaterEqual(len(codes), 30)
+        for carrier in ("UPS", "DHL", "FedEx", "TNT", "Colis Privé", "La Poste"):
+            self.assertTrue(any(offer["carrier"] == carrier for offer in ecommerce_boxtal.OFFERS_CATALOG), carrier)
+        policy = run(self.service.platform_offers_policy())
+        self.assertEqual({code for code, on in policy.items() if on},
+                         set(ecommerce_boxtal.DEFAULT_PLATFORM_OFFER_CODES))
+        view = run(self.service.platform_offers_admin_view())
+        self.assertEqual(len(view["offers"]), len(codes))
+        ups = next(offer for offer in view["offers"] if offer["code"] == "UPSE-Standard")
+        self.assertFalse(ups["enabled"])
+        self.assertFalse(ups["default_enabled"])
+
+    def test_offre_non_activee_admin_non_choisissable(self):
+        self.connect()
+        with self.assertRaises(BoxtalError) as raised:
+            self.configure(offers=["UPSE-Standard"])
+        self.assertEqual(raised.exception.code, "boxtal_offer_platform_disabled")
+        # Une fois activée dans l'admin, le commerçant peut la choisir.
+        run(self.service.set_platform_offer("UPSE-Standard", True, "admin_1"))
+        status = self.configure(offers=["UPSE-Standard"])
+        self.assertEqual(status["effective_offers"], ["UPSE-Standard"])
+        catalog = {offer["code"]: offer for offer in status["offers_catalog"]}
+        self.assertTrue(catalog["UPSE-Standard"]["platform_enabled"])
+        self.assertFalse(catalog["DHLE-DomesticExpress"]["platform_enabled"])
+        options = self.service.public_options(
+            self.fresh_account(), run(self.service.platform_offers_policy()))
+        self.assertEqual([option["offer_code"] for option in options["options"]], ["UPSE-Standard"])
+
+    def test_offre_coupee_admin_absente_vitrine_et_checkout(self):
+        self.ready()
+        run(self.service.set_platform_offer("POFR-ColissimoAccess", False, "admin_1"))
+        policy = run(self.service.platform_offers_policy())
+        account = self.fresh_account()
+        # Le choix du commerçant est conservé, mais l'offre coupée disparaît.
+        self.assertIn("POFR-ColissimoAccess", self.service.status(account, policy)["offers"])
+        options = self.service.public_options(account, policy)
+        self.assertEqual([option["offer_code"] for option in options["options"]], ["MONR-CpourToi"])
+        with self.assertRaises(BoxtalError) as raised:
+            self.service.checkout_delivery(account, {
+                "offer_code": "POFR-ColissimoAccess", "mode": "home",
+                "address": dict(ADDRESS), "parcel_point": None,
+            }, 40.0, policy)
+        self.assertEqual(raised.exception.code, "boxtal_offer")
+        # Enregistrer d'autres réglages reste possible avec l'offre verrouillée choisie.
+        status = self.configure()
+        self.assertEqual(status["effective_offers"], ["MONR-CpourToi"])
+        # Réactivation : le choix conservé ressert sans nouveau geste du commerçant.
+        run(self.service.set_platform_offer("POFR-ColissimoAccess", True, "admin_1"))
+        policy = run(self.service.platform_offers_policy())
+        options = self.service.public_options(self.fresh_account(), policy)
+        self.assertEqual({option["offer_code"] for option in options["options"]},
+                         {"MONR-CpourToi", "POFR-ColissimoAccess"})
+
+    def test_toutes_offres_choisies_coupee_boxtal_non_propose(self):
+        self.ready()
+        run(self.service.set_platform_offer("MONR-CpourToi", False, "admin_1"))
+        run(self.service.set_platform_offer("POFR-ColissimoAccess", False, "admin_1"))
+        policy = run(self.service.platform_offers_policy())
+        account = self.fresh_account()
+        self.assertFalse(self.service.offered(account, policy))
+        self.assertIn("offers", self.service.missing(account, policy))
+        self.assertFalse(self.service.public_options(account, policy)["available"])
+
+    def test_admin_derniere_offre_et_offre_inconnue(self):
+        for code in sorted(ecommerce_boxtal.DEFAULT_PLATFORM_OFFER_CODES)[:-1]:
+            run(self.service.set_platform_offer(code, False, "admin_1"))
+        last = sorted(ecommerce_boxtal.DEFAULT_PLATFORM_OFFER_CODES)[-1]
+        with self.assertRaises(BoxtalError) as raised:
+            run(self.service.set_platform_offer(last, False, "admin_1"))
+        self.assertEqual(raised.exception.code, "last_platform_boxtal_offer")
+        with self.assertRaises(BoxtalError) as raised:
+            run(self.service.set_platform_offer("XXXX-Inconnue", True, "admin_1"))
+        self.assertEqual(raised.exception.code, "boxtal_offer_unknown")
+        view = run(self.service.platform_offers_admin_view())
+        self.assertEqual(view["updated_by"], "admin_1")
+        self.assertIsNotNone(view["updated_at"])
 
 
 if __name__ == "__main__":

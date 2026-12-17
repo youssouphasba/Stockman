@@ -32,8 +32,12 @@ export type BoxtalParcel = {
 export type BoxtalOfferCatalogItem = {
   code: string;
   label: string;
+  carrier?: string | null;
   mode: BoxtalMode;
   network?: string | null;
+  // Faux quand Stockman n'a pas activé cette offre dans l'admin : elle est
+  // verrouillée chez le commerçant et absente de la vitrine.
+  platform_enabled?: boolean;
 };
 
 export type BoxtalGridRow = { max_weight_kg: number; price: number };
@@ -52,6 +56,7 @@ export type BoxtalStatus = {
   parcel?: BoxtalParcel | null;
   offers_catalog?: BoxtalOfferCatalogItem[];
   offers?: string[];
+  effective_offers?: string[];
   grids?: Partial<BoxtalGrids> | null;
   free_shipping_threshold?: number | null;
   label_type?: BoxtalLabelType | string | null;
@@ -258,9 +263,12 @@ export function validateBoxtalSettings(draft: BoxtalSettingsDraft, catalog: Boxt
     if (value === null || value <= 0) missing.push(`parcel_${field}`);
   }
   if (!draft.parcel.content_category.trim()) missing.push('content_category');
-  if (draft.offers.length === 0) missing.push('offers');
+  const effectiveOffers = catalog.length > 0
+    ? draft.offers.filter((code) => catalog.some((offer) => offer.code === code && offer.platform_enabled !== false))
+    : draft.offers;
+  if (effectiveOffers.length === 0) missing.push('offers');
   const modesWithOffer = new Set<BoxtalMode>();
-  for (const code of draft.offers) {
+  for (const code of effectiveOffers) {
     const item = catalog.find((offer) => offer.code === code);
     if (item) modesWithOffer.add(item.mode);
   }

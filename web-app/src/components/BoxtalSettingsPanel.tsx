@@ -184,14 +184,15 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
         </Field>
     );
 
-    const switchButton = (label: string, active: boolean, onToggle: () => void) => (
+    const switchButton = (label: string, active: boolean, onToggle: () => void, disabled = false) => (
         <button
             type="button"
             role="switch"
             aria-checked={active}
             aria-label={label}
+            disabled={disabled}
             onClick={onToggle}
-            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${active ? 'bg-primary' : 'bg-white/15'}`}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${active ? 'bg-primary' : 'bg-white/15'}`}
         >
             <span aria-hidden="true" className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${active ? 'left-6' : 'left-1'}`} />
         </button>
@@ -369,15 +370,23 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
                             <div className="space-y-3">
                                 <p className="text-sm font-bold text-white">{t('boxtal_settings.offers_title')}</p>
                                 <p className="text-xs text-slate-400">{t('boxtal_settings.offers_desc')}</p>
-                                {catalog.map((offer) => (
-                                    <div key={offer.code} className="flex min-h-11 items-center justify-between gap-4">
+                                {catalog.map((offer) => {
+                                    const locked = offer.platform_enabled === false;
+                                    return (
+                                    <div key={offer.code} className={`flex min-h-11 items-center justify-between gap-4 ${locked ? 'opacity-55' : ''}`}>
                                         <div>
                                             <p className="text-sm font-bold text-white">{offer.label}</p>
-                                            <p className="text-xs text-slate-400">{[t(offer.mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home'), offer.network].filter(Boolean).join(' · ')}</p>
+                                            <p className="text-xs text-slate-400">{locked ? t('boxtal_settings.offer_platform_disabled') : [t(offer.mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home'), offer.network].filter(Boolean).join(' · ')}</p>
                                         </div>
-                                        {switchButton(offer.label, draft.offers.includes(offer.code), () => setDraft({ ...draft, offers: toggleBoxtalOffer(draft.offers, offer.code) }))}
+                                        {switchButton(
+                                            locked ? `${offer.label} — ${t('boxtal_settings.offer_platform_disabled')}` : offer.label,
+                                            draft.offers.includes(offer.code) && !locked,
+                                            () => setDraft({ ...draft, offers: toggleBoxtalOffer(draft.offers, offer.code) }),
+                                            locked,
+                                        )}
                                     </div>
-                                ))}
+                                    );
+                                })}
                             </div>
 
                             <div className="space-y-4">

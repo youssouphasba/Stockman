@@ -43,17 +43,56 @@ WEBHOOK_EVENTS = ("DOCUMENT_CREATED", "TRACKING_CHANGED")
 # Offre de retour à domicile par défaut si le commerçant n'a activé aucune offre domicile.
 DEFAULT_RETURN_OFFER = "POFR-ColissimoAccess"
 
-# Catalogue v1. Le réseau de points relais est le code transporteur, préfixe du
-# code d'offre : à confirmer en sandbox pour le paramètre de GET /parcel-point.
+# Catalogue des offres Boxtal pertinentes pour une expédition France vers la France
+# (adresse client française uniquement) : relais et domicile, sans les offres
+# internationales, outre-mer, import, collecte chez l'expéditeur, palette ni bulk,
+# qui demanderaient d'autres flux. Le réseau de points relais est le code
+# transporteur, préfixe du code d'offre : à confirmer en sandbox pour le
+# paramètre de GET /parcel-point.
+# DEFAULT_PLATFORM_OFFER_CODES : les 7 offres de la v1, activées par défaut dans
+# l'admin. Les autres offres ne sont choisissables par le commerçant que si le
+# superadmin les active dans l'admin Stockman (politique plateforme ci-dessous).
 OFFERS_CATALOG: Tuple[Dict[str, Any], ...] = (
-    {"code": "MONR-CpourToi", "label": "Mondial Relay — point relais", "mode": "relay", "network": "MONR"},
-    {"code": "CHRP-ChronoRelais", "label": "Chronopost — Chrono Relais", "mode": "relay", "network": "CHRP"},
-    {"code": "POFR-ColissimoPickupStation", "label": "Colissimo — point de retrait", "mode": "relay", "network": "POFR"},
-    {"code": "SOGP-RelaisColis", "label": "Relais Colis — point relais", "mode": "relay", "network": "SOGP"},
-    {"code": "POFR-ColissimoAccess", "label": "Colissimo — à domicile", "mode": "home", "network": None},
-    {"code": "CHRP-Chrono18", "label": "Chronopost — Chrono 18", "mode": "home", "network": None},
-    {"code": "MONR-DomicileFrance", "label": "Mondial Relay — à domicile", "mode": "home", "network": None},
+    # Point relais
+    {"code": "MONR-CpourToi", "label": "Mondial Relay — point relais", "carrier": "Mondial Relay", "mode": "relay", "network": "MONR"},
+    {"code": "CHRP-ChronoRelais", "label": "Chronopost — Chrono Relais", "carrier": "Chronopost", "mode": "relay", "network": "CHRP"},
+    {"code": "CHRP-Chrono2ShopDirect", "label": "Chronopost — Chrono 2Shop Direct", "carrier": "Chronopost", "mode": "relay", "network": "CHRP"},
+    {"code": "CHRP-ChronoShoptoShop", "label": "Chronopost — Shop2Shop", "carrier": "Chronopost", "mode": "relay", "network": "CHRP"},
+    {"code": "POFR-ColissimoPickupStation", "label": "Colissimo — point de retrait", "carrier": "Colissimo", "mode": "relay", "network": "POFR"},
+    {"code": "SOGP-RelaisColis", "label": "Relais Colis — point relais", "carrier": "Relais Colis", "mode": "relay", "network": "SOGP"},
+    {"code": "COPR-CoprRelaisRelaisNat", "label": "Colis Privé — point relais", "carrier": "Colis Privé", "mode": "relay", "network": "COPR"},
+    {"code": "UPSE-StandardAP", "label": "UPS — Standard Access Point", "carrier": "UPS", "mode": "relay", "network": "UPSE"},
+    {"code": "UPSE-EconomyAccessPoint", "label": "UPS — Economy Access Point", "carrier": "UPS", "mode": "relay", "network": "UPSE"},
+    # Domicile
+    {"code": "LPFR-LettreSuivieNational", "label": "La Poste — Lettre Suivie", "carrier": "La Poste", "mode": "home", "network": None},
+    {"code": "LPFR-LettreSuivieSU", "label": "La Poste — Lettre Suivie service universel", "carrier": "La Poste", "mode": "home", "network": None},
+    {"code": "POFR-ColissimoAccess", "label": "Colissimo — à domicile", "carrier": "Colissimo", "mode": "home", "network": None},
+    {"code": "POFR-ColissimoExpert", "label": "Colissimo — à domicile avec signature", "carrier": "Colissimo", "mode": "home", "network": None},
+    {"code": "CHRP-Chrono13", "label": "Chronopost — Chrono 13", "carrier": "Chronopost", "mode": "home", "network": None},
+    {"code": "CHRP-Chrono13Samedi", "label": "Chronopost — Chrono 13 Samedi", "carrier": "Chronopost", "mode": "home", "network": None},
+    {"code": "CHRP-Chrono18", "label": "Chronopost — Chrono 18", "carrier": "Chronopost", "mode": "home", "network": None},
+    {"code": "CHRP-Chrono18BAL", "label": "Chronopost — Chrono 18 boîte aux lettres", "carrier": "Chronopost", "mode": "home", "network": None},
+    {"code": "CHRP-Chrono2ShopDirectRetour", "label": "Chronopost — dépôt relais, livraison domicile", "carrier": "Chronopost", "mode": "home", "network": None},
+    {"code": "MONR-DomicileFrance", "label": "Mondial Relay — à domicile", "carrier": "Mondial Relay", "mode": "home", "network": None},
+    {"code": "COPR-CoprRelaisDomicileNat", "label": "Colis Privé — à domicile", "carrier": "Colis Privé", "mode": "home", "network": None},
+    {"code": "COPR-CoprRelaisSignatureNat", "label": "Colis Privé — à domicile avec signature", "carrier": "Colis Privé", "mode": "home", "network": None},
+    {"code": "UPSE-Standard", "label": "UPS — Standard", "carrier": "UPS", "mode": "home", "network": None},
+    {"code": "UPSE-ExpressSaver", "label": "UPS — Express Saver", "carrier": "UPS", "mode": "home", "network": None},
+    {"code": "UPSE-Express", "label": "UPS — Express", "carrier": "UPS", "mode": "home", "network": None},
+    {"code": "UPSE-Expedited", "label": "UPS — Expedited", "carrier": "UPS", "mode": "home", "network": None},
+    {"code": "UPSE-ExpressPlus", "label": "UPS — Express Plus", "carrier": "UPS", "mode": "home", "network": None},
+    {"code": "DHLE-DomesticExpress", "label": "DHL — Domestic Express", "carrier": "DHL", "mode": "home", "network": None},
+    {"code": "FEDX-DomesticExpress", "label": "FedEx — Priority (domestique)", "carrier": "FedEx", "mode": "home", "network": None},
+    {"code": "TNTE-ExpressNational", "label": "TNT — Express National 13 h", "carrier": "TNT", "mode": "home", "network": None},
+    {"code": "TNTE-ExpressNational18H", "label": "TNT — Express National 18 h", "carrier": "TNT", "mode": "home", "network": None},
+    {"code": "TNTE-ExpressNationalPremium12H", "label": "TNT — National Premium 12 h", "carrier": "TNT", "mode": "home", "network": None},
+    {"code": "TNTE-ExpressNationalPremium10H", "label": "TNT — National Premium 10 h", "carrier": "TNT", "mode": "home", "network": None},
 )
+DEFAULT_PLATFORM_OFFER_CODES = frozenset({
+    "MONR-CpourToi", "CHRP-ChronoRelais", "POFR-ColissimoPickupStation",
+    "SOGP-RelaisColis", "POFR-ColissimoAccess", "CHRP-Chrono18",
+    "MONR-DomicileFrance",
+})
 OFFERS_BY_CODE = {offer["code"]: offer for offer in OFFERS_CATALOG}
 
 SENDER_FIELDS = ("first_name", "last_name", "company", "email", "phone", "street", "number", "postal_code", "city", "country")
@@ -457,6 +496,7 @@ class EcommerceBoxtalService:
         clock: Optional[Callable[[], datetime]] = None,
         on_delivered: Optional[Callable[[Mapping[str, Any]], Any]] = None,
     ):
+        self.db = db
         self.accounts = db.business_accounts
         self.orders = db.ecommerce_orders
         self.api = api or BoxtalApi()
@@ -503,7 +543,97 @@ class EcommerceBoxtalService:
             "label_type": raw.get("label_type") if raw.get("label_type") in LABEL_TYPES else "PDF_A4",
         }
 
-    def missing(self, account: Mapping[str, Any]) -> List[str]:
+
+    # --- Politique plateforme des offres (admin Stockman) -----------------------
+    # Réglée par le superadmin dans l'admin, stockée dans app_settings (clé
+    # « global », comme les moyens Stripe) sous boxtal.platform_offers. Une offre
+    # coupée ici est verrouillée chez tous les commerçants et absente de toutes
+    # les vitrines, même si un commerçant l'avait choisie ; son choix est conservé
+    # et ressert si l'offre est réactivée. Par défaut, seules les 7 offres v1
+    # sont activées : les autres attendent l'activation admin.
+
+    async def _platform_offers_settings(self) -> Dict[str, Any]:
+        doc = await self.db.app_settings.find_one({"key": "global"}, {"_id": 0, "boxtal": 1}) or {}
+        settings = doc.get("boxtal")
+        return dict(settings) if isinstance(settings, Mapping) else {}
+
+    @staticmethod
+    def _policy_from_settings(settings: Mapping[str, Any]) -> Dict[str, bool]:
+        raw = settings.get("platform_offers")
+        raw = raw if isinstance(raw, Mapping) else {}
+        return {
+            offer["code"]: raw[offer["code"]] if isinstance(raw.get(offer["code"]), bool)
+            else offer["code"] in DEFAULT_PLATFORM_OFFER_CODES
+            for offer in OFFERS_CATALOG
+        }
+
+    @classmethod
+    def default_platform_policy(cls) -> Dict[str, bool]:
+        return cls._policy_from_settings({})
+
+    async def platform_offers_policy(self) -> Dict[str, bool]:
+        """Politique plateforme complète : chaque offre du catalogue, défaut v1."""
+        return self._policy_from_settings(await self._platform_offers_settings())
+
+    def _platform_offers_admin_view(self, settings: Mapping[str, Any]) -> Dict[str, Any]:
+        policy = self._policy_from_settings(settings)
+        updated_at = settings.get("updated_at")
+        return {
+            "offers": [
+                {
+                    "code": offer["code"],
+                    "label": offer["label"],
+                    "carrier": offer["carrier"],
+                    "mode": offer["mode"],
+                    "enabled": policy[offer["code"]],
+                    "default_enabled": offer["code"] in DEFAULT_PLATFORM_OFFER_CODES,
+                }
+                for offer in OFFERS_CATALOG
+            ],
+            "platform_offers": policy,
+            "updated_at": updated_at.isoformat() if isinstance(updated_at, datetime) else updated_at,
+            "updated_by": settings.get("updated_by"),
+        }
+
+    async def platform_offers_admin_view(self) -> Dict[str, Any]:
+        return self._platform_offers_admin_view(await self._platform_offers_settings())
+
+    async def set_platform_offer(self, code: str, enabled: bool, actor: Any) -> Dict[str, Any]:
+        offer_code = str(code or "").strip()
+        if offer_code not in OFFERS_BY_CODE:
+            raise BoxtalError(422, "boxtal_offer_unknown", "Cette offre Boxtal n'est pas connue de Stockman.")
+        settings = await self._platform_offers_settings()
+        policy = self._policy_from_settings(settings)
+        desired = bool(enabled)
+        if policy[offer_code] == desired:
+            return self._platform_offers_admin_view(settings)
+        if not desired and sum(policy.values()) <= 1:
+            raise BoxtalError(
+                409, "last_platform_boxtal_offer",
+                "Gardez au moins une offre Boxtal activée sur la plateforme, sinon plus "
+                "aucune boutique ne pourra proposer la livraison Boxtal.",
+            )
+        actor_id = str(getattr(actor, "user_id", actor) or "").strip() or None
+        await self.db.app_settings.update_one(
+            {"key": "global"},
+            {"$set": {
+                f"boxtal.platform_offers.{offer_code}": desired,
+                "boxtal.updated_at": self.clock(),
+                "boxtal.updated_by": actor_id,
+            }},
+            upsert=True,
+        )
+        return await self.platform_offers_admin_view()
+
+    def effective_offers(self, account: Mapping[str, Any],
+                         policy: Optional[Mapping[str, bool]] = None) -> List[str]:
+        """Offres choisies par le commerçant et activées par la plateforme.
+        Sans politique fournie, les défauts v1 s'appliquent (appels synchrones)."""
+        resolved = policy if policy is not None else self.default_platform_policy()
+        return [code for code in self._view_settings(account)["offers"] if resolved.get(code) is True]
+
+    def missing(self, account: Mapping[str, Any],
+                policy: Optional[Mapping[str, bool]] = None) -> List[str]:
         view = self._view_settings(account)
         missing: List[str] = []
         if not self.is_connected(account):
@@ -512,29 +642,34 @@ class EcommerceBoxtalService:
             missing.append("sender")
         if not parcel_complete(view["parcel"]):
             missing.append("parcel")
-        if not view["offers"]:
+        effective = self.effective_offers(account, policy)
+        if not effective:
             missing.append("offers")
-        modes = {OFFERS_BY_CODE[code]["mode"] for code in view["offers"]}
+        modes = {OFFERS_BY_CODE[code]["mode"] for code in effective}
         if any(not view["grids"][mode] for mode in modes):
             missing.append("grids")
         return missing
 
-    def setup_complete(self, account: Mapping[str, Any]) -> bool:
-        return not self.missing(account)
+    def setup_complete(self, account: Mapping[str, Any],
+                       policy: Optional[Mapping[str, bool]] = None) -> bool:
+        return not self.missing(account, policy)
 
-    def offered(self, account: Mapping[str, Any]) -> bool:
+    def offered(self, account: Mapping[str, Any],
+                policy: Optional[Mapping[str, bool]] = None) -> bool:
         """La boutique propose la livraison Boxtal à ses clients."""
         return bool(
             available(account)
             and self.is_connected(account)
             and self.settings(account).get("enabled") is True
-            and self.setup_complete(account)
+            and self.setup_complete(account, policy)
         )
 
-    def status(self, account: Mapping[str, Any]) -> Dict[str, Any]:
+    def status(self, account: Mapping[str, Any],
+               policy: Optional[Mapping[str, bool]] = None) -> Dict[str, Any]:
         raw = self.settings(account)
         view = self._view_settings(account)
-        missing = self.missing(account)
+        resolved = policy if policy is not None else self.default_platform_policy()
+        missing = self.missing(account, resolved)
         setup = not missing
         if not eligible(account):
             reason = "country_currency_not_eligible"
@@ -559,8 +694,12 @@ class EcommerceBoxtalService:
             "reason_code": reason,
             "sender": view["sender"],
             "parcel": view["parcel"],
-            "offers_catalog": [dict(offer) for offer in OFFERS_CATALOG],
+            "offers_catalog": [
+                {**offer, "platform_enabled": resolved.get(offer["code"]) is True}
+                for offer in OFFERS_CATALOG
+            ],
             "offers": view["offers"],
+            "effective_offers": self.effective_offers(account, resolved),
             "grids": view["grids"],
             "free_shipping_threshold": view["free_shipping_threshold"],
             "label_type": view["label_type"],
@@ -633,7 +772,7 @@ class EcommerceBoxtalService:
             )
         except Exception as exc:
             logger.info("Boxtal webhook registration failed for %s: %s", account.get("account_id"), type(exc).__name__)
-        return self.status(await self._fresh(account))
+        return self.status(await self._fresh(account), await self.platform_offers_policy())
 
     async def update_settings(self, account: Mapping[str, Any], data: Mapping[str, Any]) -> Dict[str, Any]:
         # Préparable même interrupteur fermé ; l'offre aux clients attend l'ouverture.
@@ -659,16 +798,26 @@ class EcommerceBoxtalService:
         for field in ("length_cm", "width_cm", "height_cm"):
             if not 0 < parcel[field] <= 300:
                 raise BoxtalError(422, "boxtal_parcel", "Indiquez les dimensions habituelles du colis, en centimètres.")
+        policy = await self.platform_offers_policy()
+        previously = set(self._view_settings(account)["offers"])
+        newly_locked = [code for code in offers if code not in previously and policy.get(code) is not True]
+        if newly_locked:
+            labels = ", ".join(OFFERS_BY_CODE[code]["label"] for code in newly_locked)
+            raise BoxtalError(
+                422, "boxtal_offer_platform_disabled",
+                f"Ces offres ne sont pas activées par Stockman et ne peuvent pas être choisies : {labels}.",
+            )
+        effective = [code for code in offers if policy.get(code) is True]
         if enabled:
             if not self.is_connected(account):
                 raise BoxtalError(409, "boxtal_not_connected", "Connectez d'abord Boxtal avant d'activer la livraison Boxtal.")
-            if not offers:
-                raise BoxtalError(422, "boxtal_offers", "Choisissez au moins une offre de livraison avant d'activer Boxtal.")
+            if not effective:
+                raise BoxtalError(422, "boxtal_offers", "Choisissez au moins une offre de livraison activée par Stockman avant d'activer Boxtal.")
             if not sender_complete(sender):
                 raise BoxtalError(422, "boxtal_sender", "Complétez l'adresse d'expédition (nom, e-mail, téléphone, numéro et rue, code postal, ville) avant d'activer Boxtal.")
             if not parcel_complete(parcel):
                 raise BoxtalError(422, "boxtal_parcel", "Indiquez le colis habituel et sa catégorie de contenu avant d'activer Boxtal.")
-            modes = {OFFERS_BY_CODE[code]["mode"] for code in offers}
+            modes = {OFFERS_BY_CODE[code]["mode"] for code in effective}
             if any(not grids[mode] for mode in modes):
                 raise BoxtalError(422, "boxtal_grid", "Renseignez la grille de prix de chaque mode de livraison choisi avant d'activer Boxtal.")
         stored = {
@@ -682,7 +831,7 @@ class EcommerceBoxtalService:
             "label_type": label_type,
         }
         await self.accounts.update_one({"account_id": account["account_id"]}, {"$set": {"ecommerce_boxtal": stored}})
-        return self.status(await self._fresh(account))
+        return self.status(await self._fresh(account), await self.platform_offers_policy())
 
     async def disconnect(self, account: Mapping[str, Any]) -> Dict[str, Any]:
         """Efface les clés et le secret webhook ; les réglages non secrets sont conservés."""
@@ -692,7 +841,7 @@ class EcommerceBoxtalService:
         stored["webhook_registered"] = False
         stored["enabled"] = False
         await self.accounts.update_one({"account_id": account["account_id"]}, {"$set": {"ecommerce_boxtal": stored}})
-        return self.status(await self._fresh(account))
+        return self.status(await self._fresh(account), await self.platform_offers_policy())
 
     async def content_categories(self, account: Mapping[str, Any]) -> Dict[str, Any]:
         access_key, secret_key, environment = self._credentials(account)
@@ -710,13 +859,14 @@ class EcommerceBoxtalService:
 
     # --- Vitrine -------------------------------------------------------------------
 
-    def public_options(self, account: Mapping[str, Any]) -> Dict[str, Any]:
+    def public_options(self, account: Mapping[str, Any],
+                       policy: Optional[Mapping[str, bool]] = None) -> Dict[str, Any]:
         view = self._view_settings(account)
-        if not self.offered(account):
+        if not self.offered(account, policy):
             return {"available": False, "options": [], "free_shipping_threshold": view["free_shipping_threshold"]}
         weight = view["parcel"]["weight_kg"]
         options = []
-        for code in view["offers"]:
+        for code in self.effective_offers(account, policy):
             offer = OFFERS_BY_CODE[code]
             fee = grid_fee(view["grids"][offer["mode"]], weight)
             if fee is None:
@@ -726,11 +876,12 @@ class EcommerceBoxtalService:
 
     async def parcel_points(self, account: Mapping[str, Any], offer_code: str, postal_code: str,
                             city: str, street: Optional[str] = None) -> Dict[str, Any]:
-        if not self.offered(account):
+        policy = await self.platform_offers_policy()
+        if not self.offered(account, policy):
             raise BoxtalError(409, "boxtal_unavailable", "La livraison en point relais n'est pas disponible pour cette boutique.")
         offer = OFFERS_BY_CODE.get((offer_code or "").strip())
         view = self._view_settings(account)
-        if not offer or offer["mode"] != "relay" or offer["code"] not in view["offers"]:
+        if not offer or offer["mode"] != "relay" or offer["code"] not in self.effective_offers(account, policy):
             raise BoxtalError(422, "boxtal_offer", "Cette offre en point relais n'est pas proposée par la boutique.")
         postal_code = re.sub(r"\s+", "", postal_code or "")
         if not re.fullmatch(r"\d{5}", postal_code):
@@ -759,13 +910,15 @@ class EcommerceBoxtalService:
 
     # --- Commande --------------------------------------------------------------------
 
-    def checkout_delivery(self, account: Mapping[str, Any], choice: Mapping[str, Any], items_total: float) -> Dict[str, Any]:
-        """Choix du client validé côté serveur : offre activée, adresse structurée, frais de grille ou franco."""
-        if not self.offered(account):
+    def checkout_delivery(self, account: Mapping[str, Any], choice: Mapping[str, Any], items_total: float,
+                          policy: Optional[Mapping[str, bool]] = None) -> Dict[str, Any]:
+        """Choix du client validé côté serveur : offre choisie par le commerçant et
+        activée par la plateforme, adresse structurée, frais de grille ou franco."""
+        if not self.offered(account, policy):
             raise BoxtalError(409, "boxtal_unavailable", "La livraison Boxtal n'est pas disponible pour cette boutique.")
         view = self._view_settings(account)
         offer = OFFERS_BY_CODE.get(str(choice.get("offer_code") or "").strip())
-        if not offer or offer["code"] not in view["offers"]:
+        if not offer or offer["code"] not in self.effective_offers(account, policy):
             raise BoxtalError(422, "boxtal_offer", "Cette offre de livraison n'est pas proposée par la boutique. Rechargez la page, puis choisissez une autre livraison.")
         mode = offer["mode"]
         raw_address = _as_dict(choice.get("address"))

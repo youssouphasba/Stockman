@@ -1,6 +1,6 @@
 # Livraison des commandes en ligne avec Boxtal
 
-Boxtal permet aux boutiques de France (prix en euros) de faire livrer leurs commandes en ligne en point relais ou à domicile, avec les transporteurs proposés par Boxtal (Mondial Relay, Chronopost, Colissimo, Relais Colis). Le commerçant expédie depuis son propre compte Boxtal : Stockman ne supporte rien et ne paie aucune étiquette, chaque étiquette est payée par le commerçant sur son compte Boxtal. La livraison Boxtal est ouverte à tous les plans Stockman, sans blocage d'écriture sur le web pour les plans Starter et Pro. Elle n'apparaît dans la boutique que si le commerçant l'a connectée, activée et entièrement configurée.
+Boxtal permet aux boutiques de France (prix en euros) de faire livrer leurs commandes en ligne en point relais ou à domicile, avec les transporteurs proposés par Boxtal (Mondial Relay, Chronopost, Colissimo, Relais Colis, Colis Privé, UPS, DHL, FedEx, TNT, La Poste). Le commerçant expédie depuis son propre compte Boxtal : Stockman ne supporte rien et ne paie aucune étiquette, chaque étiquette est payée par le commerçant sur son compte Boxtal. La livraison Boxtal est ouverte à tous les plans Stockman, sans blocage d'écriture sur le web pour les plans Starter et Pro. Elle n'apparaît dans la boutique que si le commerçant l'a connectée, activée et entièrement configurée.
 
 ## Créer son compte Boxtal et le connecter
 
@@ -19,7 +19,7 @@ Avant d'activer Boxtal, le commerçant renseigne :
 
 - **l'adresse d'expédition** : nom, entreprise éventuelle, e-mail, téléphone, numéro et rue, code postal et ville, en France ;
 - **le colis habituel** : poids et dimensions, qui servent au calcul des frais affichés au client, et sa catégorie de contenu, choisie dans la liste fournie par Boxtal ;
-- **les offres proposées**, parmi : en point relais, Mondial Relay, Chrono Relais, Colissimo point de retrait et Relais Colis ; à domicile, Colissimo, Chrono 18 et Mondial Relay domicile ;
+- **les offres proposées** : le catalogue compte 32 offres France (point relais et domicile : Mondial Relay, Chronopost, Colissimo, Relais Colis, Colis Privé, UPS, DHL, FedEx, TNT, La Poste). Le commerçant ne peut choisir que les offres activées par Stockman dans l'admin (section Modules, panneau « Offres de livraison Boxtal ») ; par défaut, seules les 7 offres initiales sont activées (relais Mondial Relay, Chrono Relais, Colissimo point de retrait, Relais Colis ; domicile Colissimo, Chrono 18, Mondial Relay). Une offre non activée est verrouillée dans ses réglages (« Non activée par Stockman ») et absente de sa vitrine, même s'il l'avait choisie ; son choix est conservé et ressert si Stockman la réactive. Les commandes déjà passées avec une offre ensuite coupée peuvent toujours être expédiées ;
 - **ses grilles de prix** par mode de livraison (point relais, domicile) et par tranche de poids : ce sont les frais que le client paie à la boutique. Le prix réel de l'étiquette, payé par le commerçant chez Boxtal, peut différer de ces frais ;
 - **un seuil de livraison offerte éventuel** : à partir de ce montant d'articles, les frais de livraison passent à zéro pour le client ;
 - **le format d'étiquette** : A4 ou 10 × 15 cm.

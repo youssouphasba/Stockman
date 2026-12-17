@@ -20,6 +20,7 @@ import AdminProductsPanel from './admin/AdminProductsPanel';
 import AdminCatalogPanel from './admin/AdminCatalogPanel';
 import AdminModulesPanel, { AccountModulesCard } from './admin/AdminModulesPanel';
 import AdminStripeMethodsPanel from './admin/AdminStripeMethodsPanel';
+import AdminBoxtalOffersPanel from './admin/AdminBoxtalOffersPanel';
 import AdminAiHealthCard from './admin/AdminAiHealthCard';
 import AdminStoreOverviewPanel from './admin/AdminStoreOverviewPanel';
 import AppUpdateNotificationsPanel from './admin/AppUpdateNotificationsPanel';
@@ -4488,6 +4489,7 @@ export default function AdminDashboard() {
                 <div className="space-y-6">
                     <AdminModulesPanel showToast={showToast} />
                     <AdminStripeMethodsPanel showToast={showToast} />
+                    <AdminBoxtalOffersPanel showToast={showToast} />
                 </div>
             )}
 
