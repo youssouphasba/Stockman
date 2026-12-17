@@ -70,7 +70,7 @@ Les boutiques de la zone euro peuvent accepter le paiement en ligne sur leur bou
 
 - La vérification d'identité et les informations bancaires se font sur les pages sécurisées de Stripe, jamais dans Stockman.
 - Le paiement en ligne n'apparaît sur la boutique que lorsque le compte Stripe est vérifié et que le commerçant a activé l'option.
-- Le commerçant choisit ses moyens de paiement dans les paramètres (carte, portefeuilles, moyens locaux de son pays ; prélèvement SEPA et paiement différé Klarna en option, avec leurs avertissements : confirmation différée pour SEPA, frais plus élevés pour Klarna). Les frais de chaque moyen sont prélevés par Stripe ; Stockman prend 0 %.
+- Le commerçant choisit ses moyens de paiement dans les paramètres (carte, portefeuilles, moyens locaux de son pays ; prélèvement SEPA et paiement différé Klarna en option, avec leurs avertissements : confirmation différée pour SEPA, frais plus élevés pour Klarna). Les frais de chaque moyen sont prélevés par Stripe ; Stockman prend 0 %. Stockman peut désactiver un moyen au niveau de la plateforme : il apparaît alors « Désactivé par Stockman » dans les paramètres, verrouillé, et n'est plus proposé aux clients, même si le commerçant l'avait choisi.
 - L'espace Stripe (versements, remboursements, litiges) s'ouvre depuis les paramètres ; les remboursements partiels ou totaux peuvent aussi partir de la commande dans Stockman.
 - Déconnecter Stripe de Stockman retire le paiement en ligne de la boutique, mais ne ferme pas le compte Stripe du commerçant.
 - Au Sénégal, les paiements en ligne restent Wave et Orange Money : Stripe n'y est pas proposé.

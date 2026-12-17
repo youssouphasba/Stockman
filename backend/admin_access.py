@@ -52,6 +52,8 @@ SHARED_SECTIONS = ["overview", "notifications"]
 
 _RULES: List[Tuple[re.Pattern, Optional[str]]] = [(re.compile(pattern), scope) for pattern, scope in (
     # Réservé au superadmin, même si un périmètre plus large semble correspondre.
+    # Moyens de paiement Stripe de la plateforme : réglage global, superadmin uniquement.
+    (r"^/admin/stripe-connect(/|$)", None),
     (r"^/admin/users/[^/]+/admin-access$", None),
     (r"^/admin/users/bulk-plan$", None),
     (r"^/admin/team$", None),

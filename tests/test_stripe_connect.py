@@ -13,11 +13,18 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import admin_access  # noqa: E402
+import admin_ops  # noqa: E402
 import ecommerce_payment  # noqa: E402
 from ecommerce_payment import EcommercePaymentService  # noqa: E402
 from fake_mongo import FakeDatabase  # noqa: E402
-from routes.stripe_connect import create_stripe_connect_router  # noqa: E402
-from services.stripe_connect_service import StripeConnectError, StripeConnectService, amount_to_minor  # noqa: E402
+from routes.stripe_connect import create_stripe_connect_admin_router, create_stripe_connect_router  # noqa: E402
+from services.stripe_connect_service import (  # noqa: E402
+    PAYMENT_METHOD_LABELS,
+    StripeConnectError,
+    StripeConnectService,
+    amount_to_minor,
+)
 
 NOW = datetime(2026, 12, 17, 20, 0, tzinfo=timezone.utc)
 ENV = {
@@ -353,6 +360,9 @@ class StripeConnectTest(unittest.TestCase):
         self.assertNotIn("allowed_payment_method_types", params)
         self.assertNotIn("payment_method_types", params)
         self.assertNotIn("payment_method_configuration", params)
+        # Politique plateforme par défaut : rien n'est exclu du Checkout.
+        self.assertNotIn("excluded_payment_method_types", params)
+        self.assertNotIn("wallet_options", params)
         self.assertEqual(params["locale"], "auto")
         self.assertEqual(params["line_items"][0]["price_data"]["unit_amount"], 4250)
         serialized = json.dumps(params)
@@ -660,6 +670,9 @@ class StripeConnectTest(unittest.TestCase):
         self.assertEqual(by_id["xyz_pay"]["label"], "xyz_pay")
         self.assertTrue(by_id["bancontact"]["enabled"])
         self.assertTrue(by_id["bancontact"]["available"])
+        self.assertTrue(by_id["card"]["platform_enabled"])
+        # Moyen inconnu de Stockman : non géré par la politique plateforme.
+        self.assertTrue(by_id["xyz_pay"]["platform_enabled"])
         self.assertFalse(by_id["link"]["overridable"])
         self.assertFalse(by_id["sepa_debit"]["enabled"])
         self.assertIn("différée", by_id["sepa_debit"]["warning"])
@@ -726,6 +739,181 @@ class StripeConnectTest(unittest.TestCase):
             with self.assertRaises(StripeConnectError) as refused:
                 run(self.service.payment_methods(account))
             self.assertEqual(refused.exception.code, "platform_disabled")
+
+    def test_platform_methods_default_to_all_enabled(self):
+        view = run(self.service.platform_methods_admin_view())
+        self.assertEqual([method["id"] for method in view["methods"]], list(PAYMENT_METHOD_LABELS))
+        self.assertTrue(all(method["enabled"] for method in view["methods"]))
+        self.assertEqual(view["platform_methods"], {method: True for method in PAYMENT_METHOD_LABELS})
+        self.assertIsNone(view["updated_at"])
+        self.assertIsNone(view["updated_by"])
+        by_id = {method["id"]: method for method in view["methods"]}
+        self.assertEqual(by_id["card"]["label"], "Carte bancaire")
+        self.assertIn("différée", by_id["sepa_debit"]["warning"])
+        # La lecture ne crée aucun réglage : le défaut vaut « tout activé ».
+        self.assertIsNone(run(self.db.app_settings.find_one({"key": "global"}, {"_id": 0})))
+        self.assertEqual(
+            run(self.service.platform_methods_policy()),
+            {method: True for method in PAYMENT_METHOD_LABELS},
+        )
+
+    def test_admin_can_toggle_platform_method(self):
+        view = run(self.service.set_platform_method("bancontact", False, "superadmin_1"))
+        by_id = {method["id"]: method for method in view["methods"]}
+        self.assertFalse(by_id["bancontact"]["enabled"])
+        self.assertFalse(view["platform_methods"]["bancontact"])
+        self.assertTrue(view["platform_methods"]["card"])
+        self.assertEqual(view["updated_by"], "superadmin_1")
+        self.assertEqual(view["updated_at"], NOW.isoformat())
+        stored = run(self.db.app_settings.find_one({"key": "global"}, {"_id": 0}))
+        self.assertEqual(stored["stripe_connect"]["platform_methods"], {"bancontact": False})
+        self.assertEqual(stored["stripe_connect"]["updated_by"], "superadmin_1")
+        # Même choix répété : idempotent, l'auteur du réglage ne change pas.
+        view = run(self.service.set_platform_method("bancontact", False, "superadmin_2"))
+        self.assertEqual(view["updated_by"], "superadmin_1")
+        # Réactivation, auteur passé en objet utilisateur.
+        view = run(
+            self.service.set_platform_method(
+                "bancontact", True, SimpleNamespace(user_id="superadmin_2")
+            )
+        )
+        self.assertTrue(view["platform_methods"]["bancontact"])
+        self.assertEqual(view["updated_by"], "superadmin_2")
+        for unknown in ("xyz_pay", "wave", "Card!"):
+            with self.assertRaises(StripeConnectError) as refused:
+                run(self.service.set_platform_method(unknown, False, "superadmin_1"))
+            self.assertEqual(
+                (refused.exception.status_code, refused.exception.code),
+                (422, "payment_method_unknown"),
+            )
+
+    def test_admin_cannot_disable_last_platform_method(self):
+        for method in PAYMENT_METHOD_LABELS:
+            if method != "card":
+                run(self.service.set_platform_method(method, False, "superadmin_1"))
+        with self.assertRaises(StripeConnectError) as refused:
+            run(self.service.set_platform_method("card", False, "superadmin_1"))
+        self.assertEqual(
+            (refused.exception.status_code, refused.exception.code),
+            (409, "last_platform_payment_method"),
+        )
+        policy = run(self.service.platform_methods_policy())
+        self.assertTrue(policy["card"])
+        self.assertEqual(sum(policy.values()), 1)
+        # Un autre moyen rouvert, la carte peut être coupée.
+        run(self.service.set_platform_method("bancontact", True, "superadmin_1"))
+        view = run(self.service.set_platform_method("card", False, "superadmin_1"))
+        self.assertFalse(view["platform_methods"]["card"])
+
+    def test_platform_disabled_method_is_locked_for_merchant(self):
+        self.connect_active()
+        account = self.stored_account()
+        run(self.service.set_platform_method("bancontact", False, "superadmin_1"))
+        run(self.service.set_platform_method("link", False, "superadmin_1"))
+        view = run(self.service.payment_methods(account))
+        by_id = {method["id"]: method for method in view["methods"]}
+        for method in ("bancontact", "link"):
+            self.assertFalse(by_id[method]["platform_enabled"], method)
+            self.assertFalse(by_id[method]["enabled"], method)
+            self.assertFalse(by_id[method]["available"], method)
+            self.assertFalse(by_id[method]["overridable"], method)
+        self.assertTrue(by_id["card"]["platform_enabled"])
+        self.assertTrue(by_id["xyz_pay"]["platform_enabled"])
+        self.assertTrue(by_id["xyz_pay"]["enabled"])
+        # La préférence Stripe du commerçant n'est pas touchée par la coupure plateforme.
+        default = next(
+            item for item in self.gateway.payment_method_configurations if item["id"] == "pmc_default"
+        )
+        self.assertEqual(default["bancontact"]["display_preference"]["value"], "on")
+        # Réactiver un moyen coupé par la plateforme est refusé, même Link (non modifiable
+        # chez Stripe) : c'est le code plateforme qui doit ressortir.
+        for method in ("bancontact", "link"):
+            with self.assertRaises(StripeConnectError) as refused:
+                run(self.service.set_payment_method(account, method, True))
+            self.assertEqual(
+                (refused.exception.status_code, refused.exception.code),
+                (409, "payment_method_platform_disabled"),
+                method,
+            )
+        # Couper reste toujours autorisé, sans appel Stripe.
+        for method in ("bancontact", "link"):
+            view = run(self.service.set_payment_method(account, method, False))
+            self.assertFalse(next(m for m in view["methods"] if m["id"] == method)["enabled"])
+        self.assertEqual(self.gateway.pm_config_update_calls, [])
+        # La plateforme rouvre : la préférence du commerçant ressert telle quelle.
+        run(self.service.set_platform_method("bancontact", True, "superadmin_1"))
+        view = run(self.service.payment_methods(account))
+        bancontact = next(m for m in view["methods"] if m["id"] == "bancontact")
+        self.assertTrue(bancontact["platform_enabled"])
+        self.assertTrue(bancontact["enabled"])
+        self.assertTrue(bancontact["available"])
+
+    def test_merchant_last_method_ignores_platform_disabled(self):
+        self.connect_active()
+        account = self.stored_account()
+        self.gateway.payment_method_configurations = [{
+            "id": "pmc_card_bancontact", "active": True, "is_default": True,
+            "card": FakeGateway._pm_entry(available=True, value="on"),
+            "bancontact": FakeGateway._pm_entry(available=True, value="on"),
+        }]
+        run(self.service.set_platform_method("bancontact", False, "superadmin_1"))
+        # Bancontact est coupé par la plateforme : la carte est le dernier moyen effectif.
+        with self.assertRaises(StripeConnectError) as refused:
+            run(self.service.set_payment_method(account, "card", False))
+        self.assertEqual(refused.exception.code, "last_payment_method")
+        view = run(self.service.set_payment_method(account, "bancontact", False))
+        self.assertFalse(next(m for m in view["methods"] if m["id"] == "bancontact")["enabled"])
+
+    def test_checkout_excludes_platform_disabled_methods(self):
+        for method in ("bancontact", "klarna", "link", "apple_pay", "google_pay"):
+            run(self.service.set_platform_method(method, False, "superadmin_1"))
+        first = self.checkout()
+        params = self.gateway.checkout_calls[0][0]
+        # Apple Pay, Google Pay et Link ne vont jamais dans excluded_payment_method_types.
+        self.assertEqual(params["excluded_payment_method_types"], ["bancontact", "klarna"])
+        self.assertEqual(params["wallet_options"], {"link": {"display": "never"}})
+        attempt = run(
+            self.db.stripe_connect_payments.find_one(
+                {"checkout_session_id": first["session_id"]}, {"_id": 0}
+            )
+        )
+        self.assertEqual(
+            set(attempt["platform_excluded_payment_methods"]),
+            {"bancontact", "klarna", "link", "apple_pay", "google_pay"},
+        )
+        # Politique inchangée : la session ouverte est réutilisée.
+        second = run(
+            self.service.create_checkout(
+                slug="boutique-test", order=self.stored_order(), account_doc=self.stored_account()
+            )
+        )
+        self.assertEqual(second["session_id"], first["session_id"])
+        self.assertTrue(second["reused"])
+        self.assertEqual(len(self.gateway.checkout_calls), 1)
+        # Politique changée : l'ancienne session expire, une nouvelle applique les exclusions.
+        run(self.service.set_platform_method("bancontact", True, "superadmin_1"))
+        third = run(
+            self.service.create_checkout(
+                slug="boutique-test", order=self.stored_order(), account_doc=self.stored_account()
+            )
+        )
+        self.assertNotEqual(third["session_id"], first["session_id"])
+        self.assertFalse(third["reused"])
+        self.assertEqual(self.gateway.expire_calls[-1][0], first["session_id"])
+        params = self.gateway.checkout_calls[-1][0]
+        self.assertEqual(params["excluded_payment_method_types"], ["klarna"])
+        self.assertEqual(params["wallet_options"], {"link": {"display": "never"}})
+        # Link rouvert : plus de wallet_options, session recréée.
+        run(self.service.set_platform_method("link", True, "superadmin_1"))
+        fourth = run(
+            self.service.create_checkout(
+                slug="boutique-test", order=self.stored_order(), account_doc=self.stored_account()
+            )
+        )
+        self.assertNotEqual(fourth["session_id"], third["session_id"])
+        params = self.gateway.checkout_calls[-1][0]
+        self.assertEqual(params["excluded_payment_method_types"], ["klarna"])
+        self.assertNotIn("wallet_options", params)
 
     def _confirm_cb(self, confirmations=None):
         async def confirm(order):
@@ -908,12 +1096,21 @@ class StripeConnectRoutesTest(unittest.TestCase):
             "billing": SimpleNamespace(user_id="billing_1", parent_user_id="owner_1", role="staff", account_roles=["billing_admin"], is_demo=False),
             "supplier": SimpleNamespace(user_id="supplier_1", parent_user_id=None, role="supplier", account_roles=[], is_demo=False),
             "demo": SimpleNamespace(user_id="owner_1", parent_user_id=None, role="shopkeeper", account_roles=["org_admin"], is_demo=True),
+            "superadmin": SimpleNamespace(user_id="root_1", parent_user_id=None, role="superadmin", account_roles=[], admin_scopes=[], is_demo=False),
+            "team_finance": SimpleNamespace(user_id="team_1", parent_user_id=None, role="admin", account_roles=[], admin_scopes=["finance"], is_demo=False),
         }
 
-        from fastapi import Request
+        from fastapi import HTTPException, Request
 
         async def require_auth(request: Request):
             return self.users[request.headers.get("x-test-user", "owner")]
+
+        async def require_admin_access(request: Request):
+            # Même règle que server.py : périmètres d'équipe via admin_access.
+            user = self.users[request.headers.get("x-test-user", "owner")]
+            if not admin_access.can_access(user.role, getattr(user, "admin_scopes", []), request.url.path):
+                raise HTTPException(status_code=403, detail="Accès refusé.")
+            return user
 
         async def ensure_account(owner_doc):
             return await self.db.business_accounts.find_one({"owner_user_id": owner_doc["user_id"]}, {"_id": 0})
@@ -934,6 +1131,13 @@ class StripeConnectRoutesTest(unittest.TestCase):
                 ensure_business_account_for_user_doc=ensure_account,
                 ecommerce_payment_service=EcommercePaymentService(self.db, clock=lambda: NOW),
                 confirm_paid_cb=confirm,
+                service=self.service,
+            )
+        )
+        app.include_router(
+            create_stripe_connect_admin_router(
+                db=self.db,
+                require_admin_access=require_admin_access,
                 service=self.service,
             )
         )
@@ -990,6 +1194,67 @@ class StripeConnectRoutesTest(unittest.TestCase):
         self.assertTrue(status["payment_methods_available"])
         self.assertEqual(status["country"], "FR")
         self.assertEqual(status["stripe_available"], status["card_available"])
+
+    def test_admin_platform_methods_routes_are_superadmin_only(self):
+        url = "/api/admin/stripe-connect/payment-methods"
+        # Aucun périmètre d'équipe ne couvre ces routes : superadmin uniquement.
+        self.assertFalse(
+            admin_access.can_access("admin", list(admin_access.SCOPES), url)
+        )
+        self.assertTrue(admin_access.can_access("superadmin", [], url))
+        for user in ("owner", "team_finance"):
+            response = self.client.get(url, headers={"x-test-user": user})
+            self.assertEqual(response.status_code, 403, user)
+            response = self.client.put(
+                f"{url}/bancontact", json={"enabled": False}, headers={"x-test-user": user}
+            )
+            self.assertEqual(response.status_code, 403, user)
+        response = self.client.get(url, headers={"x-test-user": "superadmin"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["cache-control"], "no-store, max-age=0")
+        body = response.json()
+        self.assertEqual([method["id"] for method in body["methods"]], list(PAYMENT_METHOD_LABELS))
+        self.assertTrue(all(method["enabled"] for method in body["methods"]))
+        self.assertIsNone(body["updated_by"])
+        response = self.client.put(
+            f"{url}/bancontact", json={"enabled": False}, headers={"x-test-user": "superadmin"}
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertFalse(body["platform_methods"]["bancontact"])
+        self.assertEqual(body["updated_by"], "root_1")
+        response = self.client.put(
+            f"{url}/xyz_pay", json={"enabled": False}, headers={"x-test-user": "superadmin"}
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.headers["x-error-code"], "payment_method_unknown")
+        # Le journal admin libelle l'action et désigne le moyen visé.
+        self.assertNotEqual(
+            admin_ops.action_label("PUT /admin/stripe-connect/payment-methods/{method}"),
+            "PUT /admin/stripe-connect/payment-methods/{method}",
+        )
+        self.assertEqual(
+            admin_ops.detect_target({"method": "bancontact"}, {"enabled": False}),
+            {"target_type": "payment_method", "target_id": "bancontact"},
+        )
+        # Côté commerçant, le moyen coupé est verrouillé et non réactivable.
+        self.client.post("/api/ecommerce/stripe-connect/onboarding-link", headers={"x-test-user": "owner"})
+        merchant_url = "/api/ecommerce/stripe-connect/payment-methods"
+        response = self.client.get(merchant_url, headers={"x-test-user": "owner"})
+        self.assertEqual(response.status_code, 200)
+        bancontact = next(m for m in response.json()["methods"] if m["id"] == "bancontact")
+        self.assertFalse(bancontact["platform_enabled"])
+        self.assertFalse(bancontact["enabled"])
+        self.assertFalse(bancontact["overridable"])
+        response = self.client.put(
+            f"{merchant_url}/bancontact", json={"enabled": True}, headers={"x-test-user": "owner"}
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.headers["x-error-code"], "payment_method_platform_disabled")
+        response = self.client.put(
+            f"{merchant_url}/bancontact", json={"enabled": False}, headers={"x-test-user": "owner"}
+        )
+        self.assertEqual(response.status_code, 200)
 
     def test_public_checkout_requires_order_token_header(self):
         self.client.post("/api/ecommerce/stripe-connect/onboarding-link", headers={"x-test-user": "owner"})

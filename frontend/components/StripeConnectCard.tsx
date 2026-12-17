@@ -256,11 +256,20 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
                 </View>
               ) : methodsError ? (
                 <Text style={[muted, { color: colors.warning }]}>{t('stripe_connect.methods_error')}</Text>
-              ) : (methods || []).map((method) => (
-                <View key={method.id} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48, opacity: method.overridable ? 1 : 0.55 }}>
+              ) : (methods || []).map((method) => {
+                // Moyen coupé au niveau plateforme par Stockman : verrouillé, et ce libellé
+                // passe avant l'avertissement SEPA/Klarna, qui ne concerne qu'un moyen actif.
+                const platformDisabled = method.platform_enabled === false;
+                return (
+                <View key={method.id} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48, opacity: platformDisabled || !method.overridable ? 0.55 : 1 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.settingLabel}>{method.label}</Text>
-                    {method.warning ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.xs }}>
+                      <Text style={styles.settingLabel}>{method.label}</Text>
+                      {platformDisabled ? <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} /> : null}
+                    </View>
+                    {platformDisabled ? (
+                      <Text style={muted}>{t('stripe_connect.method_platform_disabled')}</Text>
+                    ) : method.warning ? (
                       <Text style={[muted, { color: colors.warning }]}>{t(`stripe_connect.method_warning_${method.warning_code || method.id}`, { defaultValue: method.warning })}</Text>
                     ) : !method.overridable ? (
                       <Text style={muted}>{t('stripe_connect.method_locked')}</Text>
@@ -269,15 +278,16 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
                     ) : null}
                   </View>
                   <Switch
-                    value={Boolean(method.enabled)}
+                    value={!platformDisabled && Boolean(method.enabled)}
                     onValueChange={(value) => void toggleMethod(method, value)}
-                    disabled={Boolean(busy) || !canEdit || !method.overridable}
+                    disabled={Boolean(busy) || !canEdit || !method.overridable || platformDisabled}
                     accessibilityLabel={method.label}
                     trackColor={{ false: colors.divider, true: colors.primary + '66' }}
-                    thumbColor={method.enabled ? colors.primary : colors.textMuted}
+                    thumbColor={!platformDisabled && method.enabled ? colors.primary : colors.textMuted}
                   />
                 </View>
-              ))}
+                );
+              })}
             </View>
           ) : null}
 

@@ -5,6 +5,10 @@ Aucun contrôle de plan et aucun blocage d'écriture web Starter/Pro : Stripe
 Connect est ouvert à tous les plans. Les accès à l'argent (espace Stripe,
 remboursement, déconnexion) sont réservés au propriétaire ou à un administrateur
 de facturation.
+
+Le routeur admin séparé (politique plateforme des moyens de paiement) est monté
+par server.py derrière require_admin_access et le journal d'audit admin ; aucun
+périmètre d'équipe ne couvre /admin/stripe-connect, donc superadmin uniquement.
 """
 
 from __future__ import annotations
@@ -261,6 +265,49 @@ def create_stripe_connect_router(
                 signature=request.headers.get("stripe-signature") or "",
                 confirm_paid_cb=confirm_paid_cb,
                 notify_cb=notify_cb,
+            )
+        except StripeConnectError as exc:
+            _raise(exc)
+
+    return router
+
+def create_stripe_connect_admin_router(
+    *,
+    db: Any,
+    require_admin_access: Callable[..., Any],
+    service: Optional[StripeConnectService] = None,
+) -> APIRouter:
+    """Politique plateforme des moyens de paiement, réglée depuis l'admin Stockman.
+
+    Un moyen coupé ici est coupé pour toutes les boutiques. La dépendance
+    require_admin_access est passée par server.py, qui monte aussi ce routeur
+    derrière le journal d'audit admin, comme le routeur admin Orange Money.
+    """
+    router = APIRouter(prefix="/api/admin/stripe-connect", tags=["Stripe Connect Admin"])
+    stripe_service = service or StripeConnectService(db)
+
+    @router.get("/payment-methods")
+    async def admin_stripe_connect_payment_methods(
+        response: Response,
+        admin: Any = Depends(require_admin_access),
+    ):
+        response.headers.update(NO_STORE)
+        try:
+            return await stripe_service.platform_methods_admin_view()
+        except StripeConnectError as exc:
+            _raise(exc)
+
+    @router.put("/payment-methods/{method}")
+    async def admin_stripe_connect_payment_method_update(
+        payload: StripeEnabledRequest,
+        response: Response,
+        method: str = Path(..., pattern="^[a-z][a-z0-9_]{1,60}$"),
+        admin: Any = Depends(require_admin_access),
+    ):
+        response.headers.update(NO_STORE)
+        try:
+            return await stripe_service.set_platform_method(
+                method, payload.enabled, str(getattr(admin, "user_id", "") or "")
             )
         except StripeConnectError as exc:
             _raise(exc)

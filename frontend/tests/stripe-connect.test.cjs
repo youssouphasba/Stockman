@@ -188,7 +188,7 @@ test('Stripe texts exist in French and English, with the same keys', () => {
   assert.match(fr.stripe_connect.subtitle, /Stripe prélève ses propres frais/);
   assert.match(fr.stripe_connect.responsibility, /remboursements et les litiges/);
   assert.match(fr.stripe_connect.disconnect_desc, /ne ferme pas votre compte Stripe/);
-  for (const key of ['methods_title', 'methods_hint', 'method_locked', 'method_pending', 'method_warning_sepa_debit', 'method_warning_klarna']) {
+  for (const key of ['methods_title', 'methods_hint', 'method_locked', 'method_platform_disabled', 'method_pending', 'method_warning_sepa_debit', 'method_warning_klarna']) {
     assert.ok(fr.stripe_connect[key]?.trim(), key);
     assert.ok(en.stripe_connect[key]?.trim(), key);
   }
@@ -207,4 +207,47 @@ test('Stripe texts exist in French and English, with the same keys', () => {
   assert.match(read('frontend/constants/helpContent.ts'), /stripe_title.*ecommerce_stripe_connect_eligible/);
   assert.match(read('frontend/constants/helpContent.ts'), /help\.faq\.q24\.q/);
   assert.match(read('frontend/utils/ecommerceGuideFeatures.ts'), /ecommerce_stripe_connect_eligible/);
+});
+
+test('A method cut by the Stockman platform switch is locked on mobile and web', () => {
+  // Le serveur renvoie platform_enabled=false (avec enabled/available/overridable à false) :
+  // les deux écrans commerçant affichent « Désactivé par Stockman », avant tout avertissement
+  // SEPA/Klarna, avec un interrupteur éteint et désactivé.
+  const surfaces = [
+    {
+      source: read('frontend/components/StripeConnectCard.tsx'),
+      disabled: /disabled=\{Boolean\(busy\) \|\| !canEdit \|\| !method\.overridable \|\| platformDisabled\}/,
+      off: /value=\{!platformDisabled && Boolean\(method\.enabled\)\}/,
+    },
+    {
+      source: read('web-app/src/components/StripeConnectPanel.tsx'),
+      disabled: /disabled=\{busy !== null \|\| !method\.overridable \|\| platformDisabled\}/,
+      off: /const methodOn = !platformDisabled && method\.enabled;/,
+    },
+  ];
+  for (const { source, disabled, off } of surfaces) {
+    assert.match(source, /const platformDisabled = method\.platform_enabled === false;/);
+    assert.match(source, disabled);
+    assert.match(source, off);
+    const labelAt = source.indexOf("stripe_connect.method_platform_disabled");
+    const warningAt = source.indexOf('stripe_connect.method_warning_');
+    assert.ok(labelAt !== -1 && warningAt !== -1 && labelAt < warningAt, 'platform label before SEPA/Klarna warning');
+    // Le libellé plateforme est la première branche, l'avertissement ne vient qu'ensuite.
+    assert.match(source, /\{platformDisabled \? \(/);
+  }
+  // Types mobile et web : champ optionnel, un ancien serveur sans le champ reste lisible.
+  assert.match(read('frontend/services/api.ts'), /platform_enabled\?: boolean;/);
+  assert.match(read('web-app/src/services/api.ts'), /platform_enabled\?: boolean;/);
+  // Traductions fr/en des trois emplacements, mêmes clés stripe_connect des deux côtés.
+  for (const directory of ['frontend/locales', 'web-app/src/locales', 'web-app/public/locales']) {
+    const fr = JSON.parse(read(`${directory}/fr.json`));
+    const en = JSON.parse(read(`${directory}/en.json`));
+    assert.equal(fr.stripe_connect.method_platform_disabled, 'Désactivé par Stockman.', directory);
+    assert.equal(en.stripe_connect.method_platform_disabled, 'Disabled by Stockman.', directory);
+    assert.deepEqual(
+      Object.keys(fr.stripe_connect).sort(),
+      Object.keys(en.stripe_connect).sort(),
+      directory,
+    );
+  }
 });

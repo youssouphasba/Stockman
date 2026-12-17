@@ -3628,6 +3628,7 @@
     "method_enabled": "This payment method is now offered to your customers.",
     "method_disabled": "This payment method is no longer offered to your customers.",
     "method_locked": "Set at platform level, cannot be changed here.",
+    "method_platform_disabled": "Disabled by Stockman.",
     "method_pending": "Switched on, waiting for Stripe activation: your customers do not see it yet.",
     "method_warning_sepa_debit": "Confirmation takes several days: the order only becomes “paid” after Stripe confirms, and a debit can still be rejected afterwards. Do not ship before confirmation.",
     "method_warning_klarna": "Klarna costs much more than card: Stripe deducts its fees from each order. Only switch it on if your customers ask for it."
