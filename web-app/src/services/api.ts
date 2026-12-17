@@ -17,6 +17,7 @@ const NON_CACHEABLE_GET_PREFIXES = [
     '/ecommerce/site/theme',
     '/ecommerce/site/media',
     '/ecommerce/stripe-connect',
+    '/admin/stripe-connect',
     '/auth/',
     '/demo/session',
     '/demo/session/',
@@ -142,6 +143,7 @@ const ONLINE_ONLY_MUTATION_PREFIXES = [
     '/auth/complete',
     '/billing',
     '/ecommerce/stripe-connect',
+    '/admin/stripe-connect',
     '/subscription/sync',
     '/ai/',
 ];
@@ -372,7 +374,7 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
     if (endpoint.startsWith('/ecommerce/site/theme') || endpoint.startsWith('/ecommerce/site/media')) return performRequest<T>(endpoint, options);
     // Stripe Connect : état toujours frais (jamais de cache), liens éphémères et remboursement
     // jamais mis en file hors ligne — une action rejouée plus tard serait fausse ou en double.
-    if (endpoint.startsWith('/ecommerce/stripe-connect') || endpoint.endsWith('/stripe-refund')) return performRequest<T>(endpoint, options);
+    if (endpoint.startsWith('/ecommerce/stripe-connect') || endpoint.startsWith('/admin/stripe-connect') || endpoint.endsWith('/stripe-refund')) return performRequest<T>(endpoint, options);
 
     if (method === 'GET') {
         if (!online) {
