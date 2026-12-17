@@ -870,7 +870,7 @@ Si votre boutique est dans la zone euro et en euros, vous pouvez accepter le pai
 
 1. Dans les paramètres de la boutique en ligne, ouvrez la carte **Paiements en ligne (Stripe)** et lancez l'activation.
 2. Stripe vous demande votre identité et votre compte bancaire sur ses pages sécurisées : le compte Stripe est à votre nom, vous êtes le vendeur.
-3. Une fois le compte vérifié, activez l'option, puis choisissez vos moyens de paiement (carte, portefeuilles, moyens locaux de votre pays ; prélèvement SEPA et Klarna en option, avec leurs avertissements) : le paiement en ligne apparaît sur votre boutique, proposé en premier au client.
+3. Une fois le compte vérifié, activez l'option, puis choisissez vos moyens de paiement (carte, portefeuilles, moyens locaux de votre pays ; prélèvement SEPA et Klarna en option, avec leurs avertissements) : le paiement en ligne apparaît sur votre boutique, proposé en premier au client. Si un moyen affiche « Désactivé par Stockman », il est coupé au niveau de la plateforme et ne peut pas être réactivé depuis vos paramètres.
 
 L'argent des commandes est versé directement sur votre compte Stripe puis sur votre compte bancaire. Stockman ne détient jamais ces fonds et ne prend aucune commission ; seuls les frais Stripe s'appliquent. Une commande payée en ligne est confirmée automatiquement dès que Stripe confirme le paiement ; certains moyens, comme le prélèvement SEPA, confirment avec plusieurs jours de délai : n'expédiez pas avant la confirmation. Vous pouvez rembourser tout ou partie d'une commande depuis son détail ; les frais Stripe du paiement d'origine ne sont pas automatiquement rendus. Au Sénégal, les paiements en ligne restent Wave et Orange Money.
 

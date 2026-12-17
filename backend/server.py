@@ -39634,6 +39634,7 @@ app.include_router(
     dependencies=[Depends(require_admin_access), Depends(audit_admin_request)],
 )
 from routes.stripe_connect import create_stripe_connect_router as _create_stripe_connect_router
+from routes.stripe_connect import create_stripe_connect_admin_router as _create_stripe_connect_admin_router
 
 
 async def _stripe_confirm_paid_order_cb(order: Dict[str, Any]) -> None:
@@ -39716,6 +39717,14 @@ _stripe_connect_router = _create_stripe_connect_router(
     limiter=limiter,
 )
 app.include_router(_stripe_connect_router)
+_admin_stripe_connect_router = _create_stripe_connect_admin_router(
+    db=db,
+    require_admin_access=require_admin_access,
+)
+app.include_router(
+    _admin_stripe_connect_router,
+    dependencies=[Depends(require_admin_access), Depends(audit_admin_request)],
+)
 app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 
 _is_production = os.environ.get("ENV", os.environ.get("ENVIRONMENT", "development")) == "production"

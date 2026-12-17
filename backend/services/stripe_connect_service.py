@@ -72,6 +72,12 @@ PAYMENT_METHOD_LABELS: Dict[str, str] = {
     "klarna": "Klarna",
 }
 PAYMENT_METHOD_ORDER = list(PAYMENT_METHOD_LABELS)
+# Moyens que Stripe refuse dans ``excluded_payment_method_types`` d'une session Checkout :
+# Apple Pay et Google Pay suivent la carte en Checkout hébergé, Link se masque via
+# ``wallet_options``. Les couper au niveau plateforme verrouille donc l'écran commerçant,
+# mais ne les retire du Checkout que pour Link.
+CHECKOUT_NON_EXCLUDABLE_METHODS = frozenset({"apple_pay", "google_pay", "link"})
+
 PAYMENT_METHOD_WARNINGS: Dict[str, str] = {
     "sepa_debit": (
         "Confirmation différée de plusieurs jours : la commande ne passe « payée » qu'après la "
@@ -767,6 +773,85 @@ class StripeConnectService:
         await self._sync_mirror(account_doc, doc)
         return self.status_view(account_doc, doc)
 
+    # ------------------------------------------------- platform payment methods
+    # Politique plateforme réglée par le superadmin dans l'admin Stockman, stockée dans
+    # app_settings (clé « global », comme l'essai gratuit) sous stripe_connect.platform_methods.
+    # Un moyen coupé ici est coupé pour toutes les boutiques : écran commerçant verrouillé
+    # et exclusion du Checkout. Par défaut, tous les moyens connus sont activés.
+    async def _platform_methods_settings(self) -> Dict[str, Any]:
+        doc = await self.db.app_settings.find_one({"key": "global"}, {"_id": 0, "stripe_connect": 1}) or {}
+        settings = doc.get("stripe_connect")
+        return dict(settings) if isinstance(settings, Mapping) else {}
+
+    @staticmethod
+    def _policy_from_settings(settings: Mapping[str, Any]) -> Dict[str, bool]:
+        raw = settings.get("platform_methods")
+        raw = raw if isinstance(raw, Mapping) else {}
+        # Seul un False explicite coupe un moyen ; toute autre valeur vaut « activé ».
+        return {
+            method: raw.get(method) if isinstance(raw.get(method), bool) else True
+            for method in PAYMENT_METHOD_ORDER
+        }
+
+    async def platform_methods_policy(self) -> Dict[str, bool]:
+        """Politique plateforme complète : chaque moyen connu, activé par défaut."""
+        return self._policy_from_settings(await self._platform_methods_settings())
+
+    def _platform_methods_admin_view(self, settings: Mapping[str, Any]) -> Dict[str, Any]:
+        policy = self._policy_from_settings(settings)
+        return {
+            "methods": [
+                {
+                    "id": method,
+                    "label": PAYMENT_METHOD_LABELS[method],
+                    "enabled": policy[method],
+                    "warning": PAYMENT_METHOD_WARNINGS.get(method),
+                    "warning_code": method if method in PAYMENT_METHOD_WARNINGS else None,
+                }
+                for method in PAYMENT_METHOD_ORDER
+            ],
+            "platform_methods": policy,
+            "updated_at": _iso(settings.get("updated_at")),
+            "updated_by": settings.get("updated_by"),
+        }
+
+    async def platform_methods_admin_view(self) -> Dict[str, Any]:
+        return self._platform_methods_admin_view(await self._platform_methods_settings())
+
+    async def set_platform_method(self, method: str, enabled: bool, actor: Any) -> Dict[str, Any]:
+        method_id = str(method or "").strip().lower()
+        if method_id not in PAYMENT_METHOD_LABELS:
+            raise StripeConnectError(
+                "Ce moyen de paiement n'est pas connu de Stockman.",
+                422,
+                "payment_method_unknown",
+            )
+        settings = await self._platform_methods_settings()
+        policy = self._policy_from_settings(settings)
+        desired = bool(enabled)
+        if policy[method_id] == desired:
+            return self._platform_methods_admin_view(settings)
+        if not desired and sum(policy.values()) <= 1:
+            raise StripeConnectError(
+                "Gardez au moins un moyen de paiement activé sur la plateforme, sinon plus "
+                "aucun client ne pourra payer en ligne.",
+                409,
+                "last_platform_payment_method",
+            )
+        actor_id = str(getattr(actor, "user_id", actor) or "").strip() or None
+        await self.db.app_settings.update_one(
+            {"key": "global"},
+            {
+                "$set": {
+                    f"stripe_connect.platform_methods.{method_id}": desired,
+                    "stripe_connect.updated_at": self.clock(),
+                    "stripe_connect.updated_by": actor_id,
+                }
+            },
+            upsert=True,
+        )
+        return await self.platform_methods_admin_view()
+
     # ------------------------------------------------------------------ payment methods
     async def _payment_methods_context(
         self, account_doc: Mapping[str, Any]
@@ -794,7 +879,12 @@ class StripeConnectService:
         return entries
 
     @classmethod
-    def _payment_methods_view(cls, configuration: Mapping[str, Any]) -> Dict[str, Any]:
+    def _payment_methods_view(
+        cls,
+        configuration: Mapping[str, Any],
+        platform_policy: Optional[Mapping[str, bool]] = None,
+    ) -> Dict[str, Any]:
+        policy = platform_policy or {}
         entries = cls._method_entries(configuration)
         ordered = [method for method in PAYMENT_METHOD_ORDER if method in entries]
         ordered += sorted(method for method in entries if method not in PAYMENT_METHOD_LABELS)
@@ -805,15 +895,21 @@ class StripeConnectService:
             preference = preference if isinstance(preference, Mapping) else {}
             value = preference.get("value")
             chosen = preference.get("preference")
+            # Moyen inconnu de Stockman : non géré par la politique plateforme, donc activé.
+            platform_enabled = policy.get(method, True) is not False
             methods.append(
                 {
                     "id": method,
                     "label": PAYMENT_METHOD_LABELS.get(method, method),
+                    # Coupé par l'admin Stockman pour toutes les boutiques : verrouillé ici,
+                    # même si la préférence Stripe du commerçant reste activée.
+                    "platform_enabled": platform_enabled,
                     # Disponible au paiement : préférence activée et capacité Stripe active.
-                    "available": bool(entry.get("available")),
-                    "enabled": value == "on" if value in {"on", "off"} else chosen == "on",
+                    "available": bool(entry.get("available")) and platform_enabled,
+                    "enabled": platform_enabled
+                    and (value == "on" if value in {"on", "off"} else chosen == "on"),
                     # Faux quand la plateforme bloque ce moyen : le commerçant ne peut pas le changer.
-                    "overridable": preference.get("overridable") is not False,
+                    "overridable": platform_enabled and preference.get("overridable") is not False,
                     "preference": chosen if chosen in {"on", "off", "none"} else None,
                     "warning": PAYMENT_METHOD_WARNINGS.get(method),
                     "warning_code": method if method in PAYMENT_METHOD_WARNINGS else None,
@@ -854,7 +950,7 @@ class StripeConnectService:
         configuration = await self._default_payment_method_configuration(
             gateway, str(doc["stripe_account_id"])
         )
-        return self._payment_methods_view(configuration)
+        return self._payment_methods_view(configuration, await self.platform_methods_policy())
 
     async def set_payment_method(
         self, account_doc: Mapping[str, Any], method: str, enabled: bool
@@ -865,7 +961,8 @@ class StripeConnectService:
         gateway, doc = await self._payment_methods_context(account_doc)
         stripe_account_id = str(doc["stripe_account_id"])
         configuration = await self._default_payment_method_configuration(gateway, stripe_account_id)
-        view = self._payment_methods_view(configuration)
+        policy = await self.platform_methods_policy()
+        view = self._payment_methods_view(configuration, policy)
         current = next((item for item in view["methods"] if item["id"] == method_id), None)
         if current is None:
             raise StripeConnectError(
@@ -873,6 +970,17 @@ class StripeConnectService:
                 404,
                 "payment_method_not_found",
             )
+        if not current["platform_enabled"]:
+            if enabled:
+                raise StripeConnectError(
+                    "Ce moyen de paiement est désactivé par Stockman pour toutes les boutiques. "
+                    "Vous ne pouvez pas le réactiver ici.",
+                    409,
+                    "payment_method_platform_disabled",
+                )
+            # Déjà coupé au niveau plateforme : couper reste toujours autorisé, sans appel
+            # Stripe (la préférence du commerçant resservira si la plateforme le rouvre).
+            return view
         if not current["overridable"]:
             raise StripeConnectError(
                 "Ce moyen de paiement est réglé au niveau de la plateforme et ne peut pas être "
@@ -881,6 +989,8 @@ class StripeConnectService:
                 "payment_method_not_overridable",
             )
         if not enabled and current["enabled"]:
+            # « enabled » est l'état effectif : un moyen coupé par la plateforme ne compte
+            # pas comme moyen restant pour les clients.
             others_enabled = [
                 item for item in view["methods"] if item["id"] != method_id and item["enabled"]
             ]
@@ -905,9 +1015,16 @@ class StripeConnectService:
         )
         if not updated.get("id") or not self._method_entries(updated):
             updated = await self._default_payment_method_configuration(gateway, stripe_account_id)
-        return self._payment_methods_view(updated)
+        return self._payment_methods_view(updated, policy)
 
     # ------------------------------------------------------------------ checkout
+    @staticmethod
+    def _same_platform_excluded(attempt: Mapping[str, Any], platform_excluded: Any) -> bool:
+        stored = attempt.get("platform_excluded_payment_methods")
+        # Tentative créée avant la politique plateforme : aucun moyen n'était exclu.
+        stored = stored if isinstance(stored, list) else []
+        return set(stored) == set(platform_excluded)
+
     async def _active_attempt(self, order_id: str) -> Optional[Dict[str, Any]]:
         return await self.db.stripe_connect_payments.find_one({"active_order_id": order_id}, {"_id": 0})
 
@@ -962,6 +1079,10 @@ class StripeConnectService:
         connect_doc = await self.sync_account(account_doc, connect_doc)
         if connect_doc.get("card_payments_status") != "active" or connect_doc.get("closed_at"):
             raise StripeConnectError("Cette boutique ne peut plus encaisser en ligne pour le moment.", 409, "charges_disabled")
+        # Moyens coupés par l'admin Stockman pour toutes les boutiques. L'admin ne peut pas
+        # couper le dernier moyen activé : il reste toujours au moins un moyen proposable.
+        policy = await self.platform_methods_policy()
+        platform_excluded = [method for method in PAYMENT_METHOD_ORDER if not policy[method]]
 
         order_id = str(order.get("order_id") or "")
         now = self.clock()
@@ -978,9 +1099,12 @@ class StripeConnectService:
                 )
             expires_at = _aware(existing.get("expires_at"))
             if existing.get("status") == "open" and existing.get("checkout_url") and expires_at and expires_at > now:
-                if int(existing.get("amount_minor") or 0) != amount_minor:
-                    raise StripeConnectError("Le montant de la commande a changé. Rechargez la page.", 409, "amount_changed")
-                return self._checkout_view(existing, reused=True)
+                if self._same_platform_excluded(existing, platform_excluded):
+                    if int(existing.get("amount_minor") or 0) != amount_minor:
+                        raise StripeConnectError("Le montant de la commande a changé. Rechargez la page.", 409, "amount_changed")
+                    return self._checkout_view(existing, reused=True)
+                # La politique plateforme a changé depuis l'ouverture de cette session :
+                # elle expire ci-dessous et une nouvelle session applique les exclusions.
             if existing.get("status") == "creating":
                 claim_expires = _aware(existing.get("claim_expires_at"))
                 if claim_expires and claim_expires > now:
@@ -1010,6 +1134,7 @@ class StripeConnectService:
             "amount_minor": amount_minor,
             "currency": "EUR",
             "livemode": self.expected_livemode,
+            "platform_excluded_payment_methods": platform_excluded,
             "status": "creating",
             "claim_expires_at": now + timedelta(seconds=CLAIM_TTL_SECONDS),
             "created_at": now,
@@ -1019,7 +1144,12 @@ class StripeConnectService:
             await self.db.stripe_connect_payments.insert_one(attempt)
         except DuplicateKeyError:
             concurrent = await self._active_attempt(order_id)
-            if concurrent and concurrent.get("status") == "open" and concurrent.get("checkout_url"):
+            if (
+                concurrent
+                and concurrent.get("status") == "open"
+                and concurrent.get("checkout_url")
+                and self._same_platform_excluded(concurrent, platform_excluded)
+            ):
                 return self._checkout_view(concurrent, reused=True)
             raise StripeConnectError("Le paiement est déjà en préparation. Réessayez dans quelques instants.", 409, "checkout_in_progress")
 
@@ -1035,7 +1165,8 @@ class StripeConnectService:
         params: Dict[str, Any] = {
             "mode": "payment",
             # Moyens dynamiques : aucune liste figée ici, Stripe affiche les moyens que le
-            # commerçant a activés dans sa configuration (carte, portefeuilles, Bancontact…).
+            # commerçant a activés dans sa configuration (carte, portefeuilles, Bancontact…),
+            # moins ceux coupés au niveau plateforme (exclusions ajoutées ci-dessous).
             "line_items": [
                 {
                     "quantity": 1,
@@ -1058,6 +1189,14 @@ class StripeConnectService:
             # Stripe suit la langue du navigateur du client, dans toute la zone euro.
             "locale": "auto",
         }
+        checkout_excluded = [
+            method for method in platform_excluded if method not in CHECKOUT_NON_EXCLUDABLE_METHODS
+        ]
+        if checkout_excluded:
+            params["excluded_payment_method_types"] = checkout_excluded
+        if "link" in platform_excluded:
+            # Link ne s'exclut pas comme les autres moyens : Stripe le masque ainsi.
+            params["wallet_options"] = {"link": {"display": "never"}}
         customer_email = _clean_text(order.get("customer_email"), 254)
         if customer_email and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", customer_email):
             params["customer_email"] = customer_email.lower()

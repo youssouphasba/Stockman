@@ -1059,6 +1059,8 @@ export type StripePaymentMethod = {
   available: boolean;
   enabled: boolean;
   overridable: boolean;
+  // Interrupteur plateforme Stockman : false = moyen coupé par Stockman, verrouillé ici.
+  platform_enabled?: boolean;
   preference?: string | null;
   warning?: string | null;
   warning_code?: string | null;

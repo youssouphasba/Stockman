@@ -2189,6 +2189,8 @@ export type StripePaymentMethod = {
     available: boolean;
     enabled: boolean;
     overridable: boolean;
+    // Interrupteur plateforme Stockman : false = moyen coupé par Stockman, verrouillé ici.
+    platform_enabled?: boolean;
     preference?: string | null;
     warning?: string | null;
     warning_code?: string | null;
@@ -3433,6 +3435,20 @@ export type AdminAuditEntry = {
     path_params?: Record<string, string>; query_params?: Record<string, unknown>; payload?: unknown;
 };
 
+// Moyens de paiement Stripe Connect réglés au niveau plateforme (superadmin) :
+// un moyen coupé ici n'est plus proposé aux boutiques de la zone euro.
+export type StripePlatformPaymentMethod = {
+    id: string;
+    label: string;
+    enabled: boolean;
+    warning?: string | null;
+};
+export type StripePlatformPaymentMethods = {
+    methods: StripePlatformPaymentMethod[];
+    updated_at?: string | null;
+    updated_by?: string | null;
+};
+
 export const admin = {
     getHealth: () => request<any>('/admin/health'),
     getGlobalStats: () => request<any>('/admin/stats'),
@@ -3567,6 +3583,8 @@ export const admin = {
     getMyAccess: () => request<AdminAccessView>('/admin/me/access'),
     getSignupTrial: () => request<{ months: number; days: number }>('/admin/trial-settings'),
     setSignupTrial: (months: number) => request<{ months: number; days: number }>('/admin/trial-settings', { method: 'PUT', body: { months } }),
+    getStripePlatformMethods: () => request<StripePlatformPaymentMethods>('/admin/stripe-connect/payment-methods'),
+    setStripePlatformMethod: (method: string, enabled: boolean) => request<StripePlatformPaymentMethods>(`/admin/stripe-connect/payment-methods/${encodeURIComponent(method)}`, { method: 'PUT', body: { enabled } }),
     undoTrialExtension: (userId: string, notify: boolean) => request<{ user_id: string; cancelled_months: number; trial_ends_at: string | null; subscription_status: string }>(`/admin/users/${userId}/trial-extension/undo`, { method: 'POST', body: { notify } }),
     extendTrial: (userId: string, months: number, note = '') => request<{ user_id: string; months: number; trial_ends_at: string; previous_trial_ends_at?: string | null }>(`/admin/users/${userId}/trial-extension`, { method: 'POST', body: { months, note } }),
     getTeam: () => request<{ items: AdminTeamMember[]; catalog: AdminScopeInfo[] }>('/admin/team'),

@@ -19,6 +19,7 @@ import { ADMIN_MESSAGE_ACTION_LABEL_LIMIT, ADMIN_MESSAGE_ACTION_URL_LIMIT, isAdm
 import AdminProductsPanel from './admin/AdminProductsPanel';
 import AdminCatalogPanel from './admin/AdminCatalogPanel';
 import AdminModulesPanel, { AccountModulesCard } from './admin/AdminModulesPanel';
+import AdminStripeMethodsPanel from './admin/AdminStripeMethodsPanel';
 import AdminAiHealthCard from './admin/AdminAiHealthCard';
 import AdminStoreOverviewPanel from './admin/AdminStoreOverviewPanel';
 import AppUpdateNotificationsPanel from './admin/AppUpdateNotificationsPanel';
@@ -4483,7 +4484,12 @@ export default function AdminDashboard() {
                 </div>
             )}
 
-            {activeSection === 'modules' && <AdminModulesPanel showToast={showToast} />}
+            {activeSection === 'modules' && (
+                <div className="space-y-6">
+                    <AdminModulesPanel showToast={showToast} />
+                    <AdminStripeMethodsPanel showToast={showToast} />
+                </div>
+            )}
 
             {activeSection === 'legal' && (
                 <div className="grid grid-cols-1 gap-8">

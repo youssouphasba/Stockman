@@ -7,7 +7,7 @@
 // Proposé à tous les plans, sans lien avec Wave et Orange Money (réservés au Sénégal).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, CheckCircle2, CreditCard, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CreditCard, ExternalLink, Loader2, Lock, RefreshCw } from 'lucide-react';
 import { ecommerce as ecommerceApi, type StripeConnectStatus, type StripePaymentMethod } from '../services/api';
 import { useFeedback } from './ui/Feedback';
 import Button from './ui/Button';
@@ -381,11 +381,22 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                                 <p role="alert" className="mt-3 text-sm leading-6 text-amber-200">{methodsError}</p>
                             ) : (
                                 <ul className="mt-2 divide-y divide-white/5">
-                                    {(methods || []).map((method) => (
-                                        <li key={method.id} className={`flex items-start justify-between gap-4 py-3 ${method.overridable ? '' : 'opacity-55'}`}>
+                                    {(methods || []).map((method) => {
+                                        // Moyen coupé au niveau plateforme par Stockman : verrouillé, et ce
+                                        // libellé passe avant l'avertissement SEPA/Klarna, qui ne concerne
+                                        // qu'un moyen actif.
+                                        const platformDisabled = method.platform_enabled === false;
+                                        const methodOn = !platformDisabled && method.enabled;
+                                        return (
+                                        <li key={method.id} className={`flex items-start justify-between gap-4 py-3 ${platformDisabled || !method.overridable ? 'opacity-55' : ''}`}>
                                             <div>
-                                                <p className="text-sm font-bold text-slate-100">{method.label}</p>
-                                                {method.warning ? (
+                                                <p className="flex items-center gap-1.5 text-sm font-bold text-slate-100">
+                                                    {method.label}
+                                                    {platformDisabled && <Lock className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />}
+                                                </p>
+                                                {platformDisabled ? (
+                                                    <p className="mt-0.5 text-xs leading-5 text-slate-500">{t('stripe_connect.method_platform_disabled', 'Désactivé par Stockman.')}</p>
+                                                ) : method.warning ? (
                                                     <p className="mt-0.5 flex items-start gap-1.5 text-xs leading-5 text-amber-200">
                                                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                                         {t(`stripe_connect.method_warning_${method.warning_code || method.id}`, method.warning)}
@@ -399,16 +410,17 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                                             <button
                                                 type="button"
                                                 role="switch"
-                                                aria-checked={method.enabled}
+                                                aria-checked={methodOn}
                                                 aria-label={method.label}
-                                                disabled={busy !== null || !method.overridable}
+                                                disabled={busy !== null || !method.overridable || platformDisabled}
                                                 onClick={() => void toggleMethod(method, !method.enabled)}
-                                                className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ${method.enabled ? 'bg-primary' : 'bg-white/15'}`}
+                                                className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ${methodOn ? 'bg-primary' : 'bg-white/15'}`}
                                             >
-                                                <span aria-hidden="true" className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${method.enabled ? 'left-6' : 'left-1'}`} />
+                                                <span aria-hidden="true" className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${methodOn ? 'left-6' : 'left-1'}`} />
                                             </button>
                                         </li>
-                                    ))}
+                                        );
+                                    })}
                                 </ul>
                             )}
                         </div>
