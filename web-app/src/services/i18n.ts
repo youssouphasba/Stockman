@@ -9,6 +9,7 @@ import en from '../locales/en.json';
 import fr from '../locales/fr.json';
 import { setOrderPaymentTranslator } from '../lib/orderPayment';
 import { setDenkmaShippingTranslator } from '../lib/denkmaShipping';
+import { setBoxtalShippingTranslator } from '../lib/boxtalShipping';
 import { setEcommerceAppearanceTranslator } from '../lib/ecommerceAppearance';
 import { setEcommerceDomainTranslator } from '../lib/ecommerceDomain';
 import { setEcommerceSetupTranslator } from '../lib/ecommerceSetup';
@@ -54,6 +55,7 @@ const translateShared = (key: string, fallback: string, vars?: Record<string, st
     i18n.t(key, { defaultValue: fallback, ...(vars || {}) }) as string;
 setOrderPaymentTranslator(translateShared);
 setDenkmaShippingTranslator(translateShared);
+setBoxtalShippingTranslator(translateShared);
 setEcommerceAppearanceTranslator(translateShared);
 setEcommerceDomainTranslator(translateShared);
 setEcommerceSetupTranslator(translateShared);

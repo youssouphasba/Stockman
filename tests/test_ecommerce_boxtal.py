@@ -1,0 +1,542 @@
+import asyncio
+import base64
+import hashlib
+import hmac
+import json
+import os
+import sys
+import unittest
+import unittest.mock
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import ecommerce_boxtal  # noqa: E402
+import ecommerce_payment  # noqa: E402
+from ecommerce_boxtal import BoxtalError, EcommerceBoxtalService, SecretBox, verify_signature  # noqa: E402
+from fake_mongo import FakeDatabase  # noqa: E402
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+class Clock:
+    def __init__(self):
+        self.now = datetime(2026, 12, 17, 22, 0, tzinfo=timezone.utc)
+
+    def __call__(self):
+        return self.now
+
+
+class FakeBoxtal:
+    """API Boxtal simulée : mêmes formes de réponses, sans réseau."""
+
+    def __init__(self):
+        self.calls = []
+        self.fail = {}
+        self.shipments = {}
+        self.counter = 0
+        self.label_ready = True
+        self.tracking_status = "IN_TRANSIT"
+
+    def _guard(self, name):
+        self.calls.append(name)
+        if name in self.fail:
+            raise self.fail[name]
+
+    async def content_categories(self, access_key, secret_key, environment):
+        self._guard("content_categories")
+        if access_key != "cle-acces-1234":
+            raise BoxtalError(401, "boxtal_disconnected", "Clés refusées.")
+        return {"contentCategories": [{"code": "CAT1", "label": "Vêtements"}, {"code": "CAT2", "label": "Livres"}]}
+
+    async def register_webhook(self, access_key, secret_key, environment, url, secret, events):
+        self._guard("register_webhook")
+        self.webhook_url, self.webhook_secret, self.webhook_events = url, secret, events
+        return {"id": "hook-1"}
+
+    async def create_shipping_order(self, access_key, secret_key, environment, payload):
+        self._guard("create_shipping_order")
+        self.counter += 1
+        boxtal_id = f"bxt-{self.counter}"
+        self.shipments[boxtal_id] = payload
+        return {"id": boxtal_id, "status": "CREATED", "price": {"amount": 6.42},
+                "trackingCode": f"TRK{self.counter}"}
+
+    async def shipping_order(self, access_key, secret_key, environment, boxtal_order_id):
+        self._guard("shipping_order")
+        return {"id": boxtal_order_id, "status": self.tracking_status, "trackingCode": "TRK1"}
+
+    async def cancel_shipping_order(self, access_key, secret_key, environment, boxtal_order_id):
+        self._guard("cancel_shipping_order")
+        return {}
+
+    async def shipping_document(self, access_key, secret_key, environment, boxtal_order_id, label_type=None):
+        self._guard("shipping_document")
+        if not self.label_ready:
+            raise BoxtalError(404, "boxtal_not_found", "Document pas encore prêt.")
+        return {"url": f"https://labels.example/{boxtal_order_id}.pdf"}
+
+    async def tracking(self, access_key, secret_key, environment, boxtal_order_id):
+        self._guard("tracking")
+        return {"status": self.tracking_status, "events": [{"status": self.tracking_status}]}
+
+    async def parcel_points(self, access_key, secret_key, environment, params):
+        self._guard("parcel_points")
+        self.parcel_params = params
+        return {"parcelPoints": [{
+            "code": "PP-42", "name": "Tabac de la Gare",
+            "address": {"street": "3 avenue de la Gare", "postalCode": params["postalCode"], "city": params["city"]},
+        }]}
+
+
+SENDER = {
+    "first_name": "Marie", "last_name": "Dupont", "company": "Boutique Marie",
+    "email": "marie@example.fr", "phone": "0612345678", "street": "rue des Lilas",
+    "number": "12", "postal_code": "75011", "city": "Paris", "country": "FR",
+}
+PARCEL = {"weight_kg": 0.8, "length_cm": 30, "width_cm": 20, "height_cm": 10, "content_category": "CAT1"}
+GRIDS = {
+    "relay": [{"max_weight_kg": 1, "price": 4.90}, {"max_weight_kg": 5, "price": 7.90}],
+    "home": [{"max_weight_kg": 1, "price": 6.90}, {"max_weight_kg": 5, "price": 9.90}],
+}
+ADDRESS = {
+    "first_name": "Jean", "last_name": "Martin", "street": "rue Victor Hugo", "number": "5",
+    "postal_code": "69002", "city": "Lyon", "country": "FR", "phone": "0698765432",
+    "email": "jean@example.fr",
+}
+
+
+class BoxtalServiceTest(unittest.TestCase):
+    def setUp(self):
+        self.env = unittest.mock.patch.dict(os.environ, {"BOXTAL_ENABLED": "1", "JWT_SECRET": "secret-serveur"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.db = FakeDatabase()
+        self.api = FakeBoxtal()
+        self.delivered = []
+
+        async def on_delivered(order):
+            self.delivered.append(order["order_id"])
+
+        self.service = EcommerceBoxtalService(
+            self.db, web_base_url="https://stockman.example", api=self.api,
+            box_factory=lambda: SecretBox("secret-serveur"), clock=Clock(), on_delivered=on_delivered,
+        )
+        self.account = {
+            "account_id": "acct_1", "owner_user_id": "user_1", "country_code": "FR",
+            "currency": "EUR", "ecommerce_slug": "boutique-marie", "ecommerce_enabled": True,
+        }
+        run(self.db.business_accounts.insert_one(dict(self.account)))
+
+    def fresh_account(self):
+        return run(self.db.business_accounts.find_one({"account_id": "acct_1"}, {"_id": 0}))
+
+    def connect(self):
+        return run(self.service.connect(self.fresh_account(), "cle-acces-1234", "cle-secrete-5678", "sandbox"))
+
+    def configure(self, **overrides):
+        settings = {
+            "enabled": True, "sender": dict(SENDER), "parcel": dict(PARCEL),
+            "offers": ["MONR-CpourToi", "POFR-ColissimoAccess"], "grids": GRIDS,
+            "free_shipping_threshold": 60, "label_type": "PDF_10x15",
+        }
+        settings.update(overrides)
+        return run(self.service.update_settings(self.fresh_account(), settings))
+
+    def ready(self):
+        self.connect()
+        self.configure()
+        return self.fresh_account()
+
+    def make_order(self, account, choice=None, total=40.0, status="confirmed"):
+        choice = choice or {"offer_code": "POFR-ColissimoAccess", "mode": "home", "address": dict(ADDRESS), "parcel_point": None}
+        delivery = self.service.checkout_delivery(account, choice, total)
+        order = {
+            "order_id": "eord_abc123", "order_number": "WEB-1", "account_id": "acct_1",
+            "user_id": "user_1", "status": status, "delivery": delivery,
+            "delivery_fee": delivery["fee"], "total_amount": total,
+            "amount_due": round(total + delivery["fee"], 2),
+        }
+        run(self.db.ecommerce_orders.insert_one(dict(order)))
+        return order
+
+    def fresh_order(self):
+        return run(self.db.ecommerce_orders.find_one({"order_id": "eord_abc123"}, {"_id": 0}))
+
+    # --- Flag et éligibilité -----------------------------------------------------
+
+    def test_flag_ferme_par_defaut_status_lisible(self):
+        with unittest.mock.patch.dict(os.environ, {"BOXTAL_ENABLED": ""}):
+            status = self.service.status(self.account)
+        self.assertFalse(status["platform_enabled"])
+        self.assertFalse(status["available"])
+        self.assertTrue(status["eligible"])
+        self.assertEqual(status["reason_code"], "platform_disabled")
+        self.assertEqual(len(status["offers_catalog"]), 7)
+        self.assertIn("connection", status["missing"])
+
+    def test_flag_ferme_reglages_preparables_mais_rien_propose(self):
+        self.ready()
+        with unittest.mock.patch.dict(os.environ, {"BOXTAL_ENABLED": ""}):
+            account = self.fresh_account()
+            self.assertFalse(self.service.offered(account))
+            self.assertEqual(self.service.public_options(account)["available"], False)
+            status = run(self.service.disconnect(account))
+            self.assertFalse(status["connected"])
+
+    def test_non_eligible_hors_france_euro(self):
+        account = {**self.account, "country_code": "SN", "currency": "XOF"}
+        status = self.service.status(account)
+        self.assertFalse(status["eligible"])
+        self.assertEqual(status["reason_code"], "country_currency_not_eligible")
+        with self.assertRaises(BoxtalError) as raised:
+            run(self.service.connect(account, "cle-acces-1234", "cle-secrete-5678", "production"))
+        self.assertEqual(raised.exception.status, 403)
+
+    # --- Connexion et chiffrement ---------------------------------------------------
+
+    def test_connect_chiffre_les_cles_et_ne_les_renvoie_jamais(self):
+        status = self.connect()
+        self.assertTrue(status["connected"])
+        self.assertEqual(status["key_hint"], "1234")
+        self.assertEqual(status["environment"], "sandbox")
+        self.assertTrue(status["webhook_registered"])
+        self.assertEqual(self.api.webhook_events, ["DOCUMENT_CREATED", "TRACKING_CHANGED"])
+        self.assertIn("/api/public/ecommerce/boxtal/events/", self.api.webhook_url)
+        serialized = json.dumps(status, default=str)
+        self.assertNotIn("cle-acces-1234", serialized)
+        self.assertNotIn("cle-secrete-5678", serialized)
+        stored = self.fresh_account()["ecommerce_boxtal"]
+        self.assertNotIn("cle-acces-1234", stored["access_key"])
+        self.assertNotIn("cle-secrete-5678", stored["secret_key"])
+        self.assertNotIn(self.api.webhook_secret, stored["webhook_secret"])
+        box = SecretBox("secret-serveur")
+        self.assertEqual(box.open(stored["access_key"]), "cle-acces-1234")
+
+    def test_connect_cles_refusees_rien_n_est_garde(self):
+        with self.assertRaises(BoxtalError):
+            run(self.service.connect(self.fresh_account(), "mauvaise-cle", "x", "production"))
+        self.assertFalse(self.service.status(self.fresh_account())["connected"])
+
+    def test_connect_webhook_en_echec_ne_bloque_pas(self):
+        self.api.fail["register_webhook"] = BoxtalError(502, "boxtal_error", "Échec.")
+        status = self.connect()
+        self.assertTrue(status["connected"])
+        self.assertFalse(status["webhook_registered"])
+
+    def test_disconnect_efface_les_cles_garde_les_reglages(self):
+        self.ready()
+        status = run(self.service.disconnect(self.fresh_account()))
+        self.assertFalse(status["connected"])
+        self.assertFalse(status["enabled"])
+        self.assertEqual(status["sender"]["city"], "Paris")
+        self.assertEqual(status["offers"], ["MONR-CpourToi", "POFR-ColissimoAccess"])
+        stored = self.fresh_account()["ecommerce_boxtal"]
+        self.assertNotIn("access_key", stored)
+        self.assertNotIn("webhook_secret", stored)
+
+    def test_content_categories(self):
+        self.connect()
+        result = run(self.service.content_categories(self.fresh_account()))
+        self.assertEqual(result["categories"][0], {"code": "CAT1", "label": "Vêtements"})
+
+    # --- Réglages ---------------------------------------------------------------------
+
+    def test_settings_validation(self):
+        self.connect()
+        bad_grids = {"relay": [{"max_weight_kg": 5, "price": 7.9}, {"max_weight_kg": 1, "price": 4.9}], "home": GRIDS["home"]}
+        with self.assertRaises(BoxtalError):
+            self.configure(grids=bad_grids)
+        with self.assertRaises(BoxtalError):
+            self.configure(grids={"relay": [{"max_weight_kg": 1, "price": -1}], "home": GRIDS["home"]})
+        with self.assertRaises(BoxtalError):
+            self.configure(offers=[])
+        with self.assertRaises(BoxtalError):
+            self.configure(sender={**SENDER, "city": ""})
+        with self.assertRaises(BoxtalError):
+            self.configure(offers=["INCONNUE-1"])
+        with self.assertRaises(BoxtalError):
+            self.configure(free_shipping_threshold=-5)
+        status = self.configure()
+        self.assertTrue(status["setup_complete"])
+        self.assertEqual(status["reason_code"], "active")
+        self.assertTrue(self.service.offered(self.fresh_account()))
+
+    def test_settings_active_sans_connexion_refuse(self):
+        with self.assertRaises(BoxtalError) as raised:
+            self.configure()
+        self.assertEqual(raised.exception.code, "boxtal_not_connected")
+
+    # --- Vitrine et commande -------------------------------------------------------------
+
+    def test_options_publiques_grille_et_franco(self):
+        account = self.ready()
+        options = self.service.public_options(account)
+        self.assertTrue(options["available"])
+        self.assertEqual(options["free_shipping_threshold"], 60)
+        fees = {option["offer_code"]: option["fee"] for option in options["options"]}
+        # Poids par défaut 0,8 kg : première tranche de chaque grille.
+        self.assertEqual(fees, {"MONR-CpourToi": 4.90, "POFR-ColissimoAccess": 6.90})
+
+    def test_checkout_fee_serveur_et_franco(self):
+        account = self.ready()
+        delivery = self.service.checkout_delivery(
+            account, {"offer_code": "POFR-ColissimoAccess", "address": dict(ADDRESS)}, 40.0)
+        self.assertEqual(delivery["fee"], 6.90)
+        self.assertEqual(delivery["status"], "pending")
+        self.assertEqual(delivery["provider"], "boxtal")
+        franco = self.service.checkout_delivery(
+            account, {"offer_code": "POFR-ColissimoAccess", "address": dict(ADDRESS)}, 60.0)
+        self.assertEqual(franco["fee"], 0.0)
+
+    def test_checkout_offre_non_activee_refusee(self):
+        account = self.ready()
+        with self.assertRaises(BoxtalError):
+            self.service.checkout_delivery(
+                account, {"offer_code": "CHRP-Chrono18", "address": dict(ADDRESS)}, 40.0)
+
+    def test_checkout_relais_sans_code_refuse(self):
+        account = self.ready()
+        with self.assertRaises(BoxtalError) as raised:
+            self.service.checkout_delivery(account, {
+                "offer_code": "MONR-CpourToi", "address": dict(ADDRESS), "parcel_point": None,
+            }, 40.0)
+        self.assertEqual(raised.exception.code, "boxtal_parcel_point")
+        delivery = self.service.checkout_delivery(account, {
+            "offer_code": "MONR-CpourToi", "address": dict(ADDRESS),
+            "parcel_point": {"code": "PP-42", "name": "Tabac de la Gare", "street": "3 avenue de la Gare",
+                             "postal_code": "69002", "city": "Lyon"},
+        }, 40.0)
+        self.assertEqual(delivery["mode"], "relay")
+        self.assertEqual(delivery["fee"], 4.90)
+        self.assertIn("Tabac de la Gare", ecommerce_boxtal.address_label(delivery))
+
+    def test_checkout_domicile_adresse_incomplete_refusee(self):
+        account = self.ready()
+        with self.assertRaises(BoxtalError):
+            self.service.checkout_delivery(account, {
+                "offer_code": "POFR-ColissimoAccess", "address": {**ADDRESS, "street": ""},
+            }, 40.0)
+
+    def test_parcel_points_reseau_mappe(self):
+        account = self.ready()
+        result = run(self.service.parcel_points(account, "MONR-CpourToi", "69002", "Lyon"))
+        self.assertEqual(self.api.parcel_params["network"], "MONR")
+        self.assertEqual(result["points"][0]["code"], "PP-42")
+        self.assertEqual(result["points"][0]["name"], "Tabac de la Gare")
+        with self.assertRaises(BoxtalError):
+            run(self.service.parcel_points(account, "POFR-ColissimoAccess", "69002", "Lyon"))
+
+    def test_paiement_a_la_livraison_conserve_avec_boxtal(self):
+        account = {**self.account, "ecommerce_pay_on_delivery": True}
+        # Sans moyen structuré, la boutique garde ses consignes ; avec Stripe actif,
+        # le paiement à la livraison reste proposé pour Boxtal, retiré pour Denkma.
+        account.update({"ecommerce_stripe_enabled": True, "ecommerce_stripe_charges_enabled": True})
+        with unittest.mock.patch.dict(os.environ, {"STRIPE_CONNECT_ENABLED": "1"}):
+            boxtal_options = ecommerce_payment.public_options(account, denkma_delivery=False)
+            denkma_options = ecommerce_payment.public_options(account, denkma_delivery=True)
+        self.assertTrue(boxtal_options["on_delivery"])
+        self.assertFalse(denkma_options["on_delivery"])
+
+    # --- Expédition ------------------------------------------------------------------------
+
+    def test_ship_idempotent_et_etiquette(self):
+        account = self.ready()
+        order = self.make_order(account)
+        delivery = run(self.service.ship(account, order, {}))
+        self.assertEqual(delivery["boxtal_order_id"], "bxt-1")
+        self.assertEqual(delivery["status"], "label_created")
+        self.assertEqual(delivery["label_price"], 6.42)
+        self.assertEqual(delivery["label_url"], "https://labels.example/bxt-1.pdf")
+        payload = self.api.shipments["bxt-1"]
+        self.assertEqual(payload["externalId"], "eord_abc123")
+        self.assertEqual(payload["offerCode"], "POFR-ColissimoAccess")
+        self.assertEqual(payload["recipient"]["postalCode"], "69002")
+        again = run(self.service.ship(account, self.fresh_order(), {}))
+        self.assertEqual(again["boxtal_order_id"], "bxt-1")
+        self.assertEqual(self.api.calls.count("create_shipping_order"), 1)
+
+    def test_ship_relais_pickup_point_code(self):
+        account = self.ready()
+        order = self.make_order(account, choice={
+            "offer_code": "MONR-CpourToi", "address": dict(ADDRESS),
+            "parcel_point": {"code": "PP-42", "name": "Tabac", "street": "3 avenue",
+                             "postal_code": "69002", "city": "Lyon"},
+        })
+        run(self.service.ship(account, order, {"weight_kg": 2.0}))
+        payload = self.api.shipments["bxt-1"]
+        self.assertEqual(payload["pickupPointCode"], "PP-42")
+        self.assertEqual(payload["parcel"]["weight"], 2.0)
+
+    def test_ship_commande_non_confirmee_refuse(self):
+        account = self.ready()
+        order = self.make_order(account, status="pending")
+        with self.assertRaises(BoxtalError):
+            run(self.service.ship(account, order, {}))
+
+    def test_ship_etiquette_pas_prete_ne_bloque_pas(self):
+        account = self.ready()
+        self.api.label_ready = False
+        order = self.make_order(account)
+        delivery = run(self.service.ship(account, order, {}))
+        self.assertIsNone(delivery["label_url"])
+        self.assertEqual(run(self.service.label(account, self.fresh_order())), {"label_url": None})
+        self.api.label_ready = True
+        result = run(self.service.label(account, self.fresh_order()))
+        self.assertEqual(result["label_url"], "https://labels.example/bxt-1.pdf")
+
+    def test_refresh_delivered_convertit(self):
+        account = self.ready()
+        order = self.make_order(account)
+        run(self.service.ship(account, order, {}))
+        self.api.tracking_status = "DELIVERED"
+        delivery = run(self.service.refresh(account, self.fresh_order()))
+        self.assertEqual(delivery["status"], "delivered")
+        self.assertEqual(self.delivered, ["eord_abc123"])
+
+    def test_cancel_done_refused_pending(self):
+        account = self.ready()
+        order = self.make_order(account)
+        run(self.service.ship(account, order, {}))
+        delivery = run(self.service.cancel_shipment(account, self.fresh_order()))
+        self.assertEqual(delivery["cancel_state"], "done")
+        self.assertEqual(delivery["status"], "cancelled")
+
+        run(self.db.ecommerce_orders.update_one(
+            {"order_id": "eord_abc123"},
+            {"$set": {"delivery.status": "label_created", "delivery.cancel_state": None}}))
+        self.api.fail["cancel_shipping_order"] = BoxtalError(422, "boxtal_refused", "Colis déjà déposé.")
+        delivery = run(self.service.cancel_shipment(account, self.fresh_order()))
+        self.assertEqual(delivery["cancel_state"], "refused")
+        self.assertEqual(delivery["status"], "label_created")
+
+        self.api.fail["cancel_shipping_order"] = BoxtalError(503, "boxtal_unreachable", "Injoignable.")
+        delivery = run(self.service.cancel_shipment(account, self.fresh_order()))
+        self.assertEqual(delivery["cancel_state"], "pending")
+
+    def test_cancel_order_sans_etiquette_sans_appel(self):
+        account = self.ready()
+        order = self.make_order(account)
+        delivery = run(self.service.cancel_order(account, order))
+        self.assertEqual(delivery["status"], "pending")
+        self.assertNotIn("cancel_shipping_order", self.api.calls)
+
+    def test_return_domicile_commercant_idempotent(self):
+        account = self.ready()
+        order = self.make_order(account, choice={
+            "offer_code": "MONR-CpourToi", "address": dict(ADDRESS),
+            "parcel_point": {"code": "PP-42", "name": "Tabac", "street": "3 avenue",
+                             "postal_code": "69002", "city": "Lyon"},
+        })
+        delivery = run(self.service.return_shipment(account, order, {}))
+        self.assertEqual(delivery["return"]["boxtal_order_id"], "bxt-1")
+        payload = self.api.shipments["bxt-1"]
+        self.assertEqual(payload["externalId"], "eord_abc123-return")
+        # Commande relais : retour à domicile du commerçant, offre domicile activée.
+        self.assertEqual(payload["offerCode"], "POFR-ColissimoAccess")
+        self.assertEqual(payload["recipient"]["city"], "Paris")
+        self.assertEqual(payload["sender"]["city"], "Lyon")
+        again = run(self.service.return_shipment(account, self.fresh_order(), {}))
+        self.assertEqual(again["return"]["boxtal_order_id"], "bxt-1")
+        self.assertEqual(self.api.calls.count("create_shipping_order"), 1)
+
+    # --- Webhooks ----------------------------------------------------------------------------
+
+    def hook(self):
+        stored = self.fresh_account()["ecommerce_boxtal"]
+        return stored["hook_id"], self.api.webhook_secret
+
+    def signed(self, secret, payload, encoding="hex"):
+        raw = json.dumps(payload).encode("utf-8")
+        digest = hmac.new(secret.encode("utf-8"), raw, hashlib.sha256).digest()
+        if encoding == "hex":
+            signature = digest.hex()
+        elif encoding == "upper":
+            signature = "sha256=" + digest.hex().upper()
+        else:
+            signature = base64.b64encode(digest).decode("ascii")
+        return raw, signature
+
+    def test_webhook_document_et_tracking_idempotent(self):
+        account = self.ready()
+        order = self.make_order(account)
+        run(self.service.ship(account, order, {}))
+        hook_id, secret = self.hook()
+        raw, signature = self.signed(secret, {
+            "id": "evt-1", "type": "DOCUMENT_CREATED",
+            "data": {"externalId": "eord_abc123", "documentUrl": "https://labels.example/doc.pdf"},
+        })
+        result = run(self.service.handle_event(hook_id, signature, raw))
+        self.assertTrue(result["handled"])
+        self.assertEqual(self.fresh_order()["delivery"]["label_url"], "https://labels.example/doc.pdf")
+        duplicate = run(self.service.handle_event(hook_id, signature, raw))
+        self.assertTrue(duplicate["duplicate"])
+
+        raw, signature = self.signed(secret, {
+            "id": "evt-2", "type": "TRACKING_CHANGED",
+            "data": {"externalId": "eord_abc123", "status": "DELIVERED", "trackingCode": "TRK9"},
+        }, encoding="base64")
+        run(self.service.handle_event(hook_id, signature, raw))
+        delivery = self.fresh_order()["delivery"]
+        self.assertEqual(delivery["status"], "delivered")
+        self.assertEqual(delivery["tracking_code"], "TRK9")
+        self.assertEqual(self.delivered, ["eord_abc123"])
+
+    def test_webhook_signature_invalide_et_commande_inconnue(self):
+        account = self.ready()
+        self.make_order(account)
+        hook_id, secret = self.hook()
+        raw, _ = self.signed(secret, {"id": "evt-x", "type": "TRACKING_CHANGED", "data": {}})
+        with self.assertRaises(BoxtalError) as raised:
+            run(self.service.handle_event(hook_id, "signature-fausse", raw))
+        self.assertEqual(raised.exception.status, 401)
+        raw, signature = self.signed(secret, {
+            "id": "evt-y", "type": "TRACKING_CHANGED",
+            "data": {"externalId": "eord_inconnue", "status": "DELIVERED"},
+        }, encoding="upper")
+        self.assertEqual(run(self.service.handle_event(hook_id, signature, raw)), {"handled": False})
+
+    def test_webhook_ferme_sans_secret(self):
+        self.ready()
+        hook_id, secret = self.hook()
+        stored = self.fresh_account()["ecommerce_boxtal"]
+        stored.pop("webhook_secret")
+        run(self.db.business_accounts.update_one(
+            {"account_id": "acct_1"}, {"$set": {"ecommerce_boxtal": stored}}))
+        raw, signature = self.signed(secret, {"id": "evt-1", "type": "TRACKING_CHANGED", "data": {}})
+        with self.assertRaises(BoxtalError) as raised:
+            run(self.service.handle_event(hook_id, signature, raw))
+        self.assertEqual(raised.exception.code, "boxtal_webhook_closed")
+
+    def test_verify_signature_encodages(self):
+        raw = b'{"type":"TRACKING_CHANGED"}'
+        digest = hmac.new(b"secret", raw, hashlib.sha256).digest()
+        self.assertTrue(verify_signature("secret", digest.hex(), raw))
+        self.assertTrue(verify_signature("secret", "sha256=" + digest.hex().upper(), raw))
+        self.assertTrue(verify_signature("secret", base64.b64encode(digest).decode(), raw))
+        self.assertFalse(verify_signature("secret", digest.hex(), b"autre"))
+        self.assertFalse(verify_signature("", digest.hex(), raw))
+
+    # --- Action requise -------------------------------------------------------------------------
+
+    def test_action_required_exclut_boxtal_en_cours(self):
+        query = ecommerce_payment.action_required_query()
+        from fake_mongo import matches
+
+        ready_with_label = {"status": "ready", "delivery": {"provider": "boxtal", "boxtal_order_id": "bxt-1", "status": "label_created"}}
+        ready_without_label = {"status": "ready", "delivery": {"provider": "boxtal", "boxtal_order_id": None, "status": "pending"}}
+        ready_denkma = {"status": "ready", "delivery": {"provider": "denkma"}}
+        ready_manual = {"status": "ready", "delivery": None}
+        self.assertFalse(matches(ready_with_label, query))
+        self.assertTrue(matches(ready_without_label, query))
+        self.assertFalse(matches(ready_denkma, query))
+        self.assertTrue(matches(ready_manual, query))
+
+
+if __name__ == "__main__":
+    unittest.main()

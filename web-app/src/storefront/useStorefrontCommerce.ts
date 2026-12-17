@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { StorefrontPayload, StorefrontProduct } from './types';
 import { usePlacedOrder } from './OrderPayment';
+import type { BoxtalDeliveryChoice } from './BoxtalDelivery';
 import { usePersistentCart } from './productLinks';
 
 export type CartLine = { product: StorefrontProduct; quantity: number };
@@ -87,7 +88,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
     const total = useMemo(() => lines.reduce((sum, line) => sum + line.product.selling_price * line.quantity, 0), [lines]);
     const count = useMemo(() => lines.reduce((sum, line) => sum + line.quantity, 0), [lines]);
 
-    const submitOrder = useCallback(async (form: OrderForm, delivery?: { destination_session_id: string } | null, paymentMethod?: string | null) => {
+    const submitOrder = useCallback(async (form: OrderForm, delivery?: { destination_session_id: string } | { boxtal: BoxtalDeliveryChoice } | null, paymentMethod?: string | null) => {
         if (preview) {
             setOrder({ ...IDLE, error: PREVIEW_ORDER_DISABLED });
             return false;
@@ -99,10 +100,12 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                 customer_name: form.name.trim(),
                 customer_phone: form.phone.trim() || null,
                 customer_email: form.email.trim() || null,
-                customer_address: form.address.trim() || null,
+                customer_address: form.address.trim() || (delivery && 'boxtal' in delivery
+                    ? [delivery.boxtal.address.number, delivery.boxtal.address.street, delivery.boxtal.address.postal_code, delivery.boxtal.address.city, delivery.boxtal.address.country].filter(Boolean).join(' ')
+                    : null),
                 notes: form.notes.trim() || null,
                 items: lines.map((line) => ({ product_id: line.product.product_id, quantity: line.quantity })),
-                ...(delivery ? { delivery: { provider: 'denkma', destination_session_id: delivery.destination_session_id } } : {}),
+                ...(delivery ? { delivery: 'boxtal' in delivery ? delivery.boxtal : { provider: 'denkma', destination_session_id: delivery.destination_session_id } } : {}),
                 ...(paymentMethod ? { payment_method: paymentMethod } : {}),
             });
             if (!response.ok) throw new Error(await readError(response, "Impossible d'envoyer la commande."));
