@@ -9,6 +9,8 @@ import { Loader2, RefreshCw, Zap } from 'lucide-react';
 import { ecommerce as ecommerceApi, type StripeRefundReason } from '../services/api';
 import Modal from './Modal';
 import DenkmaShipDialog from './DenkmaShipDialog';
+import BoxtalOrderCard from './BoxtalOrderCard';
+import { boxtalDelivery } from '../lib/boxtalShipping';
 import { amountDue, canShipWithDenkma, collectionCode, denkmaDelivery, denkmaDestination, denkmaState } from '../lib/denkmaShipping';
 import {
     canRefundStripe,
@@ -263,7 +265,7 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
                             </div>
                             <div className="text-right">
                                 <p className="text-xl font-black text-primary">{formatCurrency(amountDue(order))}</p>
-                                {denkmaDelivery(order) && <p className="text-xs text-slate-400">dont livraison {formatCurrency(order.delivery_fee || denkmaDelivery(order)?.fee || 0)}</p>}
+                                {(denkmaDelivery(order) || boxtalDelivery(order)) && <p className="text-xs text-slate-400">dont livraison {formatCurrency(order.delivery_fee ?? denkmaDelivery(order)?.fee ?? boxtalDelivery(order)?.fee ?? 0)}</p>}
                                 <p className="text-xs text-slate-500">{formatDate(order.created_at)}</p>
                             </div>
                         </div>
@@ -344,6 +346,13 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
                                     Actualiser le suivi
                                 </button>
                             </div>
+                        )}
+                        {boxtalDelivery(order) && (
+                            <BoxtalOrderCard
+                                order={order}
+                                formatAmount={(amount) => formatCurrency(amount)}
+                                onUpdated={(updated) => setWebOrders((current) => current.map((item) => (item.order_id === updated.order_id ? updated : item)))}
+                            />
                         )}
                         {(() => {
                             // Une seule étape mise en avant ; les autres gestes restent disponibles, en retrait.

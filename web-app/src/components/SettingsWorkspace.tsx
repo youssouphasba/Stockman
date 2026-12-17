@@ -43,6 +43,7 @@ import EcommercePaymentSettings from './EcommercePaymentSettings';
 import StripeConnectPanel from './StripeConnectPanel';
 import type { StripeConnectStatus } from '../services/api';
 import DenkmaSettingsPanel from './DenkmaSettingsPanel';
+import BoxtalSettingsPanel from './BoxtalSettingsPanel';
 import RestaurantServiceSettingsPanel from './RestaurantServiceSettingsPanel';
 
 type SettingsWorkspaceProps = {
@@ -248,6 +249,9 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const [ecommerceStep, setEcommerceStep] = useState<EcommerceStepId | null>(null);
     // État Stripe Connect relu par le panneau carte ; il nourrit le résumé de l'étape Paiement.
     const [stripeStatus, setStripeStatus] = useState<StripeConnectStatus | null>(null);
+    // Livraison Boxtal connectée, complète et activée : l'étape livraison est alors validée,
+    // même sans consignes de livraison écrites.
+    const [boxtalReady, setBoxtalReady] = useState(false);
     const [sector, setSector] = useState('');
     const [foodProfile, setFoodProfile] = useState<string | null>(null);
 
@@ -943,8 +947,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 <EcommerceStep
                                     icon={<Truck size={18} />}
                                     title="Livraison"
-                                    summary={(ecommerceDraft.delivery_info || '').trim() ? 'Consignes renseignées' : 'Consignes à compléter'}
-                                    incomplete={!(ecommerceDraft.delivery_info || '').trim()}
+                                    summary={boxtalReady || ecommerceSite?.boxtal_delivery ? 'Livraison Boxtal proposée à vos clients' : (ecommerceDraft.delivery_info || '').trim() ? 'Consignes renseignées' : 'Consignes à compléter'}
+                                    incomplete={!boxtalReady && !ecommerceSite?.boxtal_delivery && !(ecommerceDraft.delivery_info || '').trim()}
                                     open={ecommerceStep === 'delivery'}
                                     onToggle={() => toggleEcommerceStep('delivery')}
                                 >
@@ -955,6 +959,12 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         canEdit={canManageOrgSettings && !webConsultationOnly}
                                         readOnlyMessage={webConsultationOnly ? "Starter et Pro connectent Denkma depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier la livraison Denkma."}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
+                                    />
+                                    <BoxtalSettingsPanel
+                                        canEdit={canManageOrgSettings && !webConsultationOnly}
+                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent la livraison Boxtal depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier la livraison Boxtal."}
+                                        onNotice={(tone, message) => setBanner({ tone, message })}
+                                        onStatusChange={(status) => setBoxtalReady(Boolean(status?.connected && status.enabled && status.setup_complete))}
                                     />
                                 </EcommerceStep>
 
