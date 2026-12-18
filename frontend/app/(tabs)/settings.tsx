@@ -46,6 +46,7 @@ import StoreSelector from '../../components/StoreSelector';
 import EcommerceAppearanceEditor from '../../components/EcommerceAppearanceEditor';
 import EcommerceDomainCard from '../../components/EcommerceDomainCard';
 import MarketingSettingsCard from '../../components/MarketingSettingsCard';
+import CustomerAccountsCard from '../../components/CustomerAccountsCard';
 import EcommercePaymentCard from '../../components/EcommercePaymentCard';
 import DenkmaSettingsCard from '../../components/DenkmaSettingsCard';
 import BoxtalSettingsCard from '../../components/BoxtalSettingsCard';
@@ -230,7 +231,7 @@ function SettingsAccordionSection({
   );
 }
 
-type EcommerceStepId = 'products' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain' | 'marketing';
+type EcommerceStepId = 'products' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain' | 'customer-accounts' | 'marketing';
 
 // Version affichée dans « À propos » : numéro de l'application, puis la mise à jour à distance en cours
 // d'exécution. Cela permet de vérifier d'un coup d'œil qu'une publication OTA est bien appliquée.
@@ -1494,6 +1495,18 @@ export default function SettingsScreen() {
             colors={colors}
           >
             <EcommerceDomainCard site={ecommerceSite} canEdit={canManageStoreSettings} styles={styles} onSiteChange={handleDomainChange} onFeedback={showFeedback} />
+          </EcommerceStep>
+
+          <EcommerceStep
+            title="Comptes clients et avis"
+            summary="Connexion par code e-mail, commandes, adresses, avis modérés"
+            icon="people-outline"
+            open={ecommerceStep === 'customer-accounts'}
+            onToggle={() => toggleEcommerceStep('customer-accounts')}
+            styles={styles}
+            colors={colors}
+          >
+            <CustomerAccountsCard canEdit={canManageStoreSettings} onFeedback={showFeedback} />
           </EcommerceStep>
 
           <EcommerceStep

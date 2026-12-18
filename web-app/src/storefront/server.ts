@@ -25,6 +25,7 @@ export type PublicProductPayload = {
         category?: string | null;
         available: boolean;
         updated_at?: string | null;
+        reviews?: { count: number; average: number | null };
     };
 };
 
@@ -211,6 +212,10 @@ export function productJsonLd(payload: PublicProductPayload, origin: string) {
         ...(product.description ? { description: shortText(product.description, 5000) } : {}),
         ...(image ? { image: [image] } : {}),
         ...(product.category ? { category: product.category } : {}),
+        // Note moyenne des avis approuvés seulement ; aucun avis, aucune note inventée.
+        ...(product.reviews && product.reviews.count > 0 && product.reviews.average != null
+            ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: product.reviews.average, reviewCount: product.reviews.count } }
+            : {}),
         offers: {
             '@type': 'Offer',
             url: productCanonical(payload),

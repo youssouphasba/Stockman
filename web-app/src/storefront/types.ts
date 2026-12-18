@@ -44,6 +44,8 @@ export type StorefrontProduct = {
     updated_at?: string | null;
     // Rang de ventes relatif (ordre seulement), jamais le nombre exact vendu.
     sales_count?: number;
+    // Note moyenne des avis approuvés ; count 0 : aucun avis publié.
+    reviews?: { count: number; average: number | null };
 };
 
 export type StorefrontSite = {
@@ -90,6 +92,8 @@ export type StorefrontSite = {
     // Faux : « Disponible » sans nombre exact, et pas de badge « Plus que X ».
     show_stock_quantity?: boolean;
     // Pixels du commerçant seulement (aucun pixel Stockman), chargés après consentement.
+    // Comptes clients (code e-mail) et avis modérés, si le commerçant les laisse ouverts.
+    customer_accounts?: { enabled: boolean; reviews_enabled: boolean; reviews_require_verified?: boolean };
     marketing?: {
         pixels: { channel: 'meta' | 'google' | 'tiktok' | 'snap'; id: string }[];
         consent_required: boolean;

@@ -47,6 +47,7 @@ import DenkmaSettingsPanel from './DenkmaSettingsPanel';
 import BoxtalSettingsPanel from './BoxtalSettingsPanel';
 import ShippingPromotionsPanel from './ShippingPromotionsPanel';
 import MarketingSettingsPanel from './MarketingSettingsPanel';
+import CustomerAccountsPanel from './CustomerAccountsPanel';
 import InvoiceLegalFields from './InvoiceLegalFields';
 import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../utils/invoiceLegal';
 import RestaurantServiceSettingsPanel from './RestaurantServiceSettingsPanel';
@@ -176,7 +177,7 @@ function Notice({ title, text }: { title: string; text: string }) {
     );
 }
 
-type EcommerceStepId = 'products' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain' | 'marketing';
+type EcommerceStepId = 'products' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain' | 'customer-accounts' | 'marketing';
 
 // Rubrique repliable des réglages du site : le résumé indique l'état actuel sans avoir à l'ouvrir.
 // Le contenu n'est monté qu'à la première ouverture, puis reste monté pour ne perdre aucune saisie.
@@ -1049,6 +1050,19 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                             setEcommerceSite(next);
                                             window.dispatchEvent(new Event('ecommerce:changed'));
                                         }}
+                                        onNotice={(tone, message) => setBanner({ tone, message })}
+                                    />
+                                </EcommerceStep>
+                                <EcommerceStep
+                                    icon={<Link2 size={18} />}
+                                    title="Comptes clients et avis"
+                                    summary="Connexion par code e-mail, commandes, adresses, avis modérés"
+                                    open={ecommerceStep === 'customer-accounts'}
+                                    onToggle={() => toggleEcommerceStep('customer-accounts')}
+                                >
+                                    <CustomerAccountsPanel
+                                        canEdit={canManageOrgSettings && !webConsultationOnly}
+                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro modèrent les avis depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de gérer les comptes clients et les avis."}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
                                     />
                                 </EcommerceStep>

@@ -15,6 +15,7 @@ import {
     type MerchantDestination,
 } from './MerchantDelivery';
 import { AbandonedConsent } from './marketing';
+import { RatingSummary, cachedCustomer } from './CustomerAccount';
 
 export type CardStyle = 'minimal' | 'bordered' | 'portrait';
 
@@ -89,6 +90,7 @@ export function ProductCard({ product, cardStyle, currency, outline, showStockQu
                         <span className="ml-2 font-normal text-[var(--sf-muted)] line-through">{formatAmount(product.compare_at_price, currency)}</span>
                     )}
                 </p>
+                <RatingSummary product={product} />
                 {bordered && (
                     <p className={`mt-1 text-xs font-medium ${product.available ? 'text-[var(--sf-muted)]' : 'text-[var(--sf-text)]'}`}>
                         {product.available ? 'Disponible' : 'Rupture de stock'}
@@ -124,7 +126,7 @@ function useEscape(onClose: () => void) {
     }, [onClose]);
 }
 
-export function ProductDialog({ product, currency, outline, cartQuantities = {}, onClose, onAdd, share, related = [], onOpenRelated }: {
+export function ProductDialog({ product, currency, outline, cartQuantities = {}, onClose, onAdd, share, related = [], onOpenRelated, reviews }: {
     product: StorefrontProduct;
     currency: string;
     outline: boolean;
@@ -136,6 +138,8 @@ export function ProductDialog({ product, currency, outline, cartQuantities = {},
     // Produits de la même catégorie : un clic ouvre leur fiche à la place de celle-ci.
     related?: StorefrontProduct[];
     onOpenRelated?: (product: StorefrontProduct) => void;
+    // Avis clients du produit, sous la description.
+    reviews?: React.ReactNode;
 }) {
     const closeRef = useRef<HTMLButtonElement>(null);
     const [quantity, setQuantity] = useState(1);
@@ -185,6 +189,7 @@ export function ProductDialog({ product, currency, outline, cartQuantities = {},
                     <ProductGallery product={product} image={shownImage} onSelect={setGalleryImage} />
                     {product.description && <p className="mt-5 whitespace-pre-line text-sm leading-7 text-[var(--sf-text)]">{product.description}</p>}
                     {share && <div className="mt-5">{share}</div>}
+                    {reviews}
                     {related.length > 0 && onOpenRelated && (
                         <div className="mt-8">
                             <h3 className="text-sm font-semibold [font-family:var(--sf-font-heading)]">Dans la même catégorie</h3>
@@ -267,6 +272,19 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
 }) {
     const [form, setForm] = useState<OrderForm>(EMPTY_ORDER);
     const closeRef = useRef<HTMLButtonElement>(null);
+    // Client connecté : ses coordonnées et son adresse par défaut préremplissent la commande.
+    useEffect(() => {
+        const customer = cachedCustomer(site.slug);
+        if (!customer) return;
+        const address = customer.addresses.find((item) => item.is_default) || customer.addresses[0];
+        setForm((current) => ({
+            name: current.name || customer.name || address?.name || '',
+            phone: current.phone || customer.phone || address?.phone || '',
+            email: current.email || customer.email || '',
+            address: current.address || [address?.street, address?.postal_code, address?.city].filter(Boolean).join(', '),
+            notes: current.notes,
+        }));
+    }, [site.slug]);
     useEscape(onClose);
     useEffect(() => { closeRef.current?.focus(); }, []);
     const currency = site.currency || 'XOF';

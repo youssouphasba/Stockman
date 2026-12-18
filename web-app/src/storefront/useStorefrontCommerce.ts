@@ -12,6 +12,7 @@ import { boxtalOrderSuccessMessage, validateBoxtalAddress } from '../lib/boxtalS
 import { usePersistentCart } from './productLinks';
 import { checkoutFingerprint, checkoutKeyFor, type CheckoutKeyState } from './checkout';
 import { orderAttribution, trackCommerce } from './marketing';
+import { customerToken } from './CustomerAccount';
 
 export type CartLine = { key: string; product: StorefrontProduct; quantity: number };
 export type OrderForm = { name: string; phone: string; email: string; address: string; notes: string };
@@ -144,7 +145,12 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
             };
             const attempt = checkoutKeyFor(checkoutKey.current, checkoutFingerprint(body));
             checkoutKey.current = attempt.state;
-            const response = await postJson(`/api/public/ecommerce/${slug}/orders`, body, { 'X-Idempotency-Key': attempt.key });
+            const accountToken = customerToken(slug);
+            const response = await postJson(`/api/public/ecommerce/${slug}/orders`, body, {
+                'X-Idempotency-Key': attempt.key,
+                // Commande rattachée au compte client connecté (historique, achat vérifié).
+                ...(accountToken ? { Authorization: `Bearer ${accountToken}` } : {}),
+            });
             if (!response.ok) throw new Error(await readError(response, "Impossible d'envoyer la commande."));
             const data = await response.json();
             checkoutKey.current = null;

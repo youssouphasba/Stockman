@@ -123,3 +123,13 @@ locale, en plus de Boxtal et Denkma. La section « Promotions et codes promo »
 règle codes et remises automatiques (dates, limites, minimum, produits ou
 catégories, cumul explicite) et affiche le suivi : usage, remises, panier
 moyen et modes de livraison. Le serveur recalcule tout à la commande.
+
+### Comptes clients et avis produits
+
+Dans l'étape « Comptes clients et avis » de la boutique en ligne : vos clients
+se connectent par code e-mail sans mot de passe (compte créé à la première
+connexion, historique des commandes passées avec cet e-mail, adresses,
+favoris). Les avis produits (1 à 5 étoiles) sont modérés par vous avant
+publication, sauf achats vérifiés si vous activez leur publication
+automatique ; vous pouvez aussi réserver les avis aux achats vérifiés et
+répondre publiquement à un avis.

@@ -21,6 +21,10 @@ import {
   type MerchantDestination,
 } from '../../../storefront/MerchantDelivery';
 import { Building2, Grid2X2, Heart, Mail, MapPin, Menu, MessageSquare, Minus, Phone, Plus, Search, Send, ShoppingBag, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import {
+  AccountButton, CustomerAccountProvider, ProductReviews, RatingSummary,
+  cachedCustomer, customerToken, syncFavoriteToAccount,
+} from '../../../storefront/CustomerAccount';
 
 type PublicProduct = StorefrontProduct;
 
@@ -47,6 +51,7 @@ type PublicSite = {
   boxtal_delivery?: boolean;
   merchant_delivery?: StorefrontSite['merchant_delivery'];
   promotions?: StorefrontSite['promotions'];
+  customer_accounts?: StorefrontSite['customer_accounts'];
   marketing?: { pixels: { channel: 'meta' | 'google' | 'tiktok' | 'snap'; id: string }[]; consent_required: boolean; abandoned_capture: boolean; country_code?: string | null };
 };
 
@@ -181,9 +186,11 @@ function BasicProductDialog({ product, slug, currency, showStockQuantity, isPrev
           ) : (
             <p className="mt-6 text-sm leading-7 text-slate-500">Aucune description détaillée n'a été renseignée pour ce produit.</p>
           )}
+          <div className="mt-3"><RatingSummary product={product} /></div>
           <div className="mt-5">
             <ShareProduct slug={slug} productId={product.product_id} name={product.name} disabled={isPreview} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50" />
           </div>
+          {!isPreview && <ProductReviews slug={slug} product={product} />}
           <div className="mt-auto flex gap-3 pt-8">
             <button
               type="button"
@@ -392,6 +399,26 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProduct?.product_id, isPreview, slug]);
 
+  // Compte client connecté : coordonnées préremplies et favoris du compte repris.
+  useEffect(() => {
+    const apply = () => {
+      const customer = cachedCustomer(slug);
+      if (!customer) return;
+      const address = customer.addresses.find((item) => item.is_default) || customer.addresses[0];
+      setCustomerName((current) => current || customer.name || address?.name || '');
+      setCustomerPhone((current) => current || customer.phone || address?.phone || '');
+      setCustomerEmail((current) => current || customer.email || '');
+      setCustomerAddress((current) => current
+        || [address?.street, address?.postal_code, address?.city].filter(Boolean).join(', '));
+      if (customer.favorites.length) {
+        setFavorites((current) => Array.from(new Set([...current, ...customer.favorites])));
+      }
+    };
+    apply();
+    window.addEventListener('stockman-customer', apply);
+    return () => window.removeEventListener('stockman-customer', apply);
+  }, [slug]);
+
   const persistFavorites = (next: string[]) => {
     setFavorites(next);
     try {
@@ -402,9 +429,12 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   };
 
   const toggleFavorite = (productId: string) => {
-    persistFavorites(favorites.includes(productId)
-      ? favorites.filter((id) => id !== productId)
-      : [...favorites, productId]);
+    const nextFavorite = !favorites.includes(productId);
+    persistFavorites(nextFavorite
+      ? [...favorites, productId]
+      : favorites.filter((id) => id !== productId));
+    // Connecté à son compte client : le favori suit le client, pas seulement l'appareil.
+    if (!isPreview) syncFavoriteToAccount(slug, productId, nextFavorite);
   };
 
   const addToCart = (product: PublicProduct, variant?: StorefrontVariant | null) => {
@@ -496,9 +526,14 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
       };
       const attempt = checkoutKeyFor(checkoutKey.current, checkoutFingerprint(body));
       checkoutKey.current = attempt.state;
+      const accountToken = customerToken(slug);
       const response = await fetch(`/api/public/ecommerce/${slug}/orders`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Idempotency-Key': attempt.key },
+        headers: {
+          'Content-Type': 'application/json', 'X-Idempotency-Key': attempt.key,
+          // Commande rattachée au compte client connecté (historique, achat vérifié).
+          ...(accountToken ? { Authorization: `Bearer ${accountToken}` } : {}),
+        },
         body: JSON.stringify(body),
       });
       const data = await response.json();
@@ -764,6 +799,9 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   }
 
   return (
+    <CustomerAccountProvider slug={slug} settings={payload?.site.customer_accounts}
+      preview={isPreview} products={payload?.products || []} currency={currency}
+      onOpenProduct={(product) => productRoute.open(product)}>
     <main className="min-h-screen bg-[#f8f8f5] text-slate-950">
       <StorefrontMarketing payload={payload as any} preview={isPreview} />
       {privatePreview && (
@@ -799,6 +837,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
             )}
           </div>
           <div className="flex items-center gap-2">
+            <AccountButton className="relative inline-flex h-12 w-12 items-center justify-center rounded-full border border-slate-200 text-slate-950" />
             <button type="button" onClick={() => setCartOpen(true)} className="relative rounded-full border border-slate-200 p-3 text-slate-950" aria-label="Ouvrir le panier">
               <ShoppingBag className="h-6 w-6" />
               {cartCount > 0 && (
@@ -974,6 +1013,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                         <div>
                           <h2 className="line-clamp-2 min-h-11 text-sm font-black tracking-tight text-slate-950 sm:text-base">{product.name}</h2>
                           {product.category && <p className="mt-1 text-xs font-bold uppercase text-slate-400">{product.category}</p>}
+                          <RatingSummary product={product} />
                         </div>
                         <div>
                           <div className="text-base font-black text-slate-950 sm:text-lg">{(() => { const range = priceRange(product); return range && range.max > range.min ? `À partir de ${formatAmount(range.min, currency)}` : formatAmount(product.selling_price, currency); })()}{product.compare_at_price != null && product.compare_at_price > product.selling_price && <span className="ml-2 text-sm font-semibold text-slate-400 line-through">{formatAmount(product.compare_at_price, currency)}</span>}</div>
@@ -1252,6 +1292,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         />
       )}
     </main>
+    </CustomerAccountProvider>
   );
 }
 
