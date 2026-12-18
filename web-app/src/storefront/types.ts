@@ -39,6 +39,8 @@ export type StorefrontSite = {
     denkma_delivery?: boolean;
     // Livraison Boxtal : offres en point relais ou à domicile du compte Boxtal du commerçant.
     boxtal_delivery?: boolean;
+    // Faux : « Disponible » sans nombre exact, et pas de badge « Plus que X ».
+    show_stock_quantity?: boolean;
 };
 
 export type StorefrontMedia = {

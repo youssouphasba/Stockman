@@ -20,7 +20,7 @@ function basicBody() {
 
 test('Stockman Basic keeps its exact render; the private preview only adds isolated branches', () => {
   const { text } = basicBody();
-  assert.equal(sha256(text), '7fede608e08abc22042ef1712f6c8df54e285d488bc853271dee1c11397c9817');
+  assert.equal(sha256(text), '66f0ff4b51e7c41b7e8132588603216e621bb50b7ba526519df0c466a3d45349');
   // Adresse propre à chaque produit, partage et panier conservé : branches isolées ; sans elles, on retrouve le rendu d'avant.
   const productLinkBranches = [
     ["  // Fiche produit ouverte : elle a sa propre adresse sur le site public (partage, référencement).\n  const productRoute = useProductRoute(slug, payload?.products, isPreview);\n  const selectedProduct = productRoute.product;\n  // Le panier du site public est gardé sur l'appareil ; celui d'un aperçu reste en mémoire.\n  usePersistentCart(slug, payload?.products, !isPreview, cart, setCart);\n", ""],
@@ -34,7 +34,7 @@ test('Stockman Basic keeps its exact render; the private preview only adds isola
   }
   withoutLinks = withoutLinks.split('productRoute.open(product)').join('setSelectedProduct(product)').split('productRoute.close()').join('setSelectedProduct(null)');
   for (const name of ['productRoute', 'usePersistentCart', 'ShareProduct']) assert.equal(withoutLinks.includes(name), false, name);
-  assert.equal(sha256(withoutLinks), 'd5835833b2ea2ecb3a4415a7ed9441e172d31432e10ae6b6e769fcad6711bc7a');
+  assert.equal(sha256(withoutLinks), '87c0e824b04c6e2d41b33f10a0a1355086297649be1a31648ebf5c139f9b18f3');
   // En retirant les seules branches de l'aperçu privé, on retrouve octet pour octet le rendu public historique.
   // Le paiement (carte Stripe, Wave, Orange Money, à la livraison) n'ajoute que des branches isolées : sans elles, le rendu qui suit est celui d'avant.
   const paymentBranches = [
@@ -52,7 +52,7 @@ test('Stockman Basic keeps its exact render; the private preview only adds isola
     withoutPayment = withoutPayment.replace(branch, original);
   }
   for (const name of ['paymentOptions', 'paymentMethod', 'placedOrder']) assert.equal(withoutPayment.includes(name), false, name);
-  assert.equal(sha256(withoutPayment), 'ecbdec81fbe393aa5595e1a09ef37ebd96877a918f4207aeee0dede30af4b016');
+  assert.equal(sha256(withoutPayment), '898746cd59eb25d342cc8ab30dd527c0fd9f0b0017a25e5789fe7783bb5a6032');
   const removals = [
     [`    // L'aperçu privé lit une révision grâce au jeton transmis dans le corps ; le site public garde sa lecture par adresse.
     const request = previewToken
@@ -96,6 +96,16 @@ test('Stockman Basic keeps its exact render; the private preview only adds isola
   }
   assert.equal(historical.includes('denkma'), false);
   assert.equal(historical.includes('boxtal'), false);
+  // L'interrupteur du nombre de pièces en stock ne change que les deux libellés de disponibilité.
+  const stockBranches = [
+    ["{product.quantity <= 0 ? 'Rupture' : payload?.site.show_stock_quantity === false ? 'Disponible' : `${product.quantity} ${product.unit || ''} disponible(s)`}", "{product.quantity > 0 ? `${product.quantity} ${product.unit || ''} disponible(s)` : 'Rupture'}"],
+    ["{selectedProduct.quantity <= 0 ? 'Rupture' : payload?.site.show_stock_quantity === false ? 'Disponible' : `${selectedProduct.quantity} ${selectedProduct.unit || ''} disponible(s)`}", "{selectedProduct.quantity > 0 ? `${selectedProduct.quantity} ${selectedProduct.unit || ''} disponible(s)` : 'Rupture'}"],
+  ];
+  for (const [branch, original] of stockBranches) {
+    assert.equal(historical.split(branch).length - 1, 1, branch.slice(0, 60));
+    historical = historical.replace(branch, original);
+  }
+  assert.equal(historical.includes('show_stock_quantity'), false);
   assert.equal(sha256(historical), HISTORICAL_BASIC_FINGERPRINT);
 });
 

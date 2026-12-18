@@ -23,7 +23,7 @@ CONFIGURATION_FIELDS = (
     "ecommerce_contact_phone", "ecommerce_contact_address", "ecommerce_delivery_info",
     "ecommerce_whatsapp_phone", "ecommerce_payment_instructions", "ecommerce_logo_url",
     "ecommerce_custom_domain", "ecommerce_domain_requested_name",
-    "ecommerce_show_out_of_stock_products",
+    "ecommerce_show_out_of_stock_products", "ecommerce_show_stock_quantity",
 )
 LEASE_SECONDS = 180
 DECISION_STATES = {"configure": "started", "later": "deferred"}

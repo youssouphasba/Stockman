@@ -38,11 +38,12 @@ export function accentButtonClass(outline: boolean) {
     return `inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--sf-radius-pill)] [background:var(--sf-btn-bg,var(--sf-accent))] [color:var(--sf-btn-text,var(--sf-on-accent))] [border:var(--sf-btn-border,none)] px-6 text-sm font-semibold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sf-accent)] disabled:cursor-not-allowed disabled:opacity-50 ${outline ? 'ring-1 ring-[var(--sf-text)]' : ''}`;
 }
 
-export function ProductCard({ product, cardStyle, currency, outline, onOpen, onAdd }: {
+export function ProductCard({ product, cardStyle, currency, outline, showStockQuantity = true, onOpen, onAdd }: {
     product: StorefrontProduct;
     cardStyle: CardStyle;
     currency: string;
     outline: boolean;
+    showStockQuantity?: boolean;
     onOpen: (product: StorefrontProduct) => void;
     onAdd: (product: StorefrontProduct) => void;
 }) {
@@ -62,7 +63,7 @@ export function ProductCard({ product, cardStyle, currency, outline, onOpen, onA
                     {!product.available && (
                         <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[var(--sf-bg)] px-3 py-1 text-xs font-semibold text-[var(--sf-text)] shadow-sm">Indisponible</span>
                     )}
-                    {product.available && product.quantity > 0 && product.quantity <= 3 && (
+                    {showStockQuantity && product.available && product.quantity > 0 && product.quantity <= 3 && (
                         <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[var(--sf-secondary,var(--sf-accent))] px-2.5 py-1 text-[11px] font-semibold text-[var(--sf-on-secondary,var(--sf-on-accent))] shadow-sm">
                             Plus que {product.quantity}
                         </span>

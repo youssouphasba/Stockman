@@ -215,6 +215,8 @@ test('Saving site text does not resend or reset a verified domain', async () => 
   const helper = h.load('utils/starterSettings.ts');
   const draft = helper.createEcommerceDraft(site);
   assert.deepEqual(JSON.parse(JSON.stringify(helper.buildEcommerceSettingsUpdate(site, draft))), {});
+  assert.equal(draft.show_stock_quantity, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(helper.buildEcommerceSettingsUpdate(site, { ...draft, show_stock_quantity: false }))), { show_stock_quantity: false });
   assert.deepEqual(JSON.parse(JSON.stringify(helper.buildEcommerceSettingsUpdate(site, { ...draft, delivery_info: 'new-delivery' }))), { delivery_info: 'new-delivery' });
   // L'apparence passe par le brouillon du thème : une ancienne valeur restée dans le formulaire ne doit jamais écraser une publication.
   assert.deepEqual(JSON.parse(JSON.stringify(helper.buildEcommerceSettingsUpdate(site, { ...draft, welcome_message: 'stale', site_name: 'stale', hero_title: 'stale', brand_color: '#000000' }))), {});

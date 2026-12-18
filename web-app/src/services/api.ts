@@ -2147,6 +2147,7 @@ export type EcommerceSite = {
     // Livraison Boxtal proposée aux clients (compte du commerçant connecté, réglages complets, activée).
     boxtal_delivery?: boolean;
     show_out_of_stock_products?: boolean;
+    show_stock_quantity?: boolean;
 };
 
 export type DenkmaConnection = {
@@ -2193,7 +2194,7 @@ export type {
 } from '../lib/boxtalShipping';
 
 export type EcommerceSiteUpdate = Partial<Pick<EcommerceSite,
-    'enabled' | 'store_id' | 'custom_domain' | 'domain_mode' | 'domain_requested_name' | 'domain_request_notes' | 'hero_title' | 'site_name' | 'welcome_message' | 'brand_color' | 'contact_email' | 'contact_phone' | 'contact_address' | 'delivery_info' | 'whatsapp_phone' | 'payment_instructions' | 'wave_phone' | 'wave_name' | 'wave_link' | 'orange_money_phone' | 'orange_money_name' | 'orange_money_merchant_code' | 'pay_on_delivery' | 'show_out_of_stock_products'
+    'enabled' | 'store_id' | 'custom_domain' | 'domain_mode' | 'domain_requested_name' | 'domain_request_notes' | 'hero_title' | 'site_name' | 'welcome_message' | 'brand_color' | 'contact_email' | 'contact_phone' | 'contact_address' | 'delivery_info' | 'whatsapp_phone' | 'payment_instructions' | 'wave_phone' | 'wave_name' | 'wave_link' | 'orange_money_phone' | 'orange_money_name' | 'orange_money_merchant_code' | 'pay_on_delivery' | 'show_out_of_stock_products' | 'show_stock_quantity'
 >>;
 
 export type EcommerceStats = {
