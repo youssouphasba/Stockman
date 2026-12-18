@@ -705,6 +705,13 @@ def parse_shipping_order(data: Any) -> Dict[str, Any]:
     }
 
 
+def _external_reference(order: Mapping[str, Any]) -> str:
+    """Référence transmise à Boxtal : le numéro visible WEB-… du commerçant,
+    pour retrouver l'expédition dans Boxtal par ce numéro. Repli identifiant
+    interne si le numéro est absent."""
+    return str(order.get("order_number") or order.get("order_id") or "")
+
+
 def _label_creation_blocked(info: Mapping[str, Any]) -> bool:
     """Vrai si une étiquette peut déjà exister chez Boxtal sans numéro connu.
 
@@ -1621,7 +1628,7 @@ class EcommerceBoxtalService:
             raise BoxtalError(409, "boxtal_ship_in_progress", "La création de l'étiquette est déjà en cours. Actualisez la commande dans quelques instants.")
         point = _as_dict(delivery.get("parcel_point"))
         payload = self._shipping_payload(
-            external_id=order["order_id"],
+            external_id=_external_reference(order),
             offer_code=delivery.get("offer_code"),
             label_type=view["label_type"],
             sender=view["sender"], sender_type="BUSINESS",
@@ -1890,7 +1897,7 @@ class EcommerceBoxtalService:
                 return fresh_delivery
             raise BoxtalError(409, "boxtal_ship_in_progress", "La création de l'étiquette de retour est déjà en cours. Actualisez la commande dans quelques instants.")
         payload = self._shipping_payload(
-            external_id=f"{order['order_id']}-return",
+            external_id=f"{_external_reference(order)}-return",
             offer_code=offer_code,
             label_type=view["label_type"],
             sender=customer, sender_type="RESIDENTIAL",
@@ -2004,7 +2011,11 @@ class EcommerceBoxtalService:
         account_id = account.get("account_id")
         order = None
         if order_id:
-            order = await self.orders.find_one({"order_id": order_id, "account_id": account_id}, {"_id": 0})
+            # Référence visible WEB-… d'abord, identifiant interne ensuite
+            # (anciennes étiquettes), toujours limité au compte du commerçant.
+            order = await self.orders.find_one({"order_number": order_id, "account_id": account_id}, {"_id": 0})
+            if not order:
+                order = await self.orders.find_one({"order_id": order_id, "account_id": account_id}, {"_id": 0})
         if not order and parsed["boxtal_order_id"]:
             order = await self.orders.find_one(
                 {"delivery.boxtal_order_id": parsed["boxtal_order_id"], "account_id": account_id}, {"_id": 0})

@@ -1,0 +1,131 @@
+# WhatsApp Stockman Pro
+
+WhatsApp Stockman utilise un numéro Stockman dédié, distinct de Denkma, avec
+le nom affiché « Stockman Pro ». Le modèle technique reprend celui de Denkma :
+API WhatsApp Cloud de Meta en direct, modèles approuvés hors fenêtre de
+24 heures, réponses libres dans la fenêtre ouverte par le commerçant, webhook
+pour les messages entrants et les statuts, boîte support dans l'admin Stockman.
+
+L'interrupteur admin est fermé par défaut. Aucun message ne part sans
+consentement explicite du commerçant, sans numéro Meta configuré, ou si un
+plafond est atteint.
+
+## Consentement
+
+Texte version `2026-12-18-v1`, case non précochée à l'inscription mobile et
+web, distincte des CGU et de la politique de confidentialité :
+
+> J'accepte de recevoir sur WhatsApp les messages de Stockman Pro liés à mon
+> compte et à l'aide au démarrage. Je peux répondre STOP à tout moment.
+
+Le consentement est conservé sur le compte (`whatsapp_consent`) avec le numéro,
+la source, le texte exact, sa version et l'horodatage. Chaque changement est
+journalisé dans `whatsapp_consent_events`. Créer un compte ou vérifier un
+numéro ne vaut pas consentement. Les comptes existants ne sont jamais inscrits
+rétroactivement.
+
+Répondre `STOP`, `ARRET`, `désinscription` ou une formule claire équivalente
+bloque les envois futurs. Répondre `AIDE` fait remonter la conversation dans
+l'admin avec le marqueur « aide demandée ».
+
+## Séquence d'activation
+
+Une action par message, bouton deeplink quand c'est utile :
+
+1. Bienvenue après vérification du compte.
+2. Rappel de vérification à H+1 puis J+1 si le compte n'est toujours pas vérifié.
+3. Ajout des premiers produits à J+1 puis J+3 si aucun produit.
+4. Première vente après 24 heures si des produits existent sans vente.
+5. Félicitations après la première vraie vente.
+6. Reprise du support hors fenêtre de 24 heures, depuis l'admin.
+
+Maximum trois messages marketing d'activation par commerçant au total. La
+séquence s'arrête dès que l'action visée est faite. Anti-doublon par scénario
+et par palier : un message envoyé n'est jamais renvoyé.
+
+Texte de bienvenue validé, à ne pas reformuler :
+
+> Bienvenue chez Stockman Pro. Nous vous accompagnons pour créer vos produits
+> et gérer votre commerce avec précision. Touchez Commencer pour ajouter vos
+> produits, ou répondez AIDE et on vous guide pas à pas. Répondez STOP pour
+> arrêter.
+
+## Modèles Meta à approuver
+
+Langue `fr`. Le bouton d'URL utilise la base
+`https://app.stockman.pro/api/open-app?t={{1}}`, le suffixe signé étant fourni
+à l'envoi et ouvrant l'import de produits, le tableau de bord ou la caisse
+selon le scénario.
+
+| Scénario | Nom du modèle | Catégorie | Bouton |
+| --- | --- | --- | --- |
+| Bienvenue | `stockman_bienvenue_v1` | Marketing | Commencer |
+| Rappel de vérification | `stockman_verification_v1` | Utilitaire | Reprendre |
+| Premiers produits | `stockman_produits_v1` | Marketing | Commencer |
+| Première vente | `stockman_premiere_vente_v1` | Marketing | Caisse |
+| Première vente faite | `stockman_premiere_vente_faite_v1` | Utilitaire | Voir mes chiffres |
+| Reprise du support | `stockman_support_v1` | Utilitaire | — |
+
+Les noms peuvent être remplacés par les variables
+`WHATSAPP_STOCKMAN_TEMPLATE_WELCOME`, `WHATSAPP_STOCKMAN_TEMPLATE_VERIFICATION`,
+`WHATSAPP_STOCKMAN_TEMPLATE_PRODUCTS`, `WHATSAPP_STOCKMAN_TEMPLATE_FIRST_SALE`,
+`WHATSAPP_STOCKMAN_TEMPLATE_FIRST_SALE_DONE` et
+`WHATSAPP_STOCKMAN_TEMPLATE_SUPPORT` si Meta impose un autre nom.
+
+Le catalogue exact, avec le corps de chaque modèle, est visible dans
+Admin → Support → WhatsApp Stockman Pro.
+
+## Configuration serveur
+
+Variables d'environnement du backend uniquement, jamais dans le code ni dans
+un message :
+
+- `WHATSAPP_STOCKMAN_PHONE_NUMBER_ID` : identifiant du numéro WhatsApp Stockman.
+- `WHATSAPP_STOCKMAN_ACCESS_TOKEN` : jeton d'accès Meta.
+- `WHATSAPP_STOCKMAN_APP_SECRET` : secret de l'application Meta, pour vérifier
+  la signature `x-hub-signature-256` du webhook.
+- `WHATSAPP_STOCKMAN_VERIFY_TOKEN` : jeton de vérification du webhook.
+- `WHATSAPP_STOCKMAN_GRAPH_VERSION` : optionnel, `v21.0` par défaut.
+- `WHATSAPP_STOCKMAN_DISPLAY_NUMBER` : optionnel, numéro affiché dans l'admin.
+
+Webhook à déclarer chez Meta :
+`https://app.stockman.pro/api/webhooks/whatsapp-stockman`, abonné aux messages
+et aux statuts.
+
+## Admin
+
+Admin → Support → WhatsApp Stockman Pro :
+
+- état activé/coupé, numéro configuré ou non, consentements, non-lus, envois du jour ;
+- interrupteur global et plafonds (superadmin uniquement) : plafond global par
+  jour (500 par défaut), plafond par commerçant et par jour (3), messages
+  marketing d'activation au total (3) ;
+- conversations avec non-lus, aide demandée, statut et fenêtre de 24 heures ;
+- réponse libre seulement dans la fenêtre, modèle de reprise hors fenêtre ;
+- statut ouvert/en attente/fermé, notes internes, assignation ;
+- catalogue des modèles à approuver.
+
+Les administrateurs d'équipe avec le périmètre support voient les conversations
+et répondent ; seuls les superadmins changent l'interrupteur et les plafonds.
+
+## Ce qui reste côté Meta avant activation
+
+1. Créer ou relier le numéro WhatsApp dédié Stockman, sans réutiliser celui de
+   Denkma, nom affiché « Stockman Pro », profil, logo, site et email.
+2. Ajouter le moyen de paiement et un plafond budgétaire. Stockman paie les
+   messages, pas le commerçant.
+3. Renseigner les variables serveur ci-dessus dans l'environnement du backend.
+4. Déclarer le webhook et s'abonner aux messages et statuts.
+5. Soumettre les six modèles et obtenir leur approbation.
+6. Tester avec un numéro sénégalais consentant : bienvenue, AIDE, réponse admin
+   dans les 24 heures, STOP, modèle de reprise hors fenêtre, deeplink d'import.
+7. Seulement ensuite, ouvrir l'interrupteur dans l'admin.
+
+## Coûts de référence
+
+Relevés le 18 décembre 2026, à revérifier chez Meta avant activation : Sénégal
+environ 0,004 USD par message utilitaire et 0,0225 USD par message marketing
+livré ; France environ 0,0248 EUR en utilitaire et 0,0712 EUR en marketing.
+La France doit rester sélective. Les réponses de service dans la fenêtre de
+24 heures bénéficient de 1 000 messages gratuits par numéro et par mois, puis
+sont facturées au tarif service. Les modèles sont facturés même dans la fenêtre.

@@ -383,9 +383,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     referralSource?: string,
     countryCode?: string,
     plan?: string,
-    signupSurface: 'mobile' | 'web' = 'mobile'
+    signupSurface: 'mobile' | 'web' = 'mobile',
+    whatsappConsent: boolean = false
   ) {
-    const response = await authApi.register(email, password, name, role, phone, currency, businessType, referralSource, countryCode, plan, signupSurface);
+    const response = await authApi.register(email, password, name, role, phone, currency, businessType, referralSource, countryCode, plan, signupSurface, whatsappConsent);
     await setToken(response.access_token);
     if (response.refresh_token) await setRefreshToken(response.refresh_token);
     await cache.clear();

@@ -91,6 +91,7 @@ from app_update_settings import (
 )
 import onboarding_guide
 import activation_emails
+import whatsapp_stockman
 from product_name_matching import POTENTIAL_DUPLICATE_THRESHOLD, product_name_similarity
 import platform_modules
 import admin_ops
@@ -1180,6 +1181,12 @@ async def create_indexes_and_init():
                 await db.subscription_events.create_index([("account_id", 1), ("created_at", -1)])
                 await db.admin_audit_logs.create_index([("created_at", -1)])
                 await db.admin_audit_logs.create_index([("target_user_ids", 1), ("created_at", -1)])
+                await db.whatsapp_conversations.create_index("conversation_id", unique=True)
+                await db.whatsapp_conversations.create_index([("last_message_at", -1)])
+                await db.whatsapp_messages.create_index("wa_message_id", unique=True, sparse=True)
+                await db.whatsapp_messages.create_index([("conversation_id", 1), ("created_at", 1)])
+                await db.whatsapp_deliveries.create_index([("user_id", 1), ("sent_at", -1)])
+                await db.users.create_index("whatsapp_consent.phone", sparse=True)
                 await db.subscription_events.create_index([("provider", 1), ("created_at", -1)])
                 await db.customer_invoices.create_index("invoice_id", unique=True)
                 await db.customer_invoices.create_index([("user_id", 1), ("store_id", 1), ("issued_at", -1)])
@@ -3464,6 +3471,8 @@ class UserCreate(BaseModel):
     signup_surface: Optional[str] = None  # "mobile" | "web"
     plan: Optional[str] = None  # "starter", "pro", "enterprise" — choisi sur la landing page
     verification_channel: Optional[str] = None  # "email" | "phone"
+    whatsapp_consent: bool = False
+    whatsapp_consent_source: Optional[str] = None
 
     account_roles: List[str] = Field(default_factory=list)
     store_ids: List[str] = Field(default_factory=list)
@@ -5959,9 +5968,82 @@ async def send_welcome_email_once(user_doc: dict) -> None:
         logger.warning("Welcome email failed for %s: %s", user_doc.get("user_id"), exc)
 
 
+_whatsapp_stockman_service = None
+
+
+def get_whatsapp_stockman_service():
+    global _whatsapp_stockman_service
+    if _whatsapp_stockman_service is None:
+        _whatsapp_stockman_service = whatsapp_stockman.WhatsAppStockmanService(
+            db,
+            deeplink_builder=build_app_deeplink,
+            signed_link_builder=build_signed_app_open_link,
+        )
+    return _whatsapp_stockman_service
+
+
+async def send_welcome_whatsapp_once(user_doc: dict) -> None:
+    try:
+        if not is_billable_owner_doc(user_doc) or user_doc.get("is_demo") or user_doc.get("parent_user_id"):
+            return
+        await get_whatsapp_stockman_service().send_template(
+            user_doc, "welcome", "account_verified"
+        )
+    except Exception as exc:
+        logger.warning("Welcome WhatsApp failed for %s: %s", user_doc.get("user_id"), exc)
+
+
+async def send_activation_whatsapp(user_doc: dict, target: Dict[str, Any]) -> None:
+    """Relances WhatsApp d'activation, seulement avec consentement explicite.
+
+    Plafond marketing de trois messages au total côté service : bienvenue,
+    produits J1 puis J3. La relance première vente ne part que si ce plafond
+    n'est pas déjà atteint. Arrêt dès l'action faite, car la cible d'activation
+    disparaît alors du parcours.
+    """
+    mapping = {
+        "verification_reminder": ("verification_reminder", target.get("milestone")),
+        "add_first_products": ("add_first_products", target.get("milestone")),
+        "first_sale": ("first_sale_reminder", target.get("milestone")),
+    }
+    mapped = mapping.get(target.get("scenario"))
+    if not mapped or not mapped[1]:
+        return
+    if target.get("scenario") == "add_first_products" and mapped[1] not in {"j1", "j3"}:
+        return
+    if target.get("scenario") == "first_sale" and mapped[1] != "j1":
+        return
+    try:
+        await get_whatsapp_stockman_service().send_template(user_doc, mapped[0], mapped[1])
+    except Exception as exc:
+        logger.warning("Activation WhatsApp failed for %s: %s", user_doc.get("user_id"), exc)
+
+
+async def send_first_sale_whatsapp_once(owner_id: str) -> None:
+    try:
+        sale_count = await db.sales.count_documents(
+            {"user_id": owner_id, "is_demo": {"$ne": True}, "onboarding_demo": {"$ne": True}}
+        )
+        if sale_count != 1:
+            return
+        user_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
+        if user_doc and is_billable_owner_doc(user_doc) and not user_doc.get("parent_user_id"):
+            await get_whatsapp_stockman_service().send_template(
+                user_doc, "first_sale_done", "first_sale"
+            )
+    except Exception as exc:
+        logger.warning("First sale WhatsApp failed for %s: %s", owner_id, exc)
+
+
+def schedule_first_sale_whatsapp(owner_id: Optional[str]) -> None:
+    if owner_id:
+        asyncio.create_task(send_first_sale_whatsapp_once(owner_id))
+
+
 def schedule_welcome_email(user_doc: Optional[dict]) -> None:
     if user_doc:
         asyncio.create_task(send_welcome_email_once(dict(user_doc)))
+        asyncio.create_task(send_welcome_whatsapp_once(dict(user_doc)))
 
 
 async def send_demo_conversion_email(session_doc: dict, now: datetime) -> None:
@@ -6187,6 +6269,7 @@ async def check_activation_campaigns_loop():
             }
             await send_system_activation_email(user_doc, account_doc, verification_target, milestone_filter, now)
             await send_system_activation_push(user_doc, account_doc, verification_target, milestone_filter, now)
+            await send_activation_whatsapp(user_doc, verification_target)
             continue
         product_count = await db.products.count_documents({"user_id": owner_id, "is_demo": {"$ne": True}})
         sale_count = await db.sales.count_documents({"user_id": owner_id, "is_demo": {"$ne": True}})
@@ -6218,6 +6301,7 @@ async def check_activation_campaigns_loop():
         }
         await send_system_activation_email(user_doc, account_doc, target, milestone_filter, now)
         await send_system_activation_push(user_doc, account_doc, target, milestone_filter, now)
+        await send_activation_whatsapp(user_doc, target)
 
 
 def is_login_locked(user_doc: dict) -> bool:
@@ -10343,6 +10427,194 @@ async def admin_ai_health_check(admin: User = Depends(require_admin_access)):
         "gemini": ai_health.snapshot(),
         "rag": rag_service.status() if rag_service else None,
     }
+
+
+
+# ===================== WHATSAPP STOCKMAN =====================
+# Numéro Stockman dédié, consentement explicite, modèles Meta hors fenêtre de
+# 24 heures, réponses libres dans la fenêtre, boîte support dans l'admin.
+# Interrupteur admin fermé par défaut : aucun envoi tant que le superadmin ne
+# l'active pas et que le numéro Meta n'est pas configuré côté serveur.
+
+class WhatsAppConsentRequest(BaseModel):
+    accepted: bool
+    phone: Optional[str] = None
+    source: Optional[str] = None
+
+
+class AdminWhatsAppSettingsRequest(BaseModel):
+    enabled: Optional[bool] = None
+    daily_cap: Optional[int] = None
+    per_user_daily_cap: Optional[int] = None
+    marketing_cap_per_user: Optional[int] = None
+
+
+class AdminWhatsAppReplyRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class AdminWhatsAppConversationRequest(BaseModel):
+    status: Optional[str] = None
+    notes: Optional[str] = None
+    assigned_to: Optional[str] = None
+    mark_read: bool = False
+
+
+@api_router.get("/whatsapp/consent")
+async def get_whatsapp_consent(user: User = Depends(require_auth)):
+    user_doc = await db.users.find_one({"user_id": user.user_id}, {"_id": 0}) or {}
+    settings = await get_whatsapp_stockman_service().get_settings()
+    return {
+        "enabled": settings["enabled"],
+        "configured": get_whatsapp_stockman_service().is_configured(),
+        "consent": user_doc.get("whatsapp_consent"),
+        "consent_text": whatsapp_stockman.CONSENT_TEXT,
+        "consent_text_version": whatsapp_stockman.CONSENT_TEXT_VERSION,
+        "phone": user_doc.get("phone"),
+    }
+
+
+@api_router.put("/whatsapp/consent")
+async def update_whatsapp_consent(data: WhatsAppConsentRequest, user: User = Depends(require_auth)):
+    user_doc = await db.users.find_one({"user_id": user.user_id}, {"_id": 0})
+    if not user_doc:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+    phone = data.phone or user_doc.get("phone")
+    if data.accepted and not whatsapp_stockman.normalize_phone(phone):
+        raise HTTPException(status_code=400, detail="Numéro de téléphone international requis pour WhatsApp.")
+    consent = await get_whatsapp_stockman_service().record_consent(
+        user_doc,
+        accepted=data.accepted,
+        source=data.source or "settings",
+        phone=phone,
+    )
+    return {"consent": consent}
+
+
+@api_router.get("/webhooks/whatsapp-stockman")
+async def verify_whatsapp_stockman_webhook(request: Request):
+    params = request.query_params
+    verify_token = get_whatsapp_stockman_service().config()["verify_token"]
+    if (
+        params.get("hub.mode") == "subscribe"
+        and verify_token
+        and hmac.compare_digest(params.get("hub.verify_token") or "", verify_token)
+    ):
+        return Response(content=params.get("hub.challenge") or "", media_type="text/plain")
+    raise HTTPException(status_code=403, detail="Vérification WhatsApp refusée")
+
+
+@api_router.post("/webhooks/whatsapp-stockman")
+async def receive_whatsapp_stockman_webhook(request: Request):
+    service = get_whatsapp_stockman_service()
+    raw_body = await request.body()
+    app_secret = service.config()["app_secret"]
+    if not app_secret:
+        raise HTTPException(status_code=503, detail="Webhook WhatsApp non configuré")
+    if not whatsapp_stockman.verify_webhook_signature(
+        raw_body, request.headers.get("x-hub-signature-256"), app_secret
+    ):
+        raise HTTPException(status_code=403, detail="Signature WhatsApp invalide")
+    try:
+        payload = json.loads(raw_body or b"{}")
+    except Exception:
+        raise HTTPException(status_code=400, detail="Charge WhatsApp illisible")
+    counts = await service.process_webhook(payload)
+    return {"received": True, **counts}
+
+
+@admin_router.get("/whatsapp/status")
+async def admin_whatsapp_status(admin: User = Depends(require_admin_access)):
+    return await get_whatsapp_stockman_service().status()
+
+
+@admin_router.put("/whatsapp/settings")
+async def admin_whatsapp_settings(
+    data: AdminWhatsAppSettingsRequest,
+    admin: User = Depends(require_admin_access),
+):
+    # Réservé au superadmin par les règles d'accès admin, tracé au journal admin.
+    settings = await get_whatsapp_stockman_service().update_settings(
+        data.model_dump(exclude_none=True),
+        {"user_id": admin.user_id, "name": admin.name, "email": admin.email},
+    )
+    return {"settings": settings, "status": await get_whatsapp_stockman_service().status()}
+
+
+@admin_router.get("/whatsapp/conversations")
+async def admin_whatsapp_conversations(
+    status: Optional[str] = None,
+    limit: int = Query(100, ge=1, le=200),
+    admin: User = Depends(require_admin_access),
+):
+    items = await get_whatsapp_stockman_service().list_conversations(status=status, limit=limit)
+    return {"items": items, "total": len(items)}
+
+
+@admin_router.get("/whatsapp/conversations/{conversation_id}")
+async def admin_whatsapp_conversation(
+    conversation_id: str,
+    admin: User = Depends(require_admin_access),
+):
+    detail = await get_whatsapp_stockman_service().conversation_detail(conversation_id)
+    if not detail:
+        raise HTTPException(status_code=404, detail="Conversation introuvable")
+    return detail
+
+
+@admin_router.post("/whatsapp/conversations/{conversation_id}/reply")
+async def admin_whatsapp_reply(
+    conversation_id: str,
+    data: AdminWhatsAppReplyRequest,
+    admin: User = Depends(require_admin_access),
+):
+    try:
+        message = await get_whatsapp_stockman_service().send_text(
+            conversation_id,
+            data.content.strip(),
+            {"user_id": admin.user_id, "name": admin.name, "email": admin.email},
+        )
+    except whatsapp_stockman.WhatsAppWindowClosed as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Envoi WhatsApp impossible : {exc}")
+    return {"message": message}
+
+
+@admin_router.post("/whatsapp/conversations/{conversation_id}/reopen")
+async def admin_whatsapp_reopen(
+    conversation_id: str,
+    admin: User = Depends(require_admin_access),
+):
+    try:
+        result = await get_whatsapp_stockman_service().send_support_reopen(
+            conversation_id,
+            {"user_id": admin.user_id, "name": admin.name, "email": admin.email},
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if result.get("status") != "sent":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Modèle de reprise non envoyé : {result.get('reason') or result.get('status')}",
+        )
+    return result
+
+
+@admin_router.patch("/whatsapp/conversations/{conversation_id}")
+async def admin_whatsapp_update_conversation(
+    conversation_id: str,
+    data: AdminWhatsAppConversationRequest,
+    admin: User = Depends(require_admin_access),
+):
+    conversation = await get_whatsapp_stockman_service().update_conversation(
+        conversation_id, data.model_dump(exclude_none=True)
+    )
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation introuvable")
+    return {"conversation": conversation}
 
 
 @admin_router.get("/modules")
@@ -20336,6 +20608,14 @@ async def register(request: Request, user_data: UserCreate, response: Response):
         }
 
         await db.users.insert_one(user_doc)
+        if user_data.whatsapp_consent and role == "shopkeeper":
+            consent = await get_whatsapp_stockman_service().record_consent(
+                user_doc,
+                accepted=True,
+                source=user_data.whatsapp_consent_source or f"{signup_surface}_register",
+                phone=user_data.phone,
+            )
+            user_doc["whatsapp_consent"] = consent
 
         # Log registration activity
         log_user = await build_user_from_doc(user_doc)
@@ -22767,6 +23047,7 @@ async def convert_ecommerce_order_to_sale(order: Dict[str, Any], user: User) -> 
     except ecommerce_sale.SaleError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
     _invalidate_dashboard_ai_caches(owner_id, store_id)
+    schedule_first_sale_whatsapp(owner_id)
     return updated
 
 
@@ -28697,6 +28978,8 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
     if not is_open_order:
         # Les ventes d'entraînement du guide sont inscrites à part, hors des totaux.
         await fiscal_record_sale(owner_id, sale.model_dump(), actor_id=user.user_id, training=bool(guide_practice_sale))
+        if not guide_practice_sale and (sale_data.status or "completed") == "completed":
+            schedule_first_sale_whatsapp(owner_id)
     _invalidate_dashboard_ai_caches(owner_id, store_id)
 
     # 6. If this is an open order tied to a table, claim the table atomically.

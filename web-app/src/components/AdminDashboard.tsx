@@ -21,6 +21,7 @@ import AdminCatalogPanel from './admin/AdminCatalogPanel';
 import AdminModulesPanel, { AccountModulesCard } from './admin/AdminModulesPanel';
 import AdminStripeMethodsPanel from './admin/AdminStripeMethodsPanel';
 import AdminBoxtalOffersPanel from './admin/AdminBoxtalOffersPanel';
+import AdminWhatsAppPanel from './admin/AdminWhatsAppPanel';
 import AdminAiHealthCard from './admin/AdminAiHealthCard';
 import AdminStoreOverviewPanel from './admin/AdminStoreOverviewPanel';
 import AppUpdateNotificationsPanel from './admin/AppUpdateNotificationsPanel';
@@ -3795,6 +3796,7 @@ export default function AdminDashboard() {
 
             {activeSection === 'support' && (
                 <div className="space-y-6">
+                    <AdminWhatsAppPanel showToast={showToast} />
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <KpiCard label="Tickets" value={tickets.length} icon={MessageSquare} tone="bg-primary" hint="Total chargé" />
                         <KpiCard label="Ouverts" value={openTickets.length} icon={AlertCircle} tone="bg-amber-500" hint="À répondre" />

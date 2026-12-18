@@ -26,6 +26,8 @@ const NON_CACHEABLE_GET_PREFIXES = [
     '/ecommerce/stripe-connect',
     '/admin/stripe-connect',
     '/admin/boxtal',
+    '/admin/whatsapp',
+    '/whatsapp/consent',
     '/ecommerce/boxtal',
     '/auth/',
     '/demo/session',
@@ -1881,6 +1883,8 @@ export const auth = {
         currency?: string;
         country_code?: string;
         signup_surface?: 'mobile' | 'web';
+        whatsapp_consent?: boolean;
+        whatsapp_consent_source?: string;
     }) => {
         removeToken();
         return request<AuthResponse>('/auth/register', { method: 'POST', body: data }).then((session) => {
@@ -3609,6 +3613,67 @@ export type BoxtalPlatformOffers = {
     updated_by?: string | null;
 };
 
+// WhatsApp Stockman Pro : numéro dédié, consentement, modèles Meta et boîte support admin.
+export type WhatsAppTemplateInfo = {
+    scenario: string;
+    name: string;
+    category: string;
+    language: string;
+    body: string;
+    button_label?: string | null;
+    button_url_base?: string | null;
+    env_var: string;
+};
+export type WhatsAppStatus = {
+    enabled: boolean;
+    configured: boolean;
+    phone_number_id_configured: boolean;
+    access_token_configured: boolean;
+    app_secret_configured: boolean;
+    verify_token_configured: boolean;
+    display_number?: string | null;
+    webhook_path: string;
+    daily_cap: number;
+    per_user_daily_cap: number;
+    marketing_cap_per_user: number;
+    updated_at?: string | null;
+    updated_by?: string | null;
+    templates: WhatsAppTemplateInfo[];
+    consent_text: string;
+    consent_text_version: string;
+    counts: { conversations: number; unread: number; sent_today: number; consents: number };
+};
+export type WhatsAppConversation = {
+    conversation_id: string;
+    phone: string;
+    user_id?: string | null;
+    user_name?: string | null;
+    user_email?: string | null;
+    profile_name?: string | null;
+    status: string;
+    needs_help?: boolean;
+    unread_count: number;
+    window_expires_at?: string | null;
+    last_inbound_at?: string | null;
+    last_message_at?: string | null;
+    last_message_preview?: string;
+    last_direction?: string | null;
+    assigned_to?: string | null;
+    notes?: string;
+};
+export type WhatsAppMessage = {
+    message_id: string;
+    conversation_id: string;
+    wa_message_id?: string | null;
+    direction: 'inbound' | 'outbound';
+    type: string;
+    body: string;
+    scenario?: string | null;
+    status: string;
+    admin_name?: string | null;
+    created_at: string;
+};
+
 export const admin = {
     getHealth: () => request<any>('/admin/health'),
     getGlobalStats: () => request<any>('/admin/stats'),
@@ -3750,6 +3815,19 @@ export const admin = {
     setStripePlatformMethod: (method: string, enabled: boolean) => request<StripePlatformPaymentMethods>(`/admin/stripe-connect/payment-methods/${encodeURIComponent(method)}`, { method: 'PUT', body: { enabled } }),
     getBoxtalPlatformOffers: () => request<BoxtalPlatformOffers>('/admin/boxtal/offers'),
     setBoxtalPlatformOffer: (code: string, enabled: boolean) => request<BoxtalPlatformOffers>(`/admin/boxtal/offers/${encodeURIComponent(code)}`, { method: 'PUT', body: { enabled } }),
+    getWhatsAppStatus: () => request<WhatsAppStatus>('/admin/whatsapp/status'),
+    setWhatsAppSettings: (data: { enabled?: boolean; daily_cap?: number; per_user_daily_cap?: number; marketing_cap_per_user?: number }) =>
+        request<{ settings: any; status: WhatsAppStatus }>('/admin/whatsapp/settings', { method: 'PUT', body: data }),
+    listWhatsAppConversations: (status = 'all') =>
+        request<{ items: WhatsAppConversation[]; total: number }>(`/admin/whatsapp/conversations?status=${encodeURIComponent(status)}&limit=100`),
+    getWhatsAppConversation: (conversationId: string) =>
+        request<{ conversation: WhatsAppConversation; messages: WhatsAppMessage[]; window_open: boolean }>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}`),
+    replyWhatsAppConversation: (conversationId: string, content: string) =>
+        request<{ message: WhatsAppMessage }>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}/reply`, { method: 'POST', body: { content } }),
+    reopenWhatsAppConversation: (conversationId: string) =>
+        request<any>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}/reopen`, { method: 'POST' }),
+    updateWhatsAppConversation: (conversationId: string, data: { status?: string; notes?: string; assigned_to?: string | null; mark_read?: boolean }) =>
+        request<{ conversation: WhatsAppConversation }>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}`, { method: 'PATCH', body: data }),
     undoTrialExtension: (userId: string, notify: boolean) => request<{ user_id: string; cancelled_months: number; trial_ends_at: string | null; subscription_status: string }>(`/admin/users/${userId}/trial-extension/undo`, { method: 'POST', body: { notify } }),
     extendTrial: (userId: string, months: number, note = '') => request<{ user_id: string; months: number; trial_ends_at: string; previous_trial_ends_at?: string | null }>(`/admin/users/${userId}/trial-extension`, { method: 'POST', body: { months, note } }),
     getTeam: () => request<{ items: AdminTeamMember[]; catalog: AdminScopeInfo[] }>('/admin/team'),
