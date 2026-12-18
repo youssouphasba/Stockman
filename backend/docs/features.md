@@ -600,8 +600,11 @@ Sur mobile, les réglages de la boutique en ligne se chargent indépendamment de
 - Si la session d'un compte mémorisé a été fermée (déconnexion depuis un autre appareil, mot de passe changé), il quitte la liste et ne notifie plus ce téléphone. Le changement de compte affiche alors un message et vous laisse sur le compte actuel : ajoutez-le de nouveau avec son adresse e-mail et son mot de passe.
 
 ### Quels e-mails automatiques Stockman envoie-t-il, et comment ne plus recevoir les conseils ?
-- Les e-mails liés au compte (codes de vérification, fin d'essai, fin d'abonnement, commandes, support) sont toujours envoyés.
-- Les e-mails de conseils et de relance (créer ses premiers produits, enregistrer sa première vente, activer son abonnement, revenir après une période d'inactivité, créer son compte après la démo) sont limités : trois envois au plus par sujet (par exemple après 1, 3 et 7 jours), puis plus rien.
+- Après la vérification du compte, un e-mail de bienvenue confirme le plan et la fin de l'essai, puis propose une seule action : importer ses produits depuis une liste.
+- Si la vérification n'est pas terminée, Stockman relance après 1 heure puis après 1 jour, avec un lien pour la reprendre.
+- Les e-mails liés au compte (codes de vérification, fin d'essai, fin d'abonnement, commandes, support) sont toujours envoyés. Les rappels de fin d'essai et d'abonnement indiquent la date et le prix du plan.
+- Les e-mails de conseils et de relance (créer ses premiers produits, enregistrer sa première vente, activer son abonnement, revenir après une période d'inactivité, créer son compte après la démo) sont limités : trois envois au plus par sujet (par exemple après 1, 3 et 7 jours, avec un texte différent à chaque fois), puis plus rien. Le push correspondant part 24 heures après l'e-mail, jamais en même temps.
+- Les relances produits ouvrent directement l'import de produits par texte, dans l'application ou sur le web. Répondre à l'e-mail écrit à l'équipe Stockman (contact@stockman.pro) ; les e-mails de facturation partent de billing@stockman.pro.
 - Chaque e-mail de conseils contient en bas le lien **Ne plus recevoir ces conseils par e-mail**. Après confirmation, ces e-mails s'arrêtent ; les e-mails liés au compte continuent. Les messageries comme Gmail proposent aussi un bouton de désinscription qui fait la même chose.
 - Les liens contenus dans les e-mails ouvrent une adresse app.stockman.pro.
 
@@ -634,9 +637,8 @@ Sur mobile, les réglages de la boutique en ligne se chargent indépendamment de
 - Le texte est choisi selon la langue enregistrée ; à défaut, les pays francophones reçoivent le français et les autres pays reçoivent l'anglais.
 
 ### Que reçoit un compte créé sans produit ?
-- Si un compte existe mais qu'aucun produit n'a encore été créé, les notifications d'activation dirigent l'utilisateur vers l'assistance Stockman.
-- Le message invite l'utilisateur à demander de l'aide pour créer ses premiers produits au lieu de simplement lui demander de les ajouter seul.
-- L'assistance est proposée dès la création du compte, puis au maximum une fois par jour tant qu'aucun produit n'est créé.
+- Si un compte existe mais qu'aucun produit n'a encore été créé, les relances après 1, 3 et 7 jours ouvrent directement l'import de produits par texte, dans l'application ou sur le web.
+- Le commerçant peut aussi répondre à l'e-mail pour demander de l'aide à l'équipe Stockman.
 
 ### Comment changer le mot de passe ?
 - **Paramètres** → **Sécurité** → **Changer le mot de passe**

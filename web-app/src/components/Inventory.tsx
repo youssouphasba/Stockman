@@ -189,6 +189,20 @@ export default function Inventory() {
         window.sessionStorage.removeItem('stockman_inventory_action');
         setShowCreateMenu(true);
     }, []);
+
+    // Lien direct depuis un e-mail d'activation (?action=import_text) : ouvrir
+    // l'import de produits par texte, puis retirer le paramètre de l'URL pour
+    // qu'un rechargement ne rouvre pas la fenêtre.
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const url = new URL(window.location.href);
+        const pendingImport = window.sessionStorage.getItem('stockman_pending_import_text') === '1';
+        if (url.searchParams.get('action') !== 'import_text' && !pendingImport) return;
+        window.sessionStorage.removeItem('stockman_pending_import_text');
+        url.searchParams.delete('action');
+        window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+        setIsTextImportOpen(true);
+    }, []);
     const deleteJobNotificationRef = useRef<string | null>(null);
     const [catalogImportLoading, setCatalogImportLoading] = useState(false);
     const [isCatalogPickerOpen, setIsCatalogPickerOpen] = useState(false);

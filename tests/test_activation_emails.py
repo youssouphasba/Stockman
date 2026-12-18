@@ -1,4 +1,5 @@
 import ast
+import importlib.util
 import os
 import unittest
 from unittest import mock
@@ -8,6 +9,9 @@ from typing import Any, Dict, Optional
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location("activation_emails", ROOT / "backend" / "activation_emails.py")
+activation_emails = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(activation_emails)
 SOURCE = (ROOT / "backend" / "server.py").read_text(encoding="utf-8-sig").replace("\r\n", "\n")
 TREE = ast.parse(SOURCE)
 
@@ -36,7 +40,8 @@ def activation_target(days_since_creation: int):
         "normalize_plan": lambda plan: plan,
         "parse_datetime_value": lambda value: value,
         "permission_allows_write": lambda permissions, module: True,
-        "build_app_deeplink": lambda screen, params: f"stockman://{screen}",
+        "build_app_deeplink": lambda screen, params: f"stockman://{screen}?{params}",
+        "activation_emails": activation_emails,
     })
     user = {"user_id": "u", "email": "owner@example.com", "created_at": NOW - timedelta(days=days_since_creation)}
     access = {"can_write_data": True, "effective_permissions": {}}
@@ -52,6 +57,60 @@ class ActivationEmailTests(unittest.TestCase):
         self.assertEqual(milestones[7], "j7")
         self.assertEqual({value for value in milestones.values() if value}, {"j1", "j3", "j7"})
         self.assertTrue(all(milestones[day] is None for day in range(14, 120)))
+
+    def test_product_reminders_are_distinct_and_open_text_import(self):
+        targets = [activation_target(day) for day in (1, 3, 7)]
+        self.assertEqual(len({t["email_subject"] for t in targets}), 3)
+        self.assertEqual(len({t["email_body"] for t in targets}), 3)
+        for target in targets:
+            self.assertIn("products", target["deeplink"])
+            self.assertIn("import_text", target["deeplink"])
+            self.assertNotIn("support", target["deeplink"])
+            self.assertEqual(target["web_tab"], "inventory")
+            self.assertEqual(target["web_action"], "import_text")
+            self.assertEqual((target["push_due_at"] - target["email_due_at"]).total_seconds(), 24 * 3600)
+
+    def test_verification_reminders_h1_and_j1(self):
+        namespace = load(["choose_verification_reminder_target"], {
+            "Any": Any, "Dict": Dict, "Optional": Optional, "datetime": datetime,
+            "timedelta": timedelta,
+            "is_billable_owner_doc": lambda user: True,
+            "is_required_verification_complete": lambda user: False,
+            "normalize_plan": lambda plan: plan,
+            "parse_datetime_value": lambda value: value,
+            "build_app_deeplink": lambda screen, params: f"stockman://{screen}",
+            "activation_emails": activation_emails,
+        })
+        choose = namespace["choose_verification_reminder_target"]
+        base = {"user_id": "u", "email": "o@example.com", "required_verification": "email"}
+        self.assertIsNone(choose({**base, "created_at": NOW - timedelta(minutes=30)}, NOW))
+        self.assertEqual(choose({**base, "created_at": NOW - timedelta(hours=2)}, NOW)["milestone"], "h1")
+        self.assertEqual(choose({**base, "created_at": NOW - timedelta(days=2)}, NOW)["milestone"], "j1")
+        self.assertIsNone(choose({**base, "created_at": NOW - timedelta(days=8)}, NOW))
+
+    def test_email_builders_include_web_link_and_reply_invitation(self):
+        html_body = activation_emails.build_activation_email_html(
+            "Awa", "Corps", "https://app.example/open", "https://app.example/unsub", "Raison.",
+            action_label="Importer mes produits", web_url="https://app.stockman.pro/?action=import_text#inventory",
+        )
+        text_body = activation_emails.build_activation_email_text(
+            "Corps", "https://app.example/open", "https://app.example/unsub", "Raison.", name="Awa",
+            action_label="Importer mes produits", web_url="https://app.stockman.pro/?action=import_text#inventory",
+        )
+        for body in (html_body, text_body):
+            self.assertIn("Importer mes produits", body)
+            self.assertIn("action=import_text#inventory", body)
+            self.assertIn("Répondez à cet e-mail", body)
+
+    def test_otp_and_billing_emails_have_accents_text_price_and_date(self):
+        self.assertIn("Votre code de vérification Stockman", SOURCE)
+        self.assertNotIn("code de verification", SOURCE)
+        self.assertIn('"text": text_body', SOURCE)
+        self.assertIn("activation_emails.billing_from_email()", SOURCE)
+        self.assertIn("reply_to=activation_emails.BILLING_EMAIL", SOURCE)
+        self.assertIn("reply_to=activation_emails.CONTACT_EMAIL", SOURCE)
+        self.assertIn("if await send_trial_reminder_email(u, days_left):", SOURCE)
+        self.assertIn("schedule_welcome_email(updated_user)", SOURCE)
 
     def test_links_and_unsubscribe_use_the_stockman_domain(self):
         with mock.patch.dict(os.environ, {}, clear=True):

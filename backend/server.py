@@ -90,6 +90,7 @@ from app_update_settings import (
     resolve_app_update_settings,
 )
 import onboarding_guide
+import activation_emails
 from product_name_matching import POTENTIAL_DUPLICATE_THRESHOLD, product_name_similarity
 import platform_modules
 import admin_ops
@@ -1362,54 +1363,79 @@ async def create_indexes_and_init():
         RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
         RESEND_FROM_EMAIL = os.environ.get("RESEND_BILLING_FROM_EMAIL", os.environ.get("RESEND_FROM_EMAIL", "Stockman <billing@stockman.pro>"))
 
-        async def send_trial_reminder_email(user_doc: dict, days_left: int):
-            """Send a trial expiry reminder via Resend (no extra package needed)."""
+        async def send_trial_reminder_email(user_doc: dict, days_left: int) -> bool:
+            """Envoie le rappel de fin d'essai et dit si l'envoi a réussi."""
             if not RESEND_API_KEY:
                 logger.warning("RESEND_API_KEY not set — skipping trial reminder email")
-                return
+                return False
             if not is_billable_owner_doc(user_doc):
-                return
+                return False
             to_email = (user_doc.get("email") or "").strip()
             if not to_email:
-                return
-            name = user_doc.get("name") or ""
+                return False
+            name = user_doc.get("name") or "cher utilisateur"
             account_doc = await db.business_accounts.find_one({"owner_user_id": user_doc.get("user_id")}, {"_id": 0})
             if not account_doc:
                 account_doc = await ensure_business_account_for_user_doc(user_doc)
             plan = normalize_plan((account_doc or {}).get("plan") or user_doc.get("plan") or "starter")
             payment_url = build_signed_billing_payment_link(account_doc or {}, user_doc, plan, provider="stripe", days_left=days_left)
+            trial_ends_at = parse_datetime_value((account_doc or {}).get("trial_ends_at") or user_doc.get("trial_ends_at"))
+            end_label = activation_emails.format_french_date(trial_ends_at)
+            try:
+                price = resolve_plan_amount(
+                    plan,
+                    (account_doc or {}).get("currency") or user_doc.get("currency"),
+                    country_code=(account_doc or {}).get("country_code") or user_doc.get("country_code"),
+                ).get("display_price")
+            except Exception:
+                price = None
+            details = []
+            if end_label:
+                details.append(f"Date de fin de l'essai : {end_label}.")
+            if price:
+                details.append(f"Plan {plan.title()} : {price} par mois après l'essai.")
+            details_text = " ".join(details)
             if days_left == 1:
                 subject = "Dernier jour de votre essai Stockman gratuit"
-                body = f"""Bonjour {name or 'cher utilisateur'},<br><br>
-C'est votre <strong>dernier jour d'essai gratuit</strong> sur Stockman.<br>
-Pour continuer à accéder à toutes vos données et fonctionnalités, activez votre plan dès maintenant.<br><br>
-<a href="{payment_url}" style="background:#6366f1;color:white;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;">Activer mon plan</a><br><br>
-À bientôt,<br>L'équipe Stockman"""
+                intro = "C'est votre dernier jour d'essai gratuit sur Stockman."
             else:
                 subject = f"Plus que {days_left} jours d'essai gratuit Stockman"
-                body = f"""Bonjour {name or 'cher utilisateur'},<br><br>
-Il vous reste <strong>{days_left} jours</strong> sur votre essai gratuit Stockman.<br>
-Anticipez dès maintenant pour ne pas être interrompu dans votre activité.<br><br>
-<a href="{payment_url}" style="background:#6366f1;color:white;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;">Activer mon plan</a><br><br>
+                intro = f"Il vous reste {days_left} jours sur votre essai gratuit Stockman."
+            body = f"""Bonjour {html.escape(name)},<br><br>
+{intro}<br>
+{html.escape(details_text)}<br>
+Pour continuer à accéder à vos produits, vos ventes et vos clients, activez votre plan dès maintenant.<br><br>
+<a href="{html.escape(payment_url, quote=True)}" style="background:#6366f1;color:white;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;">Activer mon plan</a><br><br>
+Une question sur la facturation ? Répondez à cet e-mail.<br><br>
 À bientôt,<br>L'équipe Stockman"""
-
+            text_body = (
+                f"Bonjour {name},\n\n{intro}\n{details_text}\n"
+                "Pour continuer à accéder à vos produits, vos ventes et vos clients, activez votre plan dès maintenant.\n\n"
+                f"Activer mon plan : {payment_url}\n\n"
+                "Une question sur la facturation ? Répondez à cet e-mail.\n\nÀ bientôt,\nL'équipe Stockman"
+            )
             import httpx as _httpx
             try:
                 async with _httpx.AsyncClient() as client:
-                    await client.post(
+                    response = await client.post(
                         "https://api.resend.com/emails",
                         headers={"Authorization": f"Bearer {RESEND_API_KEY}"},
                         json={
-                            "from": RESEND_FROM_EMAIL,
+                            "from": activation_emails.billing_from_email(),
+                            "reply_to": activation_emails.BILLING_EMAIL,
                             "to": [to_email],
                             "subject": subject,
                             "html": body,
+                            "text": text_body,
                         },
                         timeout=10.0,
                     )
+                    response.raise_for_status()
                 logger.info(f"Trial reminder sent to {to_email} ({days_left}j restants)")
+                return True
             except Exception as e:
                 logger.error(f"Failed to send trial reminder to {to_email}: {e}")
+                return False
 
         async def build_payment_links_for_account(account_doc: dict, owner_doc: dict, plan: str) -> dict:
             links = {"stripe_url": None}
@@ -1442,10 +1468,27 @@ Anticipez dès maintenant pour ne pas être interrompu dans votre activité.<br>
             else:
                 subject = f"Votre abonnement Stockman expire dans {days_left} jours"
 
+            subscription_end = parse_datetime_value(account_doc.get("subscription_end"))
+            end_label = activation_emails.format_french_date(subscription_end)
+            try:
+                price = resolve_plan_amount(
+                    plan,
+                    account_doc.get("currency") or owner_doc.get("currency"),
+                    country_code=account_doc.get("country_code") or owner_doc.get("country_code"),
+                ).get("display_price")
+            except Exception:
+                price = None
+            details = []
+            if end_label:
+                details.append(f"Date d'expiration : {end_label}.")
+            if price:
+                details.append(f"Montant du plan {plan.title()} : {price} par mois.")
+            details_text = " ".join(details)
             email_stripe = links["stripe_url"]
             line_stripe = f"<a href=\"{email_stripe}\" style=\"background:#6366f1;color:white;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;\">Payer par carte (Stripe)</a>" if email_stripe else ""
             body = f"""Bonjour {owner_doc.get('name') or 'cher utilisateur'},<br><br>
 Votre abonnement <strong>{plan.title()}</strong> arrive à expiration dans <strong>{days_left} jour(s)</strong>.<br>
+{html.escape(details_text)}<br>
 Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br><br>
 {line_stripe}
 <br><br>
@@ -1453,6 +1496,7 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
             text_body = (
                 f"Bonjour {owner_doc.get('name') or 'cher utilisateur'},\n\n"
                 f"Votre abonnement {plan.title()} arrive à expiration dans {days_left} jour(s).\n"
+                f"{details_text}\n"
                 "Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.\n\n"
                 + (f"Payer par carte (Stripe): {email_stripe}\n" if email_stripe else "")
                 + "\nÀ bientôt,\nL’équipe Stockman."
@@ -1463,6 +1507,8 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
                     subject,
                     body,
                     text_body=text_body,
+                    from_email=activation_emails.billing_from_email(),
+                    reply_to=activation_emails.BILLING_EMAIL,
                 )
 
             reminder_url = email_stripe
@@ -1562,14 +1608,14 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
                     "role": {"$nin": ["supplier", "staff", "admin", "superadmin"]},
                     "$or": [{"parent_user_id": {"$exists": False}}, {"parent_user_id": None}],
                     f"trial_reminder_{days_left}d_sent": {"$ne": True},
-                }, {"_id": 0, "user_id": 1, "email": 1, "name": 1, "role": 1, "parent_user_id": 1, "account_id": 1, "plan": 1, "currency": 1, "country_code": 1}).to_list(length=500)
+                }, {"_id": 0, "user_id": 1, "email": 1, "name": 1, "role": 1, "parent_user_id": 1, "account_id": 1, "plan": 1, "currency": 1, "country_code": 1, "trial_ends_at": 1}).to_list(length=500)
 
                 for u in users_to_remind:
-                    await send_trial_reminder_email(u, days_left)
-                    await db.users.update_one(
-                        {"user_id": u["user_id"]},
-                        {"$set": {f"trial_reminder_{days_left}d_sent": True}}
-                    )
+                    if await send_trial_reminder_email(u, days_left):
+                        await db.users.update_one(
+                            {"user_id": u["user_id"]},
+                            {"$set": {f"trial_reminder_{days_left}d_sent": True}}
+                        )
 
             # 4. Rappels abonnement payant J-7, J-3, J-1 (Stripe + In-App)
             for days_left in (7, 3, 1):
@@ -1581,7 +1627,7 @@ Vous pouvez régulariser maintenant pour éviter toute limitation d’accès.<br
                     "plan": {"$in": ["starter", "pro", "premium", "enterprise"]},
                     "is_demo": {"$ne": True},
                     f"payment_reminder_{days_left}d_sent": {"$ne": True},
-                }, {"_id": 0, "owner_user_id": 1, "plan": 1, "currency": 1, "country_code": 1, "billing_contact_email": 1}).to_list(length=500)
+                }, {"_id": 0, "owner_user_id": 1, "plan": 1, "currency": 1, "country_code": 1, "billing_contact_email": 1, "subscription_end": 1}).to_list(length=500)
 
                 for account in accounts_to_remind:
                     owner_doc = await db.users.find_one(
@@ -5438,16 +5484,20 @@ def choose_system_activation_target(
     if not can_write_data or access_context.get("requires_payment_attention"):
         days_since_creation = max(0, (now - created_at).days)
         if days_since_creation >= 1:
+            milestone = "j1" if days_since_creation < 3 else "j3" if days_since_creation < 7 else "j7"
             return {
                 "scenario": "subscription_attention",
-                "milestone": "j1" if days_since_creation < 3 else "j3" if days_since_creation < 7 else "j7",
+                "milestone": milestone,
                 "deeplink": build_app_deeplink("subscription", {"source": "activation"}),
+                "web_tab": "subscription",
+                "action_label": "Voir mon abonnement",
                 "email_subject": "Votre espace Stockman attend votre abonnement",
                 "push_title": "Votre espace est prêt",
                 "push_body": "Activez votre abonnement pour commencer à travailler dans Stockman.",
                 "email_body": "Votre espace Stockman est prêt. Activez votre abonnement pour débloquer les actions de gestion adaptées à votre plan.",
                 "plan": plan,
                 "phase": account_phase,
+                **activation_emails.channel_due_times(created_at, milestone),
             }
         return None
 
@@ -5456,32 +5506,37 @@ def choose_system_activation_target(
         days_since_creation = max(0, (now - created_at).days)
         if days_since_creation < 1 or days_since_creation >= 14:
             return None
+        milestone = "j1" if days_since_creation < 3 else "j3" if days_since_creation < 7 else "j7"
         return {
             "scenario": "add_first_products",
-            "milestone": "j1" if days_since_creation < 3 else "j3" if days_since_creation < 7 else "j7",
-            "deeplink": build_app_deeplink("settings", {"source": "activation", "section": "support", "request": "product_setup"}),
-            "email_subject": "Besoin d'aide pour créer vos produits ?",
-            "push_title": "Besoin d'aide pour démarrer ?",
-            "push_body": "Demandez l'assistance Stockman : notre équipe peut vous aider à créer vos premiers produits.",
-            "email_body": "Votre compte est prêt, mais aucun produit n'a encore été créé. Demandez l'assistance Stockman depuis l'application pour être accompagné dans la création de vos premiers produits.",
+            "milestone": milestone,
+            "deeplink": build_app_deeplink("products", {"source": "activation", "action": "import_text"}),
+            "web_tab": "inventory",
+            "web_action": "import_text",
             "plan": plan,
             "phase": account_phase,
+            **activation_emails.PRODUCT_REMINDER_CONTENT[milestone],
+            **activation_emails.channel_due_times(created_at, milestone),
         }
 
     if product_count > 0 and sale_count <= 0 and permission_allows_write(permissions, "pos"):
         anchor = first_product_at or created_at
         days_since_product = max(0, (now - anchor).days)
         if days_since_product >= 1:
+            milestone = "j1" if days_since_product < 3 else "j3" if days_since_product < 7 else "j7"
             return {
                 "scenario": "first_sale",
-                "milestone": "j1" if days_since_product < 3 else "j3" if days_since_product < 7 else "j7",
+                "milestone": milestone,
                 "deeplink": build_app_deeplink("pos", {"source": "activation"}),
+                "web_tab": "pos",
+                "action_label": "Enregistrer ma première vente",
                 "email_subject": "Enregistrez votre première vente dans Stockman",
                 "push_title": "Prêt pour la première vente",
                 "push_body": "Vos produits sont là. Passez en caisse pour enregistrer votre première vente.",
-                "email_body": "Vos produits sont prêts. Enregistrez votre première vente pour alimenter vos tableaux de bord et vos indicateurs.",
+                "email_body": f"Vos {product_count} produit(s) sont prêts. Enregistrez votre première vente pour voir votre total encaissé, votre stock restant et votre résultat du jour.",
                 "plan": plan,
                 "phase": account_phase,
+                **activation_emails.channel_due_times(anchor, milestone),
             }
         return None
 
@@ -5489,18 +5544,66 @@ def choose_system_activation_target(
         anchor = last_activity_at or created_at
         days_since_activity = max(0, (now - anchor).days)
         if days_since_activity >= 7:
+            milestone = "j7" if days_since_activity < 21 else "j21" if days_since_activity < 35 else "j35"
             return {
                 "scenario": "reactivation",
-                "milestone": "j7" if days_since_activity < 21 else "j21" if days_since_activity < 35 else "j35",
+                "milestone": milestone,
                 "deeplink": build_app_deeplink("dashboard", {"source": "reactivation"}),
+                "web_tab": "dashboard",
+                "action_label": "Voir mes chiffres",
                 "email_subject": "Vos chiffres Stockman méritent une vérification",
                 "push_title": "Un point rapide sur vos chiffres",
                 "push_body": "Ouvrez Stockman pour vérifier vos ventes, vos dépenses et votre stock.",
                 "email_body": "Revenez quelques minutes dans Stockman pour vérifier vos ventes, vos dépenses et l'état de votre stock.",
                 "plan": plan,
                 "phase": account_phase,
+                **activation_emails.channel_due_times(anchor, milestone),
             }
     return None
+
+
+def choose_verification_reminder_target(user_doc: dict, now: datetime) -> Optional[Dict[str, Any]]:
+    if not is_billable_owner_doc(user_doc) or user_doc.get("is_demo") or user_doc.get("parent_user_id"):
+        return None
+    if not (user_doc.get("email") or "").strip():
+        return None
+    if is_required_verification_complete(user_doc):
+        return None
+    created_at = parse_datetime_value(user_doc.get("created_at")) or now
+    age = now - created_at
+    if age < timedelta(hours=1) or age >= timedelta(days=7):
+        return None
+    milestone = "h1" if age < timedelta(hours=24) else "j1"
+    channel = user_doc.get("required_verification") or "email"
+    screen = "verify-phone" if channel == "phone" else "verify-email"
+    if milestone == "h1":
+        subject = "Terminez la vérification de votre compte Stockman"
+        body = (
+            "Votre compte Stockman est créé, mais sa vérification n'est pas terminée. "
+            "Reprenez-la maintenant pour accéder à votre boutique et ajouter vos produits. "
+            "Si votre code a expiré, demandez-en un nouveau depuis l'écran de vérification."
+        )
+    else:
+        subject = "Votre compte Stockman attend toujours sa vérification"
+        body = (
+            "Votre compte Stockman est toujours en attente de vérification. "
+            "Terminez-la pour débloquer votre boutique, importer vos produits et enregistrer "
+            "votre première vente. Si vous bloquez, répondez à cet e-mail."
+        )
+    return {
+        "scenario": "verification_reminder",
+        "milestone": milestone,
+        "deeplink": build_app_deeplink(screen, {"source": "verification_reminder"}),
+        "web_tab": "dashboard",
+        "action_label": "Terminer ma vérification",
+        "email_subject": subject,
+        "push_title": "Terminez votre vérification",
+        "push_body": "Reprenez la vérification de votre compte Stockman pour accéder à votre boutique.",
+        "email_body": body,
+        "plan": normalize_plan(user_doc.get("plan") or "starter"),
+        "phase": "verification_pending",
+        **activation_emails.channel_due_times(created_at, milestone),
+    }
 
 
 async def has_recent_system_delivery(filter_doc: dict, now: datetime) -> bool:
@@ -5668,28 +5771,31 @@ async def is_marketing_email_unsubscribed(email: str) -> bool:
     return bool(await db.email_unsubscribes.find_one({"email": value, "scope": MARKETING_EMAIL_SCOPE}, {"_id": 1}))
 
 
-def build_activation_email_html(name: str, body: str, action_url: str, unsubscribe_url: str, reason: str) -> str:
-    safe_name = (name or "Bonjour").strip()
-    return f"""Bonjour {safe_name},<br><br>
-{body}<br><br>
-<a href="{action_url}" style="background:#0f172a;color:white;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:700;display:inline-block;">Ouvrir dans Stockman</a><br><br>
-Si le bouton ne s'ouvre pas, lancez l'application Stockman depuis votre téléphone.<br><br>
-À bientôt,<br>L'équipe Stockman.<br><br>
-<span style="color:#64748b;font-size:12px;">{reason} <a href="{unsubscribe_url}" style="color:#64748b;">Ne plus recevoir ces conseils par e-mail</a></span>"""
-
-
-def build_activation_email_text(body: str, action_url: str, unsubscribe_url: str, reason: str, name: Optional[str] = None) -> str:
-    return (
-        (f"Bonjour {name},\n\n" if name else "")
-        + f"{body}\n\n"
-        f"Ouvrir dans Stockman : {action_url}\n\n"
-        "Si le lien ne s'ouvre pas, lancez l'application Stockman depuis votre téléphone.\n\n"
-        "À bientôt,\nL'équipe Stockman.\n\n"
-        f"{reason} Ne plus recevoir ces conseils par e-mail : {unsubscribe_url}"
+def build_activation_email_html(name: str, body: str, action_url: str, unsubscribe_url: str, reason: str, *, action_label: str = "Ouvrir dans Stockman", web_url: Optional[str] = None) -> str:
+    return activation_emails.build_activation_email_html(
+        name, body, action_url, unsubscribe_url, reason,
+        action_label=action_label, web_url=web_url,
     )
 
 
+def build_activation_email_text(body: str, action_url: str, unsubscribe_url: str, reason: str, name: Optional[str] = None, *, action_label: str = "Ouvrir dans Stockman", web_url: Optional[str] = None) -> str:
+    return activation_emails.build_activation_email_text(
+        body, action_url, unsubscribe_url, reason, name=name,
+        action_label=action_label, web_url=web_url,
+    )
+
+
+def build_activation_web_url(target: Dict[str, Any]) -> str:
+    tab = str(target.get("web_tab") or "dashboard").strip() or "dashboard"
+    action = str(target.get("web_action") or "").strip()
+    if action:
+        return f"{get_web_app_base_url()}/?action={quote(action, safe='')}#{tab}"
+    return build_web_dashboard_hash_url(tab)
+
+
 async def send_system_activation_email(user_doc: dict, account_doc: Optional[dict], target: Dict[str, Any], milestone_filter: dict, now: datetime) -> None:
+    if not activation_emails.channel_is_due(target, "email", now):
+        return
     email = (user_doc.get("email") or "").strip()
     if not email or await is_marketing_email_unsubscribed(email):
         return
@@ -5714,13 +5820,17 @@ async def send_system_activation_email(user_doc: dict, account_doc: Optional[dic
     action_url = build_signed_app_open_link(target["deeplink"], purpose=target["scenario"])
     unsubscribe_url = build_marketing_unsubscribe_link(email)
     reason = "Vous recevez cet e-mail parce que vous avez un compte Stockman."
-    html_body = build_activation_email_html(name, target["email_body"], action_url, unsubscribe_url, reason)
-    text_body = build_activation_email_text(target["email_body"], action_url, unsubscribe_url, reason, name=name)
+    web_url = build_activation_web_url(target)
+    action_label = target.get("action_label") or "Ouvrir dans Stockman"
+    html_body = build_activation_email_html(name, target["email_body"], action_url, unsubscribe_url, reason, action_label=action_label, web_url=web_url)
+    text_body = build_activation_email_text(target["email_body"], action_url, unsubscribe_url, reason, name=name, action_label=action_label, web_url=web_url)
     result = await notification_service.send_email_notification(
         [email],
         target["email_subject"],
         html_body,
         text_body=text_body,
+        from_email=activation_emails.contact_from_email(),
+        reply_to=activation_emails.CONTACT_EMAIL,
         headers=build_marketing_email_headers(unsubscribe_url),
     )
     status = "sent" if result else "failed"
@@ -5748,6 +5858,8 @@ async def send_system_activation_email(user_doc: dict, account_doc: Optional[dic
 
 
 async def send_system_activation_push(user_doc: dict, account_doc: Optional[dict], target: Dict[str, Any], milestone_filter: dict, now: datetime) -> None:
+    if not activation_emails.channel_is_due(target, "push", now):
+        return
     user_id = user_doc.get("user_id")
     if not user_id:
         return
@@ -5806,6 +5918,58 @@ async def send_system_activation_push(user_doc: dict, account_doc: Optional[dict
     )
 
 
+async def send_welcome_email_once(user_doc: dict) -> None:
+    """Bienvenue après vérification : une seule action, importer les produits."""
+    try:
+        if not is_billable_owner_doc(user_doc) or user_doc.get("is_demo") or user_doc.get("parent_user_id"):
+            return
+        email = (user_doc.get("email") or "").strip()
+        if not email or await is_marketing_email_unsubscribed(email):
+            return
+        account_doc = await ensure_business_account_for_user_doc(user_doc)
+        plan = normalize_plan((account_doc or {}).get("plan") or user_doc.get("plan") or "starter")
+        target = {
+            "scenario": "welcome",
+            "milestone": "account_verified",
+            "deeplink": build_app_deeplink("products", {"source": "welcome", "action": "import_text"}),
+            "web_tab": "inventory",
+            "web_action": "import_text",
+            "action_label": "Importer mes produits",
+            "plan": plan,
+            "phase": "active",
+        }
+        trial_ends_at = parse_datetime_value((account_doc or {}).get("trial_ends_at") or user_doc.get("trial_ends_at"))
+        end_label = activation_emails.format_french_date(trial_ends_at)
+        try:
+            price = resolve_plan_amount(
+                plan,
+                (account_doc or {}).get("currency") or user_doc.get("currency"),
+                country_code=(account_doc or {}).get("country_code") or user_doc.get("country_code"),
+            ).get("display_price")
+        except Exception:
+            price = None
+        trial_line = f"Votre plan {plan.title()} est en essai gratuit"
+        if end_label:
+            trial_line += f" jusqu'au {end_label}"
+        if price:
+            trial_line += f", puis {price} par mois"
+        trial_line += "."
+        target["email_subject"] = "Bienvenue sur Stockman : ajoutez vos produits"
+        target["email_body"] = (
+            "Votre compte Stockman est prêt. " + trial_line + " "
+            "Commencez par une seule action : collez la liste de vos produits les plus vendus. "
+            "Stockman prépare votre catalogue, vous vérifiez, puis vous pourrez enregistrer votre première vente."
+        )
+        await send_system_activation_email(user_doc, account_doc, target, {}, datetime.now(timezone.utc))
+    except Exception as exc:
+        logger.warning("Welcome email failed for %s: %s", user_doc.get("user_id"), exc)
+
+
+def schedule_welcome_email(user_doc: Optional[dict]) -> None:
+    if user_doc:
+        asyncio.create_task(send_welcome_email_once(dict(user_doc)))
+
+
 async def send_demo_conversion_email(session_doc: dict, now: datetime) -> None:
     email = (session_doc.get("contact_email") or "").strip().lower()
     if not email:
@@ -5828,13 +5992,16 @@ async def send_demo_conversion_email(session_doc: dict, now: datetime) -> None:
     body = "Votre démo est terminée. Créez votre compte pour repartir sur un espace propre et continuer avec vos propres produits, clients et ventes."
     unsubscribe_url = build_marketing_unsubscribe_link(email)
     reason = "Vous recevez cet e-mail parce que vous avez essayé la démo Stockman."
-    html_body = build_activation_email_html("cher utilisateur", body, action_url, unsubscribe_url, reason)
-    text_body = build_activation_email_text(body, action_url, unsubscribe_url, reason)
+    web_url = get_web_app_base_url()
+    html_body = build_activation_email_html("cher utilisateur", body, action_url, unsubscribe_url, reason, action_label="Créer mon compte", web_url=web_url)
+    text_body = build_activation_email_text(body, action_url, unsubscribe_url, reason, action_label="Créer mon compte", web_url=web_url)
     result = await notification_service.send_email_notification(
         [email],
         subject,
         html_body,
         text_body=text_body,
+        from_email=activation_emails.contact_from_email(),
+        reply_to=activation_emails.CONTACT_EMAIL,
         headers=build_marketing_email_headers(unsubscribe_url),
     )
     status = "sent" if result else "failed"
@@ -6017,6 +6184,16 @@ async def check_activation_campaigns_loop():
             continue
         access_context = build_effective_access_context(user_doc, account_doc)
         owner_id = user_doc.get("user_id")
+        verification_target = choose_verification_reminder_target(user_doc, now)
+        if verification_target:
+            milestone_filter = {
+                "target_user_id": owner_id,
+                "scenario": verification_target["scenario"],
+                "milestone": verification_target["milestone"],
+            }
+            await send_system_activation_email(user_doc, account_doc, verification_target, milestone_filter, now)
+            await send_system_activation_push(user_doc, account_doc, verification_target, milestone_filter, now)
+            continue
         product_count = await db.products.count_documents({"user_id": owner_id, "is_demo": {"$ne": True}})
         sale_count = await db.sales.count_documents({"user_id": owner_id, "is_demo": {"$ne": True}})
         first_product = await db.products.find_one({"user_id": owner_id, "is_demo": {"$ne": True}}, {"_id": 0, "created_at": 1}, sort=[("created_at", 1)])
@@ -6356,16 +6533,25 @@ async def send_email_otp_via_resend(to_email: str, name: Optional[str], otp: str
 
     import httpx as _httpx
 
-    subject = "Votre code de verification Stockman"
-    html = f"""
+    subject = "Votre code de vérification Stockman"
+    safe_name = html.escape(name or "cher client")
+    html_body = f"""
     <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #111827;">
-      <p>Bonjour {name or 'cher client'},</p>
-      <p>Voici votre code de verification Stockman :</p>
-      <div style="font-size: 32px; font-weight: 700; letter-spacing: 6px; margin: 16px 0; color: #111827;">{otp}</div>
+      <p>Bonjour {safe_name},</p>
+      <p>Voici votre code de vérification Stockman :</p>
+      <div style="font-size: 32px; font-weight: 700; letter-spacing: 6px; margin: 16px 0; color: #111827;">{html.escape(otp)}</div>
       <p>Ce code expire dans 10 minutes.</p>
-      <p>Si vous n'etes pas a l'origine de cette demande, ignorez simplement cet email.</p>
+      <p>Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail.</p>
+      <p>Une question ? Répondez à cet e-mail, l'équipe Stockman vous répondra.</p>
     </div>
     """
+    text_body = (
+        f"Bonjour {name or 'cher client'},\n\n"
+        f"Voici votre code de vérification Stockman : {otp}\n\n"
+        "Ce code expire dans 10 minutes.\n"
+        "Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail.\n\n"
+        "Une question ? Répondez à cet e-mail, l'équipe Stockman vous répondra."
+    )
 
     async with _httpx.AsyncClient(timeout=20.0) as client:
         response = await client.post(
@@ -6375,10 +6561,12 @@ async def send_email_otp_via_resend(to_email: str, name: Optional[str], otp: str
                 "Content-Type": "application/json",
             },
             json={
-                "from": os.environ.get("RESEND_FROM_EMAIL", "Stockman <contact@stockman.pro>"),
+                "from": activation_emails.contact_from_email(),
+                "reply_to": activation_emails.CONTACT_EMAIL,
                 "to": [to_email],
                 "subject": subject,
-                "html": html,
+                "html": html_body,
+                "text": text_body,
             },
         )
         response.raise_for_status()
@@ -20367,6 +20555,8 @@ async def verify_social_login(request: Request, data: SocialLoginRequest, respon
     user_doc = await db.users.find_one({f"auth_providers.{provider_key}": firebase_uid}, {"_id": 0})
     if not user_doc:
         user_doc = await db.users.find_one({"email": email}, {"_id": 0})
+    was_verification_incomplete = bool(user_doc) and not is_required_verification_complete(user_doc)
+    is_new_social_account = not user_doc
 
     if user_doc:
         login_at = datetime.now(timezone.utc)
@@ -20505,6 +20695,8 @@ async def verify_social_login(request: Request, data: SocialLoginRequest, respon
             detail="social_signup",
         )
 
+    if email_verified and (was_verification_incomplete or is_new_social_account):
+        schedule_welcome_email(user_doc)
     session_tokens = await create_authenticated_session(user_doc, request, response)
     user = await build_user_from_doc(user_doc, request=request)
     return TokenResponse(
@@ -20592,6 +20784,8 @@ async def verify_phone(request: Request, data: VerifyPhoneRequest, current_user:
         detail="verify_phone",
     )
     updated_user = await db.users.find_one({"user_id": current_user.user_id}, {"_id": 0})
+    if user_doc.get("required_verification") == "phone":
+        schedule_welcome_email(updated_user)
     return {"message": "Téléphone vérifié avec succès", "user": await build_user_from_doc(updated_user)}
 
 @api_router.post("/auth/resend-otp")
@@ -20698,6 +20892,8 @@ async def verify_email(request: Request, response: Response, data: VerifyEmailRe
             })
             resolved_user = User(**fallback_payload)
 
+        if user_doc.get("required_verification") == "email":
+            schedule_welcome_email(updated_user or {**user_doc, **update_payload})
         return {"message": "Email verifie avec succes", "user": resolved_user}
 
     await db.users.update_one({"user_id": current_user.user_id}, {"$inc": {"email_otp_attempts": 1}})
