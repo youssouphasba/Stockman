@@ -2979,14 +2979,25 @@ export type VerificationStatus = {
   user: User;
 };
 
-export type ProductVariant = {
-  variant_id: string;
+// Options et variantes d'un produit (taille, couleur…) : une variante est
+// une combinaison de valeurs, avec son prix, son stock, son SKU, son
+// code-barres et une photo choisie dans la galerie (image_index).
+export type ProductOption = {
   name: string;
-  sku?: string;
+  values: string[];
+};
+
+export type ProductVariant = {
+  variant_id?: string;
+  name: string;
+  option_values?: string[];
+  sku?: string | null;
+  barcode?: string | null;
   quantity: number;
-  purchase_price?: number;
-  selling_price?: number;
-  is_active: boolean;
+  purchase_price?: number | null;
+  selling_price?: number | null;
+  image_index?: number | null;
+  is_active?: boolean;
 };
 
 export type BulkProductPriceUpdateItem = {
@@ -3025,6 +3036,9 @@ export type Product = {
   max_stock: number;
   lead_time_days: number;
   image?: string | null;
+  images?: string[];
+  image_count?: number;
+  options?: ProductOption[];
   expiry_date?: string;
   location_id?: string;
   product_type?: string;
@@ -3140,6 +3154,8 @@ export type ProductCreate = {
   max_stock?: number;
   lead_time_days?: number;
   image?: string | null;
+  images?: string[];
+  options?: ProductOption[];
   location_id?: string;
   expiry_date?: string;
   variants?: ProductVariant[];
@@ -3236,6 +3252,28 @@ export type DashboardData = {
   today_sales_count: number;
   yesterday_sales_count: number;
   top_selling_today: { name: string; qty: number }[];
+  // Suivi des variantes du commerçant, absent sans permission stock.
+  variant_summary?: {
+    products_with_variants: number;
+    variants_total: number;
+    variants_out_of_stock: number;
+    low_stock_variants: {
+      product_id: string;
+      product_name: string;
+      variant_id: string;
+      variant_name: string;
+      sku?: string | null;
+      quantity: number;
+    }[];
+    top_variants_30d: {
+      product_id: string;
+      variant_id: string;
+      product_name: string;
+      variant_name: string;
+      quantity: number;
+      revenue: number;
+    }[];
+  };
 };
 
 export type StatisticsData = {
@@ -4927,3 +4965,4 @@ export const orangeMoney = {
       }
     ),
 };
+

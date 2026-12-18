@@ -7,6 +7,8 @@ et des prix médians par pays.
 
 import statistics
 import unicodedata
+
+import product_variants
 from collections import Counter, defaultdict
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -60,6 +62,7 @@ def product_flags(product: dict) -> List[str]:
 
 
 def quality_report(products: Iterable[dict], owners: Dict[str, dict], merchant_limit: int = 100) -> dict:
+    products = list(products)
     totals = {flag: 0 for flag in QUALITY_FLAGS}
     per_owner: Dict[str, Dict[str, Any]] = {}
     count = 0
@@ -89,6 +92,9 @@ def quality_report(products: Iterable[dict], owners: Dict[str, dict], merchant_l
         "totals": totals,
         "labels": QUALITY_FLAGS,
         "merchants": merchants[:merchant_limit],
+        # Adoption des variantes et de la galerie : agrégats plateforme
+        # seulement, aucun détail par commerçant ou par produit.
+        "commerce": product_variants.platform_aggregates(products),
     }
 
 

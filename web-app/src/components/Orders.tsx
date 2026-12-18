@@ -272,7 +272,7 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
                         <div className="mt-4 space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                             {(order.items || []).map((item: any) => (
                                 <div key={item.product_id} className="flex justify-between gap-4 text-sm">
-                                    <span className="text-slate-300">{item.product_name} x {item.quantity}</span>
+                                    <span className="text-slate-300">{item.product_name}{item.variant_name ? ` — ${item.variant_name}` : ''} x {item.quantity}</span>
                                     <span className="font-bold text-white">{formatCurrency(item.total || 0)}</span>
                                 </div>
                             ))}
@@ -478,3 +478,4 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
         </div>
     );
 }
+

@@ -87,6 +87,9 @@ import {
 export type CartItem = {
     cartKey: string;
     product: Product;
+    variant_id?: string;
+    variant_name?: string;
+    variant_sku?: string;
     quantity: number;
     sold_quantity_input?: number;
     sold_unit?: string;
@@ -269,6 +272,8 @@ function POSWorkspace() {
     const [showOpenOrdersModal, setShowOpenOrdersModal] = useState(false);
     const [loadingTableOrder, setLoadingTableOrder] = useState(false);
     const [customizingProduct, setCustomizingProduct] = useState<Product | null>(null);
+    // Produit à variantes en attente de choix (taille, couleur…) avant ajout.
+    const [variantPickerProduct, setVariantPickerProduct] = useState<Product | null>(null);
     const [showSplitBillModal, setShowSplitBillModal] = useState(false);
     const [showPreBillModal, setShowPreBillModal] = useState(false);
     const [showPinSwitchModal, setShowPinSwitchModal] = useState(false);
@@ -554,7 +559,13 @@ function POSWorkspace() {
     const hiddenCustomerCount = filteredCustomers.length - shownCustomers.length;
 
     const getProductScanCodes = (product: Product) =>
-        [product.sku, (product as any).barcode]
+        [
+            product.sku,
+            (product as any).barcode,
+            ...((product.variants || [])
+                .filter((variant) => variant.is_active !== false)
+                .flatMap((variant) => [variant.sku, variant.barcode])),
+        ]
             .map(code => String(code || '').trim())
             .filter(Boolean);
 
@@ -630,6 +641,9 @@ function POSWorkspace() {
                     product_type: 'standard',
                     kitchen_station: item.station || 'plat',
                 } as Product,
+                variant_id: item.variant_id || undefined,
+                variant_name: item.variant_name || undefined,
+                variant_sku: item.variant_sku || undefined,
                 quantity: item.quantity || 1,
                 sold_quantity_input: item.sold_quantity_input ?? item.quantity ?? 1,
                 sold_unit: item.sold_unit,
@@ -951,7 +965,12 @@ function POSWorkspace() {
         ? productList.filter((p) => p.is_menu_item !== false && p.is_sold_out)
         : [];
 
-    const addToCart = (product: Product) => {
+    const activeVariants = (product: Product) =>
+        (product.variants || []).filter((variant) => variant.is_active !== false);
+    const variantSellingPrice = (product: Product, variant: any) =>
+        variant?.selling_price != null ? Number(variant.selling_price) : Number(product.selling_price || 0);
+
+    const addToCart = (product: Product, variant?: any) => {
         if (stockoutWarnMode && (product.production_mode || 'prepped') !== 'on_demand' && Number(product.quantity || 0) <= 0) {
             Alert.alert('Rupture de stock', `« ${product.name} » est en rupture. Réglage « avertir sans bloquer » : l’ajout reste possible.`);
         }
@@ -963,16 +982,34 @@ function POSWorkspace() {
             setCustomizingProduct(product);
             return;
         }
+        // Produit à variantes : le choix de la variante est obligatoire,
+        // sinon le stock de la mauvaise taille serait décrémenté.
+        if (!variant && activeVariants(product).length > 0) {
+            setVariantPickerProduct(product);
+            return;
+        }
         if (isWeightedProduct(product)) {
             openWeightedModal(product);
             return;
         }
 
+        // La ligne porte le prix et le stock de la variante choisie : les
+        // contrôles de quantité existants deviennent ceux de la variante.
+        const lineProduct = variant
+            ? { ...product, selling_price: variantSellingPrice(product, variant), quantity: Number(variant.quantity || 0) }
+            : product;
         updateActiveSession(s => {
-            const existingInSession = s.cart.find(item => item.product.product_id === product.product_id && !item.persisted);
+            const existingInSession = s.cart.find(item =>
+                item.product.product_id === product.product_id
+                && (item.variant_id || null) === (variant?.variant_id || null)
+                && !item.persisted);
             const currentQuantity = existingInSession?.quantity || 0;
-            if (requiresFinishedStock(product) && currentQuantity + 1 > Number(product.quantity || 0)) {
-                Alert.alert(t('pos.insufficient_stock'), t('pos.not_enough_stock_detail', { qty: product.quantity, unit: product.unit, name: product.name }));
+            if (requiresFinishedStock(product) && currentQuantity + 1 > Number(lineProduct.quantity || 0)) {
+                Alert.alert(t('pos.insufficient_stock'), t('pos.not_enough_stock_detail', {
+                    qty: lineProduct.quantity,
+                    unit: product.unit,
+                    name: variant ? `${product.name} — ${variant.name}` : product.name,
+                }));
                 return s;
             }
             if (existingInSession) {
@@ -987,7 +1024,15 @@ function POSWorkspace() {
             }
             return {
                 ...s,
-                cart: [...s.cart, { cartKey: `draft_${product.product_id}_${Date.now()}`, product, quantity: 1, persisted: false }]
+                cart: [...s.cart, {
+                    cartKey: `draft_${product.product_id}_${Date.now()}`,
+                    product: lineProduct,
+                    variant_id: variant?.variant_id || undefined,
+                    variant_name: variant?.name || undefined,
+                    variant_sku: variant?.sku || undefined,
+                    quantity: 1,
+                    persisted: false,
+                }]
             };
         });
         if (isMobile && !restaurantMode) setShowProductList(false);
@@ -1276,6 +1321,7 @@ function POSWorkspace() {
 
                 return {
                     product_id: item.product.product_id,
+                    variant_id: item.variant_id || undefined,
                     quantity: item.quantity,
                     price: Math.round(unitPrice * 100) / 100,
                     discount_amount: Math.round(discount_amount * 100) / 100,
@@ -1409,6 +1455,7 @@ function POSWorkspace() {
                     }
                     return {
                         product_id: item.product.product_id,
+                        variant_id: item.variant_id || undefined,
                         quantity: item.quantity,
                         price: Math.round(unitPrice * 100) / 100,
                         discount_amount: Math.round((item.product.selling_price - unitPrice) * item.quantity * 100) / 100,
@@ -1625,6 +1672,7 @@ function POSWorkspace() {
                 const discountAmount = (item.product.selling_price - unitPrice) * item.quantity;
                 return {
                     product_id: item.product.product_id,
+                    variant_id: item.variant_id || undefined,
                     quantity: item.quantity,
                     price: Math.round(unitPrice * 100) / 100,
                     discount_amount: Math.round(discountAmount * 100) / 100,
@@ -1742,8 +1790,13 @@ function POSWorkspace() {
     const resolveScannedProducts = (sku: string, matches: Product[]) => {
         if (matches.length === 1) {
             const product = matches[0];
-            if (!requiresFinishedStock(product) || product.quantity > 0) {
-                addToCart(product);
+            // Code d'une variante scanné : cette variante entre directement.
+            const variant = activeVariants(product).find(
+                (entry) => entry.sku === sku || entry.barcode === sku,
+            );
+            const availableStock = variant ? Number(variant.quantity || 0) : Number(product.quantity || 0);
+            if (!requiresFinishedStock(product) || availableStock > 0) {
+                addToCart(product, variant);
             } else {
                 if (Platform.OS === 'web') {
                     window.alert(t('pos.out_of_stock_msg', { name: product.name }));
@@ -1829,6 +1882,11 @@ function POSWorkspace() {
                     </Text>
                 </View>
                 <Text style={styles.productName} numberOfLines={2} ellipsizeMode="tail">{product.name}</Text>
+                {activeVariants(product).length > 0 && (
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' }}>
+                        {t('pos.variants_count', '{{count}} variantes', { count: activeVariants(product).length })}
+                    </Text>
+                )}
                 {getProductQuantityInCart(product.product_id) > 0 && (
                     <View style={styles.productInCartBadge}>
                         <Text style={styles.productInCartBadgeText} numberOfLines={1} ellipsizeMode="tail">{t('pos_screen.in_cart', { qty: formatNumber(getProductQuantityInCart(product.product_id)) })}</Text>
@@ -2595,7 +2653,7 @@ function POSWorkspace() {
                                                 onPress={() => openLineDiscount(item)}
                                             >
                                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                                    <Text style={styles.cartItemName} numberOfLines={1}>{item.product.name}</Text>
+                                                    <Text style={styles.cartItemName} numberOfLines={1}>{item.product.name}{item.variant_name ? ` — ${item.variant_name}` : ''}</Text>
                                                     {restaurantMode && (
                                                         <View style={{
                                                             paddingHorizontal: 6,
@@ -3241,6 +3299,65 @@ function POSWorkspace() {
                 </KeyboardOverlay>
             </Modal>}
 
+            {variantPickerProduct && (
+                <Modal visible transparent animationType="slide" onRequestClose={() => setVariantPickerProduct(null)}>
+                    <KeyboardOverlay style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+                        <View style={{ backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, maxHeight: '75%' }}>
+                            <Text style={{ fontSize: 18, fontWeight: 'bold', color: colors.text }}>
+                                {variantPickerProduct.name}
+                            </Text>
+                            <Text style={{ fontSize: 12, color: colors.textMuted, marginBottom: 14 }}>
+                                {t('pos.choose_variant', 'Choisissez la variante vendue.')}
+                            </Text>
+                            <FlatList
+                                data={activeVariants(variantPickerProduct)}
+                                keyExtractor={(variant) => variant.variant_id || variant.name}
+                                renderItem={({ item: variant }) => {
+                                    const stock = Number(variant.quantity || 0);
+                                    const disabled = requiresFinishedStock(variantPickerProduct) && stock <= 0;
+                                    const inCartQty = cart
+                                        .filter((item) => item.variant_id === variant.variant_id && !item.persisted)
+                                        .reduce((sum, item) => sum + (item.quantity || 0), 0);
+                                    return (
+                                        <TouchableOpacity
+                                            disabled={disabled}
+                                            style={{
+                                                flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+                                                padding: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.divider,
+                                                marginBottom: 8, opacity: disabled ? 0.4 : 1,
+                                            }}
+                                            onPress={() => {
+                                                addToCart(variantPickerProduct, variant);
+                                                setVariantPickerProduct(null);
+                                            }}
+                                        >
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={{ color: colors.text, fontWeight: '700' }}>{variant.name}</Text>
+                                                <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+                                                    {disabled
+                                                        ? t('pos.variant_out_of_stock', 'Rupture de stock')
+                                                        : t('pos.variant_stock', '{{count}} en stock', { count: stock })}
+                                                    {inCartQty > 0 ? ` · ${t('pos_screen.in_cart', { qty: inCartQty })}` : ''}
+                                                </Text>
+                                            </View>
+                                            <Text style={{ color: colors.primary, fontWeight: '800' }}>
+                                                {formatUserCurrency(variantSellingPrice(variantPickerProduct, variant), user)}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                }}
+                            />
+                            <TouchableOpacity
+                                onPress={() => setVariantPickerProduct(null)}
+                                style={{ padding: 14, borderRadius: 12, backgroundColor: colors.divider, alignItems: 'center', marginTop: 8 }}
+                            >
+                                <Text style={{ color: colors.text, fontWeight: '600' }}>{t('common.cancel', 'Annuler')}</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </KeyboardOverlay>
+                </Modal>
+            )}
+
             <DishCustomizationModal
                 visible={Boolean(customizingProduct)}
                 product={customizingProduct}
@@ -3328,7 +3445,7 @@ function POSWorkspace() {
                                 {cart.map((item) => (
                                     <View key={item.cartKey} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.divider }}>
                                         <Text style={{ color: colors.text, flex: 1 }} numberOfLines={1}>
-                                            {item.quantity} × {item.product.name}
+                                            {item.quantity} × {item.product.name}{item.variant_name ? ` — ${item.variant_name}` : ''}
                                         </Text>
                                         <Text style={{ color: colors.text, fontWeight: '700' }}>
                                             {formatUserCurrency(item.product.selling_price * item.quantity, user)}

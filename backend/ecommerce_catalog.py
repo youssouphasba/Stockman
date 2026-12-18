@@ -17,6 +17,8 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+import product_variants
+
 # Au-delà, le catalogue public est tronqué et le signale (« catalog.truncated »).
 PUBLIC_CATALOG_LIMIT = 5000
 # Quand le commerçant masque le nombre de pièces en stock, la quantité publique devient ce plafond
@@ -39,6 +41,9 @@ _LIST_FIELDS = {
     "quantity": 1,
     "unit": 1,
     "category_id": 1,
+    "options": 1,
+    "variants": 1,
+    "has_variants": 1,
     "created_at": 1,
     "updated_at": 1,
 }
@@ -50,15 +55,19 @@ def is_valid_product_id(value: Any) -> bool:
 
 def public_products_query(owner_id: str, store_id: Optional[str], show_out_of_stock: bool) -> Dict[str, Any]:
     """Produits visibles sur le site public : actifs, avec un prix, et en stock sauf réglage contraire."""
-    query: Dict[str, Any] = {
+    # Un produit à variantes est publiable dès qu'une variante a un prix,
+    # même si le prix du produit parent n'a pas été saisi (anciennes fiches).
+    conditions: List[Dict[str, Any]] = [
+        {"$or": [{"selling_price": {"$gt": 0}}, {"variants.selling_price": {"$gt": 0}}]},
+    ]
+    if not show_out_of_stock:
+        conditions.append({"$or": [{"quantity": {"$gt": 0}}, {"variants.quantity": {"$gt": 0}}]})
+    return {
         "user_id": owner_id,
         "store_id": store_id,
         "is_active": {"$ne": False},
-        "selling_price": {"$gt": 0},
+        "$and": conditions,
     }
-    if not show_out_of_stock:
-        query["quantity"] = {"$gt": 0}
-    return query
 
 
 def _version(updated_at: Any) -> str:
@@ -70,8 +79,9 @@ def _version(updated_at: Any) -> str:
     return "0"
 
 
-def product_image_path(slug: str, product_id: str, updated_at: Any) -> str:
-    return f"/api/public/ecommerce/{slug}/products/{product_id}/image?v={_version(updated_at)}"
+def product_image_path(slug: str, product_id: str, updated_at: Any, index: int = 0) -> str:
+    suffix = f"&i={index}" if index else ""
+    return f"/api/public/ecommerce/{slug}/products/{product_id}/image?v={_version(updated_at)}{suffix}"
 
 
 def image_kind(value: Any) -> Optional[str]:
@@ -140,19 +150,45 @@ def shape_product(
     image: Optional[str],
     sales_count: int = 0,
     show_stock_quantity: bool = True,
+    images: Optional[List[Optional[str]]] = None,
 ) -> Dict[str, Any]:
-    quantity = _number(doc.get("quantity"))
-    available = quantity > 0
-    # Stock masqué : plafond d'achat constant, identique quel que soit le stock réel.
-    public_quantity = quantity if show_stock_quantity else (float(PUBLIC_PURCHASE_CAP) if available else 0.0)
+    raw_gallery = list(images) if images is not None else [image]
+    gallery = [item for item in raw_gallery if item]
+    variants = product_variants.public_variants(
+        doc, show_stock_quantity=show_stock_quantity, purchase_cap=PUBLIC_PURCHASE_CAP,
+    )
+    for variant in variants:
+        index = variant.pop("image_index", None)
+        variant["image"] = raw_gallery[index] if isinstance(index, int) and 0 <= index < len(raw_gallery) and raw_gallery[index] else (gallery[0] if gallery else None)
+    if variants:
+        # Prix d'appel et disponibilité viennent des variantes réellement vendables.
+        selling_price = min(variant["selling_price"] for variant in variants)
+        available = any(variant["available"] for variant in variants)
+        public_quantity = sum(variant["quantity"] for variant in variants)
+        options = [
+            {"name": option.get("name"), "values": list(option.get("values") or [])}
+            for option in (doc.get("options") or [])
+            if isinstance(option, dict) and option.get("name") and option.get("values")
+        ]
+    else:
+        quantity = _number(doc.get("quantity"))
+        available = quantity > 0
+        # Stock masqué : plafond d'achat constant, identique quel que soit le stock réel.
+        public_quantity = quantity if show_stock_quantity else (float(PUBLIC_PURCHASE_CAP) if available else 0.0)
+        selling_price = _number(doc.get("selling_price"))
+        options = []
     return {
         "product_id": doc.get("product_id"),
         "name": doc.get("name"),
         "description": doc.get("description"),
-        "selling_price": _number(doc.get("selling_price")),
+        "selling_price": selling_price,
         "quantity": public_quantity,
         "unit": doc.get("unit") or "piece",
-        "image": image,
+        "image": gallery[0] if gallery else image,
+        "images": gallery,
+        "options": options,
+        "variants": variants,
+        "has_variants": bool(variants),
         "category": category_name,
         "available": available,
         "created_at": _iso_dt(doc.get("created_at")),
@@ -215,6 +251,47 @@ class PublicCatalog:
             return {}
         return counts
 
+    async def _gallery_markers(self, query: Dict[str, Any], ids: List[Any]) -> Dict[str, List[Optional[str]]]:
+        """Pour chaque produit, la galerie réduite à « embedded » ou à l'adresse web.
+
+        Les photos enregistrées dans la fiche ne sont jamais chargées dans le
+        catalogue : Mongo ne renvoie que le type de chaque photo.
+        """
+        if not ids:
+            return {}
+        match = {**query, "product_id": {"$in": ids}}
+        if hasattr(self.db.products, "aggregate"):
+            pipeline = [
+                {"$match": match},
+                {"$project": {
+                    "_id": 0,
+                    "product_id": 1,
+                    "gallery": {"$map": {
+                        "input": {"$ifNull": ["$images", []]},
+                        "as": "img",
+                        "in": {"$cond": [
+                            {"$regexMatch": {"input": "$$img", "regex": "^data:image/"}},
+                            "embedded",
+                            {"$cond": [
+                                {"$regexMatch": {"input": "$$img", "regex": "^https?://"}},
+                                "$$img",
+                                None,
+                            ]},
+                        ]},
+                    }},
+                }},
+            ]
+            rows = await self.db.products.aggregate(pipeline).to_list(len(ids))
+            return {row.get("product_id"): list(row.get("gallery") or []) for row in rows}
+        rows = await self.db.products.find(match, {"_id": 0, "product_id": 1, "images": 1}).to_list(len(ids))
+        return {
+            row.get("product_id"): [
+                "embedded" if image_kind(value) == "embedded" else value if image_kind(value) == "external" else None
+                for value in (row.get("images") or [])
+            ]
+            for row in rows
+        }
+
     async def list_products(
         self,
         owner_id: str,
@@ -230,14 +307,21 @@ class PublicCatalog:
         projection = dict(_LIST_FIELDS)
         if inline_images:
             projection["image"] = 1
+            projection["images"] = 1
         docs = await self.db.products.find(query, projection).sort("name", 1).limit(PUBLIC_CATALOG_LIMIT).to_list(PUBLIC_CATALOG_LIMIT)
         total = len(docs)
         if total >= PUBLIC_CATALOG_LIMIT:
             total = await self.db.products.count_documents(query)
 
         images: Dict[str, Optional[str]] = {}
+        galleries: Dict[str, List[Optional[str]]] = {}
         if inline_images:
-            images = {doc.get("product_id"): doc.get("image") if image_kind(doc.get("image")) else None for doc in docs}
+            for doc in docs:
+                gallery = [value if image_kind(value) else None for value in (doc.get("images") or [])]
+                if not any(gallery) and image_kind(doc.get("image")):
+                    gallery = [doc.get("image")]
+                galleries[doc.get("product_id")] = gallery
+                images[doc.get("product_id")] = next((value for value in gallery if value), None)
         else:
             # Deux lectures légères : les photos enregistrées ne sont jamais chargées ici.
             ids = [doc.get("product_id") for doc in docs]
@@ -254,6 +338,19 @@ class PublicCatalog:
             for doc in docs:
                 if doc.get("product_id") in embedded_ids:
                     images[doc.get("product_id")] = product_image_path(slug, doc.get("product_id"), doc.get("updated_at"))
+            # Galerie : adresses par position, la photo principale reste la première.
+            markers = await self._gallery_markers(query, ids)
+            for doc in docs:
+                gallery_markers = markers.get(doc.get("product_id")) or []
+                if not any(gallery_markers):
+                    continue
+                gallery = [
+                    product_image_path(slug, doc.get("product_id"), doc.get("updated_at"), index)
+                    if marker == "embedded" else marker
+                    for index, marker in enumerate(gallery_markers)
+                ]
+                galleries[doc.get("product_id")] = gallery
+                images[doc.get("product_id")] = next((value for value in gallery if value), None)
 
         categories = await self._category_names(owner_id, docs)
         product_ids = [doc.get("product_id") for doc in docs if doc.get("product_id")]
@@ -265,6 +362,7 @@ class PublicCatalog:
                 images.get(doc.get("product_id")),
                 sales_count=sales_counts.get(str(doc.get("product_id") or ""), 0),
                 show_stock_quantity=show_stock_quantity,
+                images=galleries.get(doc.get("product_id")),
             )
             for doc in docs
         ]
@@ -282,17 +380,28 @@ class PublicCatalog:
         if not is_valid_product_id(product_id):
             return None
         query = {**public_products_query(owner_id, store_id, show_out_of_stock), "product_id": product_id}
-        doc = await self.db.products.find_one(query, {**_LIST_FIELDS, "image": 1})
+        doc = await self.db.products.find_one(query, {**_LIST_FIELDS, "image": 1, "images": 1})
         if not doc:
             return None
-        kind = image_kind(doc.get("image"))
-        image = None
-        if kind == "embedded":
-            image = product_image_path(slug, product_id, doc.get("updated_at"))
-        elif kind == "external":
-            image = doc.get("image")
+        gallery: List[Optional[str]] = []
+        for index, value in enumerate(doc.get("images") or []):
+            kind = image_kind(value)
+            gallery.append(
+                product_image_path(slug, product_id, doc.get("updated_at"), index)
+                if kind == "embedded" else value if kind == "external" else None
+            )
+        if not any(gallery):
+            kind = image_kind(doc.get("image"))
+            gallery = [
+                product_image_path(slug, product_id, doc.get("updated_at"))
+                if kind == "embedded" else doc.get("image") if kind == "external" else None
+            ]
+        image = next((value for value in gallery if value), None)
         categories = await self._category_names(owner_id, [doc])
-        return shape_product(doc, categories.get(doc.get("category_id")), image, show_stock_quantity=show_stock_quantity)
+        return shape_product(
+            doc, categories.get(doc.get("category_id")), image,
+            show_stock_quantity=show_stock_quantity, images=gallery,
+        )
 
     async def read_image(
         self,
@@ -300,13 +409,19 @@ class PublicCatalog:
         store_id: Optional[str],
         show_out_of_stock: bool,
         product_id: str,
+        index: int = 0,
     ) -> Optional[Dict[str, Any]]:
-        """Photo d'un produit publié : {data, media_type, etag} ou {redirect} pour une adresse web."""
-        if not is_valid_product_id(product_id):
+        """Photo d'un produit publié : {data, media_type, etag} ou {redirect} pour une adresse web.
+
+        « index » choisit la photo dans la galerie ; 0 est la photo principale,
+        y compris pour les anciennes fiches sans galerie.
+        """
+        if not is_valid_product_id(product_id) or index < 0:
             return None
         query = {**public_products_query(owner_id, store_id, show_out_of_stock), "product_id": product_id}
-        doc = await self.db.products.find_one(query, {"_id": 0, "image": 1})
-        value = (doc or {}).get("image")
+        doc = await self.db.products.find_one(query, {"_id": 0, "image": 1, "images": 1})
+        gallery = (doc or {}).get("images") or []
+        value = gallery[index] if index < len(gallery) else (doc or {}).get("image") if index == 0 else None
         kind = image_kind(value)
         if kind == "external":
             return {"redirect": value}

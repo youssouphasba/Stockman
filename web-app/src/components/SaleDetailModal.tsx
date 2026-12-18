@@ -176,7 +176,7 @@ export default function SaleDetailModal({
                                     <div key={`${item.product_id || 'item'}-${idx}`} className="px-4 py-3 space-y-2.5">
                                         <div className="flex items-center justify-between gap-4">
                                             <div className="min-w-0">
-                                                <p className="text-sm font-bold text-white">{item.product_name || 'Article'}</p>
+                                                <p className="text-sm font-bold text-white">{item.product_name || 'Article'}{item.variant_name ? ` — ${item.variant_name}` : ''}</p>
                                                 <p className="text-xs text-slate-400">
                                                     {qtyText} × {formatCurrency(item.selling_price || 0)}
                                                     {lineDiscount > 0 ? ` · Remise -${formatCurrency(lineDiscount)}` : ''}

@@ -914,7 +914,7 @@ function FeaturedProductSection({ section, context }: { section: ThemeSectionDat
                         <button
                             type="button"
                             disabled={!product.available}
-                            onClick={() => context.commerce.addToCart(product, 1)}
+                            onClick={() => (product.variants && product.variants.length > 0 ? context.openProduct(product) : context.commerce.addToCart(product, 1))}
                             className={accentButtonClass(context.outline)}
                         >
                             {product.available ? buttonLabel : 'Indisponible'}

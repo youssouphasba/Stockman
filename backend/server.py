@@ -118,6 +118,7 @@ from ecommerce_boxtal import available as boxtal_available_for_account
 import ecommerce_payment
 import restaurant_payments
 import ecommerce_sale
+import product_variants
 from ecommerce_catalog import PRODUCT_ID_PATTERN, PublicCatalog
 import finance_report
 import invoice_legal
@@ -1952,6 +1953,9 @@ class EcommerceMediaAltUpdate(EcommerceMediaSiteRequest):
 
 class PublicEcommerceOrderItem(BaseModel):
     product_id: str
+    # Variante choisie (taille, couleur…) ; absent pour un produit simple.
+    # Le prix et le stock sont toujours revérifiés côté serveur.
+    variant_id: Optional[str] = Field(default=None, max_length=80)
     quantity: float = Field(..., gt=0)
 
 
@@ -2108,6 +2112,7 @@ class EcommerceDenkmaSignup(BaseModel):
 class PublicEcommerceEventCreate(BaseModel):
     event_type: str = Field(..., pattern="^(site_view|add_to_cart)$")
     product_id: Optional[str] = Field(default=None, max_length=80)
+    variant_id: Optional[str] = Field(default=None, max_length=80)
     quantity: Optional[float] = Field(default=None, ge=0)
 
 
@@ -2498,6 +2503,7 @@ async def get_public_ecommerce_product_image(
     request: Request,
     slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
     product_id: str = Path(..., pattern=PRODUCT_ID_PATTERN),
+    i: int = 0,
 ):
     account_doc = await get_public_ecommerce_account_by_slug(slug)
     _owner_doc, _store_doc, store_id = await resolve_public_storefront(account_doc)
@@ -2506,6 +2512,7 @@ async def get_public_ecommerce_product_image(
         store_id,
         bool(account_doc.get("ecommerce_show_out_of_stock_products")),
         product_id,
+        index=max(0, min(int(i or 0), product_variants.MAX_IMAGES - 1)),
     )
     if not image:
         raise HTTPException(status_code=404, detail="Image introuvable")
@@ -2604,13 +2611,16 @@ async def record_public_ecommerce_event(
                 "user_id": owner_id,
                 "is_active": {"$ne": False},
             },
-            {"_id": 0, "product_id": 1, "name": 1, "selling_price": 1},
+            {"_id": 0, "product_id": 1, "name": 1, "selling_price": 1, "variants": 1},
         )
         if product:
+            variant = product_variants.find_variant(product, payload.variant_id)
             event_doc.update({
                 "product_id": product.get("product_id"),
                 "product_name": product.get("name"),
-                "unit_price": float(product.get("selling_price") or 0),
+                "variant_id": variant.get("variant_id") if variant else None,
+                "variant_name": variant.get("name") if variant else None,
+                "unit_price": product_variants.variant_selling_price(product, variant) if variant else float(product.get("selling_price") or 0),
                 "quantity": float(payload.quantity or 1),
             })
     await db.ecommerce_events.insert_one(event_doc)
@@ -2823,36 +2833,54 @@ async def create_public_ecommerce_order(
     if not store_id:
         raise HTTPException(status_code=404, detail="Boutique en ligne introuvable")
 
-    requested_quantities: Dict[str, float] = {}
+    # Lignes regroupées par produit ET variante : deux tailles du même produit
+    # restent deux lignes, chacune revérifiée en prix et en stock côté serveur.
+    requested: Dict[Any, float] = {}
     for item in payload.items:
-        requested_quantities[item.product_id] = requested_quantities.get(item.product_id, 0) + float(item.quantity)
+        key = (item.product_id, (item.variant_id or "").strip() or None)
+        requested[key] = requested.get(key, 0) + float(item.quantity)
+    requested_product_ids = sorted({product_id for product_id, _variant_id in requested})
 
     products = await db.products.find(
         {
-            "product_id": {"$in": list(requested_quantities.keys())},
+            "product_id": {"$in": requested_product_ids},
             "user_id": owner_id,
             "store_id": store_id,
             "is_active": {"$ne": False},
-            "selling_price": {"$gt": 0},
         },
         {"_id": 0},
-    ).to_list(len(requested_quantities))
+    ).to_list(len(requested_product_ids))
     products_by_id = {product.get("product_id"): product for product in products}
     order_items = []
     total_amount = 0.0
-    for product_id, quantity in requested_quantities.items():
+    for (product_id, variant_id), quantity in requested.items():
         product = products_by_id.get(product_id)
         if not product:
             raise HTTPException(status_code=400, detail="Un produit du panier n'est plus disponible")
-        available_quantity = float(product.get("quantity") or 0)
+        variants = product_variants.active_variants(product)
+        variant = product_variants.find_variant(product, variant_id) if variant_id else None
+        if variant_id and not variant:
+            raise HTTPException(status_code=400, detail=f"La variante choisie pour {product.get('name')} n'est plus disponible. Choisissez une autre variante.")
+        if variants and not variant:
+            raise HTTPException(status_code=400, detail=f"Choisissez une variante pour {product.get('name')} (taille, couleur…).")
+        available_quantity = float((variant or product).get("quantity") or 0)
+        label = f"{product.get('name')} ({variant.get('name')})" if variant else product.get("name")
         if available_quantity <= 0 or quantity > available_quantity:
-            raise HTTPException(status_code=400, detail=f"Stock insuffisant pour {product.get('name')}")
-        unit_price = float(product.get("selling_price") or 0)
+            raise HTTPException(status_code=400, detail=f"Stock insuffisant pour {label}")
+        unit_price = (
+            product_variants.variant_selling_price(product, variant)
+            if variant else float(product.get("selling_price") or 0)
+        )
+        if unit_price <= 0:
+            raise HTTPException(status_code=400, detail=f"Un produit du panier n'est plus disponible : {label}")
         line_total = round(unit_price * quantity, 2)
         total_amount += line_total
         order_items.append({
             "product_id": product_id,
             "product_name": product.get("name"),
+            "variant_id": variant.get("variant_id") if variant else None,
+            "variant_name": variant.get("name") if variant else None,
+            "variant_sku": variant.get("sku") if variant else None,
             "quantity": quantity,
             "unit_price": unit_price,
             "total": line_total,
@@ -3732,13 +3760,25 @@ class CategoryCreate(BaseModel):
     color: str = "#3B82F6"
     icon: str = "cube-outline"
 
+class ProductOption(BaseModel):
+    # Exemple : {"name": "Taille", "values": ["S", "M", "L"]}. Trois options au plus.
+    name: str
+    values: List[str] = Field(default_factory=list)
+
+
 class ProductVariant(BaseModel):
     variant_id: str = Field(default_factory=lambda: f"var_{uuid.uuid4().hex[:12]}")
-    name: str  # e.g. "Taille M", "Rouge", "500ml"
+    # Nom libre des anciennes variantes plates ; avec des options, le serveur
+    # le remplace par la combinaison des valeurs (« M / Rouge »).
+    name: str = ""
+    option_values: List[str] = Field(default_factory=list)
     sku: Optional[str] = None
+    barcode: Optional[str] = None
     quantity: float = 0
     purchase_price: Optional[float] = None  # None means use parent price
     selling_price: Optional[float] = None   # None means use parent price
+    # Photo de la variante : position dans la galerie du produit (images).
+    image_index: Optional[int] = None
     is_active: bool = True
 
 class Location(BaseModel):
@@ -3804,7 +3844,9 @@ class Product(BaseModel):
     min_stock: float = 0
     max_stock: float = 100
     lead_time_days: int = 3 # Average time to receive stock
-    image: Optional[str] = None  # base64
+    image: Optional[str] = None  # base64, photo principale (première de la galerie)
+    images: List[str] = Field(default_factory=list)  # galerie, 10 photos au plus
+    image_count: int = 0
     rfid_tag: Optional[str] = None
     expiry_date: Optional[datetime] = None
     location_id: Optional[str] = None
@@ -3825,6 +3867,7 @@ class Product(BaseModel):
     is_active: bool = True
     variants: List[ProductVariant] = []
     has_variants: bool = False
+    options: List[ProductOption] = Field(default_factory=list)
     modifier_groups: Optional[List[dict]] = None
     combo_components: Optional[List[dict]] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -3849,11 +3892,13 @@ class ProductCreate(BaseModel):
     max_stock: float = 100
     lead_time_days: int = 3
     image: Optional[str] = None
+    images: List[str] = Field(default_factory=list)
     rfid_tag: Optional[str] = None
     expiry_date: Optional[datetime] = None
     location_id: Optional[str] = None
     variants: List[ProductVariant] = []
     has_variants: bool = False
+    options: List[ProductOption] = Field(default_factory=list)
     product_type: str = "standard"
     tax_rate: Optional[float] = None
     is_menu_item: bool = False
@@ -3885,12 +3930,14 @@ class ProductUpdate(BaseModel):
     max_stock: Optional[float] = None
     lead_time_days: Optional[int] = None
     image: Optional[str] = None
+    images: Optional[List[str]] = None
     rfid_tag: Optional[str] = None
     expiry_date: Optional[datetime] = None
     location_id: Optional[str] = None
     is_active: Optional[bool] = None
     variants: Optional[List[ProductVariant]] = None
     has_variants: Optional[bool] = None
+    options: Optional[List[ProductOption]] = None
     product_type: Optional[str] = None
     tax_rate: Optional[float] = None
     is_menu_item: Optional[bool] = None
@@ -4072,6 +4119,8 @@ class StockMovement(BaseModel):
     movement_id: str = Field(default_factory=lambda: f"mov_{uuid.uuid4().hex[:12]}")
     product_id: str
     product_name: Optional[str] = None
+    variant_id: Optional[str] = None
+    variant_name: Optional[str] = None
     user_id: str
     store_id: Optional[str] = None
     type: str  # "in" or "out"
@@ -4093,6 +4142,7 @@ class StockMovement(BaseModel):
 
 class StockMovementCreate(BaseModel):
     product_id: str
+    variant_id: Optional[str] = None
     type: str  # "in" or "out"
     # Raison choisie dans la liste : une vente devient une vraie vente, une perte compte dans les pertes.
     kind: Optional[str] = None
@@ -4364,6 +4414,10 @@ class PushToken(BaseModel):
 class SaleItem(BaseModel):
     product_id: str
     product_name: str
+    # Variante vendue, quand le produit en a ; le nom reste celui du produit.
+    variant_id: Optional[str] = None
+    variant_name: Optional[str] = None
+    variant_sku: Optional[str] = None
     quantity: float
     purchase_price: float = 0.0 # Price at the moment of sale for COGS calculation
     selling_price: float
@@ -12171,7 +12225,8 @@ async def _admin_products_dataset(force: bool = False) -> Dict[str, Any]:
     products = await db.products.find(
         {"user_id": {"$in": list(owners)}, "is_active": {"$ne": False}},
         {"_id": 0, "product_id": 1, "user_id": 1, "store_id": 1, "name": 1, "barcode": 1, "sku": 1, "category": 1,
-         "category_id": 1, "unit": 1, "selling_price": 1, "purchase_price": 1, "quantity": 1, "global_catalog_id": 1},
+         "category_id": 1, "unit": 1, "selling_price": 1, "purchase_price": 1, "quantity": 1, "global_catalog_id": 1,
+         "variants": 1, "options": 1, "image_count": 1},
     ).to_list(300000)
     dataset = {"at": now_ts, "owners": owners, "products": products, "computed_at": datetime.now(timezone.utc).isoformat()}
     _ADMIN_INSIGHTS_CACHE["dataset"] = dataset
@@ -24483,6 +24538,8 @@ def _ecommerce_movement_recorder(
         movement = StockMovement(
             product_id=product["product_id"],
             product_name=product.get("name"),
+            variant_id=product.get("variant_id"),
+            variant_name=product.get("variant_name"),
             user_id=owner_id,
             store_id=store_id,
             type=movement_type,
@@ -24495,7 +24552,8 @@ def _ecommerce_movement_recorder(
         )
         await db.stock_movements.insert_one(movement.model_dump())
         if movement_type == "out":
-            await check_and_create_alerts(Product(**{**product, "quantity": after}), user.user_id, store_id=store_id)
+            alert_product = {key: value for key, value in product.items() if key not in ("variant_id", "variant_name")}
+            await check_and_create_alerts(Product(**{**alert_product, "quantity": product.get("quantity") or after}), user.user_id, store_id=store_id)
 
     return record
 
@@ -24584,12 +24642,19 @@ async def convert_ecommerce_order_to_sale(order: Dict[str, Any], user: User) -> 
         sale_items: List[SaleItem] = []
         for line in lines:
             item, product, quantity = line["item"], line["product"], line["quantity"]
+            variant = line.get("variant")
             unit_price = float(item.get("unit_price") or product.get("selling_price") or 0)
             sale_items.append(SaleItem(
                 product_id=product["product_id"],
                 product_name=product.get("name") or item.get("product_name") or "Produit",
+                variant_id=(variant or {}).get("variant_id") or item.get("variant_id"),
+                variant_name=(variant or {}).get("name") or item.get("variant_name"),
+                variant_sku=(variant or {}).get("sku") or item.get("variant_sku"),
                 quantity=quantity,
-                purchase_price=float(product.get("purchase_price") or 0),
+                purchase_price=(
+                    product_variants.variant_purchase_price(product, variant)
+                    if variant else float(product.get("purchase_price") or 0)
+                ),
                 selling_price=unit_price,
                 total=round(unit_price * quantity, 2),
                 sold_quantity_input=quantity,
@@ -25308,6 +25373,8 @@ async def ensure_unique_product_sku(
         "$or": [
             {"sku": normalized_sku},
             {"barcode": normalized_sku},
+            {"variants.sku": normalized_sku},
+            {"variants.barcode": normalized_sku},
         ],
     }
     if exclude_product_id:
@@ -25315,6 +25382,76 @@ async def ensure_unique_product_sku(
     existing = await db.products.find_one(query, {"_id": 0, "product_id": 1, "name": 1})
     if existing:
         raise HTTPException(status_code=409, detail="duplicate_sku_in_store")
+
+def _apply_product_commerce(payload: Dict[str, Any], current: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Valide options, variantes et galerie d'une fiche avant enregistrement.
+
+    Les identifiants de variantes temporaires des clients (var_temp_…) ou en
+    double sont remplacés par des identifiants définitifs, stables ensuite :
+    c'est eux que le panier, la caisse et les commandes référencent.
+    """
+    candidate = dict(payload)
+    current = current or {}
+    # Ancien client qui ne connaît que la photo unique : son choix remplace la galerie.
+    if "image" in candidate and candidate.get("_image_only"):
+        candidate["images"] = [candidate["image"]] if candidate.get("image") else []
+    candidate.pop("_image_only", None)
+    # Ancien client qui renvoie les variantes sans leurs valeurs d'options :
+    # on les retrouve par identifiant dans la fiche actuelle.
+    current_variants = {
+        str(variant.get("variant_id")): variant
+        for variant in (current.get("variants") or [])
+        if isinstance(variant, dict) and variant.get("variant_id")
+    }
+    variants = []
+    for variant in candidate.get("variants") or []:
+        entry = dict(variant) if isinstance(variant, dict) else variant
+        if isinstance(entry, dict) and not entry.get("option_values"):
+            known = current_variants.get(str(entry.get("variant_id") or ""))
+            if known and known.get("option_values"):
+                entry["option_values"] = list(known["option_values"])
+        variants.append(entry)
+    candidate["variants"] = variants
+    # Retrait explicite des options : les variantes redeviennent plates.
+    if candidate.get("_options_cleared"):
+        for entry in candidate["variants"]:
+            if isinstance(entry, dict):
+                entry["option_values"] = []
+    candidate.pop("_options_cleared", None)
+    # Ne recompresser que les photos nouvellement envoyées : recompresser la
+    # galerie à chaque sauvegarde dégraderait les photos existantes.
+    if candidate.pop("_compress_images", True) and candidate.get("images"):
+        candidate["images"] = [compress_image_base64(image) for image in candidate["images"]]
+    try:
+        normalized = product_variants.normalize_product_commerce(candidate, current=current)
+    except product_variants.VariantError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    seen_ids = set()
+    for variant in normalized["variants"]:
+        variant_id = str(variant.get("variant_id") or "")
+        if not re.fullmatch(r"var_[A-Za-z0-9_-]{4,60}", variant_id) or variant_id.startswith("var_temp") or variant_id in seen_ids:
+            variant_id = f"var_{uuid.uuid4().hex[:12]}"
+            variant["variant_id"] = variant_id
+        seen_ids.add(variant_id)
+    return normalized
+
+
+async def ensure_unique_variant_codes(
+    owner_id: str,
+    store_id: Optional[str],
+    variants: List[Dict[str, Any]],
+    exclude_product_id: Optional[str] = None,
+) -> None:
+    """SKU et codes-barres de variantes uniques dans la boutique, comme le SKU produit."""
+    codes = []
+    for variant in variants or []:
+        for code in (variant.get("sku"), variant.get("barcode")):
+            normalized = normalize_product_sku(code)
+            if normalized:
+                codes.append(normalized)
+    for code in codes:
+        await ensure_unique_product_sku(owner_id, store_id, code, exclude_product_id=exclude_product_id)
+
 
 async def ensure_unique_product_name(owner_id, store_id, name, language, *, exclude_product_id=None):
     words = (name or "").split()
@@ -25376,6 +25513,9 @@ async def create_product(prod_data: ProductCreate, user: User = Depends(require_
         prod_data.model_dump(exclude={"force_override", "confirm_distinct_product"})
     )
     product_payload["sku"] = sku
+    # Options, variantes et galerie : validées, stock total et prix d'appel dérivés.
+    product_payload = _apply_product_commerce(product_payload)
+    await ensure_unique_variant_codes(owner_id, store_id, product_payload.get("variants") or [])
     product = Product(
         **product_payload,
         user_id=owner_id,
@@ -25455,10 +25595,32 @@ async def update_product(product_id: str, prod_data: ProductUpdate, user: User =
             owner_id, current_product.get("store_id"), next_name, user.language, exclude_product_id=product_id,
         )
 
+    # Options, variantes et galerie : la fiche fusionnée est validée en entier,
+    # pour qu'un ancien client ne puisse pas casser les variantes existantes.
+    commerce_candidate = {**current_product, **update_dict}
+    if "image" in update_dict and "images" not in update_dict:
+        commerce_candidate["_image_only"] = True
+    if "options" in update_dict and not update_dict.get("options") and current_product.get("options"):
+        commerce_candidate["_options_cleared"] = True
+    commerce_candidate["_compress_images"] = "images" in update_dict
+    commerce = _apply_product_commerce(commerce_candidate, current=current_product)
+    await ensure_unique_variant_codes(
+        owner_id,
+        current_product.get("store_id") or user.active_store_id,
+        commerce.get("variants") or [],
+        exclude_product_id=product_id,
+    )
+    for field in ("options", "variants", "has_variants", "images", "image", "image_count"):
+        update_dict[field] = commerce.get(field)
+    if commerce.get("has_variants"):
+        update_dict["quantity"] = commerce.get("quantity")
+        if float(commerce_candidate.get("selling_price") or 0) <= 0 and float(commerce.get("selling_price") or 0) > 0:
+            update_dict["selling_price"] = commerce.get("selling_price")
+
     # Quantité d'un produit simple modifiée dans la fiche : le changement devient un mouvement
     # qualifié (entrée, vente, perte…) au lieu d'écraser le stock sans trace.
     stock_change_kind = update_dict.pop("stock_change_kind", None)
-    has_variants = bool(update_dict.get("has_variants", current_product.get("has_variants")))
+    has_variants = bool(commerce.get("has_variants"))
     current_quantity = round_quantity(float(current_product.get("quantity") or 0))
     stock_delta = 0.0
     if not has_variants and "quantity" in update_dict:
@@ -25973,7 +26135,13 @@ async def create_stock_movement(mov_data: StockMovementCreate, user: User = Depe
         raise HTTPException(status_code=404, detail="Produit non trouvé")
 
     ensure_scoped_document_access(user, product, detail="Acces refuse pour ce produit")
-    previous_quantity = product["quantity"]
+    # Mouvement de variante : le stock de la variante et le total du produit
+    # bougent dans la même écriture atomique.
+    variant = product_variants.find_variant(product, mov_data.variant_id) if mov_data.variant_id else None
+    if mov_data.variant_id and not variant:
+        raise HTTPException(status_code=400, detail=f"Variante introuvable pour {product.get('name')}")
+    previous_total = float(product.get("quantity") or 0)
+    previous_quantity = float(variant.get("quantity") or 0) if variant else previous_total
 
     # Raison choisie dans la liste : sens vérifié, libellé enregistré, vente traitée comme une vente.
     if mov_data.kind:
@@ -25985,7 +26153,7 @@ async def create_stock_movement(mov_data: StockMovementCreate, user: User = Depe
         if mov_data.kind == "sale":
             ensure_stock_change_sale_allowed(user, mov_data.kind)
             sale = await create_sale(SaleCreate(
-                items=[{"product_id": mov_data.product_id, "quantity": mov_data.quantity}],
+                items=[{"product_id": mov_data.product_id, "variant_id": mov_data.variant_id, "quantity": mov_data.quantity}],
                 payment_method="cash",
                 notes=i18n.t("stock.reasons.sale_from_product", user.language),
             ), user)
@@ -25997,7 +26165,10 @@ async def create_stock_movement(mov_data: StockMovementCreate, user: User = Depe
             if sale_movement:
                 return StockMovement(**sale_movement)
             return StockMovement(
-                product_id=mov_data.product_id, product_name=product.get("name"), user_id=owner_id,
+                product_id=mov_data.product_id, product_name=product.get("name"),
+                variant_id=variant.get("variant_id") if variant else None,
+                variant_name=variant.get("name") if variant else None,
+                user_id=owner_id,
                 store_id=product.get("store_id"), type="out", quantity=mov_data.quantity,
                 reason="stock.reasons.pos_sale", previous_quantity=previous_quantity,
                 new_quantity=round_quantity(previous_quantity - mov_data.quantity),
@@ -26014,7 +26185,7 @@ async def create_stock_movement(mov_data: StockMovementCreate, user: User = Depe
         if mov_data.purchase_price is not None and mov_data.purchase_price > 0:
             current_avg = float(product.get("purchase_price") or 0)
             new_wac = compute_weighted_avg_cost(
-                previous_quantity,
+                previous_total,
                 current_avg,
                 mov_data.quantity,
                 mov_data.purchase_price,
@@ -26035,10 +26206,14 @@ async def create_stock_movement(mov_data: StockMovementCreate, user: User = Depe
             update_set["selling_price"] = new_selling_price
         if new_wac is not None:
             update_set["purchase_price"] = new_wac
-        await db.products.update_one(
-            {"product_id": mov_data.product_id, "user_id": owner_id, "store_id": product.get("store_id")},
-            {"$inc": {"quantity": mov_data.quantity}, "$set": update_set}
-        )
+        in_query: Dict[str, Any] = {"product_id": mov_data.product_id, "user_id": owner_id, "store_id": product.get("store_id")}
+        in_inc: Dict[str, float] = {"quantity": mov_data.quantity}
+        if variant:
+            in_query["variants"] = {"$elemMatch": {"variant_id": variant["variant_id"]}}
+            in_inc["variants.$.quantity"] = mov_data.quantity
+            if mov_data.purchase_price is not None and mov_data.purchase_price > 0:
+                update_set["variants.$.purchase_price"] = float(mov_data.purchase_price)
+        await db.products.update_one(in_query, {"$inc": in_inc, "$set": update_set})
         if new_wac is not None:
             await db.price_history.insert_one(PriceHistory(
                 product_id=mov_data.product_id,
@@ -26055,19 +26230,26 @@ async def create_stock_movement(mov_data: StockMovementCreate, user: User = Depe
             ).model_dump())
     else: # OUT
         # Atomic decrement with floor at 0 — prevents negative stock
+        out_query: Dict[str, Any] = {
+            "product_id": mov_data.product_id,
+            "user_id": owner_id,
+            "store_id": product.get("store_id"),
+            "quantity": {"$gte": mov_data.quantity},
+        }
+        out_inc: Dict[str, float] = {"quantity": -mov_data.quantity}
+        if variant:
+            out_query["variants"] = {"$elemMatch": {"variant_id": variant["variant_id"], "quantity": {"$gte": mov_data.quantity}}}
+            out_inc["variants.$.quantity"] = -mov_data.quantity
         updated_product = await db.products.find_one_and_update(
-            {
-                "product_id": mov_data.product_id,
-                "user_id": owner_id,
-                "store_id": product.get("store_id"),
-                "quantity": {"$gte": mov_data.quantity},
-            },
-            {"$inc": {"quantity": -mov_data.quantity}, "$set": {"updated_at": datetime.now(timezone.utc)}},
+            out_query,
+            {"$inc": out_inc, "$set": {"updated_at": datetime.now(timezone.utc)}},
             return_document=True,
         )
         if not updated_product:
-            raise HTTPException(status_code=400, detail=f"Stock insuffisant pour {product.get('name', mov_data.product_id)}")
-        new_quantity = round_quantity(updated_product["quantity"])
+            label = f"{product.get('name')} ({variant.get('name')})" if variant else product.get('name', mov_data.product_id)
+            raise HTTPException(status_code=400, detail=f"Stock insuffisant pour {label}")
+        updated_variant = product_variants.find_variant(updated_product, variant["variant_id"]) if variant else None
+        new_quantity = round_quantity(float((updated_variant or updated_product).get("quantity") or 0))
 
         # FEFO Logic for Outflows
         if mov_data.batch_id:
@@ -26099,6 +26281,8 @@ async def create_stock_movement(mov_data: StockMovementCreate, user: User = Depe
     movement = StockMovement(
         product_id=mov_data.product_id,
         product_name=product["name"],
+        variant_id=variant.get("variant_id") if variant else None,
+        variant_name=variant.get("name") if variant else None,
         user_id=owner_id,
         store_id=product.get("store_id") or user.active_store_id,
         type=mov_data.type,
@@ -26127,7 +26311,7 @@ async def create_stock_movement(mov_data: StockMovementCreate, user: User = Depe
     )
 
     # Check for alerts
-    product["quantity"] = new_quantity
+    product["quantity"] = round_quantity(previous_total + mov_data.quantity) if mov_data.type == "in" else round_quantity(previous_total - mov_data.quantity)
     await check_and_create_alerts(_product_response(product), owner_id, store_id=product.get("store_id") or user.active_store_id)
 
     return movement
@@ -26157,6 +26341,7 @@ async def reverse_stock_movement(movement_id: str, user: User = Depends(require_
     reverse_movement = await create_stock_movement(
         StockMovementCreate(
             product_id=original["product_id"],
+            variant_id=original.get("variant_id"),
             type=reverse_type,
             quantity=original["quantity"],
             reason=reverse_reason,
@@ -27543,11 +27728,20 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
         selected_modifiers = addon_info["selected_modifiers"]
         combo_choices = addon_info["combo_choices"]
         modifiers_delta = addon_info["modifiers_delta"]
-        item_purchase_price = round(float(product.get("purchase_price", 0.0) or 0.0) + addon_info["addons_cost"], 2)
-
-        base_unit_price = float(product["selling_price"])
+        variant = product_variants.find_variant(product, item.get("variant_id")) if item.get("variant_id") else None
+        if item.get("variant_id") and not variant:
+            raise HTTPException(status_code=400, detail=f"Variante introuvable pour {product['name']}")
+        item_purchase_price = round(
+            (product_variants.variant_purchase_price(product, variant) if variant else float(product.get("purchase_price", 0.0) or 0.0))
+            + addon_info["addons_cost"], 2,
+        )
+        priced_product = (
+            {**product, "selling_price": product_variants.variant_selling_price(product, variant)}
+            if variant else product
+        )
+        base_unit_price = float(priced_product["selling_price"])
         effective_unit_price, item_discount, line_total = _compute_addon_adjusted_pricing(
-            product,
+            priced_product,
             item,
             qty,
             modifiers_delta,
@@ -27559,6 +27753,7 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
             i for i in sale_items_raw
             if not i.get("voided")
             and i["product_id"] == prod_id
+            and (i.get("variant_id") or None) == (variant.get("variant_id") if variant else None)
             and i.get("item_notes") == item.get("item_notes")
             and (i.get("selected_modifiers") or []) == selected_modifiers
             and (i.get("combo_choices") or []) == combo_choices
@@ -27581,6 +27776,9 @@ async def add_items_to_order(sale_id: str, data: dict = Body(...), user: User = 
             sale_items_raw.append({
                 "product_id": prod_id,
                 "product_name": product["name"],
+                "variant_id": variant.get("variant_id") if variant else None,
+                "variant_name": variant.get("name") if variant else None,
+                "variant_sku": variant.get("sku") if variant else None,
                 "quantity": qty,
                 "purchase_price": item_purchase_price,
                 "selling_price": effective_unit_price,
@@ -27901,7 +28099,7 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
             continue
         product_doc = await db.products.find_one({"product_id": it["product_id"], "user_id": owner_id})
         if product_doc:
-            await _apply_sale_item_inventory(product_doc, it["quantity"], user, suppress_errors=True)
+            await _apply_sale_item_inventory(product_doc, it["quantity"], user, suppress_errors=True, variant_id=it.get("variant_id"))
         await _apply_sale_item_addons_inventory(it, it["quantity"], owner_id, user, suppress_errors=True)
 
     result = await db.sales.update_one(
@@ -28121,6 +28319,7 @@ async def cancel_sale(
                 await create_stock_movement(
                     StockMovementCreate(
                         product_id=product_id,
+                        variant_id=item.get("variant_id"),
                         type="in",
                         quantity=restored_qty,
                         reason="stock.reasons.sale_cancelled",
@@ -28235,6 +28434,8 @@ def compute_sale_return_mutation(
         stock_entries.append({
             "item_index": idx,
             "product_id": item.get("product_id"),
+            "variant_id": item.get("variant_id"),
+            "variant_name": item.get("variant_name"),
             "product_name": item.get("product_name") or "Article",
             "quantity": qty,
             "refund_amount": line_refund,
@@ -28361,6 +28562,7 @@ async def return_sale_items(
                 await create_stock_movement(
                     StockMovementCreate(
                         product_id=product_id,
+                        variant_id=entry.get("variant_id"),
                         type="in",
                         quantity=qty,
                         reason="Retour client",
@@ -29652,7 +29854,7 @@ async def _consume_recipe_ingredients(recipe: dict, multiplier: float, user: Use
                 raise
 
 
-async def _apply_sale_item_inventory(product: dict, quantity: float, user: User, suppress_errors: bool = True):
+async def _apply_sale_item_inventory(product: dict, quantity: float, user: User, suppress_errors: bool = True, variant_id: Optional[str] = None):
     normalized_product = normalize_product_measurement_fields(product)
     mode = (normalized_product.get("production_mode") or "prepped").lower()
     recipe = await _get_service_recipe_for_product(user.active_store_id, normalized_product)
@@ -29661,6 +29863,7 @@ async def _apply_sale_item_inventory(product: dict, quantity: float, user: User,
         try:
             movement_data = StockMovementCreate(
                 product_id=normalized_product["product_id"],
+                variant_id=variant_id,
                 type="out",
                 quantity=round_quantity(quantity),
                 reason="stock.reasons.pos_sale"
@@ -30341,6 +30544,7 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
     tax_mode = tax_settings["tax_mode"]
 
     # 1. Validate and Prepare items
+    requested_variant_quantities: Dict[Any, float] = {}
     for item in sale_data.items:
         prod_id = item["product_id"]
 
@@ -30359,6 +30563,20 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         qty = quantity_context["quantity"]
+
+        # Variante choisie en caisse : prix et stock revérifiés côté serveur.
+        # Sans variant_id, un ancien client vend le produit parent comme avant.
+        variant = product_variants.find_variant(product, item.get("variant_id")) if item.get("variant_id") else None
+        if item.get("variant_id") and not variant:
+            raise HTTPException(status_code=400, detail=f"Variante introuvable pour {product['name']}")
+        if variant:
+            key = (prod_id, variant["variant_id"])
+            requested_variant_quantities[key] = requested_variant_quantities.get(key, 0) + qty
+            if not is_open_order and requested_variant_quantities[key] > float(variant.get("quantity") or 0):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Stock insuffisant pour {product['name']} ({variant.get('name')}) ({variant.get('quantity')} disponible(s))",
+                )
 
         sale_mode = (product.get("production_mode") or "prepped").lower()
         is_food_sector = normalize_sector(user.business_type or "") in FOOD_HOSPITALITY_SECTORS
@@ -30383,10 +30601,16 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         selected_modifiers = addon_info["selected_modifiers"]
         combo_choices = addon_info["combo_choices"]
         modifiers_delta = addon_info["modifiers_delta"]
-        item_purchase_price = round(float(product.get("purchase_price", 0.0) or 0.0) + addon_info["addons_cost"], 2)
-        base_unit_price = float(product["selling_price"])
+        item_purchase_price = round(
+            (product_variants.variant_purchase_price(product, variant) if variant else float(product.get("purchase_price", 0.0) or 0.0))
+            + addon_info["addons_cost"], 2,
+        )
+        priced_product = (
+            {**product, "selling_price": product_variants.variant_selling_price(product, variant)}
+            if variant else product
+        )
         effective_unit_price, item_discount, line_total = _compute_addon_adjusted_pricing(
-            product,
+            priced_product,
             item,
             qty,
             modifiers_delta,
@@ -30399,6 +30623,9 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         sale_items.append({
             "product_id": prod_id,
             "product_name": product["name"],
+            "variant_id": variant.get("variant_id") if variant else None,
+            "variant_name": variant.get("name") if variant else None,
+            "variant_sku": variant.get("sku") if variant else None,
             "quantity": qty,
             "purchase_price": item_purchase_price,
             "selling_price": effective_unit_price,
@@ -30449,7 +30676,7 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
                 continue
             product_doc = await db.products.find_one({"product_id": si.product_id, "user_id": owner_id})
             if product_doc:
-                await _apply_sale_item_inventory(product_doc, si.quantity, user, suppress_errors=True)
+                await _apply_sale_item_inventory(product_doc, si.quantity, user, suppress_errors=True, variant_id=si.variant_id)
             await _apply_sale_item_addons_inventory(si.model_dump(), si.quantity, owner_id, user, suppress_errors=True)
 
     # 3. Totaux
@@ -34134,6 +34361,37 @@ async def get_dashboard(user: User = Depends(require_operational_access)):
     ]
     top_selling_today = await db.sales.aggregate(top_today_pipeline).to_list(3)
 
+    # Suivi des variantes du commerçant : stock faible et meilleures ventes
+    # par variante sur 30 jours, à partir des lignes de vente tracées.
+    variant_summary = product_variants.variant_summary(products)
+    top_variants = []
+    if variant_summary["variants_total"]:
+        since_30d = datetime.now(timezone.utc) - timedelta(days=30)
+        top_variants = await db.sales.aggregate([
+            {"$match": apply_completed_sales_scope({**sales_query, "created_at": {"$gte": since_30d}})},
+            {"$unwind": "$items"},
+            {"$match": {"items.variant_id": {"$nin": [None, ""]}}},
+            {"$group": {
+                "_id": {"product_id": "$items.product_id", "variant_id": "$items.variant_id"},
+                "product_name": {"$first": "$items.product_name"},
+                "variant_name": {"$first": "$items.variant_name"},
+                "quantity": {"$sum": "$items.quantity"},
+                "revenue": {"$sum": "$items.total"},
+            }},
+            {"$sort": {"quantity": -1}},
+            {"$limit": 5},
+            {"$project": {
+                "_id": 0,
+                "product_id": "$_id.product_id",
+                "variant_id": "$_id.variant_id",
+                "product_name": 1,
+                "variant_name": 1,
+                "quantity": 1,
+                "revenue": {"$round": ["$revenue", 2]},
+            }},
+        ]).to_list(5)
+    variant_summary["top_variants_30d"] = top_variants
+
     # Filter dashboard data by user permissions
     user_perms = user.effective_permissions or user.permissions or {}
     is_admin = user.role in ("shopkeeper", "superadmin") or "org_admin" in (user.account_roles or [])
@@ -34163,6 +34421,7 @@ async def get_dashboard(user: User = Depends(require_operational_access)):
         result["out_of_stock_count"] = len(out_of_stock_products)
         result["critical_products"] = critical_products[:5]
         result["overstock_products"] = overstock_products[:5]
+        result["variant_summary"] = variant_summary
 
     if has_stock or has_accounting:
         result["unread_alerts"] = len(alerts)
@@ -40666,20 +40925,27 @@ async def batch_stock_update(data: BatchStockUpdate, user: User = Depends(requir
         # Search by barcode, RFID or SKU
         query = {
             "user_id": owner_id,
-            "$or": [{"barcode": code}, {"rfid_tag": code}, {"sku": code}]
+            "$or": [{"barcode": code}, {"rfid_tag": code}, {"sku": code},
+                    {"variants.sku": code}, {"variants.barcode": code}]
         }
         query = apply_store_scope(query, user)
         target = await db.products.find_one(query)
 
         if target:
             ensure_scoped_document_access(user, target, detail="Acces refuse pour ce produit")
-            # Increment quantity
+            # Code d'une variante : c'est son stock qui bouge, avec le total.
+            scanned_variant = next((
+                variant for variant in product_variants.active_variants(target)
+                if code in (variant.get("sku"), variant.get("barcode"))
+            ), None)
+            scan_query: Dict[str, Any] = {"product_id": target["product_id"], "user_id": owner_id, "store_id": target.get("store_id")}
+            scan_inc: Dict[str, float] = {"quantity": data.increment}
+            if scanned_variant:
+                scan_query["variants"] = {"$elemMatch": {"variant_id": scanned_variant["variant_id"]}}
+                scan_inc["variants.$.quantity"] = data.increment
             await db.products.update_one(
-                {"product_id": target["product_id"], "user_id": owner_id, "store_id": target.get("store_id")},
-                {
-                    "$inc": {"quantity": data.increment},
-                    "$set": {"updated_at": datetime.now(timezone.utc)}
-                }
+                scan_query,
+                {"$inc": scan_inc, "$set": {"updated_at": datetime.now(timezone.utc)}}
             )
 
             # Log movement
@@ -40687,6 +40953,8 @@ async def batch_stock_update(data: BatchStockUpdate, user: User = Depends(requir
                 "movement_id": f"mov_{uuid.uuid4().hex[:12]}",
                 "product_id": target["product_id"],
                 "product_name": target["name"],
+                "variant_id": scanned_variant.get("variant_id") if scanned_variant else None,
+                "variant_name": scanned_variant.get("name") if scanned_variant else None,
                 "user_id": owner_id,
                 "store_id": target.get("store_id") or store_id,
                 "type": "in" if data.increment > 0 else "out",
@@ -41187,27 +41455,24 @@ async def add_product_variant(product_id: str, variant: ProductVariant, user: Us
     product = await db.products.find_one({"product_id": product_id, "user_id": owner_id})
     if not product:
         raise HTTPException(status_code=404, detail="Produit non trouvé")
-
     ensure_scoped_document_access(user, product, detail="Acces refuse pour ce produit")
-    variants = product.get("variants", [])
-    new_variant = variant.model_dump()
-    variants.append(new_variant)
-
-    # Update total quantity = sum of variant quantities
-    total_qty = sum(v.get("quantity", 0) for v in variants)
-
+    candidate = {**product, "variants": [*(product.get("variants") or []), variant.model_dump()], "_compress_images": False}
+    commerce = _apply_product_commerce(candidate, current=product)
+    await ensure_unique_variant_codes(owner_id, product.get("store_id"), commerce["variants"], exclude_product_id=product_id)
     await db.products.update_one(
-        {"product_id": product_id},
+        {"product_id": product_id, "user_id": owner_id},
         {"$set": {
-            "variants": variants,
+            "variants": commerce["variants"],
+            "options": commerce["options"],
             "has_variants": True,
-            "quantity": total_qty,
+            "quantity": commerce["quantity"],
+            "selling_price": commerce["selling_price"],
             "updated_at": datetime.now(timezone.utc),
-        }}
+        }},
     )
-
-    await log_activity(user, "create", "stock", f"Variante '{variant.name}' ajoutée à {product['name']}")
-    return {"message": "Variante ajoutée", "variant": new_variant, "total_quantity": total_qty}
+    new_variant = commerce["variants"][-1]
+    await log_activity(user, "create", "stock", f"Variante '{new_variant['name']}' ajoutée à {product['name']}")
+    return {"message": "Variante ajoutée", "variant": new_variant, "total_quantity": commerce["quantity"]}
 
 @api_router.put("/products/{product_id}/variants/{variant_id}")
 async def update_product_variant(product_id: str, variant_id: str, variant: ProductVariant, user: User = Depends(require_permission("stock", "write"))):
@@ -41215,33 +41480,33 @@ async def update_product_variant(product_id: str, variant_id: str, variant: Prod
     product = await db.products.find_one({"product_id": product_id, "user_id": owner_id})
     if not product:
         raise HTTPException(status_code=404, detail="Produit non trouvé")
-
-    variants = product.get("variants", [])
     ensure_scoped_document_access(user, product, detail="Acces refuse pour ce produit")
+    variants = []
     found = False
-    for i, v in enumerate(variants):
-        if v.get("variant_id") == variant_id:
-            update_data = variant.model_dump()
-            update_data["variant_id"] = variant_id  # Keep the same ID
-            variants[i] = update_data
+    for existing in product.get("variants") or []:
+        if existing.get("variant_id") == variant_id:
+            entry = variant.model_dump()
+            entry["variant_id"] = variant_id
+            variants.append(entry)
             found = True
-            break
-
+        else:
+            variants.append(existing)
     if not found:
         raise HTTPException(status_code=404, detail="Variante non trouvée")
-
-    total_qty = sum(v.get("quantity", 0) for v in variants)
-
+    commerce = _apply_product_commerce({**product, "variants": variants, "_compress_images": False}, current=product)
+    await ensure_unique_variant_codes(owner_id, product.get("store_id"), commerce["variants"], exclude_product_id=product_id)
     await db.products.update_one(
-        {"product_id": product_id},
+        {"product_id": product_id, "user_id": owner_id},
         {"$set": {
-            "variants": variants,
-            "quantity": total_qty,
+            "variants": commerce["variants"],
+            "options": commerce["options"],
+            "has_variants": commerce["has_variants"],
+            "quantity": commerce["quantity"],
+            "selling_price": commerce["selling_price"],
             "updated_at": datetime.now(timezone.utc),
-        }}
+        }},
     )
-
-    return {"message": "Variante mise à jour", "total_quantity": total_qty}
+    return {"message": "Variante mise à jour", "total_quantity": commerce["quantity"]}
 
 @api_router.delete("/products/{product_id}/variants/{variant_id}")
 async def delete_product_variant(product_id: str, variant_id: str, user: User = Depends(require_permission("stock", "write"))):
@@ -41249,29 +41514,25 @@ async def delete_product_variant(product_id: str, variant_id: str, user: User = 
     product = await db.products.find_one({"product_id": product_id, "user_id": owner_id})
     if not product:
         raise HTTPException(status_code=404, detail="Produit non trouvé")
-
-    variants = product.get("variants", [])
     ensure_scoped_document_access(user, product, detail="Acces refuse pour ce produit")
-    new_variants = [v for v in variants if v.get("variant_id") != variant_id]
-
-    if len(new_variants) == len(variants):
+    variants = [v for v in (product.get("variants") or []) if v.get("variant_id") != variant_id]
+    if len(variants) == len(product.get("variants") or []):
         raise HTTPException(status_code=404, detail="Variante non trouvée")
-
-    total_qty = sum(v.get("quantity", 0) for v in new_variants)
-    has_variants = len(new_variants) > 0
-
+    commerce = _apply_product_commerce({**product, "variants": variants, "_compress_images": False}, current=product)
+    # Sans variante, le produit redevient simple avec le stock total restant (0 si c'était la seule).
+    quantity = commerce["quantity"] if commerce["has_variants"] else 0
     await db.products.update_one(
-        {"product_id": product_id},
+        {"product_id": product_id, "user_id": owner_id},
         {"$set": {
-            "variants": new_variants,
-            "has_variants": has_variants,
-            "quantity": total_qty,
+            "variants": commerce["variants"],
+            "options": commerce["options"],
+            "has_variants": commerce["has_variants"],
+            "quantity": quantity,
             "updated_at": datetime.now(timezone.utc),
-        }}
+        }},
     )
-
     await log_activity(user, "delete", "stock", f"Variante supprimée du produit {product['name']}")
-    return {"message": "Variante supprimée", "total_quantity": total_qty}
+    return {"message": "Variante supprimée", "total_quantity": quantity}
 
 # ===================== SALES FORECAST (GEMINI) =====================
 
@@ -43494,6 +43755,7 @@ if __name__ == "__main__":
         reload=is_dev,
         log_level="info" if is_dev else "warning",
     )
+
 
 
 

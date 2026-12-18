@@ -66,6 +66,13 @@ import { getPendingInventorySummary, mergeInventoryOfflineState } from '../servi
 import { hasPlatformModule } from '../utils/access';
 import { STOCK_CHANGE_OPTIONS, StockChangeReasonChips, StockChangeReasonDialog, StockChangeDirection } from './StockChangeReason';
 import DishOptionsEditor from './DishOptionsEditor';
+import { ProductGalleryEditor, ProductVariantsEditor } from './ProductCommerceEditor';
+import {
+    MAX_PRODUCT_VARIANTS,
+    optionDraftsFromProduct,
+    optionsFromDrafts,
+    regenerateVariants,
+} from '../utils/productCommerce';
 import {
     defaultPrecisionForUnit,
     formatMeasurementQuantity,
@@ -129,6 +136,8 @@ export default function Inventory() {
         allows_fractional_sale: false,
         has_variants: false,
         variants: [] as any[],
+        options: [] as any[],
+        images: [] as string[],
         modifier_groups: [] as any[],
         combo_components: [] as any[],
         is_menu_item: true,
@@ -136,7 +145,6 @@ export default function Inventory() {
         production_mode: 'on_demand' as 'on_demand' | 'prepped' | 'hybrid',
     });
 
-    const [showVariantForm, setShowVariantForm] = useState(false);
 
     // Transfer state
     const [isTransferOpen, setIsTransferOpen] = useState(false);
@@ -874,6 +882,8 @@ export default function Inventory() {
             allows_fractional_sale: false,
             has_variants: false,
             variants: [],
+            options: [],
+            images: [],
             modifier_groups: [],
             combo_components: [],
             is_menu_item: restaurantCatalogTab !== 'ingredients',
@@ -925,13 +935,17 @@ export default function Inventory() {
             location_id: product.location_id || '',
             product_type: product.product_type || 'standard',
             description: product.description || '',
-            image: product.image || '',
+            image: (Array.isArray(product.images) && product.images[0]) || product.image || '',
             measurement_type: product.measurement_type || inferMeasurementType(product.unit),
             display_unit: product.display_unit || product.unit || 'piece',
             pricing_unit: product.pricing_unit || product.unit || 'piece',
             allows_fractional_sale: product.allows_fractional_sale ?? (inferMeasurementType(product.unit) !== 'unit'),
             has_variants: product.has_variants || false,
             variants: product.variants || [],
+            options: optionDraftsFromProduct(product.options),
+            images: Array.isArray(product.images) && product.images.length > 0
+                ? product.images
+                : (product.image ? [product.image] : []),
             modifier_groups: Array.isArray(product.modifier_groups) ? product.modifier_groups : [],
             combo_components: Array.isArray(product.combo_components) ? product.combo_components : [],
             is_menu_item: product.is_menu_item !== false,
@@ -1189,14 +1203,41 @@ export default function Inventory() {
                 allows_fractional_sale: inferMeasurementType(form.unit) !== 'unit',
                 quantity_precision: Number(form.quantity_precision) || defaultPrecisionForUnit(form.unit),
             });
+            // Options déclarées : les variantes sont régénérées depuis les
+            // combinaisons, en conservant prix, stock et codes déjà saisis.
+            const productOptions = optionsFromDrafts(form.options || []);
+            let productVariants = (form.variants || [])
+                .filter((variant: any) => String(variant.name || '').trim())
+                .map((variant: any) => ({
+                    ...variant,
+                    name: String(variant.name || '').trim(),
+                    sku: String(variant.sku || '').trim() || null,
+                    barcode: String(variant.barcode || '').trim() || null,
+                }));
+            if (productOptions.length > 0) {
+                const regenerated = regenerateVariants(productOptions, productVariants, {
+                    selling_price: Number(form.selling_price) || null,
+                    purchase_price: Number(form.purchase_price) || null,
+                });
+                if (!regenerated) {
+                    notify(`Ces options créent plus de ${MAX_PRODUCT_VARIANTS} variantes : réduisez les valeurs.`, 'error');
+                    return;
+                }
+                productVariants = regenerated;
+            }
+            const { options: _formOptions, images: formImages, ...formRest } = form;
             const payload = {
-                ...form,
+                ...formRest,
                 name: form.name.trim(),
                 sku: form.sku.trim() || undefined,
                 description: form.description.trim() || undefined,
                 category_id: form.category_id || undefined,
                 location_id: form.location_id || undefined,
-                image: form.image || undefined,
+                // Galerie complète ; image reste la première photo, ou null
+                // explicite quand la galerie est vidée.
+                images: formImages || [],
+                image: (formImages && formImages[0]) || null,
+                options: productVariants.length > 0 ? productOptions : [],
                 unit: measurement.unit,
                 measurement_type: measurement.measurement_type,
                 display_unit: measurement.display_unit,
@@ -1204,15 +1245,8 @@ export default function Inventory() {
                 allows_fractional_sale: measurement.allows_fractional_sale,
                 quantity_precision: measurement.quantity_precision,
                 ...(stockChangeKindChoice ? { stock_change_kind: stockChangeKindChoice } : {}),
-                variants: form.has_variants
-                    ? form.variants
-                        .filter((variant: any) => String(variant.name || '').trim())
-                        .map((variant: any) => ({
-                            ...variant,
-                            name: String(variant.name || '').trim(),
-                            sku: String(variant.sku || '').trim() || undefined,
-                        }))
-                    : [],
+                has_variants: productVariants.length > 0,
+                variants: productVariants,
             };
             let savedProductId = editingProduct?.product_id;
             if (editingProduct) {
@@ -1350,40 +1384,6 @@ export default function Inventory() {
         } finally {
             setAiLoading(prev => ({ ...prev, description: false }));
         }
-    };
-
-    const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                setForm(prev => ({ ...prev, image: reader.result as string }));
-            };
-            reader.readAsDataURL(file);
-        }
-    };
-
-    const addVariant = () => {
-        setForm(prev => ({
-            ...prev,
-            has_variants: true,
-            variants: [...prev.variants, { name: '', quantity: 0, selling_price: prev.selling_price }]
-        }));
-    };
-
-    const updateVariant = (index: number, field: string, value: any) => {
-        const newVariants = [...form.variants];
-        newVariants[index] = { ...newVariants[index], [field]: value };
-        setForm(prev => ({ ...prev, variants: newVariants }));
-    };
-
-    const removeVariant = (index: number) => {
-        const newVariants = form.variants.filter((_, i) => i !== index);
-        setForm(prev => ({
-            ...prev,
-            variants: newVariants,
-            has_variants: newVariants.length > 0
-        }));
     };
 
     const normalizeMatchText = (value: string | null) =>
@@ -3323,27 +3323,19 @@ export default function Inventory() {
             >
                 <form onSubmit={handleSubmitProduct} className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                        {/* Image Section */}
-                        <div className="md:col-span-1 space-y-4">
-                            <label className="block text-[10px] font-black uppercase tracking-widest text-slate-500">Image du produit</label>
-                            <div className="aspect-square rounded-2xl bg-white/5 border-2 border-dashed border-white/10 flex flex-col items-center justify-center relative overflow-hidden group">
-                                {form.image ? (
-                                    <>
-                                        <img src={form.image} className="w-full h-full object-cover" alt="Preview" />
-                                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                            <button type="button" onClick={() => setForm(prev => ({ ...prev, image: '' }))} className="p-2 bg-rose-500 rounded-lg text-white">
-                                                <Trash2 size={20} />
-                                            </button>
-                                        </div>
-                                    </>
-                                ) : (
-                                    <label className="cursor-pointer flex flex-col items-center gap-2">
-                                        <Upload className="text-slate-600" size={32} />
-                                        <span className="text-xs text-slate-500 font-bold">Ajouter</span>
-                                        <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
-                                    </label>
-                                )}
-                            </div>
+                        {/* Galerie de photos : la première est la photo principale. */}
+                        <div className="md:col-span-1">
+                            <ProductGalleryEditor
+                                images={form.images || []}
+                                variants={form.variants || []}
+                                onChange={(images, variants) => setForm(prev => ({
+                                    ...prev,
+                                    images,
+                                    image: images[0] || '',
+                                    variants,
+                                    has_variants: variants.length > 0,
+                                }))}
+                            />
                         </div>
 
                         {/* Info Section */}
@@ -3741,54 +3733,19 @@ export default function Inventory() {
                         />
                     )}
 
-                    {/* Variants Section */}
-                    <div className="space-y-4 pt-4 border-t border-white/10">
-                        <div className="flex justify-between items-center">
-                            <h3 className="text-sm font-black uppercase tracking-widest text-slate-400">Variantes de produit</h3>
-                            <button type="button" onClick={addVariant} className="text-xs text-primary font-bold flex items-center gap-1 hover:bg-primary/10 px-2 py-1 rounded-lg">
-                                <Plus size={14} /> Ajouter une variante
-                            </button>
-                        </div>
-                        {form.variants.length > 0 && (
-                            <div className="space-y-3">
-                                {form.variants.map((v, i) => (
-                                    <div key={i} className="flex gap-4 items-end bg-white/5 p-4 rounded-xl border border-white/10">
-                                        <div className="flex-1">
-                                            <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Nom (ex: XL, Rouge)</label>
-                                            <input
-                                                type="text"
-                                                value={v.name}
-                                                onChange={(e) => updateVariant(i, 'name', e.target.value)}
-                                                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white outline-none focus:border-primary"
-                                                required
-                                            />
-                                        </div>
-                                        <div className="w-24">
-                                            <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Stock</label>
-                                            <input
-                                                type="number"
-                                                value={v.quantity}
-                                                onChange={(e) => updateVariant(i, 'quantity', Number(e.target.value))}
-                                                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white outline-none focus:border-primary"
-                                            />
-                                        </div>
-                                        <div className="w-32">
-                                            <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Prix (Optionnel)</label>
-                                            <input
-                                                type="number"
-                                                value={v.selling_price}
-                                                onChange={(e) => updateVariant(i, 'selling_price', Number(e.target.value))}
-                                                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white outline-none focus:border-primary"
-                                            />
-                                        </div>
-                                        <button type="button" onClick={() => removeVariant(i)} className="p-2 text-slate-500 hover:text-rose-400">
-                                            <Trash2 size={18} />
-                                        </button>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
+                    <ProductVariantsEditor
+                        options={form.options || []}
+                        variants={form.variants || []}
+                        images={form.images || []}
+                        parentSellingPrice={Number(form.selling_price) || 0}
+                        parentPurchasePrice={Number(form.purchase_price) || 0}
+                        onChange={(options, variants) => setForm(prev => ({
+                            ...prev,
+                            options,
+                            variants,
+                            has_variants: variants.length > 0,
+                        }))}
+                    />
 
                     <div className="space-y-4">
                         <div className="flex justify-between items-center">
@@ -4145,4 +4102,5 @@ export default function Inventory() {
         </div>
     );
 }
+
 

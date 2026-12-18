@@ -18,6 +18,8 @@ from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Tupl
 
 from pymongo import ReturnDocument
 
+import product_variants
+
 CLAIM_MINUTES = 10
 CLOSED = ("delivered", "cancelled", "rejected")
 MOVEMENT_SOURCE = "ecommerce_order"
@@ -37,9 +39,19 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _active_movement(order_id: str, product_id: str) -> Dict[str, Any]:
-    """Sortie de stock de cette commande pour ce produit, encore en vigueur (non libérée)."""
-    return {"source_type": MOVEMENT_SOURCE, "source_id": order_id, "product_id": product_id, "released_at": None}
+def _active_movement(order_id: str, product_id: str, variant_id: Optional[str] = None) -> Dict[str, Any]:
+    """Sortie de stock de cette commande pour ce produit (et cette variante), encore en vigueur.
+
+    variant_id None correspond aussi aux anciennes sorties sans variante.
+    """
+    return {
+        "source_type": MOVEMENT_SOURCE, "source_id": order_id, "product_id": product_id,
+        "variant_id": variant_id or None, "released_at": None,
+    }
+
+
+def _variant_of(product: Mapping[str, Any], variant_id: Optional[str]) -> Optional[Dict[str, Any]]:
+    return product_variants.find_variant(product, variant_id) if variant_id else None
 
 
 async def _claim(db: Any, key: Dict[str, Any], now: datetime) -> Optional[Dict[str, Any]]:
@@ -55,7 +67,7 @@ async def _claim(db: Any, key: Dict[str, Any], now: datetime) -> Optional[Dict[s
 async def _take_stock(
     db: Any,
     order_id: str,
-    needed: Mapping[str, float],
+    needed: Mapping[Tuple[str, Optional[str]], float],
     products: Mapping[str, Mapping[str, Any]],
     *,
     owner_id: str,
@@ -64,35 +76,59 @@ async def _take_stock(
     clock: Callable[[], datetime],
 ) -> None:
     """Sort du stock ce qui ne l'est pas encore pour cette commande. En cas de manque, remet ce qui
-    vient d'être sorti et lève SaleError."""
-    taken: List[Tuple[str, float]] = []
+    vient d'être sorti et lève SaleError.
+
+    Une ligne de variante sort le stock de la variante et le total du produit
+    dans la même écriture atomique : les deux compteurs ne divergent jamais.
+    """
+    taken: List[Tuple[str, Optional[str], float]] = []
     try:
-        # Un produit commandé sur plusieurs lignes sort du stock en une fois.
-        for product_id, quantity in needed.items():
+        # Un produit commandé sur plusieurs lignes (même variante) sort en une fois.
+        for (product_id, variant_id), quantity in needed.items():
             product = products[product_id]
-            if await db.stock_movements.find_one(_active_movement(order_id, product_id), {"_id": 0, "product_id": 1}):
+            variant = _variant_of(product, variant_id)
+            if variant_id and not variant:
+                raise SaleError(400, f"Variante indisponible pour {product.get('name')}")
+            if await db.stock_movements.find_one(_active_movement(order_id, product_id, variant_id), {"_id": 0, "product_id": 1}):
                 continue
-            before = float(product.get("quantity") or 0)
+            before = float((variant or product).get("quantity") or 0)
+            query: Dict[str, Any] = {
+                "product_id": product_id, "user_id": owner_id, "store_id": store_id,
+                "quantity": {"$gte": quantity},
+            }
+            inc: Dict[str, float] = {"quantity": -quantity}
+            if variant_id:
+                query["variants"] = {"$elemMatch": {"variant_id": variant_id, "quantity": {"$gte": quantity}}}
+                inc["variants.$.quantity"] = -quantity
             result = await db.products.update_one(
-                {"product_id": product_id, "user_id": owner_id, "store_id": store_id, "quantity": {"$gte": quantity}},
-                {"$inc": {"quantity": -quantity}, "$set": {"updated_at": clock()}},
+                query,
+                {"$inc": inc, "$set": {"updated_at": clock()}},
             )
             if not result.modified_count:
-                raise SaleError(400, f"Stock insuffisant pour {product.get('name')}")
-            taken.append((product_id, quantity))
-            await record_movement(product, quantity, before, before - quantity)
+                label = f"{product.get('name')} ({variant.get('name')})" if variant else product.get("name")
+                raise SaleError(400, f"Stock insuffisant pour {label}")
+            taken.append((product_id, variant_id, quantity))
+            movement_product = dict(product)
+            if variant:
+                movement_product["variant_id"] = variant_id
+                movement_product["variant_name"] = variant.get("name")
+            await record_movement(movement_product, quantity, before, before - quantity)
     except SaleError:
-        for product_id, quantity in taken:
-            await db.products.update_one({"product_id": product_id, "user_id": owner_id, "store_id": store_id},
-                                         {"$inc": {"quantity": quantity}, "$set": {"updated_at": clock()}})
-            await db.stock_movements.delete_one(_active_movement(order_id, product_id))
+        for product_id, variant_id, quantity in taken:
+            inc = {"quantity": quantity}
+            query = {"product_id": product_id, "user_id": owner_id, "store_id": store_id}
+            if variant_id:
+                query["variants"] = {"$elemMatch": {"variant_id": variant_id}}
+                inc["variants.$.quantity"] = quantity
+            await db.products.update_one(query, {"$inc": inc, "$set": {"updated_at": clock()}})
+            await db.stock_movements.delete_one(_active_movement(order_id, product_id, variant_id))
         raise
 
 
-async def _load_lines(db: Any, order: Mapping[str, Any], *, owner_id: str, store_id: str) -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]], Dict[str, float]]:
+async def _load_lines(db: Any, order: Mapping[str, Any], *, owner_id: str, store_id: str) -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]], Dict[Tuple[str, Optional[str]], float]]:
     lines: List[Dict[str, Any]] = []
     products: Dict[str, Dict[str, Any]] = {}
-    needed: Dict[str, float] = {}
+    needed: Dict[Tuple[str, Optional[str]], float] = {}
     for item in order.get("items") or []:
         product_id = item.get("product_id")
         quantity = float(item.get("quantity") or 0)
@@ -102,9 +138,14 @@ async def _load_lines(db: Any, order: Mapping[str, Any], *, owner_id: str, store
             {"product_id": product_id, "user_id": owner_id, "store_id": store_id, "is_active": {"$ne": False}}, {"_id": 0})
         if not product:
             raise SaleError(400, f"Produit indisponible : {item.get('product_name') or product_id}")
+        variant_id = str(item.get("variant_id") or "").strip() or None
+        variant = _variant_of(product, variant_id)
+        if variant_id and not variant:
+            raise SaleError(400, f"Variante indisponible pour {product.get('name')}")
         products[product_id] = product
-        needed[product_id] = needed.get(product_id, 0.0) + quantity
-        lines.append({"item": dict(item), "product": product, "quantity": quantity})
+        key = (product_id, variant_id)
+        needed[key] = needed.get(key, 0.0) + quantity
+        lines.append({"item": dict(item), "product": product, "variant": variant, "quantity": quantity})
     if not lines:
         raise SaleError(400, "Aucun article valide dans cette commande")
     return lines, products, needed
@@ -208,26 +249,37 @@ async def release(
     returned = 0
     for movement in movements:
         product_id = movement.get("product_id")
+        variant_id = str(movement.get("variant_id") or "").strip() or None
         quantity = float(movement.get("quantity") or 0)
         # Une seule demande libère une sortie donnée, même si deux arrivent en même temps.
         claimed = await db.stock_movements.find_one_and_update(
-            _active_movement(order_id, product_id),
+            _active_movement(order_id, product_id, variant_id),
             {"$set": {"released_at": clock()}},
             projection={"_id": 0},
             return_document=ReturnDocument.BEFORE,
         )
         if not claimed or quantity <= 0:
             continue
+        query: Dict[str, Any] = {"product_id": product_id, "user_id": owner_id, "store_id": store_id}
+        inc: Dict[str, float] = {"quantity": quantity}
+        if variant_id:
+            query["variants"] = {"$elemMatch": {"variant_id": variant_id}}
+            inc["variants.$.quantity"] = quantity
         product = await db.products.find_one_and_update(
-            {"product_id": product_id, "user_id": owner_id, "store_id": store_id},
-            {"$inc": {"quantity": quantity}, "$set": {"updated_at": clock()}},
+            query,
+            {"$inc": inc, "$set": {"updated_at": clock()}},
             projection={"_id": 0},
             return_document=ReturnDocument.AFTER,
         )
         if not product:
             continue
-        after = float(product.get("quantity") or 0)
-        await record_return(product, quantity, after - quantity, after)
+        variant = _variant_of(product, variant_id)
+        after = float((variant or product).get("quantity") or 0)
+        return_product = dict(product)
+        if variant:
+            return_product["variant_id"] = variant_id
+            return_product["variant_name"] = variant.get("name")
+        await record_return(return_product, quantity, after - quantity, after)
         returned += 1
     await db.ecommerce_orders.update_one({"order_id": order_id, "user_id": owner_id}, {"$unset": {"stock_reserved_at": ""}})
     return returned

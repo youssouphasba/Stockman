@@ -12,19 +12,12 @@ import { boxtalOrderSuccessMessage } from '../../../lib/boxtalShipping';
 import ShareProduct from '../../../storefront/ShareProduct';
 import { categoryCounts, filterCatalogProducts } from '../../../storefront/catalogSearch';
 import { checkoutFingerprint, checkoutKeyFor, type CheckoutKeyState } from '../../../storefront/checkout';
+import { ProductGallery, VariantPicker } from '../../../storefront/VariantPicker';
+import { cartKey, defaultVariant, hasVariants, priceRange, withVariant } from '../../../storefront/variantSelection';
+import type { StorefrontProduct, StorefrontVariant } from '../../../storefront/types';
 import { Building2, Grid2X2, Heart, Mail, MapPin, Menu, MessageSquare, Minus, Phone, Plus, Search, Send, ShoppingBag, SlidersHorizontal, Trash2, X } from 'lucide-react';
 
-type PublicProduct = {
-  product_id: string;
-  name: string;
-  description?: string | null;
-  selling_price: number;
-  quantity: number;
-  unit?: string | null;
-  image?: string | null;
-  category?: string | null;
-  available: boolean;
-};
+type PublicProduct = StorefrontProduct;
 
 type PublicSite = {
   slug: string;
@@ -57,6 +50,7 @@ type SitePayload = {
 };
 
 type CartLine = {
+  key: string;
   product: PublicProduct;
   quantity: number;
 };
@@ -114,6 +108,99 @@ function getBrandOnColor(hex: string) {
   const blue = Number.parseInt(normalized.slice(4, 6), 16);
   const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
   return luminance > 0.6 ? '#0f172a' : '#ffffff';
+}
+
+
+// Fiche produit Basic : galerie et choix de la variante avant l'ajout au panier.
+function BasicProductDialog({ product, slug, currency, showStockQuantity, isPreview, isFavorite, brandColor, brandOnColor, brandSurface, brandBorder, onClose, onToggleFavorite, onAdd }: {
+  product: PublicProduct;
+  slug: string;
+  currency: string;
+  showStockQuantity: boolean;
+  isPreview: boolean;
+  isFavorite: boolean;
+  brandColor: string;
+  brandOnColor: string;
+  brandSurface: string;
+  brandBorder: string;
+  onClose: () => void;
+  onToggleFavorite: () => void;
+  onAdd: (product: PublicProduct, variant: StorefrontVariant | null) => void;
+}) {
+  const [variant, setVariant] = useState<StorefrontVariant | null>(() => defaultVariant(product));
+  const [galleryImage, setGalleryImage] = useState<string | null>(null);
+  const selected = variant ? withVariant(product, variant) : product;
+  const shownImage = galleryImage || selected.image || product.image || null;
+  const canAdd = selected.available && selected.quantity > 0 && (!hasVariants(product) || Boolean(variant));
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/50 px-4 py-6" onClick={onClose}>
+      <div className="mx-auto grid max-w-4xl gap-6 rounded-3xl bg-white p-4 shadow-2xl md:grid-cols-[1fr_1fr] md:p-6" onClick={(event) => event.stopPropagation()}>
+        <div>
+          <div className="aspect-square overflow-hidden rounded-2xl bg-slate-100">
+            {shownImage ? (
+              <img src={shownImage} alt={product.name} className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full items-center justify-center text-slate-400">
+                <ShoppingBag className="h-14 w-14" />
+              </div>
+            )}
+          </div>
+          <ProductGallery product={product} image={shownImage} onSelect={setGalleryImage} />
+        </div>
+        <div className="flex flex-col">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              {product.category && <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">{product.category}</p>}
+              <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">{product.name}</h2>
+            </div>
+            <button type="button" onClick={onClose} className="rounded-full border border-slate-200 p-2 text-slate-600" aria-label="Fermer la fiche produit">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="mt-5 text-3xl font-black">{formatAmount(selected.selling_price, currency)}</div>
+          <p className={`mt-2 text-sm font-bold ${selected.available ? 'text-emerald-700' : 'text-rose-600'}`}>
+            {selected.quantity <= 0
+              ? variant ? `Rupture en ${variant.name}` : 'Rupture'
+              : !showStockQuantity ? 'Disponible' : `${selected.quantity} ${product.unit || ''} disponible(s)`}
+          </p>
+          <VariantPicker
+            product={product}
+            variant={variant}
+            onChange={(next) => { setVariant(next); setGalleryImage(null); }}
+          />
+          {product.description ? (
+            <p className="mt-6 whitespace-pre-line text-sm leading-7 text-slate-600">{product.description}</p>
+          ) : (
+            <p className="mt-6 text-sm leading-7 text-slate-500">Aucune description détaillée n'a été renseignée pour ce produit.</p>
+          )}
+          <div className="mt-5">
+            <ShareProduct slug={slug} productId={product.product_id} name={product.name} disabled={isPreview} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50" />
+          </div>
+          <div className="mt-auto flex gap-3 pt-8">
+            <button
+              type="button"
+              onClick={onToggleFavorite}
+              className="flex h-14 w-14 items-center justify-center rounded-xl border border-slate-200 text-slate-950"
+              style={isFavorite ? { backgroundColor: brandSurface, borderColor: brandBorder } : undefined}
+              aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+            >
+              <Heart className={`h-5 w-5 ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onAdd(product, variant)}
+              disabled={!canAdd}
+              className="flex h-14 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-sm font-black transition disabled:bg-slate-300 disabled:text-slate-500"
+              style={{ backgroundColor: canAdd ? brandColor : undefined, color: canAdd ? brandOnColor : undefined }}
+            >
+              <ShoppingBag className="h-4 w-4" />
+              Ajouter au panier
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug: string; previewToken?: string | null; initialPayload?: SitePayload | null }) {
@@ -291,37 +378,44 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
       : [...favorites, productId]);
   };
 
-  const addToCart = (product: PublicProduct) => {
-    if (!product.available || product.quantity <= 0) return;
+  const addToCart = (product: PublicProduct, variant?: StorefrontVariant | null) => {
+    const lineProduct = variant ? withVariant(product, variant) : product;
+    if (hasVariants(product) && !lineProduct.variant_id) return false;
+    if (!lineProduct.available || lineProduct.quantity <= 0) return false;
+    const key = cartKey(lineProduct);
     setCart((current) => {
-      const previous = current[product.product_id]?.quantity || 0;
-      const nextQuantity = Math.min(previous + 1, Math.max(0, product.quantity));
+      const previous = current[key]?.quantity || 0;
+      const nextQuantity = Math.min(previous + 1, Math.max(0, lineProduct.quantity));
       return {
         ...current,
-        [product.product_id]: { product, quantity: nextQuantity },
+        [key]: { key, product: lineProduct, quantity: nextQuantity },
       };
     });
     if (!isPreview) {
       fetch(`/api/public/ecommerce/${slug}/events`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ event_type: 'add_to_cart', product_id: product.product_id, quantity: 1 }),
+        body: JSON.stringify({
+          event_type: 'add_to_cart', product_id: product.product_id,
+          variant_id: lineProduct.variant_id || null, quantity: 1,
+        }),
       }).catch(() => null);
     }
+    return true;
   };
 
-  const updateQuantity = (productId: string, quantity: number) => {
+  const updateQuantity = (key: string, quantity: number) => {
     setCart((current) => {
-      const line = current[productId];
+      const line = current[key];
       if (!line) return current;
       if (quantity <= 0) {
         const next = { ...current };
-        delete next[productId];
+        delete next[key];
         return next;
       }
       return {
         ...current,
-        [productId]: { ...line, quantity: Math.min(quantity, Math.max(0, line.product.quantity)) },
+        [key]: { ...line, quantity: Math.min(quantity, Math.max(0, line.product.quantity)) },
       };
     });
   };
@@ -362,7 +456,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         customer_email: customerEmail.trim() || null,
         customer_address: customerAddress.trim() || (boxtalChoice ? [boxtalChoice.address.number, boxtalChoice.address.street, boxtalChoice.address.postal_code, boxtalChoice.address.city, boxtalChoice.address.country].filter(Boolean).join(' ') : null),
         notes: notes.trim() || null,
-        items: cartLines.map((line) => ({ product_id: line.product.product_id, quantity: line.quantity })),
+        items: cartLines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity })),
         ...(provider === 'denkma' && denkma.choice ? { delivery: { provider: 'denkma', destination_session_id: denkma.choice.sessionId } } : boxtalChoice ? { delivery: boxtalChoice } : {}),
         ...(paymentMethod ? { payment_method: paymentMethod } : {}),
       };
@@ -470,23 +564,24 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
           <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Ajoutez des produits pour préparer votre commande.</p>
         ) : (
           cartLines.map((line) => (
-            <div key={line.product.product_id} className="rounded-xl border border-slate-200 p-3">
+            <div key={line.key} className="rounded-xl border border-slate-200 p-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="font-black">{line.product.name}</p>
+                  {line.product.variant_name && <p className="text-sm text-slate-600">{line.product.variant_name}</p>}
                   <p className="text-sm text-slate-600">{formatAmount(line.product.selling_price, currency)}</p>
                 </div>
-                <button type="button" onClick={() => updateQuantity(line.product.product_id, 0)} className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Retirer du panier">
+                <button type="button" onClick={() => updateQuantity(line.key, 0)} className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Retirer du panier">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
               <div className="mt-3 flex items-center justify-between">
                 <div className="inline-flex items-center rounded-xl border border-slate-200">
-                  <button type="button" onClick={() => updateQuantity(line.product.product_id, line.quantity - 1)} className="p-2" aria-label="Diminuer la quantité">
+                  <button type="button" onClick={() => updateQuantity(line.key, line.quantity - 1)} className="p-2" aria-label="Diminuer la quantité">
                     <Minus className="h-4 w-4" />
                   </button>
                   <span className="min-w-10 px-2 text-center text-sm font-black">{line.quantity}</span>
-                  <button type="button" onClick={() => updateQuantity(line.product.product_id, line.quantity + 1)} className="p-2" aria-label="Augmenter la quantité">
+                  <button type="button" onClick={() => updateQuantity(line.key, line.quantity + 1)} className="p-2" aria-label="Augmenter la quantité">
                     <Plus className="h-4 w-4" />
                   </button>
                 </div>
@@ -811,7 +906,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                           {product.category && <p className="mt-1 text-xs font-bold uppercase text-slate-400">{product.category}</p>}
                         </div>
                         <div>
-                          <div className="text-base font-black text-slate-950 sm:text-lg">{formatAmount(product.selling_price, currency)}</div>
+                          <div className="text-base font-black text-slate-950 sm:text-lg">{(() => { const range = priceRange(product); return range && range.max > range.min ? `À partir de ${formatAmount(range.min, currency)}` : formatAmount(product.selling_price, currency); })()}</div>
                           <div className={`mt-1 text-xs font-semibold ${product.available ? 'text-slate-500' : 'text-rose-600'}`}>
                             {product.quantity <= 0 ? 'Rupture' : payload?.site.show_stock_quantity === false ? 'Disponible' : `${product.quantity} ${product.unit || ''} disponible(s)`}
                           </div>
@@ -820,16 +915,16 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                           type="button"
                           onClick={(event) => {
                             event.stopPropagation();
-                            addToCart(product);
-                            setCartOpen(true);
+                            if (hasVariants(product)) productRoute.open(product);
+                            else { addToCart(product); setCartOpen(true); }
                           }}
                           disabled={!product.available}
                           className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border px-3 text-sm font-black transition disabled:bg-slate-200 disabled:text-slate-400"
                           style={product.available ? { backgroundColor: brandColor, borderColor: brandColor, color: brandOnColor, boxShadow: `0 10px 24px ${withAlpha(brandColor, 0.22)}` } : undefined}
-                          aria-label={`Ajouter ${product.name}`}
+                          aria-label={hasVariants(product) ? `Choisir une variante de ${product.name}` : `Ajouter ${product.name}`}
                         >
                           <ShoppingBag className="h-4 w-4" />
-                          Ajouter
+                          {hasVariants(product) ? 'Choisir' : 'Ajouter'}
                         </button>
                       </div>
                     </article>
@@ -1064,67 +1159,27 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
       )}
 
       {selectedProduct && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/50 px-4 py-6" onClick={() => productRoute.close()}>
-          <div className="mx-auto grid max-w-4xl gap-6 rounded-3xl bg-white p-4 shadow-2xl md:grid-cols-[1fr_1fr] md:p-6" onClick={(event) => event.stopPropagation()}>
-            <div className="aspect-square overflow-hidden rounded-2xl bg-slate-100">
-              {selectedProduct.image ? (
-                <img src={selectedProduct.image} alt={selectedProduct.name} className="h-full w-full object-cover" />
-              ) : (
-                <div className="flex h-full items-center justify-center text-slate-400">
-                  <ShoppingBag className="h-14 w-14" />
-                </div>
-              )}
-            </div>
-            <div className="flex flex-col">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  {selectedProduct.category && <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">{selectedProduct.category}</p>}
-                  <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">{selectedProduct.name}</h2>
-                </div>
-                <button type="button" onClick={() => productRoute.close()} className="rounded-full border border-slate-200 p-2 text-slate-600" aria-label="Fermer la fiche produit">
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              <div className="mt-5 text-3xl font-black">{formatAmount(selectedProduct.selling_price, currency)}</div>
-              <p className={`mt-2 text-sm font-bold ${selectedProduct.available ? 'text-emerald-700' : 'text-rose-600'}`}>
-                {selectedProduct.quantity <= 0 ? 'Rupture' : payload?.site.show_stock_quantity === false ? 'Disponible' : `${selectedProduct.quantity} ${selectedProduct.unit || ''} disponible(s)`}
-              </p>
-              {selectedProduct.description ? (
-                <p className="mt-6 whitespace-pre-line text-sm leading-7 text-slate-600">{selectedProduct.description}</p>
-              ) : (
-                <p className="mt-6 text-sm leading-7 text-slate-500">Aucune description détaillée n'a été renseignée pour ce produit.</p>
-              )}
-              <div className="mt-5">
-                <ShareProduct slug={slug} productId={selectedProduct.product_id} name={selectedProduct.name} disabled={isPreview} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50" />
-              </div>
-              <div className="mt-auto flex gap-3 pt-8">
-                <button
-                  type="button"
-                  onClick={() => toggleFavorite(selectedProduct.product_id)}
-                  className="flex h-14 w-14 items-center justify-center rounded-xl border border-slate-200 text-slate-950"
-                  style={favorites.includes(selectedProduct.product_id) ? { backgroundColor: brandSurface, borderColor: brandBorder } : undefined}
-                  aria-label={favorites.includes(selectedProduct.product_id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                >
-                  <Heart className={`h-5 w-5 ${favorites.includes(selectedProduct.product_id) ? 'fill-rose-500 text-rose-500' : ''}`} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    addToCart(selectedProduct);
-                    setCartOpen(true);
-                    productRoute.close();
-                  }}
-                  disabled={!selectedProduct.available}
-                  className="flex h-14 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-sm font-black transition disabled:bg-slate-300 disabled:text-slate-500"
-                  style={{ backgroundColor: selectedProduct.available ? brandColor : undefined, color: selectedProduct.available ? brandOnColor : undefined }}
-                >
-                  <ShoppingBag className="h-4 w-4" />
-                  Ajouter au panier
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <BasicProductDialog
+          key={selectedProduct.product_id}
+          product={selectedProduct}
+          slug={slug}
+          currency={currency}
+          showStockQuantity={payload?.site.show_stock_quantity !== false}
+          isPreview={isPreview}
+          isFavorite={favorites.includes(selectedProduct.product_id)}
+          brandColor={brandColor}
+          brandOnColor={brandOnColor}
+          brandSurface={brandSurface}
+          brandBorder={brandBorder}
+          onClose={() => productRoute.close()}
+          onToggleFavorite={() => toggleFavorite(selectedProduct.product_id)}
+          onAdd={(product, variant) => {
+            if (addToCart(product, variant)) {
+              setCartOpen(true);
+              productRoute.close();
+            }
+          }}
+        />
       )}
     </main>
   );

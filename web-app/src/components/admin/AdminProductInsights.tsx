@@ -136,6 +136,31 @@ export default function AdminProductInsights({ refreshToken = 0, showToast, onOp
                             );
                         })}
                     </div>
+                    {quality.commerce ? (
+                        <div className="mt-5">
+                            <p className="text-xs font-black uppercase tracking-widest text-slate-400">
+                                Variantes et galeries (agrégats plateforme)
+                            </p>
+                            <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-3">
+                                {[
+                                    ['Produits avec variantes', quality.commerce.products_with_variants],
+                                    ['Variantes au total', quality.commerce.variants_total],
+                                    ['Produits avec options', quality.commerce.products_with_options],
+                                    ['Produits avec galerie', quality.commerce.products_with_gallery],
+                                ].map(([label, value]) => (
+                                    <div key={label} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                                        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">{label}</p>
+                                        <p className="mt-2 text-2xl font-black text-white">{Number(value || 0).toLocaleString('fr-FR')}</p>
+                                        <p className="text-[11px] text-slate-500">
+                                            {label === 'Variantes au total'
+                                                ? 'Toutes boutiques confondues'
+                                                : `${totalProducts ? Math.round((Number(value || 0) / totalProducts) * 100) : 0} % des produits`}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ) : null}
                     <div className="mt-5 overflow-x-auto">
                         <table className="w-full text-left text-sm">
                             <thead>

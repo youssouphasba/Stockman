@@ -75,7 +75,8 @@ import SaleDetailModal from '../../components/SaleDetailModal';
 import type { DrawerItem } from '../../components/DrawerMenu';
 import KeyboardAwareModal from '../../components/KeyboardAwareModal';
 import { isStarterShopkeeper } from '../../utils/accountRouting';
-import { ADMIN_MESSAGES_CHANGED_EVENT } from '../../components/AdminMessagesButton';import AdminMessageLinkButton from '../../components/AdminMessageLinkButton';
+import { ADMIN_MESSAGES_CHANGED_EVENT } from '../../components/AdminMessagesButton';
+import AdminMessageLinkButton from '../../components/AdminMessageLinkButton';
 
 import { hasPlatformModule } from '../../utils/access';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
@@ -639,6 +640,7 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
 
   const renderStockStatusSection = () => {
     if (userSettings?.dashboard_layout && !userSettings.dashboard_layout.show_stock_status) return null;
+    const variantSummary = data?.variant_summary;
 
     return (
       <View style={styles.statusSection} onLayout={e => { sectionOffsets.current.stockStatus = e.nativeEvent.layout.y; }}>
@@ -666,6 +668,54 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
             onPress={() => navigateToStockFilter('overstock')}
           />
         </View>
+        {(variantSummary?.variants_total || 0) > 0 && (
+          <View style={{ marginTop: Spacing.md }}>
+            <Text style={styles.sectionTitle}>{t('dashboard.variants_title', 'Variantes')}</Text>
+            <Text style={{ color: colors.textMuted, fontSize: 12, marginBottom: Spacing.sm }}>
+              {t('dashboard.variants_summary', '{{products}} produit(s) à variantes · {{total}} variante(s) · {{out}} en rupture', {
+                products: variantSummary?.products_with_variants || 0,
+                total: variantSummary?.variants_total || 0,
+                out: variantSummary?.variants_out_of_stock || 0,
+              })}
+            </Text>
+            {(variantSummary?.low_stock_variants || []).map((variant: any) => (
+              <TouchableOpacity
+                key={`${variant.product_id}-${variant.variant_id}`}
+                style={styles.criticalItem}
+                onPress={() => navigateToStockFilter(variant.quantity <= 0 ? 'out_of_stock' : 'low_stock', variant.product_id)}
+                activeOpacity={0.82}
+                accessibilityRole="button"
+              >
+                <View style={styles.criticalInfo}>
+                  <Text style={styles.criticalName}>{variant.product_name} — {variant.variant_name}</Text>
+                  <Text style={styles.criticalQty}>
+                    {variant.quantity}{variant.sku ? ` · ${variant.sku}` : ''}
+                  </Text>
+                </View>
+                <View style={[styles.criticalBadge, { backgroundColor: (variant.quantity <= 0 ? colors.danger : colors.warning) + '20' }]}>
+                  <Text style={[styles.criticalBadgeText, { color: variant.quantity <= 0 ? colors.danger : colors.warning }]}>
+                    {variant.quantity <= 0 ? t('dashboard.out_of_stock') : t('dashboard.low_stock')}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+            {(variantSummary?.top_variants_30d || []).length > 0 && (
+              <View style={{ marginTop: Spacing.sm }}>
+                <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', marginBottom: 6 }}>
+                  {t('dashboard.top_variants_30d', 'Variantes les plus vendues (30 jours)')}
+                </Text>
+                {(variantSummary?.top_variants_30d || []).map((variant: any) => (
+                  <View key={`${variant.product_id}-${variant.variant_id}`} style={styles.criticalItem}>
+                    <View style={styles.criticalInfo}>
+                      <Text style={styles.criticalName}>{variant.product_name} — {variant.variant_name}</Text>
+                      <Text style={styles.criticalQty}>{variant.quantity} · {formatCurrency(variant.revenue || 0)}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
         {data?.critical_products && data.critical_products.length > 0 && (
           <View style={{ marginTop: Spacing.md }}>
             {(showAllCritical ? data.critical_products : data.critical_products.slice(0, 5)).map((product) => {
@@ -2496,3 +2546,4 @@ const getStyles = (colors: any, glassStyle: any, screenWidth: number = 375) => {
   reorderSuggest: { fontSize: 14, color: colors.primaryLight, fontWeight: '600', marginBottom: Spacing.md },
 });
 };
+

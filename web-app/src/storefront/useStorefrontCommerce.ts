@@ -3,14 +3,15 @@
 // Services commerciaux des modèles à sections : mêmes routes publiques, mêmes données et mêmes
 // règles que Stockman Basic (quantités bornées par le stock, incréments inchangés).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { StorefrontPayload, StorefrontProduct } from './types';
+import type { StorefrontPayload, StorefrontProduct, StorefrontVariant } from './types';
+import { cartKey, hasVariants, withVariant } from './variantSelection';
 import { usePlacedOrder } from './OrderPayment';
 import type { BoxtalDeliveryChoice } from './BoxtalDelivery';
 import { boxtalOrderSuccessMessage, validateBoxtalAddress } from '../lib/boxtalShipping';
 import { usePersistentCart } from './productLinks';
 import { checkoutFingerprint, checkoutKeyFor, type CheckoutKeyState } from './checkout';
 
-export type CartLine = { product: StorefrontProduct; quantity: number };
+export type CartLine = { key: string; product: StorefrontProduct; quantity: number };
 export type OrderForm = { name: string; phone: string; email: string; address: string; notes: string };
 export type ContactForm = { name: string; phone: string; email: string; company: string; subject: string; message: string };
 type SubmitState = { submitting: boolean; error: string | null; success: string | null };
@@ -63,29 +64,38 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
     }, [payload, preview, slug]);
 
     // La quantité ajoutée ne dépasse jamais le stock disponible publié.
-    const addToCart = useCallback((product: StorefrontProduct, quantity = 1) => {
+    // Un produit à variantes n'entre au panier qu'avec sa variante choisie :
+    // sans choix, l'appelant ouvre la fiche produit.
+    const addToCart = useCallback((product: StorefrontProduct, quantity = 1, variant?: StorefrontVariant | null) => {
         const wanted = Math.max(1, Math.floor(quantity));
-        if (!product.available || product.quantity <= 0) return;
+        const lineProduct = variant ? withVariant(product, variant) : product;
+        if (hasVariants(product) && !lineProduct.variant_id) return false;
+        if (!lineProduct.available || lineProduct.quantity <= 0) return false;
+        const key = cartKey(lineProduct);
         setCart((current) => {
-            const previous = current[product.product_id]?.quantity || 0;
-            return { ...current, [product.product_id]: { product, quantity: Math.min(previous + wanted, Math.max(0, product.quantity)) } };
+            const previous = current[key]?.quantity || 0;
+            return { ...current, [key]: { key, product: lineProduct, quantity: Math.min(previous + wanted, Math.max(0, lineProduct.quantity)) } };
         });
         setOrder((state) => (state.success ? IDLE : state));
         if (!preview && slug) {
-            postJson(`/api/public/ecommerce/${slug}/events`, { event_type: 'add_to_cart', product_id: product.product_id, quantity: wanted }).catch(() => null);
+            postJson(`/api/public/ecommerce/${slug}/events`, {
+                event_type: 'add_to_cart', product_id: product.product_id,
+                variant_id: lineProduct.variant_id || null, quantity: wanted,
+            }).catch(() => null);
         }
+        return true;
     }, [preview, slug]);
 
-    const updateQuantity = useCallback((productId: string, quantity: number) => {
+    const updateQuantity = useCallback((key: string, quantity: number) => {
         setCart((current) => {
-            const line = current[productId];
+            const line = current[key];
             if (!line) return current;
             if (quantity <= 0) {
                 const next = { ...current };
-                delete next[productId];
+                delete next[key];
                 return next;
             }
-            return { ...current, [productId]: { ...line, quantity: Math.min(quantity, Math.max(0, line.product.quantity)) } };
+            return { ...current, [key]: { ...line, quantity: Math.min(quantity, Math.max(0, line.product.quantity)) } };
         });
     }, []);
 
@@ -128,7 +138,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                     ? [delivery.boxtal.address.number, delivery.boxtal.address.street, delivery.boxtal.address.postal_code, delivery.boxtal.address.city, delivery.boxtal.address.country].filter(Boolean).join(' ')
                     : null),
                 notes: form.notes.trim() || null,
-                items: lines.map((line) => ({ product_id: line.product.product_id, quantity: line.quantity })),
+                items: lines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity })),
                 ...(delivery ? { delivery: 'boxtal' in delivery ? delivery.boxtal : { provider: 'denkma', destination_session_id: delivery.destination_session_id } } : {}),
                 ...(paymentMethod ? { payment_method: paymentMethod } : {}),
             };
