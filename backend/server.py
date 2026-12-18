@@ -99,6 +99,7 @@ import admin_access
 import trial_extension
 import deleted_accounts
 import admin_store_analytics
+import admin_activation_stats
 import admin_product_insights
 import ai_health
 import fiscal_ledger
@@ -1186,6 +1187,10 @@ async def create_indexes_and_init():
                 await db.whatsapp_messages.create_index("wa_message_id", unique=True, sparse=True)
                 await db.whatsapp_messages.create_index([("conversation_id", 1), ("created_at", 1)])
                 await db.whatsapp_deliveries.create_index([("user_id", 1), ("sent_at", -1)])
+                await db.whatsapp_deliveries.create_index([("status", 1), ("created_at", -1)])
+                await db.activation_link_clicks.create_index([("user_id", 1), ("created_at", -1)])
+                await db.admin_activation_followups.create_index([("user_id", 1), ("created_at", -1)])
+                await db.ecommerce_orders.create_index([("delivery.status", 1)])
                 await db.whatsapp_media.create_index("storage_id", unique=True)
                 await db.whatsapp_media.create_index("message_id", sparse=True)
                 await db.whatsapp_media.create_index([("conversation_id", 1), ("created_at", -1)])
@@ -5435,7 +5440,12 @@ def normalize_app_deeplink_url(url: str) -> str:
     return f"{scheme}:///{rest}"
 
 
-def build_signed_app_open_link(deeplink: str, purpose: str = "activation") -> str:
+def build_signed_app_open_link(
+    deeplink: str,
+    purpose: str = "activation",
+    *,
+    tracking: Optional[Dict[str, Any]] = None,
+) -> str:
     expires_at = datetime.now(timezone.utc) + timedelta(days=int(os.environ.get("APP_OPEN_LINK_TTL_DAYS", "30")))
     payload = {
         "type": "app_deeplink",
@@ -5443,6 +5453,13 @@ def build_signed_app_open_link(deeplink: str, purpose: str = "activation") -> st
         "url": deeplink,
         "exp": int(expires_at.timestamp()),
     }
+    if tracking:
+        # Le suivi reste dans le lien signé : aucun identifiant n'est exposé en clair.
+        payload["tracking"] = {
+            key: str(tracking[key])[:160]
+            for key in ("user_id", "channel", "scenario", "milestone", "delivery_key")
+            if tracking.get(key)
+        }
     token = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
     return f"{get_email_link_base_url()}/api/open-app?t={quote(token, safe='')}"
 
@@ -5834,7 +5851,17 @@ async def send_system_activation_email(user_doc: dict, account_doc: Optional[dic
     ):
         return
     name = user_doc.get("name") or "cher utilisateur"
-    action_url = build_signed_app_open_link(target["deeplink"], purpose=target["scenario"])
+    action_url = build_signed_app_open_link(
+        target["deeplink"],
+        purpose=target["scenario"],
+        tracking={
+            "user_id": user_doc.get("user_id"),
+            "channel": "email",
+            "scenario": target["scenario"],
+            "milestone": target["milestone"],
+            "delivery_key": delivery_key,
+        },
+    )
     unsubscribe_url = build_marketing_unsubscribe_link(email)
     reason = "Vous recevez cet e-mail parce que vous avez un compte Stockman."
     web_url = build_activation_web_url(target)
@@ -11913,6 +11940,210 @@ async def admin_otp_stats(days: int = 30):
             "resend": build_provider_stats("resend"),
         },
     }
+
+
+
+class AdminActivationContactedRequest(BaseModel):
+    user_id: str = Field(min_length=1, max_length=160)
+    blockage: Optional[str] = Field(default=None, max_length=80)
+    note: Optional[str] = Field(default=None, max_length=500)
+
+
+@admin_router.get("/stats/activation")
+async def admin_activation_stats(
+    days: int = Query(90, ge=1, le=365),
+    country: Optional[str] = None,
+    plan: Optional[str] = None,
+    surface: Optional[str] = None,
+    admin: User = Depends(require_admin_access),
+):
+    """Cohorte d'activation, efficacité des relances et supervision plateforme."""
+    now = datetime.now(timezone.utc)
+    window_start = now - timedelta(days=days)
+    user_projection = {
+        "_id": 0, "user_id": 1, "name": 1, "store_name": 1, "email": 1, "phone": 1,
+        "role": 1, "parent_user_id": 1, "is_demo": 1, "onboarding_demo": 1,
+        "created_at": 1, "country_code": 1, "plan": 1, "signup_surface": 1,
+        "verification_completed_at": 1, "is_email_verified": 1, "is_phone_verified": 1,
+        "first_login_at": 1, "last_login_at": 1, "whatsapp_consent": 1,
+    }
+    cohort_users = await db.users.find(
+        {
+            "role": {"$in": ["shopkeeper", "supplier"]},
+            "created_at": {"$gte": window_start, "$lte": now},
+            "$or": [{"parent_user_id": {"$exists": False}}, {"parent_user_id": None}],
+            "is_demo": {"$ne": True},
+            "onboarding_demo": {"$ne": True},
+        },
+        user_projection,
+    ).to_list(None)
+    cohort_ids = [user["user_id"] for user in cohort_users if user.get("user_id")]
+
+    accounts = await db.business_accounts.find(
+        {},
+        {
+            "_id": 0, "account_id": 1, "owner_user_id": 1, "store_name": 1,
+            "country_code": 1, "plan": 1, "ecommerce_boxtal.enabled": 1,
+            "ecommerce_boxtal.environment": 1, "ecommerce_boxtal.key_hint": 1,
+            "ecommerce_boxtal.connected_at": 1, "ecommerce_boxtal.webhook_registered": 1,
+            "ecommerce_boxtal.sandbox_pilot": 1, "ecommerce_boxtal.sandbox_pilot_allowed": 1,
+            "ecommerce_boxtal.offers": 1,
+        },
+    ).to_list(None)
+    owner_ids = sorted({str(account.get("owner_user_id")) for account in accounts if account.get("owner_user_id")})
+    supervision_users = await db.users.find(
+        {"user_id": {"$in": owner_ids}}, user_projection
+    ).to_list(None) if owner_ids else []
+    users_by_id = {user["user_id"]: user for user in supervision_users if user.get("user_id")}
+    for user in cohort_users:
+        if user.get("user_id"):
+            users_by_id[user["user_id"]] = user
+
+    products = await db.products.find(
+        {"user_id": {"$in": cohort_ids}},
+        {"_id": 0, "user_id": 1, "created_at": 1, "is_demo": 1, "onboarding_demo": 1},
+    ).to_list(None) if cohort_ids else []
+    sales = await db.sales.find(
+        {"user_id": {"$in": cohort_ids}, "status": "completed"},
+        {"_id": 0, "user_id": 1, "created_at": 1, "status": 1, "is_demo": 1, "onboarding_demo": 1},
+    ).to_list(None) if cohort_ids else []
+    system_deliveries = await db.system_message_deliveries.find(
+        {"target_user_id": {"$in": cohort_ids}},
+        {"_id": 0, "channel": 1, "scenario": 1, "milestone": 1, "status": 1,
+         "target_user_id": 1, "created_at": 1, "sent_at": 1},
+    ).to_list(None) if cohort_ids else []
+    whatsapp_deliveries = await db.whatsapp_deliveries.find(
+        {"$or": [
+            {"user_id": {"$in": cohort_ids}},
+            {"status": "failed"},
+            {"provider_status": {"$in": ["failed", "undelivered"]}},
+        ]},
+        {"_id": 0, "channel": 1, "scenario": 1, "milestone": 1, "category": 1,
+         "template_name": 1, "user_id": 1, "status": 1, "provider_status": 1,
+         "error": 1, "created_at": 1, "sent_at": 1, "updated_at": 1},
+    ).to_list(None)
+    conversations = await db.whatsapp_conversations.find(
+        {"$or": [
+            {"user_id": {"$in": cohort_ids}},
+            {"needs_help": True},
+            {"unread_count": {"$gt": 0}},
+        ]},
+        {"_id": 0, "conversation_id": 1, "user_id": 1, "status": 1, "needs_help": 1,
+         "unread_count": 1, "last_message_at": 1, "last_message_preview": 1, "updated_at": 1},
+    ).to_list(None)
+    conversation_user = {
+        conversation["conversation_id"]: conversation.get("user_id")
+        for conversation in conversations if conversation.get("conversation_id")
+    }
+    raw_messages = await db.whatsapp_messages.find(
+        {"direction": "inbound", "conversation_id": {"$in": list(conversation_user)}},
+        {"_id": 0, "conversation_id": 1, "user_id": 1, "direction": 1, "created_at": 1},
+    ).to_list(None)
+    whatsapp_messages = [
+        {**message, "user_id": message.get("user_id") or conversation_user.get(message.get("conversation_id"))}
+        for message in raw_messages
+    ]
+    consent_events = await db.whatsapp_consent_events.find(
+        {"user_id": {"$in": cohort_ids}},
+        {"_id": 0, "user_id": 1, "accepted": 1, "created_at": 1},
+    ).to_list(None) if cohort_ids else []
+    link_clicks = await db.activation_link_clicks.find(
+        {"user_id": {"$in": cohort_ids}},
+        {"_id": 0, "user_id": 1, "channel": 1, "scenario": 1, "milestone": 1, "created_at": 1},
+    ).to_list(None) if cohort_ids else []
+    followups = await db.admin_activation_followups.find(
+        {"user_id": {"$in": cohort_ids}},
+        {"_id": 0},
+    ).sort("created_at", 1).to_list(None) if cohort_ids else []
+
+    report = admin_activation_stats.build_activation_report(
+        users=cohort_users,
+        accounts=accounts,
+        products=products,
+        sales=sales,
+        system_deliveries=system_deliveries,
+        whatsapp_deliveries=whatsapp_deliveries,
+        whatsapp_messages=whatsapp_messages,
+        consent_events=consent_events,
+        link_clicks=link_clicks,
+        followups=followups,
+        now=now,
+        days=days,
+        country=country,
+        plan=plan,
+        surface=surface,
+    )
+
+    stripe_accounts = await db.stripe_connect_accounts.find(
+        {},
+        {"_id": 0, "account_id": 1, "owner_user_id": 1, "stripe_account_id": 1,
+         "country": 1, "livemode": 1, "test_pilot": 1, "enabled": 1,
+         "charges_enabled": 1, "payouts_enabled": 1, "card_payments_status": 1,
+         "requirements_action_required": 1, "onboarding_status": 1,
+         "creation_error_code": 1, "payout_failure_code": 1, "payout_failed_at": 1,
+         "last_synced_at": 1, "created_at": 1, "updated_at": 1},
+    ).to_list(None)
+    stripe_payments = await db.stripe_connect_payments.find(
+        {"$or": [
+            {"status": {"$in": ["creating", "processing"]}},
+            {"dispute_status": {"$exists": True, "$nin": [None, "won", "lost", "closed"]}},
+        ]},
+        {"_id": 0, "account_id": 1, "owner_user_id": 1, "order_id": 1, "status": 1,
+         "dispute_status": 1, "created_at": 1, "updated_at": 1},
+    ).to_list(None)
+    stripe_refunds = await db.stripe_connect_refunds.find(
+        {"status": {"$in": ["failed", "pending", "creating"]}},
+        {"_id": 0, "account_id": 1, "order_id": 1, "status": 1, "failure_reason": 1,
+         "created_at": 1, "updated_at": 1},
+    ).to_list(None)
+    stripe_webhooks = await db.stripe_webhook_events.find(
+        {},
+        {"_id": 0, "event_id": 1, "type": 1, "scope": 1, "livemode": 1, "status": 1,
+         "received_at": 1, "processed_at": 1, "failure_message": 1},
+    ).sort("received_at", -1).to_list(500)
+    ecommerce_orders = await db.ecommerce_orders.find(
+        {"delivery.provider": "boxtal"},
+        {"_id": 0, "order_id": 1, "order_number": 1, "account_id": 1,
+         "owner_user_id": 1, "user_id": 1, "delivery": 1, "created_at": 1, "updated_at": 1},
+    ).sort("updated_at", -1).to_list(1000)
+    whatsapp_service = get_whatsapp_stockman_service()
+    report["supervision"] = admin_activation_stats.build_supervision_report(
+        accounts=accounts,
+        users=list(users_by_id.values()),
+        stripe_accounts=stripe_accounts,
+        stripe_payments=stripe_payments,
+        stripe_refunds=stripe_refunds,
+        stripe_webhooks=stripe_webhooks,
+        ecommerce_orders=ecommerce_orders,
+        whatsapp_deliveries=whatsapp_deliveries,
+        whatsapp_conversations=conversations,
+        whatsapp_status=await whatsapp_service.status(),
+        whatsapp_meta=await whatsapp_service.meta_supervision(),
+        now=now,
+    )
+    return report
+
+
+@admin_router.post("/stats/activation/contacted")
+async def admin_activation_contacted(
+    data: AdminActivationContactedRequest,
+    admin: User = Depends(require_admin_access),
+):
+    user = await db.users.find_one({"user_id": data.user_id}, {"_id": 0, "user_id": 1})
+    if not user:
+        raise HTTPException(status_code=404, detail="Commerçant introuvable")
+    followup = {
+        "followup_id": f"followup_{uuid.uuid4().hex}",
+        "user_id": data.user_id,
+        "blockage": data.blockage,
+        "note": (data.note or "").strip() or None,
+        "admin_user_id": admin.user_id,
+        "admin_name": admin.name,
+        "admin_email": admin.email,
+        "created_at": datetime.now(timezone.utc),
+    }
+    await db.admin_activation_followups.insert_one(dict(followup))
+    return {"followup": {**followup, "created_at": followup["created_at"].isoformat()}}
 
 
 @admin_router.get("/stats/enterprise-signups")
@@ -21454,6 +21685,20 @@ async def open_app_from_signed_link(t: str):
     scheme = os.environ.get("APP_DEEPLINK_SCHEME", "stockman").strip().rstrip(":/") or "stockman"
     if not deeplink.startswith(f"{scheme}://"):
         raise HTTPException(status_code=400, detail="Lien invalide")
+    tracking = payload.get("tracking") if isinstance(payload.get("tracking"), dict) else {}
+    if tracking.get("user_id"):
+        try:
+            await db.activation_link_clicks.insert_one({
+                "user_id": str(tracking.get("user_id")),
+                "channel": str(tracking.get("channel") or "inconnu"),
+                "scenario": str(tracking.get("scenario") or payload.get("purpose") or "inconnu"),
+                "milestone": str(tracking.get("milestone") or ""),
+                "delivery_key": tracking.get("delivery_key"),
+                "purpose": payload.get("purpose"),
+                "created_at": datetime.now(timezone.utc),
+            })
+        except Exception:
+            logger.exception("Activation link click could not be recorded")
     return RedirectResponse(url=normalize_app_deeplink_url(deeplink), status_code=307)
 
 

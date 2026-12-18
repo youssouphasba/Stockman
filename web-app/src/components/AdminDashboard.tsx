@@ -22,6 +22,7 @@ import AdminModulesPanel, { AccountModulesCard } from './admin/AdminModulesPanel
 import AdminStripeMethodsPanel from './admin/AdminStripeMethodsPanel';
 import AdminBoxtalOffersPanel from './admin/AdminBoxtalOffersPanel';
 import AdminWhatsAppPanel from './admin/AdminWhatsAppPanel';
+import AdminActivationStatsPanel from './admin/AdminActivationStatsPanel';
 import AdminAiHealthCard from './admin/AdminAiHealthCard';
 import AdminStoreOverviewPanel from './admin/AdminStoreOverviewPanel';
 import AppUpdateNotificationsPanel from './admin/AppUpdateNotificationsPanel';
@@ -324,7 +325,7 @@ function formatRemainingDuration(seconds: number | null) {
     return `${hours}h ${minutes}m`;
 }
 
-type AdminSection = 'overview' | 'modules' | 'notifications' | 'app_updates' | 'finance' | 'subscriptions' | 'demos' | 'users' | 'stores' | 'products' | 'catalog' | 'disputes' | 'security' | 'broadcast' | 'support' | 'crm' | 'leads' | 'legal' | 'ai_usage' | 'logs' | 'anomalies' | 'mrr' | 'retention' | 'catalog_adoption' | 'monitoring' | 'audit' | 'team' | 'academy';
+type AdminSection = 'overview' | 'modules' | 'notifications' | 'app_updates' | 'finance' | 'subscriptions' | 'demos' | 'users' | 'stores' | 'products' | 'catalog' | 'disputes' | 'security' | 'broadcast' | 'support' | 'crm' | 'leads' | 'legal' | 'ai_usage' | 'logs' | 'anomalies' | 'mrr' | 'retention' | 'catalog_adoption' | 'activation_stats' | 'monitoring' | 'audit' | 'team' | 'academy';
 
 export default function AdminDashboard() {
     const { confirm: confirmDialog } = useFeedback();
@@ -1511,6 +1512,7 @@ export default function AdminDashboard() {
         { id: 'team', icon: UserCog, label: 'Équipe' },
         { id: 'anomalies', icon: AlertTriangle, label: 'Anomalies' },
         { id: 'mrr', icon: TrendingUp, label: 'MRR' },
+        { id: 'activation_stats', icon: BarChart2, label: 'Suivi & stats' },
         { id: 'retention', icon: Users, label: 'Rétention' },
         { id: 'monitoring', icon: BarChart2, label: 'Monitoring' },
         { id: 'academy', icon: GraduationCap, label: 'Academy' },
@@ -2033,6 +2035,8 @@ export default function AdminDashboard() {
                     </button>
                 )})}
             </div>
+
+            {activeSection === 'activation_stats' && <AdminActivationStatsPanel showToast={showToast} onOpenUser={openUserDetail} />}
 
             {activeSection === 'audit' && <AdminAuditPanel onOpenUser={openUserDetail} />}
 
