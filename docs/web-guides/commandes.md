@@ -21,9 +21,11 @@ Barre latérale -> **Commandes**.
 
 ## 4. Paiement et livraison
 
-- « Paiement reçu » confirme la commande et réserve son stock.
+- Le stock est réservé dès la commande : les articles sortent du disponible en caisse et sur la boutique, et la commande affiche « Stock réservé jusqu'au … » tant que le paiement n'est pas confirmé.
+- Une commande à payer avant la livraison qui reste impayée au-delà du délai réglé dans Paramètres > Paiement des commandes (24 heures par défaut, 2 heures maximum par Stripe) est annulée automatiquement : le stock est remis en vente et vous êtes prévenu. Le paiement à la livraison, un paiement annoncé par le client et une commande que vous avez confirmée n'expirent pas ; confirmez une commande pour la garder plus longtemps.
+- « Paiement reçu » confirme la commande et lève l'échéance de la réservation.
 - À la livraison d'une commande dont le paiement n'est pas confirmé, l'écran demande si le client a payé. Sinon, la vente est enregistrée à crédit et sera soldée au paiement.
-- L'annulation libère le stock réservé.
+- L'annulation et le refus libèrent le stock réservé.
 
 ### Paiement en ligne Stripe (boutiques de la zone euro)
 

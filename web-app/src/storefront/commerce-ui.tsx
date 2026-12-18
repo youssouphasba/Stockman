@@ -1,7 +1,7 @@
 'use client';
 
 /* eslint-disable @next/next/no-img-element -- les images des produits et des médias sont déjà optimisées par Stockman. */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Minus, Plus, Send, ShoppingBag, Trash2, X } from 'lucide-react';
 import { formatAmount, type OrderForm, type StorefrontCommerce } from './useStorefrontCommerce';
 import DenkmaDeliveryPicker, { useDenkmaDelivery } from './DenkmaDelivery';
@@ -16,6 +16,7 @@ import {
 } from './MerchantDelivery';
 import { AbandonedConsent } from './marketing';
 import { RatingSummary, cachedCustomer } from './CustomerAccount';
+import { useModalDialog } from './dialog';
 
 export type CardStyle = 'minimal' | 'bordered' | 'portrait';
 
@@ -30,9 +31,16 @@ function initials(name: string) {
     return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join('') || '·';
 }
 
-export function ProductImage({ product, className = '' }: { product: StorefrontProduct; className?: string }) {
+export function ProductImage({ product, className = '', sizes, eager = false }: {
+    product: StorefrontProduct; className?: string; sizes?: string; eager?: boolean;
+}) {
     if (product.image) {
-        return <img src={product.image} alt={product.name} loading="lazy" decoding="async" className={`h-full w-full object-cover ${className}`} />;
+        // Variantes WebP redimensionnées quand Stockman sert la photo ; sinon image telle quelle.
+        return <img src={product.image} srcSet={product.image_srcset || undefined}
+            sizes={product.image_srcset ? (sizes || '(min-width: 1024px) 25vw, 50vw') : undefined}
+            alt={product.name} loading={eager ? 'eager' : 'lazy'}
+            fetchPriority={eager ? 'high' : undefined} decoding="async"
+            className={`h-full w-full object-cover ${className}`} />;
     }
     // Sans photo, un monogramme tiré du nom du produit : aucune image inventée.
     return (
@@ -43,7 +51,7 @@ export function ProductImage({ product, className = '' }: { product: StorefrontP
 }
 
 export function accentButtonClass(outline: boolean) {
-    return `inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--sf-radius-pill)] [background:var(--sf-btn-bg,var(--sf-accent))] [color:var(--sf-btn-text,var(--sf-on-accent))] [border:var(--sf-btn-border,none)] px-6 text-sm font-semibold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sf-accent)] disabled:cursor-not-allowed disabled:opacity-50 ${outline ? 'ring-1 ring-[var(--sf-text)]' : ''}`;
+    return `inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--sf-radius-pill)] [background:var(--sf-btn-bg,var(--sf-accent))] [color:var(--sf-btn-text,var(--sf-on-accent))] [border:var(--sf-btn-border,none)] px-6 text-sm font-semibold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sf-focus,var(--sf-text))] disabled:cursor-not-allowed disabled:opacity-50 ${outline ? 'ring-1 ring-[var(--sf-text)]' : ''}`;
 }
 
 export function ProductCard({ product, cardStyle, currency, outline, showStockQuantity = true, onOpen, onAdd }: {
@@ -65,7 +73,7 @@ export function ProductCard({ product, cardStyle, currency, outline, showStockQu
     const bordered = cardStyle === 'bordered';
     return (
         <article className={`sf-card group flex h-full flex-col ${bordered ? 'rounded-[var(--sf-radius)] border border-[var(--sf-border)] bg-[var(--sf-bg)] p-3' : ''}`}>
-            <button type="button" onClick={() => onOpen(product)} className="text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--sf-accent)]" aria-label={`Voir ${product.name}`}>
+            <button type="button" onClick={() => onOpen(product)} className="text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--sf-focus,var(--sf-text))]" aria-label={`Voir ${product.name}`}>
                 <div
                     className="relative overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-surface)]"
                     style={{ aspectRatio: portrait ? '3 / 4' : 'var(--sf-card-ratio, 1 / 1)' }}
@@ -113,19 +121,6 @@ export function ProductCard({ product, cardStyle, currency, outline, showStockQu
     );
 }
 
-function useEscape(onClose: () => void) {
-    useEffect(() => {
-        const handle = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', handle);
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => {
-            window.removeEventListener('keydown', handle);
-            document.body.style.overflow = previous;
-        };
-    }, [onClose]);
-}
-
 export function ProductDialog({ product, currency, outline, cartQuantities = {}, onClose, onAdd, share, related = [], onOpenRelated, reviews }: {
     product: StorefrontProduct;
     currency: string;
@@ -141,12 +136,10 @@ export function ProductDialog({ product, currency, outline, cartQuantities = {},
     // Avis clients du produit, sous la description.
     reviews?: React.ReactNode;
 }) {
-    const closeRef = useRef<HTMLButtonElement>(null);
+    const dialogRef = useModalDialog<HTMLDivElement>(onClose);
     const [quantity, setQuantity] = useState(1);
     const [variant, setVariant] = useState<StorefrontVariant | null>(() => defaultVariant(product));
     const [galleryImage, setGalleryImage] = useState<string | null>(null);
-    useEscape(onClose);
-    useEffect(() => { closeRef.current?.focus(); }, []);
     const unit = unitLabel(product.unit);
     const selected = variant ? withVariant(product, variant) : product;
     const shownImage = galleryImage || selected.image || product.image || null;
@@ -157,13 +150,13 @@ export function ProductDialog({ product, currency, outline, cartQuantities = {},
     return (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
             <div className="sf-overlay absolute inset-0 bg-[var(--sf-overlay)]" onClick={onClose} aria-hidden="true" />
-            <div role="dialog" aria-modal="true" aria-labelledby="sf-product-title" className="sf-sheet relative grid max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-[var(--sf-radius-lg)] bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-2xl sm:grid-cols-2 sm:rounded-[var(--sf-radius-lg)]">
+            <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sf-product-title" className="sf-sheet relative grid max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-[var(--sf-radius-lg)] bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-2xl sm:grid-cols-2 sm:rounded-[var(--sf-radius-lg)]">
                 {/* Un seul bouton de fermeture : sur la photo au téléphone, en haut à droite sur ordinateur. */}
-                <button ref={closeRef} type="button" onClick={onClose} aria-label="Fermer" className="absolute right-3 top-3 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-md hover:bg-[var(--sf-surface)]">
+                <button type="button" onClick={onClose} aria-label="Fermer" className="absolute right-3 top-3 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-md hover:bg-[var(--sf-surface)]">
                     <X className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <div className="relative aspect-square overflow-hidden bg-[var(--sf-surface)] sm:aspect-auto sm:min-h-[460px]">
-                    <ProductImage product={{ ...product, image: shownImage }} />
+                    <ProductImage product={{ ...product, image: shownImage, image_srcset: shownImage === product.image ? product.image_srcset : undefined }} sizes="(min-width: 640px) 50vw, 100vw" eager />
                 </div>
                 <div className="flex flex-col p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-8 sm:pt-16">
                     {product.category && <p className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--sf-muted)]">{product.category}</p>}
@@ -196,7 +189,7 @@ export function ProductDialog({ product, currency, outline, cartQuantities = {},
                             <ul className="mt-3 grid grid-cols-2 gap-3">
                                 {related.map((item) => (
                                     <li key={item.product_id}>
-                                        <button type="button" onClick={() => onOpenRelated(item)} className="flex w-full items-center gap-3 rounded-[var(--sf-radius)] border border-[var(--sf-border)] p-2 text-left transition hover:border-[var(--sf-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sf-accent)]" aria-label={`Voir ${item.name}`}>
+                                        <button type="button" onClick={() => onOpenRelated(item)} className="flex w-full items-center gap-3 rounded-[var(--sf-radius)] border border-[var(--sf-border)] p-2 text-left transition hover:border-[var(--sf-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sf-focus,var(--sf-text))]" aria-label={`Voir ${item.name}`}>
                                             <span className="h-12 w-12 shrink-0 overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-surface)]"><ProductImage product={item} /></span>
                                             <span className="min-w-0">
                                                 <span className="block truncate text-sm font-medium">{item.name}</span>
@@ -261,7 +254,7 @@ export function CartToast({ product, currency, count, outline, onOpenCart, onClo
 }
 
 const EMPTY_ORDER: OrderForm = { name: '', phone: '', email: '', address: '', notes: '' };
-const fieldClass = 'w-full rounded-[var(--sf-radius)] border border-[var(--sf-border)] bg-[var(--sf-bg)] px-4 py-3 text-sm text-[var(--sf-text)] outline-none placeholder:text-[var(--sf-muted)] focus:border-[var(--sf-text)]';
+const fieldClass = 'w-full rounded-[var(--sf-radius)] border border-[var(--sf-border)] bg-[var(--sf-bg)] px-4 py-3 text-sm text-[var(--sf-text)] outline-none placeholder:text-[var(--sf-muted)] focus:border-[var(--sf-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sf-focus,var(--sf-text))]';
 
 export function CartDrawer({ commerce, site, preview, outline, onClose }: {
     commerce: StorefrontCommerce;
@@ -271,7 +264,7 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
     onClose: () => void;
 }) {
     const [form, setForm] = useState<OrderForm>(EMPTY_ORDER);
-    const closeRef = useRef<HTMLButtonElement>(null);
+    const dialogRef = useModalDialog<HTMLElement>(onClose);
     // Client connecté : ses coordonnées et son adresse par défaut préremplissent la commande.
     useEffect(() => {
         const customer = cachedCustomer(site.slug);
@@ -285,8 +278,6 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
             notes: current.notes,
         }));
     }, [site.slug]);
-    useEscape(onClose);
-    useEffect(() => { closeRef.current?.focus(); }, []);
     const currency = site.currency || 'XOF';
     const denkma = useDenkmaDelivery(site.slug, Boolean(site.denkma_delivery), preview);
     const boxtal = useBoxtalDelivery(site.slug, Boolean(site.boxtal_delivery), preview, commerce.total);
@@ -343,10 +334,10 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
     return (
         <div className="fixed inset-0 z-50 flex justify-end">
             <div className="sf-overlay absolute inset-0 bg-[var(--sf-overlay)]" onClick={onClose} aria-hidden="true" />
-            <aside role="dialog" aria-modal="true" aria-labelledby="sf-cart-title" className="sf-drawer relative flex h-full w-full max-w-md flex-col bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-2xl">
+            <aside ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sf-cart-title" className="sf-drawer relative flex h-full w-full max-w-md flex-col bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-2xl">
                 <div className="flex items-center justify-between border-b border-[var(--sf-border)] px-6 py-5">
                     <h2 id="sf-cart-title" className="text-lg font-semibold [font-family:var(--sf-font-heading)]">Votre panier</h2>
-                    <button ref={closeRef} type="button" onClick={onClose} aria-label="Fermer le panier" className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--sf-muted)] hover:bg-[var(--sf-surface)]">
+                    <button type="button" onClick={onClose} aria-label="Fermer le panier" className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--sf-muted)] hover:bg-[var(--sf-surface)]">
                         <X className="h-5 w-5" aria-hidden="true" />
                     </button>
                 </div>

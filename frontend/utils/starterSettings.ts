@@ -46,6 +46,8 @@ export function createEcommerceDraft(site: EcommerceSite | null, storeId?: strin
     wave_phone: site?.wave_phone ?? '', wave_name: site?.wave_name ?? '', wave_link: site?.wave_link ?? '',
     orange_money_phone: site?.orange_money_phone ?? '', orange_money_name: site?.orange_money_name ?? '', orange_money_merchant_code: site?.orange_money_merchant_code ?? '',
     pay_on_delivery: site?.pay_on_delivery !== false,
+    reservation_enabled: site?.reservation_enabled !== false,
+    unpaid_expiry_hours: site?.unpaid_expiry_hours ?? 24,
     show_out_of_stock_products: Boolean(site?.show_out_of_stock_products),
     show_stock_quantity: site?.show_stock_quantity !== false,
   };

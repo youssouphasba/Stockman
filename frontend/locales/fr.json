@@ -16,9 +16,9 @@
     "help_answer": "Utilisez la flèche de retour ou « Suivant » pour changer d’étape, ou balayez horizontalement. Si le texte est long, faites-le défiler verticalement. La croix ferme le guide à tout moment.",
     "ecommerce": {
       "orders_title": "Commandes en ligne",
-      "orders_description": "Consultez les commandes récentes et filtrez-les par statut. L’historique complet donne accès aux commandes plus anciennes, sans limite de période.",
+      "orders_description": "Consultez les commandes récentes et filtrez-les par statut. Le stock est réservé dès la commande : chaque commande affiche son échéance de paiement, et une commande impayée expirée est annulée avec le stock remis en vente. L’historique complet donne accès aux commandes plus anciennes, sans limite de période.",
       "payment_title": "Paiement des commandes",
-      "payment_description": "Vos clients vous paient directement. Renseignez les consignes de paiement dans les réglages de votre boutique en ligne. Une fois le paiement vérifié, sélectionnez « Paiement reçu » dans la commande.",
+      "payment_description": "Vos clients vous paient directement. Renseignez les consignes de paiement dans les réglages de votre boutique en ligne, ainsi que la réservation du stock dès la commande et le délai de paiement avant annulation automatique (24 heures par défaut). Une fois le paiement vérifié, sélectionnez « Paiement reçu » dans la commande.",
       "mobile_money_title": "Paiement avec Wave et Orange Money",
       "mobile_money_description": "Pour les boutiques du Sénégal en francs CFA (XOF), renseignez votre numéro Wave ou Orange Money dans les réglages du site, rubrique « Paiement ». Lorsque le client sélectionne « J’ai payé », vérifiez que l’argent est arrivé sur votre compte avant de sélectionner « Paiement reçu ».",
       "delivery_title": "Préparer et livrer",
@@ -4546,7 +4546,15 @@
     "stripe_dispute_review_hint": "Le client conteste ce paiement auprès de sa banque. Stripe examine le dossier : suivez son évolution dans votre tableau de bord Stripe.",
     "unpaid_ready_stripe": "Le client n’a pas encore payé en ligne. Marquer quand même la commande comme prête ?",
     "unpaid_ready_stripe_denkma": "Le client n’a pas encore payé en ligne. Demander quand même le livreur Denkma ?",
-    "step_confirm_stripe_hint": "Le client n’a pas encore payé en ligne : la confirmation de Stripe arrivera automatiquement. Confirmez seulement si vous acceptez de préparer avant le paiement."
+    "step_confirm_stripe_hint": "Le client n’a pas encore payé en ligne : la confirmation de Stripe arrivera automatiquement. Confirmez seulement si vous acceptez de préparer avant le paiement.",
+    "reservation_expired": "Expirée sans paiement",
+    "reservation_expired_hint": "Le paiement n’est pas arrivé dans le délai : la commande a été annulée automatiquement et son stock est de nouveau disponible.",
+    "reservation_none": "Stock non réservé",
+    "reservation_none_hint": "Les articles de cette commande sont encore vendables en caisse et sur la boutique. Activez la réservation dans les réglages de paiement pour les mettre de côté dès la commande.",
+    "reservation_until": "Stock réservé jusqu’au {{when}}",
+    "reservation_until_hint": "Sans paiement confirmé avant cette échéance, la commande sera annulée et le stock remis en vente. Confirmez la commande pour la garder plus longtemps.",
+    "reservation_held": "Stock réservé",
+    "reservation_held_hint": "Les articles sont mis de côté pour ce client : ils ne sont plus vendables en caisse ni sur la boutique, et sortiront définitivement à la livraison."
   },
   "orders_screen": {
     "historique_complet": "Historique complet",
@@ -4862,7 +4870,11 @@
     "ajoutez_un_numero_wave_ou_orange": "Ajoutez un numéro Wave ou Orange Money pour proposer un choix à vos clients.",
     "autres_consignes_de_paiement_facultatif_virement": "Autres consignes de paiement (facultatif) : virement, espèces au retrait en boutique...",
     "consignes_de_paiement_virement_especes_au": "Consignes de paiement : virement, espèces au retrait en boutique...",
-    "autres_consignes_de_paiement_facultatif": "Autres consignes de paiement, facultatif"
+    "autres_consignes_de_paiement_facultatif": "Autres consignes de paiement, facultatif",
+    "reserver_le_stock_des_la_commande": "Réserver le stock dès la commande",
+    "les_articles_sont_mis_de_cote": "Les articles sont mis de côté pour le client dès sa commande : ils ne sont plus vendables en caisse ni sur la boutique.",
+    "delai_de_paiement_heures": "Délai de paiement avant annulation (heures)",
+    "passe_ce_delai_sans_paiement": "Passé ce délai sans paiement confirmé, la commande est annulée et le stock remis en vente. Le paiement à la livraison, un paiement annoncé par le client et une commande que vous avez confirmée n’expirent pas. Par Stripe, le délai est de 2 heures maximum."
   },
   "products_screen": {
     "exporter": "Exporter",

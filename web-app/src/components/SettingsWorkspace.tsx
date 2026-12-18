@@ -226,6 +226,8 @@ function buildEcommerceDraft(next: any) {
         orange_money_name: next?.orange_money_name || '',
         orange_money_merchant_code: next?.orange_money_merchant_code || '',
         pay_on_delivery: next?.pay_on_delivery !== false,
+        reservation_enabled: next?.reservation_enabled !== false,
+        unpaid_expiry_hours: next?.unpaid_expiry_hours ?? 24,
         show_out_of_stock_products: Boolean(next?.show_out_of_stock_products),
         show_stock_quantity: next?.show_stock_quantity !== false,
     };
