@@ -2,7 +2,8 @@
 
 ## Adresse Stockman
 
-Chaque boutique dispose d'un site public à l'adresse `https://app.stockman.pro/shop/` suivie d'une fin d'adresse tirée du nom de la boutique, au moment de la création du site. Les lettres accentuées sont converties et les espaces deviennent des tirets : une boutique « Senlab » a l'adresse `https://app.stockman.pro/shop/senlab`, une boutique « Épicerie Senlab » `https://app.stockman.pro/shop/epicerie-senlab`. Si l'adresse est déjà prise par une autre boutique, un numéro est ajouté (`senlab-2`). Renommer la boutique ensuite ne change pas l'adresse. L'adresse exacte est affichée dans Paramètres > Boutique en ligne. Il n'existe pas d'adresse du type `senlab.stockman.pro`.
+Chaque boutique dispose d'un site public à l'adresse `https://app.stockman.pro/shop/` suivie d'une fin d'adresse tirée du nom de la boutique, au moment de la création du site. Les lettres accentuées sont converties et les espaces deviennent des tirets : une boutique « Senlab » a l'adresse `https://app.stockman.pro/shop/senlab`, une boutique « Épicerie Senlab » `https://app.stockman.pro/shop/epicerie-senlab`. Si l'adresse est déjà prise par une autre boutique, un numéro est ajouté (`senlab-2`). Renommer la boutique ensuite ne change pas l'adresse. L'adresse exacte est affichée dans Paramètres > Boutique en ligne.
+Une adresse du type `senlab.stockman.pro` est préparée (Worker Cloudflare, voir `cloudflare/shop-subdomains/`) mais pas encore ouverte : tant que la bascule DNS n'est pas faite et validée, l'adresse de référence reste `app.stockman.pro/shop/senlab`. Une fois ouverte, l'ancienne adresse redirigera vers le sous-domaine et le référencement Google suivra le sous-domaine. Les noms réservés à Stockman (`app`, `www`, `api`, `admin`, `mail`, etc.) ne peuvent pas être l'adresse d'une boutique.
 
 L'adresse Stockman reste toujours active, même quand un nom de domaine est connecté.
 

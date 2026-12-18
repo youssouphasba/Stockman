@@ -3,6 +3,9 @@
 // tout ce qu'ils doivent voir est produit ici.
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
+import { shopSlugFromSubdomain } from './subdomain';
+
+export { RESERVED_SHOP_SUBDOMAINS, shopSlugFromSubdomain } from './subdomain';
 
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://stockman-production-149d.up.railway.app').replace(/\/$/, '');
 const PRIMARY_WEB_HOSTS = new Set(['app.stockman.pro', 'stockman.pro', 'www.stockman.pro', 'localhost', '127.0.0.1']);
@@ -30,7 +33,15 @@ export function normalizeHost(value: string | null | undefined) {
 }
 
 export function isCustomStorefrontHost(host: string) {
-    return !!host && !PRIMARY_WEB_HOSTS.has(host) && !host.endsWith('.vercel.app');
+    return !!host && !PRIMARY_WEB_HOSTS.has(host) && !host.endsWith('.vercel.app') && !shopSlugFromSubdomain(host);
+}
+
+export function shopSubdomainsEnabled() {
+    return process.env.STOCKMAN_SHOP_SUBDOMAINS_ENABLED === 'true';
+}
+
+export function shopSubdomainUrl(slug: string) {
+    return `https://${slug}.stockman.pro`;
 }
 
 export async function requestHost() {

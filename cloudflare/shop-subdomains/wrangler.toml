@@ -1,0 +1,17 @@
+# Worker des sous-domaines boutique Stockman.
+# Test : `wrangler deploy` publie sur *.workers.dev, sans toucher au DNS de production.
+# Production (après validation explicite et bascule des serveurs DNS chez Cloudflare) :
+# décommenter la route wildcard ci-dessous, puis poser STOCKMAN_SHOP_SUBDOMAINS_ENABLED=true
+# côté application web (Vercel) et backend (Railway) pour canonical, sitemap et redirection
+# de l'ancienne adresse app.stockman.pro/shop/<boutique>.
+name = "stockman-boutiques"
+main = "src/index.js"
+compatibility_date = "2026-12-18"
+workers_dev = true
+
+[vars]
+STOCKMAN_WEB_ORIGIN = "https://app.stockman.pro"
+
+# [[routes]]
+# pattern = "*.stockman.pro/*"
+# zone_name = "stockman.pro"
