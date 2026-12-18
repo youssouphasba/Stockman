@@ -2573,6 +2573,12 @@ export const ecommerce = {
     dispatchAbandonedCarts: () => request<any>('/ecommerce/marketing/abandoned/dispatch', { method: 'POST' }),
     markAbandonedWhatsappSent: (cartId: string) =>
         request<any>(`/ecommerce/marketing/abandoned/${encodeURIComponent(cartId)}/whatsapp-sent`, { method: 'POST' }),
+    startAdsConnection: (provider: string, returnTo: 'web' | 'mobile') =>
+        request<any>(`/ecommerce/marketing/connections/${encodeURIComponent(provider)}/start`, { method: 'POST', body: { return_to: returnTo } }),
+    selectAdsConnectionAssets: (provider: string, selected: Record<string, string>) =>
+        request<any>(`/ecommerce/marketing/connections/${encodeURIComponent(provider)}/selection`, { method: 'PUT', body: { selected } }),
+    disconnectAdsConnection: (provider: string) =>
+        request<any>(`/ecommerce/marketing/connections/${encodeURIComponent(provider)}`, { method: 'DELETE' }),
     getStats: () =>
         request<EcommerceStats>('/ecommerce/stats'),
     listOrders: (status?: string, skip = 0, limit = 50) => {
@@ -4067,6 +4073,9 @@ export const admin = {
     getMarketingChannels: () => request<any>('/admin/marketing/channels'),
     setMarketingChannels: (channels: Record<string, boolean>) =>
         request<any>('/admin/marketing/channels', { method: 'PUT', body: { channels } }),
+    getAdsConnectionsPolicy: () => request<any>('/admin/marketing/ads-connections'),
+    setAdsConnectionsPolicy: (providers: Record<string, boolean>) =>
+        request<any>('/admin/marketing/ads-connections', { method: 'PUT', body: { providers } }),
     getWhatsAppStatus: () => request<WhatsAppStatus>('/admin/whatsapp/status'),
     setWhatsAppSettings: (data: { enabled?: boolean; daily_cap?: number; per_user_daily_cap?: number; marketing_cap_per_user?: number }) =>
         request<{ settings: any; status: WhatsAppStatus }>('/admin/whatsapp/settings', { method: 'PUT', body: data }),

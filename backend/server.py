@@ -117,6 +117,7 @@ from ecommerce_boxtal import BoxtalError, EcommerceBoxtalService, address_label 
 from ecommerce_boxtal import available as boxtal_available_for_account
 import ecommerce_payment
 import ecommerce_marketing
+import ecommerce_ads_connections
 import restaurant_payments
 import ecommerce_sale
 import ecommerce_shipping
@@ -1268,6 +1269,8 @@ async def create_indexes_and_init():
                 await db.ecommerce_abandoned_carts.create_index([("account_id", 1), ("session_id", 1)], unique=True)
                 await db.ecommerce_abandoned_carts.create_index([("status", 1), ("updated_at", 1)])
                 await db.ecommerce_marketing_optouts.create_index([("account_id", 1), ("contact_key", 1)], unique=True)
+                await db.ecommerce_ads_oauth_states.create_index("state_hash", unique=True)
+                await db.ecommerce_ads_oauth_states.create_index("expires_at", expireAfterSeconds=0)
                 try:
                     await ecommerce_theme_service.ensure_indexes()
                     await orange_money_service.ensure_orange_money_indexes(db)
@@ -2200,6 +2203,18 @@ class MarketingSettingsUpdate(BaseModel):
 
 class AdminMarketingChannelsUpdate(BaseModel):
     channels: Dict[str, bool] = Field(default_factory=dict)
+
+
+class AdsConnectionStart(BaseModel):
+    return_to: Literal["web", "mobile"] = "web"
+
+
+class AdsConnectionSelection(BaseModel):
+    selected: Dict[str, str] = Field(default_factory=dict)
+
+
+class AdminAdsConnectionsUpdate(BaseModel):
+    providers: Dict[str, bool] = Field(default_factory=dict)
 
 
 class PublicEcommerceOrderResponse(BaseModel):
@@ -13874,7 +13889,10 @@ async def admin_activation_stats(
          "ecommerce_marketing.channels.google.enabled": 1,
          "ecommerce_marketing.channels.tiktok.enabled": 1,
          "ecommerce_marketing.channels.snap.enabled": 1,
-         "ecommerce_marketing.feed.status": 1},
+         "ecommerce_marketing.feed.status": 1,
+         "ecommerce_ads_connections.meta.status": 1,
+         "ecommerce_ads_connections.google.status": 1,
+         "ecommerce_ads_connections.tiktok.status": 1},
     ).to_list(None)
     published_counts: Dict[str, int] = {}
     async for row in db.products.aggregate([
@@ -13895,6 +13913,11 @@ async def admin_activation_stats(
         events=marketing_events, orders=marketing_orders, carts=marketing_carts,
         now=now, days=days)
     report["marketing"]["platform_channels"] = await marketing_platform_policy()
+    report["marketing"]["ads_connections"] = ecommerce_ads_connections.admin_aggregates(marketing_accounts)
+    report["marketing"]["ads_connection_policy"] = await ads_connections_policy()
+    report["marketing"]["ads_connection_configured"] = {
+        provider: ecommerce_ads_connections.provider_configured(provider)
+        for provider in ecommerce_ads_connections.PROVIDERS}
     report["supervision"] = admin_activation_stats.build_supervision_report(
         accounts=accounts,
         users=list(users_by_id.values()),
@@ -24565,8 +24588,7 @@ def marketing_feed_urls(account_doc: Dict[str, Any]) -> Dict[str, str]:
 @api_router.get("/ecommerce/marketing")
 async def get_ecommerce_marketing(user: User = Depends(require_auth)):
     account_doc = await get_marketing_account(user, write=False)
-    return ecommerce_marketing.merchant_view(
-        account_doc, await marketing_platform_policy(), marketing_feed_urls(account_doc))
+    return await merchant_marketing_view(account_doc)
 
 
 @api_router.put("/ecommerce/marketing")
@@ -24587,7 +24609,7 @@ async def update_ecommerce_marketing(data: MarketingSettingsUpdate, request: Req
         {"$set": {"ecommerce_marketing": settings, "updated_at": datetime.now(timezone.utc)}})
     fresh = await marketing_account_view(
         await db.business_accounts.find_one({"account_id": account_doc["account_id"]}, {"_id": 0}) or account_doc)
-    return ecommerce_marketing.merchant_view(fresh, await marketing_platform_policy(), marketing_feed_urls(fresh))
+    return await merchant_marketing_view(fresh)
 
 
 @api_router.post("/ecommerce/marketing/feed/regenerate")
@@ -24617,7 +24639,7 @@ async def regenerate_ecommerce_marketing_feed(request: Request, user: User = Dep
         fresh = {**fresh, "ecommerce_marketing": settings}
     except Exception as exc:
         logger.warning(f"Marketing feed status deferred: {exc}")
-    return ecommerce_marketing.merchant_view(fresh, await marketing_platform_policy(), marketing_feed_urls(fresh))
+    return await merchant_marketing_view(fresh)
 
 
 @api_router.get("/ecommerce/marketing/analytics")
@@ -24639,8 +24661,7 @@ async def get_ecommerce_marketing_analytics(days: int = Query(30, ge=1, le=365),
     report = ecommerce_marketing.merchant_analytics(
         events=events, orders=orders, prior_orders=prior_orders, carts=carts,
         now=now, days=days, currency=account_doc.get("currency"))
-    report["settings"] = ecommerce_marketing.merchant_view(
-        account_doc, await marketing_platform_policy(), marketing_feed_urls(account_doc))
+    report["settings"] = await merchant_marketing_view(account_doc)
     report["abandoned_carts"] = [marketing_cart_view(cart, account_doc) for cart in
                                  sorted(carts, key=lambda c: str(c.get("updated_at") or ""), reverse=True)[:50]]
     return report
@@ -24777,6 +24798,463 @@ async def admin_marketing_channels_update(data: AdminMarketingChannelsUpdate,
                   "updated_by": admin.user_id, "updated_at": datetime.now(timezone.utc)}},
         upsert=True)
     return {"channels": policy, "verified_at": ecommerce_marketing.VERIFIED_AT}
+
+
+# --- Connexions publicitaires un clic (Meta, Google, TikTok) ----------------
+# Fermées par défaut : interrupteur admin par plateforme, application Stockman
+# configurée et validée chez la plateforme, chiffrement serveur obligatoire.
+# Le commerçant garde son compte, son pixel, son catalogue et son paiement.
+
+
+async def ads_connections_policy() -> Dict[str, bool]:
+    doc = await db.platform_settings.find_one({"key": "ads_connections"}, {"_id": 0})
+    return ecommerce_ads_connections.normalize_oauth_policy(doc)
+
+
+async def ads_connections_view(account_doc: Dict[str, Any]) -> List[Dict[str, Any]]:
+    policy = await ads_connections_policy()
+    marketing_policy = await marketing_platform_policy()
+    connections = account_doc.get("ecommerce_ads_connections") or {}
+    return [
+        ecommerce_ads_connections.public_connection(
+            provider, connections.get(provider) if isinstance(connections, dict) else None,
+            platform_enabled=bool(policy.get(provider) and marketing_policy.get(provider, True)),
+            configured=ecommerce_ads_connections.provider_configured(provider),
+            availability=ecommerce_ads_connections.oauth_availability(
+                provider, account_doc.get("country_code"),
+                ecommerce_marketing.channel_availability(
+                    provider, account_doc.get("country_code"))))
+        for provider in ecommerce_ads_connections.PROVIDERS
+    ]
+
+
+async def merchant_marketing_view(account_doc: Dict[str, Any]) -> Dict[str, Any]:
+    view = ecommerce_marketing.merchant_view(
+        account_doc, await marketing_platform_policy(), marketing_feed_urls(account_doc))
+    view["connections"] = await ads_connections_view(account_doc)
+    return view
+
+
+def ads_connection_guard(provider: str, account_doc: Dict[str, Any],
+                         policy: Mapping[str, bool], marketing_policy: Mapping[str, bool]) -> None:
+    if provider not in ecommerce_ads_connections.PROVIDERS:
+        raise HTTPException(status_code=404, detail="Plateforme publicitaire inconnue.")
+    if not policy.get(provider) or not marketing_policy.get(provider, True):
+        raise HTTPException(
+            status_code=403,
+            detail="La connexion un clic n'est pas encore ouverte par Stockman pour cette plateforme.")
+    if ecommerce_ads_connections.oauth_availability(
+            provider, account_doc.get("country_code"),
+            ecommerce_marketing.channel_availability(
+                provider, account_doc.get("country_code")))["status"] == "unavailable":
+        raise HTTPException(
+            status_code=422,
+            detail="Cette plateforme n'est pas disponible en ouverture directe dans le pays de la boutique.")
+    if not ecommerce_ads_connections.provider_configured(provider):
+        raise HTTPException(
+            status_code=503,
+            detail="L'application Stockman n'est pas encore configurée ou validée chez cette plateforme.")
+
+
+async def ads_http(method: str, url: str, **kwargs):
+    import httpx as _httpx
+
+    kwargs.setdefault("timeout", 20.0)
+    async with _httpx.AsyncClient() as client:
+        response = await client.request(method, url, **kwargs)
+    try:
+        payload = response.json()
+    except Exception:
+        payload = {}
+    if response.status_code >= 400:
+        # Ne jamais journaliser le corps : il peut contenir des jetons.
+        logger.warning("Ads provider call failed provider_status=%s", response.status_code)
+        raise ecommerce_ads_connections.AdsConnectionError(
+            502, "ads_provider_refused",
+            "La plateforme a refusé la demande. Vérifiez les droits du compte puis réessayez.")
+    return payload if isinstance(payload, dict) else {}
+
+
+async def ads_exchange_code(provider: str, code: str, code_verifier: Optional[str]) -> Dict[str, Any]:
+    callback = ecommerce_ads_connections.redirect_uri(provider, get_api_public_base_url())
+    if provider == "meta":
+        version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
+        payload = await ads_http("GET", f"https://graph.facebook.com/{version}/oauth/access_token", params={
+            "client_id": os.environ["META_ADS_APP_ID"].strip(),
+            "client_secret": os.environ["META_ADS_APP_SECRET"].strip(),
+            "redirect_uri": callback, "code": code})
+        short_token = str(payload.get("access_token") or "")
+        if short_token:
+            try:
+                long_payload = await ads_http(
+                    "GET", f"https://graph.facebook.com/{version}/oauth/access_token", params={
+                        "grant_type": "fb_exchange_token",
+                        "client_id": os.environ["META_ADS_APP_ID"].strip(),
+                        "client_secret": os.environ["META_ADS_APP_SECRET"].strip(),
+                        "fb_exchange_token": short_token})
+                if long_payload.get("access_token"):
+                    return long_payload
+            except ecommerce_ads_connections.AdsConnectionError:
+                pass
+        return payload
+    if provider == "google":
+        data = {
+            "code": code,
+            "client_id": os.environ["GOOGLE_ADS_OAUTH_CLIENT_ID"].strip(),
+            "client_secret": os.environ["GOOGLE_ADS_OAUTH_CLIENT_SECRET"].strip(),
+            "redirect_uri": callback, "grant_type": "authorization_code",
+        }
+        if code_verifier:
+            data["code_verifier"] = code_verifier
+        return await ads_http("POST", "https://oauth2.googleapis.com/token", data=data)
+    payload = await ads_http(
+        "POST", "https://business-api.tiktok.com/open_api/v1.3/oauth2/access_token/",
+        json={"app_id": os.environ["TIKTOK_ADS_APP_ID"].strip(),
+              "secret": os.environ["TIKTOK_ADS_APP_SECRET"].strip(), "auth_code": code})
+    if payload.get("code") not in (0, "0", None):
+        raise ecommerce_ads_connections.AdsConnectionError(
+            502, "ads_provider_refused",
+            "TikTok a refusé la connexion. Vérifiez le compte puis réessayez.")
+    return payload
+
+
+def _ads_candidate(candidates: List[Dict[str, Any]], asset_type: str, asset_id: Any,
+                   name: Any = None, parent_id: Any = None,
+                   measurement_id: Any = None) -> None:
+    if not asset_id:
+        return
+    row = {"type": asset_type, "id": str(asset_id)[:120],
+           "name": str(name or asset_id)[:160]}
+    if parent_id:
+        row["parent_id"] = str(parent_id)[:120]
+    if measurement_id:
+        row["measurement_id"] = str(measurement_id)[:80]
+    if row not in candidates:
+        candidates.append(row)
+
+
+async def ads_discover_assets(provider: str, access_token: str,
+                              token_payload: Mapping[str, Any],
+                              shop_country: Any) -> List[Dict[str, Any]]:
+    """Découverte prudente des assets du commerçant ; échec partiel toléré."""
+    candidates: List[Dict[str, Any]] = []
+    headers = {"Authorization": f"Bearer {access_token}"}
+    if provider == "meta":
+        version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
+        base = f"https://graph.facebook.com/{version}"
+        try:
+            businesses = await ads_http("GET", f"{base}/me/businesses",
+                                        params={"fields": "id,name", "limit": 50}, headers=headers)
+            for business in businesses.get("data") or []:
+                business_id = business.get("id")
+                _ads_candidate(candidates, "business", business_id, business.get("name"))
+                for edge, asset_type in (("owned_ad_accounts", "ad_account"),
+                                         ("client_ad_accounts", "ad_account"),
+                                         ("owned_pixels", "pixel"),
+                                         ("product_catalogs", "catalog")):
+                    try:
+                        payload = await ads_http(
+                            "GET", f"{base}/{business_id}/{edge}",
+                            params={"fields": "id,name,account_id", "limit": 100}, headers=headers)
+                        for item in payload.get("data") or []:
+                            _ads_candidate(candidates, asset_type,
+                                           item.get("account_id") or item.get("id"),
+                                           item.get("name"), parent_id=business_id)
+                    except Exception:
+                        continue
+        except Exception:
+            pass
+        try:
+            accounts = await ads_http("GET", f"{base}/me/adaccounts",
+                                      params={"fields": "id,name,account_id", "limit": 100},
+                                      headers=headers)
+            for item in accounts.get("data") or []:
+                _ads_candidate(candidates, "ad_account",
+                               item.get("account_id") or item.get("id"), item.get("name"))
+        except Exception:
+            pass
+    elif provider == "google":
+        try:
+            summaries = await ads_http(
+                "GET", "https://analyticsadmin.googleapis.com/v1beta/accountSummaries",
+                params={"pageSize": 50}, headers=headers)
+            for account in summaries.get("accountSummaries") or []:
+                _ads_candidate(candidates, "ga4_account",
+                               str(account.get("account") or "").split("/")[-1],
+                               account.get("displayName"))
+                for prop in account.get("propertySummaries") or []:
+                    property_id = str(prop.get("property") or "").split("/")[-1]
+                    measurement_id = None
+                    try:
+                        streams = await ads_http(
+                            "GET",
+                            f"https://analyticsadmin.googleapis.com/v1beta/properties/{property_id}/dataStreams",
+                            params={"pageSize": 20}, headers=headers)
+                        for stream in streams.get("dataStreams") or []:
+                            measurement_id = ((stream.get("webStreamData") or {})
+                                              .get("measurementId"))
+                            if measurement_id:
+                                break
+                    except Exception:
+                        pass
+                    _ads_candidate(candidates, "ga4_property", property_id,
+                                   prop.get("displayName"),
+                                   parent_id=str(account.get("account") or "").split("/")[-1],
+                                   measurement_id=measurement_id)
+        except Exception:
+            pass
+        developer_token = (os.environ.get("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip()
+        if developer_token:
+            try:
+                payload = await ads_http(
+                    "GET", "https://googleads.googleapis.com/v18/customers:listAccessibleCustomers",
+                    headers={**headers, "developer-token": developer_token})
+                for resource in payload.get("resourceNames") or []:
+                    _ads_candidate(candidates, "google_ads_account",
+                                   str(resource).split("/")[-1])
+            except Exception:
+                pass
+        if str(shop_country or "").upper()[:2] == "FR":
+            try:
+                payload = await ads_http(
+                    "GET", "https://merchantapi.googleapis.com/accounts/v1/accounts",
+                    params={"pageSize": 50}, headers=headers)
+                for item in payload.get("accounts") or []:
+                    _ads_candidate(candidates, "merchant_account",
+                                   str(item.get("name") or "").split("/")[-1],
+                                   item.get("accountName") or item.get("name"))
+            except Exception:
+                pass
+    else:
+        data = token_payload.get("data") if isinstance(token_payload.get("data"), dict) else token_payload
+        for advertiser_id in data.get("advertiser_ids") or []:
+            _ads_candidate(candidates, "ad_account", advertiser_id)
+            try:
+                payload = await ads_http(
+                    "GET", "https://business-api.tiktok.com/open_api/v1.3/pixel/list/",
+                    params={"advertiser_id": str(advertiser_id)},
+                    headers={"Access-Token": access_token})
+                rows = ((payload.get("data") or {}).get("pixels")
+                        or (payload.get("data") or {}).get("list") or [])
+                for item in rows:
+                    if isinstance(item, dict):
+                        _ads_candidate(candidates, "pixel",
+                                       item.get("pixel_id") or item.get("id"),
+                                       item.get("pixel_name") or item.get("name"),
+                                       parent_id=advertiser_id)
+            except Exception:
+                continue
+    return candidates[:200]
+
+
+@api_router.post("/ecommerce/marketing/connections/{provider}/start")
+async def start_ads_connection(provider: str, data: AdsConnectionStart,
+                               request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_marketing_account(user, write=True, request=request)
+    ads_connection_guard(provider, account_doc, await ads_connections_policy(),
+                         await marketing_platform_policy())
+    try:
+        box = ecommerce_ads_connections.SecretBox()
+    except ecommerce_ads_connections.AdsConnectionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    state = ecommerce_ads_connections.new_state()
+    pkce = ecommerce_ads_connections.pkce_pair() if provider == "google" else {}
+    now = datetime.now(timezone.utc)
+    await db.ecommerce_ads_oauth_states.insert_one({
+        "state_hash": ecommerce_ads_connections.state_hash(state),
+        "account_id": account_doc["account_id"], "owner_user_id": account_doc.get("owner_user_id"),
+        "provider": provider, "return_to": data.return_to,
+        "sealed_code_verifier": box.seal(pkce["verifier"]) if pkce else None,
+        "created_at": now,
+        "expires_at": now + timedelta(minutes=ecommerce_ads_connections.STATE_TTL_MINUTES),
+        "used_at": None,
+    })
+    try:
+        url = ecommerce_ads_connections.authorization_url(
+            provider, state=state, api_public_base_url=get_api_public_base_url(),
+            shop_country=account_doc.get("country_code"),
+            code_challenge=pkce.get("challenge"))
+    except ecommerce_ads_connections.AdsConnectionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    return {"provider": provider, "authorization_url": url,
+            "redirect_uri": ecommerce_ads_connections.redirect_uri(provider, get_api_public_base_url()),
+            "scopes": ecommerce_ads_connections.scopes_for(provider, account_doc.get("country_code"))}
+
+
+@app.get("/api/public/ecommerce/marketing/connections/{provider}/callback",
+         response_class=HTMLResponse)
+async def ads_connection_callback(provider: str, state: str = "", code: str = "",
+                                  auth_code: str = "", error: str = ""):
+    """Retour OAuth : état à usage unique, échange serveur, aucun jeton affiché."""
+    def finish(return_to: str, ok: bool, message: str):
+        if return_to == "mobile":
+            target = (f"stockman://ads-connection?provider={quote(provider)}"
+                      f"&status={'ok' if ok else 'error'}")
+            return RedirectResponse(target, status_code=302)
+        title = "Compte publicitaire connecté" if ok else "Connexion non terminée"
+        page = (f"<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\">"
+                f"<title>{html.escape(title)}</title><main style=\"font-family:system-ui;"
+                f"max-width:640px;margin:40px auto;padding:24px\"><h1>{html.escape(title)}</h1>"
+                f"<p>{html.escape(message)}</p><p><a href=\"{html.escape(get_web_app_base_url())}\">"
+                "Retourner à Stockman</a>, puis ouvrez Réglages du site, Marketing &amp; suivi, "
+                "pour choisir le compte, le pixel ou le catalogue à utiliser.</p></main></html>")
+        return HTMLResponse(page, headers={"Cache-Control": "no-store",
+                                           "X-Robots-Tag": "noindex"})
+
+    if provider not in ecommerce_ads_connections.PROVIDERS or not state:
+        return finish("web", False, "Lien de connexion invalide. Relancez la connexion depuis Stockman.")
+    now = datetime.now(timezone.utc)
+    state_doc = await db.ecommerce_ads_oauth_states.find_one_and_update(
+        {"state_hash": ecommerce_ads_connections.state_hash(state),
+         "provider": provider, "used_at": None, "expires_at": {"$gt": now}},
+        {"$set": {"used_at": now}}, return_document=ReturnDocument.BEFORE)
+    if not state_doc:
+        return finish("web", False, "Lien de connexion expiré ou déjà utilisé. Relancez la connexion depuis Stockman.")
+    return_to = state_doc.get("return_to") or "web"
+    auth_value = code or auth_code
+    if error or not auth_value:
+        return finish(return_to, False,
+                      "La plateforme n'a pas autorisé la connexion. Aucun compte n'a été branché.")
+    account_doc = await db.business_accounts.find_one(
+        {"account_id": state_doc.get("account_id")}, {"_id": 0})
+    if not account_doc:
+        return finish(return_to, False, "Boutique introuvable. Relancez la connexion depuis Stockman.")
+    account_doc = await marketing_account_view(account_doc)
+    try:
+        ads_connection_guard(provider, account_doc, await ads_connections_policy(),
+                             await marketing_platform_policy())
+        box = ecommerce_ads_connections.SecretBox()
+        verifier = (box.open(state_doc["sealed_code_verifier"])
+                    if state_doc.get("sealed_code_verifier") else None)
+        payload = await ads_exchange_code(provider, auth_value, verifier)
+        record = ecommerce_ads_connections.token_record(provider, payload, box, now)
+        access_token = box.open(record["sealed_access_token"])
+        candidates = await ads_discover_assets(
+            provider, access_token, payload, account_doc.get("country_code"))
+        record["candidates"] = candidates
+        record["selected"] = {}
+        record["status"] = "needs_selection" if candidates else "connected"
+        await db.business_accounts.update_one(
+            {"account_id": account_doc["account_id"]},
+            {"$set": {f"ecommerce_ads_connections.{provider}": record,
+                      "updated_at": now}})
+    except Exception as exc:
+        logger.warning("Ads connection callback failed provider=%s code=%s",
+                       provider, ecommerce_ads_connections.safe_error_code(exc))
+        return finish(return_to, False,
+                      "La connexion n'a pas pu être terminée. Vérifiez les droits du compte "
+                      "publicitaire puis relancez-la depuis Stockman.")
+    return finish(return_to, True,
+                  "Choisissez maintenant le compte, le pixel ou le catalogue de votre boutique. "
+                  "Rien n'est activé sur la vitrine avant votre choix et le consentement du visiteur.")
+
+
+@api_router.put("/ecommerce/marketing/connections/{provider}/selection")
+async def select_ads_connection_assets(provider: str, data: AdsConnectionSelection,
+                                       request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_marketing_account(user, write=True, request=request)
+    ads_connection_guard(provider, account_doc, await ads_connections_policy(),
+                         await marketing_platform_policy())
+    connections = account_doc.get("ecommerce_ads_connections") or {}
+    raw = connections.get(provider) if isinstance(connections, dict) else None
+    if not isinstance(raw, dict) or raw.get("status") not in {"connected", "needs_selection"}:
+        raise HTTPException(status_code=409, detail="Connectez d'abord votre compte publicitaire.")
+    try:
+        selected = ecommerce_ads_connections.validate_selection(raw, data.selected)
+    except ecommerce_ads_connections.AdsConnectionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    now = datetime.now(timezone.utc)
+    updates: Dict[str, Any] = {
+        f"ecommerce_ads_connections.{provider}.selected": selected,
+        f"ecommerce_ads_connections.{provider}.status": "connected",
+        f"ecommerce_ads_connections.{provider}.selected_at": now.isoformat(),
+        "updated_at": now,
+    }
+    pixel_id = ecommerce_ads_connections.pixel_id_from_selection(provider, raw, selected)
+    if pixel_id:
+        try:
+            pixel_id = ecommerce_marketing.validate_pixel_id(provider, pixel_id)
+        except ValueError:
+            pixel_id = None
+    if pixel_id:
+        settings = ecommerce_marketing.normalize_settings(account_doc.get("ecommerce_marketing"))
+        settings["channels"][provider] = {
+            **settings["channels"][provider], "enabled": True, "id": pixel_id}
+        updates["ecommerce_marketing"] = settings
+    await db.business_accounts.update_one(
+        {"account_id": account_doc["account_id"]}, {"$set": updates})
+    fresh = await marketing_account_view(
+        await db.business_accounts.find_one({"account_id": account_doc["account_id"]}, {"_id": 0})
+        or account_doc)
+    return await merchant_marketing_view(fresh)
+
+
+@api_router.delete("/ecommerce/marketing/connections/{provider}")
+async def disconnect_ads_connection(provider: str, request: Request,
+                                    user: User = Depends(require_auth)):
+    account_doc = await get_marketing_account(user, write=True, request=request)
+    if provider not in ecommerce_ads_connections.PROVIDERS:
+        raise HTTPException(status_code=404, detail="Plateforme publicitaire inconnue.")
+    connections = account_doc.get("ecommerce_ads_connections") or {}
+    raw = connections.get(provider) if isinstance(connections, dict) else None
+    if isinstance(raw, dict) and raw.get("sealed_access_token"):
+        try:
+            box = ecommerce_ads_connections.SecretBox()
+            access_token = box.open(raw["sealed_access_token"])
+            if provider == "google":
+                await ads_http("POST", "https://oauth2.googleapis.com/revoke",
+                               data={"token": access_token})
+            elif provider == "tiktok":
+                await ads_http(
+                    "POST",
+                    "https://business-api.tiktok.com/open_api/v1.3/oauth2/revoke_token/",
+                    json={"app_id": (os.environ.get("TIKTOK_ADS_APP_ID") or "").strip(),
+                          "secret": (os.environ.get("TIKTOK_ADS_APP_SECRET") or "").strip(),
+                          "access_token": access_token})
+            else:
+                version = (os.environ.get("META_GRAPH_VERSION") or "v22.0").strip().lstrip("/")
+                await ads_http("DELETE", f"https://graph.facebook.com/{version}/me/permissions",
+                               headers={"Authorization": f"Bearer {access_token}"})
+        except Exception:
+            logger.warning("Ads connection revoke failed provider=%s", provider)
+    await db.business_accounts.update_one(
+        {"account_id": account_doc["account_id"]},
+        {"$unset": {f"ecommerce_ads_connections.{provider}": ""},
+         "$set": {"updated_at": datetime.now(timezone.utc)}})
+    fresh = await marketing_account_view(
+        await db.business_accounts.find_one({"account_id": account_doc["account_id"]}, {"_id": 0})
+        or account_doc)
+    return await merchant_marketing_view(fresh)
+
+
+@api_router.get("/admin/marketing/ads-connections")
+async def admin_ads_connections(admin: User = Depends(require_admin_access)):
+    """Interrupteurs, configuration et adresses de retour, sans aucun secret."""
+    return {
+        "providers": await ads_connections_policy(),
+        "configured": {provider: ecommerce_ads_connections.provider_configured(provider)
+                       for provider in ecommerce_ads_connections.PROVIDERS},
+        "encryption_configured": bool((os.environ.get("ADS_CONNECTIONS_ENCRYPTION_KEY") or "").strip()),
+        "redirect_uris": {provider: ecommerce_ads_connections.redirect_uri(
+            provider, get_api_public_base_url())
+            for provider in ecommerce_ads_connections.PROVIDERS},
+        "verified_at": ecommerce_ads_connections.VERIFIED_AT,
+        "note_fr": ("Fermé par défaut. Ouvrir seulement après validation de l'application "
+                    "Stockman par la plateforme et pose des variables serveur."),
+    }
+
+
+@api_router.put("/admin/marketing/ads-connections")
+async def admin_ads_connections_update(data: AdminAdsConnectionsUpdate,
+                                       admin: User = Depends(require_admin_access)):
+    policy = ecommerce_ads_connections.normalize_oauth_policy({"providers": data.providers})
+    await db.platform_settings.update_one(
+        {"key": "ads_connections"},
+        {"$set": {"key": "ads_connections", "providers": policy,
+                  "updated_by": admin.user_id, "updated_at": datetime.now(timezone.utc)}},
+        upsert=True)
+    return {"providers": policy, "verified_at": ecommerce_ads_connections.VERIFIED_AT}
+
 
 
 class AdminBoxtalOfferRequest(BaseModel):

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Share, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
+import * as WebBrowser from 'expo-web-browser';
 import { ecommerce } from '../services/api';
 
 type Props = {
@@ -21,6 +22,7 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
   const [draft, setDraft] = useState<any>(null);
   const [days, setDays] = useState(30);
   const [busy, setBusy] = useState(false);
+  const [assetDraft, setAssetDraft] = useState<Record<string, Record<string, string>>>({});
 
   const load = useCallback(async () => {
     try {
@@ -124,6 +126,83 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
       <Text style={muted}>
         Paniers abandonnés : {report.abandoned?.open ?? 0} en attente · {report.abandoned?.recovered ?? 0} récupéré(s)
       </Text>
+
+
+      <Text style={[label, { fontSize: FontSize.md }]}>Connecter vos comptes publicitaires</Text>
+      <Text style={muted}>
+        Connexion en un clic à votre propre compte Meta, Google ou TikTok, quand Stockman
+        l&apos;a ouverte après validation de la plateforme. Vous choisissez ensuite le compte,
+        le pixel ou le catalogue. La saisie manuelle reste possible.
+      </Text>
+      {(report.settings.connections || []).map((connection: any) => {
+        const types = Array.from(new Set((connection.candidates || []).map((item: any) => item.type))) as string[];
+        const chosen = assetDraft[connection.provider] || connection.selected || {};
+        return (
+          <View key={connection.provider} style={{ gap: Spacing.xs, borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.md, padding: Spacing.md }}>
+            <Text style={label}>{connection.label_fr}</Text>
+            <Text style={muted}>
+              {connection.status === 'connected' ? 'Connecté'
+                : connection.status === 'needs_selection' ? 'Choix du compte à terminer'
+                : connection.status === 'needs_reconnect' ? 'À reconnecter' : 'Non connecté'}
+              {' · '}{connection.availability?.note_fr}
+            </Text>
+            {connection.blocked_reason_fr && connection.status === 'not_connected' ? (
+              <Text style={muted}>{connection.blocked_reason_fr}</Text>
+            ) : null}
+            <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy || !connection.can_connect}
+              style={[button, { backgroundColor: colors.primary, borderColor: colors.primary, opacity: !canEdit || busy || !connection.can_connect ? 0.5 : 1 }]}
+              onPress={() => void act(async () => {
+                const result = await ecommerce.startAdsConnection(connection.provider, 'mobile');
+                await WebBrowser.openAuthSessionAsync(result.authorization_url, 'stockman://ads-connection');
+              }, 'Connexion publicitaire terminée, choisissez vos comptes.')}>
+              <Text style={{ color: '#fff', fontWeight: '800' }}>
+                {connection.status === 'not_connected' ? 'Connecter en un clic' : 'Reconnecter'}
+              </Text>
+            </TouchableOpacity>
+            {types.map((type) => (
+              <View key={type} style={{ gap: Spacing.xs }}>
+                <Text style={muted}>
+                  {type === 'ad_account' ? 'Compte publicitaire'
+                    : type === 'pixel' ? 'Pixel / dataset'
+                    : type === 'catalog' ? 'Catalogue'
+                    : type === 'business' ? 'Portefeuille business'
+                    : type === 'ga4_property' ? 'Propriété GA4'
+                    : type === 'ga4_account' ? 'Compte GA4'
+                    : type === 'google_ads_account' ? 'Compte Google Ads'
+                    : type === 'merchant_account' ? 'Compte Merchant Center' : type}
+                </Text>
+                {(connection.candidates || []).filter((item: any) => item.type === type).map((item: any) => (
+                  <TouchableOpacity key={`${item.type}-${item.id}`} accessibilityRole="button" disabled={!canEdit}
+                    style={[button, chosen[type] === item.id && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                    onPress={() => setAssetDraft((current) => ({
+                      ...current, [connection.provider]: { ...chosen, [type]: item.id },
+                    }))}>
+                    <Text style={{ color: chosen[type] === item.id ? '#fff' : colors.text, fontWeight: '700' }}>
+                      {item.name} ({item.id})
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ))}
+            {types.length > 0 ? (
+              <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy} style={button}
+                onPress={() => void act(
+                  () => ecommerce.selectAdsConnectionAssets(connection.provider, chosen),
+                  'Compte publicitaire choisi pour votre boutique.')}>
+                <Text style={{ color: colors.text, fontWeight: '800' }}>Utiliser ces comptes</Text>
+              </TouchableOpacity>
+            ) : null}
+            {connection.status !== 'not_connected' ? (
+              <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy} style={button}
+                onPress={() => void act(
+                  () => ecommerce.disconnectAdsConnection(connection.provider),
+                  'Compte publicitaire déconnecté.')}>
+                <Text style={{ color: colors.text, fontWeight: '700' }}>Déconnecter</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        );
+      })}
 
       <Text style={[label, { fontSize: FontSize.md }]}>Vos pixels et canaux</Text>
       {draft.channels.map((item: any) => {
