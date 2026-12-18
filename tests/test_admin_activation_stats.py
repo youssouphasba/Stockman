@@ -82,6 +82,10 @@ class ActivationReportTests(unittest.TestCase):
         self.assertEqual(report["north_star"]["verified_mature"], 2)
         self.assertEqual(report["north_star"]["first_sale_7d"], 1)
         self.assertEqual(report["north_star"]["rate"], 50.0)
+        self.assertEqual(
+            report["north_star"]["label"],
+            "Pourcentage des comptes vérifiés depuis au moins 7 jours ayant fait leur première vente sous 7 jours.",
+        )
         self.assertEqual(report["blockages"]["unverified"]["total"], 1)
         self.assertEqual(report["blockages"]["products_no_sale"]["total"], 1)
         self.assertEqual(report["blockages"]["verified_no_product"]["total"], 1)

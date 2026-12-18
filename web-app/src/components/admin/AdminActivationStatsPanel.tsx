@@ -161,9 +161,9 @@ export default function AdminActivationStatsPanel({ showToast, onOpenUser }: Pro
             {data && (
                 <>
                     <div className="grid gap-4 lg:grid-cols-3">
-                        <Card title="Objectif nord">
+                        <Card title="Première vente sous 7 jours">
                             <div className="text-5xl font-black text-white">{percent(data.north_star?.rate)}</div>
-                            <p className="mt-2 text-sm text-slate-300">{data.north_star?.label}</p>
+                            <p className="mt-2 text-sm text-slate-300">Pourcentage des comptes vérifiés depuis au moins 7 jours ayant fait leur première vente sous 7 jours.</p>
                             <p className="mt-1 text-xs text-slate-500">
                                 {data.north_star?.first_sale_7d || 0} sur {data.north_star?.verified_mature || 0} comptes vérifiés depuis au moins 7 jours.
                             </p>

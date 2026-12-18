@@ -228,7 +228,7 @@ def build_activation_report(
         for key, count in funnel_counts.items()
     }
 
-    # Objectif nord : parmi les comptes vérifiés dont la fenêtre de sept jours
+    # Première vente sous 7 jours : parmi les comptes vérifiés dont la fenêtre de sept jours
     # est terminée, part ayant réalisé une première vente dans ces sept jours.
     mature_verified = [
         user for user in verified_users
@@ -358,7 +358,7 @@ def build_activation_report(
             for dimension in ("country", "plan", "surface")
         },
         "north_star": {
-            "label": "Vérifiés avec première vente sous 7 jours",
+            "label": "Pourcentage des comptes vérifiés depuis au moins 7 jours ayant fait leur première vente sous 7 jours.",
             "verified_mature": len(mature_verified),
             "first_sale_7d": north_success,
             "rate": _pct(north_success, len(mature_verified)),
