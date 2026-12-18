@@ -471,6 +471,22 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
               <Text style={muted}>{t('boxtal_settings.reference_note')}</Text>
 
               <View style={{ gap: Spacing.sm }}>
+                <Text style={[text, { fontWeight: '700' }]}>{t('boxtal_settings.rate_grid_title')}</Text>
+                <Text style={muted}>{t('boxtal_settings.rate_grid_desc')}</Text>
+                {(['relay', 'home'] as BoxtalMode[]).map((mode) => (
+                  <View key={mode} style={{ gap: Spacing.xs }}>
+                    <Text style={[text, { fontWeight: '600' }]}>{t(mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home')}</Text>
+                    {catalog.filter((offer) => offer.mode === mode).map((offer) => (
+                      <Text key={offer.code} style={muted}>{offer.label} — {referenceCostText(offer)}</Text>
+                    ))}
+                  </View>
+                ))}
+                <TouchableOpacity onPress={() => openLink(status?.reference_rates_meta?.official_grid_pdf_url || 'https://resource.boxtal.com/documents/tarifs/tarifs-boxtal.pdf')}>
+                  <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>{t('boxtal_settings.rate_grid_official')}</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={{ gap: Spacing.sm }}>
                 <Text style={[text, { fontWeight: '700' }]}>{t('boxtal_settings.grids_title')}</Text>
                 <Text style={muted}>{t('boxtal_settings.grids_desc')}</Text>
                 {gridEditor('relay')}

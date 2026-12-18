@@ -59,6 +59,8 @@ export type BoxtalReferenceRatesMeta = {
   // Mois de révision prévu, ex. « 2027-01 ».
   review_by?: string;
   sources?: string[];
+  official_url?: string;
+  official_grid_pdf_url?: string;
 };
 
 export type BoxtalGridRow = { max_weight_kg: number; price: number };
