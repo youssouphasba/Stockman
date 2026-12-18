@@ -154,6 +154,7 @@ export default function BoxtalOrderCard({ order, styles, formatAmount, onUpdated
       {lastEvent ? <Text style={styles.infoCardText}>{lastEvent.label || lastEvent.message}</Text> : null}
       {delivery.return?.tracking_code ? <Text style={styles.infoCardText}>{t('boxtal_ship.return_tracking', { code: delivery.return.tracking_code })}</Text> : null}
       {delivery.error ? <Text style={[styles.infoCardText, { color: colors.danger }]}>{delivery.error}</Text> : null}
+      {delivery.return?.error ? <Text style={[styles.infoCardText, { color: colors.danger }]}>{delivery.return.error}</Text> : null}
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.sm }}>
         {canShipWithBoxtal(order) ? (
@@ -175,6 +176,16 @@ export default function BoxtalOrderCard({ order, styles, formatAmount, onUpdated
         <OrderActionButton color={colors.primary} icon="refresh-outline" label={t('boxtal_ship.refresh')} onPress={refresh} />
         {canCreateBoxtalReturn(order) ? (
           <OrderActionButton color={colors.primary} icon="arrow-undo-outline" label={t('boxtal_ship.create_return')} onPress={() => openModal('return')} />
+        ) : null}
+        {delivery.return?.tracking_url ? (
+          <OrderActionButton
+            color={colors.primary}
+            icon="open-outline"
+            label={t('boxtal_ship.tracking_link')}
+            onPress={async () => {
+              try { await openUrl(delivery.return?.tracking_url); } catch { Alert.alert(t('boxtal_ship.title'), t('boxtal_ship.open_link_error')); }
+            }}
+          />
         ) : null}
         {delivery.return?.label_url ? (
           <OrderActionButton

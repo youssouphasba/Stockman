@@ -13,9 +13,14 @@ réel de l'API Boxtal, shippingOfferCode + labelType + shipment {externalId,
 fromAddress, toAddress, packages, pickupPointCode}. Une première version
 envoyait une structure inventée (offerCode, sender, recipient, parcel) que
 Boxtal refusait en validation en sandbox le 18/12/2026, commande
-WEB-20261218-EEDF0 : ne pas y revenir. Le parsing des réponses reste tolérant
-(plusieurs noms de champs acceptés). Aucun appel réel n'est fait dans les
-tests : l'API est injectable.
+WEB-20261218-EEDF0 : ne pas y revenir. Les réponses réelles sont enveloppées
+sous ``content`` (expédition, documents et suivi) et les webhooks sous
+``payload`` (``documents``, ``trackings``, ``shippingOrderId``,
+``shipmentExternalId``) : cette lecture est obligatoire partout. Si Boxtal
+répond en succès sans numéro lisible, ou si la réponse est perdue après
+l'envoi, l'étiquette passe en état incertain et toute nouvelle création est
+bloquée pour ne pas acheter deux étiquettes. Aucun appel réel n'est fait dans
+les tests : l'API est injectable.
 """
 
 import base64
@@ -44,6 +49,12 @@ MAX_EVENTS = 50
 # Refus passagers de Boxtal : la demande est à reprendre telle quelle.
 TRANSIENT_STATUSES = (429, 502, 503)
 CANCEL_PENDING, CANCEL_DONE, CANCEL_REFUSED = "pending", "done", "refused"
+LABEL_CREATING = "creating_label"
+LABEL_UNCERTAIN = "label_uncertain"
+# Refus certains : Boxtal a répondu et n'a pas créé d'étiquette, un nouvel
+# essai est possible. Toute autre erreur après l'envoi peut cacher une
+# étiquette déjà achetée : elle passe en état incertain, jamais en attente.
+DEFINITE_CREATE_REFUSAL_STATUSES = (400, 401, 403, 404, 409, 413, 422, 429)
 WEBHOOK_EVENTS = ("DOCUMENT_CREATED", "TRACKING_CHANGED")
 # Offre de retour à domicile par défaut si le commerçant n'a activé aucune offre domicile.
 DEFAULT_RETURN_OFFER = "POFR-ColissimoAccess"
@@ -313,7 +324,7 @@ def _detail(data: Any) -> Optional[str]:
             entry = f"{field} : {message}" if field else message
             if entry not in found:
                 found.append(entry)
-        for key in ("errors", "violations", "errorDetails", "details", "messages", "error", "data", "result"):
+        for key in ("errors", "violations", "errorDetails", "details", "messages", "error", "data", "result", "content", "payload"):
             nested = value.get(key)
             if isinstance(nested, (Mapping, list)):
                 collect(nested)
@@ -337,7 +348,7 @@ def _error_code(data: Any) -> Optional[str]:
     code = str(data.get("code") or data.get("errorCode") or "").strip()
     if code:
         return code
-    for key in ("errors", "violations", "errorDetails", "details", "error"):
+    for key in ("errors", "violations", "errorDetails", "details", "error", "content", "payload"):
         found = _error_code(data.get(key))
         if found:
             return found
@@ -476,7 +487,13 @@ def _as_dict(value: Any) -> Dict[str, Any]:
 
 
 def _dig(data: Any, keys: Tuple[str, ...]) -> Any:
-    """Première valeur non vide parmi les noms possibles, en descendant dans les sous-objets usuels."""
+    """Première valeur non vide parmi les noms possibles, en descendant dans les sous-objets usuels.
+
+    Les réponses réelles de Boxtal sont enveloppées sous ``content`` (objet
+    pour une expédition, liste pour les documents et le suivi). Les webhooks
+    utilisent ``payload``, avec ``documents`` et ``trackings``. Ces enveloppes
+    doivent donc être traversées partout, pas seulement pour les points relais.
+    """
     if isinstance(data, list):
         for item in data:
             found = _dig(item, keys)
@@ -489,7 +506,10 @@ def _dig(data: Any, keys: Tuple[str, ...]) -> Any:
         value = data.get(key)
         if value is not None and value != "":
             return value
-    for wrapper in ("data", "result", "shippingOrder", "shipment", "order", "document", "documents", "packages", "tracking"):
+    for wrapper in (
+        "content", "payload", "data", "result", "shippingOrder", "shipment",
+        "order", "document", "documents", "trackings", "tracking", "packages",
+    ):
         nested = data.get(wrapper)
         if isinstance(nested, (Mapping, list)):
             found = _dig(nested, keys)
@@ -522,29 +542,188 @@ def _list_from(data: Any, keys: Tuple[str, ...]) -> List[Any]:
         for key in keys:
             if isinstance(data.get(key), list):
                 return data[key]
-        for wrapper in ("data", "result"):
+        for wrapper in ("content", "payload", "data", "result"):
             nested = data.get(wrapper)
-            if isinstance(nested, (list, Mapping)):
+            if isinstance(nested, list):
+                return nested
+            if isinstance(nested, Mapping):
                 found = _list_from(nested, keys)
                 if found:
                     return found
     return []
 
 
+def _response_shape(data: Any) -> str:
+    """Forme d'une réponse Boxtal pour le journal, sans aucune valeur.
+
+    Permet de diagnostiquer une réponse de succès illisible sans journaliser
+    d'adresse, de clé, d'identifiant client ou de contenu de document.
+    """
+    if isinstance(data, list):
+        return f"list[{len(data)}]"
+    if not isinstance(data, Mapping):
+        return type(data).__name__
+    parts = []
+    for key in sorted(str(key) for key in data.keys()):
+        value = data.get(key)
+        if isinstance(value, Mapping):
+            parts.append(f"{key}{{{','.join(sorted(str(item) for item in value.keys()))}}}")
+        elif isinstance(value, list):
+            parts.append(f"{key}[{len(value)}]")
+        else:
+            parts.append(key)
+    return ",".join(parts)
+
+
+def _shipping_candidates(data: Any) -> List[Mapping[str, Any]]:
+    """Objets susceptibles de porter l'expédition, du plus précis au plus général."""
+    candidates: List[Mapping[str, Any]] = []
+
+    def add(value: Any) -> None:
+        if isinstance(value, Mapping) and all(value is not item for item in candidates):
+            candidates.append(value)
+
+    if isinstance(data, Mapping):
+        for key in ("content", "payload", "data", "result", "shippingOrder", "shipment", "order"):
+            add(data.get(key))
+        add(data)
+        for candidate in list(candidates):
+            add(candidate.get("shipment"))
+    return candidates
+
+
+def _first_text(data: Any, keys: Tuple[str, ...]) -> Optional[str]:
+    for candidate in _shipping_candidates(data):
+        for key in keys:
+            value = _text(candidate.get(key))
+            if value:
+                return value
+    return _text(_dig(data, keys))
+
+
+def _label_price(data: Any) -> Optional[float]:
+    """Prix réel du transport, jamais la valeur déclarée du colis.
+
+    La forme réelle est ``content.deliveryPriceExclTax.value``. Les anciens
+    noms restent acceptés, mais uniquement sur l'objet d'expédition : descendre
+    dans ``packages`` confondrait le prix avec ``packages[].value``.
+    """
+    for candidate in _shipping_candidates(data):
+        for key in (
+            "deliveryPriceExclTax", "deliveryPrice", "shippingPriceExclTax",
+            "shippingPrice", "totalPriceExclTax", "totalPrice", "price",
+            "amount", "cost", "total",
+        ):
+            if key in candidate:
+                amount = _amount(candidate.get(key))
+                if amount is not None:
+                    return amount
+    return None
+
+
+def _tracking_status(data: Any) -> Optional[str]:
+    status = _first_text(data, ("status", "state", "shipmentStatus", "trackingStatus"))
+    if status:
+        return status
+    # Suivi réel : content[] -> history[], le dernier événement fait foi.
+    histories: List[Any] = []
+    for item in _list_from(data, ("trackings", "tracking", "content")):
+        if isinstance(item, Mapping):
+            history = item.get("history")
+            if isinstance(history, list):
+                histories.extend(history)
+    if isinstance(data, Mapping) and isinstance(data.get("history"), list):
+        histories.extend(data["history"])
+    for event in reversed(histories):
+        if isinstance(event, Mapping):
+            status = _text(_dig(event, ("status", "state", "label", "description")))
+            if status:
+                return status
+    return None
+
+
+def parse_document(data: Any, label_type: Optional[str] = None) -> Optional[str]:
+    """URL de l'étiquette dans ``content[]`` ou ``payload.documents[]``.
+
+    Quand plusieurs documents sont renvoyés, l'étiquette et le format demandé
+    passent avant les autres documents.
+    """
+    documents = [
+        item for item in _list_from(data, ("documents", "document", "content"))
+        if isinstance(item, Mapping)
+    ]
+    if not documents:
+        return _text(_dig(data, ("labelUrl", "label_url", "documentUrl", "document_url", "url", "href")))
+
+    def score(document: Mapping[str, Any]) -> Tuple[int, int, int]:
+        kind = str(document.get("type") or document.get("documentType") or "").upper()
+        document_format = str(document.get("format") or document.get("labelType") or "").upper()
+        url = str(document.get("url") or document.get("href") or "")
+        return (
+            2 if "LABEL" in kind else 1 if not kind else 0,
+            2 if label_type and document_format == label_type.upper() else 1 if "PDF" in document_format or url.lower().endswith(".pdf") else 0,
+            1 if url else 0,
+        )
+
+    for document in sorted(documents, key=score, reverse=True):
+        url = _text(_dig(document, ("labelUrl", "label_url", "documentUrl", "document_url", "url", "href")))
+        if url:
+            return url
+    return None
+
+
 def parse_shipping_order(data: Any) -> Dict[str, Any]:
-    """Identifiant, statut, prix réel, étiquette et suivi d'une réponse Boxtal, quels que soient les noms de champs."""
+    """Identifiant, statut, prix réel, étiquette et suivi d'une réponse Boxtal.
+
+    Formes réelles lues : création et lecture sous ``content`` avec
+    ``deliveryPriceExclTax.value`` ; documents sous ``content[]`` ou
+    ``payload.documents[]`` ; suivi sous ``content[]`` ou
+    ``payload.trackings[]`` avec ``trackingNumber``, ``packageTrackingUrl``
+    et ``history`` ; webhooks avec ``shippingOrderId`` et
+    ``shipmentExternalId``.
+    """
     return {
-        "boxtal_order_id": _text(_dig(data, ("shippingOrderId", "shipping_order_id", "orderId", "id", "reference"))),
-        "boxtal_status": _text(_dig(data, ("status", "state", "shipmentStatus", "trackingStatus"))),
-        "label_price": _amount(_dig(data, ("totalPrice", "price", "amount", "cost", "total"))),
-        "label_url": _text(_dig(data, ("labelUrl", "label_url", "documentUrl", "document_url", "url"))),
-        "tracking_code": _text(_dig(data, ("trackingCode", "tracking_code", "trackingNumber", "tracking_number", "parcelNumber"))),
-        "external_id": _text(_dig(data, ("externalId", "external_id", "externalReference"))),
+        "boxtal_order_id": _first_text(
+            data,
+            ("shippingOrderId", "shipping_order_id", "shipmentId", "orderId", "id", "reference"),
+        ),
+        "boxtal_status": _tracking_status(data),
+        "label_price": _label_price(data),
+        "label_url": parse_document(data),
+        "tracking_code": _text(_dig(
+            data,
+            ("trackingCode", "tracking_code", "trackingNumber", "tracking_number", "parcelNumber"),
+        )),
+        "tracking_url": _text(_dig(
+            data,
+            ("packageTrackingUrl", "trackingUrl", "tracking_url", "trackingLink"),
+        )),
+        "external_id": _first_text(
+            data,
+            ("shipmentExternalId", "externalId", "external_id", "externalReference"),
+        ),
     }
 
 
-def parse_document(data: Any) -> Optional[str]:
-    return _text(_dig(data, ("labelUrl", "label_url", "documentUrl", "document_url", "url", "href")))
+def _label_creation_blocked(info: Mapping[str, Any]) -> bool:
+    """Vrai si une étiquette peut déjà exister chez Boxtal sans numéro connu.
+
+    Couvre l'état incertain, une création restée en cours et l'ancien état
+    produit avant ce correctif : statut remis en attente avec le message
+    « Boxtal n'a pas renvoyé le numéro... » alors que Boxtal avait répondu
+    en succès. Dans tous ces cas, recréer risquerait un double achat.
+    """
+    if info.get("boxtal_order_id"):
+        return False
+    if info.get("status") in (LABEL_CREATING, LABEL_UNCERTAIN):
+        return True
+    error = str(info.get("error") or "")
+    return "n'a pas renvoyé le numéro" in error
+
+
+def _create_error_is_uncertain(exc: BoxtalError) -> bool:
+    """Vrai si l'erreur peut survenir après la création chez Boxtal."""
+    return exc.status not in DEFINITE_CREATE_REFUSAL_STATUSES
 
 
 def _status_kind(raw: Optional[str]) -> Optional[str]:
@@ -1249,6 +1428,7 @@ class EcommerceBoxtalService:
             "boxtal_order_id": None,
             "label_url": None,
             "tracking_code": None,
+            "tracking_url": None,
             "error": None,
         }
 
@@ -1383,7 +1563,7 @@ class EcommerceBoxtalService:
                 access_key, secret_key, environment, boxtal_order_id,
                 self._view_settings(account)["label_type"],
             )
-            return parse_document(data)
+            return parse_document(data, self._view_settings(account)["label_type"])
         except Exception as exc:
             logger.info("Boxtal label not ready for %s: %s", boxtal_order_id, type(exc).__name__)
             return None
@@ -1397,6 +1577,16 @@ class EcommerceBoxtalService:
             raise BoxtalError(409, "boxtal_not_chosen", "Le client n'a pas choisi la livraison Boxtal pour cette commande.")
         if delivery.get("boxtal_order_id") and delivery.get("status") != "cancelled":
             return delivery
+        if _label_creation_blocked(delivery) or (
+            not delivery.get("boxtal_order_id")
+            and delivery.get("status") not in (None, "pending", "cancelled")
+        ):
+            raise BoxtalError(
+                409, "boxtal_label_uncertain",
+                "Une étiquette Boxtal peut déjà avoir été créée pour cette commande, "
+                "mais son numéro est inconnu. La création est bloquée pour ne pas "
+                "acheter deux étiquettes : vérifiez cette expédition dans votre compte Boxtal.",
+            )
         if order.get("status") not in ("confirmed", "preparing", "ready"):
             raise BoxtalError(409, "order_not_ready", "Confirmez d'abord la commande, puis créez l'étiquette Boxtal.")
         view = self._view_settings(account)
@@ -1408,11 +1598,21 @@ class EcommerceBoxtalService:
             content_description=await self._content_description(account),
         )
         used = parcel.pop("_used")
+        # Clés vérifiées avant la réservation : un refus de connexion ne doit
+        # pas être confondu avec une réponse Boxtal perdue après création.
+        access_key, secret_key, environment = self._credentials(account)
         # Réservation de la création : deux gestes simultanés ne doivent pas acheter deux étiquettes.
-        claimed = await self._save_delivery(
-            order, {**delivery, "status": "creating_label", "error": None},
-            expect=delivery.get("version"),
-        )
+        claim = {**delivery, "status": LABEL_CREATING, "error": None}
+        if delivery.get("status") == "cancelled":
+            # Recréation après annulation : l'ancien numéro ne doit pas être
+            # confondu avec la nouvelle étiquette si la réponse est perdue.
+            claim.update({
+                "boxtal_order_id": None, "boxtal_status": None,
+                "label_url": None, "label_price": None,
+                "tracking_code": None, "tracking_url": None,
+                "cancel_state": None, "cancel_error": None,
+            })
+        claimed = await self._save_delivery(order, claim, expect=delivery.get("version"))
         if claimed is None:
             fresh = await self.orders.find_one({"order_id": order["order_id"]}, {"_id": 0}) or {}
             fresh_delivery = dict(fresh.get("delivery") or {})
@@ -1430,15 +1630,41 @@ class EcommerceBoxtalService:
             pickup_point_code=point.get("code") if delivery.get("mode") == "relay" else None,
         )
         try:
-            access_key, secret_key, environment = self._credentials(account)
             data = await self.api.create_shipping_order(access_key, secret_key, environment, payload)
         except BoxtalError as exc:
-            await self._save_delivery(order, {**claimed, "status": "pending", "error": exc.message})
+            if _create_error_is_uncertain(exc):
+                # Réponse perdue ou erreur serveur après l'envoi : l'étiquette
+                # peut déjà être achetée. Bloquer toute nouvelle création.
+                logger.warning(
+                    "Boxtal label creation uncertain for order %s: status=%s code=%s",
+                    order.get("order_id"), exc.status, exc.code,
+                )
+                await self._save_delivery(order, {
+                    **claimed, "status": LABEL_UNCERTAIN, "parcel": used,
+                    "label_uncertain_at": self.clock(),
+                    "error": "La réponse de Boxtal a été perdue : une étiquette peut déjà "
+                             "avoir été créée. La création est bloquée pour ne pas acheter "
+                             "deux étiquettes ; vérifiez cette expédition dans votre compte Boxtal.",
+                })
+            else:
+                await self._save_delivery(order, {**claimed, "status": "pending", "error": exc.message})
             raise
         parsed = parse_shipping_order(data)
         if not parsed["boxtal_order_id"]:
-            error = BoxtalError(502, "boxtal_error", "Boxtal n'a pas renvoyé le numéro d'expédition. Vérifiez dans votre compte Boxtal avant de réessayer, pour ne pas acheter deux étiquettes.")
-            await self._save_delivery(order, {**claimed, "status": "pending", "error": error.message})
+            error = BoxtalError(
+                502, "boxtal_label_uncertain",
+                "Boxtal n'a pas renvoyé le numéro d'expédition. Une étiquette peut déjà "
+                "avoir été créée : la création est bloquée pour ne pas acheter deux "
+                "étiquettes ; vérifiez cette expédition dans votre compte Boxtal.",
+            )
+            logger.warning(
+                "Boxtal label creation succeeded without readable id for order %s: shape=%s",
+                order.get("order_id"), _response_shape(data),
+            )
+            await self._save_delivery(order, {
+                **claimed, "status": LABEL_UNCERTAIN, "parcel": used,
+                "label_uncertain_at": self.clock(), "error": error.message,
+            })
             raise error
         delivery = {
             **claimed,
@@ -1447,11 +1673,13 @@ class EcommerceBoxtalService:
             "label_price": parsed["label_price"],
             "label_url": parsed["label_url"],
             "tracking_code": parsed["tracking_code"] or claimed.get("tracking_code"),
+            "tracking_url": parsed["tracking_url"] or claimed.get("tracking_url"),
             "parcel": used,
             "status": _status_kind(parsed["boxtal_status"]) or "label_created",
             "shipped_at": claimed.get("shipped_at") or self.clock(),
             "cancel_state": None,
             "cancel_error": None,
+            "label_uncertain_at": None,
             "error": None,
         }
         if not delivery["label_url"]:
@@ -1465,6 +1693,13 @@ class EcommerceBoxtalService:
         if delivery.get("label_url"):
             return {"label_url": delivery["label_url"]}
         if not delivery.get("boxtal_order_id"):
+            if _label_creation_blocked(delivery):
+                raise BoxtalError(
+                    409, "boxtal_label_uncertain",
+                    "Une étiquette Boxtal peut déjà avoir été créée, mais son numéro est "
+                    "inconnu. Vérifiez cette expédition dans votre compte Boxtal ; ne créez "
+                    "pas une deuxième étiquette.",
+                )
             raise BoxtalError(409, "boxtal_no_label", "Créez d'abord l'étiquette Boxtal de cette commande.")
         access_key, secret_key, environment = self._credentials(account)
         try:
@@ -1476,7 +1711,7 @@ class EcommerceBoxtalService:
             if exc.status == 404:
                 return {"label_url": None}
             raise
-        url = parse_document(data)
+        url = parse_document(data, self._view_settings(account)["label_type"])
         if url:
             await self._save_delivery(order, {**delivery, "label_url": url})
         return {"label_url": url}
@@ -1484,6 +1719,15 @@ class EcommerceBoxtalService:
     def _apply_remote(self, delivery: Dict[str, Any], data: Any) -> Dict[str, Any]:
         parsed = parse_shipping_order(data)
         merged = dict(delivery)
+        if parsed["boxtal_order_id"] and not merged.get("boxtal_order_id"):
+            # Réconciliation d'une étiquette incertaine par un webhook ou une
+            # relecture : le numéro retrouvé débloque le suivi, sans recréation.
+            merged["boxtal_order_id"] = parsed["boxtal_order_id"]
+            if merged.get("status") in (LABEL_CREATING, LABEL_UNCERTAIN):
+                merged["status"] = "label_created"
+            merged["label_uncertain_at"] = None
+            if _label_creation_blocked(delivery):
+                merged["error"] = None
         if parsed["boxtal_status"]:
             merged["boxtal_status"] = parsed["boxtal_status"]
             kind = _status_kind(parsed["boxtal_status"])
@@ -1495,8 +1739,14 @@ class EcommerceBoxtalService:
                 merged.update({"cancel_state": CANCEL_DONE, "cancel_error": None})
         if parsed["tracking_code"]:
             merged["tracking_code"] = parsed["tracking_code"]
+        if parsed["tracking_url"]:
+            merged["tracking_url"] = parsed["tracking_url"]
         if parsed["label_url"]:
             merged["label_url"] = parsed["label_url"]
+            if merged.get("status") in (LABEL_CREATING, LABEL_UNCERTAIN):
+                # Le document prouve que l'étiquette existe : ne jamais en
+                # créer une deuxième, même si le numéro reste inconnu.
+                merged["status"] = "label_created"
         if parsed["label_price"] is not None:
             merged["label_price"] = parsed["label_price"]
         return merged
@@ -1512,13 +1762,9 @@ class EcommerceBoxtalService:
         delivery = self._apply_remote(delivery, data)
         try:
             tracking = await self.api.tracking(access_key, secret_key, environment, delivery["boxtal_order_id"])
+            # Forme réelle : content[] avec trackingNumber, packageTrackingUrl
+            # et history[] ; _apply_remote lit le dernier statut de l'historique.
             delivery = self._apply_remote(delivery, tracking)
-            events = _list_from(tracking, ("events", "trackingEvents", "history"))
-            if events:
-                last = events[-1]
-                status = _text(_dig(last, ("status", "state", "label", "description")))
-                if status:
-                    delivery = self._apply_remote(delivery, {"status": status})
         except BoxtalError as exc:
             logger.info("Boxtal tracking unavailable for %s: %s", order.get("order_id"), exc.code)
         delivery = await self._save_delivery(order, {**delivery, "error": None})
@@ -1536,18 +1782,32 @@ class EcommerceBoxtalService:
             return await self._save_delivery(order, {**delivery, "cancel_state": CANCEL_REFUSED,
                 "cancel_error": "Le colis est déjà livré : l'expédition ne peut plus être annulée."})
         if not delivery.get("boxtal_order_id"):
+            if _label_creation_blocked(delivery):
+                # Une étiquette peut exister sans numéro connu : ne pas annoncer
+                # une annulation qui n'a pas eu lieu chez Boxtal.
+                return await self._save_delivery(order, {**delivery,
+                    "cancel_state": CANCEL_REFUSED,
+                    "cancel_error": "Une étiquette Boxtal peut déjà avoir été créée sans numéro "
+                                    "connu : vérifiez et annulez cette expédition dans votre compte Boxtal."})
             return await self._save_delivery(order, {**delivery, "status": "cancelled",
                 "cancel_state": CANCEL_DONE, "cancel_error": None})
         delivery["cancel_state"] = CANCEL_PENDING
         try:
             access_key, secret_key, environment = self._credentials(account)
-            await self.api.cancel_shipping_order(access_key, secret_key, environment, delivery["boxtal_order_id"])
+            cancelled = await self.api.cancel_shipping_order(access_key, secret_key, environment, delivery["boxtal_order_id"])
         except BoxtalError as exc:
             logger.warning("Boxtal cancellation failed for order %s: %s", order.get("order_id"), exc.code)
             if exc.status in TRANSIENT_STATUSES or exc.code == "boxtal_unreachable":
                 return await self._save_delivery(order, {**delivery, "cancel_error": None})
             return await self._save_delivery(order, {**delivery, "cancel_state": CANCEL_REFUSED, "cancel_error": exc.message})
+        parsed = parse_shipping_order(cancelled)
+        if parsed["boxtal_status"] and _status_kind(parsed["boxtal_status"]) != "cancelled":
+            # Réponse sous content sans statut d'annulation : ne pas annoncer
+            # une annulation confirmée, le suivi la confirmera.
+            delivery = self._apply_remote(delivery, cancelled)
+            return await self._save_delivery(order, {**delivery, "cancel_error": None})
         return await self._save_delivery(order, {**delivery, "status": "cancelled",
+            "boxtal_status": parsed["boxtal_status"] or delivery.get("boxtal_status"),
             "cancel_state": CANCEL_DONE, "cancel_error": None, "error": None})
 
     async def cancel_order(self, account: Mapping[str, Any], order: Mapping[str, Any]) -> Dict[str, Any]:
@@ -1567,13 +1827,25 @@ class EcommerceBoxtalService:
                               overrides: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
         """Étiquette de retour prépayée sur le compte Boxtal du commerçant :
         le client expédie vers l'adresse du commerçant (à domicile, même si la
-        commande avait été livrée en point relais). Idempotent."""
+        commande avait été livrée en point relais). Idempotent, avec le même
+        anti-doublon que l'expédition : une réponse de succès sans numéro ou
+        une réponse perdue bloque toute nouvelle création de retour."""
         delivery = dict(order.get("delivery") or {})
         if delivery.get("provider") != "boxtal":
             raise BoxtalError(409, "boxtal_not_chosen", "Le client n'a pas choisi la livraison Boxtal pour cette commande.")
         existing = _as_dict(delivery.get("return"))
         if existing.get("boxtal_order_id") and existing.get("status") != "cancelled":
             return delivery
+        if _label_creation_blocked(existing) or (
+            existing and not existing.get("boxtal_order_id")
+            and existing.get("status") not in (None, "pending", "cancelled")
+        ):
+            raise BoxtalError(
+                409, "boxtal_label_uncertain",
+                "Une étiquette de retour Boxtal peut déjà avoir été créée pour cette "
+                "commande, mais son numéro est inconnu. La création est bloquée pour ne "
+                "pas acheter deux étiquettes : vérifiez cette expédition dans votre compte Boxtal.",
+            )
         view = self._view_settings(account)
         if not sender_complete(view["sender"]) or not parcel_complete(view["parcel"]):
             raise BoxtalError(409, "boxtal_setup", "Complétez l'adresse d'expédition et le colis habituel dans les réglages Boxtal avant de créer un retour.")
@@ -1591,7 +1863,32 @@ class EcommerceBoxtalService:
             declared_value=self._declared_value(order),
             content_description=await self._content_description(account),
         )
-        parcel.pop("_used", None)
+        used = parcel.pop("_used", None)
+        access_key, secret_key, environment = self._credentials(account)
+        # Réservation de la création du retour, comme pour l'expédition :
+        # deux gestes simultanés ne doivent pas acheter deux retours.
+        claimed = await self._save_delivery(order, {
+            **delivery,
+            "return": {
+                **existing,
+                "boxtal_order_id": None,
+                "offer_code": offer_code,
+                "label_url": None,
+                "tracking_code": None,
+                "tracking_url": None,
+                "label_price": None,
+                "status": LABEL_CREATING,
+                "error": None,
+                "parcel": used,
+                "created_at": existing.get("created_at") or self.clock(),
+            },
+        }, expect=delivery.get("version"))
+        if claimed is None:
+            fresh = await self.orders.find_one({"order_id": order["order_id"]}, {"_id": 0}) or {}
+            fresh_delivery = dict(fresh.get("delivery") or {})
+            if _as_dict(fresh_delivery.get("return")).get("boxtal_order_id"):
+                return fresh_delivery
+            raise BoxtalError(409, "boxtal_ship_in_progress", "La création de l'étiquette de retour est déjà en cours. Actualisez la commande dans quelques instants.")
         payload = self._shipping_payload(
             external_id=f"{order['order_id']}-return",
             offer_code=offer_code,
@@ -1600,22 +1897,62 @@ class EcommerceBoxtalService:
             recipient=view["sender"], recipient_type="BUSINESS",
             package=parcel,
         )
-        access_key, secret_key, environment = self._credentials(account)
-        data = await self.api.create_shipping_order(access_key, secret_key, environment, payload)
+        try:
+            data = await self.api.create_shipping_order(access_key, secret_key, environment, payload)
+        except BoxtalError as exc:
+            return_info = dict(_as_dict(claimed.get("return")))
+            if _create_error_is_uncertain(exc):
+                logger.warning(
+                    "Boxtal return label creation uncertain for order %s: status=%s code=%s",
+                    order.get("order_id"), exc.status, exc.code,
+                )
+                return_info.update({
+                    "status": LABEL_UNCERTAIN,
+                    "label_uncertain_at": self.clock(),
+                    "error": "La réponse de Boxtal a été perdue : une étiquette de retour peut "
+                             "déjà avoir été créée. La création est bloquée pour ne pas acheter "
+                             "deux étiquettes ; vérifiez cette expédition dans votre compte Boxtal.",
+                })
+            else:
+                return_info.update({"status": "pending", "error": exc.message})
+            await self._save_delivery(order, {**claimed, "return": return_info})
+            raise
         parsed = parse_shipping_order(data)
         if not parsed["boxtal_order_id"]:
-            raise BoxtalError(502, "boxtal_error", "Boxtal n'a pas renvoyé le numéro de l'expédition de retour. Vérifiez dans votre compte Boxtal avant de réessayer.")
+            error = BoxtalError(
+                502, "boxtal_label_uncertain",
+                "Boxtal n'a pas renvoyé le numéro de l'expédition de retour. Une étiquette "
+                "peut déjà avoir été créée : la création est bloquée pour ne pas acheter "
+                "deux étiquettes ; vérifiez cette expédition dans votre compte Boxtal.",
+            )
+            logger.warning(
+                "Boxtal return label creation succeeded without readable id for order %s: shape=%s",
+                order.get("order_id"), _response_shape(data),
+            )
+            return_info = dict(_as_dict(claimed.get("return")))
+            return_info.update({
+                "status": LABEL_UNCERTAIN,
+                "label_uncertain_at": self.clock(),
+                "error": error.message,
+            })
+            await self._save_delivery(order, {**claimed, "return": return_info})
+            raise error
         label_url = parsed["label_url"] or await self._try_label(account, parsed["boxtal_order_id"])
-        delivery["return"] = {
+        claimed["return"] = {
+            **_as_dict(claimed.get("return")),
             "boxtal_order_id": parsed["boxtal_order_id"],
+            "boxtal_status": parsed["boxtal_status"],
             "offer_code": offer_code,
             "label_url": label_url,
             "tracking_code": parsed["tracking_code"],
+            "tracking_url": parsed["tracking_url"],
             "label_price": parsed["label_price"],
             "status": _status_kind(parsed["boxtal_status"]) or "label_created",
-            "created_at": self.clock(),
+            "label_uncertain_at": None,
+            "error": None,
+            "created_at": _as_dict(claimed.get("return")).get("created_at") or self.clock(),
         }
-        return await self._save_delivery(order, delivery)
+        return await self._save_delivery(order, claimed)
 
     # --- Événements ----------------------------------------------------------------------
 
@@ -1645,9 +1982,22 @@ class EcommerceBoxtalService:
             raise BoxtalError(400, "boxtal_event", "Événement illisible.")
         if not isinstance(event, dict):
             raise BoxtalError(400, "boxtal_event", "Événement illisible.")
-        event_type = str(event.get("type") or event.get("eventType") or event.get("event_type") or "").upper()
-        payload = event.get("data") if isinstance(event.get("data"), dict) else event
+        # Forme réelle des webhooks Boxtal : type + payload, avec
+        # shippingOrderId, shipmentExternalId, documents[] et trackings[].
+        # Les anciennes enveloppes data/content restent acceptées.
+        payload = next(
+            (event[key] for key in ("payload", "data", "content") if isinstance(event.get(key), dict)),
+            event,
+        )
+        event_type = str(
+            event.get("type") or event.get("eventType") or event.get("event_type")
+            or payload.get("type") or payload.get("eventType") or payload.get("event_type") or ""
+        ).upper()
         parsed = parse_shipping_order(payload)
+        if not parsed["boxtal_order_id"]:
+            parsed["boxtal_order_id"] = _text(event.get("shippingOrderId"))
+        if not parsed["external_id"]:
+            parsed["external_id"] = _text(event.get("shipmentExternalId") or event.get("externalId"))
         external_id = parsed["external_id"] or ""
         is_return = external_id.endswith("-return")
         order_id = external_id[:-7] if is_return else external_id
@@ -1673,10 +2023,25 @@ class EcommerceBoxtalService:
                 return {"handled": True, "duplicate": True}
             if is_return:
                 return_info = dict(_as_dict(delivery.get("return")))
+                if parsed["boxtal_order_id"] and not return_info.get("boxtal_order_id"):
+                    return_info["boxtal_order_id"] = parsed["boxtal_order_id"]
+                    if return_info.get("status") in (LABEL_CREATING, LABEL_UNCERTAIN):
+                        return_info["status"] = "label_created"
+                    return_info["label_uncertain_at"] = None
+                    if _label_creation_blocked(_as_dict(delivery.get("return"))):
+                        return_info["error"] = None
+                if parsed["boxtal_status"]:
+                    return_info["boxtal_status"] = parsed["boxtal_status"]
                 if parsed["label_url"]:
                     return_info["label_url"] = parsed["label_url"]
+                    if return_info.get("status") in (LABEL_CREATING, LABEL_UNCERTAIN):
+                        return_info["status"] = "label_created"
                 if parsed["tracking_code"]:
                     return_info["tracking_code"] = parsed["tracking_code"]
+                if parsed["tracking_url"]:
+                    return_info["tracking_url"] = parsed["tracking_url"]
+                if parsed["label_price"] is not None:
+                    return_info["label_price"] = parsed["label_price"]
                 kind = _status_kind(parsed["boxtal_status"])
                 if kind:
                     return_info["status"] = kind
