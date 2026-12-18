@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { admin as adminApi } from '../../services/api';
 import Button from '../ui/Button';
@@ -73,17 +73,19 @@ export default function AdminActivationStatsPanel({ showToast, onOpenUser }: Pro
     const [surface, setSurface] = useState('');
     const [blockage, setBlockage] = useState('verified_no_product');
     const [contacting, setContacting] = useState<string | null>(null);
+    const showToastRef = useRef(showToast);
+    showToastRef.current = showToast;
 
     const load = useCallback(async () => {
         setLoading(true);
         try {
             setData(await adminApi.getActivationStats({ days, country, plan, surface }));
         } catch (error: any) {
-            showToast(error?.message || 'Suivi d’activation indisponible', 'error');
+            showToastRef.current(error?.message || 'Suivi d’activation indisponible', 'error');
         } finally {
             setLoading(false);
         }
-    }, [days, country, plan, surface, showToast]);
+    }, [days, country, plan, surface]);
 
     useEffect(() => { void load(); }, [load]);
 
