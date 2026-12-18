@@ -111,7 +111,7 @@ function useEscape(onClose: () => void) {
     }, [onClose]);
 }
 
-export function ProductDialog({ product, currency, outline, inCart, onClose, onAdd, share }: {
+export function ProductDialog({ product, currency, outline, inCart, onClose, onAdd, share, related = [], onOpenRelated }: {
     product: StorefrontProduct;
     currency: string;
     outline: boolean;
@@ -119,6 +119,9 @@ export function ProductDialog({ product, currency, outline, inCart, onClose, onA
     onClose: () => void;
     onAdd: (product: StorefrontProduct, quantity: number) => void;
     share?: React.ReactNode;
+    // Produits de la même catégorie : un clic ouvre leur fiche à la place de celle-ci.
+    related?: StorefrontProduct[];
+    onOpenRelated?: (product: StorefrontProduct) => void;
 }) {
     const closeRef = useRef<HTMLButtonElement>(null);
     const [quantity, setQuantity] = useState(1);
@@ -152,6 +155,24 @@ export function ProductDialog({ product, currency, outline, inCart, onClose, onA
                     </p>
                     {product.description && <p className="mt-5 whitespace-pre-line text-sm leading-7 text-[var(--sf-text)]">{product.description}</p>}
                     {share && <div className="mt-5">{share}</div>}
+                    {related.length > 0 && onOpenRelated && (
+                        <div className="mt-8">
+                            <h3 className="text-sm font-semibold [font-family:var(--sf-font-heading)]">Dans la même catégorie</h3>
+                            <ul className="mt-3 grid grid-cols-2 gap-3">
+                                {related.map((item) => (
+                                    <li key={item.product_id}>
+                                        <button type="button" onClick={() => onOpenRelated(item)} className="flex w-full items-center gap-3 rounded-[var(--sf-radius)] border border-[var(--sf-border)] p-2 text-left transition hover:border-[var(--sf-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sf-accent)]" aria-label={`Voir ${item.name}`}>
+                                            <span className="h-12 w-12 shrink-0 overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-surface)]"><ProductImage product={item} /></span>
+                                            <span className="min-w-0">
+                                                <span className="block truncate text-sm font-medium">{item.name}</span>
+                                                <span className="block text-sm text-[var(--sf-muted)]">{item.available ? formatAmount(item.selling_price, currency) : 'Indisponible'}</span>
+                                            </span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
                     <div className="mt-auto flex items-center gap-3 pt-8">
                         {canAdd && (
                             <div className="inline-flex h-12 shrink-0 items-center rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)]" role="group" aria-label="Quantité">

@@ -14,6 +14,7 @@ import { enumSetting, type StorefrontPayload, type StorefrontProduct, type Store
 import { useStorefrontCommerce } from './useStorefrontCommerce';
 import { useProductRoute } from './productLinks';
 import ShareProduct from './ShareProduct';
+import { relatedProducts } from './catalogSearch';
 import { LIVE_PREVIEW_EDIT, LIVE_PREVIEW_INSERT, LIVE_PREVIEW_READY, LIVE_PREVIEW_SELECT, readLivePreviewMessage } from './livePreview';
 import { documentTitle, hashForRoute, resolvePage, routeFromHash, siteNavigation } from './routes';
 
@@ -261,6 +262,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
         openProduct: productRoute.open,
         catalogQuery: catalogFilter.query,
         catalogCategory: catalogFilter.category,
+        catalog: payload.catalog,
     };
     const name = siteDisplayName(settings, payload.site);
     const firstType = sections.find((section) => !section.hidden)?.type;
@@ -319,7 +321,10 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
             <Footer settings={settings} site={payload.site} items={navigation.footer} onNavigate={navigate} />
             {product && (
                 <ProductDialog
+                    key={product.product_id}
                     product={product}
+                    related={relatedProducts(payload.products, product)}
+                    onOpenRelated={productRoute.open}
                     currency={payload.site.currency}
                     outline={tokens.accentNeedsOutline}
                     inCart={commerce.cart[product.product_id]?.quantity || 0}
