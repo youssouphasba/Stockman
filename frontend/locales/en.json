@@ -6319,6 +6319,10 @@
       "s6": {
         "t": "Supplier Invoices",
         "d": "Attach an invoice to a supplier or purchase order to maintain a clean purchasing record and easily track what has been received or paid."
+      },
+      "s7": {
+        "t": "Shared debt",
+        "d": "Every order shows the same debt on both sides: invoice, due date, amount paid, credit notes used and balance remaining. Record each partial payment with its amount and method, or mark the order paid by confirming the exact balance. Wave and Orange Money are only offered in Senegal, if the supplier configured their accounts. A unit price only changes with the other side's recorded agreement, before shipping and invoicing."
       }
     },
     "onlineOrders": {

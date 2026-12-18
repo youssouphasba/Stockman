@@ -1899,26 +1899,9 @@ export default function SuppliersScreen() {
                             colors={colors}
                             styles={styles}
                           />
-                          <View style={styles.formGroup}>
-                            <Text style={styles.formLabel}>{t('suppliers_screen.statut')}</Text>
-                            <View style={styles.logTypeRow}>
-                              {([
-                                { id: 'unpaid', label: t('suppliers_screen.impayee') },
-                                { id: 'partial', label: t('suppliers_screen.partielle') },
-                                { id: 'paid', label: t('suppliers_screen.payee') },
-                              ] as const).map((statusOption) => (
-                                <TouchableOpacity
-                                  key={statusOption.id}
-                                  style={[styles.typeChip, invoiceStatus === statusOption.id && styles.typeChipActive]}
-                                  onPress={() => setInvoiceStatus(statusOption.id)}
-                                >
-                                  <Text style={[styles.typeText, invoiceStatus === statusOption.id && styles.typeTextActive]}>
-                                    {statusOption.label}
-                                  </Text>
-                                </TouchableOpacity>
-                              ))}
-                            </View>
-                          </View>
+                          <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+                            {t('supplier_debt.invoice_unpaid_hint', 'La facture naît impayée : enregistrez ensuite le paiement depuis la commande, avec son montant et son moyen.')}
+                          </Text>
                           <View style={styles.formGroup}>
                             <Text style={styles.formLabel}>{t('suppliers_screen.commande_liee')}</Text>
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -1991,6 +1974,11 @@ export default function SuppliersScreen() {
                                   {inv.created_at ? new Date(inv.created_at).toLocaleDateString() : ''}
                                 </Text>
                               </View>
+                              {inv.debt && (
+                                <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 4 }}>
+                                  {t('supplier_debt.paid_amount', 'Payé')} : {formatUserCurrency(inv.debt.paid_amount, user)} · {t('supplier_debt.remaining', 'Reste à payer')} : {formatUserCurrency(inv.debt.remaining_amount, user)}
+                                </Text>
+                              )}
                               {(inv.due_date || inv.order_id || inv.notes) && (
                                 <View style={{ marginTop: 8, gap: 4 }}>
                                   {inv.due_date && (

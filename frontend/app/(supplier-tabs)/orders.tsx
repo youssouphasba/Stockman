@@ -24,6 +24,7 @@ import PeriodSelector, { Period } from '../../components/PeriodSelector';
 import i18n from '../../services/i18n';
 import ChatModal from '../../components/ChatModal';
 import KeyboardOverlay from '../../components/KeyboardOverlay';
+import SupplierDebtCard from '../../components/SupplierDebtCard';
 
 const FILTERS = ['all', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const;
 
@@ -164,15 +165,6 @@ export default function SupplierOrdersScreen() {
     setShowInvoiceCreate(true);
   }
 
-  async function handleInvoiceStatusChange(invoiceId: string, newStatus: string) {
-    try {
-      await supplierInvoices.updateStatus(invoiceId, newStatus);
-      loadInvoices();
-      setShowInvoiceDetail(false);
-    } catch {
-      Alert.alert(t('common.error'), t('supplier.status_change_error'));
-    }
-  }
 
   function getInvoiceStatusColor(status: string): string {
     switch (status) {
@@ -512,6 +504,12 @@ export default function SupplierOrdersScreen() {
                     <Text style={styles.orderItems}>{inv.items.length} {t('orders.items').toLowerCase()}</Text>
                     <Text style={styles.orderTotal}>{formatNumber(inv.total_amount)} {t('common.currency_default')}</Text>
                   </View>
+                  {inv.debt && (
+                    <Text style={styles.orderDate}>
+                      {t('supplier_debt.remaining', 'Reste à payer')} : {formatNumber(inv.debt.remaining_amount)} {t('common.currency_default')}
+                      {inv.debt.due_date ? ` · ${t('supplier_debt.due', 'Échéance')} ${new Date(inv.debt.due_date).toLocaleDateString(i18n.language)}` : ''}
+                    </Text>
+                  )}
                 </TouchableOpacity>
               );
             })
@@ -607,6 +605,16 @@ export default function SupplierOrdersScreen() {
                   <Text style={styles.totalLabel}>{t('common.total')}</Text>
                   <Text style={styles.totalValue}>{formatNumber(selectedOrder.total_amount)} {t('common.currency_default')}</Text>
                 </View>
+
+                {/* Dette partagée : même vérité des deux côtés (bloc 3) */}
+                <SupplierDebtCard
+                  orderId={selectedOrder.order_id}
+                  role="supplier"
+                  initialDebt={selectedOrder.debt}
+                  items={selectedOrder.items}
+                  orderStatus={selectedOrder.status}
+                  onChanged={() => { void loadOrders(); void loadInvoices(); }}
+                />
 
                 {/* Actions */}
                 {getActions(selectedOrder.status).length > 0 && (
@@ -935,36 +943,19 @@ export default function SupplierOrdersScreen() {
                   </View>
                 )}
 
-                {/* Status actions */}
-                <View style={[styles.modalActions, { marginTop: Spacing.lg }]}>
-                  {selectedInvoice.status !== 'paid' && (
-                    <TouchableOpacity
-                      style={[styles.modalActionBtn, { backgroundColor: colors.success }]}
-                      onPress={() => handleInvoiceStatusChange(selectedInvoice.invoice_id, 'paid')}
-                    >
-                      <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
-                      <Text style={styles.modalActionText}>{t('supplier.mark_paid')}</Text>
-                    </TouchableOpacity>
-                  )}
-                  {selectedInvoice.status !== 'partial' && (
-                    <TouchableOpacity
-                      style={[styles.modalActionBtn, { backgroundColor: colors.warning }]}
-                      onPress={() => handleInvoiceStatusChange(selectedInvoice.invoice_id, 'partial')}
-                    >
-                      <Ionicons name="hourglass-outline" size={18} color="#fff" />
-                      <Text style={styles.modalActionText}>{t('supplier.mark_partial')}</Text>
-                    </TouchableOpacity>
-                  )}
-                  {selectedInvoice.status !== 'unpaid' && (
-                    <TouchableOpacity
-                      style={[styles.modalActionBtn, { backgroundColor: colors.danger }]}
-                      onPress={() => handleInvoiceStatusChange(selectedInvoice.invoice_id, 'unpaid')}
-                    >
-                      <Ionicons name="close-circle-outline" size={18} color="#fff" />
-                      <Text style={styles.modalActionText}>{t('supplier.mark_unpaid')}</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
+                {/* Dette partagée : le statut résulte des paiements (bloc 3) */}
+                {selectedInvoice.order_id ? (
+                  <SupplierDebtCard
+                    orderId={selectedInvoice.order_id}
+                    role="supplier"
+                    initialDebt={selectedInvoice.debt}
+                    onChanged={() => { void loadInvoices(); void loadOrders(); }}
+                  />
+                ) : (
+                  <Text style={styles.detailText}>
+                    {t('supplier_debt.manual_invoice', 'Facture sans commande rattachée : aucun paiement partagé ne peut y être enregistré.')}
+                  </Text>
+                )}
               </ScrollView>
             )}
           </View>

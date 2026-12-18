@@ -67,6 +67,14 @@ export default function SupplierSettingsScreen() {
   const [invoicePaymentTerms, setInvoicePaymentTerms] = useState('');
   const [invoiceFooter, setInvoiceFooter] = useState('');
   const [invoiceLegal, setInvoiceLegal] = useState<InvoiceLegalValues>({});
+  // Comptes de paiement (bloc 3) : Sénégal seulement, configurés par le propriétaire.
+  const [wavePhone, setWavePhone] = useState('');
+  const [waveName, setWaveName] = useState('');
+  const [waveLink, setWaveLink] = useState('');
+  const [orangePhone, setOrangePhone] = useState('');
+  const [orangeName, setOrangeName] = useState('');
+  const [orangeCode, setOrangeCode] = useState('');
+  const mobileMoneyAvailable = (user?.country_code || 'SN') === 'SN' && (user?.currency || 'XOF') === 'XOF';
 
   const loadProfile = useCallback(async () => {
     try {
@@ -120,6 +128,12 @@ export default function SupplierSettingsScreen() {
     setInvoicePrefix(p.invoice_prefix || 'FAC');
     setInvoicePaymentTerms(p.invoice_payment_terms || '');
     setInvoiceFooter(p.invoice_footer || '');
+    setWavePhone(p.wave_phone || '');
+    setWaveName(p.wave_name || '');
+    setWaveLink(p.wave_link || '');
+    setOrangePhone(p.orange_money_phone || '');
+    setOrangeName(p.orange_money_name || '');
+    setOrangeCode(p.orange_money_merchant_code || '');
     setInvoiceLegal(Object.fromEntries(INVOICE_LEGAL_FIELDS.map((field) => [
       field.key,
       (p as any)[field.key] ?? (field.kind === 'boolean' ? false : ''),
@@ -148,6 +162,14 @@ export default function SupplierSettingsScreen() {
       invoice_prefix: invoicePrefix.trim() || 'FAC',
       invoice_payment_terms: invoicePaymentTerms.trim() || undefined,
       invoice_footer: invoiceFooter.trim() || undefined,
+      ...(mobileMoneyAvailable ? {
+        wave_phone: wavePhone.trim(),
+        wave_name: waveName.trim(),
+        wave_link: waveLink.trim(),
+        orange_money_phone: orangePhone.trim(),
+        orange_money_name: orangeName.trim(),
+        orange_money_merchant_code: orangeCode.trim(),
+      } : {}),
       ...invoiceLegalPayload(invoiceLegal),
     } as SupplierProfileCreate;
     try {
@@ -278,6 +300,27 @@ export default function SupplierSettingsScreen() {
                 </View>
               </View>
 
+              {mobileMoneyAvailable && (
+                <>
+                  <Text style={styles.label}>{t('supplier_debt.payment_accounts', 'Comptes de paiement (Sénégal)')}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: FontSize.sm, marginBottom: Spacing.sm }}>
+                    {t('supplier_debt.payment_accounts_hint', 'Wave et Orange Money ne seront proposés aux commerçants que si vous configurez vos comptes ici.')}
+                  </Text>
+                  <Text style={styles.label}>{t('supplier_debt.wave_phone', 'Numéro Wave')}</Text>
+                  <TextInput style={styles.input} value={wavePhone} onChangeText={setWavePhone} placeholder="+221 77 000 00 00" placeholderTextColor={colors.textMuted} keyboardType="phone-pad" />
+                  <Text style={styles.label}>{t('supplier_debt.wave_name', 'Nom du compte Wave')}</Text>
+                  <TextInput style={styles.input} value={waveName} onChangeText={setWaveName} placeholderTextColor={colors.textMuted} />
+                  <Text style={styles.label}>{t('supplier_debt.wave_link', 'Lien de paiement Wave (optionnel)')}</Text>
+                  <TextInput style={styles.input} value={waveLink} onChangeText={setWaveLink} placeholder="https://pay.wave.com/…" placeholderTextColor={colors.textMuted} autoCapitalize="none" />
+                  <Text style={styles.label}>{t('supplier_debt.orange_phone', 'Numéro Orange Money')}</Text>
+                  <TextInput style={styles.input} value={orangePhone} onChangeText={setOrangePhone} placeholder="+221 77 000 00 00" placeholderTextColor={colors.textMuted} keyboardType="phone-pad" />
+                  <Text style={styles.label}>{t('supplier_debt.orange_name', 'Nom du compte Orange Money')}</Text>
+                  <TextInput style={styles.input} value={orangeName} onChangeText={setOrangeName} placeholderTextColor={colors.textMuted} />
+                  <Text style={styles.label}>{t('supplier_debt.orange_code', 'Code marchand Orange Money (6 chiffres, optionnel)')}</Text>
+                  <TextInput style={styles.input} value={orangeCode} onChangeText={setOrangeCode} placeholderTextColor={colors.textMuted} keyboardType="numeric" />
+                </>
+              )}
+
               <View style={styles.formActions}>
                 {!isNew && (
                   <TouchableOpacity
@@ -317,6 +360,8 @@ export default function SupplierSettingsScreen() {
               <InfoRow label={t('supplier_settings.info_min_order')} value={`${formatNumber(profile.min_order_amount)} ${t('common.currency_default')}`} />
               <InfoRow label={t('supplier_settings.info_avg_delivery')} value={`${profile.average_delivery_days} ${t('supplier_settings.days')}`} />
               <InfoRow label={t('supplier_settings.info_note')} value={`${profile.rating_average.toFixed(1)}/5 (${profile.rating_count} ${t('supplier_settings.reviews')})`} />
+              {mobileMoneyAvailable && profile.wave_phone ? <InfoRow label="Wave" value={profile.wave_phone} /> : null}
+              {mobileMoneyAvailable && profile.orange_money_phone ? <InfoRow label="Orange Money" value={profile.orange_money_phone} /> : null}
             </>
           ) : null}
         </View>
