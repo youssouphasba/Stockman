@@ -41,6 +41,7 @@ export function createEcommerceDraft(site: EcommerceSite | null, storeId?: strin
     store_id: site?.store_id ?? storeId ?? '',
     contact_email: site?.contact_email ?? '', contact_phone: site?.contact_phone ?? '',
     contact_address: site?.contact_address ?? '', delivery_info: site?.delivery_info ?? '',
+    seo_title: site?.seo_title ?? '', seo_description: site?.seo_description ?? '',
     whatsapp_phone: site?.whatsapp_phone ?? '', payment_instructions: site?.payment_instructions ?? '',
     wave_phone: site?.wave_phone ?? '', wave_name: site?.wave_name ?? '', wave_link: site?.wave_link ?? '',
     orange_money_phone: site?.orange_money_phone ?? '', orange_money_name: site?.orange_money_name ?? '', orange_money_merchant_code: site?.orange_money_merchant_code ?? '',

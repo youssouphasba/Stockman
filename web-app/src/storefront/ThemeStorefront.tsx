@@ -94,7 +94,9 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
     }, [paymentExpected]);
 
     useEffect(() => {
-        if (initialPayload) return;
+        // Aperçu : les données fournies font foi. Site public : elles ont servi au rendu
+        // serveur, on relit le catalogue à jour en arrière-plan (stock, prix, paiement).
+        if (initialPayload && previewToken) return;
         let cancelled = false;
         // L'aperçu privé lit une révision grâce au jeton transmis dans le corps ; le site public lit par adresse.
         const request = previewToken
@@ -106,7 +108,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
                 return response.json();
             })
             .then((data: StorefrontPayload) => { if (!cancelled) { setPayload(data); setError(null); } })
-            .catch((err) => { if (!cancelled) setError(err?.message || 'Impossible de charger cette boutique.'); });
+            .catch((err) => { if (!cancelled && !initialPayload) setError(err?.message || 'Impossible de charger cette boutique.'); });
         return () => { cancelled = true; };
     }, [initialPayload, previewToken, slug]);
 

@@ -136,6 +136,7 @@ def shape_product(
         "category": category_name,
         "available": quantity > 0,
         "created_at": _iso_dt(doc.get("created_at")),
+        "updated_at": _iso_dt(doc.get("updated_at")),
         "sales_count": max(0, int(round(float(sales_count or 0)))),
     }
 

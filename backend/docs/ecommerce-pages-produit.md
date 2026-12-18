@@ -26,10 +26,14 @@ Un lien vers un produit retiré du site (désactivé, sans prix, ou en rupture q
 
 ## Référencement sur Google
 
+- La vitrine et les pages produit sont rendues par le serveur : le premier HTML contient déjà la boutique, ses produits, leurs prix et leurs liens, sans attendre le script du navigateur. Le catalogue est ensuite relu à jour dans le navigateur (stock, prix, paiement).
+- Dans **Réglages > Site e-commerce > Référencement Google** (mobile et web), le commerçant peut écrire le titre et la description affichés dans Google et dans les aperçus WhatsApp/Facebook, avec un aperçu du résultat. Laissés vides, ils sont construits automatiquement depuis le nom de la boutique, son texte d'accueil et ses catégories.
+- La vitrine donne à Google son titre, sa description, son adresse de référence, sa photo ou son logo (OpenGraph et Twitter), ainsi que ses coordonnées et ses produits avec prix et disponibilité (données structurées « Store »).
 - Chaque page produit donne à Google son titre, sa description, sa photo, son prix, sa devise et sa disponibilité (données structurées « Product »).
-- Quand la boutique a un domaine connecté et vérifié, les pages produit indiquent ce domaine comme adresse de référence, pour éviter les doublons avec l'adresse Stockman.
-- Chaque boutique a un plan du site qui liste la vitrine et ses produits : `/shop/nom-de-la-boutique/sitemap.xml` sur l'adresse Stockman, `/sitemap.xml` sur un domaine connecté. Le fichier `robots.txt` l'indique aux moteurs de recherche.
-- Les aperçus privés ne sont jamais référencés.
+- Quand la boutique a un domaine connecté et vérifié, la vitrine, les pages produit et le plan du site indiquent ce domaine comme adresse de référence, pour éviter les doublons avec l'adresse Stockman.
+- Chaque boutique a un plan du site qui liste la vitrine et ses produits, avec leurs dates de modification : `/shop/nom-de-la-boutique/sitemap.xml` sur l'adresse Stockman, `/sitemap.xml` sur un domaine connecté. Le fichier `robots.txt` l'indique aux moteurs de recherche et autorise les photos des produits.
+- Une boutique inconnue ou hors ligne répond « page introuvable » ; un produit retiré ouvre la vitrine sans être référencé. Les aperçus privés ne sont jamais référencés.
+- Le référencement prend du temps : après la mise en ligne, Google doit d'abord découvrir le plan du site, puis visiter les pages. Un titre clair, une description précise, des produits avec photo, description et prix, et le lien de la boutique partagé (bio Instagram, fiche Google, WhatsApp) aident la boutique à ressortir.
 
 ## Photos des produits et catalogue
 
@@ -49,3 +53,4 @@ Le panier du visiteur est gardé sur son appareil. Il survit à une page recharg
 | Pourquoi l'aperçu WhatsApp n'affiche pas de photo ? | Le produit n'a pas de photo dans Stockman. Ajoutez-en une dans sa fiche produit. WhatsApp peut garder un ancien aperçu en mémoire quelque temps. |
 | Le lien d'un produit marche-t-il sur mon domaine ? | Oui, une fois le domaine vérifié : www.votredomaine.com/produit/… |
 | Mon client a fermé la page : son panier est-il perdu ? | Non, il le retrouve en revenant sur le site depuis le même téléphone et le même navigateur. |
+| Pourquoi ma boutique ne ressort pas encore sur Google ? | Vérifiez que le site est en ligne, que vos produits ont photo, description et prix, puis renseignez le titre et la description dans Réglages > Site e-commerce > Référencement Google et partagez le lien de votre boutique. Google met ensuite quelques jours à quelques semaines à visiter et classer les pages. |

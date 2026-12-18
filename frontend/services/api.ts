@@ -976,6 +976,8 @@ export type EcommerceSite = {
   hero_title?: string | null;
   site_name?: string | null;
   welcome_message?: string | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
   brand_color?: string | null;
   contact_email?: string | null;
   contact_phone?: string | null;
@@ -1119,7 +1121,7 @@ export type StripeRefundResult = {
 };
 
 export type EcommerceSiteUpdate = Partial<Pick<EcommerceSite,
-  'enabled' | 'store_id' | 'custom_domain' | 'domain_mode' | 'domain_requested_name' | 'domain_request_notes' | 'hero_title' | 'site_name' | 'welcome_message' | 'brand_color' | 'contact_email' | 'contact_phone' | 'contact_address' | 'delivery_info' | 'whatsapp_phone' | 'payment_instructions' | 'wave_phone' | 'wave_name' | 'wave_link' | 'orange_money_phone' | 'orange_money_name' | 'orange_money_merchant_code' | 'pay_on_delivery' | 'show_out_of_stock_products' | 'show_stock_quantity'
+  'enabled' | 'store_id' | 'custom_domain' | 'domain_mode' | 'domain_requested_name' | 'domain_request_notes' | 'hero_title' | 'site_name' | 'welcome_message' | 'seo_title' | 'seo_description' | 'brand_color' | 'contact_email' | 'contact_phone' | 'contact_address' | 'delivery_info' | 'whatsapp_phone' | 'payment_instructions' | 'wave_phone' | 'wave_name' | 'wave_link' | 'orange_money_phone' | 'orange_money_name' | 'orange_money_merchant_code' | 'pay_on_delivery' | 'show_out_of_stock_products' | 'show_stock_quantity'
 >>;
 
 export type EcommerceStats = {

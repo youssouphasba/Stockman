@@ -1817,6 +1817,8 @@ class EcommerceSiteInfo(BaseModel):
     hero_title: Optional[str] = None
     site_name: Optional[str] = None
     welcome_message: Optional[str] = None
+    seo_title: Optional[str] = None
+    seo_description: Optional[str] = None
     brand_color: Optional[str] = None
     contact_email: Optional[EmailStr] = None
     contact_phone: Optional[str] = None
@@ -1852,6 +1854,8 @@ class EcommerceSiteUpdate(BaseModel):
     hero_title: Optional[str] = Field(default=None, max_length=120)
     site_name: Optional[str] = Field(default=None, max_length=120)
     welcome_message: Optional[str] = Field(default=None, max_length=600)
+    seo_title: Optional[str] = Field(default=None, max_length=120)
+    seo_description: Optional[str] = Field(default=None, max_length=320)
     brand_color: Optional[str] = Field(default=None, max_length=7)
     contact_email: Optional[EmailStr] = None
     contact_phone: Optional[str] = Field(default=None, max_length=40)
@@ -5934,6 +5938,8 @@ async def ensure_ecommerce_site_for_owner(owner_id: str, store_id: Optional[str]
         "hero_title": account_doc.get("ecommerce_hero_title"),
         "site_name": account_doc.get("ecommerce_site_name"),
         "welcome_message": account_doc.get("ecommerce_welcome_message"),
+        "seo_title": account_doc.get("ecommerce_seo_title"),
+        "seo_description": account_doc.get("ecommerce_seo_description"),
         "brand_color": account_doc.get("ecommerce_brand_color"),
         "contact_email": contact_email,
         "contact_phone": contact_phone,
@@ -5993,6 +5999,11 @@ async def build_public_product_payload(account_doc: Dict[str, Any], product_id: 
             "name": account_doc.get("ecommerce_site_name") or store_doc.get("receipt_business_name") or store_doc.get("name") or owner_doc.get("name"),
             "currency": store_doc.get("currency") or owner_doc.get("currency") or account_doc.get("currency") or "XOF",
             "logo_url": account_doc.get("ecommerce_logo_url"),
+            "address": account_doc.get("ecommerce_contact_address") or store_doc.get("address"),
+            "phone": account_doc.get("ecommerce_contact_phone") or owner_doc.get("phone"),
+            "email": account_doc.get("ecommerce_contact_email") or owner_doc.get("email"),
+            "seo_title": account_doc.get("ecommerce_seo_title"),
+            "seo_description": account_doc.get("ecommerce_seo_description"),
             "model_id": theme["model_id"] if theme else legacy_theme_identity().get("model_id"),
             "base_url": public_site_base_url(account_doc),
         },
@@ -6008,7 +6019,7 @@ async def build_public_sitemap_payload(account_doc: Dict[str, Any]) -> Dict[str,
         bool(account_doc.get("ecommerce_show_out_of_stock_products")),
     )
     return {
-        "site": {"slug": account_doc.get("ecommerce_slug"), "base_url": public_site_base_url(account_doc)},
+        "site": {"slug": account_doc.get("ecommerce_slug"), "base_url": public_site_base_url(account_doc), "updated_at": account_doc.get("updated_at").isoformat() if isinstance(account_doc.get("updated_at"), datetime) else account_doc.get("updated_at")},
         "products": products,
     }
 
@@ -6040,6 +6051,9 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
             "hero_title": account_doc.get("ecommerce_hero_title"),
             "site_name": account_doc.get("ecommerce_site_name"),
             "welcome_message": account_doc.get("ecommerce_welcome_message"),
+            "seo_title": account_doc.get("ecommerce_seo_title"),
+            "seo_description": account_doc.get("ecommerce_seo_description"),
+            "base_url": public_site_base_url(account_doc),
             "brand_color": account_doc.get("ecommerce_brand_color"),
             "delivery_info": account_doc.get("ecommerce_delivery_info"),
             "whatsapp_phone": account_doc.get("ecommerce_whatsapp_phone"),
@@ -23244,6 +23258,10 @@ async def update_ecommerce_site(data: EcommerceSiteUpdate, request: Request, use
         updates["ecommerce_site_name"] = data.site_name.strip() or None
     if data.welcome_message is not None:
         updates["ecommerce_welcome_message"] = data.welcome_message.strip() or None
+    if data.seo_title is not None:
+        updates["ecommerce_seo_title"] = " ".join(data.seo_title.split()) or None
+    if data.seo_description is not None:
+        updates["ecommerce_seo_description"] = " ".join(data.seo_description.split()) or None
     if data.brand_color is not None:
         updates["ecommerce_brand_color"] = normalize_ecommerce_color(data.brand_color)
     if data.contact_email is not None:

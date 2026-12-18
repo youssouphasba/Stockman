@@ -114,10 +114,12 @@ function getBrandOnColor(hex: string) {
   return luminance > 0.6 ? '#0f172a' : '#ffffff';
 }
 
-function StockmanBasicStorefront({ slug, previewToken }: { slug: string; previewToken?: string | null }) {
+function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug: string; previewToken?: string | null; initialPayload?: SitePayload | null }) {
   const searchParams = useSearchParams();
-  const [payload, setPayload] = useState<SitePayload | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Données déjà lues par le serveur : la page contient la boutique et ses produits dès le
+  // premier HTML (Google, aperçu sans script), puis le navigateur relit le catalogue à jour.
+  const [payload, setPayload] = useState<SitePayload | null>(initialPayload || null);
+  const [loading, setLoading] = useState(!initialPayload);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
@@ -146,7 +148,7 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    if (!initialPayload) setLoading(true);
     // L'aperçu privé lit une révision grâce au jeton transmis dans le corps ; le site public garde sa lecture par adresse.
     const request = previewToken
       ? fetch('/api/public/ecommerce/preview', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: previewToken }) })
@@ -173,7 +175,7 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
     return () => {
       cancelled = true;
     };
-  }, [slug, previewToken]);
+  }, [slug, previewToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     try {
@@ -564,7 +566,7 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
     </aside>
   );
 
-  if (loading) {
+  if (loading && !payload) {
     return (
       <main className="min-h-screen bg-[#f7f8f4] text-slate-950">
         <div className="mx-auto flex min-h-screen max-w-6xl items-center justify-center px-4">
@@ -1087,8 +1089,8 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
 }
 
 // Modèles à sections : moteur commun ; Basic sert de repli si le site revient à Stockman Basic.
-function SectionStorefront({ slug, previewToken }: { slug: string; previewToken?: string | null }) {
-  return <ThemeStorefront slug={slug} previewToken={previewToken} fallback={<StockmanBasicStorefront slug={slug} previewToken={previewToken} />} />;
+function SectionStorefront({ slug, previewToken, initialPayload }: { slug: string; previewToken?: string | null; initialPayload?: SitePayload | null }) {
+  return <ThemeStorefront slug={slug} previewToken={previewToken} initialPayload={initialPayload as any} fallback={<StockmanBasicStorefront slug={slug} previewToken={previewToken} initialPayload={initialPayload} />} />;
 }
 
 const STOREFRONT_RENDERERS = {
@@ -1101,9 +1103,9 @@ const STOREFRONT_RENDERERS = {
   bazar: SectionStorefront,
 };
 
-export default function StorefrontClient({ slug, modelId, previewToken }: { slug: string; modelId?: string | null; previewToken?: string | null }) {
+export default function StorefrontClient({ slug, modelId, previewToken, initialPayload }: { slug: string; modelId?: string | null; previewToken?: string | null; initialPayload?: SitePayload | null }) {
   const model = resolveEcommerceModel(modelId);
   // Un modèle du registre sans moteur de rendu livré revient à Stockman Basic, jamais à une page blanche.
   const Renderer = STOREFRONT_RENDERERS[model.id as keyof typeof STOREFRONT_RENDERERS] || StockmanBasicStorefront;
-  return <Renderer slug={slug} previewToken={previewToken} />;
+  return <Renderer slug={slug} previewToken={previewToken} initialPayload={initialPayload} />;
 }

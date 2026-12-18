@@ -20,9 +20,8 @@ export default async function DomainProductPage({ params }: PageProps) {
     const host = await requestHost();
     if (!isCustomStorefrontHost(host)) notFound();
     const { productId } = await params;
-    const [payload, origin] = await Promise.all([fetchProductByDomain(host, productId), requestOrigin()]);
-    const slug = payload?.site.slug ?? (await fetchShopByDomain(host))?.site?.slug;
+    const [payload, shopPayload, origin] = await Promise.all([fetchProductByDomain(host, productId), fetchShopByDomain(host), requestOrigin()]);
+    const slug = payload?.site.slug ?? shopPayload?.site?.slug;
     if (!slug) notFound();
-    const modelId = payload?.site.model_id ?? (await fetchShopByDomain(host))?.site?.model_id;
-    return <ProductPageView slug={slug} modelId={modelId} payload={payload} origin={origin} />;
+    return <ProductPageView slug={slug} modelId={payload?.site.model_id ?? shopPayload?.site?.model_id} payload={payload} shopPayload={shopPayload} origin={origin} />;
 }

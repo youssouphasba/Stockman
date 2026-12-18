@@ -35,25 +35,6 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-const structuredData = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Stockman",
-  applicationCategory: "BusinessApplication",
-  operatingSystem: "Web, iOS, Android",
-  url: "https://app.stockman.pro",
-  description:
-    "Logiciel de gestion de stock et back-office professionnel pour business. Dashboard, Caisse POS, Comptabilite P&L, CRM, Multi-boutiques.",
-  offers: {
-    "@type": "AggregateOffer",
-    priceCurrency: "XOF",
-    lowPrice: "0",
-    offerCount: "3",
-  },
-  inLanguage: ["fr", "en", "ar"],
-  author: { "@type": "Organization", name: "Stockman", url: "https://stockman.pro" },
-};
-
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="fr" className={inter.variable} suppressHydrationWarning>
@@ -62,10 +43,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('stockman_theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}})()`,
           }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
       </head>
       <body className="antialiased">
