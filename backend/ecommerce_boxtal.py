@@ -894,6 +894,7 @@ class EcommerceBoxtalService:
         box_factory: Optional[Callable[[], SecretBox]] = None,
         clock: Optional[Callable[[], datetime]] = None,
         on_delivered: Optional[Callable[[Mapping[str, Any]], Any]] = None,
+        on_incident: Optional[Callable[[Mapping[str, Any], str], Any]] = None,
     ):
         self.db = db
         self.accounts = db.business_accounts
@@ -904,6 +905,7 @@ class EcommerceBoxtalService:
         self._box_factory = box_factory or (lambda: SecretBox(os.environ.get("BOXTAL_ENCRYPTION_KEY") or os.environ.get("JWT_SECRET", "")))
         self.clock = clock or _now
         self.on_delivered = on_delivered
+        self.on_incident = on_incident
 
     # --- État et réglages ---------------------------------------------------------
 
@@ -1448,7 +1450,15 @@ class EcommerceBoxtalService:
         if expect is not False:
             query["delivery.version"] = expect if expect is not None else {"$exists": False}
         result = await self.orders.update_one(query, {"$set": {"delivery": delivery, "updated_at": self.clock()}})
-        return delivery if expect is False or result.matched_count else None
+        saved = delivery if expect is False or result.matched_count else None
+        if saved and delivery.get("status") == LABEL_UNCERTAIN and self.on_incident:
+            try:
+                outcome = self.on_incident(order, str(delivery.get("error") or "Étiquette Boxtal incertaine."))
+                if outcome is not None and hasattr(outcome, "__await__"):
+                    await outcome
+            except Exception:
+                pass
+        return saved
 
     @staticmethod
     def _phone_international(phone: Any) -> str:

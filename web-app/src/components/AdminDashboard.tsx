@@ -22,6 +22,7 @@ import AdminModulesPanel, { AccountModulesCard } from './admin/AdminModulesPanel
 import AdminStripeMethodsPanel from './admin/AdminStripeMethodsPanel';
 import AdminBoxtalOffersPanel from './admin/AdminBoxtalOffersPanel';
 import AdminWhatsAppPanel from './admin/AdminWhatsAppPanel';
+import AdminAlertsPanel from './admin/AdminAlertsPanel';
 import AdminActivationStatsPanel from './admin/AdminActivationStatsPanel';
 import AdminAiHealthCard from './admin/AdminAiHealthCard';
 import AdminStoreOverviewPanel from './admin/AdminStoreOverviewPanel';
@@ -2044,6 +2045,7 @@ export default function AdminDashboard() {
 
             {activeSection === 'notifications' && (
                 <div className="space-y-6">
+                    <AdminAlertsPanel showToast={showToast} />
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <KpiCard label="Non lues" value={adminNotifications.unread} icon={Bell} tone="bg-rose-500" hint="À examiner" />
                         <KpiCard label="Événements" value={adminNotifications.total} icon={Activity} tone="bg-primary" hint="30 derniers jours" />
