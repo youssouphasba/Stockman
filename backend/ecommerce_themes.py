@@ -30,7 +30,11 @@ THEME_SCHEMA_VERSION = CONTRACT["schema_version"]
 KNOWN_PLANS = ("starter", "pro", "enterprise")
 SURFACES = ("mobile", "web")
 DOCUMENT_KEYS = {"schema_version", "model_id", "model_version", "global_settings", "pages"}
-PAGE_KEYS = {"id", "kind", "path", "title", "menu", "sections"}
+PAGE_KEYS = {"id", "kind", "path", "title", "menu", "template", "sections"}
+# Gabarits nommés des fiches produit et des collections : chaque gabarit est une page
+# du document (kind + template), composée des sections existantes du registre.
+TEMPLATE_PAGE_KINDS = {"product", "collection"}
+DEFAULT_PAGE_TEMPLATES = ("default", "alternate")
 SECTION_KEYS = {"id", "type", "type_version", "settings", "blocks"}
 # Section masquée : gardée avec ses réglages, absente du site public. Seule la valeur true est stockée.
 SECTION_OPTIONAL_KEYS = {"hidden"}
@@ -264,14 +268,15 @@ def validate_theme_document(document: Any, contract: Mapping[str, Any] = CONTRAC
     if len(pages) > limits["max_pages"]:
         _fail("too_many_pages", "$.pages", "Trop de pages")
 
-    template_pages = {page["kind"]: page for page in model["pages"]}
+    template_pages = {_page_key(page): page for page in model["pages"]}
     allowed_sections = {section["type"] for page in model["pages"] for section in page["sections"]}
     if model.get("structure_editable"):
         allowed_sections = set(contract["sections"])
-    allowed_kinds = (set(contract["page_kinds"]) - {"custom"}) if model.get("structure_editable") else set(template_pages)
+    allowed_kinds = (set(contract["page_kinds"]) - {"custom"}) if model.get("structure_editable") else {kind for kind, _template in template_pages}
     if model.get("custom_pages"):
         allowed_kinds.add("custom")
     reserved = set(contract["reserved_paths"])
+    page_templates = tuple(contract.get("page_templates") or DEFAULT_PAGE_TEMPLATES)
     seen_ids, seen_paths, seen_kinds = set(), set(), set()
     header_pages = 0
 
@@ -286,10 +291,17 @@ def validate_theme_document(document: Any, contract: Mapping[str, Any] = CONTRAC
         seen_ids.add(page_id)
         if page["kind"] not in contract["page_kinds"] or page["kind"] not in allowed_kinds:
             _fail("page_kind_not_allowed", f"{page_path}.kind", "Type de page non autorisé pour ce modèle")
+        if page["kind"] in TEMPLATE_PAGE_KINDS:
+            # Gabarit absent = gabarit par défaut : les documents écrits avant les
+            # gabarits nommés restent valides sans migration forcée.
+            if page.get("template") is not None and page["template"] not in page_templates:
+                _fail("page_template_not_allowed", f"{page_path}.template", "Gabarit non autorisé : choisissez default ou alternate")
+        elif "template" in page:
+            _fail("unexpected_template", f"{page_path}.template", "Seules les pages produit et collection ont un gabarit")
         if page["kind"] != "custom":
-            if page["kind"] in seen_kinds:
+            if _page_key(page) in seen_kinds:
                 _fail("duplicate_page_kind", f"{page_path}.kind", "Cette page existe déjà")
-            seen_kinds.add(page["kind"])
+            seen_kinds.add(_page_key(page))
         custom_path = _check_page_path(page, page_path, limits, reserved)
         if custom_path:
             if custom_path in seen_paths:
@@ -356,9 +368,14 @@ def validate_theme_document(document: Any, contract: Mapping[str, Any] = CONTRAC
         _fail("too_many_header_pages", "$.pages", f"Le menu principal accueille au plus {limits['max_header_pages']} pages personnalisées")
     if not model.get("structure_editable") and _structure(pages) != _template_structure(model):
         _fail("structure_locked", "$.pages", "La structure de ce modèle n'est pas modifiable")
-    for kind, template in template_pages.items():
-        page = next((item for item in pages if item.get("kind") == kind), None)
+    for (kind, _template_name), template in template_pages.items():
+        page = next((item for item in pages if _page_key(item) == (kind, _template_name)), None)
         if page is None:
+            # Migration douce : un document publié avant les gabarits produit et
+            # collection n'a pas ces pages ; il reste valide et publiable tel quel.
+            # L'éditeur les ajoute à la demande, depuis les pages par défaut du modèle.
+            if kind in TEMPLATE_PAGE_KINDS:
+                continue
             _fail("missing_page", "$.pages", f"Page obligatoire manquante : {kind}")
         present = [section["type"] for section in page["sections"]]
         visible = [section["type"] for section in page["sections"] if not section.get("hidden")]
@@ -373,9 +390,21 @@ def validate_theme_document(document: Any, contract: Mapping[str, Any] = CONTRAC
     return copy.deepcopy(document)
 
 
+def _page_key(page: Mapping[str, Any]) -> tuple:
+    """Identité d'une page du modèle : (type, gabarit). Sans gabarit explicite,
+    une page produit ou collection est le gabarit par défaut."""
+    if page.get("kind") in TEMPLATE_PAGE_KINDS:
+        return (page.get("kind"), page.get("template") or "default")
+    return (page.get("kind"), None)
+
+
+def page_template_name(page: Mapping[str, Any]) -> Optional[str]:
+    return _page_key(page)[1]
+
+
 def _structure(pages: List[Dict[str, Any]]) -> list:
     return [
-        (page.get("id"), page.get("kind"), page.get("path"), [
+        (page.get("id"), page.get("kind"), page.get("path"), page.get("template"), [
             (section.get("id"), section.get("type"), [(block.get("id"), block.get("type")) for block in section.get("blocks", [])])
             for section in page.get("sections", [])
         ])
@@ -385,7 +414,7 @@ def _structure(pages: List[Dict[str, Any]]) -> list:
 
 def _template_structure(model: Mapping[str, Any]) -> list:
     return [
-        (page["id"], page["kind"], page.get("path"), [(section["id"], section["type"], []) for section in page["sections"]])
+        (page["id"], page["kind"], page.get("path"), page.get("template"), [(section["id"], section["type"], []) for section in page["sections"]])
         for page in model["pages"]
     ]
 
@@ -429,6 +458,8 @@ def assert_guided_changes_only(base: Mapping[str, Any], candidate: Mapping[str, 
             _fail("guided_change_forbidden", f"{page_path}.title", "Titre de page non modifiable depuis ce canal")
         if before_page.get("menu") != after_page.get("menu"):
             _fail("guided_change_forbidden", f"{page_path}.menu", "Navigation de la page non modifiable depuis ce canal")
+        if before_page.get("template") != after_page.get("template"):
+            _fail("guided_change_forbidden", f"{page_path}.template", "Gabarit de la page non modifiable depuis ce canal")
         for section_index, (before_section, after_section) in enumerate(zip(before_page["sections"], after_page["sections"])):
             section_path = f"{page_path}.sections[{section_index}]"
             if before_section["type_version"] != after_section["type_version"]:
@@ -668,7 +699,10 @@ def instantiate_model(model_id: str, identity: Mapping[str, Any], contract: Mapp
             elif template["type"] == "featured-collection":
                 _put(settings, spec["settings"], "category", identity.get("top_category"))
             sections.append({"id": template["id"], "type": template["type"], "type_version": spec["type_version"], "settings": settings, "blocks": blocks})
-        pages.append({"id": page["id"], "kind": page["kind"], "sections": sections})
+        built = {"id": page["id"], "kind": page["kind"], "sections": sections}
+        if page.get("template"):
+            built["template"] = page["template"]
+        pages.append(built)
     document = {
         "schema_version": contract["schema_version"],
         "model_id": model_id,
@@ -690,16 +724,29 @@ def _free_id(value: str, taken: set, limit: int) -> str:
 
 
 def carry_custom_pages(document: Mapping[str, Any], source: Optional[Mapping[str, Any]], contract: Mapping[str, Any] = CONTRACT) -> Dict[str, Any]:
-    """Reprend les pages personnalisées du site dans un nouveau modèle qui les accepte.
+    """Reprend les pages personnalisées et les gabarits produit/collection du site
+    dans un nouveau modèle qui les accepte.
 
-    Leurs sections viennent du registre commun : elles restent identiques. Un identifiant déjà
-    pris par le nouveau modèle est renommé. Si le résultat n'est pas valide, le modèle est
-    proposé sans elles : elles restent disponibles dans l'historique des versions."""
+    Leurs sections viennent du registre commun : elles restent identiques. Un gabarit
+    repris remplace la page par défaut du nouveau modèle pour le même gabarit. Un
+    identifiant déjà pris par le nouveau modèle est renommé. Si le résultat n'est pas
+    valide, le modèle est proposé sans elles : elles restent disponibles dans
+    l'historique des versions."""
     result = copy.deepcopy(dict(document))
     model = contract["models"].get(result.get("model_id"), {})
-    pages = [page for page in (source or {}).get("pages", []) if isinstance(page, Mapping) and page.get("kind") == "custom"]
-    if not pages or not model.get("custom_pages"):
+    source_pages = (source or {}).get("pages", [])
+    pages = [page for page in source_pages if isinstance(page, Mapping) and page.get("kind") == "custom"]
+    template_pages = [
+        page for page in source_pages
+        if isinstance(page, Mapping) and page.get("kind") in TEMPLATE_PAGE_KINDS
+    ] if model.get("structure_editable") else []
+    if not model.get("custom_pages"):
+        pages = []
+    if not pages and not template_pages:
         return result
+    if template_pages:
+        carried = {_page_key(page) for page in template_pages}
+        result["pages"] = [page for page in result["pages"] if _page_key(page) not in carried]
     limit = contract["limits"]["max_id_length"]
     taken = {
         item["id"]
@@ -707,7 +754,7 @@ def carry_custom_pages(document: Mapping[str, Any], source: Optional[Mapping[str
         for item in [page, *page["sections"], *(block for section in page["sections"] for block in section["blocks"])]
     }
     try:
-        for source_page in pages:
+        for source_page in [*template_pages, *pages]:
             page = copy.deepcopy(dict(source_page))
             page["id"] = _free_id(str(page.get("id", "page")), taken, limit)
             for section in page.get("sections", []):
