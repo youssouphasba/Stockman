@@ -291,10 +291,22 @@ class StripeConnectService:
         *,
         gateway_factory: Optional[Callable[[str], Any]] = None,
         clock: Callable[[], datetime] = _now,
+        admin_alert: Optional[Callable[[str, str, str], Any]] = None,
     ):
         self.db = db
         self.gateway_factory = gateway_factory or (lambda secret: StripeGateway(secret))
         self.clock = clock
+        self.admin_alert = admin_alert
+
+    async def _alert_admin(self, event_type: str, detail: str, dedupe: str) -> None:
+        if not self.admin_alert:
+            return
+        try:
+            outcome = self.admin_alert(event_type, detail, dedupe)
+            if outcome is not None and hasattr(outcome, "__await__"):
+                await outcome
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------ config
     # Deux modes, jamais mélangés. Plateforme ouverte : la clé serveur principale
@@ -1735,6 +1747,11 @@ class StripeConnectService:
         try:
             result = await self._process_event(event, scope, confirm_paid_cb=confirm_paid_cb, notify_cb=notify_cb)
         except Exception as exc:
+            await self._alert_admin(
+                event_type,
+                f"Le traitement du webhook Stripe {event_type} a échoué : {str(getattr(exc, 'message', exc))[:300]}",
+                f"webhook-failed:{event_id}",
+            )
             await self.db.stripe_webhook_events.update_one(
                 {"event_id": event_id},
                 {
@@ -1748,6 +1765,14 @@ class StripeConnectService:
                 },
             )
             raise
+        if event_type in {"payment_intent.payment_failed", "checkout.session.async_payment_failed",
+                          "payout.failed", "refund.failed"} or event_type.startswith("charge.dispute."):
+            await self._alert_admin(
+                event_type,
+                f"Stripe signale {event_type} sur un compte commerçant connecté. "
+                "Détail dans Admin, Suivi & stats, supervision Stripe.",
+                f"event:{event_id}",
+            )
         await self.db.stripe_webhook_events.update_one(
             {"event_id": event_id},
             {

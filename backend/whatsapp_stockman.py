@@ -307,12 +307,14 @@ class WhatsAppStockmanService:
         signed_link_builder: Optional[Callable[..., str]] = None,
         http_client_factory: Optional[Callable[..., Any]] = None,
         media_bucket_factory: Optional[Callable[[], Any]] = None,
+        admin_alert: Optional[Callable[..., Any]] = None,
     ):
         self.db = db
         self.deeplink_builder = deeplink_builder
         self.signed_link_builder = signed_link_builder
         self.http_client_factory = http_client_factory
         self.media_bucket_factory = media_bucket_factory
+        self.admin_alert = admin_alert
 
     # --- configuration -------------------------------------------------
     def config(self) -> Dict[str, Any]:
@@ -874,6 +876,18 @@ class WhatsAppStockmanService:
                 {"_id": delivery_id},
                 {"$set": {"status": "failed", "error": str(exc)[:500], "updated_at": _now()}},
             )
+            if self.admin_alert:
+                try:
+                    await self.admin_alert(
+                        "whatsapp_failed", "Échec d'envoi WhatsApp Stockman",
+                        f"Modèle {scenario} pour {user_doc.get('name') or user_doc.get('email') or user_doc.get('user_id')} : {str(exc)[:300]}",
+                        dedupe_key=f"whatsapp-failed:{delivery_id}",
+                        coalesce_key=f"whatsapp-failed:{scenario}",
+                        severity="warning",
+                        metadata={"scenario": scenario, "user_id": user_doc.get("user_id")},
+                    )
+                except Exception:
+                    pass
             return {"status": "failed", "reason": str(exc)[:500]}
         wa_message_id = ((result.get("messages") or [{}])[0] or {}).get("id")
         sent_at = _now()
@@ -1236,6 +1250,18 @@ class WhatsAppStockmanService:
                         {"wa_message_id": wa_id},
                         {"$set": {"provider_status": status.get("status"), "updated_at": _now()}},
                     )
+                    if status.get("status") == "failed" and self.admin_alert:
+                        try:
+                            await self.admin_alert(
+                                "whatsapp_failed", "Message WhatsApp Stockman non livré",
+                                f"Meta signale un échec de livraison : {str(errors[0])[:300] if errors else 'sans détail'}",
+                                dedupe_key=f"whatsapp-status-failed:{wa_id}",
+                                coalesce_key="whatsapp-status-failed",
+                                severity="warning",
+                                metadata={"wa_message_id": wa_id},
+                            )
+                        except Exception:
+                            pass
                 for incoming in value.get("messages") or []:
                     wa_id = incoming.get("id")
                     if wa_id and await self.db.whatsapp_messages.find_one(
@@ -1349,6 +1375,22 @@ class WhatsAppStockmanService:
                     )
                     if is_stop_message(body):
                         await self.opt_out_phone(digits)
+                    if self.admin_alert:
+                        try:
+                            sender = (user_doc or {}).get("name") or contacts.get(digits) or f"+{digits}"
+                            await self.admin_alert(
+                                "whatsapp_reply",
+                                f"Réponse WhatsApp : {sender}",
+                                body[:300] or f"[{message_type}]",
+                                dedupe_key=f"whatsapp-inbound:{wa_id or message_id}",
+                                coalesce_key=f"whatsapp-conversation:{conversation['conversation_id']}",
+                                severity="warning" if needs_help else "info",
+                                metadata={"conversation_id": conversation["conversation_id"],
+                                          "user_id": (user_doc or {}).get("user_id"),
+                                          "needs_help": bool(needs_help)},
+                            )
+                        except Exception:
+                            pass
                     counts["messages"] += 1
         return counts
 

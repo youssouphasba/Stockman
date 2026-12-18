@@ -121,6 +121,7 @@ import supplier_reliability
 import supplier_relation
 import supplier_debt
 import supplier_experience
+import admin_alerts
 from ecommerce_payment import EcommercePaymentService, PaymentError
 from services.pricing import (
     DEFAULT_COUNTRY_CODE,
@@ -213,6 +214,19 @@ ecommerce_media_library = EcommerceMediaLibrary(db, base_url=lambda: get_web_app
 ecommerce_theme_service = EcommerceThemeService(db, media=ecommerce_media_library)
 ecommerce_public_catalog = PublicCatalog(db)
 notification_service = NotificationService()
+admin_alert_service = admin_alerts.AdminAlertService(db, notification_service)
+
+
+def schedule_admin_alert(event, title, body, **kwargs):
+    async def _run():
+        try:
+            await admin_alert_service.notify(event, title, body, **kwargs)
+        except Exception as exc:
+            logger.warning("Admin alert failed (%s): %s", event, exc)
+    try:
+        asyncio.create_task(_run())
+    except RuntimeError:
+        pass
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 
 # JWT Configuration
@@ -1116,6 +1130,8 @@ async def run_startup_migrations():
         asyncio.create_task(supervised_loop("log_cleanup", cleanup_logs_loop, 86400))
         asyncio.create_task(supervised_loop("late_deliveries", check_late_deliveries_loop, 21600))
         asyncio.create_task(supervised_loop("ghost_app_versions", check_ghost_app_versions_loop, 21600))
+        asyncio.create_task(supervised_loop("admin_alert_digest", lambda: admin_alert_service.maybe_send_daily_digest(), 3600))
+        await admin_alert_service.ensure_indexes()
         # Annulations de livraison que Denkma n'a pas pu recevoir : reprises jusqu'à sa confirmation.
         asyncio.create_task(supervised_loop("denkma_cancellations", lambda: ecommerce_denkma_service.retry_cancellations(), 300))
     except Exception as e:
@@ -4920,6 +4936,16 @@ async def _notify_supplier_event(
         await notification_service.notify_user(db, recipient_user_id, title, body, payload)
     except Exception as exc:
         logger.warning(f"Push fournisseur non envoyé ({event}): {exc}")
+    if event in {"order_created", "link_request", "supplier_linked", "invoice_created",
+                 "order_cancelled_by_supplier", "order_cancelled_by_merchant"}:
+        schedule_admin_alert(
+            "supplier_event", f"Fournisseur Stockman : {title}",
+            body,
+            dedupe_key=f"supplier:{event}:{order_id or invoice_number or recipient_user_id}:{uuid.uuid4().hex[:8]}",
+            coalesce_key=f"supplier:{event}:{order_id or recipient_user_id}",
+            metadata={"event": event, "order_id": order_id or None,
+                      "recipient_user_id": recipient_user_id},
+        )
 
 
 # ===================== DETTE PARTAGÉE (BLOC 3) =====================
@@ -5763,7 +5789,18 @@ ecommerce_domain_service = EcommerceDomainService(db, hosting=VercelDomains.from
 ecommerce_denkma_service = EcommerceDenkmaService(db, web_base_url=get_web_app_base_url(), on_delivered=lambda order: mark_denkma_order_delivered(order))
 # Livraison des commandes en ligne avec Boxtal, sur le compte Boxtal du commerçant ;
 # ses clés sont chiffrées (BOXTAL_ENCRYPTION_KEY, à défaut JWT_SECRET).
-ecommerce_boxtal_service = EcommerceBoxtalService(db, web_base_url=get_web_app_base_url(), on_delivered=lambda order: mark_boxtal_order_delivered(order))
+async def _boxtal_admin_incident(order, detail):
+    schedule_admin_alert(
+        "boxtal_incident", "Incident Boxtal : étiquette incertaine",
+        f"Commande {(order or {}).get('order_number') or (order or {}).get('order_id') or '?'} : {detail}",
+        dedupe_key=f"boxtal-uncertain:{(order or {}).get('order_id')}:{(order or {}).get('updated_at')}",
+        coalesce_key=f"boxtal:{(order or {}).get('order_id')}",
+        severity="danger",
+        metadata={"order_id": (order or {}).get("order_id")},
+    )
+
+
+ecommerce_boxtal_service = EcommerceBoxtalService(db, web_base_url=get_web_app_base_url(), on_delivered=lambda order: mark_boxtal_order_delivered(order), on_incident=_boxtal_admin_incident)
 # Paiement des commandes en ligne : le client paie le commerçant, Stockman suit seulement l'état.
 ecommerce_payment_service = EcommercePaymentService(db)
 
@@ -6792,6 +6829,7 @@ def get_whatsapp_stockman_service():
             db,
             deeplink_builder=build_app_deeplink,
             signed_link_builder=build_signed_app_open_link,
+            admin_alert=admin_alert_service.notify,
         )
     return _whatsapp_stockman_service
 
@@ -6848,6 +6886,13 @@ async def send_first_sale_whatsapp_once(owner_id: str) -> None:
             return
         user_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
         if user_doc and is_billable_owner_doc(user_doc) and not user_doc.get("parent_user_id"):
+            schedule_admin_alert(
+                "first_sale", "Première vente d'un commerçant",
+                f"{user_doc.get('name') or user_doc.get('email')} vient d'enregistrer "
+                "sa première vente dans Stockman.",
+                dedupe_key=f"first-sale:{owner_id}",
+                metadata={"user_id": owner_id},
+            )
             await get_whatsapp_stockman_service().send_template(
                 user_doc, "first_sale_done", "first_sale"
             )
@@ -8414,8 +8459,9 @@ async def log_subscription_event(
             except Exception:
                 resolved_amount = None
 
+        subscription_event_id = f"subevt_{uuid.uuid4().hex[:12]}"
         await db.subscription_events.insert_one({
-            "event_id": f"subevt_{uuid.uuid4().hex[:12]}",
+            "event_id": subscription_event_id,
             "event_type": event_type,
             "provider": provider,
             "source": source,
@@ -8431,6 +8477,19 @@ async def log_subscription_event(
             "metadata": metadata or {},
             "created_at": datetime.now(timezone.utc),
         })
+        if event_type in {"checkout_failed", "payment_failed", "payment_issue",
+                          "payment_unmatched", "webhook_invalid_signature"}:
+            schedule_admin_alert(
+                "payment_failed", "Paiement d'abonnement Stockman en échec",
+                f"{provider} · {event_type} · plan {normalized_plan or '?'} · "
+                f"{(owner_doc or {}).get('name') or (owner_doc or {}).get('email') or 'compte inconnu'}"
+                + (f" · {message}" if message else ""),
+                dedupe_key=f"payment-failed:{provider_reference or subscription_event_id}",
+                coalesce_key=f"payment:{owner_user_id or account_id or provider}",
+                severity="warning",
+                metadata={"provider": provider, "event_type": event_type,
+                          "owner_user_id": owner_user_id, "account_id": account_id},
+            )
     except Exception as exc:
         logger.warning("Could not log subscription event %s/%s: %s", provider, event_type, exc)
 
@@ -10310,24 +10369,14 @@ async def create_support_ticket(data: SupportTicketCreate, user: User = Depends(
     )
     await db.support_tickets.insert_one(ticket.model_dump())
 
-    # Notify superadmin(s) via push
-    try:
-        admins = await db.users.find(
-            {"role": {"$in": ["superadmin", "admin"]}, "push_tokens": {"$exists": True, "$ne": []}},
-            {"push_tokens": 1}
-        ).to_list(10)
-        admin_tokens = []
-        for a in admins:
-            admin_tokens.extend(a.get("push_tokens", []))
-        if admin_tokens:
-            await notification_service.send_push_notification(
-                list(set(admin_tokens)),
-                f"Nouveau ticket: {data.subject}",
-                f"{user.name}: {data.message[:100]}",
-                {"type": "support_ticket", "ticket_id": ticket.ticket_id}
-            )
-    except Exception as e:
-        logger.warning(f"Failed to notify admins of new ticket: {e}")
+    schedule_admin_alert(
+        "support_ticket", f"Nouveau ticket support : {data.subject}",
+        f"{user.name} ({user.email}) : {data.message[:300]}",
+        dedupe_key=f"support-ticket:{ticket.ticket_id}",
+        coalesce_key=f"ticket:{ticket.ticket_id}",
+        severity="warning",
+        metadata={"ticket_id": ticket.ticket_id, "user_id": user.user_id},
+    )
 
     try:
         await send_support_email(
@@ -10361,24 +10410,14 @@ async def user_reply_ticket(ticket_id: str, reply: SupportReply, user: User = De
         {"ticket_id": ticket_id},
         {"$push": {"messages": msg.model_dump()}, "$set": {"updated_at": datetime.now(timezone.utc), "status": "open"}}
     )
-    # Notify admins
-    try:
-        admins = await db.users.find(
-            {"role": {"$in": ["superadmin", "admin"]}, "push_tokens": {"$exists": True, "$ne": []}},
-            {"push_tokens": 1}
-        ).to_list(10)
-        admin_tokens = []
-        for a in admins:
-            admin_tokens.extend(a.get("push_tokens", []))
-        if admin_tokens:
-            await notification_service.send_push_notification(
-                list(set(admin_tokens)),
-                f"Réponse ticket : {ticket.get('subject', '')}",
-                f"{user.name}: {reply.content[:100]}",
-                {"type": "support_ticket", "ticket_id": ticket_id}
-            )
-    except Exception as e:
-        logger.warning(f"Failed to notify admins of ticket reply: {e}")
+    schedule_admin_alert(
+        "support_ticket", f"Réponse ticket support : {ticket.get('subject', '')}",
+        f"{user.name} ({user.email}) : {reply.content[:300]}",
+        dedupe_key=f"support-ticket-reply:{ticket_id}:{msg.message_id if hasattr(msg, 'message_id') else uuid.uuid4().hex[:12]}",
+        coalesce_key=f"ticket:{ticket_id}",
+        severity="warning",
+        metadata={"ticket_id": ticket_id, "user_id": user.user_id},
+    )
     try:
         await send_support_email(
             user.email,
@@ -12164,6 +12203,62 @@ def is_admin_notification_unread(item: Dict[str, Any], last_read_at: Optional[da
     return created_at > read_at
 
 
+class AdminAlertSettingsRequest(BaseModel):
+    enabled: Optional[bool] = None
+    email_enabled: Optional[bool] = None
+    push_enabled: Optional[bool] = None
+    extra_recipient_emails: Optional[List[str]] = None
+    recipients: Optional[List[Dict[str, Any]]] = None
+    events: Optional[Dict[str, bool]] = None
+    coalesce_minutes: Optional[int] = None
+    hourly_cap_per_event: Optional[int] = None
+    daily_digest_enabled: Optional[bool] = None
+    daily_digest_hour: Optional[int] = None
+    daily_digest_timezone: Optional[str] = None
+
+
+@admin_router.get("/alerts/settings")
+async def admin_alert_settings(user: User = Depends(require_admin_access)):
+    # Réglage global : réservé au superadmin par les règles d'accès admin.
+    settings = await admin_alert_service.get_settings()
+    deliveries = await admin_alert_service.recent_deliveries(50)
+    admin_users = await db.users.find(
+        {"role": {"$in": ["superadmin", "admin"]}},
+        {"_id": 0, "user_id": 1, "name": 1, "email": 1, "role": 1, "admin_scopes": 1},
+    ).to_list(100)
+    return {
+        "settings": settings,
+        "events": admin_alerts.EVENTS,
+        "deliveries": deliveries,
+        "admin_users": admin_users,
+    }
+
+
+@admin_router.put("/alerts/settings")
+async def admin_alert_settings_update(
+    data: AdminAlertSettingsRequest,
+    user: User = Depends(require_admin_access),
+):
+    settings = await admin_alert_service.update_settings(
+        data.model_dump(exclude_none=True),
+        {"user_id": user.user_id, "name": user.name, "email": user.email},
+    )
+    return {"settings": settings, "events": admin_alerts.EVENTS}
+
+
+@admin_router.post("/alerts/test")
+async def admin_alert_test(user: User = Depends(require_admin_access)):
+    result = await admin_alert_service.notify(
+        "test", "Alerte admin de test",
+        "Si vous recevez ce message par e-mail ou en notification, les alertes "
+        "admin Stockman fonctionnent.",
+        dedupe_key=f"test:{user.user_id}:{uuid.uuid4().hex[:12]}",
+        force=True,
+        metadata={"requested_by": user.user_id},
+    )
+    return result
+
+
 @admin_router.get("/notifications")
 async def admin_notifications(limit: int = 80, user: User = Depends(require_admin_access)):
     now = datetime.now(timezone.utc)
@@ -12279,6 +12374,26 @@ async def admin_notifications(limit: int = 80, user: User = Depends(require_admi
             message.get("sent_by"),
             None,
             {"message_id": message.get("message_id"), "type": message.get("type")},
+        ))
+
+    alert_rows = await db.admin_alert_deliveries.find(
+        {"created_at": {"$gte": since}, "event": {"$nin": ["signup", "support_ticket", "test"]}},
+        {"_id": 0},
+    ).sort("created_at", -1).limit(40).to_list(40)
+    for row in alert_rows:
+        required_scope = admin_alerts.EVENTS.get(row.get("event"), {}).get("scope")
+        if user.role != "superadmin" and required_scope and required_scope not in (user.admin_scopes or []):
+            continue
+        section = admin_alerts.EVENTS.get(row.get("event"), {}).get("section", "notifications")
+        items.append(admin_notification_item(
+            f"alert:{row.get('alert_id')}",
+            section if section in {"users", "support", "disputes", "stores", "demos", "broadcast"} else "support",
+            row.get("title") or "Alerte admin",
+            row.get("body") or "",
+            row.get("created_at"),
+            "danger" if row.get("severity") == "danger" else "warning",
+            None, None,
+            {"event": row.get("event"), "status": row.get("status")},
         ))
 
     items.sort(key=lambda item: item.get("created_at") or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
@@ -21824,6 +21939,14 @@ async def register(request: Request, user_data: UserCreate, response: Response):
             # (voir /supplier/link-requests).
 
         await log_verification_event("signup_completed", user_doc, channel=required_verification, success=True)
+        schedule_admin_alert(
+            "signup", "Nouvelle inscription Stockman",
+            f"{user_data.name} ({user_data.email}) vient de créer un compte {role} "
+            f"({initial_plan}, {user_doc.get('country_code') or '?'}, {signup_surface}). "
+            f"Vérification requise : {required_verification}.",
+            dedupe_key=f"signup:{user_id}",
+            metadata={"user_id": user_id, "role": role, "plan": initial_plan},
+        )
         try:
             sent = await dispatch_signup_verification_otp(user_doc, otp or "")
             await log_verification_event(
@@ -22084,6 +22207,13 @@ async def verify_social_login(request: Request, data: SocialLoginRequest, respon
         }
 
         await db.users.insert_one(user_doc)
+        schedule_admin_alert(
+            "signup", "Nouvelle inscription Stockman",
+            f"{name} ({email}) vient de créer un compte commerçant ({initial_plan}, "
+            f"{signup_surface}, connexion {provider_key}).",
+            dedupe_key=f"signup:{user_id}",
+            metadata={"user_id": user_id, "provider": provider_key, "plan": initial_plan},
+        )
 
         log_user = await build_user_from_doc(user_doc)
         await log_activity(
@@ -22211,6 +22341,12 @@ async def verify_phone(request: Request, data: VerifyPhoneRequest, current_user:
         await _complete_pending_invitation_for_supplier(updated_user)
     if user_doc.get("required_verification") == "phone":
         schedule_welcome_email(updated_user)
+        schedule_admin_alert(
+            "verification", "Compte Stockman vérifié",
+            f"{user_doc.get('name') or user_doc.get('email')} a vérifié son compte par téléphone.",
+            dedupe_key=f"verification:{current_user.user_id}",
+            metadata={"user_id": current_user.user_id, "channel": "phone"},
+        )
     return {"message": "Téléphone vérifié avec succès", "user": await build_user_from_doc(updated_user)}
 
 @api_router.post("/auth/resend-otp")
@@ -22320,6 +22456,12 @@ async def verify_email(request: Request, response: Response, data: VerifyEmailRe
 
         if user_doc.get("required_verification") == "email":
             schedule_welcome_email(updated_user or {**user_doc, **update_payload})
+            schedule_admin_alert(
+                "verification", "Compte Stockman vérifié",
+                f"{user_doc.get('name') or user_doc.get('email')} a vérifié son compte par e-mail.",
+                dedupe_key=f"verification:{current_user.user_id}",
+                metadata={"user_id": current_user.user_id, "channel": "email"},
+            )
         return {"message": "Email verifie avec succes", "user": resolved_user}
 
     await db.users.update_one({"user_id": current_user.user_id}, {"$inc": {"email_otp_attempts": 1}})
@@ -37519,6 +37661,12 @@ async def register_from_invitation(request: Request, response: Response, user_da
         "created_at": datetime.now(timezone.utc),
     }
     await db.users.insert_one(user_doc)
+    schedule_admin_alert(
+        "signup", "Nouvelle inscription fournisseur Stockman",
+        f"{user_data.name} ({email}) vient de créer un compte fournisseur par invitation.",
+        dedupe_key=f"signup:{user_id}",
+        metadata={"user_id": user_id, "role": "supplier"},
+    )
     settings = UserSettings(user_id=user_id)
     await db.user_settings.insert_one(settings.model_dump())
     profile = SupplierProfile(
@@ -42978,8 +43126,22 @@ async def _stripe_notify_cb(owner_id: str, title: str, message: str, order_id: s
         logger.warning(f"Stripe Connect in-app notification failed: {in_app_err}")
 
 
+async def _stripe_admin_incident(event_type, detail, dedupe):
+    schedule_admin_alert(
+        "stripe_incident", f"Incident Stripe Connect : {event_type}",
+        detail,
+        dedupe_key=f"stripe-incident:{dedupe}",
+        coalesce_key=f"stripe:{event_type}",
+        severity="danger",
+        metadata={"event_type": event_type},
+    )
+
+
+from services.stripe_connect_service import StripeConnectService as _StripeConnectService
+_stripe_connect_service = _StripeConnectService(db, admin_alert=_stripe_admin_incident)
 _stripe_connect_router = _create_stripe_connect_router(
     db=db,
+    service=_stripe_connect_service,
     require_auth=require_auth,
     get_owner_id=get_owner_id,
     ensure_business_account_for_user_doc=ensure_business_account_for_user_doc,
