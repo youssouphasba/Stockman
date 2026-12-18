@@ -677,7 +677,8 @@ export const auth = {
     how_did_you_hear?: string,
     country_code?: string,
     plan?: string,
-    signup_surface?: 'mobile' | 'web'
+    signup_surface?: 'mobile' | 'web',
+    whatsapp_consent: boolean = false
   ) =>
     request<AuthResponse>('/auth/register', {
       method: 'POST',
@@ -693,6 +694,8 @@ export const auth = {
         country_code,
         plan,
         signup_surface,
+        whatsapp_consent,
+        whatsapp_consent_source: whatsapp_consent ? 'mobile_register' : undefined,
       },
     }),
   verifyPhone: (firebaseIdToken: string) =>

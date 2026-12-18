@@ -87,6 +87,7 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -204,6 +205,8 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
         business_type: businessType,
         how_did_you_hear: howDidYouHear || undefined,
         signup_surface: 'web',
+        whatsapp_consent: whatsappConsent,
+        whatsapp_consent_source: whatsappConsent ? 'web_register' : undefined,
       });
       setSuccess(true);
       onSuccess(response);
@@ -561,6 +564,17 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
                     <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                       Politique de confidentialité
                     </a>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={whatsappConsent}
+                    onChange={(e) => setWhatsappConsent(e.target.checked)}
+                    className="mt-0.5 accent-primary"
+                  />
+                  <span className="text-xs text-slate-400">
+                    J&apos;accepte de recevoir sur WhatsApp les messages de Stockman Pro liés à mon compte et à l&apos;aide au démarrage. Je peux répondre STOP à tout moment.
                   </span>
                 </label>
               </div>

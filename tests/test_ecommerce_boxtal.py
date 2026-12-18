@@ -518,7 +518,7 @@ class BoxtalServiceTest(unittest.TestCase):
         self.assertEqual(payload["shippingOfferCode"], "POFR-ColissimoAccess")
         self.assertEqual(payload["labelType"], "PDF_10x15")
         shipment = payload["shipment"]
-        self.assertEqual(shipment["externalId"], "eord_abc123")
+        self.assertEqual(shipment["externalId"], "WEB-1")
         self.assertEqual(shipment["fromAddress"]["type"], "BUSINESS")
         self.assertEqual(shipment["fromAddress"]["contact"]["company"], "Boutique Marie")
         self.assertEqual(shipment["fromAddress"]["contact"]["phone"], "+33612345678")
@@ -737,7 +737,7 @@ class BoxtalServiceTest(unittest.TestCase):
         delivery = run(self.service.return_shipment(account, order, {}))
         self.assertEqual(delivery["return"]["boxtal_order_id"], "bxt-1")
         payload = self.api.shipments["bxt-1"]
-        self.assertEqual(payload["shipment"]["externalId"], "eord_abc123-return")
+        self.assertEqual(payload["shipment"]["externalId"], "WEB-1-return")
         # Commande relais : retour à domicile du commerçant, offre domicile activée.
         self.assertEqual(payload["shippingOfferCode"], "POFR-ColissimoAccess")
         self.assertEqual(payload["shipment"]["toAddress"]["location"]["city"], "Paris")
@@ -792,7 +792,7 @@ class BoxtalServiceTest(unittest.TestCase):
             "id": "evt-1", "type": "DOCUMENT_CREATED",
             "payload": {
                 "shippingOrderId": "bxt-1",
-                "shipmentExternalId": "eord_abc123",
+                "shipmentExternalId": "WEB-1",
                 "documents": [{"type": "LABEL", "format": "PDF_10x15",
                                "url": "https://labels.example/doc.pdf"}],
             },
@@ -807,7 +807,7 @@ class BoxtalServiceTest(unittest.TestCase):
             "id": "evt-2", "type": "TRACKING_CHANGED",
             "payload": {
                 "shippingOrderId": "bxt-1",
-                "shipmentExternalId": "eord_abc123",
+                "shipmentExternalId": "WEB-1",
                 "trackings": [{
                     "trackingNumber": "TRK9",
                     "packageTrackingUrl": "https://suivi.example/TRK9",

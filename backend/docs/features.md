@@ -640,6 +640,13 @@ Sur mobile, les réglages de la boutique en ligne se chargent indépendamment de
 - Si un compte existe mais qu'aucun produit n'a encore été créé, les relances après 1, 3 et 7 jours ouvrent directement l'import de produits par texte, dans l'application ou sur le web.
 - Le commerçant peut aussi répondre à l'e-mail pour demander de l'aide à l'équipe Stockman.
 
+### Stockman envoie-t-il des messages WhatsApp ?
+- Oui, depuis le numéro WhatsApp dédié de Stockman Pro, uniquement si le commerçant a coché, à l'inscription, la case d'acceptation des messages WhatsApp liés à son compte et à l'aide au démarrage. La case n'est jamais précochée et les comptes existants ne sont jamais inscrits rétroactivement.
+- Les messages accompagnent le démarrage : bienvenue après vérification, rappel de vérification, aide pour créer les premiers produits, première vente et félicitations après la première vraie vente. Chaque message propose une seule action, avec un bouton qui ouvre l'écran utile, par exemple l'import de produits.
+- Répondre AIDE sur WhatsApp écrit à l'équipe Stockman, qui répond dans la conversation. Répondre STOP arrête les messages WhatsApp.
+- Trois messages marketing d'activation au maximum par commerçant. La séquence s'arrête dès que l'action visée est faite : produits créés, première vente enregistrée ou compte vérifié.
+- L'équipe Stockman pilote les conversations dans Admin → Support → WhatsApp Stockman Pro, avec les statuts d'envoi et de lecture. Hors de la fenêtre de 24 heures ouverte par le dernier message du commerçant, seul un modèle approuvé par Meta peut partir.
+
 ### Comment changer le mot de passe ?
 - **Paramètres** → **Sécurité** → **Changer le mot de passe**
 
