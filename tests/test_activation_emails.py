@@ -33,7 +33,7 @@ class FakeJwt:
 NOW = datetime(2026, 11, 16, 12, tzinfo=timezone.utc)
 
 
-def activation_target(days_since_creation: int):
+def activation_target(days_since_creation: int, business_type="epicerie", product_count=0, sale_count=0):
     namespace = load(["choose_system_activation_target"], {
         "Any": Any, "Dict": Dict, "Optional": Optional, "datetime": datetime,
         "is_billable_owner_doc": lambda user: True,
@@ -43,12 +43,19 @@ def activation_target(days_since_creation: int):
         "build_app_deeplink": lambda screen, params: f"stockman://{screen}?{params}",
         "activation_emails": activation_emails,
     })
-    user = {"user_id": "u", "email": "owner@example.com", "created_at": NOW - timedelta(days=days_since_creation)}
+    user = {
+        "user_id": "u", "email": "owner@example.com", "business_type": business_type,
+        "created_at": NOW - timedelta(days=days_since_creation),
+    }
     access = {"can_write_data": True, "effective_permissions": {}}
-    return namespace["choose_system_activation_target"](user, {"plan": "starter"}, access, 0, 0, None, None, NOW)
+    first_product_at = NOW - timedelta(days=days_since_creation) if product_count else None
+    return namespace["choose_system_activation_target"](
+        user, {"plan": "starter", "business_type": business_type}, access,
+        product_count, sale_count, first_product_at, None, NOW,
+    )
 
 
-def verification_target(**age):
+def verification_target(business_type="epicerie", **age):
     namespace = load(["choose_verification_reminder_target"], {
         "Any": Any, "Dict": Dict, "Optional": Optional, "datetime": datetime,
         "timedelta": timedelta,
@@ -60,7 +67,7 @@ def verification_target(**age):
         "activation_emails": activation_emails,
     })
     base = {"user_id": "u", "email": "o@example.com", "required_verification": "email",
-            "created_at": NOW - timedelta(**age)}
+            "business_type": business_type, "created_at": NOW - timedelta(**age)}
     return namespace["choose_verification_reminder_target"](base, NOW)
 
 
@@ -133,8 +140,10 @@ class ActivationEmailTests(unittest.TestCase):
         # Bienvenue : ni prix ni date de fin d'essai, accompagnement présent.
         welcome = ast.get_source_segment(
             SOURCE, next(node for node in TREE.body if getattr(node, "name", None) == "send_welcome_email_once"))
-        self.assertIn("Nous vous accompagnons pour créer vos produits et faire votre première vente", welcome)
-        self.assertIn("répondez simplement à cet e-mail avec le mot AIDE", welcome)
+        self.assertIn("activation_emails.welcome_content(profile)", welcome)
+        shop_welcome = activation_emails.welcome_content("shop")
+        self.assertIn("Nous vous accompagnons pour créer vos produits et faire votre première vente", shop_welcome["email_body"])
+        self.assertIn("répondez simplement à cet e-mail avec le mot AIDE", shop_welcome["email_body"])
         for forbidden in ("display_price", "trial_line", "par mois", "jusqu'au"):
             self.assertNotIn(forbidden, welcome)
         # Relances produits J1/J3/J7 et vérification H+1/J1 : aucun prix
@@ -151,6 +160,46 @@ class ActivationEmailTests(unittest.TestCase):
         # Le prix et la date restent dans l'e-mail de fin d'essai / facturation.
         self.assertIn("Date de fin de l'essai", SOURCE)
         self.assertIn("par mois après l'essai", SOURCE)
+
+
+    def test_restaurant_gets_menu_and_first_order_wording_everywhere(self):
+        targets = [activation_target(day, business_type="restaurant") for day in (1, 3, 7)]
+        for target in targets:
+            self.assertEqual(target["business_profile"], "restaurant")
+            self.assertIn("'action': 'create'", target["deeplink"])
+            self.assertNotIn("import_text", target["deeplink"])
+            self.assertIsNone(target["web_action"])
+            for field in ("email_subject", "email_body", "push_title", "push_body", "action_label"):
+                self.assertNotIn("produit", target[field].lower(), (field, target[field]))
+                self.assertNotIn("boutique", target[field].lower(), (field, target[field]))
+            self.assertIn("carte", (target["email_subject"] + target["email_body"]).lower())
+        first_order = activation_target(2, business_type="fast_food", product_count=4, sale_count=0)
+        self.assertIn("première commande", first_order["email_subject"])
+        self.assertIn("4 plat(s) et boisson(s)", first_order["email_body"])
+        self.assertNotIn("produit", first_order["email_body"].lower())
+        verification = verification_target(business_type="traiteur", hours=2)
+        self.assertIn("restaurant", verification["email_body"])
+        self.assertIn("carte", verification["email_body"])
+        self.assertNotIn("produit", verification["email_body"].lower())
+        welcome = activation_emails.welcome_content("restaurant")
+        self.assertIn("créez votre carte", welcome["email_subject"])
+        self.assertNotIn("produit", welcome["email_body"].lower())
+        # Le comptage réel ne retient que les plats de la carte et exclut les
+        # commandes annulées ou de démonstration.
+        self.assertIn('catalog_query["is_menu_item"] = True', SOURCE)
+        self.assertIn('"status": {"$nin": ["cancelled", "rejected"]}', SOURCE)
+        self.assertIn('"onboarding_demo": {"$ne": True}', SOURCE)
+
+    def test_bakery_and_supplier_profiles(self):
+        bakery = activation_target(1, business_type="boulangerie")
+        self.assertEqual(bakery["business_profile"], "bakery")
+        self.assertIn("vitrine", bakery["email_subject"])
+        self.assertIn("pains", bakery["email_body"])
+        self.assertEqual(
+            activation_emails.business_profile({"role": "supplier", "business_type": "restaurant"}),
+            "supplier",
+        )
+        self.assertIn('catalog_query["product_type"] = {"$ne": "raw_material"}', SOURCE)
 
     def test_links_and_unsubscribe_use_the_stockman_domain(self):
         with mock.patch.dict(os.environ, {}, clear=True):

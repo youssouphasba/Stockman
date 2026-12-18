@@ -1441,16 +1441,19 @@ async def create_indexes_and_init():
             else:
                 subject = f"Plus que {days_left} jours d'essai gratuit Stockman"
                 intro = f"Il vous reste {days_left} jours sur votre essai gratuit Stockman."
+            access_phrase = activation_emails.profile_labels(
+                activation_emails.business_profile(user_doc, account_doc)
+            )["access"]
             body = f"""Bonjour {html.escape(name)},<br><br>
 {intro}<br>
 {html.escape(details_text)}<br>
-Pour continuer à accéder à vos produits, vos ventes et vos clients, activez votre plan dès maintenant.<br><br>
+Pour continuer à accéder à {access_phrase}, activez votre plan dès maintenant.<br><br>
 <a href="{html.escape(payment_url, quote=True)}" style="background:#6366f1;color:white;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;">Activer mon plan</a><br><br>
 Une question sur la facturation ? Répondez à cet e-mail.<br><br>
 À bientôt,<br>L'équipe Stockman"""
             text_body = (
                 f"Bonjour {name},\n\n{intro}\n{details_text}\n"
-                "Pour continuer à accéder à vos produits, vos ventes et vos clients, activez votre plan dès maintenant.\n\n"
+                f"Pour continuer à accéder à {access_phrase}, activez votre plan dès maintenant.\n\n"
                 f"Activer mon plan : {payment_url}\n\n"
                 "Une question sur la facturation ? Répondez à cet e-mail.\n\nÀ bientôt,\nL'équipe Stockman"
             )
@@ -6368,6 +6371,10 @@ def choose_system_activation_target(
         return None
 
     plan = normalize_plan((account_doc or {}).get("plan") or user_doc.get("plan") or "starter")
+    profile = activation_emails.business_profile(user_doc, account_doc)
+    if profile == "supplier":
+        return None
+    labels = activation_emails.profile_labels(profile)
     permissions = access_context.get("effective_permissions") or {}
     can_write_data = bool(access_context.get("can_write_data"))
     created_at = parse_datetime_value(user_doc.get("created_at")) or now
@@ -6386,7 +6393,8 @@ def choose_system_activation_target(
                 "email_subject": "Votre espace Stockman attend votre abonnement",
                 "push_title": "Votre espace est prêt",
                 "push_body": "Activez votre abonnement pour commencer à travailler dans Stockman.",
-                "email_body": "Votre espace Stockman est prêt. Activez votre abonnement pour débloquer les actions de gestion adaptées à votre plan.",
+                "email_body": f"Votre espace Stockman est prêt. Activez votre abonnement pour débloquer {labels['access']} et les actions de gestion adaptées à votre plan.",
+                "business_profile": profile,
                 "plan": plan,
                 "phase": account_phase,
                 **activation_emails.channel_due_times(created_at, milestone),
@@ -6399,15 +6407,20 @@ def choose_system_activation_target(
         if days_since_creation < 1 or days_since_creation >= 14:
             return None
         milestone = "j1" if days_since_creation < 3 else "j3" if days_since_creation < 7 else "j7"
+        restaurant = profile == "restaurant"
         return {
             "scenario": "add_first_products",
             "milestone": milestone,
-            "deeplink": build_app_deeplink("products", {"source": "activation", "action": "import_text"}),
+            "business_profile": profile,
+            "deeplink": build_app_deeplink(
+                "products",
+                {"source": "activation", "action": "create" if restaurant else "import_text"},
+            ),
             "web_tab": "inventory",
-            "web_action": "import_text",
+            "web_action": None if restaurant else "import_text",
             "plan": plan,
             "phase": account_phase,
-            **activation_emails.PRODUCT_REMINDER_CONTENT[milestone],
+            **activation_emails.catalog_reminder_content(profile, milestone),
             **activation_emails.channel_due_times(created_at, milestone),
         }
 
@@ -6416,16 +6429,37 @@ def choose_system_activation_target(
         days_since_product = max(0, (now - anchor).days)
         if days_since_product >= 1:
             milestone = "j1" if days_since_product < 3 else "j3" if days_since_product < 7 else "j7"
+            if profile == "restaurant":
+                first_content = {
+                    "action_label": "Prendre ma première commande",
+                    "email_subject": "Prenez votre première commande dans Stockman",
+                    "push_title": "Prêt pour la première commande",
+                    "push_body": "Votre carte est prête. Ouvrez la caisse pour prendre votre première commande. Nous vous accompagnons si besoin.",
+                    "email_body": f"Votre carte compte {product_count} plat(s) et boisson(s). Prenez votre première commande pour suivre le service, la cuisine et votre résultat du jour. Nous vous accompagnons pour prendre votre première commande : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas.",
+                }
+            elif profile == "bakery":
+                first_content = {
+                    "action_label": "Enregistrer ma première vente",
+                    "email_subject": "Enregistrez votre première vente dans Stockman",
+                    "push_title": "Prêt pour la première vente",
+                    "push_body": "Votre vitrine est prête. Passez en caisse pour enregistrer votre première vente. Nous vous accompagnons si besoin.",
+                    "email_body": f"Votre vitrine compte {product_count} article(s). Enregistrez votre première vente pour voir votre total encaissé, vos fournées et votre résultat du jour. Nous vous accompagnons pour faire votre première vente : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas.",
+                }
+            else:
+                first_content = {
+                    "action_label": "Enregistrer ma première vente",
+                    "email_subject": "Enregistrez votre première vente dans Stockman",
+                    "push_title": "Prêt pour la première vente",
+                    "push_body": f"Vos {labels['items']} sont là. Passez en caisse pour enregistrer votre première vente. Nous vous accompagnons si besoin.",
+                    "email_body": f"Vos {product_count} {labels['items']} sont prêts. Enregistrez votre première vente pour voir votre total encaissé, votre stock restant et votre résultat du jour. Nous vous accompagnons pour faire votre première vente : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas.",
+                }
             return {
                 "scenario": "first_sale",
                 "milestone": milestone,
+                "business_profile": profile,
                 "deeplink": build_app_deeplink("pos", {"source": "activation"}),
                 "web_tab": "pos",
-                "action_label": "Enregistrer ma première vente",
-                "email_subject": "Enregistrez votre première vente dans Stockman",
-                "push_title": "Prêt pour la première vente",
-                "push_body": "Vos produits sont là. Passez en caisse pour enregistrer votre première vente. Nous vous accompagnons si besoin.",
-                "email_body": f"Vos {product_count} produit(s) sont prêts. Enregistrez votre première vente pour voir votre total encaissé, votre stock restant et votre résultat du jour. Nous vous accompagnons pour faire votre première vente : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas.",
+                **first_content,
                 "plan": plan,
                 "phase": account_phase,
                 **activation_emails.channel_due_times(anchor, milestone),
@@ -6445,8 +6479,21 @@ def choose_system_activation_target(
                 "action_label": "Voir mes chiffres",
                 "email_subject": "Vos chiffres Stockman méritent une vérification",
                 "push_title": "Un point rapide sur vos chiffres",
-                "push_body": "Ouvrez Stockman pour vérifier vos ventes, vos dépenses et votre stock. Nous vous accompagnons si besoin.",
-                "email_body": "Revenez quelques minutes dans Stockman pour vérifier vos ventes, vos dépenses et l'état de votre stock. Nous vous accompagnons : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas.",
+                "business_profile": profile,
+                "push_body": (
+                    "Ouvrez Stockman pour vérifier vos commandes, vos dépenses et votre carte. Nous vous accompagnons si besoin."
+                    if profile == "restaurant" else
+                    "Ouvrez Stockman pour vérifier vos ventes, vos dépenses et votre vitrine. Nous vous accompagnons si besoin."
+                    if profile == "bakery" else
+                    "Ouvrez Stockman pour vérifier vos ventes, vos dépenses et votre stock. Nous vous accompagnons si besoin."
+                ),
+                "email_body": (
+                    "Revenez quelques minutes dans Stockman pour vérifier vos commandes, vos dépenses et l'état de votre carte. Nous vous accompagnons : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas."
+                    if profile == "restaurant" else
+                    "Revenez quelques minutes dans Stockman pour vérifier vos ventes, vos dépenses et l'état de votre vitrine. Nous vous accompagnons : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas."
+                    if profile == "bakery" else
+                    "Revenez quelques minutes dans Stockman pour vérifier vos ventes, vos dépenses et l'état de votre stock. Nous vous accompagnons : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas."
+                ),
                 "plan": plan,
                 "phase": account_phase,
                 **activation_emails.channel_due_times(anchor, milestone),
@@ -6468,23 +6515,27 @@ def choose_verification_reminder_target(user_doc: dict, now: datetime) -> Option
     milestone = "h1" if age < timedelta(hours=24) else "j1"
     channel = user_doc.get("required_verification") or "email"
     screen = "verify-phone" if channel == "phone" else "verify-email"
+    profile = activation_emails.business_profile(user_doc)
+    if profile == "supplier":
+        return None
+    labels = activation_emails.profile_labels(profile)
     if milestone == "h1":
         subject = "Terminez la vérification de votre compte Stockman"
         body = (
             "Votre compte Stockman est créé, mais sa vérification n'est pas terminée. "
-            "Reprenez-la maintenant pour accéder à votre boutique et ajouter vos produits. "
+            f"Reprenez-la maintenant pour accéder à votre {labels['establishment']} et créer votre {labels['catalog']}. "
             "Si votre code a expiré, demandez-en un nouveau depuis l'écran de vérification. "
-            "Nous vous accompagnons pour terminer votre vérification, créer vos produits et "
-            "faire votre première vente : répondez simplement à cet e-mail avec le mot AIDE "
+            f"Nous vous accompagnons pour terminer votre vérification, créer votre {labels['catalog']} et "
+            f"faire votre {labels['first_action']} : répondez simplement à cet e-mail avec le mot AIDE "
             "si vous voulez de l'aide pas à pas."
         )
     else:
         subject = "Votre compte Stockman attend toujours sa vérification"
         body = (
             "Votre compte Stockman est toujours en attente de vérification. "
-            "Terminez-la pour débloquer votre boutique, importer vos produits et enregistrer "
-            "votre première vente. Nous vous accompagnons pour créer vos produits et faire "
-            "votre première vente : répondez simplement à cet e-mail avec le mot AIDE "
+            f"Terminez-la pour débloquer votre {labels['establishment']}, créer votre {labels['catalog']} et enregistrer "
+            f"votre {labels['first_action']}. Nous vous accompagnons pour créer votre {labels['catalog']} et faire "
+            f"votre {labels['first_action']} : répondez simplement à cet e-mail avec le mot AIDE "
             "et l'équipe Stockman vous aidera pas à pas."
         )
     return {
@@ -6495,7 +6546,8 @@ def choose_verification_reminder_target(user_doc: dict, now: datetime) -> Option
         "action_label": "Terminer ma vérification",
         "email_subject": subject,
         "push_title": "Terminez votre vérification",
-        "push_body": "Reprenez la vérification de votre compte Stockman pour accéder à votre boutique. Nous vous accompagnons si vous bloquez.",
+        "business_profile": profile,
+        "push_body": f"Reprenez la vérification de votre compte Stockman pour accéder à votre {labels['establishment']}. Nous vous accompagnons si vous bloquez.",
         "email_body": body,
         "plan": normalize_plan(user_doc.get("plan") or "starter"),
         "phase": "verification_pending",
@@ -6828,7 +6880,7 @@ async def send_system_activation_push(user_doc: dict, account_doc: Optional[dict
 
 
 async def send_welcome_email_once(user_doc: dict) -> None:
-    """Bienvenue après vérification : une seule action, importer les produits."""
+    """Bienvenue après vérification : une seule action, adaptée au métier."""
     try:
         if not is_billable_owner_doc(user_doc) or user_doc.get("is_demo") or user_doc.get("parent_user_id"):
             return
@@ -6837,27 +6889,27 @@ async def send_welcome_email_once(user_doc: dict) -> None:
             return
         account_doc = await ensure_business_account_for_user_doc(user_doc)
         plan = normalize_plan((account_doc or {}).get("plan") or user_doc.get("plan") or "starter")
+        profile = activation_emails.business_profile(user_doc, account_doc)
+        if profile == "supplier":
+            return
+        restaurant = profile == "restaurant"
         target = {
             "scenario": "welcome",
             "milestone": "account_verified",
-            "deeplink": build_app_deeplink("products", {"source": "welcome", "action": "import_text"}),
+            "business_profile": profile,
+            "deeplink": build_app_deeplink(
+                "products",
+                {"source": "welcome", "action": "create" if restaurant else "import_text"},
+            ),
             "web_tab": "inventory",
-            "web_action": "import_text",
-            "action_label": "Importer mes produits",
+            "web_action": None if restaurant else "import_text",
             "plan": plan,
             "phase": "active",
+            **activation_emails.welcome_content(profile),
         }
         # Bienvenue et relances : pas de prix ni de date de fin d'essai, on parle
         # d'accompagnement. Le prix ne figure que dans les e-mails de fin d'essai
         # et de facturation.
-        target["email_subject"] = "Bienvenue sur Stockman : ajoutez vos produits"
-        target["email_body"] = (
-            "Votre compte Stockman est prêt. "
-            "Commencez par une seule action : collez la liste de vos produits les plus vendus. "
-            "Stockman prépare votre catalogue, vous vérifiez, puis vous pourrez enregistrer votre première vente. "
-            "Nous vous accompagnons pour créer vos produits et faire votre première vente : "
-            "répondez simplement à cet e-mail avec le mot AIDE et l'équipe Stockman vous aidera pas à pas."
-        )
         await send_system_activation_email(user_doc, account_doc, target, {}, datetime.now(timezone.utc))
     except Exception as exc:
         logger.warning("Welcome email failed for %s: %s", user_doc.get("user_id"), exc)
@@ -6882,8 +6934,12 @@ async def send_welcome_whatsapp_once(user_doc: dict) -> None:
     try:
         if not is_billable_owner_doc(user_doc) or user_doc.get("is_demo") or user_doc.get("parent_user_id"):
             return
+        profile = activation_emails.business_profile(user_doc)
+        if profile == "supplier":
+            return
+        scenario = "welcome_restaurant" if profile == "restaurant" else "welcome"
         await get_whatsapp_stockman_service().send_template(
-            user_doc, "welcome", "account_created"
+            user_doc, scenario, "account_created"
         )
     except Exception as exc:
         logger.warning("Welcome WhatsApp failed for %s: %s", user_doc.get("user_id"), exc)
@@ -6901,16 +6957,23 @@ async def send_activation_whatsapp(
     now = now or datetime.now(timezone.utc)
     created_at = parse_datetime_value(user_doc.get("created_at")) or now
     age_days = max(0, (now - created_at).days)
+    profile = target.get("business_profile") or activation_emails.business_profile(user_doc)
+    if profile == "supplier":
+        return
+    restaurant = profile == "restaurant"
     if target.get("scenario") == "verification_reminder":
-        mapped = ("verification_reminder", target.get("milestone"))
+        mapped = (
+            "verification_reminder_restaurant" if restaurant else "verification_reminder",
+            target.get("milestone"),
+        )
     elif target.get("scenario") == "add_first_products":
         if age_days < 2:
             return
-        mapped = ("add_first_products", "j2")
+        mapped = ("add_first_dishes" if restaurant else "add_first_products", "j2")
     elif target.get("scenario") == "first_sale":
         if age_days < 5:
             return
-        mapped = ("first_sale_reminder", "j5")
+        mapped = ("first_order_reminder" if restaurant else "first_sale_reminder", "j5")
     else:
         return
     if not mapped[1]:
@@ -6923,23 +6986,31 @@ async def send_activation_whatsapp(
 
 async def send_first_sale_whatsapp_once(owner_id: str) -> None:
     try:
-        sale_count = await db.sales.count_documents(
-            {"user_id": owner_id, "is_demo": {"$ne": True}, "onboarding_demo": {"$ne": True}}
-        )
+        sale_count = await db.sales.count_documents({
+            "user_id": owner_id,
+            "is_demo": {"$ne": True},
+            "onboarding_demo": {"$ne": True},
+            "status": {"$nin": ["cancelled", "rejected"]},
+        })
         if sale_count != 1:
             return
         user_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
         if user_doc and is_billable_owner_doc(user_doc) and not user_doc.get("parent_user_id"):
+            profile = activation_emails.business_profile(user_doc)
+            first_label = "première commande" if profile == "restaurant" else "première vente"
             schedule_admin_alert(
-                "first_sale", "Première vente d'un commerçant",
+                "first_sale", f"{first_label.capitalize()} d'un commerçant",
                 f"{user_doc.get('name') or user_doc.get('email')} vient d'enregistrer "
-                "sa première vente dans Stockman.",
+                f"sa {first_label} dans Stockman.",
                 dedupe_key=f"first-sale:{owner_id}",
                 metadata={"user_id": owner_id},
             )
-            await get_whatsapp_stockman_service().send_template(
-                user_doc, "first_sale_done", "first_sale"
-            )
+            if profile != "supplier":
+                await get_whatsapp_stockman_service().send_template(
+                    user_doc,
+                    "first_order_done" if profile == "restaurant" else "first_sale_done",
+                    "first_sale",
+                )
     except Exception as exc:
         logger.warning("First sale WhatsApp failed for %s: %s", owner_id, exc)
 
@@ -6980,7 +7051,10 @@ async def send_demo_conversion_email(session_doc: dict, now: datetime) -> None:
     })
     action_url = build_signed_app_open_link(deeplink, purpose="demo_conversion")
     subject = "Créez votre compte Stockman à partir de votre démo"
-    body = "Votre démo est terminée. Créez votre compte pour repartir sur un espace propre et continuer avec vos propres produits, clients et ventes. Nous vous accompagnons pour créer vos produits et faire votre première vente : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas."
+    if session_doc.get("demo_type") == "restaurant":
+        body = "Votre démo est terminée. Créez votre compte pour repartir sur un espace propre et continuer avec votre propre carte, vos commandes et vos chiffres. Nous vous accompagnons pour créer votre carte et prendre votre première commande : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas."
+    else:
+        body = "Votre démo est terminée. Créez votre compte pour repartir sur un espace propre et continuer avec vos propres produits, clients et ventes. Nous vous accompagnons pour créer vos produits et faire votre première vente : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas."
     unsubscribe_url = build_marketing_unsubscribe_link(email)
     reason = "Vous recevez cet e-mail parce que vous avez essayé la démo Stockman."
     web_url = get_web_app_base_url()
@@ -7154,7 +7228,7 @@ async def check_activation_campaigns_loop():
             "contact_email": {"$exists": True, "$ne": ""},
             "conversion_email_sent_at": {"$exists": False},
         },
-        {"_id": 0, "demo_session_id": 1, "contact_email": 1, "status": 1},
+        {"_id": 0, "demo_session_id": 1, "contact_email": 1, "demo_type": 1, "status": 1},
     ).limit(100).to_list(100)
     for session_doc in demo_sessions:
         await send_demo_conversion_email(session_doc, now)
@@ -7186,11 +7260,30 @@ async def check_activation_campaigns_loop():
             await send_system_activation_push(user_doc, account_doc, verification_target, milestone_filter, now)
             await send_activation_whatsapp(user_doc, verification_target)
             continue
-        product_count = await db.products.count_documents({"user_id": owner_id, "is_demo": {"$ne": True}})
-        sale_count = await db.sales.count_documents({"user_id": owner_id, "is_demo": {"$ne": True}})
-        first_product = await db.products.find_one({"user_id": owner_id, "is_demo": {"$ne": True}}, {"_id": 0, "created_at": 1}, sort=[("created_at", 1)])
-        last_sale = await db.sales.find_one({"user_id": owner_id, "is_demo": {"$ne": True}}, {"_id": 0, "created_at": 1}, sort=[("created_at", -1)])
-        last_product = await db.products.find_one({"user_id": owner_id, "is_demo": {"$ne": True}}, {"_id": 0, "updated_at": 1, "created_at": 1}, sort=[("updated_at", -1), ("created_at", -1)])
+        profile = activation_emails.business_profile(user_doc, account_doc)
+        catalog_query: Dict[str, Any] = {
+            "user_id": owner_id,
+            "is_demo": {"$ne": True},
+            "onboarding_demo": {"$ne": True},
+            "is_active": {"$ne": False},
+        }
+        if profile == "restaurant":
+            # Seuls les plats et boissons de la carte comptent : les ingrédients
+            # seuls ne permettent pas de prendre une commande.
+            catalog_query["is_menu_item"] = True
+        elif profile == "bakery":
+            catalog_query["product_type"] = {"$ne": "raw_material"}
+        sale_query = {
+            "user_id": owner_id,
+            "is_demo": {"$ne": True},
+            "onboarding_demo": {"$ne": True},
+            "status": {"$nin": ["cancelled", "rejected"]},
+        }
+        product_count = await db.products.count_documents(catalog_query)
+        sale_count = await db.sales.count_documents(sale_query)
+        first_product = await db.products.find_one(catalog_query, {"_id": 0, "created_at": 1}, sort=[("created_at", 1)])
+        last_sale = await db.sales.find_one(sale_query, {"_id": 0, "created_at": 1}, sort=[("created_at", -1)])
+        last_product = await db.products.find_one(catalog_query, {"_id": 0, "updated_at": 1, "created_at": 1}, sort=[("updated_at", -1), ("created_at", -1)])
         last_candidates = [
             parse_datetime_value(user_doc.get("last_login_at") or user_doc.get("last_login")),
             parse_datetime_value((last_sale or {}).get("created_at")),
