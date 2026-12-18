@@ -8,9 +8,14 @@ commerçant (grilles par mode et par tranche de poids, seuil de franco éventuel
 calculés côté serveur au moment de la commande, jamais d'après un prix envoyé
 par le navigateur.
 
-Les champs exacts des payloads Boxtal restent à valider en sandbox : le code est
-défensif et le parsing des réponses est tolérant (plusieurs noms de champs
-acceptés). Aucun appel réel n'est fait dans les tests : l'API est injectable.
+Création d'étiquette (POST /v3.1/shipping-order) : le payload suit le schéma
+réel de l'API Boxtal, shippingOfferCode + labelType + shipment {externalId,
+fromAddress, toAddress, packages, pickupPointCode}. Une première version
+envoyait une structure inventée (offerCode, sender, recipient, parcel) que
+Boxtal refusait en validation en sandbox le 18/12/2026, commande
+WEB-20261218-EEDF0 : ne pas y revenir. Le parsing des réponses reste tolérant
+(plusieurs noms de champs acceptés). Aucun appel réel n'est fait dans les
+tests : l'API est injectable.
 """
 
 import base64
@@ -270,44 +275,53 @@ class BoxtalError(Exception):
 
 
 def _detail(data: Any) -> Optional[str]:
-    """Message d'erreur Boxtal, quels que soient l'enveloppe et les noms de champs.
+    """Messages d'erreur Boxtal, quels que soient l'enveloppe et les noms de champs.
 
     Boxtal renvoie ses refus de validation sous forme d'erreurs détaillées
-    (code, champ, message) ; sans cette lecture tolérante, le client ne voyait
+    (code, champ, message), par exemple
+    [{"code": "RequestValidationException", "field": "shipment.pickupPointCode",
+    "message": "..."}]. Sans cette lecture tolérante, le commerçant ne voyait
     que « Boxtal a refusé cette demande » et le journal ne gardait aucune cause.
+    Tous les messages trouvés sont joints (trois au maximum), avec leur champ.
     """
-    if isinstance(data, list):
-        for item in data:
-            found = _detail(item)
-            if found:
-                return found
-        return None
-    if not isinstance(data, Mapping):
-        return None
-    for key in ("message", "detail", "error", "title", "description"):
-        value = data.get(key)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-        if isinstance(value, (Mapping, list)):
-            found = _detail(value)
-            if found:
-                return found
-    for key in ("errors", "violations", "errorDetails", "details"):
-        errors = data.get(key)
-        if isinstance(errors, list):
-            for item in errors:
-                if isinstance(item, Mapping):
-                    message = str(item.get("message") or item.get("detail") or "").strip()
-                    field = str(item.get("field") or item.get("path") or item.get("property") or "").strip()
-                    if message:
-                        return f"{field} : {message}" if field else message
-                elif isinstance(item, str) and item.strip():
-                    return item.strip()
-        elif isinstance(errors, Mapping):
-            found = _detail(errors)
-            if found:
-                return found
-    return None
+    found: List[str] = []
+
+    def collect(value: Any) -> None:
+        if len(found) >= 3:
+            return
+        if isinstance(value, list):
+            for item in value:
+                collect(item)
+            return
+        if isinstance(value, str):
+            text = value.strip()
+            if text and text not in found:
+                found.append(text)
+            return
+        if not isinstance(value, Mapping):
+            return
+        message = ""
+        for key in ("message", "detail", "title", "description"):
+            raw = value.get(key)
+            if isinstance(raw, str) and raw.strip():
+                message = raw.strip()
+                break
+        if message:
+            field = str(
+                value.get("field") or value.get("path") or value.get("property") or ""
+            ).strip()
+            entry = f"{field} : {message}" if field else message
+            if entry not in found:
+                found.append(entry)
+        for key in ("errors", "violations", "errorDetails", "details", "messages", "error", "data", "result"):
+            nested = value.get(key)
+            if isinstance(nested, (Mapping, list)):
+                collect(nested)
+            elif key == "error" and isinstance(nested, str):
+                collect(nested)
+
+    collect(data)
+    return " ; ".join(found) if found else None
 
 
 def _error_code(data: Any) -> Optional[str]:
@@ -330,7 +344,7 @@ def _error_code(data: Any) -> Optional[str]:
     return None
 
 
-def _refusal(status: int, detail: Optional[str]) -> BoxtalError:
+def _refusal(status: int, detail: Optional[str], code: Optional[str] = None) -> BoxtalError:
     if status in (401, 403):
         return BoxtalError(401, "boxtal_disconnected", "Boxtal refuse ces clés. Vérifiez la clé d'accès et la clé secrète de votre application API v3, puis reconnectez Boxtal.")
     if status == 404:
@@ -338,7 +352,17 @@ def _refusal(status: int, detail: Optional[str]) -> BoxtalError:
     if status == 429:
         return BoxtalError(429, "boxtal_busy", "Boxtal reçoit trop de demandes. Réessayez dans une minute.")
     if status in (400, 409, 413, 422):
-        return BoxtalError(status, "boxtal_refused", detail or "Boxtal a refusé cette demande.")
+        if detail:
+            return BoxtalError(status, "boxtal_refused", f"Boxtal a refusé cette demande : {detail}")
+        # Aucun détail lisible dans la réponse : donner au moins le statut et le
+        # code technique, jamais le seul message générique.
+        precision = f"statut {status}" + (f", code {code}" if code else "")
+        return BoxtalError(
+            status, "boxtal_refused",
+            f"Boxtal a refusé cette demande ({precision}), sans détail lisible. "
+            "Vérifiez l'adresse d'expédition, l'adresse du client, le point relais "
+            "et le colis, puis réessayez.",
+        )
     return BoxtalError(502, "boxtal_error", "Boxtal n'a pas pu traiter la demande. Réessayez dans quelques minutes.")
 
 
@@ -382,7 +406,12 @@ class BoxtalApi:
             _error_code(data), _detail(data),
             sorted((params or {}).keys()),
         )
-        raise _refusal(response.status_code, _detail(data))
+        logger.warning(
+            "Boxtal API refusal body shape: %s",
+            sorted(data.keys()) if isinstance(data, Mapping)
+            else f"list[{len(data)}]" if isinstance(data, list) else type(data).__name__,
+        )
+        raise _refusal(response.status_code, _detail(data), _error_code(data))
 
     async def content_categories(self, access_key: str, secret_key: str, environment: str) -> Any:
         return await self._call("GET", "/content-category", access_key=access_key, secret_key=secret_key, environment=environment)
@@ -460,7 +489,7 @@ def _dig(data: Any, keys: Tuple[str, ...]) -> Any:
         value = data.get(key)
         if value is not None and value != "":
             return value
-    for wrapper in ("data", "result", "shippingOrder", "order", "document", "tracking"):
+    for wrapper in ("data", "result", "shippingOrder", "shipment", "order", "document", "documents", "packages", "tracking"):
         nested = data.get(wrapper)
         if isinstance(nested, (Mapping, list)):
             found = _dig(nested, keys)
@@ -1235,23 +1264,43 @@ class EcommerceBoxtalService:
         return delivery if expect is False or result.matched_count else None
 
     @staticmethod
-    def _address_payload(address: Mapping[str, Any]) -> Dict[str, Any]:
-        payload = {
+    def _phone_international(phone: Any) -> str:
+        """Téléphone au format international attendu par Boxtal (+33...)."""
+        text = re.sub(r"[\s.\-()]", "", str(phone or ""))
+        if text.startswith("0033"):
+            return "+33" + text[4:]
+        if re.fullmatch(r"0\d{9}", text):
+            return "+33" + text[1:]
+        return text
+
+    @classmethod
+    def _address_payload(cls, address: Mapping[str, Any], address_type: str) -> Dict[str, Any]:
+        """Adresse au schéma Boxtal : type, contact et location séparés."""
+        contact: Dict[str, Any] = {
             "firstName": address.get("first_name") or "",
             "lastName": address.get("last_name") or "",
             "email": address.get("email") or "",
-            "phone": address.get("phone") or "",
-            "street": address.get("street") or "",
-            "number": address.get("number") or "",
-            "postalCode": address.get("postal_code") or "",
-            "city": address.get("city") or "",
-            "country": (address.get("country") or "FR").upper(),
+            "phone": cls._phone_international(address.get("phone")),
         }
         if address.get("company"):
-            payload["company"] = address["company"]
-        return payload
+            contact["company"] = address["company"]
+        return {
+            "type": address_type,
+            "contact": contact,
+            "location": {
+                "street": address.get("street") or "",
+                "number": str(address.get("number") or ""),
+                "postalCode": address.get("postal_code") or "",
+                "city": address.get("city") or "",
+                "countryIsoCode": (address.get("country") or "FR").upper(),
+            },
+        }
 
-    def _parcel_payload(self, account: Mapping[str, Any], overrides: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    def _parcel_payload(self, account: Mapping[str, Any], overrides: Optional[Mapping[str, Any]],
+                        declared_value: float = 0.0,
+                        content_description: Optional[str] = None) -> Dict[str, Any]:
+        """Colis au schéma Boxtal : dimensions entières en cm, poids en kg,
+        valeur déclarée en euros et catégorie de contenu (id + description)."""
         parcel = self._view_settings(account)["parcel"]
         data = _as_dict(overrides)
         values: Dict[str, float] = {}
@@ -1262,13 +1311,69 @@ class EcommerceBoxtalService:
             values[field] = value if value is not None else parcel[field]
         if values["weight_kg"] > 200 or any(values[field] > 300 for field in ("length_cm", "width_cm", "height_cm")):
             raise BoxtalError(422, "boxtal_parcel", "Ce colis dépasse les limites acceptées : 200 kg et 300 cm par côté au maximum.")
-        return {
+        category = str(parcel.get("content_category") or "").strip()
+        package: Dict[str, Any] = {
+            "type": "PARCEL",
+            "value": {"value": round(max(declared_value, 0.0), 2), "currency": "EUR"},
             "weight": values["weight_kg"],
-            "length": values["length_cm"],
-            "width": values["width_cm"],
-            "height": values["height_cm"],
-            "contentCategory": parcel.get("content_category"),
+            "length": max(1, round(values["length_cm"])),
+            "width": max(1, round(values["width_cm"])),
+            "height": max(1, round(values["height_cm"])),
             "_used": values,
+        }
+        if category:
+            package["content"] = {
+                "id": category,
+                "description": (content_description or category).strip()[:160],
+            }
+        return package
+
+    @staticmethod
+    def _declared_value(order: Mapping[str, Any]) -> float:
+        """Valeur déclarée du colis : total des produits, hors frais de livraison."""
+        total = _number(order.get("total_amount"))
+        if total is not None and total > 0:
+            return total
+        due = _number(order.get("amount_due"))
+        fee = _number(order.get("delivery_fee")) or 0.0
+        if due is not None and due - fee > 0:
+            return round(due - fee, 2)
+        return 0.0
+
+    async def _content_description(self, account: Mapping[str, Any]) -> Optional[str]:
+        """Libellé de la catégorie de contenu choisie, relu chez Boxtal.
+        Best-effort : en cas d'échec, l'identifiant de catégorie sert de description."""
+        category = str(self._view_settings(account)["parcel"].get("content_category") or "").strip()
+        if not category:
+            return None
+        try:
+            categories = await self.content_categories(account)
+        except Exception:
+            return None
+        for item in categories.get("categories", []):
+            if item.get("code") == category and item.get("label"):
+                return str(item["label"])
+        return None
+
+    def _shipping_payload(self, *, external_id: str, offer_code: Optional[str], label_type: str,
+                          sender: Mapping[str, Any], sender_type: str,
+                          recipient: Mapping[str, Any], recipient_type: str,
+                          package: Dict[str, Any],
+                          pickup_point_code: Optional[str] = None) -> Dict[str, Any]:
+        """Payload POST /v3.1/shipping-order au schéma réel de Boxtal."""
+        shipment: Dict[str, Any] = {
+            "externalId": external_id,
+            "fromAddress": self._address_payload(sender, sender_type),
+            "toAddress": self._address_payload(recipient, recipient_type),
+            "packages": [package],
+        }
+        if pickup_point_code:
+            # Point relais de retrait du destinataire, code du réseau de l'offre.
+            shipment["pickupPointCode"] = pickup_point_code
+        return {
+            "shippingOfferCode": offer_code,
+            "labelType": label_type,
+            "shipment": shipment,
         }
 
     async def _try_label(self, account: Mapping[str, Any], boxtal_order_id: str) -> Optional[str]:
@@ -1297,7 +1402,11 @@ class EcommerceBoxtalService:
         view = self._view_settings(account)
         if not sender_complete(view["sender"]) or not parcel_complete(view["parcel"]):
             raise BoxtalError(409, "boxtal_setup", "Complétez l'adresse d'expédition et le colis habituel dans les réglages Boxtal avant d'expédier.")
-        parcel = self._parcel_payload(account, overrides)
+        parcel = self._parcel_payload(
+            account, overrides,
+            declared_value=self._declared_value(order),
+            content_description=await self._content_description(account),
+        )
         used = parcel.pop("_used")
         # Réservation de la création : deux gestes simultanés ne doivent pas acheter deux étiquettes.
         claimed = await self._save_delivery(
@@ -1310,17 +1419,16 @@ class EcommerceBoxtalService:
             if fresh_delivery.get("boxtal_order_id"):
                 return fresh_delivery
             raise BoxtalError(409, "boxtal_ship_in_progress", "La création de l'étiquette est déjà en cours. Actualisez la commande dans quelques instants.")
-        payload: Dict[str, Any] = {
-            "externalId": order["order_id"],
-            "offerCode": delivery.get("offer_code"),
-            "labelType": view["label_type"],
-            "sender": self._address_payload(view["sender"]),
-            "recipient": self._address_payload(_as_dict(delivery.get("address"))),
-            "parcel": parcel,
-        }
         point = _as_dict(delivery.get("parcel_point"))
-        if delivery.get("mode") == "relay" and point.get("code"):
-            payload["pickupPointCode"] = point["code"]
+        payload = self._shipping_payload(
+            external_id=order["order_id"],
+            offer_code=delivery.get("offer_code"),
+            label_type=view["label_type"],
+            sender=view["sender"], sender_type="BUSINESS",
+            recipient=_as_dict(delivery.get("address")), recipient_type="RESIDENTIAL",
+            package=parcel,
+            pickup_point_code=point.get("code") if delivery.get("mode") == "relay" else None,
+        )
         try:
             access_key, secret_key, environment = self._credentials(account)
             data = await self.api.create_shipping_order(access_key, secret_key, environment, payload)
@@ -1478,16 +1586,20 @@ class EcommerceBoxtalService:
                 (code for code in view["offers"] if OFFERS_BY_CODE[code]["mode"] == "home"),
                 DEFAULT_RETURN_OFFER,
             )
-        parcel = self._parcel_payload(account, overrides)
+        parcel = self._parcel_payload(
+            account, overrides,
+            declared_value=self._declared_value(order),
+            content_description=await self._content_description(account),
+        )
         parcel.pop("_used", None)
-        payload = {
-            "externalId": f"{order['order_id']}-return",
-            "offerCode": offer_code,
-            "labelType": view["label_type"],
-            "sender": self._address_payload(customer),
-            "recipient": self._address_payload(view["sender"]),
-            "parcel": parcel,
-        }
+        payload = self._shipping_payload(
+            external_id=f"{order['order_id']}-return",
+            offer_code=offer_code,
+            label_type=view["label_type"],
+            sender=customer, sender_type="RESIDENTIAL",
+            recipient=view["sender"], recipient_type="BUSINESS",
+            package=parcel,
+        )
         access_key, secret_key, environment = self._credentials(account)
         data = await self.api.create_shipping_order(access_key, secret_key, environment, payload)
         parsed = parse_shipping_order(data)

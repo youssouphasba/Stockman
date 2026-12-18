@@ -486,9 +486,29 @@ class BoxtalServiceTest(unittest.TestCase):
         self.assertEqual(delivery["label_price"], 6.42)
         self.assertEqual(delivery["label_url"], "https://labels.example/bxt-1.pdf")
         payload = self.api.shipments["bxt-1"]
-        self.assertEqual(payload["externalId"], "eord_abc123")
-        self.assertEqual(payload["offerCode"], "POFR-ColissimoAccess")
-        self.assertEqual(payload["recipient"]["postalCode"], "69002")
+        # Schéma réel Boxtal v3.1 : shippingOfferCode + shipment, jamais
+        # l'ancienne structure inventée offerCode/sender/recipient/parcel,
+        # refusée en sandbox le 18/12/2026.
+        self.assertNotIn("offerCode", payload)
+        self.assertNotIn("sender", payload)
+        self.assertNotIn("parcel", payload)
+        self.assertEqual(payload["shippingOfferCode"], "POFR-ColissimoAccess")
+        self.assertEqual(payload["labelType"], "PDF_10x15")
+        shipment = payload["shipment"]
+        self.assertEqual(shipment["externalId"], "eord_abc123")
+        self.assertEqual(shipment["fromAddress"]["type"], "BUSINESS")
+        self.assertEqual(shipment["fromAddress"]["contact"]["company"], "Boutique Marie")
+        self.assertEqual(shipment["fromAddress"]["contact"]["phone"], "+33612345678")
+        self.assertEqual(shipment["fromAddress"]["location"]["countryIsoCode"], "FR")
+        self.assertEqual(shipment["toAddress"]["type"], "RESIDENTIAL")
+        self.assertEqual(shipment["toAddress"]["location"]["postalCode"], "69002")
+        self.assertEqual(shipment["toAddress"]["contact"]["phone"], "+33698765432")
+        package = shipment["packages"][0]
+        self.assertEqual(package["type"], "PARCEL")
+        self.assertEqual(package["value"], {"value": 40.0, "currency": "EUR"})
+        self.assertEqual(package["content"], {"id": "CAT1", "description": "Vêtements"})
+        self.assertEqual((package["length"], package["width"], package["height"]), (30, 20, 10))
+        self.assertNotIn("pickupPointCode", shipment)
         again = run(self.service.ship(account, self.fresh_order(), {}))
         self.assertEqual(again["boxtal_order_id"], "bxt-1")
         self.assertEqual(self.api.calls.count("create_shipping_order"), 1)
@@ -502,8 +522,30 @@ class BoxtalServiceTest(unittest.TestCase):
         })
         run(self.service.ship(account, order, {"weight_kg": 2.0}))
         payload = self.api.shipments["bxt-1"]
-        self.assertEqual(payload["pickupPointCode"], "PP-42")
-        self.assertEqual(payload["parcel"]["weight"], 2.0)
+        self.assertEqual(payload["shippingOfferCode"], "MONR-CpourToi")
+        self.assertEqual(payload["shipment"]["pickupPointCode"], "PP-42")
+        self.assertEqual(payload["shipment"]["packages"][0]["weight"], 2.0)
+
+    def test_refus_boxtal_detaille(self):
+        # Format réel des refus de validation Boxtal : liste code/champ/message.
+        detail = ecommerce_boxtal._detail([
+            {"code": "RequestValidationException",
+             "field": "shipment.pickupPointCode", "message": "missing value"},
+            {"code": "RequestValidationException",
+             "field": "shipment.packages[0].value", "message": "must not be null"},
+        ])
+        self.assertEqual(
+            detail,
+            "shipment.pickupPointCode : missing value ; "
+            "shipment.packages[0].value : must not be null",
+        )
+        refusal = ecommerce_boxtal._refusal(400, detail, "RequestValidationException")
+        self.assertIn("shipment.pickupPointCode : missing value", refusal.message)
+        # Sans détail lisible : statut et code affichés, jamais le générique seul.
+        bare = ecommerce_boxtal._refusal(422, None, "SomeCode")
+        self.assertIn("statut 422", bare.message)
+        self.assertIn("code SomeCode", bare.message)
+        self.assertNotEqual(bare.message, "Boxtal a refusé cette demande.")
 
     def test_ship_commande_non_confirmee_refuse(self):
         account = self.ready()
@@ -568,11 +610,13 @@ class BoxtalServiceTest(unittest.TestCase):
         delivery = run(self.service.return_shipment(account, order, {}))
         self.assertEqual(delivery["return"]["boxtal_order_id"], "bxt-1")
         payload = self.api.shipments["bxt-1"]
-        self.assertEqual(payload["externalId"], "eord_abc123-return")
+        self.assertEqual(payload["shipment"]["externalId"], "eord_abc123-return")
         # Commande relais : retour à domicile du commerçant, offre domicile activée.
-        self.assertEqual(payload["offerCode"], "POFR-ColissimoAccess")
-        self.assertEqual(payload["recipient"]["city"], "Paris")
-        self.assertEqual(payload["sender"]["city"], "Lyon")
+        self.assertEqual(payload["shippingOfferCode"], "POFR-ColissimoAccess")
+        self.assertEqual(payload["shipment"]["toAddress"]["location"]["city"], "Paris")
+        self.assertEqual(payload["shipment"]["toAddress"]["type"], "BUSINESS")
+        self.assertEqual(payload["shipment"]["fromAddress"]["location"]["city"], "Lyon")
+        self.assertEqual(payload["shipment"]["fromAddress"]["type"], "RESIDENTIAL")
         again = run(self.service.return_shipment(account, self.fresh_order(), {}))
         self.assertEqual(again["return"]["boxtal_order_id"], "bxt-1")
         self.assertEqual(self.api.calls.count("create_shipping_order"), 1)
