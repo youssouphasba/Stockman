@@ -907,6 +907,9 @@ function FeaturedProductSection({ section, context }: { section: ThemeSectionDat
                     {product.category && <p className="mt-2 text-xs font-medium uppercase tracking-wide text-[var(--sf-muted)]">{product.category}</p>}
                     <p className="mt-4 text-2xl font-semibold text-[var(--sf-text)]">
                         {price}
+                        {product.compare_at_price != null && product.compare_at_price > product.selling_price && (
+                            <span className="ml-2 text-base font-normal text-[var(--sf-muted)] line-through">{formatAmount(product.compare_at_price, context.site.currency)}</span>
+                        )}
                         {unit !== 'pièce' && <span className="text-sm font-normal text-[var(--sf-muted)]"> / {unit}</span>}
                     </p>
                     {product.description && <p className="mt-4 whitespace-pre-line text-sm leading-7 text-[var(--sf-muted)]">{product.description}</p>}

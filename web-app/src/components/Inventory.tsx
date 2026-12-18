@@ -123,6 +123,8 @@ export default function Inventory() {
         unit: 'piece',
         purchase_price: 0,
         selling_price: 0,
+        compare_at_price: '' as string,
+        weight_kg: '' as string,
         min_stock: 0,
         max_stock: 100,
         category_id: '',
@@ -869,6 +871,8 @@ export default function Inventory() {
             unit: 'piece',
             purchase_price: 0,
             selling_price: 0,
+            compare_at_price: '',
+            weight_kg: '',
             min_stock: 0,
             max_stock: 100,
             category_id: '',
@@ -929,6 +933,8 @@ export default function Inventory() {
             unit: normalizeProductMeasurement(product).unit,
             purchase_price: product.purchase_price,
             selling_price: product.selling_price,
+            compare_at_price: product.compare_at_price != null ? String(product.compare_at_price) : '',
+            weight_kg: product.weight_kg != null ? String(product.weight_kg) : '',
             min_stock: product.min_stock || 0,
             max_stock: product.max_stock || 100,
             category_id: product.category_id || '',
@@ -1232,6 +1238,8 @@ export default function Inventory() {
                 sku: form.sku.trim() || undefined,
                 description: form.description.trim() || undefined,
                 category_id: form.category_id || undefined,
+                compare_at_price: String(form.compare_at_price || '').trim() ? Number(String(form.compare_at_price).replace(',', '.')) : null,
+                weight_kg: String(form.weight_kg || '').trim() ? Number(String(form.weight_kg).replace(',', '.')) : null,
                 location_id: form.location_id || undefined,
                 // Galerie complète ; image reste la première photo, ou null
                 // explicite quand la galerie est vidée.
@@ -3716,6 +3724,27 @@ export default function Inventory() {
                                         type="number"
                                         value={form.selling_price}
                                         onChange={(e) => setForm({ ...form, selling_price: Number(e.target.value) })}
+                                        className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white outline-none focus:border-primary/50"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-300">Prix barré (optionnel, affiché sur la boutique)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={form.compare_at_price}
+                                        onChange={(e) => setForm({ ...form, compare_at_price: e.target.value })}
+                                        className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white outline-none focus:border-primary/50"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-300">Poids (kg, pour les tarifs au poids)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="0.001"
+                                        value={form.weight_kg}
+                                        onChange={(e) => setForm({ ...form, weight_kg: e.target.value })}
                                         className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white outline-none focus:border-primary/50"
                                     />
                                 </div>

@@ -24,6 +24,8 @@ export type ProductVariantDraft = {
     quantity: number;
     purchase_price?: number | null;
     selling_price?: number | null;
+    compare_at_price?: number | null;
+    weight_kg?: number | null;
     image_index?: number | null;
     is_active?: boolean;
 };

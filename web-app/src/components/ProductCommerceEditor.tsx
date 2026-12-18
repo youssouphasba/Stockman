@@ -267,6 +267,14 @@ export function ProductVariantsEditor({ options, variants, images, parentSelling
                                     <label className={labelClass}>SKU</label>
                                     <input type="text" value={variant.sku || ''} onChange={(event) => updateVariant(index, 'sku', event.target.value || null)} className={inputClass} />
                                 </div>
+                                <div className="w-28">
+                                    <label className={labelClass}>Prix barré</label>
+                                    <input type="number" min="0" value={numberValue(variant.compare_at_price)} onChange={(event) => updateVariant(index, 'compare_at_price', parseNumber(event.target.value))} className={inputClass} />
+                                </div>
+                                <div className="w-28">
+                                    <label className={labelClass}>Poids (kg)</label>
+                                    <input type="number" min="0" step="0.001" value={numberValue(variant.weight_kg)} onChange={(event) => updateVariant(index, 'weight_kg', parseNumber(event.target.value))} className={inputClass} />
+                                </div>
                                 <div className="w-36">
                                     <label className={labelClass}>Code-barres</label>
                                     <input type="text" value={variant.barcode || ''} onChange={(event) => updateVariant(index, 'barcode', event.target.value || null)} className={inputClass} />

@@ -265,7 +265,10 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
                             </div>
                             <div className="text-right">
                                 <p className="text-xl font-black text-primary">{formatCurrency(amountDue(order))}</p>
-                                {(denkmaDelivery(order) || boxtalDelivery(order)) && <p className="text-xs text-slate-400">dont livraison {formatCurrency(order.delivery_fee ?? denkmaDelivery(order)?.fee ?? boxtalDelivery(order)?.fee ?? 0)}</p>}
+                                {(denkmaDelivery(order) || boxtalDelivery(order) || order.delivery?.provider === 'merchant') && <p className="text-xs text-slate-400">{order.delivery?.provider === 'merchant' ? `${order.delivery.name || 'Livraison'} : ` : 'dont livraison '}{formatCurrency(order.delivery_fee ?? denkmaDelivery(order)?.fee ?? boxtalDelivery(order)?.fee ?? 0)}</p>}
+                                {(order.discounts || []).map((discount: any, index: number) => (
+                                    <p key={index} className="text-xs text-emerald-400">{discount.title}{discount.code ? ` (${discount.code})` : ''} : -{formatCurrency(discount.amount || 0)}</p>
+                                ))}
                                 <p className="text-xs text-slate-500">{formatDate(order.created_at)}</p>
                             </div>
                         </div>

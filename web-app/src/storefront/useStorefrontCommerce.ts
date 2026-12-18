@@ -7,6 +7,7 @@ import type { StorefrontPayload, StorefrontProduct, StorefrontVariant } from './
 import { cartKey, hasVariants, withVariant } from './variantSelection';
 import { usePlacedOrder } from './OrderPayment';
 import type { BoxtalDeliveryChoice } from './BoxtalDelivery';
+import type { MerchantDestination } from './MerchantDelivery';
 import { boxtalOrderSuccessMessage, validateBoxtalAddress } from '../lib/boxtalShipping';
 import { usePersistentCart } from './productLinks';
 import { checkoutFingerprint, checkoutKeyFor, type CheckoutKeyState } from './checkout';
@@ -99,7 +100,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
     const total = useMemo(() => lines.reduce((sum, line) => sum + line.product.selling_price * line.quantity, 0), [lines]);
     const count = useMemo(() => lines.reduce((sum, line) => sum + line.quantity, 0), [lines]);
 
-    const submitOrder = useCallback(async (form: OrderForm, delivery?: { destination_session_id: string } | { boxtal: BoxtalDeliveryChoice } | null, paymentMethod?: string | null) => {
+    const submitOrder = useCallback(async (form: OrderForm, delivery?: { destination_session_id: string } | { boxtal: BoxtalDeliveryChoice } | { merchant: { option_id: string; destination: MerchantDestination } } | null, paymentMethod?: string | null, promoCode?: string | null) => {
         if (preview) {
             setOrder({ ...IDLE, error: PREVIEW_ORDER_DISABLED });
             return false;
@@ -137,7 +138,8 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                     : null),
                 notes: form.notes.trim() || null,
                 items: lines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity })),
-                ...(delivery ? { delivery: 'boxtal' in delivery ? delivery.boxtal : { provider: 'denkma', destination_session_id: delivery.destination_session_id } } : {}),
+                ...(delivery ? { delivery: 'boxtal' in delivery ? delivery.boxtal : 'merchant' in delivery ? { provider: 'merchant', option_id: delivery.merchant.option_id, destination: delivery.merchant.destination } : { provider: 'denkma', destination_session_id: delivery.destination_session_id } } : {}),
+                ...(promoCode ? { promo_code: promoCode } : {}),
                 ...(paymentMethod ? { payment_method: paymentMethod } : {}),
             };
             const attempt = checkoutKeyFor(checkoutKey.current, checkoutFingerprint(body));
@@ -171,7 +173,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                 setOrder({ ...IDLE, success: boxtalOrderSuccessMessage(data.order_number, paymentMethod, typeof amountDue === 'number' ? formatAmount(amountDue, payload?.site.currency || 'XOF') : null) });
                 return true;
             }
-            const due = delivery && typeof data.amount_due === 'number' ? ` Montant à régler, livraison comprise : ${formatAmount(data.amount_due, payload?.site.currency || 'XOF')}.` : '';
+            const due = (delivery || promoCode) && typeof data.amount_due === 'number' ? ` Montant à régler : ${formatAmount(data.amount_due, payload?.site.currency || 'XOF')}.` : '';
             setOrder({ ...IDLE, success: `Commande envoyée : ${data.order_number}.${due} La boutique vous recontactera pour confirmer.` });
             return true;
         } catch (error) {

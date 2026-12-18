@@ -2534,6 +2534,17 @@ export const ecommerce = {
         request<any>(`/ecommerce/orders/${encodeURIComponent(orderId)}/denkma/refresh`, { method: 'POST' }),
     // Livraison Boxtal : état de la connexion, connexion par clés API, réglages, déconnexion,
     // catégories de contenu, puis étiquette, suivi, annulation et retour par commande.
+    // Livraison générique (zones, tarifs, retrait, local) et promotions du commerçant.
+    getShippingSettings: () =>
+        request<{ settings: any }>('/ecommerce/shipping/settings'),
+    updateShippingSettings: (settings: any) =>
+        request<{ settings: any }>('/ecommerce/shipping/settings', { method: 'PUT', body: { settings } }),
+    getPromotions: () =>
+        request<{ promotions: any[] }>('/ecommerce/promotions'),
+    updatePromotions: (promotions: any[]) =>
+        request<{ promotions: any[] }>('/ecommerce/promotions', { method: 'PUT', body: { promotions } }),
+    getPromotionStats: () =>
+        request<any>('/ecommerce/promotions/stats'),
     getBoxtalStatus: () =>
         request<BoxtalState>('/ecommerce/boxtal/status'),
     connectBoxtal: (data: { access_key: string; secret_key: string; environment: BoxtalEnv }) =>
