@@ -226,7 +226,8 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
     const [chosenProvider, setChosenProvider] = useState<'denkma' | 'boxtal' | null>(null);
     const bothProviders = denkma.available && boxtal.available;
     const provider = bothProviders ? (chosenProvider || 'denkma') : denkma.available ? 'denkma' : boxtal.available ? 'boxtal' : null;
-    const deliveryFee = provider === 'denkma' ? denkma.fee : provider === 'boxtal' ? boxtal.fee : 0;
+    // Aucun frais de livraison tant que le panier est vide ou qu'aucun mode n'est choisi.
+    const deliveryFee = commerce.lines.length === 0 ? 0 : provider === 'denkma' ? (denkma.choice ? denkma.fee : 0) : provider === 'boxtal' ? (boxtal.selected ? boxtal.fee : 0) : 0;
     const paymentOptions = paymentOptionsFor(site.payment, provider === 'denkma');
     const [chosenPayment, setPaymentMethod] = useState<string | null>(null);
     const paymentMethod = offeredPaymentMethod(paymentOptions, chosenPayment);

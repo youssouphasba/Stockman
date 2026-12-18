@@ -540,3 +540,15 @@ test('Boxtal order confirmation names the remaining payment, never a callback to
   assert.match(theme, /validateBoxtalAddress\(delivery\.boxtal\.address\)/);
   assert.match(theme, /boxtalOrderSuccessMessage\(data\.order_number, paymentMethod/);
 });
+
+test('No delivery price in an empty cart, on either storefront', () => {
+  const basic = read('web-app/src/app/shop/[slug]/StorefrontClient.tsx');
+  // Frais à zéro panier vide ou mode non choisi, sélecteur et total masqués panier vide.
+  assert.match(basic, /const deliveryFee = cartLines\.length === 0 \? 0 : provider === 'denkma' \? \(denkma\.choice \? denkma\.fee : 0\) : provider === 'boxtal' \? \(boxtal\.selected \? boxtal\.fee : 0\) : 0;/);
+  assert.match(basic, /\{cartLines\.length > 0 && \(\s*<div className="my-5 flex items-center justify-between border-t/);
+  assert.match(basic, /\{cartLines\.length > 0 && \(denkma\.available \|\| denkma\.loading \|\| boxtal\.available \|\| boxtal\.loading \? \(/);
+  const theme = read('web-app/src/storefront/commerce-ui.tsx');
+  assert.match(theme, /const deliveryFee = commerce\.lines\.length === 0 \? 0 : provider === 'denkma' \? \(denkma\.choice \? denkma\.fee : 0\) : provider === 'boxtal' \? \(boxtal\.selected \? boxtal\.fee : 0\) : 0;/);
+  // Le formulaire thème, total compris, ne s'affiche qu'avec au moins un produit.
+  assert.match(theme, /\{commerce\.lines\.length > 0 && \(\s*<form/);
+});

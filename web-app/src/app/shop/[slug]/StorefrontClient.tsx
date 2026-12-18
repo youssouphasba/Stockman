@@ -233,7 +233,8 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
   const [chosenProvider, setChosenProvider] = useState<'denkma' | 'boxtal' | null>(null);
   const bothProviders = denkma.available && boxtal.available;
   const provider = bothProviders ? (chosenProvider || 'denkma') : denkma.available ? 'denkma' : boxtal.available ? 'boxtal' : null;
-  const deliveryFee = cartLines.length === 0 ? 0 : provider === 'denkma' ? denkma.fee : provider === 'boxtal' ? boxtal.fee : 0;
+  // Aucun frais de livraison tant que le panier est vide ou qu'aucun mode n'est choisi.
+  const deliveryFee = cartLines.length === 0 ? 0 : provider === 'denkma' ? (denkma.choice ? denkma.fee : 0) : provider === 'boxtal' ? (boxtal.selected ? boxtal.fee : 0) : 0;
   // Paiement : choix du client avant la commande, puis page de paiement de la commande passée.
   const paymentOptions = paymentOptionsFor(payload?.site.payment, provider === 'denkma');
   const [chosenPayment, setChosenPayment] = useState<string | null>(null);
@@ -488,10 +489,12 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
       </div>
 
       {cartLines.length > 0 && ((provider === 'denkma' && denkma.choice) || (provider === 'boxtal' && boxtal.selected)) && <p className="mt-5 flex items-center justify-between text-sm font-semibold text-slate-600"><span>{provider === 'boxtal' ? 'Livraison Boxtal' : 'Livraison Denkma'}</span><span>{deliveryFee === 0 ? 'Offerte' : formatAmount(deliveryFee, currency)}</span></p>}
-      <div className="my-5 flex items-center justify-between border-t border-slate-200 pt-4">
-        <span className="text-sm font-bold text-slate-600">Total</span>
-        <span className="text-2xl font-black">{formatAmount(cartTotal + deliveryFee, currency)}</span>
-      </div>
+      {cartLines.length > 0 && (
+        <div className="my-5 flex items-center justify-between border-t border-slate-200 pt-4">
+          <span className="text-sm font-bold text-slate-600">Total</span>
+          <span className="text-2xl font-black">{formatAmount(cartTotal + deliveryFee, currency)}</span>
+        </div>
+      )}
 
       {orderSuccess && (
         <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
@@ -511,7 +514,7 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
         <input value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder={provider === 'boxtal' ? 'Prénom et nom' : 'Nom complet'} autoComplete="name" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
         <input value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder={provider === 'denkma' ? 'Téléphone (obligatoire pour le livreur)' : provider === 'boxtal' ? 'Téléphone (obligatoire pour la livraison)' : 'Téléphone'} type="tel" autoComplete="tel" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
         <input value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} placeholder={provider === 'boxtal' ? 'E-mail (obligatoire pour le suivi)' : 'Email'} type="email" autoComplete="email" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
-        {denkma.available || denkma.loading || boxtal.available || boxtal.loading ? (
+        {cartLines.length > 0 && (denkma.available || denkma.loading || boxtal.available || boxtal.loading ? (
           <div className="space-y-3">
             {bothProviders && (
               <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Transporteur">
@@ -526,7 +529,7 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
               <DenkmaDeliveryPicker delivery={denkma} variant="basic" format={(amount) => formatAmount(amount, currency)} />
             )}
           </div>
-        ) : <textarea value={customerAddress} onChange={(event) => setCustomerAddress(event.target.value)} placeholder="Adresse de livraison" rows={3} className="w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />}
+        ) : <textarea value={customerAddress} onChange={(event) => setCustomerAddress(event.target.value)} placeholder="Adresse de livraison" rows={3} className="w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />)}
         <textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Note pour la boutique" rows={3} className="w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
       </div>
 
