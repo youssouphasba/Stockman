@@ -117,6 +117,7 @@ import ecommerce_sale
 from ecommerce_catalog import PRODUCT_ID_PATTERN, PublicCatalog
 import finance_report
 import invoice_legal
+import supplier_reliability
 from ecommerce_payment import EcommercePaymentService, PaymentError
 from services.pricing import (
     DEFAULT_COUNTRY_CODE,
@@ -8301,6 +8302,13 @@ async def admin_delete_user(email: str, admin: User = Depends(require_superadmin
         r = await db[col].delete_many({"user_id": owner_id})
         if r.deleted_count:
             deleted_counts[col] = r.deleted_count
+
+    r = await db.catalog_products.delete_many({"supplier_user_id": owner_id})
+    if r.deleted_count:
+        deleted_counts["catalog_products"] = r.deleted_count
+    r = await db.supplier_profiles.delete_many({"user_id": owner_id})
+    if r.deleted_count:
+        deleted_counts["supplier_profiles"] = r.deleted_count
 
     # Sous-utilisateurs (staff)
     r = await db.users.delete_many({"parent_user_id": owner_id})
@@ -32939,7 +32947,7 @@ async def get_suppliers(user: User = Depends(require_permission("suppliers", "re
         if linked_id:
             profile = await db.supplier_profiles.find_one({"user_id": linked_id}, {"_id": 0})
             sup["linked"] = True
-            sup["marketplace_profile"] = profile
+            sup["marketplace_profile"] = supplier_reliability.public_supplier_profile(profile)
         else:
             sup["linked"] = False
             sup["marketplace_profile"] = None
@@ -33977,17 +33985,71 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
     owner_id = get_owner_id(user)
     resolved_supplier_id = order_data.supplier_id
 
-    # Check if this is a marketplace order (supplier_user_id provided)
+    if not order_data.items:
+        raise HTTPException(status_code=400, detail="Ajoutez au moins un produit à la commande")
+
+    # Lignes relues et validées côté serveur : quantités entières positives,
+    # aucun prix négatif, aucun produit inventé par le téléphone.
+    requested = []
+    for item in order_data.items:
+        if not isinstance(item, dict):
+            raise HTTPException(status_code=400, detail="Ligne de commande invalide")
+        product_id = item.get("product_id")
+        quantity = supplier_reliability.valid_quantity(item.get("quantity"))
+        if not isinstance(product_id, str) or not product_id.strip() or quantity is None:
+            raise HTTPException(status_code=400, detail="Produit ou quantité invalide dans la commande")
+        requested.append({"product_id": product_id, "quantity": quantity,
+                          "client_unit_price": item.get("unit_price")})
+
     is_connected = order_data.supplier_user_id is not None
+    validated_items = []
     if is_connected:
-        # Verify supplier profile exists in marketplace
         profile = await db.supplier_profiles.find_one({"user_id": order_data.supplier_user_id}, {"_id": 0})
         if not profile:
-            raise HTTPException(status_code=404, detail="Fournisseur marketplace non trouve")
+            raise HTTPException(status_code=404, detail="Fournisseur marketplace non trouvé")
+        supplier_user = await db.users.find_one(
+            {"user_id": order_data.supplier_user_id, "role": "supplier"}, {"_id": 0, "user_id": 1})
+        if not supplier_user:
+            raise HTTPException(status_code=404, detail="Fournisseur marketplace non trouvé")
+
+        # Prix, nom et disponibilité viennent du catalogue du fournisseur,
+        # jamais du téléphone : autre fournisseur, brouillon, produit masqué
+        # ou supprimé, minimum de commande et stock sont rejetés ici.
+        totals = supplier_reliability.aggregate_quantities(requested)
+        catalog_map = {}
+        for product_id, total_quantity in totals.items():
+            prod = await db.catalog_products.find_one({"catalog_id": product_id}, {"_id": 0})
+            if not supplier_reliability.catalog_product_orderable(prod, order_data.supplier_user_id):
+                raise HTTPException(status_code=400, detail="Un produit de la commande n'est plus commandable chez ce fournisseur")
+            price = supplier_reliability.valid_price(prod.get("price"))
+            if price is None:
+                raise HTTPException(status_code=400, detail="Prix catalogue invalide pour un produit de la commande")
+            min_quantity = prod.get("min_order_quantity") or 1
+            if total_quantity < min_quantity:
+                raise HTTPException(status_code=400, detail=f"Quantité minimum de commande non atteinte pour {prod.get('name') or 'un produit'}")
+            stock_available = prod.get("stock_available")
+            if not isinstance(stock_available, (int, float)) or isinstance(stock_available, bool) or stock_available < total_quantity:
+                raise HTTPException(status_code=400, detail=f"Stock fournisseur insuffisant pour {prod.get('name') or 'un produit'}")
+            catalog_map[product_id] = (prod, price)
+        for line in requested:
+            prod, price = catalog_map[line["product_id"]]
+            validated_items.append({
+                "product_id": line["product_id"],
+                "product_name": prod.get("name") or "Produit",
+                "quantity": line["quantity"],
+                "unit_price": price,
+            })
+
+        min_order_amount = supplier_reliability.valid_price(profile.get("min_order_amount") or 0) or 0
+        if min_order_amount and sum(l["quantity"] * l["unit_price"] for l in validated_items) < min_order_amount:
+            raise HTTPException(status_code=400, detail="Montant minimum de commande du fournisseur non atteint")
+
         existing_local_supplier = await db.suppliers.find_one(
             {"user_id": owner_id, "linked_user_id": order_data.supplier_user_id},
             {"_id": 0},
         )
+        if existing_local_supplier and existing_local_supplier.get("is_active") is False:
+            raise HTTPException(status_code=400, detail="Cette fiche fournisseur a été supprimée : elle n'est plus commandable")
         if not existing_local_supplier:
             local_supplier = Supplier(
                 user_id=owner_id,
@@ -33996,7 +34058,7 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
                 contact_name=profile.get("company_name") or None,
                 phone=profile.get("phone") or None,
                 address=profile.get("address") or None,
-                notes="Ajoute automatiquement depuis le marketplace",
+                notes="Ajouté automatiquement depuis le marketplace",
                 products_supplied=", ".join([c for c in (profile.get("categories") or []) if c]),
                 delivery_delay=f"{profile.get('average_delivery_days', 0)} jours" if profile.get("average_delivery_days") else "",
             )
@@ -34008,30 +34070,32 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
             resolved_supplier_id = local_supplier.supplier_id
         else:
             resolved_supplier_id = existing_local_supplier.get("supplier_id") or order_data.supplier_id
-            await db.suppliers.update_one(
-                {"supplier_id": resolved_supplier_id, "user_id": owner_id},
-                {
-                    "$set": {
-                        "store_id": existing_local_supplier.get("store_id") or user.active_store_id,
-                        "name": profile.get("company_name") or existing_local_supplier.get("name"),
-                        "contact_name": profile.get("company_name") or existing_local_supplier.get("contact_name"),
-                        "phone": profile.get("phone") or existing_local_supplier.get("phone"),
-                        "address": profile.get("address") or existing_local_supplier.get("address"),
-                        "updated_at": datetime.now(timezone.utc),
-                        "linked_user_id": order_data.supplier_user_id,
-                        "source": "marketplace",
-                        "is_connected": True,
-                    }
-                },
-            )
     else:
-        # Verify manual supplier exists
         supplier = await db.suppliers.find_one({"supplier_id": order_data.supplier_id, "user_id": owner_id}, {"_id": 0})
         if not supplier:
-            raise HTTPException(status_code=404, detail="Fournisseur non trouve")
+            raise HTTPException(status_code=404, detail="Fournisseur non trouvé")
+        if supplier.get("is_active") is False:
+            raise HTTPException(status_code=400, detail="Cette fiche fournisseur a été supprimée : elle n'est plus commandable")
+        if supplier.get("linked_user_id"):
+            raise HTTPException(status_code=400, detail="Ce fournisseur est connecté : passez la commande depuis son catalogue")
+        # Commande manuelle : le prix est celui négocié et saisi par le
+        # commerçant, mais le produit doit exister dans son inventaire.
+        for line in requested:
+            prod = await db.products.find_one(
+                {"product_id": line["product_id"], "user_id": owner_id}, {"_id": 0, "name": 1})
+            if not prod:
+                raise HTTPException(status_code=400, detail="Un produit de la commande est introuvable dans votre inventaire")
+            price = supplier_reliability.valid_price(line["client_unit_price"])
+            if price is None:
+                raise HTTPException(status_code=400, detail="Prix invalide dans la commande")
+            validated_items.append({
+                "product_id": line["product_id"],
+                "product_name": prod.get("name") or "Produit",
+                "quantity": line["quantity"],
+                "unit_price": price,
+            })
 
-    # Calculate total
-    total_amount = sum(item["quantity"] * item["unit_price"] for item in order_data.items)
+    total_amount = round(sum(line["quantity"] * line["unit_price"] for line in validated_items), 2)
 
     order = Order(
         user_id=owner_id,
@@ -34046,23 +34110,14 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
 
     await db.orders.insert_one(order.model_dump())
 
-    # Create order items
-    for item in order_data.items:
-        product_name = "Produit"
-        if is_connected:
-            prod = await db.catalog_products.find_one({"catalog_id": item["product_id"]})
-            if prod: product_name = prod["name"]
-        else:
-            prod = await db.products.find_one({"product_id": item["product_id"], "user_id": owner_id})
-            if prod: product_name = prod["name"]
-
+    for line in validated_items:
         order_item = OrderItem(
             order_id=order.order_id,
-            product_id=item["product_id"],
-            product_name=product_name,
-            quantity=item["quantity"],
-            unit_price=item["unit_price"],
-            total_price=item["quantity"] * item["unit_price"]
+            product_id=line["product_id"],
+            product_name=line["product_name"],
+            quantity=line["quantity"],
+            unit_price=line["unit_price"],
+            total_price=round(line["quantity"] * line["unit_price"], 2)
         )
         await db.order_items.insert_one(order_item.model_dump())
 
@@ -34129,9 +34184,6 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
 @api_router.put("/orders/{order_id}/status", dependencies=[Depends(require_suppliers_module)])
 async def update_order_status(order_id: str, status_data: OrderStatusUpdate, user: User = Depends(require_procurement_access("write"))):
     owner_id = get_owner_id(user)
-    valid_statuses = ["pending", "confirmed", "shipped", "partially_delivered", "delivered", "cancelled"]
-    if status_data.status not in valid_statuses:
-        raise HTTPException(status_code=400, detail="Statut invalide")
     current_order = await db.orders.find_one({"order_id": order_id, "user_id": owner_id}, {"_id": 0})
     current_order = await backfill_legacy_store_field(
         db.orders,
@@ -34139,49 +34191,70 @@ async def update_order_status(order_id: str, status_data: OrderStatusUpdate, use
         current_order,
         user,
     )
-    ensure_scoped_document_access(user, current_order, detail="Acces refuse pour cette commande")
-    order_query = {"order_id": order_id, "user_id": owner_id}
-    if current_order and current_order.get("store_id"):
-        order_query["store_id"] = current_order["store_id"]
-    result = await db.orders.find_one_and_update(
-        order_query,
-        {"$set": {"status": status_data.status, "updated_at": datetime.now(timezone.utc)}},
-        return_document=True
-    )
-
-    if not result:
+    if not current_order:
         raise HTTPException(status_code=404, detail="Commande non trouvée")
+    ensure_scoped_document_access(user, current_order, detail="Accès refusé pour cette commande")
 
-    # If delivered, update stock (only for manual orders — marketplace uses confirm-delivery)
-    if status_data.status == "delivered" and not result.get("is_connected"):
+    table = (supplier_reliability.MERCHANT_CONNECTED_TRANSITIONS if current_order.get("is_connected")
+             else supplier_reliability.MERCHANT_MANUAL_TRANSITIONS)
+    if not supplier_reliability.transition_allowed(table, current_order.get("status"), status_data.status):
+        if current_order.get("is_connected") and status_data.status == "delivered":
+            raise HTTPException(status_code=400, detail="Validez la réception depuis la confirmation de livraison")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Transition invalide : {current_order.get('status')} -> {status_data.status}")
+
+    items = []
+    received_items = dict(current_order.get("received_items") or {})
+    if status_data.status == "delivered":
+        # Réception finale manuelle : seul le reliquat non encore reçu entre
+        # en stock, jamais la quantité déjà réceptionnée en partiel.
         items = await db.order_items.find({"order_id": order_id}, {"_id": 0}).to_list(100)
         for item in items:
-            product = await db.products.find_one({"product_id": item["product_id"], "user_id": owner_id}, {"_id": 0})
-            if product:
-                new_quantity = product["quantity"] + item["quantity"]
-                await db.products.update_one(
-                    {"product_id": item["product_id"]},
-                    {"$set": {"quantity": new_quantity, "updated_at": datetime.now(timezone.utc)}}
-                )
+            received_items[item["item_id"]] = item["quantity"]
 
-                # Create stock movement
-                movement = StockMovement(
-                    product_id=item["product_id"],
-                    user_id=owner_id,
-                    store_id=result.get("store_id") or user.active_store_id,
-                    type="in",
-                    quantity=item["quantity"],
-                    reason=f"Commande {order_id} livrée",
-                    previous_quantity=product["quantity"],
-                    new_quantity=new_quantity
-                )
-                await db.stock_movements.insert_one(movement.model_dump())
+    # Revendication atomique de la transition : un double appui ou un rejeu
+    # hors ligne ne peut pas appliquer deux fois la réception.
+    order_query = {"order_id": order_id, "user_id": owner_id, "status": current_order.get("status")}
+    if current_order.get("store_id"):
+        order_query["store_id"] = current_order["store_id"]
+    update_set = {"status": status_data.status, "updated_at": datetime.now(timezone.utc)}
+    if status_data.status == "delivered":
+        update_set["received_items"] = received_items
+    result = await db.orders.find_one_and_update(
+        order_query, {"$set": update_set}, return_document=True)
+    if not result:
+        raise HTTPException(status_code=409, detail="Cette commande vient de changer de statut, rechargez-la")
 
-                # Check alerts for updated product
-                product["quantity"] = new_quantity
-                await check_and_create_alerts(Product(**product), user.user_id, store_id=result.get("store_id") or user.active_store_id)
+    if status_data.status == "delivered":
+        already_received = current_order.get("received_items") or {}
+        for item in items:
+            remaining = item["quantity"] - int(already_received.get(item["item_id"], 0) or 0)
+            if remaining <= 0:
+                continue
+            product = await db.products.find_one_and_update(
+                {"product_id": item["product_id"], "user_id": owner_id},
+                {"$inc": {"quantity": remaining},
+                 "$set": {"updated_at": datetime.now(timezone.utc)}},
+                return_document=True,
+            )
+            if not product:
+                continue
+            new_quantity = product["quantity"]
+            movement = StockMovement(
+                product_id=item["product_id"],
+                user_id=owner_id,
+                store_id=result.get("store_id") or user.active_store_id,
+                type="in",
+                quantity=remaining,
+                reason=f"Commande {order_id} livrée",
+                previous_quantity=new_quantity - remaining,
+                new_quantity=new_quantity
+            )
+            await db.stock_movements.insert_one(movement.model_dump())
+            await check_and_create_alerts(Product(**{k: v for k, v in product.items() if k != "_id"}), user.user_id, store_id=result.get("store_id") or user.active_store_id)
 
-    return {"message": f"Statut mis à jour: {status_data.status}"}
+    return {"message": f"Statut mis à jour : {status_data.status}"}
 
 class PartialDeliveryItem(BaseModel):
     item_id: str
@@ -34252,7 +34325,6 @@ async def receive_partial_delivery(
     request: Request,
     user: User = Depends(require_permission("stock", "write"))
 ):
-    # Idempotency check
     idempotency_key = request.headers.get("X-Idempotency-Key")
     if idempotency_key:
         existing = await db.idempotency_keys.find_one({"key": idempotency_key, "user_id": user.user_id})
@@ -34262,163 +34334,121 @@ async def receive_partial_delivery(
     owner_id = get_owner_id(user)
     order = await db.orders.find_one({"order_id": order_id, "user_id": owner_id}, {"_id": 0})
     order = await backfill_legacy_store_field(
-        db.orders,
-        {"order_id": order_id, "user_id": owner_id},
-        order,
-        user,
-    )
+        db.orders, {"order_id": order_id, "user_id": owner_id}, order, user)
     if not order:
         raise HTTPException(status_code=404, detail="Commande non trouvée")
-    ensure_scoped_document_access(user, order, detail="Acces refuse pour cette commande")
-
+    ensure_scoped_document_access(user, order, detail="Accès refusé pour cette commande")
+    if order.get("is_connected"):
+        raise HTTPException(status_code=400, detail="Commande connectée : validez la réception depuis la confirmation de livraison")
     if order["status"] not in ["confirmed", "shipped", "partially_delivered"]:
         raise HTTPException(status_code=400, detail="La commande doit être confirmée ou expédiée pour recevoir une livraison")
+    if not data.items:
+        raise HTTPException(status_code=400, detail="Indiquez au moins une quantité reçue")
 
-    # Get all order items
     order_items = await db.order_items.find({"order_id": order_id}, {"_id": 0}).to_list(100)
     items_map = {i["item_id"]: i for i in order_items}
+    received_before = dict(order.get("received_items") or {})
+    received_so_far = dict(received_before)
 
-    received_so_far = order.get("received_items", {})
-
+    # Validation complète avant tout mouvement de stock : ligne inconnue,
+    # quantité négative ou supérieure à la commande, prix négatif et
+    # doublon de ligne sont rejetés, rien n'est appliqué à moitié.
+    deltas = []
+    seen_item_ids = set()
     for delivery_item in data.items:
+        if delivery_item.item_id in seen_item_ids:
+            raise HTTPException(status_code=400, detail="Ligne de réception en double")
+        seen_item_ids.add(delivery_item.item_id)
         item = items_map.get(delivery_item.item_id)
         if not item:
-            continue
+            raise HTTPException(status_code=400, detail="Ligne de réception inconnue pour cette commande")
+        if isinstance(delivery_item.received_quantity, bool) or delivery_item.received_quantity < 0:
+            raise HTTPException(status_code=400, detail="Quantité reçue invalide")
+        if delivery_item.actual_unit_price is not None and supplier_reliability.valid_price(delivery_item.actual_unit_price) is None:
+            raise HTTPException(status_code=400, detail="Prix réel invalide")
+        if delivery_item.received_quantity > item["quantity"]:
+            raise HTTPException(status_code=400, detail="Quantité reçue supérieure à la quantité commandée")
+        prev_received = int(received_before.get(delivery_item.item_id, 0) or 0)
+        if delivery_item.received_quantity < prev_received:
+            raise HTTPException(status_code=400, detail="La quantité déjà reçue ne peut pas diminuer")
+        received_so_far[delivery_item.item_id] = delivery_item.received_quantity
+        qty_delta = delivery_item.received_quantity - prev_received
+        if qty_delta > 0:
+            deltas.append((item, qty_delta, delivery_item))
 
-        prev_received = received_so_far.get(delivery_item.item_id, 0)
-        new_received = delivery_item.received_quantity
-        qty_delta = new_received - prev_received  # How much MORE to add to stock
-
-        if qty_delta <= 0:
-            continue
-
-        # Cap at ordered quantity
-        if new_received > item["quantity"]:
-            new_received = item["quantity"]
-            qty_delta = new_received - prev_received
-
-        received_so_far[delivery_item.item_id] = new_received
-
-        # Update product stock
-        product = await db.products.find_one({"product_id": item["product_id"], "user_id": owner_id}, {"_id": 0})
-        if product:
-            old_qty = product["quantity"]
-            new_qty = old_qty + qty_delta
-
-            # WAC: use line's unit_price (or actual_unit_price override) as incoming price
-            override_price = delivery_item.actual_unit_price
-            if override_price is not None and override_price > 0:
-                incoming_price = float(override_price)
-            else:
-                incoming_price = float(item.get("unit_price") or 0)
-            new_wac = None
-            if incoming_price > 0:
-                new_wac = compute_weighted_avg_cost(
-                    old_qty,
-                    float(product.get("purchase_price") or 0),
-                    qty_delta,
-                    incoming_price,
-                )
-
-            update_set = {"quantity": new_qty, "updated_at": datetime.now(timezone.utc)}
-            if new_wac is not None:
-                update_set["purchase_price"] = new_wac
-            await db.products.update_one(
-                {"product_id": item["product_id"]},
-                {"$set": update_set}
-            )
-
-            if new_wac is not None:
-                await db.price_history.insert_one(PriceHistory(
-                    product_id=item["product_id"],
-                    user_id=owner_id,
-                    purchase_price=new_wac,
-                    selling_price=float(product.get("selling_price") or 0),
-                ).model_dump())
-
-            # Create stock movement
-            movement = StockMovement(
-                product_id=item["product_id"],
-                user_id=owner_id,
-                store_id=order.get("store_id") or user.active_store_id,
-                type="in",
-                quantity=qty_delta,
-                reason=f"Réception partielle - Commande {order_id}" + (f" - {data.notes}" if data.notes else ""),
-                previous_quantity=old_qty,
-                new_quantity=new_qty,
-                purchase_price=incoming_price if incoming_price > 0 else None,
-                new_purchase_price=new_wac,
-            )
-            await db.stock_movements.insert_one(movement.model_dump())
-
-            # Check alerts
-            product["quantity"] = new_qty
-            await check_and_create_alerts(Product(**product), owner_id, store_id=order.get("store_id") or user.active_store_id)
-
-    # Determine if fully delivered
-    all_fully_received = True
-    for oi in order_items:
-        if received_so_far.get(oi["item_id"], 0) < oi["quantity"]:
-            all_fully_received = False
-            break
-
+    all_fully_received = all(
+        int(received_so_far.get(oi["item_id"], 0) or 0) >= oi["quantity"] for oi in order_items)
     new_status = "delivered" if all_fully_received else "partially_delivered"
 
-    order_update_query = {"order_id": order_id, "user_id": owner_id}
+    # Revendication atomique sur l'état de réception lu : un rejeu ou un
+    # double appui concurrent échoue au lieu d'ajouter le stock deux fois.
+    claim_query = {"order_id": order_id, "user_id": owner_id, "status": order["status"]}
     if order.get("store_id"):
-        order_update_query["store_id"] = order["store_id"]
-    await db.orders.update_one(
-        order_update_query,
-        {"$set": {
-            "received_items": received_so_far,
-            "status": new_status,
-            "updated_at": datetime.now(timezone.utc)
-        }}
+        claim_query["store_id"] = order["store_id"]
+    if "received_items" in order:
+        claim_query["received_items"] = received_before
+    claimed = await db.orders.find_one_and_update(
+        claim_query,
+        {"$set": {"received_items": received_so_far, "status": new_status,
+                  "updated_at": datetime.now(timezone.utc)}},
+        return_document=True,
     )
+    if not claimed:
+        raise HTTPException(status_code=409, detail="Cette réception vient d'être enregistrée, rechargez la commande")
+
+    for item, qty_delta, delivery_item in deltas:
+        product = await db.products.find_one(
+            {"product_id": item["product_id"], "user_id": owner_id}, {"_id": 0})
+        if not product:
+            continue
+        old_qty = product["quantity"]
+        override_price = delivery_item.actual_unit_price
+        incoming_price = float(override_price) if override_price is not None and override_price > 0 else float(item.get("unit_price") or 0)
+        new_wac = None
+        if incoming_price > 0:
+            new_wac = compute_weighted_avg_cost(
+                old_qty, float(product.get("purchase_price") or 0), qty_delta, incoming_price)
+        update = {"$inc": {"quantity": qty_delta},
+                  "$set": {"updated_at": datetime.now(timezone.utc)}}
+        if new_wac is not None:
+            update["$set"]["purchase_price"] = new_wac
+        updated = await db.products.find_one_and_update(
+            {"product_id": item["product_id"], "user_id": owner_id}, update, return_document=True)
+        if not updated:
+            continue
+        new_qty = updated["quantity"]
+        if new_wac is not None:
+            await db.price_history.insert_one(PriceHistory(
+                product_id=item["product_id"], user_id=owner_id,
+                purchase_price=new_wac,
+                selling_price=float(product.get("selling_price") or 0),
+            ).model_dump())
+        movement = StockMovement(
+            product_id=item["product_id"], user_id=owner_id,
+            store_id=order.get("store_id") or user.active_store_id,
+            type="in", quantity=qty_delta,
+            reason=f"Réception partielle - Commande {order_id}" + (f" - {data.notes}" if data.notes else ""),
+            previous_quantity=new_qty - qty_delta, new_quantity=new_qty,
+            purchase_price=incoming_price if incoming_price > 0 else None,
+            new_purchase_price=new_wac,
+        )
+        await db.stock_movements.insert_one(movement.model_dump())
+        await check_and_create_alerts(
+            Product(**{k: v for k, v in updated.items() if k != "_id"}),
+            owner_id, store_id=order.get("store_id") or user.active_store_id)
 
     await log_activity(user, "partial_delivery", "orders", f"Réception {'complète' if all_fully_received else 'partielle'} - Commande {order_id}")
-
     response_data = {
         "message": f"Réception {'complète' if all_fully_received else 'partielle'} enregistrée",
         "status": new_status,
-        "received_items": received_so_far
+        "received_items": received_so_far,
     }
-
     if idempotency_key:
         await db.idempotency_keys.insert_one({
-            "key": idempotency_key,
-            "user_id": user.user_id,
-            "response": response_data,
-            "created_at": datetime.now(timezone.utc)
+            "key": idempotency_key, "user_id": user.user_id,
+            "response": response_data, "created_at": datetime.now(timezone.utc),
         })
-
     return response_data
-
-@api_router.put("/supplier/orders/{order_id}/status")
-async def update_supplier_order_status(order_id: str, status_data: OrderStatusUpdate, user: User = Depends(require_supplier)):
-    valid_statuses = ["confirmed", "shipped", "partially_delivered", "delivered", "cancelled"]
-    if status_data.status not in valid_statuses:
-        raise HTTPException(status_code=400, detail="Statut invalide")
-
-    result = await db.orders.find_one_and_update(
-        {"order_id": order_id, "supplier_user_id": user.user_id, "is_connected": True},
-        {"$set": {"status": status_data.status, "updated_at": datetime.now(timezone.utc)}},
-        return_document=True
-    )
-
-    if not result:
-        raise HTTPException(status_code=404, detail="Commande non trouvée")
-
-    # Notify shopkeeper of status change
-    await notification_service.notify_user(
-        db,
-        result["user_id"],
-        "Mise à jour Marketplace",
-        f"Votre commande {order_id} est passée au statut: {status_data.status}",
-        caller_owner_id=get_owner_id(user)
-    )
-
-    return {"message": "Statut mis à jour"}
 
 @api_router.delete("/orders/{order_id}", dependencies=[Depends(require_suppliers_module)])
 async def delete_order(order_id: str, user: User = Depends(require_procurement_access("write"))):
@@ -35418,38 +35448,65 @@ async def get_supplier_orders(
 
 @api_router.put("/supplier/orders/{order_id}/status")
 async def supplier_update_order_status(order_id: str, status_data: OrderStatusUpdate, user: User = Depends(require_supplier)):
-    logger.info(f"Supplier {user.user_id} updating order {order_id} to status {status_data.status}")
-    valid_transitions = {
-        "pending": ["confirmed", "cancelled"],
-        "confirmed": ["shipped"],
-        "shipped": [], # Supplier cannot mark as delivered
-    }
-
-    order = await db.orders.find_one({"order_id": order_id, "supplier_user_id": user.user_id, "is_connected": True}, {"_id": 0})
+    order = await db.orders.find_one(
+        {"order_id": order_id, "supplier_user_id": user.user_id, "is_connected": True}, {"_id": 0})
     if not order:
-        logger.warning(f"Order {order_id} not found for supplier {user.user_id}")
         raise HTTPException(status_code=404, detail="Commande non trouvée")
+    if not supplier_reliability.transition_allowed(
+            supplier_reliability.SUPPLIER_TRANSITIONS, order.get("status"), status_data.status):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Transition invalide pour le fournisseur : {order.get('status')} -> {status_data.status}. Le commerçant doit valider la livraison.")
 
-    allowed = valid_transitions.get(order["status"], [])
-    if status_data.status not in allowed:
-        raise HTTPException(status_code=400, detail=f"Transition invalide pour le fournisseur: {order['status']} -> {status_data.status}. Le commerçant doit valider la livraison.")
+    items = []
+    if status_data.status == "shipped":
+        items = await db.order_items.find({"order_id": order_id}, {"_id": 0}).to_list(100)
+        if not items:
+            raise HTTPException(status_code=400, detail="Commande sans ligne : expédition impossible")
 
-    await db.orders.update_one(
-        {"order_id": order_id},
-        {"$set": {"status": status_data.status, "updated_at": datetime.now(timezone.utc)}}
+    # Revendication atomique : l'expédition (et donc le décrément du stock
+    # fournisseur) ne peut être appliquée qu'une seule fois.
+    claimed = await db.orders.find_one_and_update(
+        {"order_id": order_id, "supplier_user_id": user.user_id,
+         "is_connected": True, "status": order.get("status")},
+        {"$set": {"status": status_data.status, "updated_at": datetime.now(timezone.utc)}},
+        return_document=True,
     )
+    if not claimed:
+        raise HTTPException(status_code=409, detail="Cette commande vient de changer de statut, rechargez-la")
 
-    # Send push notification to shopkeeper
+    if status_data.status == "shipped":
+        totals = supplier_reliability.aggregate_quantities(items)
+        decremented = []
+        for catalog_id, quantity in totals.items():
+            updated = await db.catalog_products.find_one_and_update(
+                {"catalog_id": catalog_id, "supplier_user_id": user.user_id,
+                 "stock_available": {"$gte": quantity}},
+                {"$inc": {"stock_available": -quantity},
+                 "$set": {"updated_at": datetime.now(timezone.utc)}},
+                return_document=True,
+            )
+            if not updated:
+                # Stock devenu insuffisant depuis la commande : on annule
+                # l'expédition et on rend les décréments déjà faits.
+                for done_id, done_quantity in decremented:
+                    await db.catalog_products.update_one(
+                        {"catalog_id": done_id, "supplier_user_id": user.user_id},
+                        {"$inc": {"stock_available": done_quantity}})
+                await db.orders.update_one(
+                    {"order_id": order_id, "status": "shipped"},
+                    {"$set": {"status": order.get("status"),
+                              "updated_at": datetime.now(timezone.utc)}})
+                raise HTTPException(
+                    status_code=409,
+                    detail="Stock fournisseur insuffisant pour expédier cette commande : ajustez votre catalogue")
+            decremented.append((catalog_id, quantity))
+
     await notification_service.notify_user(
-        db,
-        order["user_id"],
-        "Commande mise à jour",
-        f"Votre commande {order_id} est maintenant: {status_data.status}",
-        caller_owner_id=get_owner_id(user)
-    )
-
-    return {"message": f"Statut mis à jour par le fournisseur: {status_data.status}"}
-
+        db, order["user_id"], "Commande mise à jour",
+        f"Votre commande {order_id} est maintenant : {status_data.status}",
+        caller_owner_id=get_owner_id(user))
+    return {"message": f"Statut mis à jour par le fournisseur : {status_data.status}"}
 
 # ── Supplier Invoices ──────────────────────────────────────────────
 
@@ -35724,14 +35781,15 @@ async def search_marketplace_suppliers(
     query: Dict[str, Any] = {"$and": filters} if filters else {}
     profiles = await db.supplier_profiles.find(query, {"_id": 0}).sort("rating_average", -1).to_list(50)
 
-    # Enrich with catalog count
+    # Profil public limité aux champs nécessaires : ni téléphone, ni
+    # adresse précise, ni mentions légales de facture.
+    public_profiles = []
     for profile in profiles:
-        catalog_count = await db.catalog_products.count_documents(
-            published_catalog_query({"supplier_user_id": profile["user_id"]})
-        )
-        profile["catalog_count"] = catalog_count
-
-    return profiles
+        public = supplier_reliability.public_supplier_profile(profile)
+        public["catalog_count"] = await db.catalog_products.count_documents(
+            published_catalog_query({"supplier_user_id": profile["user_id"]}))
+        public_profiles.append(public)
+    return public_profiles
 
 @api_router.get("/marketplace/suppliers/{supplier_user_id}", dependencies=[Depends(require_suppliers_module)])
 async def get_marketplace_supplier(supplier_user_id: str, user: User = Depends(require_auth)):
@@ -35753,7 +35811,7 @@ async def get_marketplace_supplier(supplier_user_id: str, user: User = Depends(r
         r["shopkeeper_name"] = raters_map.get(r["shopkeeper_user_id"], "Anonyme")
 
     return {
-        "profile": profile,
+        "profile": supplier_reliability.public_supplier_profile(profile),
         "catalog": catalog,
         "ratings": ratings
     }
@@ -38697,6 +38755,9 @@ class DeliveryMappingItem(BaseModel):
     product_id: Optional[str] = None     # existing product to link to
     create_new: bool = False              # create a new inventory product
     stock_already_recorded: bool = False
+    # Prix de vente saisi par le commerçant à la réception. Obligatoire pour
+    # un nouveau produit : aucun prix n'est inventé (jamais +30 %).
+    selling_price: Optional[float] = None
 
 class ConfirmDeliveryRequest(BaseModel):
     mappings: List[DeliveryMappingItem]
@@ -38906,44 +38967,89 @@ Réponds UNIQUEMENT avec un JSON valide (pas de markdown, pas de texte autour), 
 
 @api_router.post("/orders/{order_id}/confirm-delivery", dependencies=[Depends(require_suppliers_module)])
 async def confirm_delivery(order_id: str, data: ConfirmDeliveryRequest, user: User = Depends(require_permission("stock", "write"))):
-    """Confirm marketplace delivery with product mappings and stock updates."""
+    """Valide la réception d'une commande connectée, une seule fois."""
     owner_id = get_owner_id(user)
     order = await db.orders.find_one({"order_id": order_id, "user_id": owner_id}, {"_id": 0})
     order = await backfill_legacy_store_field(
-        db.orders,
-        {"order_id": order_id, "user_id": owner_id},
-        order,
-        user,
-    )
+        db.orders, {"order_id": order_id, "user_id": owner_id}, order, user)
     if not order:
         raise HTTPException(status_code=404, detail="Commande non trouvée")
-    ensure_scoped_document_access(user, order, detail="Acces refuse pour cette commande")
+    ensure_scoped_document_access(user, order, detail="Accès refusé pour cette commande")
     if not order.get("is_connected"):
         raise HTTPException(status_code=400, detail="Cette commande n'est pas une commande marketplace")
-    if order.get("status") == "delivered":
-        raise HTTPException(status_code=400, detail="Cette commande a déjà été livrée")
+    if order.get("status") not in ("shipped", "partially_delivered"):
+        raise HTTPException(status_code=400, detail="Seule une commande expédiée peut être réceptionnée")
 
     items = await db.order_items.find({"order_id": order_id}, {"_id": 0}).to_list(100)
-    items_map = {i["product_id"]: i for i in items}
+    if not items:
+        raise HTTPException(status_code=400, detail="Commande sans ligne : réception impossible")
+    items_map = {}
+    for item in items:
+        # Plusieurs lignes du même produit catalogue sont regroupées :
+        # la réception les compte une fois, en quantité totale.
+        if item["product_id"] in items_map:
+            items_map[item["product_id"]] = {
+                **items_map[item["product_id"]],
+                "quantity": items_map[item["product_id"]]["quantity"] + item["quantity"],
+            }
+        else:
+            items_map[item["product_id"]] = dict(item)
 
-    # Get catalog product details for potential new product creation
-    catalog_ids = [m.catalog_id for m in data.mappings]
-    catalog_prods = await db.catalog_products.find({"catalog_id": {"$in": catalog_ids}}, {"_id": 0}).to_list(100)
-    catalog_map = {p["catalog_id"]: p for p in catalog_prods}
+    # Validation complète avant tout mouvement : chaque ligne commandée est
+    # traitée exactement une fois, prix de vente saisi pour tout nouveau
+    # produit, produit existant bien dans l'inventaire du commerçant.
+    mapping_ids = [m.catalog_id for m in data.mappings]
+    if len(mapping_ids) != len(set(mapping_ids)):
+        raise HTTPException(status_code=400, detail="Produit en double dans la réception")
+    if set(mapping_ids) != set(items_map):
+        raise HTTPException(status_code=400, detail="La réception doit traiter toutes les lignes de la commande, et elles seules")
+
+    catalog_prods = await db.catalog_products.find(
+        {"catalog_id": {"$in": mapping_ids}}, {"_id": 0}).to_list(100)
+    catalog_map = {prod["catalog_id"]: prod for prod in catalog_prods}
+
+    for mapping in data.mappings:
+        if mapping.create_new and mapping.product_id:
+            raise HTTPException(status_code=400, detail="Choisissez un produit existant ou une création, pas les deux")
+        if not mapping.create_new and not mapping.product_id:
+            raise HTTPException(status_code=400, detail="Associez chaque produit reçu à votre inventaire")
+        if mapping.selling_price is not None and supplier_reliability.valid_price(mapping.selling_price) is None:
+            raise HTTPException(status_code=400, detail="Prix de vente invalide")
+        if mapping.create_new:
+            if mapping.selling_price is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Saisissez le prix de vente du nouveau produit : aucun prix n'est inventé")
+            if mapping.stock_already_recorded:
+                raise HTTPException(status_code=400, detail="Un nouveau produit ne peut pas avoir un stock déjà enregistré")
+        else:
+            product = await db.products.find_one(
+                {"product_id": mapping.product_id, "user_id": owner_id}, {"_id": 0, "product_id": 1})
+            if not product:
+                raise HTTPException(status_code=400, detail="Produit associé introuvable dans votre inventaire")
+
+    # Revendication atomique de la réception : double appui, rejeu hors
+    # ligne ou second appareil ne peuvent pas ajouter le stock deux fois.
+    claim_query = {"order_id": order_id, "user_id": owner_id, "status": order.get("status")}
+    if order.get("store_id"):
+        claim_query["store_id"] = order["store_id"]
+    received_items = {item["item_id"]: item["quantity"] for item in items}
+    claimed = await db.orders.find_one_and_update(
+        claim_query,
+        {"$set": {"status": "delivered", "received_items": received_items,
+                  "updated_at": datetime.now(timezone.utc)}},
+        return_document=True,
+    )
+    if not claimed:
+        raise HTTPException(status_code=409, detail="Cette réception vient d'être enregistrée, rechargez la commande")
 
     results = []
     for mapping in data.mappings:
-        item = items_map.get(mapping.catalog_id)
-        if not item:
-            continue
-
+        item = items_map[mapping.catalog_id]
         target_product_id = mapping.product_id
 
         if mapping.create_new:
-            # Create a new product in shopkeeper's inventory from catalog product
             cat_prod = catalog_map.get(mapping.catalog_id, {})
-
-            # Try to find or create category
             cat_name = cat_prod.get("category", "")
             category_id = None
             if cat_name:
@@ -38956,71 +39062,61 @@ async def confirm_delivery(order_id: str, data: ConfirmDeliveryRequest, user: Us
                     category_id = new_cat.category_id
 
             new_product = Product(
-                name=cat_prod.get("name", item.get("product_name", "Nouveau produit")),
+                name=cat_prod.get("name") or item.get("product_name") or "Nouveau produit",
                 category_id=category_id,
                 subcategory=cat_prod.get("subcategory", ""),
                 quantity=item["quantity"],
                 unit=cat_prod.get("unit", "pièce"),
                 purchase_price=item["unit_price"],
-                selling_price=round(item["unit_price"] * 1.3, 2),  # 30% margin by default
+                selling_price=mapping.selling_price,
                 source_catalog_id=mapping.catalog_id,
                 user_id=owner_id,
                 store_id=order.get("store_id") or user.active_store_id,
             )
             await db.products.insert_one(new_product.model_dump())
             target_product_id = new_product.product_id
-
-            # Create stock movement for new product
             movement = StockMovement(
-                product_id=new_product.product_id,
-                user_id=owner_id,
+                product_id=new_product.product_id, user_id=owner_id,
                 store_id=order.get("store_id") or user.active_store_id,
-                type="in",
-                quantity=item["quantity"],
+                type="in", quantity=item["quantity"],
                 reason=f"Commande {order_id} — nouveau produit créé",
-                previous_quantity=0,
-                new_quantity=item["quantity"]
-            )
+                previous_quantity=0, new_quantity=item["quantity"])
             await db.stock_movements.insert_one(movement.model_dump())
-
             results.append({"catalog_id": mapping.catalog_id, "action": "created", "product_id": target_product_id})
 
         elif target_product_id:
-            # Link to existing product and update stock
-            product = await db.products.find_one({"product_id": target_product_id, "user_id": owner_id}, {"_id": 0})
-            if product:
-                if mapping.stock_already_recorded:
-                    await db.products.update_one(
-                        {"product_id": target_product_id},
-                        {"$set": {"updated_at": datetime.now(timezone.utc)}}
-                    )
-                    await check_and_create_alerts(Product(**product), owner_id, store_id=order.get("store_id") or user.active_store_id)
-                    results.append({"catalog_id": mapping.catalog_id, "action": "linked_existing_stock", "product_id": target_product_id})
-                else:
-                    new_qty = product["quantity"] + item["quantity"]
-                    await db.products.update_one(
-                        {"product_id": target_product_id},
-                        {"$set": {"quantity": new_qty, "updated_at": datetime.now(timezone.utc)}}
-                    )
-
+            if mapping.stock_already_recorded:
+                update = {"$set": {"updated_at": datetime.now(timezone.utc)}}
+                if mapping.selling_price is not None:
+                    update["$set"]["selling_price"] = mapping.selling_price
+                updated = await db.products.find_one_and_update(
+                    {"product_id": target_product_id, "user_id": owner_id}, update, return_document=True)
+                if updated:
+                    await check_and_create_alerts(
+                        Product(**{k: v for k, v in updated.items() if k != "_id"}),
+                        owner_id, store_id=order.get("store_id") or user.active_store_id)
+                results.append({"catalog_id": mapping.catalog_id, "action": "linked_existing_stock", "product_id": target_product_id})
+            else:
+                update = {"$inc": {"quantity": item["quantity"]},
+                          "$set": {"updated_at": datetime.now(timezone.utc)}}
+                if mapping.selling_price is not None:
+                    update["$set"]["selling_price"] = mapping.selling_price
+                updated = await db.products.find_one_and_update(
+                    {"product_id": target_product_id, "user_id": owner_id}, update, return_document=True)
+                if updated:
+                    new_qty = updated["quantity"]
                     movement = StockMovement(
-                        product_id=target_product_id,
-                        user_id=owner_id,
+                        product_id=target_product_id, user_id=owner_id,
                         store_id=order.get("store_id") or user.active_store_id,
-                        type="in",
-                        quantity=item["quantity"],
+                        type="in", quantity=item["quantity"],
                         reason=f"Commande {order_id} livrée",
-                        previous_quantity=product["quantity"],
-                        new_quantity=new_qty
-                    )
+                        previous_quantity=new_qty - item["quantity"], new_quantity=new_qty)
                     await db.stock_movements.insert_one(movement.model_dump())
+                    await check_and_create_alerts(
+                        Product(**{k: v for k, v in updated.items() if k != "_id"}),
+                        owner_id, store_id=order.get("store_id") or user.active_store_id)
+                results.append({"catalog_id": mapping.catalog_id, "action": "linked", "product_id": target_product_id})
 
-                    product["quantity"] = new_qty
-                    await check_and_create_alerts(Product(**product), owner_id, store_id=order.get("store_id") or user.active_store_id)
-
-                    results.append({"catalog_id": mapping.catalog_id, "action": "linked", "product_id": target_product_id})
-
-        # Save mapping for future orders
         if target_product_id:
             await db.catalog_product_mappings.update_one(
                 {"user_id": owner_id, "catalog_id": mapping.catalog_id},
@@ -39029,19 +39125,10 @@ async def confirm_delivery(order_id: str, data: ConfirmDeliveryRequest, user: Us
                     "product_id": target_product_id,
                     "user_id": owner_id,
                     "catalog_id": mapping.catalog_id,
-                    "created_at": datetime.now(timezone.utc)
+                    "created_at": datetime.now(timezone.utc),
                 }},
-                upsert=True
+                upsert=True,
             )
-
-    # Mark order as delivered
-    order_update_query = {"order_id": order_id, "user_id": owner_id}
-    if order.get("store_id"):
-        order_update_query["store_id"] = order["store_id"]
-    await db.orders.update_one(
-        order_update_query,
-        {"$set": {"status": "delivered", "updated_at": datetime.now(timezone.utc)}}
-    )
 
     return {"message": "Livraison confirmée", "results": results}
 
@@ -39704,31 +39791,64 @@ async def list_conversations(user: User = Depends(require_auth)):
     convos = await db.conversations.find(query, {"_id": 0}).sort("last_message_at", -1).to_list(100)
     return convos
 
+async def _verified_supplier_relation(shopkeeper_id: str, supplier_id: str) -> bool:
+    """Relation vérifiée entre un commerçant et un fournisseur connecté :
+    fiche fournisseur liée et active, ou commande connectée entre eux.
+    Sans relation, pas de conversation (anti-spam et anti-usurpation)."""
+    linked = await db.suppliers.find_one(
+        {"user_id": shopkeeper_id, "linked_user_id": supplier_id, "is_active": True},
+        {"_id": 0, "supplier_id": 1})
+    if linked:
+        return True
+    order = await db.orders.find_one(
+        {"user_id": shopkeeper_id, "supplier_user_id": supplier_id, "is_connected": True},
+        {"_id": 0, "order_id": 1})
+    return bool(order)
+
+
 @api_router.post("/conversations")
 async def create_or_get_conversation(
     partner_id: str = Query(..., description="The user_id of the other party"),
     partner_name: str = Query("", description="Name of the other party"),
     user: User = Depends(require_auth)
 ):
-    """Create a new conversation or return existing one"""
-    # Check if conversation already exists between these two users
-    existing = await db.conversations.find_one({
-        "$or": [
-            {"shopkeeper_id": user.user_id, "supplier_id": partner_id},
-            {"shopkeeper_id": partner_id, "supplier_id": user.user_id},
-        ]
-    }, {"_id": 0})
+    """Crée ou retrouve la conversation, seulement entre relation vérifiée.
+    Les noms affichés viennent de la base, jamais du téléphone."""
+    if partner_id == user.user_id:
+        raise HTTPException(status_code=400, detail="Conversation avec soi-même impossible")
+    partner = await db.users.find_one({"user_id": partner_id}, {"_id": 0, "name": 1, "role": 1})
+    if not partner:
+        raise HTTPException(status_code=404, detail="Correspondant introuvable")
 
+    if user.role == "supplier":
+        if partner.get("role") not in ("shopkeeper", "admin", "superadmin"):
+            raise HTTPException(status_code=403, detail="Conversation réservée aux commerçants en relation avec vous")
+        shopkeeper_id, supplier_id = partner_id, user.user_id
+        shopkeeper_name, supplier_name = partner.get("name") or "Commerçant", user.name
+    else:
+        if partner.get("role") != "supplier":
+            raise HTTPException(status_code=403, detail="Conversation réservée aux fournisseurs en relation avec vous")
+        shopkeeper_id, supplier_id = get_owner_id(user), partner_id
+        shopkeeper_name = user.name
+        profile = await db.supplier_profiles.find_one(
+            {"user_id": partner_id}, {"_id": 0, "company_name": 1})
+        supplier_name = (profile or {}).get("company_name") or partner.get("name") or "Fournisseur"
+
+    if not await _verified_supplier_relation(shopkeeper_id, supplier_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Ajoutez d'abord ce fournisseur à vos fournisseurs ou passez une commande pour discuter avec lui")
+
+    existing = await db.conversations.find_one(
+        {"shopkeeper_id": shopkeeper_id, "supplier_id": supplier_id}, {"_id": 0})
     if existing:
         return existing
 
-    # Determine roles
-    is_supplier = user.role == "supplier"
     convo = Conversation(
-        shopkeeper_id=partner_id if is_supplier else user.user_id,
-        shopkeeper_name=partner_name if is_supplier else user.name,
-        supplier_id=user.user_id if is_supplier else partner_id,
-        supplier_name=user.name if is_supplier else partner_name,
+        shopkeeper_id=shopkeeper_id,
+        shopkeeper_name=shopkeeper_name,
+        supplier_id=supplier_id,
+        supplier_name=supplier_name,
     )
     await db.conversations.insert_one(convo.model_dump())
     return convo.model_dump()
@@ -39773,6 +39893,10 @@ async def send_message(conversation_id: str, msg: ChatMessageCreate, user: User 
     })
     if not convo:
         raise HTTPException(status_code=404, detail="Conversation non trouvée")
+    if not await _verified_supplier_relation(convo.get("shopkeeper_id"), convo.get("supplier_id")):
+        raise HTTPException(status_code=403, detail="Relation fournisseur inactive : envoi impossible")
+    if not msg.content or not msg.content.strip():
+        raise HTTPException(status_code=400, detail="Message vide")
 
     is_supplier = user.user_id == convo.get("supplier_id")
 
@@ -40609,6 +40733,17 @@ async def delete_account(
     ) if user.role in ["shopkeeper", "superadmin", "admin"] else None
     await deleted_accounts.archive_deleted_account(db, user_doc, archived_account, deleted_accounts.ORIGIN_SELF)
 
+    # Fournisseur : le catalogue et le profil public partent avec le compte,
+    # sinon ses produits resteraient commandables après suppression.
+    if user.role == "supplier":
+        await db.catalog_products.delete_many({"supplier_user_id": user.user_id})
+        await db.supplier_profiles.delete_many({"user_id": user.user_id})
+        await db.supplier_ratings.delete_many({"supplier_user_id": user.user_id})
+        await db.user_sessions.delete_many({"user_id": user.user_id})
+        await db.users.delete_one({"user_id": user.user_id})
+        await db.credentials.delete_one({"user_id": user.user_id})
+        return {"message": "Compte fournisseur, catalogue et profil supprimés."}
+
     # If user is a staff member, just delete the user entry and sessions
     if user.role not in ["shopkeeper", "superadmin", "admin"]:
          await db.user_sessions.delete_many({"user_id": user.user_id})
@@ -40640,8 +40775,9 @@ async def delete_account(
     for col in collections_to_wipe:
         await db[col].delete_many({"user_id": owner_id})
 
-    # B. Catalog products (supplier side)
+    # B. Catalog products and public profile (supplier side)
     await db.catalog_products.delete_many({"supplier_user_id": owner_id})
+    await db.supplier_profiles.delete_many({"user_id": owner_id})
 
     # C. Sub-users
     await db.users.delete_many({"parent_user_id": owner_id})

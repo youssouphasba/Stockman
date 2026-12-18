@@ -37,6 +37,7 @@ type Decision = {
   product_name?: string;
   create_new: boolean;
   stock_already_recorded?: boolean;
+  selling_price?: string;
 };
 
 export default function DeliveryConfirmationModal({
@@ -138,6 +139,18 @@ export default function DeliveryConfirmationModal({
   }
 
   async function handleConfirm() {
+    // Prix de vente saisi par le commerçant pour tout nouveau produit :
+    // jamais de prix inventé ni pré-rempli.
+    for (const s of suggestions) {
+      const d = decisions[s.catalog_id];
+      if (d?.create_new) {
+        const price = Number(String(d.selling_price ?? '').replace(',', '.'));
+        if (!d.selling_price?.trim() || !Number.isFinite(price) || price < 0) {
+          Alert.alert(t('common.error'), `Saisissez le prix de vente de « ${s.catalog_name} ».`);
+          return;
+        }
+      }
+    }
     setSubmitting(true);
     try {
       const mappings: DeliveryMappingItem[] = suggestions.map((s) => {
@@ -147,6 +160,9 @@ export default function DeliveryConfirmationModal({
           product_id: d?.product_id,
           create_new: d?.create_new ?? false,
           stock_already_recorded: d?.stock_already_recorded ?? false,
+          selling_price: d?.create_new
+            ? Number(String(d.selling_price ?? '').replace(',', '.'))
+            : undefined,
         };
       });
 
@@ -324,6 +340,19 @@ export default function DeliveryConfirmationModal({
                             </View>
                           )}
                         </View>
+                        {decision?.create_new && (
+                          <TextInput
+                            style={[styles.searchInput, { color: colors.text, borderColor: colors.divider, borderWidth: 1, borderRadius: BorderRadius.md, marginTop: Spacing.sm }]}
+                            placeholder="Prix de vente du nouveau produit"
+                            placeholderTextColor={colors.textMuted}
+                            keyboardType="decimal-pad"
+                            value={decision.selling_price ?? ''}
+                            onChangeText={(value) => setDecisions((prev) => ({
+                              ...prev,
+                              [s.catalog_id]: { ...prev[s.catalog_id], create_new: true, selling_price: value },
+                            }))}
+                          />
+                        )}
                       </View>
                     );
                   })}

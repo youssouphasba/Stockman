@@ -12,6 +12,7 @@ type Decision = {
     product_id?: string;
     product_name?: string;
     create_new: boolean;
+    selling_price?: string;
 };
 
 type Props = {
@@ -134,6 +135,18 @@ export default function DeliveryConfirmationModal({ isOpen, orderId, onClose, on
 
     const handleConfirm = async () => {
         if (!orderId) return;
+        // Prix de vente saisi par le commerçant pour tout nouveau produit :
+        // jamais de prix inventé ni pré-rempli.
+        for (const suggestion of suggestions) {
+            const decision = decisions[suggestion.catalog_id];
+            if (decision?.create_new) {
+                const price = Number(String(decision.selling_price ?? '').replace(',', '.'));
+                if (!decision.selling_price?.trim() || !Number.isFinite(price) || price < 0) {
+                    window.alert(`Saisissez le prix de vente de « ${suggestion.catalog_name} ».`);
+                    return;
+                }
+            }
+        }
         setSubmitting(true);
         try {
             const mappings: DeliveryMappingItem[] = suggestions.map((suggestion) => {
@@ -142,6 +155,9 @@ export default function DeliveryConfirmationModal({ isOpen, orderId, onClose, on
                     catalog_id: suggestion.catalog_id,
                     product_id: decision?.product_id,
                     create_new: decision?.create_new ?? false,
+                    selling_price: decision?.create_new
+                        ? Number(String(decision.selling_price ?? '').replace(',', '.'))
+                        : undefined,
                 };
             });
             await ordersApi.confirmDelivery(orderId, mappings);
@@ -312,6 +328,21 @@ export default function DeliveryConfirmationModal({ isOpen, orderId, onClose, on
                                                         Associer un produit existant
                                                     </button>
                                                 </div>
+                                            )}
+                                            {decision?.create_new && (
+                                                <label className="mt-3 block space-y-2">
+                                                    <span className="text-sm font-semibold text-slate-200">Prix de vente du nouveau produit</span>
+                                                    <input
+                                                        value={decision.selling_price ?? ''}
+                                                        onChange={(event) => setDecisions((current) => ({
+                                                            ...current,
+                                                            [suggestion.catalog_id]: { ...current[suggestion.catalog_id], create_new: true, selling_price: event.target.value },
+                                                        }))}
+                                                        inputMode="decimal"
+                                                        placeholder="Saisissez votre prix de vente"
+                                                        className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none focus:border-primary/50"
+                                                    />
+                                                </label>
                                             )}
                                         </div>
                                     </div>

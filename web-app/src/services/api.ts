@@ -1451,6 +1451,7 @@ export type DeliveryMappingItem = {
     catalog_id: string;
     product_id?: string;
     create_new?: boolean;
+    selling_price?: number;
 };
 
 export type AnalyticsFilterOption = {
