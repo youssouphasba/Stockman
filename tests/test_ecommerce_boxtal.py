@@ -712,6 +712,58 @@ class BoxtalServiceTest(unittest.TestCase):
         self.assertEqual(view["updated_by"], "admin_1")
         self.assertIsNotNone(view["updated_at"])
 
+    # --- Tarifs Boxtal de référence (affichage commerçant) -----------------------
+
+    def test_tarifs_reference_publics_coherents(self):
+        expected = {
+            "MONR-CpourToi": [(0.25, 3.04), (0.5, 3.14), (1, 3.51), (2, 4.90)],
+            "CHRP-Chrono2ShopDirect": [(0.25, 2.99), (0.5, 3.10), (1, 3.66), (2, 4.63)],
+            "CHRP-ChronoShoptoShop": [(0.25, 2.99), (0.5, 3.10), (1, 3.66), (2, 4.63)],
+            "POFR-ColissimoPickupStation": [(0.25, 4.82), (0.5, 5.00), (1, 5.11), (2, 6.16), (5, 8.95)],
+            "COPR-CoprRelaisRelaisNat": [(0.25, 3.70), (1, 4.26)],
+            "POFR-ColissimoAccess": [(0.25, 6.87), (0.5, 7.73), (1, 8.62), (2, 10.49), (5, 12.54)],
+            "POFR-ColissimoExpert": [(0.25, 7.92), (0.5, 8.79), (1, 9.67), (2, 11.53), (5, 13.58)],
+            "MONR-DomicileFrance": [(0.25, 5.10), (0.5, 5.55), (1, 6.33), (1.5, 7.26), (3, 8.54),
+                                    (4, 10.25), (6, 11.11), (8, 13.67), (15, 17.09), (20, 28.21)],
+        }
+        for code, bands in expected.items():
+            rates = ecommerce_boxtal.reference_rates(code)
+            self.assertEqual([(r["max_weight_kg"], r["price_ht"]) for r in rates], bands, code)
+            weights = [r["max_weight_kg"] for r in rates]
+            prices = [r["price_ht"] for r in rates]
+            self.assertEqual(weights, sorted(weights), code)
+            self.assertEqual(prices, sorted(prices), code)
+            self.assertTrue(all(price > 0 for price in prices), code)
+        # Colis Privé relais : bornes publiques seulement, signalé partiel.
+        self.assertTrue(ecommerce_boxtal.reference_rates_partial("COPR-CoprRelaisRelaisNat"))
+        self.assertFalse(ecommerce_boxtal.reference_rates_partial("MONR-CpourToi"))
+
+    def test_tarifs_reference_non_publics_explicites(self):
+        # Aucun tarif public : None explicite, jamais un prix inventé. Chrono
+        # Relais (express) ne reçoit pas les tarifs éco Shop2Shop.
+        for code in ("CHRP-ChronoRelais", "CHRP-Chrono18", "SOGP-RelaisColis",
+                     "UPSE-Standard", "DHLE-DomesticExpress", "LPFR-LettreSuivieNational"):
+            self.assertIsNone(ecommerce_boxtal.reference_rates(code), code)
+            self.assertFalse(ecommerce_boxtal.reference_rates_partial(code), code)
+        priced = {offer["code"] for offer in ecommerce_boxtal.OFFERS_CATALOG
+                  if ecommerce_boxtal.reference_rates(offer["code"]) is not None}
+        self.assertEqual(len(priced), 8)
+
+    def test_status_expose_tarifs_reference_et_meta(self):
+        status = self.service.status(self.account)
+        catalog = {offer["code"]: offer for offer in status["offers_catalog"]}
+        self.assertEqual(catalog["MONR-CpourToi"]["reference_rates"][2],
+                         {"max_weight_kg": 1, "price_ht": 3.51})
+        self.assertIsNone(catalog["CHRP-ChronoRelais"]["reference_rates"])
+        self.assertTrue(catalog["COPR-CoprRelaisRelaisNat"]["reference_rates_partial"])
+        self.assertFalse(catalog["MONR-CpourToi"]["reference_rates_partial"])
+        meta = status["reference_rates_meta"]
+        self.assertEqual(meta["tax"], "HT")
+        self.assertTrue(meta["indicative"])
+        self.assertEqual(meta["as_of"], "2026-11")
+        self.assertEqual(meta["review_by"], "2027-01")
+        self.assertTrue(any("boxtal.com" in source for source in meta["sources"]))
+
 
 if __name__ == "__main__":
     unittest.main()

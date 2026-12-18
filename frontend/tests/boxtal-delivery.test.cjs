@@ -339,3 +339,100 @@ test('Boxtal texts exist in French and English with the same keys, and the guide
   assert.match(read('frontend/utils/ecommerceGuideFeatures.ts'), /ecommerce_boxtal_available/);
   assert.ok(frText('screen_guide.ecommerce.boxtal_description').includes('paiement différé par prélèvement'));
 });
+
+test('Reference rates warn, without blocking, when customer fees are below the estimated Boxtal cost', () => {
+  const s = loadShipping();
+  const pricedCatalog = [
+    { code: 'relay-cheap', label: 'Relais éco', mode: 'relay', platform_enabled: true, reference_rates: [{ max_weight_kg: 0.5, price_ht: 3.14 }, { max_weight_kg: 1, price_ht: 3.51 }, { max_weight_kg: 2, price_ht: 4.9 }] },
+    { code: 'relay-dear', label: 'Relais cher', mode: 'relay', platform_enabled: true, reference_rates: [{ max_weight_kg: 1, price_ht: 5.11 }, { max_weight_kg: 2, price_ht: 6.16 }] },
+    { code: 'relay-locked', label: 'Relais verrouillé', mode: 'relay', platform_enabled: false, reference_rates: [{ max_weight_kg: 1, price_ht: 9.99 }] },
+    { code: 'relay-unknown', label: 'Relais sans tarif public', mode: 'relay', platform_enabled: true, reference_rates: null },
+    { code: 'home-partial', label: 'Domicile partiel', mode: 'home', platform_enabled: true, reference_rates_partial: true, reference_rates: [{ max_weight_kg: 0.25, price_ht: 3.7 }, { max_weight_kg: 1, price_ht: 4.26 }] },
+  ];
+  const draft = s.boxtalDraftFromStatus(status);
+  const withGrids = (offers, relay, home) => ({ ...draft, offers, grids: { relay, home } });
+
+  // Écart : l'offre sélectionnée la plus chère du mode est signalée, avec les montants.
+  const gap = s.boxtalGridWarnings(
+    withGrids(['relay-cheap', 'relay-dear'], [{ max_weight_kg: '1', price: '4,90' }], []),
+    pricedCatalog,
+  );
+  assert.equal(gap.length, 1);
+  assert.equal(gap[0].offer_code, 'relay-dear');
+  assert.equal(gap[0].customer_price, 4.9);
+  assert.equal(gap[0].reference_price_ht, 5.11);
+  assert.equal(gap[0].difference, 0.21);
+  assert.equal(gap[0].partial, false);
+
+  // Égalité ou frais supérieurs : aucun avertissement.
+  assert.deepEqual([...s.boxtalGridWarnings(
+    withGrids(['relay-cheap'], [{ max_weight_kg: '1', price: '3,51' }, { max_weight_kg: '2', price: '5,90' }], []),
+    pricedCatalog,
+  )], []);
+
+  // Offre verrouillée par Stockman, non sélectionnée ou sans tarif public : ignorée.
+  assert.deepEqual([...s.boxtalGridWarnings(
+    withGrids(['relay-locked', 'relay-unknown'], [{ max_weight_kg: '1', price: '1,00' }], []),
+    pricedCatalog,
+  )], []);
+  assert.deepEqual([...s.boxtalGridWarnings(
+    withGrids([], [{ max_weight_kg: '1', price: '1,00' }], []),
+    pricedCatalog,
+  )], []);
+
+  // Au-delà de la dernière tranche publique : pas d'écart chiffré, mention dédiée.
+  const beyondDraft = withGrids(['relay-cheap'], [{ max_weight_kg: '5', price: '4,90' }], []);
+  assert.deepEqual([...s.boxtalGridWarnings(beyondDraft, pricedCatalog)], []);
+  const notes = s.boxtalGridBeyondNotes(beyondDraft, pricedCatalog);
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].offer_code, 'relay-cheap');
+  assert.equal(notes[0].last_public_kg, 2);
+  assert.equal(notes[0].max_weight_kg, 5);
+
+  // Tarif partiel : la borne couvrante sert à l'estimation, signalée partielle.
+  const partial = s.boxtalGridWarnings(
+    withGrids(['home-partial'], [], [{ max_weight_kg: '0,5', price: '4,00' }]),
+    pricedCatalog,
+  );
+  assert.equal(partial.length, 1);
+  assert.equal(partial[0].reference_price_ht, 4.26);
+  assert.equal(partial[0].partial, true);
+
+  // Ligne incomplète en cours de saisie : ignorée, sans erreur.
+  assert.deepEqual([...s.boxtalGridWarnings(
+    withGrids(['relay-dear'], [{ max_weight_kg: '', price: '' }], []),
+    pricedCatalog,
+  )], []);
+
+  // L'avertissement ne bloque jamais la validation des réglages.
+  const valid = {
+    ...draft,
+    offers: ['relay-dear'],
+    grids: { relay: [{ max_weight_kg: '1', price: '1,00' }], home: [] },
+  };
+  assert.deepEqual([...s.validateBoxtalSettings(valid, pricedCatalog)], []);
+  assert.equal(s.boxtalGridWarnings(valid, pricedCatalog).length, 1);
+
+  // Formatage des montants et poids affichés.
+  assert.equal(s.boxtalFormatEuro(3.51, 'fr'), '3,51 €');
+  assert.equal(s.boxtalFormatEuro(3.51, 'en'), '3.51 €');
+  assert.equal(s.boxtalFormatKg(0.25, 'fr'), '0,25');
+  assert.equal(s.boxtalReferenceRateAt(pricedCatalog[0], 0.75).price_ht, 3.51);
+  assert.equal(s.boxtalReferenceRateAt(pricedCatalog[0], 3), null);
+  assert.equal(s.boxtalReferenceRateAt(pricedCatalog[3], 1), null);
+
+  // Les deux écrans affichent coût par offre, avertissement et note HT/datée.
+  for (const file of ['frontend/components/BoxtalSettingsCard.tsx', 'web-app/src/components/BoxtalSettingsPanel.tsx']) {
+    const source = read(file);
+    assert.match(source, /boxtalGridWarnings\(draft, catalog\)/, file);
+    assert.match(source, /boxtalGridBeyondNotes\(draft, catalog\)/, file);
+    assert.match(source, /referenceCostText\(offer\)/, file);
+    for (const key of ['reference_cost', 'reference_not_public', 'reference_partial', 'reference_beyond', 'reference_note', 'grid_warning', 'grid_warning_partial', 'grid_beyond_note']) {
+      assert.ok(source.includes(`boxtal_settings.${key}`), `${file} ${key}`);
+    }
+  }
+  assert.match(frText('boxtal_settings.reference_not_public'), /Tarif Boxtal non public/);
+  assert.match(frText('boxtal_settings.reference_note'), /HT indicatifs France → France, grille publique de novembre 2026/);
+  assert.match(frText('boxtal_settings.reference_note'), /à réviser début janvier 2027/);
+  assert.match(frText('boxtal_settings.grid_warning'), /avertissement seulement/);
+});

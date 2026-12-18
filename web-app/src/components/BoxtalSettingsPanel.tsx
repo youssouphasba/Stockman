@@ -9,11 +9,16 @@ import { ExternalLink, Loader2, Package, Plus, Trash2 } from 'lucide-react';
 import { ecommerce as ecommerceApi, type BoxtalContentCategory, type BoxtalEnvironment, type BoxtalStatus } from '../services/api';
 import {
     boxtalDraftFromStatus,
+    boxtalFormatEuro,
+    boxtalFormatKg,
+    boxtalGridBeyondNotes,
+    boxtalGridWarnings,
     boxtalSettingsPayload,
     boxtalSettingsView,
     toggleBoxtalOffer,
     validateBoxtalSettings,
     type BoxtalMode,
+    type BoxtalOfferCatalogItem,
     type BoxtalSettingsDraft,
 } from '../lib/boxtalShipping';
 import { useFeedback } from './ui/Feedback';
@@ -25,7 +30,7 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
     onNotice: (tone: 'success' | 'error', message: string) => void;
     onStatusChange?: (status: BoxtalStatus | null) => void;
 }) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const { confirm: confirmDialog } = useFeedback();
     const [status, setStatus] = useState<BoxtalStatus | null>(null);
     const [loading, setLoading] = useState(true);
@@ -116,6 +121,25 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
 
     const catalog = status?.offers_catalog || [];
     const missing = draft ? validateBoxtalSettings(draft, catalog) : [];
+    // Écart frais client / coût Boxtal HT estimé : avertissement seulement,
+    // jamais bloquant pour l'enregistrement.
+    const gridWarnings = draft ? boxtalGridWarnings(draft, catalog) : [];
+    const gridBeyondNotes = draft ? boxtalGridBeyondNotes(draft, catalog) : [];
+
+    // Coût de référence affiché à côté de chaque offre, par tranche de poids.
+    const referenceCostText = (offer: BoxtalOfferCatalogItem) => {
+        const rates = offer.reference_rates || [];
+        if (rates.length === 0) return t('boxtal_settings.reference_not_public');
+        const bands = rates.map((rate) => t('boxtal_settings.reference_rate_band', {
+            price: boxtalFormatEuro(rate.price_ht, i18n.language),
+            weight: boxtalFormatKg(rate.max_weight_kg, i18n.language),
+        })).join(' · ');
+        const extras = [
+            offer.reference_rates_partial ? t('boxtal_settings.reference_partial') : '',
+            t('boxtal_settings.reference_beyond', { weight: boxtalFormatKg(rates[rates.length - 1].max_weight_kg, i18n.language) }),
+        ].filter(Boolean).join(' · ');
+        return `${t('boxtal_settings.reference_cost', { rates: bands })} · ${extras}`;
+    };
 
     async function save(event: React.FormEvent) {
         event.preventDefault();
@@ -239,6 +263,26 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
                 <button type="button" onClick={() => updateRows([...rows, { max_weight_kg: '', price: '' }])} className="inline-flex min-h-11 items-center gap-2 rounded-2xl px-3 text-sm font-bold text-primary hover:bg-primary/10">
                     <Plus size={16} aria-hidden="true" />{t('boxtal_settings.grid_add')}
                 </button>
+                {gridWarnings.filter((warning) => warning.mode === mode).map((warning) => (
+                    <p key={`${mode}-warning-${warning.max_weight_kg}`} role="alert" className="rounded-2xl border-l-4 border border-amber-400/40 bg-amber-500/10 p-4 text-sm font-semibold leading-6 text-amber-100">
+                        {t(warning.partial ? 'boxtal_settings.grid_warning_partial' : 'boxtal_settings.grid_warning', {
+                            weight: boxtalFormatKg(warning.max_weight_kg, i18n.language),
+                            customer: boxtalFormatEuro(warning.customer_price, i18n.language),
+                            offer: warning.offer_label,
+                            cost: boxtalFormatEuro(warning.reference_price_ht, i18n.language),
+                            difference: boxtalFormatEuro(warning.difference, i18n.language),
+                        })}
+                    </p>
+                ))}
+                {gridBeyondNotes.filter((note) => note.mode === mode).map((note) => (
+                    <p key={`${mode}-beyond-${note.offer_code}-${note.max_weight_kg}`} className="text-xs text-slate-400">
+                        {t('boxtal_settings.grid_beyond_note', {
+                            weight: boxtalFormatKg(note.max_weight_kg, i18n.language),
+                            last: boxtalFormatKg(note.last_public_kg, i18n.language),
+                            offer: note.offer_label,
+                        })}
+                    </p>
+                ))}
             </div>
         );
     };
@@ -381,6 +425,7 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
                                         <div>
                                             <p className="text-sm font-bold text-white">{offer.label}</p>
                                             <p className="text-xs text-slate-400">{locked ? t('boxtal_settings.offer_platform_disabled') : [t(offer.mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home'), offer.network].filter(Boolean).join(' · ')}</p>
+                                            <p className="text-xs text-slate-400">{referenceCostText(offer)}</p>
                                         </div>
                                         {switchButton(
                                             locked ? `${offer.label} — ${t('boxtal_settings.offer_platform_disabled')}` : offer.label,
@@ -392,6 +437,8 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
                                     );
                                 })}
                             </div>
+
+                            <p className="text-xs leading-5 text-slate-400">{t('boxtal_settings.reference_note')}</p>
 
                             <div className="space-y-4">
                                 <div>
