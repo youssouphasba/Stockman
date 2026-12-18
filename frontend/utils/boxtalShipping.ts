@@ -411,6 +411,25 @@ export function boxtalReferenceRateAt(
   return null;
 }
 
+// Colonnes du tableau grille consultable : tranches de poids standard,
+// lisibles d'un coup d'œil. La cellule donne le coût HT de référence pour
+// un colis de ce poids maximal, ou null (« — » à l'écran) quand le tarif
+// n'est pas public à ce poids : aucun chiffre inventé. Pour un tarif
+// public partiel, seules les bornes exactement connues sont affichées,
+// sans interpolation entre tranches inconnues.
+export const BOXTAL_RATE_GRID_COLUMNS_KG = [0.25, 0.5, 1, 2, 5, 10, 20] as const;
+
+export function boxtalRateGridCell(offer: BoxtalOfferCatalogItem, weightKg: number): number | null {
+  const rates = offer.reference_rates || [];
+  if (rates.length === 0) return null;
+  if (offer.reference_rates_partial) {
+    const exact = rates.find((rate) => rate.max_weight_kg === weightKg);
+    return exact ? exact.price_ht : null;
+  }
+  const rate = boxtalReferenceRateAt(offer, weightKg);
+  return rate ? rate.price_ht : null;
+}
+
 const selectedEnabledOffers = (draft: BoxtalSettingsDraft, catalog: BoxtalOfferCatalogItem[], mode: BoxtalMode) =>
   catalog.filter((offer) => offer.mode === mode && offer.platform_enabled !== false && draft.offers.includes(offer.code));
 

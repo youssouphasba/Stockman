@@ -13,6 +13,8 @@ import {
     boxtalFormatKg,
     boxtalGridBeyondNotes,
     boxtalGridWarnings,
+    boxtalRateGridCell,
+    BOXTAL_RATE_GRID_COLUMNS_KG,
     boxtalSettingsPayload,
     boxtalSettingsView,
     toggleBoxtalOffer,
@@ -446,11 +448,36 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
                                 {(['relay', 'home'] as const).map((mode) => (
                                     <div key={mode} className="space-y-1">
                                         <p className="text-sm font-semibold text-white">{t(mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home')}</p>
-                                        {catalog.filter((offer) => offer.mode === mode).map((offer) => (
-                                            <p key={offer.code} className="text-xs text-slate-400">{offer.label} — {referenceCostText(offer)}</p>
-                                        ))}
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full min-w-[640px] border-collapse text-xs">
+                                                <thead>
+                                                    <tr className="border-b border-slate-700 text-left text-slate-400">
+                                                        <th className="py-1 pr-3 font-bold">{t(mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home')}</th>
+                                                        {BOXTAL_RATE_GRID_COLUMNS_KG.map((weight) => (
+                                                            <th key={weight} className="py-1 pl-3 text-right font-bold">{t('boxtal_settings.rate_grid_weight_col', { weight: boxtalFormatKg(weight, i18n.language) })}</th>
+                                                        ))}
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {catalog.filter((offer) => offer.mode === mode && offer.platform_enabled !== false).map((offer) => (
+                                                        <tr key={offer.code} className="border-b border-slate-800 text-slate-200">
+                                                            <td className="py-1 pr-3 font-semibold text-white">{offer.label}</td>
+                                                            {BOXTAL_RATE_GRID_COLUMNS_KG.map((weight) => {
+                                                                const cell = boxtalRateGridCell(offer, weight);
+                                                                return (
+                                                                    <td key={weight} className="py-1 pl-3 text-right">
+                                                                        {cell === null ? '—' : boxtalFormatEuro(cell, i18n.language)}
+                                                                    </td>
+                                                                );
+                                                            })}
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
                                     </div>
                                 ))}
+                                <p className="text-xs leading-5 text-slate-400">{t('boxtal_settings.rate_grid_table_note')}</p>
                                 <a
                                     href={status?.reference_rates_meta?.official_grid_pdf_url || 'https://resource.boxtal.com/documents/tarifs/tarifs-boxtal.pdf'}
                                     target="_blank"
