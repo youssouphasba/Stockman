@@ -2,6 +2,24 @@
 import { formatMinorAmount } from './orderPayment';
 
 /**
+ * Décimales à afficher pour un montant : jamais d'arrondi à l'unité.
+ * 1 204,90 € garde ses centimes ; un montant rond reste sans décimales ;
+ * les devises sans subdivision (FCFA, yen…) restent sans décimales.
+ */
+export function moneyFractionDigits(amount: number, currency: string = 'XOF'): number {
+    let minorDigits = 2;
+    try {
+        minorDigits = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: (currency || 'XOF').toUpperCase() })
+            .resolvedOptions().maximumFractionDigits ?? 2;
+    } catch {
+        minorDigits = 2;
+    }
+    if (minorDigits === 0) return 0;
+    const scaled = Math.round(Math.abs(amount) * 10 ** minorDigits);
+    return scaled % 10 ** minorDigits === 0 ? 0 : minorDigits;
+}
+
+/**
  * Centrally formats an amount according to the user's currency.
  * @param amount Number to format
  * @param currency Currency code (XOF, EUR, etc.)
@@ -14,8 +32,10 @@ export function formatCurrency(amount: number | string | null | undefined, curre
         return `0 ${getCurrencySymbol(currency)}`;
     }
 
+    const digits = moneyFractionDigits(numericAmount, currency);
     const formatted = numericAmount.toLocaleString('fr-FR', {
-        maximumFractionDigits: 0,
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
     });
 
     return `${formatted} ${getCurrencySymbol(currency)}`;
@@ -66,8 +86,10 @@ export function formatNumber(amount: number | string | null | undefined): string
         return '0';
     }
 
+    const digits = Math.round(Math.abs(numericAmount) * 100) % 100 === 0 ? 0 : 2;
     return numericAmount.toLocaleString('fr-FR', {
-        maximumFractionDigits: 0,
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
     });
 }
 

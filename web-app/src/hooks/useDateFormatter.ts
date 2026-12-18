@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { formatMoneyExact } from '../lib/moneyFormat';
 
 /**
  * A hook to safely format dates on the client side only to avoid hydration mismatches.
@@ -27,15 +28,7 @@ export function useDateFormatter() {
         const currency = currencyOverride
             || (typeof window !== 'undefined' ? localStorage.getItem('user_currency') : null)
             || 'XOF';
-        try {
-            return new Intl.NumberFormat(undefined, {
-                style: 'currency',
-                currency,
-                maximumFractionDigits: 0,
-            }).format(amount);
-        } catch (e) {
-            return amount.toLocaleString() + ' ' + currency;
-        }
+        return formatMoneyExact(amount, currency);
     };
 
     return { formatDate, formatCurrency, isMounted };

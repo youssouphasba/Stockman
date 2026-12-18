@@ -124,9 +124,10 @@ function formatElapsed(dateStr: string): string {
 }
 
 function formatAmount(amount: number): string {
+    const digits = Math.round(Math.abs(amount) * 100) % 100 === 0 ? 0 : 2;
     return new Intl.NumberFormat('fr-FR', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
     }).format(amount);
 }
 

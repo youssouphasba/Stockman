@@ -1,5 +1,6 @@
 'use client';
 
+import { moneyFractionDigits } from '../lib/moneyFormat';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BarChart3, Boxes, Link2, Search, TrendingUp } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -10,9 +11,9 @@ import ScreenGuide, { GuideStep } from './ScreenGuide';
 
 function formatCurrency(amount: number, currency = 'XOF') {
     try {
-        return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount || 0);
+        return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, minimumFractionDigits: moneyFractionDigits(amount || 0, currency), maximumFractionDigits: moneyFractionDigits(amount || 0, currency) }).format(amount || 0);
     } catch {
-        return `${Math.round(amount || 0).toLocaleString('fr-FR')} ${currency}`;
+        return `${(amount || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
     }
 }
 
