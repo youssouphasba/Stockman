@@ -427,11 +427,28 @@ class BoxtalServiceTest(unittest.TestCase):
     def test_parcel_points_reseau_mappe(self):
         account = self.ready()
         result = run(self.service.parcel_points(account, "MONR-CpourToi", "69002", "Lyon"))
-        self.assertEqual(self.api.parcel_params["network"], "MONR")
+        # Paramètres exacts de GET /v3.1/parcel-point : searchNetworks en liste
+        # et countryIsoCode obligatoire. Les anciens network/country étaient
+        # refusés par Boxtal en sandbox (recherche 60800 du 18/12/2026).
+        self.assertEqual(self.api.parcel_params["searchNetworks"], ["MONR"])
+        self.assertEqual(self.api.parcel_params["countryIsoCode"], "FR")
+        self.assertEqual(self.api.parcel_params["postalCode"], "69002")
+        self.assertEqual(self.api.parcel_params["city"], "Lyon")
+        self.assertNotIn("network", self.api.parcel_params)
+        self.assertNotIn("country", self.api.parcel_params)
         self.assertEqual(result["points"][0]["code"], "PP-42")
         self.assertEqual(result["points"][0]["name"], "Tabac de la Gare")
         with self.assertRaises(BoxtalError):
             run(self.service.parcel_points(account, "POFR-ColissimoAccess", "69002", "Lyon"))
+
+    def test_detail_refus_boxtal_lisible(self):
+        # Le détail de validation Boxtal doit remonter au lieu du message
+        # générique « Boxtal a refusé cette demande ».
+        data = {"errors": [{"code": "RequestValidationException", "field": "countryIsoCode", "message": "missing value"}]}
+        self.assertEqual(ecommerce_boxtal._detail(data), "countryIsoCode : missing value")
+        self.assertEqual(ecommerce_boxtal._error_code(data), "RequestValidationException")
+        self.assertEqual(ecommerce_boxtal._detail([{"message": "refus"}]), "refus")
+        self.assertIsNone(ecommerce_boxtal._detail({"code": "X"}))
 
     def test_paiement_a_la_livraison_conserve_avec_boxtal(self):
         account = {**self.account, "ecommerce_pay_on_delivery": True}

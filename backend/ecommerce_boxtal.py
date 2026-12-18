@@ -47,8 +47,10 @@ DEFAULT_RETURN_OFFER = "POFR-ColissimoAccess"
 # (adresse client française uniquement) : relais et domicile, sans les offres
 # internationales, outre-mer, import, collecte chez l'expéditeur, palette ni bulk,
 # qui demanderaient d'autres flux. Le réseau de points relais est le code
-# transporteur, préfixe du code d'offre : à confirmer en sandbox pour le
-# paramètre de GET /parcel-point.
+# transporteur, préfixe du code d'offre : c'est la valeur attendue par
+# GET /parcel-point dans le paramètre searchNetworks (liste), avec le pays
+# dans countryIsoCode, obligatoire. Envoyer network/country à la place fait
+# refuser la recherche par Boxtal (constaté en sandbox le 18/12/2026).
 # DEFAULT_PLATFORM_OFFER_CODES : les 7 offres de la v1, activées par défaut dans
 # l'admin. Les autres offres ne sont choisissables par le commerçant que si le
 # superadmin les active dans l'admin Stockman (politique plateforme ci-dessous).
@@ -263,20 +265,64 @@ class BoxtalError(Exception):
         self.message = message
 
 
-def _detail(data: Mapping[str, Any]) -> Optional[str]:
-    for key in ("message", "detail", "error", "title"):
+def _detail(data: Any) -> Optional[str]:
+    """Message d'erreur Boxtal, quels que soient l'enveloppe et les noms de champs.
+
+    Boxtal renvoie ses refus de validation sous forme d'erreurs détaillées
+    (code, champ, message) ; sans cette lecture tolérante, le client ne voyait
+    que « Boxtal a refusé cette demande » et le journal ne gardait aucune cause.
+    """
+    if isinstance(data, list):
+        for item in data:
+            found = _detail(item)
+            if found:
+                return found
+        return None
+    if not isinstance(data, Mapping):
+        return None
+    for key in ("message", "detail", "error", "title", "description"):
         value = data.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip()
-        if isinstance(value, Mapping) and str(value.get("message") or "").strip():
-            return str(value["message"]).strip()
-    errors = data.get("errors")
-    if isinstance(errors, list) and errors:
-        first = errors[0]
-        if isinstance(first, Mapping) and str(first.get("message") or "").strip():
-            return str(first["message"]).strip()
-        if isinstance(first, str) and first.strip():
-            return first.strip()
+        if isinstance(value, (Mapping, list)):
+            found = _detail(value)
+            if found:
+                return found
+    for key in ("errors", "violations", "errorDetails", "details"):
+        errors = data.get(key)
+        if isinstance(errors, list):
+            for item in errors:
+                if isinstance(item, Mapping):
+                    message = str(item.get("message") or item.get("detail") or "").strip()
+                    field = str(item.get("field") or item.get("path") or item.get("property") or "").strip()
+                    if message:
+                        return f"{field} : {message}" if field else message
+                elif isinstance(item, str) and item.strip():
+                    return item.strip()
+        elif isinstance(errors, Mapping):
+            found = _detail(errors)
+            if found:
+                return found
+    return None
+
+
+def _error_code(data: Any) -> Optional[str]:
+    """Code technique du refus Boxtal, pour le journal serveur uniquement."""
+    if isinstance(data, list):
+        for item in data:
+            found = _error_code(item)
+            if found:
+                return found
+        return None
+    if not isinstance(data, Mapping):
+        return None
+    code = str(data.get("code") or data.get("errorCode") or "").strip()
+    if code:
+        return code
+    for key in ("errors", "violations", "errorDetails", "details", "error"):
+        found = _error_code(data.get(key))
+        if found:
+            return found
     return None
 
 
@@ -320,8 +366,16 @@ class BoxtalApi:
             data = {}
         if response.status_code < 300:
             return data
-        logger.warning("Boxtal API refused %s %s: %s", method, path, response.status_code)
-        raise _refusal(response.status_code, _detail(data if isinstance(data, dict) else {}))
+        # Journaliser la cause exacte du refus (statut, code et détail Boxtal,
+        # noms des paramètres envoyés), jamais les clés ni le corps complet :
+        # sans cela, un refus sandbox est impossible à diagnostiquer.
+        logger.warning(
+            "Boxtal API refused %s %s (%s): status=%s code=%s detail=%s params=%s",
+            method, path, environment, response.status_code,
+            _error_code(data), _detail(data),
+            sorted((params or {}).keys()),
+        )
+        raise _refusal(response.status_code, _detail(data))
 
     async def content_categories(self, access_key: str, secret_key: str, environment: str) -> Any:
         return await self._call("GET", "/content-category", access_key=access_key, secret_key=secret_key, environment=environment)
@@ -1047,7 +1101,16 @@ class EcommerceBoxtalService:
         if not re.fullmatch(r"\d{5}", postal_code):
             raise BoxtalError(422, "boxtal_postal_code", "Indiquez un code postal français à 5 chiffres pour chercher un point relais.")
         access_key, secret_key, environment = self._credentials(account)
-        params: Dict[str, Any] = {"network": offer["network"], "postalCode": postal_code, "city": _clean_text(city, 120), "country": "FR"}
+        # Paramètres exacts de GET /v3.1/parcel-point : countryIsoCode est
+        # obligatoire et le réseau se passe en liste dans searchNetworks.
+        # Les anciens noms network/country faisaient refuser toute recherche.
+        params: Dict[str, Any] = {
+            "searchNetworks": [offer["network"]],
+            "postalCode": postal_code,
+            "countryIsoCode": "FR",
+        }
+        if city and city.strip():
+            params["city"] = _clean_text(city, 120)
         if street and street.strip():
             params["street"] = _clean_text(street, 200)
         data = await self.api.parcel_points(access_key, secret_key, environment, params)
@@ -1059,10 +1122,12 @@ class EcommerceBoxtalService:
             code = _text(_dig(item, ("code", "id", "parcelPointCode", "pickupPointCode")))
             if not code:
                 continue
+            street = _text(_dig(address, ("street", "line1", "address"))) or _text(_dig(item, ("street", "addressLine"))) or ""
+            number = _text(_dig(address, ("number", "houseNumber"))) or ""
             points.append({
                 "code": code,
                 "name": _text(_dig(item, ("name", "label"))) or "",
-                "street": _text(_dig(address, ("street", "line1", "address"))) or _text(_dig(item, ("street", "addressLine"))) or "",
+                "street": " ".join(part for part in (number, street) if part),
                 "postal_code": _text(_dig(address, ("postalCode", "zipCode"))) or _text(_dig(item, ("postalCode", "zipCode"))) or postal_code,
                 "city": _text(_dig(address, ("city",))) or _text(_dig(item, ("city",))) or _clean_text(city, 120),
             })
