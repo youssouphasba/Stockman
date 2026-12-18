@@ -2831,7 +2831,8 @@ async def public_marketing_feed(
     base_url = public_site_base_url(account_doc)
     result = ecommerce_marketing.feed_rows(
         payload["products"], base_url=base_url,
-        currency=payload["site"].get("currency") or "XOF")
+        currency=payload["site"].get("currency") or "XOF",
+        image_base_url=get_api_public_base_url())
     now = datetime.now(timezone.utc)
     feed_state = {**settings["feed"], "status": result["status"], "generated_at": now.isoformat(),
                   "product_count": len(result["rows"]), "issues": result["issues"]}
@@ -24213,7 +24214,8 @@ async def regenerate_ecommerce_marketing_feed(request: Request, user: User = Dep
         payload = await build_public_ecommerce_payload(fresh)
         result = ecommerce_marketing.feed_rows(
             payload["products"], base_url=public_site_base_url(fresh),
-            currency=payload["site"].get("currency") or "XOF")
+            currency=payload["site"].get("currency") or "XOF",
+            image_base_url=get_api_public_base_url())
         settings["feed"].update({"status": result["status"],
                                  "generated_at": datetime.now(timezone.utc).isoformat(),
                                  "product_count": len(result["rows"]), "issues": result["issues"]})

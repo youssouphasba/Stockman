@@ -336,7 +336,8 @@ def contact_key(email: Any = None, phone: Any = None) -> Optional[str]:
     return "phone:" + digits if len(digits) >= 7 else None
 
 
-def feed_rows(products: Sequence[Mapping[str, Any]], *, base_url: str, currency: str) -> Dict[str, Any]:
+def feed_rows(products: Sequence[Mapping[str, Any]], *, base_url: str, currency: str,
+              image_base_url: Optional[str] = None) -> Dict[str, Any]:
     rows, issues = [], []
     for product in products:
         product_id = str(product.get("product_id") or "")
@@ -346,6 +347,9 @@ def feed_rows(products: Sequence[Mapping[str, Any]], *, base_url: str, currency:
             issues.append(f"Produit {product_id or 'sans identifiant'} exclu du flux : nom ou prix manquant.")
             continue
         image = product.get("image") or ((product.get("images") or [None])[0])
+        if image and str(image).startswith("/") and image_base_url:
+            # Meta et Google exigent une adresse absolue, pas le chemin interne.
+            image = image_base_url.rstrip("/") + str(image)
         if not image:
             issues.append(f"Produit {name} sans photo : certains canaux refuseront cette ligne.")
         rows.append({
