@@ -88,9 +88,16 @@ class FakeBoxtal:
     async def parcel_points(self, access_key, secret_key, environment, params):
         self._guard("parcel_points")
         self.parcel_params = params
-        return {"parcelPoints": [{
-            "code": "PP-42", "name": "Tabac de la Gare",
-            "address": {"street": "3 avenue de la Gare", "postalCode": params["postalCode"], "city": params["city"]},
+        # Forme réelle de la réponse Boxtal : content, puis parcelPoint et
+        # son adresse sous location, rue avec numéro.
+        return {"content": [{
+            "distanceFromSearchLocation": 350,
+            "parcelPoint": {
+                "code": "PP-42", "name": "Tabac de la Gare",
+                "compatibleNetworks": ["MONR_NETWORK"],
+                "location": {"street": "3 avenue de la Gare", "postalCode": params["postalCode"],
+                             "city": params["city"], "countryIsoCode": "FR"},
+            },
         }]}
 
 
@@ -424,20 +431,27 @@ class BoxtalServiceTest(unittest.TestCase):
                 "offer_code": "POFR-ColissimoAccess", "address": {**ADDRESS, "street": ""},
             }, 40.0)
 
-    def test_parcel_points_reseau_mappe(self):
+    def test_parcel_points_par_offre(self):
         account = self.ready()
-        result = run(self.service.parcel_points(account, "MONR-CpourToi", "69002", "Lyon"))
-        # Paramètres exacts de GET /v3.1/parcel-point : searchNetworks en liste
-        # et countryIsoCode obligatoire. Les anciens network/country étaient
-        # refusés par Boxtal en sandbox (recherche 60800 du 18/12/2026).
-        self.assertEqual(self.api.parcel_params["searchNetworks"], ["MONR"])
+        result = run(self.service.parcel_points(account, "MONR-CpourToi", "69002", "Lyon", "12 rue Victor Hugo"))
+        # Paramètres exacts de GET /v3.2/parcel-point-by-shipping-offer :
+        # offre choisie, sens ARRIVAL, pays obligatoire. Rechercher par
+        # réseau avec le préfixe transporteur (searchNetworks=MONR) renvoyait
+        # une liste vide sans erreur en sandbox le 18/12/2026, car les
+        # réseaux Boxtal se nomment MONR_NETWORK, etc.
+        self.assertEqual(self.api.parcel_params["shippingOfferCode"], "MONR-CpourToi")
+        self.assertEqual(self.api.parcel_params["operationType"], "ARRIVAL")
         self.assertEqual(self.api.parcel_params["countryIsoCode"], "FR")
         self.assertEqual(self.api.parcel_params["postalCode"], "69002")
         self.assertEqual(self.api.parcel_params["city"], "Lyon")
+        self.assertEqual(self.api.parcel_params["street"], "12 rue Victor Hugo")
+        self.assertNotIn("searchNetworks", self.api.parcel_params)
         self.assertNotIn("network", self.api.parcel_params)
-        self.assertNotIn("country", self.api.parcel_params)
         self.assertEqual(result["points"][0]["code"], "PP-42")
         self.assertEqual(result["points"][0]["name"], "Tabac de la Gare")
+        self.assertEqual(result["points"][0]["street"], "3 avenue de la Gare")
+        self.assertEqual(result["points"][0]["postal_code"], "69002")
+        self.assertEqual(result["points"][0]["city"], "Lyon")
         with self.assertRaises(BoxtalError):
             run(self.service.parcel_points(account, "POFR-ColissimoAccess", "69002", "Lyon"))
 

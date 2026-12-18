@@ -106,7 +106,10 @@ export function useBoxtalDelivery(slug: string, enabled: boolean, disabled: bool
                     offer_code: selected.offer_code,
                     postal_code: address.postal_code.trim(),
                     city: address.city.trim(),
-                    ...(address.street.trim() ? { street: address.street.trim() } : {}),
+                    // Boxtal trie les points autour de l'adresse : la rue part avec son numéro.
+                    ...([address.number.trim(), address.street.trim()].filter(Boolean).length
+                        ? { street: [address.number.trim(), address.street.trim()].filter(Boolean).join(' ') }
+                        : {}),
                 }),
             });
             if (!response.ok) throw new Error(await readError(response, 'La recherche de points relais est indisponible pour le moment.'));
@@ -121,7 +124,7 @@ export function useBoxtalDelivery(slug: string, enabled: boolean, disabled: bool
         } finally {
             setSearching(false);
         }
-    }, [address.city, address.postal_code, address.street, selected, slug]);
+    }, [address.city, address.number, address.postal_code, address.street, selected, slug]);
 
     const payload = useCallback((): BoxtalDeliveryChoice | null => {
         if (!selected || !ready) return null;
