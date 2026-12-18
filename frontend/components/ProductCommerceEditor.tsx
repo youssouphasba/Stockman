@@ -283,6 +283,26 @@ export function ProductVariantsEditor({ options, variants, images, parentSelling
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
             <View style={{ flex: 1 }}>
+              <Text style={labelStyle}>Prix barré</Text>
+              <TextInput
+                style={inputStyle}
+                keyboardType="numeric"
+                value={variant.compare_at_price == null ? '' : String(variant.compare_at_price)}
+                onChangeText={(value) => updateVariant(index, 'compare_at_price', parseNumber(value))}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={labelStyle}>Poids (kg)</Text>
+              <TextInput
+                style={inputStyle}
+                keyboardType="decimal-pad"
+                value={variant.weight_kg == null ? '' : String(variant.weight_kg)}
+                onChangeText={(value) => updateVariant(index, 'weight_kg', parseNumber(value))}
+              />
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <View style={{ flex: 1 }}>
               <Text style={labelStyle}>SKU</Text>
               <TextInput
                 style={inputStyle}

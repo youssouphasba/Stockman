@@ -756,6 +756,8 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   const [formQuantityPrecision, setFormQuantityPrecision] = useState('1');
   const [formPurchasePrice, setFormPurchasePrice] = useState('0');
   const [formSellingPrice, setFormSellingPrice] = useState('0');
+  const [formCompareAtPrice, setFormCompareAtPrice] = useState('');
+  const [formWeightKg, setFormWeightKg] = useState('');
   const [formMinStock, setFormMinStock] = useState('0');
   const [formMaxStock, setFormMaxStock] = useState('100');
   const [formCategory, setFormCategory] = useState<string | undefined>(undefined);
@@ -2176,6 +2178,8 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setFormQuantityPrecision(String(defaultPrecisionForUnit(t('products.default_unit'))));
     setFormPurchasePrice('0');
     setFormSellingPrice('0');
+    setFormCompareAtPrice('');
+    setFormWeightKg('');
     setFormMinStock('0');
     setFormMaxStock('100');
     setFormProductType('standard');
@@ -2243,6 +2247,8 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setFormQuantityPrecision(String(product.quantity_precision || defaultPrecisionForUnit(product.pricing_unit || product.unit, product.measurement_type)));
     setFormPurchasePrice(String(product.purchase_price));
     setFormSellingPrice(String(product.selling_price));
+    setFormCompareAtPrice(product.compare_at_price != null ? String(product.compare_at_price) : '');
+    setFormWeightKg(product.weight_kg != null ? String(product.weight_kg) : '');
     setFormMinStock(String(product.min_stock));
     setFormMaxStock(String(product.max_stock));
     setFormCategory(product.category_id);
@@ -2430,6 +2436,8 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
         quantity_precision: measurement.quantity_precision,
         purchase_price: parseFloat(formPurchasePrice) || 0,
         selling_price: parseFloat(formSellingPrice) || 0,
+        compare_at_price: formCompareAtPrice.trim() ? parseFloat(formCompareAtPrice.replace(',', '.')) : null,
+        weight_kg: formWeightKg.trim() ? parseFloat(formWeightKg.replace(',', '.')) : null,
         min_stock: parseFloat(formMinStock) || 0,
         max_stock: parseFloat(formMaxStock) || 100,
         category_id: isRestaurant
@@ -5619,6 +5627,14 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                   <GuideTarget id="product.selling_price" value={formSellingPrice} scrollRef={productFormScrollRef} style={styles.formHalf}>
                     <FormField label={t('products.field_selling_price')} value={formSellingPrice} onChangeText={setFormSellingPrice} keyboardType="numeric" colors={colors} styles={styles} />
                   </GuideTarget>
+                </View>
+                <View style={styles.formRow}>
+                  <View style={styles.formHalf}>
+                    <FormField label="Prix barré (optionnel)" value={formCompareAtPrice} onChangeText={setFormCompareAtPrice} keyboardType="numeric" colors={colors} styles={styles} />
+                  </View>
+                  <View style={styles.formHalf}>
+                    <FormField label="Poids (kg)" value={formWeightKg} onChangeText={setFormWeightKg} keyboardType="numeric" colors={colors} styles={styles} />
+                  </View>
                 </View>
                 {editingProduct && !canEditFormPurchasePrice && (
                   <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: -8, marginBottom: 10, lineHeight: 16 }}>

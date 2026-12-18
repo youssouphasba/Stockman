@@ -912,3 +912,33 @@ L'éditeur visuel de la boutique en ligne ([EcommerceThemeEditor.tsx](file:///c:
    - Le Studio visuel propose un basculeur **Rapide** (identité, couleurs, polices, boutons et textes essentiels) / **Avancé** (marges, fonds par section, réseaux sociaux, pages sur mesure).
    - La carte **« Relooker ma boutique avec l'IA »** extrait automatiquement les couleurs dominantes du logo en local (**0 appel IA**), puis interroge `gemini-2.5-flash` en un seul appel JSON compact (`POST /api/ecommerce/site/theme/ai-generate`) en s'appuyant sur les vrais produits du commerçant.
    - Le résultat est enregistré uniquement en **brouillon** (jamais publié sans validation), dans la limite d'un quota mensuel de **5 générations / mois** (Starter / Pro) ou **15 / mois** (Enterprise).
+
+## Livraison générique et promotions de la boutique en ligne
+
+### Comment proposer ma propre livraison, sans Boxtal ni Denkma ?
+
+Dans les réglages de la boutique en ligne, étape « Livraison », section
+« Livraison de la boutique (zones, retrait, local) » : activez la livraison,
+créez des zones (pays, régions, villes, préfixes de code postal) et des tarifs
+(forfait, selon le poids, selon le montant du panier). La zone la plus précise
+gagne : code postal et ville passent avant le pays. Le franco de port n'existe
+que si vous saisissez un seuil ; le panier du client affiche alors le montant
+restant pour la livraison offerte. Le retrait en boutique et la livraison
+locale (villes ou préfixes) sont des modes distincts, avec leurs prix saisis.
+Un tarif au poids exige un poids saisi sur chaque produit ou variante du
+panier. Boxtal, Denkma et votre livraison coexistent : le client choisit, et
+le serveur recalcule les frais à la commande en refusant tout mode non proposé
+pour la destination. Aucun montant n'est pré-rempli.
+
+### Comment créer un code promo ou une remise automatique ?
+
+Même étape, section « Promotions et codes promo » : pourcentage, montant fixe
+ou livraison offerte, par code saisi par le client ou automatiquement dès un
+montant ou une quantité minimum. Dates, limite totale, limite par client
+(e-mail ou téléphone), panier minimum, produits et catégories concernés sont
+jugés par le serveur ; un code invalide affiche un message clair. Par défaut,
+une promotion ne se cumule pas : cochez « Cumulable » pour l'autoriser. Le
+prix barré se saisit sur la fiche produit ou la variante et s'affiche à côté
+du prix de vente. Le suivi de la section donne l'usage, les remises, le panier
+moyen et les commandes par mode de livraison ; la remise est tracée sur la
+commande et dans la vente comptable.

@@ -42,3 +42,11 @@ Quand la boutique a activé Stripe dans ses paramètres, le client peut payer en
 | Où sont passées les commandes fournisseurs ? | Dans Fournisseurs, onglet Bons de commande, avec les retours, les avoirs et le scan de facture. |
 | Pourquoi une action n'apparaît pas sur une commande ? | Cela dépend du statut courant, du paiement et des permissions. |
 | Une commande livrée compte-t-elle dans le chiffre d'affaires ? | Oui, elle devient une vente E-com, payée ou à crédit. |
+
+## Livraison et remises sur la commande
+
+Une commande en ligne affiche le mode choisi (votre livraison, retrait,
+livraison locale, Boxtal ou Denkma), ses frais après remise éventuelle, et
+chaque promotion appliquée avec son code. Le total est celui recalculé par le
+serveur ; à la livraison, la remise articles est tracée dans la vente
+comptable.

@@ -1999,12 +1999,18 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                     <Text style={styles.orderDetailLabel}>{t('orders_screen.articles')}</Text>
                     <Text style={styles.orderDetailValue}>{(selectedWebOrder.items || []).length}</Text>
                   </View>
-                  {denkmaDelivery(selectedWebOrder) || boxtalDelivery(selectedWebOrder) ? (
+                  {denkmaDelivery(selectedWebOrder) || boxtalDelivery(selectedWebOrder) || selectedWebOrder.delivery?.provider === 'merchant' ? (
                     <View style={styles.orderDetail}>
-                      <Text style={styles.orderDetailLabel}>{t('orders_screen.livraison')}</Text>
+                      <Text style={styles.orderDetailLabel}>{selectedWebOrder.delivery?.provider === 'merchant' ? (selectedWebOrder.delivery.name || t('orders_screen.livraison')) : t('orders_screen.livraison')}</Text>
                       <Text style={styles.orderDetailValue}>{formatCurrency(selectedWebOrder.delivery_fee ?? denkmaDelivery(selectedWebOrder)?.fee ?? boxtalDelivery(selectedWebOrder)?.fee ?? 0, user?.currency)}</Text>
                     </View>
                   ) : null}
+                  {(selectedWebOrder.discounts || []).map((discount: any, index: number) => (
+                    <View key={index} style={styles.orderDetail}>
+                      <Text style={styles.orderDetailLabel}>{discount.title}{discount.code ? ` (${discount.code})` : ''}</Text>
+                      <Text style={styles.orderDetailValue}>-{formatCurrency(discount.amount || 0, user?.currency)}</Text>
+                    </View>
+                  ))}
                   <View style={styles.orderDetail}>
                     <Text style={styles.orderDetailLabel}>{t('orders_screen.total')}</Text>
                     <Text style={styles.orderDetailValue}>{formatOrderAmount(amountDue(selectedWebOrder))}</Text>
