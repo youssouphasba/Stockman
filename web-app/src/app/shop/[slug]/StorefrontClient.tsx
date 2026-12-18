@@ -8,6 +8,7 @@ import DenkmaDeliveryPicker, { useDenkmaDelivery } from '../../../storefront/Den
 import BoxtalDeliveryPicker, { useBoxtalDelivery } from '../../../storefront/BoxtalDelivery';
 import { OrderPaymentPanel, PaymentChoice, offeredPaymentMethod, paymentOptionsFor, usePlacedOrder, type PaymentOptions } from '../../../storefront/OrderPayment';
 import { usePersistentCart, useProductRoute } from '../../../storefront/productLinks';
+import { boxtalOrderSuccessMessage } from '../../../lib/boxtalShipping';
 import ShareProduct from '../../../storefront/ShareProduct';
 import { Building2, Grid2X2, Heart, Mail, MapPin, Menu, MessageSquare, Minus, Phone, Plus, Search, Send, ShoppingBag, SlidersHorizontal, Trash2, X } from 'lucide-react';
 
@@ -127,7 +128,7 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
   const [customerAddress, setCustomerAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [orderNumber, setOrderNumber] = useState<string | null>(null);
+  const [orderSuccess, setOrderSuccess] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -232,7 +233,7 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
   const [chosenProvider, setChosenProvider] = useState<'denkma' | 'boxtal' | null>(null);
   const bothProviders = denkma.available && boxtal.available;
   const provider = bothProviders ? (chosenProvider || 'denkma') : denkma.available ? 'denkma' : boxtal.available ? 'boxtal' : null;
-  const deliveryFee = provider === 'denkma' ? denkma.fee : provider === 'boxtal' ? boxtal.fee : 0;
+  const deliveryFee = cartLines.length === 0 ? 0 : provider === 'denkma' ? denkma.fee : provider === 'boxtal' ? boxtal.fee : 0;
   // Paiement : choix du client avant la commande, puis page de paiement de la commande passée.
   const paymentOptions = paymentOptionsFor(payload?.site.payment, provider === 'denkma');
   const [chosenPayment, setChosenPayment] = useState<string | null>(null);
@@ -320,11 +321,22 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
   };
 
   const submitOrder = async () => {
+    // Chaque tentative repart propre : une erreur d'un essai précédent ne doit
+    // jamais rester affichée sous le message de réussite de la commande envoyée.
+    setError(null);
+    setOrderSuccess(null);
     if (privatePreview) {
       setError(PREVIEW_ORDER_DISABLED);
       return;
     }
-    if (!customerName.trim() || cartLines.length === 0) return;
+    if (cartLines.length === 0) {
+      setError('Ajoutez au moins un produit au panier avant d\'envoyer la commande.');
+      return;
+    }
+    if (!customerName.trim()) {
+      setError('Indiquez votre nom complet avant d\'envoyer la commande.');
+      return;
+    }
     if (provider === 'denkma' && (!denkma.choice || !customerPhone.trim())) {
       setError(denkma.choice ? 'Indiquez votre téléphone : le livreur Denkma en a besoin.' : 'Choisissez votre position ou votre point relais Denkma.');
       return;
@@ -337,7 +349,6 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
       return;
     }
     setSubmitting(true);
-    setOrderNumber(null);
     try {
       const response = await fetch(`/api/public/ecommerce/${slug}/orders`, {
         method: 'POST',
@@ -368,8 +379,11 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
           status: 'awaiting',
           orderStatus: data.status || 'pending',
         });
+      } else if (boxtalChoice) {
+        const amountDue = typeof data.amount_due === 'number' ? data.amount_due : data.total_amount;
+        setOrderSuccess(boxtalOrderSuccessMessage(data.order_number, paymentMethod, typeof amountDue === 'number' ? formatAmount(amountDue, currency) : null));
       } else {
-        setOrderNumber(data.order_number);
+        setOrderSuccess(`Commande envoyée : ${data.order_number}. La boutique vous recontactera pour confirmer.`);
       }
       setCart({});
       setCustomerName('');
@@ -473,15 +487,15 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
         )}
       </div>
 
-      {((provider === 'denkma' && denkma.choice) || (provider === 'boxtal' && boxtal.selected)) && <p className="mt-5 flex items-center justify-between text-sm font-semibold text-slate-600"><span>{provider === 'boxtal' ? 'Livraison Boxtal' : 'Livraison Denkma'}</span><span>{deliveryFee === 0 ? 'Offerte' : formatAmount(deliveryFee, currency)}</span></p>}
+      {cartLines.length > 0 && ((provider === 'denkma' && denkma.choice) || (provider === 'boxtal' && boxtal.selected)) && <p className="mt-5 flex items-center justify-between text-sm font-semibold text-slate-600"><span>{provider === 'boxtal' ? 'Livraison Boxtal' : 'Livraison Denkma'}</span><span>{deliveryFee === 0 ? 'Offerte' : formatAmount(deliveryFee, currency)}</span></p>}
       <div className="my-5 flex items-center justify-between border-t border-slate-200 pt-4">
         <span className="text-sm font-bold text-slate-600">Total</span>
         <span className="text-2xl font-black">{formatAmount(cartTotal + deliveryFee, currency)}</span>
       </div>
 
-      {orderNumber && (
-        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
-          Commande envoyée : {orderNumber}. La boutique vous recontactera pour confirmer.
+      {orderSuccess && (
+        <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
+          {orderSuccess}
         </div>
       )}
       {placed && (

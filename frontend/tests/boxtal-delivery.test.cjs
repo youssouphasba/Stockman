@@ -494,3 +494,21 @@ test('Storefront groups many carriers by mode, best price and speed first, rest 
   assert.match(picker, /autres transporteurs/);
   assert.match(picker, /à partir de/);
 });
+
+test('Boxtal order confirmation names the remaining payment, never a callback to confirm', () => {
+  const s = loadShipping();
+  const onDelivery = s.boxtalOrderSuccessMessage('WEB-1', 'on_delivery', '24,90 €');
+  assert.match(onDelivery, /Commande envoyée : WEB-1\. Paiement à la livraison : 24,90 €\./);
+  assert.match(onDelivery, /suivi Boxtal dès l'expédition/);
+  assert.doesNotMatch(onDelivery, /recontactera pour confirmer/);
+  assert.match(s.boxtalOrderSuccessMessage('WEB-2', 'stripe', '24,90 €'), /Paiement en ligne : 24,90 €/);
+  assert.match(s.boxtalOrderSuccessMessage('WEB-3', null, '24,90 €'), /Montant à régler, livraison comprise : 24,90 €/);
+  // Les deux vitrines valident avant envoi et effacent l'erreur d'un essai précédent.
+  const basic = read('web-app/src/app/shop/[slug]/StorefrontClient.tsx');
+  assert.match(basic, /setError\(null\);\s+setOrderSuccess\(null\);/);
+  assert.match(basic, /boxtalOrderSuccessMessage\(data\.order_number, paymentMethod/);
+  assert.match(basic, /cartLines\.length === 0 \? 0 : provider === 'denkma'/);
+  const theme = read('web-app/src/storefront/useStorefrontCommerce.ts');
+  assert.match(theme, /validateBoxtalAddress\(delivery\.boxtal\.address\)/);
+  assert.match(theme, /boxtalOrderSuccessMessage\(data\.order_number, paymentMethod/);
+});
