@@ -10,6 +10,7 @@ import { OrderPaymentPanel, PaymentChoice, offeredPaymentMethod, paymentOptionsF
 import { usePersistentCart, useProductRoute } from '../../../storefront/productLinks';
 import { boxtalOrderSuccessMessage } from '../../../lib/boxtalShipping';
 import ShareProduct from '../../../storefront/ShareProduct';
+import StorefrontMarketing, { AbandonedConsent, orderAttribution, trackCommerce } from '../../../storefront/marketing';
 import { categoryCounts, filterCatalogProducts } from '../../../storefront/catalogSearch';
 import { checkoutFingerprint, checkoutKeyFor, type CheckoutKeyState } from '../../../storefront/checkout';
 import { ProductGallery, VariantPicker } from '../../../storefront/VariantPicker';
@@ -40,6 +41,7 @@ type PublicSite = {
   show_stock_quantity?: boolean;
   denkma_delivery?: boolean;
   boxtal_delivery?: boolean;
+  marketing?: { pixels: { channel: 'meta' | 'google' | 'tiktok' | 'snap'; id: string }[]; consent_required: boolean; abandoned_capture: boolean; country_code?: string | null };
 };
 
 type SitePayload = {
@@ -353,15 +355,14 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
     if (currentPage > totalPages) setCurrentPage(totalPages);
   }, [currentPage, totalPages]);
 
+  // La visite est comptée par StorefrontMarketing (consentement et UTM).
+  void viewTracked; void setViewTracked;
   useEffect(() => {
-    if (!payload || isPreview || viewTracked) return;
-    setViewTracked(true);
-    fetch(`/api/public/ecommerce/${slug}/events`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ event_type: 'site_view' }),
-    }).catch(() => null);
-  }, [isPreview, payload, slug, viewTracked]);
+    if (selectedProduct && !isPreview) {
+      trackCommerce(slug, { type: 'product_view', productId: selectedProduct.product_id, value: selectedProduct.selling_price, quantity: 1 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProduct?.product_id, isPreview, slug]);
 
   const persistFavorites = (next: string[]) => {
     setFavorites(next);
@@ -392,14 +393,8 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
       };
     });
     if (!isPreview) {
-      fetch(`/api/public/ecommerce/${slug}/events`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          event_type: 'add_to_cart', product_id: product.product_id,
-          variant_id: lineProduct.variant_id || null, quantity: 1,
-        }),
-      }).catch(() => null);
+      trackCommerce(slug, { type: 'add_to_cart', productId: product.product_id,
+        variantId: lineProduct.variant_id || null, quantity: 1, value: lineProduct.selling_price });
     }
     return true;
   };
@@ -449,8 +444,10 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
       return;
     }
     setSubmitting(true);
+    trackCommerce(slug, { type: 'checkout_started', quantity: cartCount, value: cartTotal });
     try {
       const body = {
+        ...orderAttribution(slug),
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim() || null,
         customer_email: customerEmail.trim() || null,
@@ -472,6 +469,8 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         throw new Error(data?.detail || "Impossible d'envoyer la commande.");
       }
       checkoutKey.current = null;
+      trackCommerce(slug, { type: 'purchase', orderId: data.order_id, quantity: cartCount,
+        value: typeof data.amount_due === 'number' ? data.amount_due : data.total_amount });
       if (paymentOptions && data.payment_token) {
         placedOrder.place({
           orderId: data.order_id,
@@ -635,6 +634,9 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
           </div>
         ) : <textarea value={customerAddress} onChange={(event) => setCustomerAddress(event.target.value)} placeholder="Adresse de livraison" rows={3} className="w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />)}
         <textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Note pour la boutique" rows={3} className="w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
+        <AbandonedConsent slug={slug} enabled={Boolean(payload?.site.marketing?.abandoned_capture) && !isPreview}
+          items={cartLines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity }))}
+          name={customerName} email={customerEmail} phone={customerPhone} />
       </div>
 
       {paymentOptions && cartLines.length > 0 && (
@@ -696,6 +698,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
 
   return (
     <main className="min-h-screen bg-[#f8f8f5] text-slate-950">
+      <StorefrontMarketing payload={payload as any} preview={isPreview} />
       {privatePreview && (
         <div role="status" className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-center text-sm font-semibold leading-6 text-amber-950">
           Aperçu privé : ce rendu n'est visible qu'avec ce lien{previewExpiry ? `, jusqu'à ${previewExpiry}` : ''}. Les commandes et les messages sont désactivés.

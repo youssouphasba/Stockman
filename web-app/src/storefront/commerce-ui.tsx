@@ -10,6 +10,7 @@ import { OrderPaymentPanel, PaymentChoice, offeredPaymentMethod, paymentOptionsF
 import type { StorefrontProduct, StorefrontSite, StorefrontVariant } from './types';
 import { ProductGallery, VariantPicker } from './VariantPicker';
 import { cartKey, defaultVariant, hasVariants, priceRange, withVariant } from './variantSelection';
+import { AbandonedConsent } from './marketing';
 
 export type CardStyle = 'minimal' | 'bordered' | 'portrait';
 
@@ -358,6 +359,9 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                                     <textarea id="sf-order-address" rows={2} value={form.address} onChange={update('address')} autoComplete="street-address" className={`${fieldClass} resize-none`} />
                                 </>
                             )}
+                            <AbandonedConsent slug={site.slug} enabled={Boolean(site.marketing?.abandoned_capture) && !preview}
+                                items={commerce.lines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity }))}
+                                name={form.name} email={form.email} phone={form.phone} variant="theme" />
                             <label className="block text-sm font-medium" htmlFor="sf-order-notes">Note pour la boutique</label>
                             <textarea id="sf-order-notes" rows={2} value={form.notes} onChange={update('notes')} className={`${fieldClass} resize-none`} />
                             {paymentOptions && <PaymentChoice options={paymentOptions} value={paymentMethod} onChange={setPaymentMethod} variant="theme" />}

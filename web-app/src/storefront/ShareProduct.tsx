@@ -17,7 +17,7 @@ export default function ShareProduct({ slug, productId, name, className = '', di
     if (disabled) return null;
 
     const share = async () => {
-        const url = productUrl(slug, productId);
+        const url = `${productUrl(slug, productId)}?utm_source=partage&utm_medium=share&utm_campaign=partage-produit`;
         if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
             try {
                 await navigator.share({ title: name, url });
@@ -32,7 +32,7 @@ export default function ShareProduct({ slug, productId, name, className = '', di
 
     const copy = async () => {
         try {
-            await navigator.clipboard.writeText(productUrl(slug, productId));
+            await navigator.clipboard.writeText(`${productUrl(slug, productId)}?utm_source=copie-lien&utm_medium=share&utm_campaign=partage-produit`);
             setState('copied');
             window.setTimeout(() => setState('idle'), 2500);
         } catch {
@@ -40,7 +40,7 @@ export default function ShareProduct({ slug, productId, name, className = '', di
         }
     };
 
-    const whatsapp = `https://wa.me/?text=${encodeURIComponent(`${name} ${productUrl(slug, productId)}`)}`;
+    const whatsapp = `https://wa.me/?text=${encodeURIComponent(`${name} ${productUrl(slug, productId)}?utm_source=whatsapp&utm_medium=share&utm_campaign=partage-produit`)}`;
 
     return (
         <div className="relative">

@@ -69,6 +69,13 @@ export type StorefrontSite = {
     boxtal_delivery?: boolean;
     // Faux : « Disponible » sans nombre exact, et pas de badge « Plus que X ».
     show_stock_quantity?: boolean;
+    // Pixels du commerçant seulement (aucun pixel Stockman), chargés après consentement.
+    marketing?: {
+        pixels: { channel: 'meta' | 'google' | 'tiktok' | 'snap'; id: string }[];
+        consent_required: boolean;
+        abandoned_capture: boolean;
+        country_code?: string | null;
+    };
 };
 
 export type StorefrontMedia = {

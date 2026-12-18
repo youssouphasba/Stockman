@@ -10,6 +10,7 @@ import type { BoxtalDeliveryChoice } from './BoxtalDelivery';
 import { boxtalOrderSuccessMessage, validateBoxtalAddress } from '../lib/boxtalShipping';
 import { usePersistentCart } from './productLinks';
 import { checkoutFingerprint, checkoutKeyFor, type CheckoutKeyState } from './checkout';
+import { orderAttribution, trackCommerce } from './marketing';
 
 export type CartLine = { key: string; product: StorefrontProduct; quantity: number };
 export type OrderForm = { name: string; phone: string; email: string; address: string; notes: string };
@@ -56,12 +57,8 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
     // Le panier du site public est gardé sur l'appareil ; celui de l'aperçu privé reste en mémoire.
     usePersistentCart(slug, payload?.products, !preview, cart, setCart);
 
-    // Les statistiques de visite ne comptent jamais un aperçu privé.
-    useEffect(() => {
-        if (!payload || preview || tracked.current || !slug) return;
-        tracked.current = true;
-        postJson(`/api/public/ecommerce/${slug}/events`, { event_type: 'site_view' }).catch(() => null);
-    }, [payload, preview, slug]);
+    // La visite est comptée par StorefrontMarketing (consentement et UTM).
+    void tracked;
 
     // La quantité ajoutée ne dépasse jamais le stock disponible publié.
     // Un produit à variantes n'entre au panier qu'avec sa variante choisie :
@@ -78,10 +75,9 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
         });
         setOrder((state) => (state.success ? IDLE : state));
         if (!preview && slug) {
-            postJson(`/api/public/ecommerce/${slug}/events`, {
-                event_type: 'add_to_cart', product_id: product.product_id,
-                variant_id: lineProduct.variant_id || null, quantity: wanted,
-            }).catch(() => null);
+            trackCommerce(slug, { type: 'add_to_cart', productId: product.product_id,
+                variantId: lineProduct.variant_id || null, quantity: wanted,
+                value: lineProduct.selling_price * wanted });
         }
         return true;
     }, [preview, slug]);
@@ -129,8 +125,10 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
             }
         }
         setOrder({ ...IDLE, submitting: true });
+        trackCommerce(slug, { type: 'checkout_started', quantity: count, value: total });
         try {
             const body = {
+                ...orderAttribution(slug),
                 customer_name: form.name.trim(),
                 customer_phone: form.phone.trim() || null,
                 customer_email: form.email.trim() || null,
@@ -148,6 +146,8 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
             if (!response.ok) throw new Error(await readError(response, "Impossible d'envoyer la commande."));
             const data = await response.json();
             checkoutKey.current = null;
+            trackCommerce(slug, { type: 'purchase', orderId: data.order_id, quantity: count,
+                value: typeof data.amount_due === 'number' ? data.amount_due : data.total_amount });
             setCart({});
             if (payload?.site.payment && data.payment_token) {
                 // La boutique propose un paiement structuré (carte Stripe, Wave, Orange Money ou
@@ -178,7 +178,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
             setOrder({ ...IDLE, error: error instanceof Error && error.message ? error.message : "Impossible d'envoyer la commande." });
             return false;
         }
-    }, [lines, payload?.site.currency, payload?.site.payment, placeOrder, preview, slug]);
+    }, [count, lines, payload?.site.currency, payload?.site.payment, placeOrder, preview, slug, total]);
 
     const submitContact = useCallback(async (form: ContactForm) => {
         if (preview) {

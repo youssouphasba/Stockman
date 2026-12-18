@@ -120,6 +120,16 @@ export default function AdminActivationStatsPanel({ showToast, onOpenUser }: Pro
         }
     };
 
+    const toggleMarketingChannel = async (channel: string, enabled: boolean) => {
+        try {
+            await adminApi.setMarketingChannels({ ...(data?.marketing?.platform_channels || {}), [channel]: enabled });
+            showToast(enabled ? 'Canal marketing ouvert sur la plateforme.' : 'Canal marketing coupé sur la plateforme.');
+            await load();
+        } catch (error: any) {
+            showToast(error?.message || 'Interrupteur marketing impossible à modifier (superadmin uniquement).', 'error');
+        }
+    };
+
     return (
         <div className="space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -329,6 +339,36 @@ export default function AdminActivationStatsPanel({ showToast, onOpenUser }: Pro
                             </div>
                         </Card>
                     </div>
+
+                    <Card title="Marketing des boutiques — segments et actions">
+                        <p className="text-sm text-slate-300">{data.marketing?.privacy_fr} Disponibilités par pays vérifiées le 18 décembre 2026.</p>
+                        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {[
+                                ['shops_online', 'Boutiques en ligne'], ['without_pixel', 'Sans pixel du commerçant'],
+                                ['without_published_product', 'Sans produit publié'], ['traffic_without_sale', 'Trafic sans commande'],
+                                ['abandoned_open', 'Paniers abandonnés en attente'], ['feed_incidents', 'Flux catalogue à corriger'],
+                            ].map(([key, label]) => (
+                                <div key={key} className="rounded-xl border border-white/10 p-3">
+                                    <p className="text-xs uppercase tracking-wide text-slate-400">{label}</p>
+                                    <p className="mt-1 text-2xl font-black text-white">{data.marketing?.segments?.[key] ?? 'Inconnu'}</p>
+                                </div>
+                            ))}
+                        </div>
+                        <ul className="mt-4 space-y-1 text-sm text-slate-300">
+                            {(data.marketing?.actions || []).map((action: any) => (
+                                <li key={action.segment}><strong className="text-white">{action.count}</strong> — {action.action_fr}</li>
+                            ))}
+                        </ul>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                            {Object.entries(data.marketing?.platform_channels || {}).map(([channel, enabled]: any) => (
+                                <button key={channel} onClick={() => void toggleMarketingChannel(channel, !enabled)}
+                                    className={`rounded-full border px-3 py-2 text-xs font-bold ${enabled ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200' : 'border-white/10 bg-white/5 text-slate-400'}`}>
+                                    {channel} : {enabled ? 'ouvert' : 'coupé'}
+                                </button>
+                            ))}
+                        </div>
+                        <p className="mt-2 text-xs text-slate-500">Interrupteurs plateforme (superadmin) : un canal coupé disparaît des boutiques et des réglages commerçants.</p>
+                    </Card>
 
                     <Card title={`Incidents à traiter · ${data.supervision?.incidents?.total || 0}`}>
                         <div className="space-y-2">
