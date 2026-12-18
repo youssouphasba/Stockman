@@ -2571,6 +2571,9 @@ export const ecommerce = {
     getMarketing: () => request<any>('/ecommerce/marketing'),
     updateMarketing: (data: any) => request<any>('/ecommerce/marketing', { method: 'PUT', body: data }),
     getMarketingAnalytics: (days = 30) => request<any>(`/ecommerce/marketing/analytics?days=${days}`),
+    getCustomerAccounts: (status?: string) => request<any>(`/ecommerce/customer-accounts${status ? `?status=${status}` : ''}`),
+    updateCustomerAccountsSettings: (data: any) => request<any>('/ecommerce/customer-accounts/settings', { method: 'PUT', body: data }),
+    moderateReview: (reviewId: string, data: any) => request<any>(`/ecommerce/reviews/${reviewId}`, { method: 'PUT', body: data }),
     regenerateMarketingFeed: () => request<any>('/ecommerce/marketing/feed/regenerate', { method: 'POST' }),
     dispatchAbandonedCarts: () => request<any>('/ecommerce/marketing/abandoned/dispatch', { method: 'POST' }),
     markAbandonedWhatsappSent: (cartId: string) =>

@@ -943,3 +943,55 @@ prix barré se saisit sur la fiche produit ou la variante et s'affiche à côté
 du prix de vente. Le suivi de la section donne l'usage, les remises, le panier
 moyen et les commandes par mode de livraison ; la remise est tracée sur la
 commande et dans la vente comptable.
+
+## Comptes clients et avis produits de la boutique en ligne
+
+### Comment mes clients se connectent-ils à ma boutique ?
+
+Par le bouton compte en haut de la boutique, **sans mot de passe** : le client
+saisit son e-mail, reçoit un code à 6 chiffres valable 10 minutes et le
+saisit. À la première connexion, son compte est créé automatiquement et ses
+commandes déjà passées avec cet e-mail apparaissent dans « Mes commandes ».
+Il y retrouve aussi ses adresses enregistrées (qui préremplissent les
+commandes suivantes), ses favoris synchronisés, ses avis et son profil
+(déconnexion et suppression du compte possibles). Une commande passée en étant
+connecté est rattachée au compte. Un compte est propre à chaque boutique.
+La connexion se fait par e-mail uniquement pour le moment ; sans e-mail, le
+client commande sans compte, comme avant.
+
+### Comment fonctionnent les avis produits ?
+
+Un client connecté laisse un avis (1 à 5 étoiles, titre facultatif, texte)
+depuis la fiche produit. **Aucun avis n'est publié sans votre approbation**,
+sauf si vous activez la publication automatique des achats vérifiés. Le badge
+« Achat vérifié » n'apparaît que si une commande **livrée** de ce client
+contient le produit. Vous pouvez réserver les avis aux achats vérifiés.
+Un seul avis par client et par produit : renvoyer modifie l'avis et le remet
+en modération. Les liens et coordonnées personnelles sont refusés. Après une
+livraison, l'e-mail au client l'invite à laisser un avis depuis son compte.
+
+### Où modérer les avis et régler les comptes clients ?
+
+Réglages de la boutique en ligne, étape « Comptes clients et avis », sur
+mobile et sur le web (écriture web réservée à Enterprise, comme les autres
+réglages du site ; modération mobile pour tous les plans). Vous y activez ou
+coupez les comptes clients et les avis, réglez les achats vérifiés, approuvez,
+refusez ou retirez un avis et répondez publiquement. Vous êtes prévenu par
+notification quand un avis attend votre validation. L'e-mail du client ne
+s'affiche jamais dans les avis ni dans la modération. Le panneau donne aussi
+le nombre de comptes clients créés et la note moyenne des avis publiés.
+
+### Customer accounts and product reviews (English)
+
+Customers sign in to the store passwordless with a 6-digit email code valid
+10 minutes; the account is created on first sign-in and past orders placed
+with that email appear in the history, along with saved addresses,
+synchronised favourites, their reviews and profile (sign-out and account
+deletion included). Signed-in customers can review products (1 to 5 stars);
+no review is published without merchant approval, unless automatic publishing
+of verified purchases (delivered order containing the product) is enabled.
+Merchants can limit reviews to verified purchases, approve, reject, unpublish
+and publicly reply from Settings → Online store → “Customer accounts and
+reviews” on mobile and web. Customer email addresses are never shown in
+reviews. Sign-in is email-only for now; guests can still order without an
+account.
