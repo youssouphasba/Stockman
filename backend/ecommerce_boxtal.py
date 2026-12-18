@@ -47,46 +47,51 @@ DEFAULT_RETURN_OFFER = "POFR-ColissimoAccess"
 # (adresse client française uniquement) : relais et domicile, sans les offres
 # internationales, outre-mer, import, collecte chez l'expéditeur, palette ni bulk,
 # qui demanderaient d'autres flux. Le réseau de points relais est le code
-# transporteur, préfixe du code d'offre : à confirmer en sandbox pour le
-# paramètre de GET /parcel-point.
+# transporteur, préfixe du code d'offre : c'est la valeur attendue par
+# GET /parcel-point dans le paramètre searchNetworks (liste), avec le pays
+# dans countryIsoCode, obligatoire. Envoyer network/country à la place fait
+# refuser la recherche par Boxtal (constaté en sandbox le 18/12/2026).
 # DEFAULT_PLATFORM_OFFER_CODES : les 7 offres de la v1, activées par défaut dans
 # l'admin. Les autres offres ne sont choisissables par le commerçant que si le
 # superadmin les active dans l'admin Stockman (politique plateforme ci-dessous).
+# speed : classement qualitatif de rapidité déduit du service (express, standard,
+# économique), pour trier et présenter les options en vitrine. Ce n'est ni un délai
+# chiffré ni un engagement du transporteur.
 OFFERS_CATALOG: Tuple[Dict[str, Any], ...] = (
     # Point relais
-    {"code": "MONR-CpourToi", "label": "Mondial Relay — point relais", "carrier": "Mondial Relay", "mode": "relay", "network": "MONR"},
-    {"code": "CHRP-ChronoRelais", "label": "Chronopost — Chrono Relais", "carrier": "Chronopost", "mode": "relay", "network": "CHRP"},
-    {"code": "CHRP-Chrono2ShopDirect", "label": "Chronopost — Chrono 2Shop Direct", "carrier": "Chronopost", "mode": "relay", "network": "CHRP"},
-    {"code": "CHRP-ChronoShoptoShop", "label": "Chronopost — Shop2Shop", "carrier": "Chronopost", "mode": "relay", "network": "CHRP"},
-    {"code": "POFR-ColissimoPickupStation", "label": "Colissimo — point de retrait", "carrier": "Colissimo", "mode": "relay", "network": "POFR"},
-    {"code": "SOGP-RelaisColis", "label": "Relais Colis — point relais", "carrier": "Relais Colis", "mode": "relay", "network": "SOGP"},
-    {"code": "COPR-CoprRelaisRelaisNat", "label": "Colis Privé — point relais", "carrier": "Colis Privé", "mode": "relay", "network": "COPR"},
-    {"code": "UPSE-StandardAP", "label": "UPS — Standard Access Point", "carrier": "UPS", "mode": "relay", "network": "UPSE"},
-    {"code": "UPSE-EconomyAccessPoint", "label": "UPS — Economy Access Point", "carrier": "UPS", "mode": "relay", "network": "UPSE"},
+    {"code": "MONR-CpourToi", "label": "Mondial Relay — point relais", "carrier": "Mondial Relay", "mode": "relay", "network": "MONR", "speed": "standard"},
+    {"code": "CHRP-ChronoRelais", "label": "Chronopost — Chrono Relais", "carrier": "Chronopost", "mode": "relay", "network": "CHRP", "speed": "express"},
+    {"code": "CHRP-Chrono2ShopDirect", "label": "Chronopost — Chrono 2Shop Direct", "carrier": "Chronopost", "mode": "relay", "network": "CHRP", "speed": "standard"},
+    {"code": "CHRP-ChronoShoptoShop", "label": "Chronopost — Shop2Shop", "carrier": "Chronopost", "mode": "relay", "network": "CHRP", "speed": "economy"},
+    {"code": "POFR-ColissimoPickupStation", "label": "Colissimo — point de retrait", "carrier": "Colissimo", "mode": "relay", "network": "POFR", "speed": "standard"},
+    {"code": "SOGP-RelaisColis", "label": "Relais Colis — point relais", "carrier": "Relais Colis", "mode": "relay", "network": "SOGP", "speed": "standard"},
+    {"code": "COPR-CoprRelaisRelaisNat", "label": "Colis Privé — point relais", "carrier": "Colis Privé", "mode": "relay", "network": "COPR", "speed": "standard"},
+    {"code": "UPSE-StandardAP", "label": "UPS — Standard Access Point", "carrier": "UPS", "mode": "relay", "network": "UPSE", "speed": "standard"},
+    {"code": "UPSE-EconomyAccessPoint", "label": "UPS — Economy Access Point", "carrier": "UPS", "mode": "relay", "network": "UPSE", "speed": "economy"},
     # Domicile
-    {"code": "LPFR-LettreSuivieNational", "label": "La Poste — Lettre Suivie", "carrier": "La Poste", "mode": "home", "network": None},
-    {"code": "LPFR-LettreSuivieSU", "label": "La Poste — Lettre Suivie service universel", "carrier": "La Poste", "mode": "home", "network": None},
-    {"code": "POFR-ColissimoAccess", "label": "Colissimo — à domicile", "carrier": "Colissimo", "mode": "home", "network": None},
-    {"code": "POFR-ColissimoExpert", "label": "Colissimo — à domicile avec signature", "carrier": "Colissimo", "mode": "home", "network": None},
-    {"code": "CHRP-Chrono13", "label": "Chronopost — Chrono 13", "carrier": "Chronopost", "mode": "home", "network": None},
-    {"code": "CHRP-Chrono13Samedi", "label": "Chronopost — Chrono 13 Samedi", "carrier": "Chronopost", "mode": "home", "network": None},
-    {"code": "CHRP-Chrono18", "label": "Chronopost — Chrono 18", "carrier": "Chronopost", "mode": "home", "network": None},
-    {"code": "CHRP-Chrono18BAL", "label": "Chronopost — Chrono 18 boîte aux lettres", "carrier": "Chronopost", "mode": "home", "network": None},
-    {"code": "CHRP-Chrono2ShopDirectRetour", "label": "Chronopost — dépôt relais, livraison domicile", "carrier": "Chronopost", "mode": "home", "network": None},
-    {"code": "MONR-DomicileFrance", "label": "Mondial Relay — à domicile", "carrier": "Mondial Relay", "mode": "home", "network": None},
-    {"code": "COPR-CoprRelaisDomicileNat", "label": "Colis Privé — à domicile", "carrier": "Colis Privé", "mode": "home", "network": None},
-    {"code": "COPR-CoprRelaisSignatureNat", "label": "Colis Privé — à domicile avec signature", "carrier": "Colis Privé", "mode": "home", "network": None},
-    {"code": "UPSE-Standard", "label": "UPS — Standard", "carrier": "UPS", "mode": "home", "network": None},
-    {"code": "UPSE-ExpressSaver", "label": "UPS — Express Saver", "carrier": "UPS", "mode": "home", "network": None},
-    {"code": "UPSE-Express", "label": "UPS — Express", "carrier": "UPS", "mode": "home", "network": None},
-    {"code": "UPSE-Expedited", "label": "UPS — Expedited", "carrier": "UPS", "mode": "home", "network": None},
-    {"code": "UPSE-ExpressPlus", "label": "UPS — Express Plus", "carrier": "UPS", "mode": "home", "network": None},
-    {"code": "DHLE-DomesticExpress", "label": "DHL — Domestic Express", "carrier": "DHL", "mode": "home", "network": None},
-    {"code": "FEDX-DomesticExpress", "label": "FedEx — Priority (domestique)", "carrier": "FedEx", "mode": "home", "network": None},
-    {"code": "TNTE-ExpressNational", "label": "TNT — Express National 13 h", "carrier": "TNT", "mode": "home", "network": None},
-    {"code": "TNTE-ExpressNational18H", "label": "TNT — Express National 18 h", "carrier": "TNT", "mode": "home", "network": None},
-    {"code": "TNTE-ExpressNationalPremium12H", "label": "TNT — National Premium 12 h", "carrier": "TNT", "mode": "home", "network": None},
-    {"code": "TNTE-ExpressNationalPremium10H", "label": "TNT — National Premium 10 h", "carrier": "TNT", "mode": "home", "network": None},
+    {"code": "LPFR-LettreSuivieNational", "label": "La Poste — Lettre Suivie", "carrier": "La Poste", "mode": "home", "network": None, "speed": "economy"},
+    {"code": "LPFR-LettreSuivieSU", "label": "La Poste — Lettre Suivie service universel", "carrier": "La Poste", "mode": "home", "network": None, "speed": "economy"},
+    {"code": "POFR-ColissimoAccess", "label": "Colissimo — à domicile", "carrier": "Colissimo", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "POFR-ColissimoExpert", "label": "Colissimo — à domicile avec signature", "carrier": "Colissimo", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "CHRP-Chrono13", "label": "Chronopost — Chrono 13", "carrier": "Chronopost", "mode": "home", "network": None, "speed": "express"},
+    {"code": "CHRP-Chrono13Samedi", "label": "Chronopost — Chrono 13 Samedi", "carrier": "Chronopost", "mode": "home", "network": None, "speed": "express"},
+    {"code": "CHRP-Chrono18", "label": "Chronopost — Chrono 18", "carrier": "Chronopost", "mode": "home", "network": None, "speed": "express"},
+    {"code": "CHRP-Chrono18BAL", "label": "Chronopost — Chrono 18 boîte aux lettres", "carrier": "Chronopost", "mode": "home", "network": None, "speed": "express"},
+    {"code": "CHRP-Chrono2ShopDirectRetour", "label": "Chronopost — dépôt relais, livraison domicile", "carrier": "Chronopost", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "MONR-DomicileFrance", "label": "Mondial Relay — à domicile", "carrier": "Mondial Relay", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "COPR-CoprRelaisDomicileNat", "label": "Colis Privé — à domicile", "carrier": "Colis Privé", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "COPR-CoprRelaisSignatureNat", "label": "Colis Privé — à domicile avec signature", "carrier": "Colis Privé", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "UPSE-Standard", "label": "UPS — Standard", "carrier": "UPS", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "UPSE-ExpressSaver", "label": "UPS — Express Saver", "carrier": "UPS", "mode": "home", "network": None, "speed": "express"},
+    {"code": "UPSE-Express", "label": "UPS — Express", "carrier": "UPS", "mode": "home", "network": None, "speed": "express"},
+    {"code": "UPSE-Expedited", "label": "UPS — Expedited", "carrier": "UPS", "mode": "home", "network": None, "speed": "express"},
+    {"code": "UPSE-ExpressPlus", "label": "UPS — Express Plus", "carrier": "UPS", "mode": "home", "network": None, "speed": "express"},
+    {"code": "DHLE-DomesticExpress", "label": "DHL — Domestic Express", "carrier": "DHL", "mode": "home", "network": None, "speed": "express"},
+    {"code": "FEDX-DomesticExpress", "label": "FedEx — Priority (domestique)", "carrier": "FedEx", "mode": "home", "network": None, "speed": "express"},
+    {"code": "TNTE-ExpressNational", "label": "TNT — Express National 13 h", "carrier": "TNT", "mode": "home", "network": None, "speed": "express"},
+    {"code": "TNTE-ExpressNational18H", "label": "TNT — Express National 18 h", "carrier": "TNT", "mode": "home", "network": None, "speed": "express"},
+    {"code": "TNTE-ExpressNationalPremium12H", "label": "TNT — National Premium 12 h", "carrier": "TNT", "mode": "home", "network": None, "speed": "express"},
+    {"code": "TNTE-ExpressNationalPremium10H", "label": "TNT — National Premium 10 h", "carrier": "TNT", "mode": "home", "network": None, "speed": "express"},
 )
 DEFAULT_PLATFORM_OFFER_CODES = frozenset({
     "MONR-CpourToi", "CHRP-ChronoRelais", "POFR-ColissimoPickupStation",
@@ -260,20 +265,64 @@ class BoxtalError(Exception):
         self.message = message
 
 
-def _detail(data: Mapping[str, Any]) -> Optional[str]:
-    for key in ("message", "detail", "error", "title"):
+def _detail(data: Any) -> Optional[str]:
+    """Message d'erreur Boxtal, quels que soient l'enveloppe et les noms de champs.
+
+    Boxtal renvoie ses refus de validation sous forme d'erreurs détaillées
+    (code, champ, message) ; sans cette lecture tolérante, le client ne voyait
+    que « Boxtal a refusé cette demande » et le journal ne gardait aucune cause.
+    """
+    if isinstance(data, list):
+        for item in data:
+            found = _detail(item)
+            if found:
+                return found
+        return None
+    if not isinstance(data, Mapping):
+        return None
+    for key in ("message", "detail", "error", "title", "description"):
         value = data.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip()
-        if isinstance(value, Mapping) and str(value.get("message") or "").strip():
-            return str(value["message"]).strip()
-    errors = data.get("errors")
-    if isinstance(errors, list) and errors:
-        first = errors[0]
-        if isinstance(first, Mapping) and str(first.get("message") or "").strip():
-            return str(first["message"]).strip()
-        if isinstance(first, str) and first.strip():
-            return first.strip()
+        if isinstance(value, (Mapping, list)):
+            found = _detail(value)
+            if found:
+                return found
+    for key in ("errors", "violations", "errorDetails", "details"):
+        errors = data.get(key)
+        if isinstance(errors, list):
+            for item in errors:
+                if isinstance(item, Mapping):
+                    message = str(item.get("message") or item.get("detail") or "").strip()
+                    field = str(item.get("field") or item.get("path") or item.get("property") or "").strip()
+                    if message:
+                        return f"{field} : {message}" if field else message
+                elif isinstance(item, str) and item.strip():
+                    return item.strip()
+        elif isinstance(errors, Mapping):
+            found = _detail(errors)
+            if found:
+                return found
+    return None
+
+
+def _error_code(data: Any) -> Optional[str]:
+    """Code technique du refus Boxtal, pour le journal serveur uniquement."""
+    if isinstance(data, list):
+        for item in data:
+            found = _error_code(item)
+            if found:
+                return found
+        return None
+    if not isinstance(data, Mapping):
+        return None
+    code = str(data.get("code") or data.get("errorCode") or "").strip()
+    if code:
+        return code
+    for key in ("errors", "violations", "errorDetails", "details", "error"):
+        found = _error_code(data.get(key))
+        if found:
+            return found
     return None
 
 
@@ -317,8 +366,16 @@ class BoxtalApi:
             data = {}
         if response.status_code < 300:
             return data
-        logger.warning("Boxtal API refused %s %s: %s", method, path, response.status_code)
-        raise _refusal(response.status_code, _detail(data if isinstance(data, dict) else {}))
+        # Journaliser la cause exacte du refus (statut, code et détail Boxtal,
+        # noms des paramètres envoyés), jamais les clés ni le corps complet :
+        # sans cela, un refus sandbox est impossible à diagnostiquer.
+        logger.warning(
+            "Boxtal API refused %s %s (%s): status=%s code=%s detail=%s params=%s",
+            method, path, environment, response.status_code,
+            _error_code(data), _detail(data),
+            sorted((params or {}).keys()),
+        )
+        raise _refusal(response.status_code, _detail(data))
 
     async def content_categories(self, access_key: str, secret_key: str, environment: str) -> Any:
         return await self._call("GET", "/content-category", access_key=access_key, secret_key=secret_key, environment=environment)
@@ -1028,7 +1085,7 @@ class EcommerceBoxtalService:
             fee = grid_fee(view["grids"][offer["mode"]], weight)
             if fee is None:
                 continue
-            options.append({"offer_code": code, "label": offer["label"], "mode": offer["mode"], "fee": fee})
+            options.append({"offer_code": code, "label": offer["label"], "carrier": offer.get("carrier"), "mode": offer["mode"], "speed": offer.get("speed"), "fee": fee})
         return {"available": bool(options), "options": options, "free_shipping_threshold": view["free_shipping_threshold"]}
 
     async def parcel_points(self, account: Mapping[str, Any], offer_code: str, postal_code: str,
@@ -1044,7 +1101,16 @@ class EcommerceBoxtalService:
         if not re.fullmatch(r"\d{5}", postal_code):
             raise BoxtalError(422, "boxtal_postal_code", "Indiquez un code postal français à 5 chiffres pour chercher un point relais.")
         access_key, secret_key, environment = self._credentials(account)
-        params: Dict[str, Any] = {"network": offer["network"], "postalCode": postal_code, "city": _clean_text(city, 120), "country": "FR"}
+        # Paramètres exacts de GET /v3.1/parcel-point : countryIsoCode est
+        # obligatoire et le réseau se passe en liste dans searchNetworks.
+        # Les anciens noms network/country faisaient refuser toute recherche.
+        params: Dict[str, Any] = {
+            "searchNetworks": [offer["network"]],
+            "postalCode": postal_code,
+            "countryIsoCode": "FR",
+        }
+        if city and city.strip():
+            params["city"] = _clean_text(city, 120)
         if street and street.strip():
             params["street"] = _clean_text(street, 200)
         data = await self.api.parcel_points(access_key, secret_key, environment, params)
@@ -1056,10 +1122,12 @@ class EcommerceBoxtalService:
             code = _text(_dig(item, ("code", "id", "parcelPointCode", "pickupPointCode")))
             if not code:
                 continue
+            street = _text(_dig(address, ("street", "line1", "address"))) or _text(_dig(item, ("street", "addressLine"))) or ""
+            number = _text(_dig(address, ("number", "houseNumber"))) or ""
             points.append({
                 "code": code,
                 "name": _text(_dig(item, ("name", "label"))) or "",
-                "street": _text(_dig(address, ("street", "line1", "address"))) or _text(_dig(item, ("street", "addressLine"))) or "",
+                "street": " ".join(part for part in (number, street) if part),
                 "postal_code": _text(_dig(address, ("postalCode", "zipCode"))) or _text(_dig(item, ("postalCode", "zipCode"))) or postal_code,
                 "city": _text(_dig(address, ("city",))) or _text(_dig(item, ("city",))) or _clean_text(city, 120),
             })

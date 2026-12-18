@@ -105,7 +105,7 @@ export type BoxtalSettingsPayload = {
 
 export type BoxtalContentCategory = { code: string; label: string };
 
-export type BoxtalPublicOption = { offer_code: string; label: string; mode: BoxtalMode; fee: number };
+export type BoxtalPublicOption = { offer_code: string; label: string; carrier?: string | null; mode: BoxtalMode; speed?: string | null; fee: number };
 export type BoxtalPublicOptions = { available: boolean; options: BoxtalPublicOption[]; free_shipping_threshold?: number | null };
 export type BoxtalParcelPoint = { code: string; name: string; street?: string | null; postal_code?: string | null; city?: string | null };
 
@@ -508,6 +508,66 @@ export function boxtalFormatKg(weightKg: number, language?: string | null): stri
 }
 
 // --- Vitrine : frais, franco et adresse du client ---
+
+// --- Vitrine : regroupement des options par mode ---
+// Si le commerçant sélectionne beaucoup de transporteurs, le client ne doit
+// pas voir une longue liste brute : les options sont regroupées par mode
+// (point relais, domicile), triées par prix croissant puis par rapidité
+// qualitative (express, standard, économique), et seules les premières de
+// chaque mode s'affichent, le reste étant dépliable. Aucun délai chiffré
+// n'est promis : le classement vient du service choisi par le commerçant.
+
+export type BoxtalSpeed = 'express' | 'standard' | 'economy';
+
+export const BOXTAL_STOREFRONT_VISIBLE_PER_MODE = 3;
+
+const BOXTAL_SPEED_RANK: Record<string, number> = { express: 0, standard: 1, economy: 2 };
+
+export function boxtalSpeedLabel(speed?: string | null): string | null {
+  if (speed === 'express') return 'Express';
+  if (speed === 'standard') return 'Standard';
+  if (speed === 'economy') return 'Économique';
+  return null;
+}
+
+export function sortBoxtalPublicOptions(
+  options: BoxtalPublicOption[],
+  itemsTotal: number,
+  freeShippingThreshold?: number | null,
+): BoxtalPublicOption[] {
+  return [...options].sort((a, b) => {
+    const feeDiff = boxtalDeliveryFee(a.fee, itemsTotal, freeShippingThreshold)
+      - boxtalDeliveryFee(b.fee, itemsTotal, freeShippingThreshold);
+    if (feeDiff !== 0) return feeDiff;
+    const speedDiff = (BOXTAL_SPEED_RANK[a.speed || ''] ?? 1) - (BOXTAL_SPEED_RANK[b.speed || ''] ?? 1);
+    if (speedDiff !== 0) return speedDiff;
+    return a.label.localeCompare(b.label, 'fr');
+  });
+}
+
+export type BoxtalPublicOptionGroup = {
+  mode: BoxtalMode;
+  options: BoxtalPublicOption[];
+  // Frais client le plus bas du mode, franco du commerçant compris.
+  bestFee: number;
+};
+
+// Groupes non vides seulement, le mode le moins cher d'abord (point relais
+// avant domicile à prix égal, comme le client le lit habituellement).
+export function groupBoxtalPublicOptions(
+  options: BoxtalPublicOption[],
+  itemsTotal: number,
+  freeShippingThreshold?: number | null,
+): BoxtalPublicOptionGroup[] {
+  const groups: BoxtalPublicOptionGroup[] = [];
+  for (const mode of ['relay', 'home'] as BoxtalMode[]) {
+    const sorted = sortBoxtalPublicOptions(options.filter((option) => option.mode === mode), itemsTotal, freeShippingThreshold);
+    if (sorted.length > 0) {
+      groups.push({ mode, options: sorted, bestFee: boxtalDeliveryFee(sorted[0].fee, itemsTotal, freeShippingThreshold) });
+    }
+  }
+  return groups.sort((a, b) => a.bestFee - b.bestFee || (a.mode === 'relay' ? -1 : 1));
+}
 
 // Livraison offerte dès que le total des articles atteint le seuil du commerçant.
 export function boxtalDeliveryFee(fee: number, itemsTotal: number, freeShippingThreshold?: number | null): number {

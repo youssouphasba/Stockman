@@ -6,8 +6,12 @@
 // Commun aux deux rendus de la vitrine, comme DenkmaDelivery.
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+    BOXTAL_STOREFRONT_VISIBLE_PER_MODE,
     boxtalChoicePayload,
     boxtalDeliveryFee,
+    boxtalSpeedLabel,
+    groupBoxtalPublicOptions,
+    sortBoxtalPublicOptions,
     validateBoxtalAddress,
     type BoxtalCustomerAddress,
     type BoxtalDeliveryChoice,
@@ -62,7 +66,8 @@ export function useBoxtalDelivery(slug: string, enabled: boolean, disabled: bool
                 const list = data?.available && Array.isArray(data.options) ? data.options : [];
                 setOptions(list);
                 setFreeShippingThreshold(typeof data?.free_shipping_threshold === 'number' ? data.free_shipping_threshold : null);
-                setSelectedCode((current) => (list.some((option: BoxtalPublicOption) => option.offer_code === current) ? current : list[0]?.offer_code || null));
+                const best = sortBoxtalPublicOptions(list, itemsTotal, typeof data?.free_shipping_threshold === 'number' ? data.free_shipping_threshold : null)[0];
+                setSelectedCode((current) => (list.some((option: BoxtalPublicOption) => option.offer_code === current) ? current : best?.offer_code || null));
             })
             .catch(() => { if (!cancelled) setOptions([]); });
         return () => { cancelled = true; };
@@ -186,6 +191,7 @@ export default function BoxtalDeliveryPicker({ delivery, variant, format, itemsT
     onContactChange?: (contact: { name: string; phone: string; email: string }) => void;
 }) {
     const s = STYLES[variant];
+    const [expandedModes, setExpandedModes] = useState<Record<string, boolean>>({});
     const { address, selected } = delivery;
     const threshold = delivery.freeShippingThreshold;
     const freeReached = threshold !== null && itemsTotal >= threshold;
@@ -236,24 +242,56 @@ export default function BoxtalDeliveryPicker({ delivery, variant, format, itemsT
         <div className="space-y-3" role="group" aria-labelledby={`boxtal-delivery-title-${variant}`}>
             <p id={`boxtal-delivery-title-${variant}`} className={s.title}>Livraison Boxtal <span aria-hidden="true">*</span></p>
             {delivery.loading && <p className={`text-sm ${s.muted}`}>Chargement des modes de livraison...</p>}
-            <div className="space-y-2" role="radiogroup" aria-label="Mode de livraison Boxtal">
-                {delivery.options.map((option) => {
-                    const optionFee = boxtalDeliveryFee(option.fee, itemsTotal, threshold);
-                    const active = selected?.offer_code === option.offer_code;
+            <div className="space-y-4" role="radiogroup" aria-label="Mode de livraison Boxtal">
+                {groupBoxtalPublicOptions(delivery.options, itemsTotal, threshold).map((group) => {
+                    const expanded = Boolean(expandedModes[group.mode]);
+                    const visible = expanded ? group.options : group.options.slice(0, BOXTAL_STOREFRONT_VISIBLE_PER_MODE);
+                    // Le choix en cours reste toujours visible, même replié.
+                    const shown = selected && selected.mode === group.mode && !visible.some((option) => option.offer_code === selected.offer_code)
+                        ? [...visible, selected]
+                        : visible;
+                    const hiddenCount = group.options.length - BOXTAL_STOREFRONT_VISIBLE_PER_MODE;
                     return (
-                        <button
-                            key={option.offer_code}
-                            type="button"
-                            role="radio"
-                            aria-checked={active}
-                            className={`${s.card} ${active ? s.cardActive : ''}`}
-                            onClick={() => delivery.selectOffer(option.offer_code)}
-                        >
-                            <span className="font-semibold">
-                                {option.label} · {optionFee === 0 ? 'Livraison offerte' : format(optionFee)}
-                            </span>
-                            <span className={s.muted}>{option.mode === 'relay' ? 'Vous retirez votre colis dans un point relais proche de chez vous.' : 'Le colis est livré à votre adresse.'}</span>
-                        </button>
+                        <div key={group.mode} className="space-y-2">
+                            <p className={`text-sm font-semibold ${s.muted}`}>
+                                {group.mode === 'relay' ? 'Point relais' : 'À domicile'}
+                                {' · '}{group.bestFee === 0 ? 'livraison offerte' : `à partir de ${format(group.bestFee)}`}
+                                {group.options.length > 1 ? ` · ${group.options.length} transporteurs` : ''}
+                            </p>
+                            {shown.map((option) => {
+                                const optionFee = boxtalDeliveryFee(option.fee, itemsTotal, threshold);
+                                const active = selected?.offer_code === option.offer_code;
+                                const speed = boxtalSpeedLabel(option.speed);
+                                return (
+                                    <button
+                                        key={option.offer_code}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={active}
+                                        className={`${s.card} ${active ? s.cardActive : ''}`}
+                                        onClick={() => delivery.selectOffer(option.offer_code)}
+                                    >
+                                        <span className="font-semibold">
+                                            {option.label} · {optionFee === 0 ? 'Livraison offerte' : format(optionFee)}
+                                        </span>
+                                        <span className={s.muted}>
+                                            {speed ? `${speed} · ` : ''}
+                                            {option.mode === 'relay' ? 'Vous retirez votre colis dans un point relais proche de chez vous.' : 'Le colis est livré à votre adresse.'}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                            {hiddenCount > 0 && (
+                                <button
+                                    type="button"
+                                    aria-expanded={expanded}
+                                    className={`text-sm font-semibold underline ${s.muted}`}
+                                    onClick={() => setExpandedModes((current) => ({ ...current, [group.mode]: !expanded }))}
+                                >
+                                    {expanded ? 'Voir moins de transporteurs' : `Voir les ${hiddenCount} autres transporteurs`}
+                                </button>
+                            )}
+                        </div>
                     );
                 })}
             </div>
