@@ -43,7 +43,7 @@ SCOPES: Dict[str, Dict[str, object]] = {
     "stats": {
         "label": "Statistiques",
         "description": "Indicateurs, rétention et usage de l'IA.",
-        "sections": ["retention", "ai_usage"],
+        "sections": ["activation_stats", "retention", "ai_usage"],
     },
 }
 

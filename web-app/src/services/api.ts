@@ -27,6 +27,7 @@ const NON_CACHEABLE_GET_PREFIXES = [
     '/admin/stripe-connect',
     '/admin/boxtal',
     '/admin/whatsapp',
+    '/admin/stats/activation',
     '/whatsapp/consent',
     '/ecommerce/boxtal',
     '/auth/',
@@ -157,6 +158,7 @@ const ONLINE_ONLY_MUTATION_PREFIXES = [
     '/admin/stripe-connect',
     '/admin/boxtal',
     '/admin/whatsapp',
+    '/admin/stats/activation',
     '/ecommerce/boxtal',
     '/subscription/sync',
     '/ai/',
@@ -3695,6 +3697,15 @@ export const admin = {
     getGlobalStats: () => request<any>('/admin/stats'),
     getDetailedStats: () => request<any>('/admin/stats/detailed'),
     getOnboardingStats: (days = 30) => request<any>(`/admin/stats/onboarding?days=${days}`),
+    getActivationStats: (params?: { days?: number; country?: string; plan?: string; surface?: string }) => {
+        const query = toQueryString(params as Record<string, unknown> | undefined);
+        return request<any>(`/admin/stats/activation${query ? `?${query}` : ''}`);
+    },
+    markActivationContacted: (userId: string, blockage?: string, note?: string) =>
+        request<any>('/admin/stats/activation/contacted', {
+            method: 'POST',
+            body: JSON.stringify({ user_id: userId, blockage, note }),
+        }),
     getOtpStats: (days = 30) => request<any>(`/admin/stats/otp?days=${days}`),
     getEnterpriseSignupStats: (days = 30) => request<any>(`/admin/stats/enterprise-signups?days=${days}`),
     getConversionStats: () => request<any>('/admin/stats/conversion'),

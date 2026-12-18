@@ -323,6 +323,11 @@ class WhatsAppStockmanService:
             "verify_token": (os.environ.get("WHATSAPP_STOCKMAN_VERIFY_TOKEN") or "").strip(),
             "graph_version": (os.environ.get("WHATSAPP_STOCKMAN_GRAPH_VERSION") or "v21.0").strip(),
             "display_number": (os.environ.get("WHATSAPP_STOCKMAN_DISPLAY_NUMBER") or "").strip(),
+            "business_account_id": (
+                os.environ.get("WHATSAPP_STOCKMAN_BUSINESS_ACCOUNT_ID")
+                or os.environ.get("WHATSAPP_STOCKMAN_WABA_ID")
+                or ""
+            ).strip(),
         }
 
     def is_configured(self) -> bool:
@@ -372,6 +377,7 @@ class WhatsAppStockmanService:
             "access_token_configured": bool(config["access_token"]),
             "app_secret_configured": bool(config["app_secret"]),
             "verify_token_configured": bool(config["verify_token"]),
+            "business_account_id_configured": bool(config["business_account_id"]),
             "display_number": config["display_number"] or None,
             "webhook_path": "/api/webhooks/whatsapp-stockman",
             "templates": template_catalog(),
@@ -463,13 +469,29 @@ class WhatsAppStockmanService:
         return normalize_phone(consent.get("phone") or user_doc.get("phone"))
 
     # --- envoi ---------------------------------------------------------
-    def _action_url(self, scenario: str) -> Optional[str]:
+    def _action_url(
+        self,
+        scenario: str,
+        user_doc: Optional[Dict[str, Any]] = None,
+        milestone: str = "",
+    ) -> Optional[str]:
         spec = TEMPLATES[scenario]
         if not spec["button_label"] or not spec["deeplink_path"]:
             return None
         if self.deeplink_builder and self.signed_link_builder:
             deeplink = self.deeplink_builder(spec["deeplink_path"], spec["deeplink_params"])
-            return self.signed_link_builder(deeplink, purpose=f"whatsapp_{scenario}")
+            tracking = {
+                "user_id": (user_doc or {}).get("user_id"),
+                "channel": "whatsapp",
+                "scenario": scenario,
+                "milestone": milestone,
+            }
+            try:
+                return self.signed_link_builder(
+                    deeplink, purpose=f"whatsapp_{scenario}", tracking=tracking
+                )
+            except TypeError:
+                return self.signed_link_builder(deeplink, purpose=f"whatsapp_{scenario}")
         return None
 
     @staticmethod
@@ -481,7 +503,11 @@ class WhatsAppStockmanService:
         return token or quote(action_url, safe="")
 
     def build_template_payload(
-        self, digits: str, scenario: str, user_doc: Dict[str, Any]
+        self,
+        digits: str,
+        scenario: str,
+        user_doc: Dict[str, Any],
+        milestone: str = "",
     ) -> Dict[str, Any]:
         spec = TEMPLATES[scenario]
         components: List[Dict[str, Any]] = []
@@ -491,7 +517,7 @@ class WhatsAppStockmanService:
                 params.append({"type": "text", "text": (user_doc.get("name") or "cher commerçant")[:60]})
         if params:
             components.append({"type": "body", "parameters": params})
-        suffix = self._button_suffix(self._action_url(scenario))
+        suffix = self._button_suffix(self._action_url(scenario, user_doc, milestone))
         if spec["button_label"] and suffix:
             components.append(
                 {
@@ -511,6 +537,78 @@ class WhatsAppStockmanService:
                 "language": {"code": spec["language"]},
                 "components": components,
             },
+        }
+
+    async def meta_supervision(self) -> Dict[str, Any]:
+        """Lit qualité, limite et statuts modèles chez Meta quand c'est configuré.
+
+        Sans identifiant du compte WhatsApp Business, ces informations ne sont
+        pas déductibles de la base Stockman : on le dit au lieu d'inventer.
+        """
+        config = self.config()
+        local_templates = template_catalog()
+        if not config["phone_number_id"] or not config["access_token"]:
+            return {
+                "available": False,
+                "reason": "Numéro WhatsApp ou jeton Meta non configuré côté serveur.",
+                "quality_rating": None,
+                "messaging_limit_tier": None,
+                "templates": [{**item, "meta_status": None} for item in local_templates],
+            }
+        if not config["business_account_id"]:
+            return {
+                "available": False,
+                "reason": "Identifiant du compte WhatsApp Business non configuré : qualité, limite et statuts Meta indisponibles.",
+                "quality_rating": None,
+                "messaging_limit_tier": None,
+                "templates": [{**item, "meta_status": None} for item in local_templates],
+            }
+        headers = {"Authorization": f"Bearer {config['access_token']}"}
+        base = f"https://graph.facebook.com/{config['graph_version']}"
+        try:
+            async with self._http_client(timeout=12.0) as client:
+                phone_response = await client.get(
+                    f"{base}/{config['phone_number_id']}",
+                    params={
+                        "fields": "display_phone_number,verified_name,quality_rating,messaging_limit_tier,code_verification_status"
+                    },
+                    headers=headers,
+                )
+                phone_response.raise_for_status()
+                phone = phone_response.json()
+                templates_response = await client.get(
+                    f"{base}/{config['business_account_id']}/message_templates",
+                    params={"fields": "name,status,category,language,quality_score", "limit": 100},
+                    headers=headers,
+                )
+                templates_response.raise_for_status()
+                remote = templates_response.json().get("data") or []
+        except Exception as exc:
+            return {
+                "available": False,
+                "reason": f"Lecture Meta impossible pour le moment ({type(exc).__name__}).",
+                "quality_rating": None,
+                "messaging_limit_tier": None,
+                "templates": [{**item, "meta_status": None} for item in local_templates],
+            }
+        by_name = {str(item.get("name")): item for item in remote if isinstance(item, dict)}
+        return {
+            "available": True,
+            "reason": None,
+            "display_phone_number": phone.get("display_phone_number"),
+            "verified_name": phone.get("verified_name"),
+            "quality_rating": phone.get("quality_rating"),
+            "messaging_limit_tier": phone.get("messaging_limit_tier"),
+            "code_verification_status": phone.get("code_verification_status"),
+            "templates": [
+                {
+                    **item,
+                    "meta_status": (by_name.get(item["name"]) or {}).get("status"),
+                    "meta_category": (by_name.get(item["name"]) or {}).get("category"),
+                    "meta_quality_score": (by_name.get(item["name"]) or {}).get("quality_score"),
+                }
+                for item in local_templates
+            ],
         }
 
     async def _caps_allow(
@@ -768,7 +866,7 @@ class WhatsAppStockmanService:
                 {"$set": {**delivery, "created_at": now}},
             )
 
-        payload = self.build_template_payload(digits, scenario, user_doc)
+        payload = self.build_template_payload(digits, scenario, user_doc, milestone)
         try:
             result = await self._post_message(payload)
         except Exception as exc:

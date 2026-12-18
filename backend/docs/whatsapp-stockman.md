@@ -87,6 +87,10 @@ un message :
 - `WHATSAPP_STOCKMAN_VERIFY_TOKEN` : jeton de vérification du webhook.
 - `WHATSAPP_STOCKMAN_GRAPH_VERSION` : optionnel, `v21.0` par défaut.
 - `WHATSAPP_STOCKMAN_DISPLAY_NUMBER` : optionnel, numéro affiché dans l'admin.
+- `WHATSAPP_STOCKMAN_BUSINESS_ACCOUNT_ID` : identifiant du compte WhatsApp
+  Business Stockman. Il permet à Admin → Suivi & stats de lire chez Meta la
+  qualité du numéro, sa limite de messagerie et le statut d'approbation des
+  modèles. Sans lui, l'admin affiche ces informations comme inconnues.
 
 Webhook à déclarer chez Meta :
 `https://app.stockman.pro/api/webhooks/whatsapp-stockman`, abonné aux messages
