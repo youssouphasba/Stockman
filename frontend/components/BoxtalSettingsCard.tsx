@@ -15,6 +15,8 @@ import {
   BOXTAL_RATE_GRID_COLUMNS_KG,
   boxtalSettingsPayload,
   boxtalSettingsView,
+  filterBoxtalCategories,
+  groupBoxtalOffersForSettings,
   toggleBoxtalOffer,
   validateBoxtalSettings,
   type BoxtalMode,
@@ -46,6 +48,11 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
   const [categories, setCategories] = useState<BoxtalContentCategory[] | null>(null);
   const [categoriesError, setCategoriesError] = useState(false);
   const [showMissing, setShowMissing] = useState(false);
+  // Écran court : sections repliées, seule la première incomplète s'ouvre.
+  const [openSection, setOpenSection] = useState<string | null>(null);
+  const [categoryQuery, setCategoryQuery] = useState('');
+  const [showLocked, setShowLocked] = useState<Record<string, boolean>>({});
+  const [showAllCosts, setShowAllCosts] = useState(false);
   const mountedRef = useRef(true);
   const draftReadyRef = useRef(false);
   // Pilote sandbox : interrupteur global fermé, mais boutique test autorisée à se
@@ -136,21 +143,6 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
   // jamais bloquant pour l'enregistrement.
   const gridWarnings = draft ? boxtalGridWarnings(draft, catalog) : [];
   const gridBeyondNotes = draft ? boxtalGridBeyondNotes(draft, catalog) : [];
-
-  // Coût de référence affiché à côté de chaque offre, par tranche de poids.
-  const referenceCostText = (offer: BoxtalOfferCatalogItem) => {
-    const rates = offer.reference_rates || [];
-    if (rates.length === 0) return t('boxtal_settings.reference_not_public');
-    const bands = rates.map((rate) => t('boxtal_settings.reference_rate_band', {
-      price: boxtalFormatEuro(rate.price_ht, i18n.language),
-      weight: boxtalFormatKg(rate.max_weight_kg, i18n.language),
-    })).join(' · ');
-    const extras = [
-      offer.reference_rates_partial ? t('boxtal_settings.reference_partial') : '',
-      t('boxtal_settings.reference_beyond', { weight: boxtalFormatKg(rates[rates.length - 1].max_weight_kg, i18n.language) }),
-    ].filter(Boolean).join(' · ');
-    return `${t('boxtal_settings.reference_cost', { rates: bands })} · ${extras}`;
-  };
 
   async function save() {
     if (!draft) return;
@@ -315,6 +307,58 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
     );
   };
 
+  const offerGroups = draft ? groupBoxtalOffersForSettings(catalog, draft.offers) : [];
+  const selectedCategory = (categories || []).find((category) => category.code === draft?.parcel.content_category);
+  const categoryFilter = filterBoxtalCategories(categories || [], categoryQuery, draft?.parcel.content_category || '');
+  const autoSection = missing.some((code) => code.startsWith('sender_')) ? 'sender'
+    : missing.some((code) => code.startsWith('parcel_') || code === 'content_category') ? 'parcel'
+    : missing.includes('offers') ? 'offers'
+    : missing.some((code) => code.startsWith('grid_') || code === 'free_shipping_threshold') ? 'fees'
+    : '';
+  const effectiveSection = openSection ?? autoSection;
+
+  const section = (id: string, title: string, subtitle: string, children: React.ReactNode) => {
+    const open = effectiveSection === id;
+    return (
+      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.md, padding: Spacing.md, gap: Spacing.sm }}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          accessibilityLabel={`${title} — ${t(open ? 'boxtal_settings.section_close' : 'boxtal_settings.section_open')}`}
+          onPress={() => setOpenSection(open ? '' : id)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 44 }}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={[text, { fontWeight: '700' }]}>{title}</Text>
+            {subtitle ? <Text style={muted}>{subtitle}</Text> : null}
+          </View>
+          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
+        </TouchableOpacity>
+        {open ? children : null}
+      </View>
+    );
+  };
+
+  const offerRow = (offer: BoxtalOfferCatalogItem) => {
+    if (!draft) return null;
+    const active = draft.offers.includes(offer.code);
+    const locked = offer.platform_enabled === false;
+    return (
+      <View key={offer.code} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 44, opacity: locked ? 0.55 : 1 }}>
+        <Text style={[styles.settingLabel, { flex: 1 }]}>{offer.label}</Text>
+        <Switch
+          value={active && !locked}
+          disabled={locked}
+          onValueChange={() => setDraft({ ...draft, offers: toggleBoxtalOffer(draft.offers, offer.code) })}
+          accessibilityLabel={locked ? `${offer.label} — ${t('boxtal_settings.offer_platform_disabled')}` : offer.label}
+          trackColor={{ false: colors.divider, true: colors.primary + '66' }}
+          thumbColor={active ? colors.primary : colors.textMuted}
+        />
+      </View>
+    );
+  };
+
+
   return (
     <View style={{ gap: Spacing.sm, marginBottom: Spacing.md }}>
       <Text style={styles.settingLabel}>{t('boxtal_settings.title')}</Text>
@@ -401,130 +445,184 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
           ) : null}
 
           {status.connected && draft && canEdit ? (
-            <View style={{ gap: Spacing.md }}>
-              <View style={{ gap: Spacing.sm }}>
-                <Text style={[text, { fontWeight: '700' }]}>{t('boxtal_settings.sender_title')}</Text>
-                <Text style={muted}>{t('boxtal_settings.sender_desc')}</Text>
-                <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
-                  {field(t('boxtal_settings.first_name'), draft.sender.first_name, (value) => setDraft({ ...draft, sender: { ...draft.sender, first_name: value } }))}
-                  {field(t('boxtal_settings.last_name'), draft.sender.last_name, (value) => setDraft({ ...draft, sender: { ...draft.sender, last_name: value } }))}
-                </View>
-                {field(t('boxtal_settings.company'), draft.sender.company, (value) => setDraft({ ...draft, sender: { ...draft.sender, company: value } }))}
-                <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
-                  {field(t('boxtal_settings.email'), draft.sender.email, (value) => setDraft({ ...draft, sender: { ...draft.sender, email: value } }), { keyboard: 'email-address', autoCapitalize: 'none' })}
-                  {field(t('boxtal_settings.phone'), draft.sender.phone, (value) => setDraft({ ...draft, sender: { ...draft.sender, phone: value } }), { keyboard: 'phone-pad' })}
-                </View>
-                <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
-                  {field(t('boxtal_settings.number'), draft.sender.number, (value) => setDraft({ ...draft, sender: { ...draft.sender, number: value } }))}
-                  {field(t('boxtal_settings.street'), draft.sender.street, (value) => setDraft({ ...draft, sender: { ...draft.sender, street: value } }))}
-                </View>
-                <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
-                  {field(t('boxtal_settings.postal_code'), draft.sender.postal_code, (value) => setDraft({ ...draft, sender: { ...draft.sender, postal_code: value } }))}
-                  {field(t('boxtal_settings.city'), draft.sender.city, (value) => setDraft({ ...draft, sender: { ...draft.sender, city: value } }))}
-                  {field(t('boxtal_settings.country'), draft.sender.country, (value) => setDraft({ ...draft, sender: { ...draft.sender, country: value.toUpperCase() } }), { autoCapitalize: 'characters' })}
-                </View>
+            <View style={{ gap: Spacing.sm }}>
+              <View style={{ borderWidth: 1, borderColor: colors.primary + '55', backgroundColor: colors.primary + '10', borderRadius: BorderRadius.md, padding: Spacing.md, gap: 4 }}>
+                <Text style={[text, { fontWeight: '700' }]}>{t('boxtal_settings.summary_title')}</Text>
+                <Text style={muted}>
+                  {draft.offers.length > 0
+                    ? t('boxtal_settings.summary_selected', { relay: offerGroups[0]?.selectedCount || 0, home: offerGroups[1]?.selectedCount || 0 })
+                    : t('boxtal_settings.summary_none')}
+                </Text>
+                {catalog.filter((offer) => draft.offers.includes(offer.code) && offer.platform_enabled !== false).length > 0 ? (
+                  <Text style={muted}>{catalog.filter((offer) => draft.offers.includes(offer.code) && offer.platform_enabled !== false).map((offer) => offer.label).join(' · ')}</Text>
+                ) : null}
+                {selectedCategory ? <Text style={muted}>{selectedCategory.label}</Text> : null}
               </View>
 
-              <View style={{ gap: Spacing.sm }}>
-                <Text style={[text, { fontWeight: '700' }]}>{t('boxtal_settings.parcel_title')}</Text>
-                <Text style={muted}>{t('boxtal_settings.parcel_desc')}</Text>
-                <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
-                  {field(t('boxtal_settings.weight_kg'), draft.parcel.weight_kg, (value) => setDraft({ ...draft, parcel: { ...draft.parcel, weight_kg: value } }), { keyboard: 'decimal-pad' })}
-                  {field(t('boxtal_settings.length_cm'), draft.parcel.length_cm, (value) => setDraft({ ...draft, parcel: { ...draft.parcel, length_cm: value } }), { keyboard: 'decimal-pad' })}
-                  {field(t('boxtal_settings.width_cm'), draft.parcel.width_cm, (value) => setDraft({ ...draft, parcel: { ...draft.parcel, width_cm: value } }), { keyboard: 'decimal-pad' })}
-                  {field(t('boxtal_settings.height_cm'), draft.parcel.height_cm, (value) => setDraft({ ...draft, parcel: { ...draft.parcel, height_cm: value } }), { keyboard: 'decimal-pad' })}
-                </View>
-                <Text style={[text, { fontWeight: '600' }]}>{t('boxtal_settings.content_category')}</Text>
-                {categoriesError ? <Text style={[muted, { color: colors.warning }]}>{t('boxtal_settings.categories_error')}</Text> : null}
-                <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
-                  {(categories || []).map((category) => chip(category.label, draft.parcel.content_category === category.code, () => setDraft({ ...draft, parcel: { ...draft.parcel, content_category: category.code } })))}
-                  {draft.parcel.content_category && !(categories || []).some((category) => category.code === draft.parcel.content_category)
-                    ? chip(draft.parcel.content_category, true, () => undefined)
-                    : null}
-                </View>
-              </View>
-
-              <View style={{ gap: Spacing.sm }}>
-                <Text style={[text, { fontWeight: '700' }]}>{t('boxtal_settings.offers_title')}</Text>
-                <Text style={muted}>{t('boxtal_settings.offers_desc')}</Text>
-                {catalog.map((offer) => {
-                  const active = draft.offers.includes(offer.code);
-                  const locked = offer.platform_enabled === false;
-                  return (
-                    <View key={offer.code} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48, opacity: locked ? 0.55 : 1 }}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.settingLabel}>{offer.label}</Text>
-                        <Text style={muted}>{locked ? t('boxtal_settings.offer_platform_disabled') : [t(offer.mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home'), offer.network].filter(Boolean).join(' · ')}</Text>
-                        <Text style={muted}>{referenceCostText(offer)}</Text>
-                      </View>
-                      <Switch
-                        value={active && !locked}
-                        disabled={locked}
-                        onValueChange={() => setDraft({ ...draft, offers: toggleBoxtalOffer(draft.offers, offer.code) })}
-                        accessibilityLabel={locked ? `${offer.label} — ${t('boxtal_settings.offer_platform_disabled')}` : offer.label}
-                        trackColor={{ false: colors.divider, true: colors.primary + '66' }}
-                        thumbColor={active ? colors.primary : colors.textMuted}
-                      />
-                    </View>
-                  );
-                })}
-              </View>
-
-              <Text style={muted}>{t('boxtal_settings.reference_note')}</Text>
-
-              <View style={{ gap: Spacing.sm }}>
-                <Text style={[text, { fontWeight: '700' }]}>{t('boxtal_settings.rate_grid_title')}</Text>
-                <Text style={muted}>{t('boxtal_settings.rate_grid_desc')}</Text>
-                {(['relay', 'home'] as BoxtalMode[]).map((mode) => (
-                  <View key={mode} style={{ gap: Spacing.xs }}>
-                    <Text style={[text, { fontWeight: '600' }]}>{t(mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home')}</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator>
-                      <View>
-                        <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: Spacing.xs }}>
-                          <Text style={[muted, { width: 170, fontWeight: '700' }]}>{t(mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home')}</Text>
-                          {BOXTAL_RATE_GRID_COLUMNS_KG.map((weight) => (
-                            <Text key={weight} style={[muted, { width: 72, textAlign: 'right', fontWeight: '700' }]}>{t('boxtal_settings.rate_grid_weight_col', { weight: boxtalFormatKg(weight, i18n.language) })}</Text>
-                          ))}
-                        </View>
-                        {catalog.filter((offer) => offer.mode === mode && offer.platform_enabled !== false).map((offer) => (
-                          <View key={offer.code} style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: Spacing.xs }}>
-                            <Text style={[text, { width: 170 }]}>{offer.label}</Text>
-                            {BOXTAL_RATE_GRID_COLUMNS_KG.map((weight) => {
-                              const cell = boxtalRateGridCell(offer, weight);
-                              return (
-                                <Text key={weight} style={[text, { width: 72, textAlign: 'right' }]}>
-                                  {cell === null ? '—' : boxtalFormatEuro(cell, i18n.language)}
-                                </Text>
-                              );
-                            })}
-                          </View>
-                        ))}
-                      </View>
-                    </ScrollView>
+              {section('sender', t('boxtal_settings.sender_title'),
+                [draft.sender.company || `${draft.sender.first_name} ${draft.sender.last_name}`.trim(), draft.sender.postal_code, draft.sender.city].filter(Boolean).join(' · '),
+                <View style={{ gap: Spacing.sm }}>
+                  <Text style={muted}>{t('boxtal_settings.sender_desc')}</Text>
+                  <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
+                    {field(t('boxtal_settings.first_name'), draft.sender.first_name, (value) => setDraft({ ...draft, sender: { ...draft.sender, first_name: value } }))}
+                    {field(t('boxtal_settings.last_name'), draft.sender.last_name, (value) => setDraft({ ...draft, sender: { ...draft.sender, last_name: value } }))}
                   </View>
-                ))}
-                <Text style={muted}>{t('boxtal_settings.rate_grid_table_note')}</Text>
-                <TouchableOpacity onPress={() => openLink(status?.reference_rates_meta?.official_grid_pdf_url || 'https://resource.boxtal.com/documents/tarifs/tarifs-boxtal.pdf')}>
-                  <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>{t('boxtal_settings.rate_grid_official')}</Text>
-                </TouchableOpacity>
-              </View>
+                  {field(t('boxtal_settings.company'), draft.sender.company, (value) => setDraft({ ...draft, sender: { ...draft.sender, company: value } }))}
+                  <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
+                    {field(t('boxtal_settings.email'), draft.sender.email, (value) => setDraft({ ...draft, sender: { ...draft.sender, email: value } }), { keyboard: 'email-address', autoCapitalize: 'none' })}
+                    {field(t('boxtal_settings.phone'), draft.sender.phone, (value) => setDraft({ ...draft, sender: { ...draft.sender, phone: value } }), { keyboard: 'phone-pad' })}
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
+                    {field(t('boxtal_settings.number'), draft.sender.number, (value) => setDraft({ ...draft, sender: { ...draft.sender, number: value } }))}
+                    {field(t('boxtal_settings.street'), draft.sender.street, (value) => setDraft({ ...draft, sender: { ...draft.sender, street: value } }))}
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
+                    {field(t('boxtal_settings.postal_code'), draft.sender.postal_code, (value) => setDraft({ ...draft, sender: { ...draft.sender, postal_code: value } }))}
+                    {field(t('boxtal_settings.city'), draft.sender.city, (value) => setDraft({ ...draft, sender: { ...draft.sender, city: value } }))}
+                    {field(t('boxtal_settings.country'), draft.sender.country, (value) => setDraft({ ...draft, sender: { ...draft.sender, country: value.toUpperCase() } }), { autoCapitalize: 'characters' })}
+                  </View>
+                </View>)}
 
-              <View style={{ gap: Spacing.sm }}>
-                <Text style={[text, { fontWeight: '700' }]}>{t('boxtal_settings.grids_title')}</Text>
-                <Text style={muted}>{t('boxtal_settings.grids_desc')}</Text>
-                {gridEditor('relay')}
-                {gridEditor('home')}
-                {field(t('boxtal_settings.free_shipping_threshold'), draft.free_shipping_threshold, (value) => setDraft({ ...draft, free_shipping_threshold: value }), { keyboard: 'decimal-pad' })}
-                <Text style={muted}>{t('boxtal_settings.free_shipping_desc')}</Text>
-              </View>
+              {section('parcel', t('boxtal_settings.parcel_title'),
+                [[draft.parcel.weight_kg ? `${draft.parcel.weight_kg} kg` : '', [draft.parcel.length_cm, draft.parcel.width_cm, draft.parcel.height_cm].filter(Boolean).join(' × ')].filter(Boolean).join(' · '), selectedCategory?.label].filter(Boolean).join(' · '),
+                <View style={{ gap: Spacing.sm }}>
+                  <Text style={muted}>{t('boxtal_settings.parcel_desc')}</Text>
+                  <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
+                    {field(t('boxtal_settings.weight_kg'), draft.parcel.weight_kg, (value) => setDraft({ ...draft, parcel: { ...draft.parcel, weight_kg: value } }), { keyboard: 'decimal-pad' })}
+                    {field(t('boxtal_settings.length_cm'), draft.parcel.length_cm, (value) => setDraft({ ...draft, parcel: { ...draft.parcel, length_cm: value } }), { keyboard: 'decimal-pad' })}
+                    {field(t('boxtal_settings.width_cm'), draft.parcel.width_cm, (value) => setDraft({ ...draft, parcel: { ...draft.parcel, width_cm: value } }), { keyboard: 'decimal-pad' })}
+                    {field(t('boxtal_settings.height_cm'), draft.parcel.height_cm, (value) => setDraft({ ...draft, parcel: { ...draft.parcel, height_cm: value } }), { keyboard: 'decimal-pad' })}
+                  </View>
+                  <Text style={[text, { fontWeight: '600' }]}>{t('boxtal_settings.content_category')}</Text>
+                  {categoriesError ? <Text style={[muted, { color: colors.warning }]}>{t('boxtal_settings.categories_error')}</Text> : null}
+                  <TextInput
+                    style={[styles.input, { marginBottom: 0 }]}
+                    value={categoryQuery}
+                    onChangeText={setCategoryQuery}
+                    placeholder={t('boxtal_settings.category_search')}
+                    placeholderTextColor={colors.textMuted}
+                    accessibilityLabel={t('boxtal_settings.category_search')}
+                    autoCorrect={false}
+                  />
+                  <View>
+                    {categoryFilter.visible.map((category) => {
+                      const active = draft.parcel.content_category === category.code;
+                      return (
+                        <TouchableOpacity
+                          key={category.code}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: active }}
+                          onPress={() => setDraft({ ...draft, parcel: { ...draft.parcel, content_category: category.code } })}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 44, borderBottomWidth: 1, borderBottomColor: colors.border }}
+                        >
+                          <Ionicons name={active ? 'radio-button-on' : 'radio-button-off'} size={20} color={active ? colors.primary : colors.textMuted} />
+                          <Text style={[text, { flex: 1 }, active && { fontWeight: '700', color: colors.primary }]}>{category.label}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                    {draft.parcel.content_category && !(categories || []).some((category) => category.code === draft.parcel.content_category) ? (
+                      <Text style={[text, { fontWeight: '700', color: colors.primary, paddingVertical: Spacing.sm }]}>{draft.parcel.content_category}</Text>
+                    ) : null}
+                    {categoryFilter.visible.length === 0 ? <Text style={muted}>{t('boxtal_settings.category_none')}</Text> : null}
+                    {categoryFilter.hiddenCount > 0 ? <Text style={[muted, { paddingTop: Spacing.xs }]}>{t('boxtal_settings.category_more', { count: categoryFilter.hiddenCount })}</Text> : null}
+                  </View>
+                </View>)}
 
-              <View style={{ gap: Spacing.sm }}>
-                <Text style={[text, { fontWeight: '700' }]}>{t('boxtal_settings.label_type')}</Text>
+              {section('offers', t('boxtal_settings.offers_title'),
+                draft.offers.length > 0
+                  ? t('boxtal_settings.summary_selected', { relay: offerGroups[0]?.selectedCount || 0, home: offerGroups[1]?.selectedCount || 0 })
+                  : t('boxtal_settings.summary_none'),
+                <View style={{ gap: Spacing.md }}>
+                  <Text style={muted}>{t('boxtal_settings.offers_desc')}</Text>
+                  {offerGroups.map((group) => (
+                    <View key={group.mode} style={{ gap: Spacing.xs }}>
+                      <Text style={[text, { fontWeight: '700' }]}>
+                        {t(group.mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home')}
+                        {' · '}{t('boxtal_settings.offers_selected_count', { selected: group.selectedCount, total: group.available.length })}
+                      </Text>
+                      {group.available.map(offerRow)}
+                      {group.locked.length > 0 ? (
+                        <>
+                          <TouchableOpacity
+                            accessibilityRole="button"
+                            accessibilityState={{ expanded: Boolean(showLocked[group.mode]) }}
+                            onPress={() => setShowLocked({ ...showLocked, [group.mode]: !showLocked[group.mode] })}
+                            style={{ minHeight: 44, justifyContent: 'center' }}
+                          >
+                            <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>
+                              {showLocked[group.mode] ? t('boxtal_settings.offers_locked_hide') : t('boxtal_settings.offers_locked_show', { count: group.locked.length })}
+                            </Text>
+                          </TouchableOpacity>
+                          {showLocked[group.mode] ? group.locked.map(offerRow) : null}
+                        </>
+                      ) : null}
+                    </View>
+                  ))}
+                </View>)}
+
+              {section('costs', t('boxtal_settings.rate_grid_title'),
+                t('boxtal_settings.costs_selected_only'),
+                <View style={{ gap: Spacing.sm }}>
+                  <Text style={muted}>{t('boxtal_settings.rate_grid_desc')}</Text>
+                  {(['relay', 'home'] as BoxtalMode[]).map((mode) => {
+                    const rows = catalog.filter((offer) => offer.mode === mode && offer.platform_enabled !== false && (showAllCosts || draft.offers.includes(offer.code)));
+                    if (rows.length === 0) return null;
+                    return (
+                      <View key={mode} style={{ gap: Spacing.xs }}>
+                        <Text style={[text, { fontWeight: '600' }]}>{t(mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home')}</Text>
+                        <ScrollView horizontal showsHorizontalScrollIndicator>
+                          <View>
+                            <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: Spacing.xs }}>
+                              <Text style={[muted, { width: 170, fontWeight: '700' }]}>{t(mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home')}</Text>
+                              {BOXTAL_RATE_GRID_COLUMNS_KG.map((weight) => (
+                                <Text key={weight} style={[muted, { width: 72, textAlign: 'right', fontWeight: '700' }]}>{t('boxtal_settings.rate_grid_weight_col', { weight: boxtalFormatKg(weight, i18n.language) })}</Text>
+                              ))}
+                            </View>
+                            {rows.map((offer) => (
+                              <View key={offer.code} style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: Spacing.xs }}>
+                                <Text style={[text, { width: 170 }]}>{offer.label}</Text>
+                                {BOXTAL_RATE_GRID_COLUMNS_KG.map((weight) => {
+                                  const cell = boxtalRateGridCell(offer, weight);
+                                  return (
+                                    <Text key={weight} style={[text, { width: 72, textAlign: 'right' }]}>
+                                      {cell === null ? '—' : boxtalFormatEuro(cell, i18n.language)}
+                                    </Text>
+                                  );
+                                })}
+                              </View>
+                            ))}
+                          </View>
+                        </ScrollView>
+                      </View>
+                    );
+                  })}
+                  <TouchableOpacity accessibilityRole="button" onPress={() => setShowAllCosts(!showAllCosts)} style={{ minHeight: 44, justifyContent: 'center' }}>
+                    <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>
+                      {t(showAllCosts ? 'boxtal_settings.costs_show_selected' : 'boxtal_settings.costs_show_all')}
+                    </Text>
+                  </TouchableOpacity>
+                  <Text style={muted}>{t('boxtal_settings.rate_grid_table_note')}</Text>
+                  <Text style={muted}>{t('boxtal_settings.reference_note')}</Text>
+                  <TouchableOpacity onPress={() => openLink(status?.reference_rates_meta?.official_grid_pdf_url || 'https://resource.boxtal.com/documents/tarifs/tarifs-boxtal.pdf')}>
+                    <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>{t('boxtal_settings.rate_grid_official')}</Text>
+                  </TouchableOpacity>
+                </View>)}
+
+              {section('fees', t('boxtal_settings.grids_title'), '',
+                <View style={{ gap: Spacing.sm }}>
+                  <Text style={muted}>{t('boxtal_settings.grids_desc')}</Text>
+                  {gridEditor('relay')}
+                  {gridEditor('home')}
+                  {field(t('boxtal_settings.free_shipping_threshold'), draft.free_shipping_threshold, (value) => setDraft({ ...draft, free_shipping_threshold: value }), { keyboard: 'decimal-pad' })}
+                  <Text style={muted}>{t('boxtal_settings.free_shipping_desc')}</Text>
+                </View>)}
+
+              {section('label', t('boxtal_settings.label_type'),
+                t(draft.label_type === 'PDF_10x15' ? 'boxtal_settings.label_10x15' : 'boxtal_settings.label_a4'),
                 <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
                   {chip(t('boxtal_settings.label_a4'), draft.label_type === 'PDF_A4', () => setDraft({ ...draft, label_type: 'PDF_A4' }))}
                   {chip(t('boxtal_settings.label_10x15'), draft.label_type === 'PDF_10x15', () => setDraft({ ...draft, label_type: 'PDF_10x15' }))}
-                </View>
-              </View>
+                </View>)}
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48 }}>
                 <View style={{ flex: 1 }}>

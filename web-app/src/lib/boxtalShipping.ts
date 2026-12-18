@@ -366,6 +366,59 @@ export function toggleBoxtalOffer(offers: string[], code: string): string[] {
   return offers.includes(code) ? offers.filter((item) => item !== code) : [...offers, code];
 }
 
+// --- Présentation des réglages : listes courtes, recherchables, repliées ---
+// L'écran ne doit jamais dérouler les 81 catégories ni les 32 offres d'un
+// bloc : recherche insensible aux accents, choix en tête, offres verrouillées
+// regroupées à part.
+
+export function boxtalSearchText(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+export function filterBoxtalCategories(
+  categories: BoxtalContentCategory[],
+  query: string,
+  selectedCode: string,
+  limit = 8,
+): { visible: BoxtalContentCategory[]; hiddenCount: number } {
+  const needle = boxtalSearchText(query);
+  const matches = categories.filter((category) => !needle || boxtalSearchText(category.label).includes(needle));
+  const sorted = [...matches].sort((a, b) => {
+    if (a.code === selectedCode) return -1;
+    if (b.code === selectedCode) return 1;
+    return a.label.localeCompare(b.label);
+  });
+  return { visible: sorted.slice(0, limit), hiddenCount: Math.max(0, sorted.length - limit) };
+}
+
+export type BoxtalOfferGroup = {
+  mode: BoxtalMode;
+  available: BoxtalOfferCatalogItem[];
+  locked: BoxtalOfferCatalogItem[];
+  selectedCount: number;
+};
+
+export function groupBoxtalOffersForSettings(
+  catalog: BoxtalOfferCatalogItem[],
+  selected: string[],
+): BoxtalOfferGroup[] {
+  return (['relay', 'home'] as BoxtalMode[]).map((mode) => {
+    const offers = catalog.filter((offer) => offer.mode === mode);
+    const bySelectionThenLabel = (a: BoxtalOfferCatalogItem, b: BoxtalOfferCatalogItem) => {
+      const aSelected = selected.includes(a.code);
+      const bSelected = selected.includes(b.code);
+      if (aSelected !== bSelected) return aSelected ? -1 : 1;
+      return a.label.localeCompare(b.label);
+    };
+    return {
+      mode,
+      available: offers.filter((offer) => offer.platform_enabled !== false).sort(bySelectionThenLabel),
+      locked: offers.filter((offer) => offer.platform_enabled === false).sort(bySelectionThenLabel),
+      selectedCount: offers.filter((offer) => offer.platform_enabled !== false && selected.includes(offer.code)).length,
+    };
+  });
+}
+
 // --- Tarifs Boxtal de référence et écart avec les frais client ---
 // Le commerçant fixe ses frais par mode et par tranche de poids ; au checkout,
 // les mêmes frais s'appliquent à toutes les offres du mode, alors que le coût
