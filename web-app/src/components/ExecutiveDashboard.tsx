@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { moneyFractionDigits } from '../lib/moneyFormat';
 import React, { useEffect, useState } from 'react';
 import {
     AlertTriangle,
@@ -33,10 +34,11 @@ function formatCurrency(amount: number, currency = 'XOF') {
         return new Intl.NumberFormat('fr-FR', {
             style: 'currency',
             currency,
-            maximumFractionDigits: 0,
+            minimumFractionDigits: moneyFractionDigits(amount || 0, currency),
+            maximumFractionDigits: moneyFractionDigits(amount || 0, currency),
         }).format(amount || 0);
     } catch {
-        return `${Math.round(amount || 0).toLocaleString('fr-FR')} ${currency}`;
+        return `${(amount || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
     }
 }
 

@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { moneyFractionDigits } from '../lib/moneyFormat';
 import Button from './ui/Button';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -30,9 +31,9 @@ interface MultiStoreDashboardProps {
 
 function formatCurrency(amount: number, currency = 'XOF') {
     try {
-        return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount);
+        return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, minimumFractionDigits: moneyFractionDigits(amount, currency), maximumFractionDigits: moneyFractionDigits(amount, currency) }).format(amount);
     } catch {
-        return `${Math.round(amount).toLocaleString('fr-FR')} ${currency}`;
+        return `${amount.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
     }
 }
 
