@@ -184,14 +184,14 @@ const STYLES = {
     },
 };
 
-export default function BoxtalDeliveryPicker({ delivery, variant, format, itemsTotal, contact, onContactChange }: {
+export default function BoxtalDeliveryPicker({ delivery, variant, format, itemsTotal, contact }: {
     delivery: BoxtalDelivery;
     variant: 'theme' | 'basic';
     format: (amount: number) => string;
     itemsTotal: number;
-    // Coordonnées déjà demandées par le panier : reprises ici pour ne pas les faire saisir deux fois.
-    contact?: { name: string; phone: string; email: string };
-    onContactChange?: (contact: { name: string; phone: string; email: string }) => void;
+    // Coordonnées demandées une seule fois, dans le bloc client du panier :
+    // elles alimentent l'adresse Boxtal sans être redemandées ici.
+    contact: { name: string; phone: string; email: string };
 }) {
     const s = STYLES[variant];
     const [expandedModes, setExpandedModes] = useState<Record<string, boolean>>({});
@@ -199,30 +199,20 @@ export default function BoxtalDeliveryPicker({ delivery, variant, format, itemsT
     const threshold = delivery.freeShippingThreshold;
     const freeReached = threshold !== null && itemsTotal >= threshold;
 
-    // Le téléphone et l'e-mail du panier alimentent l'adresse Boxtal, et réciproquement.
+    // Le nom complet, le téléphone et l'e-mail du panier alimentent l'adresse
+    // Boxtal structurée (prénom et nom séparés pour l'étiquette), y compris
+    // quand le client les corrige ou les efface : un seul bloc coordonnées.
     useEffect(() => {
-        if (!contact) return;
-        if (contact.phone && contact.phone !== address.phone) delivery.setAddressField('phone', contact.phone);
-        if (contact.email && contact.email !== address.email) delivery.setAddressField('email', contact.email);
-        if (contact.name && !address.first_name && !address.last_name) {
-            const parts = contact.name.trim().split(/\s+/);
-            delivery.setAddressField('first_name', parts[0] || '');
-            delivery.setAddressField('last_name', parts.slice(1).join(' '));
-        }
+        const parts = contact.name.trim().split(/\s+/).filter(Boolean);
+        delivery.setAddressField('first_name', parts[0] || '');
+        delivery.setAddressField('last_name', parts.slice(1).join(' '));
+        delivery.setAddressField('phone', contact.phone);
+        delivery.setAddressField('email', contact.email);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [contact?.name, contact?.phone, contact?.email]);
+    }, [contact.name, contact.phone, contact.email]);
 
     const update = (field: keyof BoxtalCustomerAddress) => (event: React.ChangeEvent<HTMLInputElement>) => {
-        const value = event.target.value;
-        delivery.setAddressField(field, value);
-        if (!contact || !onContactChange) return;
-        if (field === 'phone') onContactChange({ ...contact, phone: value });
-        if (field === 'email') onContactChange({ ...contact, email: value });
-        if (field === 'first_name' || field === 'last_name') {
-            const first = field === 'first_name' ? value : address.first_name;
-            const last = field === 'last_name' ? value : address.last_name;
-            onContactChange({ ...contact, name: `${first} ${last}`.trim() });
-        }
+        delivery.setAddressField(field, event.target.value);
     };
 
     const field = (label: string, name: keyof BoxtalCustomerAddress, options: { type?: string; autoComplete?: string; placeholder?: string } = {}) => (
@@ -307,10 +297,7 @@ export default function BoxtalDeliveryPicker({ delivery, variant, format, itemsT
             )}
             {selected && (
                 <div className="space-y-3">
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        {field('Prénom', 'first_name', { autoComplete: 'given-name' })}
-                        {field('Nom', 'last_name', { autoComplete: 'family-name' })}
-                    </div>
+                    <p className={s.title}>Adresse de livraison</p>
                     <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
                         {field('Numéro', 'number', { autoComplete: 'address-line1' })}
                         {field('Rue', 'street', { autoComplete: 'street-address' })}
@@ -319,11 +306,7 @@ export default function BoxtalDeliveryPicker({ delivery, variant, format, itemsT
                         {field('Code postal', 'postal_code', { autoComplete: 'postal-code' })}
                         {field('Ville', 'city', { autoComplete: 'address-level2' })}
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        {field('Pays', 'country', { autoComplete: 'country', placeholder: 'FR' })}
-                        {field('Téléphone', 'phone', { type: 'tel', autoComplete: 'tel' })}
-                    </div>
-                    {field('E-mail', 'email', { type: 'email', autoComplete: 'email' })}
+                    {field('Pays', 'country', { autoComplete: 'country', placeholder: 'FR' })}
                     {selected.mode === 'relay' && (
                         <div className="space-y-2">
                             <button type="button" className={s.button} disabled={delivery.searching} onClick={() => void delivery.searchPoints()}>

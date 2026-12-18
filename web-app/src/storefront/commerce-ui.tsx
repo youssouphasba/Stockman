@@ -289,12 +289,12 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                                 <span className="text-sm text-[var(--sf-muted)]">Total</span>
                                 <span className="text-xl font-semibold">{formatAmount(commerce.total + deliveryFee, currency)}</span>
                             </div>
-                            <label className="block text-sm font-medium" htmlFor="sf-order-name">Nom complet <span aria-hidden="true">*</span></label>
+                            <label className="block text-sm font-medium" htmlFor="sf-order-name">{provider === 'boxtal' ? 'Prénom et nom' : 'Nom complet'} <span aria-hidden="true">*</span></label>
                             <input id="sf-order-name" required value={form.name} onChange={update('name')} autoComplete="name" className={fieldClass} />
-                            <label className="block text-sm font-medium" htmlFor="sf-order-phone">Téléphone{provider === 'denkma' && <> <span aria-hidden="true">*</span> <span className="font-normal text-[var(--sf-muted)]">(pour le livreur)</span></>}</label>
-                            <input id="sf-order-phone" type="tel" required={provider === 'denkma'} value={form.phone} onChange={update('phone')} autoComplete="tel" className={fieldClass} />
-                            <label className="block text-sm font-medium" htmlFor="sf-order-email">E-mail</label>
-                            <input id="sf-order-email" type="email" value={form.email} onChange={update('email')} autoComplete="email" className={fieldClass} />
+                            <label className="block text-sm font-medium" htmlFor="sf-order-phone">Téléphone{(provider === 'denkma' || provider === 'boxtal') && <> <span aria-hidden="true">*</span> <span className="font-normal text-[var(--sf-muted)]">{provider === 'denkma' ? '(pour le livreur)' : '(pour la livraison)'}</span></>}</label>
+                            <input id="sf-order-phone" type="tel" required={provider === 'denkma' || provider === 'boxtal'} value={form.phone} onChange={update('phone')} autoComplete="tel" className={fieldClass} />
+                            <label className="block text-sm font-medium" htmlFor="sf-order-email">E-mail{provider === 'boxtal' && <> <span aria-hidden="true">*</span> <span className="font-normal text-[var(--sf-muted)]">(pour le suivi)</span></>}</label>
+                            <input id="sf-order-email" type="email" required={provider === 'boxtal'} value={form.email} onChange={update('email')} autoComplete="email" className={fieldClass} />
                             {denkma.available || denkma.loading || boxtal.available || boxtal.loading ? (
                                 <div className="space-y-3">
                                     {bothProviders && (
@@ -305,7 +305,7 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                                         </div>
                                     )}
                                     {provider === 'boxtal' ? (
-                                        <BoxtalDeliveryPicker delivery={boxtal} variant="theme" format={(amount) => formatAmount(amount, currency)} itemsTotal={commerce.total} contact={{ name: form.name, phone: form.phone, email: form.email }} onContactChange={(contact) => setForm((current) => ({ ...current, ...contact }))} />
+                                        <BoxtalDeliveryPicker delivery={boxtal} variant="theme" format={(amount) => formatAmount(amount, currency)} itemsTotal={commerce.total} contact={{ name: form.name, phone: form.phone, email: form.email }} />
                                     ) : (
                                         <DenkmaDeliveryPicker delivery={denkma} variant="theme" format={(amount) => formatAmount(amount, currency)} />
                                     )}

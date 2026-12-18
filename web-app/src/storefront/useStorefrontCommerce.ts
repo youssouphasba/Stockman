@@ -106,7 +106,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
         }
         if (delivery && 'boxtal' in delivery) {
             if (validateBoxtalAddress(delivery.boxtal.address).length > 0) {
-                setOrder({ ...IDLE, error: 'Complétez votre adresse de livraison Boxtal : prénom, nom, numéro, rue, code postal, ville, pays, téléphone et e-mail.' });
+                setOrder({ ...IDLE, error: 'Complétez vos coordonnées et votre adresse de livraison Boxtal : prénom et nom, téléphone, e-mail, numéro, rue, code postal, ville et pays.' });
                 return false;
             }
             if (delivery.boxtal.mode === 'relay' && !delivery.boxtal.parcel_point) {

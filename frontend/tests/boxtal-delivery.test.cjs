@@ -279,6 +279,7 @@ test('Both storefront layouts render the Boxtal picker with offers, address and 
       variant,
       format: (amount) => `${amount} €`,
       itemsTotal: 50,
+      contact: { name: 'Prénom Nom', phone: '0600000000', email: 'client@example.invalid' },
       delivery: {
         loading: false,
         options: [
@@ -304,6 +305,26 @@ test('Both storefront layouts render the Boxtal picker with offers, address and 
     assert.match(markup, /Rechercher les points relais/);
     assert.match(markup, /Point A/);
     assert.match(markup, /Code postal/);
+    // Coordonnées demandées une seule fois, dans le panier : le bloc Boxtal
+    // ne garde que l'adresse structurée, sans prénom, nom, téléphone ni e-mail.
+    assert.match(markup, /Adresse de livraison/);
+    assert.match(markup, /Numéro/);
+    assert.match(markup, /Rue/);
+    assert.match(markup, /Ville/);
+    assert.match(markup, /Pays/);
+    assert.doesNotMatch(markup, /Prénom|Téléphone|E-mail/);
+    assert.doesNotMatch(markup, />Nom </);
+  }
+  // Les deux vitrines passent leurs coordonnées uniques au bloc Boxtal.
+  const pickerSource = read('web-app/src/storefront/BoxtalDelivery.tsx');
+  assert.match(pickerSource, /contact: \{ name: string; phone: string; email: string \}/);
+  assert.doesNotMatch(pickerSource, /onContactChange/);
+  assert.match(pickerSource, /setAddressField\('first_name', parts\[0\]/);
+  assert.match(pickerSource, /setAddressField\('last_name', parts\.slice\(1\)/);
+  for (const file of ['web-app/src/app/shop/[slug]/StorefrontClient.tsx', 'web-app/src/storefront/commerce-ui.tsx']) {
+    const source = read(file);
+    assert.match(source, /Prénom et nom/, file);
+    assert.doesNotMatch(source, /onContactChange/, file);
   }
 });
 
