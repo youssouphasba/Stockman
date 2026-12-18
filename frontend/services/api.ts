@@ -227,6 +227,7 @@ const ONLINE_ONLY_MUTATION_PREFIXES = [
   '/billing',
   '/subscription/sync',
   '/demo/session',
+  '/ai-connector',
   '/ai/',
 ];
 
@@ -281,6 +282,8 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
   if (endpoint.startsWith('/ecommerce/boxtal') || endpoint.includes('/boxtal/')) return rawRequest<T>(endpoint, options);
   // Apparence du site : jamais de cache ni de file hors ligne pour un brouillon ou une publication.
   if (endpoint.startsWith('/ecommerce/site/theme') || endpoint.startsWith('/ecommerce/site/media')) return rawRequest<T>(endpoint, options);
+  // Connexions IA : état, journal et révocation toujours frais, jamais rejoués hors ligne.
+  if (endpoint.startsWith('/ai-connector')) return rawRequest<T>(endpoint, options);
   const { method = 'GET', body, headers = {} } = options;
   const online = isOnline();
 
@@ -1152,6 +1155,15 @@ export type EcommerceStats = {
   out_of_stock_products: number;
   top_cart_products: Array<{ product_id: string; name: string; quantity: number; events: number }>;
   top_ordered_products: Array<{ product_id: string; name: string; quantity: number; amount: number }>;
+};
+
+// Connexions IA du commerçant : adresse MCP, droits accordés, journal et révocation.
+export const aiConnections = {
+  getStatus: () => request<any>('/ai-connector/status'),
+  list: () => request<{ connections: any[] }>('/ai-connector/connections'),
+  activity: (limit = 30) => request<{ activity: any[] }>(`/ai-connector/activity?limit=${limit}`),
+  revoke: (connectionId: string) =>
+    request<{ revoked: boolean }>(`/ai-connector/connections/${encodeURIComponent(connectionId)}`, { method: 'DELETE' }),
 };
 
 export const ecommerce = {
