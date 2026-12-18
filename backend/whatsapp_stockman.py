@@ -12,14 +12,16 @@ WHATSAPP_STOCKMAN_APP_SECRET et WHATSAPP_STOCKMAN_VERIFY_TOKEN.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
+import mimetypes
 import os
 import re
 import unicodedata
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, quote, urlparse
 
 CONSENT_TEXT_VERSION = "2026-12-18-v1"
@@ -128,6 +130,83 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
 }
 
 MARKETING_SCENARIOS = {"welcome", "add_first_products", "first_sale_reminder"}
+
+# Médias WhatsApp, alignés sur Denkma : téléchargement immédiat chez Meta,
+# stockage privé GridFS, lecture seulement depuis l'admin authentifié.
+MAX_MEDIA_BYTES = 16 * 1024 * 1024
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MEDIA_MIME_TYPES: Dict[str, Dict[str, int]] = {
+    "audio": {
+        "audio/aac": MAX_MEDIA_BYTES,
+        "audio/amr": MAX_MEDIA_BYTES,
+        "audio/mp4": MAX_MEDIA_BYTES,
+        "audio/mpeg": MAX_MEDIA_BYTES,
+        "audio/ogg": MAX_MEDIA_BYTES,
+    },
+    "image": {
+        "image/jpeg": MAX_IMAGE_BYTES,
+        "image/png": MAX_IMAGE_BYTES,
+        "image/webp": MAX_IMAGE_BYTES,
+    },
+    "document": {
+        "application/pdf": MAX_MEDIA_BYTES,
+        "text/plain": MAX_MEDIA_BYTES,
+        "text/csv": MAX_MEDIA_BYTES,
+        "application/msword": MAX_MEDIA_BYTES,
+        "application/vnd.ms-excel": MAX_MEDIA_BYTES,
+        "application/vnd.ms-powerpoint": MAX_MEDIA_BYTES,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": MAX_MEDIA_BYTES,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": MAX_MEDIA_BYTES,
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation": MAX_MEDIA_BYTES,
+    },
+    "video": {
+        "video/mp4": MAX_MEDIA_BYTES,
+        "video/3gpp": MAX_MEDIA_BYTES,
+    },
+    "sticker": {"image/webp": 500 * 1024},
+}
+TRANSCODABLE_AUDIO_MIME_TYPES = {"audio/webm", "audio/wav", "audio/x-wav"}
+MEDIA_EXTENSIONS = {
+    "audio/aac": ".aac", "audio/amr": ".amr", "audio/mp4": ".m4a",
+    "audio/mpeg": ".mp3", "audio/ogg": ".ogg", "audio/webm": ".webm",
+    "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp",
+    "application/pdf": ".pdf", "text/plain": ".txt", "text/csv": ".csv",
+    "application/msword": ".doc", "application/vnd.ms-excel": ".xls",
+    "application/vnd.ms-powerpoint": ".ppt",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+    "video/mp4": ".mp4", "video/3gpp": ".3gp",
+}
+
+
+def clean_mime_type(value: Optional[str]) -> str:
+    return str(value or "").split(";", 1)[0].strip().lower()
+
+
+def classify_media(mime_type: Optional[str], filename: Optional[str] = None) -> Tuple[str, str, int]:
+    """Type WhatsApp, type MIME propre et taille maximale, ou refus explicite."""
+    mime = clean_mime_type(mime_type)
+    if (not mime or mime == "application/octet-stream") and filename:
+        mime = clean_mime_type(mimetypes.guess_type(filename)[0])
+    if mime in TRANSCODABLE_AUDIO_MIME_TYPES:
+        return "audio", mime, MAX_MEDIA_BYTES
+    for kind, allowed in MEDIA_MIME_TYPES.items():
+        if mime in allowed and kind != "sticker":
+            return kind, mime, allowed[mime]
+    raise ValueError(
+        "Format non pris en charge par WhatsApp : vocal, image JPEG/PNG/WebP, "
+        "PDF, texte, CSV ou document Office uniquement."
+    )
+
+
+def safe_media_filename(filename: Optional[str], mime_type: str, fallback: str = "fichier") -> str:
+    raw = str(filename or fallback).replace("\\", "/").rsplit("/", 1)[-1]
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "-", raw).strip(".-_") or fallback
+    extension = MEDIA_EXTENSIONS.get(clean_mime_type(mime_type)) or mimetypes.guess_extension(clean_mime_type(mime_type)) or ""
+    if extension and not stem.lower().endswith(extension):
+        stem = f"{stem.rsplit('.', 1)[0] if '.' in stem else stem}{extension}"
+    return stem[:120]
 DEFAULT_DAILY_CAP = 500
 DEFAULT_PER_USER_DAILY_CAP = 3
 DEFAULT_MARKETING_CAP_PER_USER = 3
@@ -227,11 +306,13 @@ class WhatsAppStockmanService:
         deeplink_builder: Optional[Callable[..., str]] = None,
         signed_link_builder: Optional[Callable[..., str]] = None,
         http_client_factory: Optional[Callable[..., Any]] = None,
+        media_bucket_factory: Optional[Callable[[], Any]] = None,
     ):
         self.db = db
         self.deeplink_builder = deeplink_builder
         self.signed_link_builder = signed_link_builder
         self.http_client_factory = http_client_factory
+        self.media_bucket_factory = media_bucket_factory
 
     # --- configuration -------------------------------------------------
     def config(self) -> Dict[str, Any]:
@@ -458,6 +539,162 @@ class WhatsAppStockmanService:
                 return "marketing_cap_reached"
         return None
 
+    def _http_client(self, timeout: float = 20.0):
+        if self.http_client_factory:
+            return self.http_client_factory(timeout=timeout)
+        import httpx
+
+        return httpx.AsyncClient(timeout=timeout)
+
+    def _media_bucket(self):
+        if self.media_bucket_factory:
+            return self.media_bucket_factory()
+        from motor.motor_asyncio import AsyncIOMotorGridFSBucket
+
+        return AsyncIOMotorGridFSBucket(self.db, bucket_name="whatsapp_stockman_media")
+
+    async def _store_media(
+        self,
+        content: bytes,
+        *,
+        filename: str,
+        mime_type: str,
+        direction: str,
+        conversation_id: Optional[str] = None,
+        message_id: Optional[str] = None,
+        wa_media_id: Optional[str] = None,
+        voice: bool = False,
+        caption: str = "",
+    ) -> Dict[str, Any]:
+        if not content:
+            raise ValueError("Fichier vide.")
+        if len(content) > MAX_MEDIA_BYTES:
+            raise ValueError("Fichier trop volumineux : 16 Mo maximum.")
+        storage_id = f"wamedia_{uuid.uuid4().hex}"
+        now = _now()
+        safe_name = safe_media_filename(filename, mime_type)
+        gridfs_id = await self._media_bucket().upload_from_stream(
+            safe_name,
+            content,
+            metadata={
+                "storage_id": storage_id,
+                "mime_type": mime_type,
+                "direction": direction,
+                "conversation_id": conversation_id,
+            },
+        )
+        media = {
+            "storage_id": storage_id,
+            "gridfs_id": str(gridfs_id),
+            "filename": safe_name,
+            "mime_type": mime_type,
+            "size": len(content),
+            "sha256": hashlib.sha256(content).hexdigest(),
+            "direction": direction,
+            "conversation_id": conversation_id,
+            "message_id": message_id,
+            "wa_media_id": wa_media_id,
+            "voice": bool(voice),
+            "caption": caption or "",
+            "status": "stored",
+            "download_path": f"/admin/whatsapp/media/{storage_id}",
+            "created_at": now,
+            "updated_at": now,
+        }
+        await self.db.whatsapp_media.insert_one(dict(media))
+        return media
+
+    async def get_stored_media(self, storage_id: str) -> Optional[Tuple[Dict[str, Any], bytes]]:
+        if not re.fullmatch(r"wamedia_[0-9a-f]{32}", storage_id or ""):
+            return None
+        media = await self.db.whatsapp_media.find_one({"storage_id": storage_id}, {"_id": 0})
+        if not media:
+            return None
+        try:
+            from bson import ObjectId
+
+            gridfs_id = ObjectId(media["gridfs_id"])
+        except Exception:
+            gridfs_id = media["gridfs_id"]
+        stream = await self._media_bucket().open_download_stream(gridfs_id)
+        content = await stream.read()
+        if len(content) > MAX_MEDIA_BYTES:
+            raise ValueError("Média stocké trop volumineux.")
+        return media, content
+
+    async def _download_meta_media(self, wa_media_id: str) -> Tuple[bytes, str, Optional[str]]:
+        config = self.config()
+        headers = {"Authorization": f"Bearer {config['access_token']}"}
+        meta_url = f"https://graph.facebook.com/{config['graph_version']}/{wa_media_id}"
+        async with self._http_client(timeout=30.0) as client:
+            meta_response = await client.get(meta_url, headers=headers)
+            try:
+                meta = meta_response.json()
+            except Exception:
+                meta = {}
+            if meta_response.status_code >= 400 or not meta.get("url"):
+                error = (meta or {}).get("error") or {}
+                raise RuntimeError(
+                    f"Meta WhatsApp média {meta_response.status_code}: "
+                    f"{error.get('message') or 'adresse de téléchargement absente'}"
+                )
+            declared_size = int(meta.get("file_size") or 0)
+            if declared_size > MAX_MEDIA_BYTES:
+                raise ValueError("Média reçu trop volumineux : 16 Mo maximum.")
+            file_response = await client.get(meta["url"], headers=headers)
+            if file_response.status_code >= 400:
+                raise RuntimeError(f"Téléchargement média WhatsApp impossible : {file_response.status_code}")
+            content = file_response.content
+        if not content or len(content) > MAX_MEDIA_BYTES:
+            raise ValueError("Média reçu vide ou trop volumineux : 16 Mo maximum.")
+        mime_type = clean_mime_type(meta.get("mime_type") or file_response.headers.get("content-type"))
+        return content, mime_type, meta.get("sha256")
+
+    async def _upload_meta_media(self, content: bytes, filename: str, mime_type: str) -> str:
+        config = self.config()
+        url = (
+            f"https://graph.facebook.com/{config['graph_version']}/"
+            f"{config['phone_number_id']}/media"
+        )
+        headers = {"Authorization": f"Bearer {config['access_token']}"}
+        async with self._http_client(timeout=60.0) as client:
+            response = await client.post(
+                url,
+                headers=headers,
+                data={"messaging_product": "whatsapp", "type": mime_type},
+                files={"file": (filename, content, mime_type)},
+            )
+        try:
+            data = response.json()
+        except Exception:
+            data = {"raw": getattr(response, "text", "")[:500]}
+        if response.status_code >= 400 or not data.get("id"):
+            error = (data or {}).get("error") or {}
+            raise RuntimeError(
+                f"Meta WhatsApp média {response.status_code}: "
+                f"{error.get('message') or data}".strip()
+            )
+        return str(data["id"])
+
+    async def _prepare_outbound_audio(
+        self, content: bytes, filename: str, mime_type: str
+    ) -> Tuple[bytes, str, str]:
+        if mime_type not in TRANSCODABLE_AUDIO_MIME_TYPES:
+            return content, filename, mime_type
+        process = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
+            "-vn", "-c:a", "libopus", "-b:a", "32k", "-f", "ogg", "pipe:1",
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        converted, stderr = await process.communicate(content)
+        if process.returncode != 0 or not converted or len(converted) > MAX_MEDIA_BYTES:
+            raise ValueError(
+                "Conversion du vocal impossible. Envoyez un audio OGG, MP3, M4A, AAC ou AMR."
+            )
+        return converted, "note-vocale.ogg", "audio/ogg"
+
     async def _post_message(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         config = self.config()
         url = (
@@ -468,13 +705,7 @@ class WhatsAppStockmanService:
             "Authorization": f"Bearer {config['access_token']}",
             "Content-Type": "application/json",
         }
-        if self.http_client_factory:
-            client = self.http_client_factory(timeout=20.0)
-        else:
-            import httpx
-
-            client = httpx.AsyncClient(timeout=20.0)
-        async with client:
+        async with self._http_client(timeout=20.0) as client:
             response = await client.post(url, json=payload, headers=headers)
         try:
             data = response.json()
@@ -581,6 +812,8 @@ class WhatsAppStockmanService:
         scenario: Optional[str] = None,
         status: str = "sent",
         admin: Optional[Dict[str, Any]] = None,
+        media: Optional[Dict[str, Any]] = None,
+        error: Optional[str] = None,
     ) -> Dict[str, Any]:
         now = _now()
         conversation = await self._upsert_conversation(digits, user_doc=user_doc, now=now)
@@ -595,6 +828,9 @@ class WhatsAppStockmanService:
             "status": status,
             "admin_user_id": (admin or {}).get("user_id"),
             "admin_name": (admin or {}).get("name"),
+            "media": media,
+            "media_id": (media or {}).get("wa_media_id"),
+            "error": error,
             "created_at": now,
             "updated_at": now,
         }
@@ -604,7 +840,7 @@ class WhatsAppStockmanService:
             {
                 "$set": {
                     "last_message_at": now,
-                    "last_message_preview": body[:160],
+                    "last_message_preview": (body or (media or {}).get("filename") or message_type)[:160],
                     "last_direction": "outbound",
                     "updated_at": now,
                 }
@@ -655,6 +891,124 @@ class WhatsAppStockmanService:
             message_type="text",
             scenario="support_reply",
             admin=admin,
+        )
+        await self.db.whatsapp_conversations.update_one(
+            {"conversation_id": conversation_id},
+            {"$set": {"unread_count": 0, "needs_help": False, "status": "pending"}},
+        )
+        return message
+
+    async def send_media(
+        self,
+        conversation_id: str,
+        content: bytes,
+        *,
+        filename: str,
+        mime_type: Optional[str],
+        caption: str = "",
+        admin: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        conversation = await self.db.whatsapp_conversations.find_one(
+            {"conversation_id": conversation_id}, {"_id": 0}
+        )
+        if not conversation:
+            raise ValueError("Conversation introuvable")
+        settings = await self.get_settings()
+        if not settings["enabled"]:
+            raise ValueError("WhatsApp Stockman est coupé dans l'admin.")
+        if not self.is_configured():
+            raise ValueError("Le numéro WhatsApp Stockman n'est pas encore configuré côté Meta.")
+        window_expires_at = _parse_dt(conversation.get("window_expires_at"))
+        if not window_expires_at or window_expires_at <= _now():
+            raise WhatsAppWindowClosed(
+                "La fenêtre de 24 heures est fermée : envoyez le modèle de reprise du support."
+            )
+        digits = normalize_phone(conversation.get("phone"))
+        if not digits:
+            raise ValueError("Numéro de conversation invalide")
+        kind, clean_mime, maximum = classify_media(mime_type, filename)
+        if not content:
+            raise ValueError("Fichier vide.")
+        if len(content) > maximum:
+            raise ValueError(f"Fichier trop volumineux : {maximum // (1024 * 1024)} Mo maximum pour ce format.")
+        caption = str(caption or "").strip()[:1024]
+        if kind == "audio":
+            content, filename, clean_mime = await self._prepare_outbound_audio(
+                content, filename, clean_mime
+            )
+            caption = ""
+        safe_name = safe_media_filename(filename, clean_mime)
+        media = await self._store_media(
+            content,
+            filename=safe_name,
+            mime_type=clean_mime,
+            direction="outbound",
+            conversation_id=conversation_id,
+            voice=kind == "audio",
+            caption=caption,
+        )
+        user_doc = None
+        if conversation.get("user_id"):
+            user_doc = await self.db.users.find_one(
+                {"user_id": conversation["user_id"]}, {"_id": 0}
+            )
+        body = caption or {
+            "audio": "[note vocale envoyée]",
+            "image": "[photo envoyée]",
+            "document": f"[document envoyé : {safe_name}]",
+            "video": "[vidéo envoyée]",
+        }[kind]
+        try:
+            wa_media_id = await self._upload_meta_media(content, safe_name, clean_mime)
+            media["wa_media_id"] = wa_media_id
+            await self.db.whatsapp_media.update_one(
+                {"storage_id": media["storage_id"]},
+                {"$set": {"wa_media_id": wa_media_id, "updated_at": _now()}},
+            )
+            media_payload: Dict[str, Any] = {"id": wa_media_id}
+            if kind in {"image", "document", "video"} and caption:
+                media_payload["caption"] = caption
+            if kind == "document":
+                media_payload["filename"] = safe_name
+            result = await self._post_message({
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": digits,
+                "type": kind,
+                kind: media_payload,
+            })
+        except Exception as exc:
+            message = await self._record_outbound(
+                digits,
+                user_doc=user_doc,
+                wa_message_id=None,
+                body=body,
+                message_type=kind,
+                scenario="support_reply_media",
+                status="failed",
+                admin=admin,
+                media=media,
+                error=str(exc)[:500],
+            )
+            await self.db.whatsapp_media.update_one(
+                {"storage_id": media["storage_id"]},
+                {"$set": {"message_id": message["message_id"], "status": "failed", "updated_at": _now()}},
+            )
+            raise
+        wa_message_id = ((result.get("messages") or [{}])[0] or {}).get("id")
+        message = await self._record_outbound(
+            digits,
+            user_doc=user_doc,
+            wa_message_id=wa_message_id,
+            body=body,
+            message_type=kind,
+            scenario="support_reply_media",
+            admin=admin,
+            media=media,
+        )
+        await self.db.whatsapp_media.update_one(
+            {"storage_id": media["storage_id"]},
+            {"$set": {"message_id": message["message_id"], "status": "sent", "updated_at": _now()}},
         )
         await self.db.whatsapp_conversations.update_one(
             {"conversation_id": conversation_id},
@@ -797,6 +1151,9 @@ class WhatsAppStockmanService:
                     message_type = incoming.get("type") or "text"
                     body = ""
                     media_id = None
+                    media_doc = None
+                    media_error = None
+                    incoming_media = {}
                     if message_type == "text":
                         body = (incoming.get("text") or {}).get("body") or ""
                     elif message_type == "button":
@@ -806,9 +1163,16 @@ class WhatsAppStockmanService:
                         reply = interactive.get("button_reply") or interactive.get("list_reply") or {}
                         body = reply.get("title") or reply.get("id") or ""
                     else:
-                        media = incoming.get(message_type) or {}
-                        media_id = media.get("id")
-                        body = media.get("caption") or f"[{message_type}]"
+                        incoming_media = incoming.get(message_type) or {}
+                        media_id = incoming_media.get("id")
+                        labels = {
+                            "audio": "[note vocale]",
+                            "image": "[photo]",
+                            "document": "[document]",
+                            "video": "[vidéo]",
+                            "sticker": "[sticker]",
+                        }
+                        body = incoming_media.get("caption") or labels.get(message_type, f"[{message_type}]")
                     timestamp = incoming.get("timestamp")
                     try:
                         received_at = datetime.fromtimestamp(int(timestamp), timezone.utc)
@@ -821,14 +1185,48 @@ class WhatsAppStockmanService:
                         profile_name=contacts.get(digits),
                         now=received_at,
                     )
+                    message_id = f"wam_{uuid.uuid4().hex[:12]}"
+                    if media_id and message_type in {"audio", "image", "document", "video", "sticker"}:
+                        try:
+                            content, downloaded_mime, _sha = await self._download_meta_media(str(media_id))
+                            mime_type = clean_mime_type(incoming_media.get("mime_type")) or downloaded_mime
+                            allowed = MEDIA_MIME_TYPES.get(message_type) or {}
+                            if mime_type not in allowed:
+                                raise ValueError(f"Format média reçu non pris en charge : {mime_type or 'inconnu'}")
+                            if len(content) > allowed[mime_type]:
+                                raise ValueError("Média reçu trop volumineux pour ce format.")
+                            media_doc = await self._store_media(
+                                content,
+                                filename=incoming_media.get("filename") or f"{message_type}{MEDIA_EXTENSIONS.get(mime_type, '')}",
+                                mime_type=mime_type,
+                                direction="inbound",
+                                conversation_id=conversation["conversation_id"],
+                                message_id=message_id,
+                                wa_media_id=str(media_id),
+                                voice=bool(incoming_media.get("voice")),
+                                caption=incoming_media.get("caption") or "",
+                            )
+                        except Exception as exc:
+                            media_error = str(exc)[:500]
+                            media_doc = {
+                                "status": "pending",
+                                "wa_media_id": str(media_id),
+                                "filename": incoming_media.get("filename"),
+                                "mime_type": clean_mime_type(incoming_media.get("mime_type")) or None,
+                                "voice": bool(incoming_media.get("voice")),
+                                "caption": incoming_media.get("caption") or "",
+                                "download_error": media_error,
+                            }
                     message = {
-                        "message_id": f"wam_{uuid.uuid4().hex[:12]}",
+                        "message_id": message_id,
                         "conversation_id": conversation["conversation_id"],
                         "wa_message_id": wa_id,
                         "direction": "inbound",
                         "type": message_type,
                         "body": body,
+                        "media": media_doc,
                         "media_id": media_id,
+                        "error": media_error,
                         "status": "received",
                         "created_at": received_at,
                         "updated_at": received_at,
@@ -855,6 +1253,41 @@ class WhatsAppStockmanService:
                         await self.opt_out_phone(digits)
                     counts["messages"] += 1
         return counts
+
+    async def retry_inbound_media(self, message_id: str) -> Dict[str, Any]:
+        message = await self.db.whatsapp_messages.find_one({"message_id": message_id}, {"_id": 0})
+        if not message:
+            raise ValueError("Message introuvable")
+        media = message.get("media") or {}
+        wa_media_id = media.get("wa_media_id") or message.get("media_id")
+        if media.get("storage_id"):
+            return message
+        if not wa_media_id:
+            raise ValueError("Aucun média Meta à récupérer pour ce message.")
+        content, downloaded_mime, _sha = await self._download_meta_media(str(wa_media_id))
+        mime_type = clean_mime_type(media.get("mime_type")) or downloaded_mime
+        message_type = message.get("type") or "document"
+        allowed = MEDIA_MIME_TYPES.get(message_type) or {}
+        if mime_type not in allowed:
+            raise ValueError(f"Format média reçu non pris en charge : {mime_type or 'inconnu'}")
+        if len(content) > allowed[mime_type]:
+            raise ValueError("Média reçu trop volumineux pour ce format.")
+        stored = await self._store_media(
+            content,
+            filename=media.get("filename") or f"{message_type}{MEDIA_EXTENSIONS.get(mime_type, '')}",
+            mime_type=mime_type,
+            direction="inbound",
+            conversation_id=message.get("conversation_id"),
+            message_id=message_id,
+            wa_media_id=str(wa_media_id),
+            voice=bool(media.get("voice")),
+            caption=media.get("caption") or "",
+        )
+        await self.db.whatsapp_messages.update_one(
+            {"message_id": message_id},
+            {"$set": {"media": stored, "error": None, "updated_at": _now()}},
+        )
+        return {**message, "media": stored, "error": None}
 
     async def list_conversations(
         self, *, status: Optional[str] = None, limit: int = 100

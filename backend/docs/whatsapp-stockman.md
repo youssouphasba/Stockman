@@ -32,10 +32,10 @@ l'admin avec le marqueur « aide demandée ».
 
 Une action par message, bouton deeplink quand c'est utile :
 
-1. Bienvenue après vérification du compte.
+1. Bienvenue automatiquement après la création du compte.
 2. Rappel de vérification à H+1 puis J+1 si le compte n'est toujours pas vérifié.
-3. Ajout des premiers produits à J+1 puis J+3 si aucun produit.
-4. Première vente après 24 heures si des produits existent sans vente.
+3. Ajout des premiers produits une seule fois à J+2 si aucun produit.
+4. Première vente à J+5 si des produits existent sans vente.
 5. Félicitations après la première vraie vente.
 6. Reprise du support hors fenêtre de 24 heures, depuis l'admin.
 
@@ -102,6 +102,15 @@ Admin → Support → WhatsApp Stockman Pro :
   marketing d'activation au total (3) ;
 - conversations avec non-lus, aide demandée, statut et fenêtre de 24 heures ;
 - réponse libre seulement dans la fenêtre, modèle de reprise hors fenêtre ;
+- vocaux, images, vidéos, stickers et documents reçus téléchargés immédiatement
+  chez Meta, conservés en stockage privé GridFS et lisibles ou téléchargeables
+  seulement depuis l'admin authentifié ; bouton de nouvelle tentative si la
+  récupération échoue ;
+- envoi admin, dans la fenêtre de 24 heures, de vocal enregistré dans le
+  navigateur, d'image ou de fichier ; vocal, document et vidéo 16 Mo maximum,
+  image 5 Mo maximum, formats WhatsApp uniquement ; les vocaux WebM ou WAV du
+  navigateur sont convertis en OGG Opus côté serveur ;
+- statuts Meta envoyé, livré, lu ou échoué sur chaque message, y compris média ;
 - statut ouvert/en attente/fermé, notes internes, assignation ;
 - catalogue des modèles à approuver.
 

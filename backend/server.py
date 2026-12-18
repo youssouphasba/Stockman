@@ -1186,6 +1186,9 @@ async def create_indexes_and_init():
                 await db.whatsapp_messages.create_index("wa_message_id", unique=True, sparse=True)
                 await db.whatsapp_messages.create_index([("conversation_id", 1), ("created_at", 1)])
                 await db.whatsapp_deliveries.create_index([("user_id", 1), ("sent_at", -1)])
+                await db.whatsapp_media.create_index("storage_id", unique=True)
+                await db.whatsapp_media.create_index("message_id", sparse=True)
+                await db.whatsapp_media.create_index([("conversation_id", 1), ("created_at", -1)])
                 await db.users.create_index("whatsapp_consent.phone", sparse=True)
                 await db.subscription_events.create_index([("provider", 1), ("created_at", -1)])
                 await db.customer_invoices.create_index("invoice_id", unique=True)
@@ -5987,31 +5990,37 @@ async def send_welcome_whatsapp_once(user_doc: dict) -> None:
         if not is_billable_owner_doc(user_doc) or user_doc.get("is_demo") or user_doc.get("parent_user_id"):
             return
         await get_whatsapp_stockman_service().send_template(
-            user_doc, "welcome", "account_verified"
+            user_doc, "welcome", "account_created"
         )
     except Exception as exc:
         logger.warning("Welcome WhatsApp failed for %s: %s", user_doc.get("user_id"), exc)
 
 
-async def send_activation_whatsapp(user_doc: dict, target: Dict[str, Any]) -> None:
+async def send_activation_whatsapp(
+    user_doc: dict, target: Dict[str, Any], now: Optional[datetime] = None
+) -> None:
     """Relances WhatsApp d'activation, seulement avec consentement explicite.
 
-    Plafond marketing de trois messages au total côté service : bienvenue,
-    produits J1 puis J3. La relance première vente ne part que si ce plafond
-    n'est pas déjà atteint. Arrêt dès l'action faite, car la cible d'activation
-    disparaît alors du parcours.
+    Séquence décidée : bienvenue à la création, aucun produit une seule fois
+    à J+2, produits sans vente à J+5. Les e-mails et notifications gardent
+    leurs propres jalons ; seuls ces deux envois WhatsApp sont filtrés ici.
     """
-    mapping = {
-        "verification_reminder": ("verification_reminder", target.get("milestone")),
-        "add_first_products": ("add_first_products", target.get("milestone")),
-        "first_sale": ("first_sale_reminder", target.get("milestone")),
-    }
-    mapped = mapping.get(target.get("scenario"))
-    if not mapped or not mapped[1]:
+    now = now or datetime.now(timezone.utc)
+    created_at = parse_datetime_value(user_doc.get("created_at")) or now
+    age_days = max(0, (now - created_at).days)
+    if target.get("scenario") == "verification_reminder":
+        mapped = ("verification_reminder", target.get("milestone"))
+    elif target.get("scenario") == "add_first_products":
+        if age_days < 2:
+            return
+        mapped = ("add_first_products", "j2")
+    elif target.get("scenario") == "first_sale":
+        if age_days < 5:
+            return
+        mapped = ("first_sale_reminder", "j5")
+    else:
         return
-    if target.get("scenario") == "add_first_products" and mapped[1] not in {"j1", "j3"}:
-        return
-    if target.get("scenario") == "first_sale" and mapped[1] != "j1":
+    if not mapped[1]:
         return
     try:
         await get_whatsapp_stockman_service().send_template(user_doc, mapped[0], mapped[1])
@@ -6041,8 +6050,14 @@ def schedule_first_sale_whatsapp(owner_id: Optional[str]) -> None:
 
 
 def schedule_welcome_email(user_doc: Optional[dict]) -> None:
+    # E-mail de bienvenue après vérification. WhatsApp part séparément dès la
+    # création du compte, pour ne pas envoyer deux bienvenues.
     if user_doc:
         asyncio.create_task(send_welcome_email_once(dict(user_doc)))
+
+
+def schedule_welcome_whatsapp(user_doc: Optional[dict]) -> None:
+    if user_doc:
         asyncio.create_task(send_welcome_whatsapp_once(dict(user_doc)))
 
 
@@ -10580,6 +10595,75 @@ async def admin_whatsapp_reply(
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Envoi WhatsApp impossible : {exc}")
+    return {"message": message}
+
+
+@admin_router.post("/whatsapp/conversations/{conversation_id}/reply-media")
+async def admin_whatsapp_reply_media(
+    conversation_id: str,
+    file: UploadFile = File(...),
+    caption: str = Form(""),
+    admin: User = Depends(require_admin_access),
+):
+    content = await file.read(whatsapp_stockman.MAX_MEDIA_BYTES + 1)
+    if len(content) > whatsapp_stockman.MAX_MEDIA_BYTES:
+        raise HTTPException(status_code=413, detail="Fichier trop volumineux : 16 Mo maximum.")
+    try:
+        message = await get_whatsapp_stockman_service().send_media(
+            conversation_id,
+            content,
+            filename=file.filename or "fichier",
+            mime_type=file.content_type,
+            caption=caption,
+            admin={"user_id": admin.user_id, "name": admin.name, "email": admin.email},
+        )
+    except whatsapp_stockman.WhatsAppWindowClosed as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Envoi WhatsApp impossible : {exc}")
+    return {"message": message}
+
+
+@admin_router.get("/whatsapp/media/{storage_id}")
+async def admin_whatsapp_media(
+    storage_id: str,
+    admin: User = Depends(require_admin_access),
+):
+    try:
+        stored = await get_whatsapp_stockman_service().get_stored_media(storage_id)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Média WhatsApp illisible : {exc}")
+    if not stored:
+        raise HTTPException(status_code=404, detail="Média WhatsApp introuvable")
+    media, content = stored
+    mime_type = media.get("mime_type") or "application/octet-stream"
+    filename = whatsapp_stockman.safe_media_filename(media.get("filename"), mime_type)
+    disposition = "inline" if mime_type.startswith(("audio/", "image/")) or mime_type == "application/pdf" else "attachment"
+    return Response(
+        content=content,
+        media_type=mime_type,
+        headers={
+            "Content-Disposition": f'{disposition}; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox",
+        },
+    )
+
+
+@admin_router.post("/whatsapp/messages/{message_id}/media/retry")
+async def admin_whatsapp_retry_media(
+    message_id: str,
+    admin: User = Depends(require_admin_access),
+):
+    try:
+        message = await get_whatsapp_stockman_service().retry_inbound_media(message_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Récupération du média impossible : {exc}")
     return {"message": message}
 
 
@@ -20616,6 +20700,7 @@ async def register(request: Request, user_data: UserCreate, response: Response):
                 phone=user_data.phone,
             )
             user_doc["whatsapp_consent"] = consent
+            schedule_welcome_whatsapp(user_doc)
 
         # Log registration activity
         log_user = await build_user_from_doc(user_doc)
