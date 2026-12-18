@@ -1321,6 +1321,7 @@ export type CatalogProductData = {
     min_order_quantity: number;
     stock_available: number;
     available: boolean;
+    image_url?: string;
     created_at: string;
     updated_at: string;
 };
@@ -1335,6 +1336,8 @@ export type CatalogProductCreate = {
     min_order_quantity?: number;
     stock_available?: number;
     available?: boolean;
+    image_url?: string;
+    publication_status?: string;
 };
 
 export type SupplierRatingData = {
@@ -1446,6 +1449,14 @@ export type Order = {
     payment_due_date?: string | null;
     payment_status?: string;
     debt?: SupplierDebt;
+    delivery_address?: string | null;
+    delivery_city?: string | null;
+    delivery_phone?: string | null;
+    delivery_contact_name?: string | null;
+    delivery?: SupplierDeliveryDetail;
+    status_label?: string;
+    is_old_pending?: boolean;
+    pending_age_days?: number | null;
     created_at: string;
     updated_at: string;
 };
@@ -1481,6 +1492,35 @@ export type SupplierOrderData = Order & {
     items_preview?: string[];
 };
 
+
+// Clarté d'usage fournisseurs (bloc 4, Sénégal, FCFA) : même vocabulaire
+// mobile et web, calculé côté serveur.
+export type SupplierOnboardingStep = {
+  key: string; label: string; detail: string; done: boolean;
+  action: string; optional?: boolean;
+};
+export type SupplierOnboarding = {
+  country_code: string; country_label: string;
+  currency_code: string; currency_label: string;
+  steps: SupplierOnboardingStep[]; done_count: number; total_count: number;
+  complete: boolean; next_step: SupplierOnboardingStep | null;
+  actions?: SupplierDashboardAction[];
+};
+export type SupplierDashboardAction = {
+  key: string; label: string; detail: string; count: number | null;
+  action: string; urgent: boolean;
+};
+export type SupplierDeliveryDetail = {
+  delivery_address: string; delivery_city: string; delivery_phone: string;
+  delivery_contact_name: string; delivery_complete: boolean;
+  delivery_missing: string[]; status: string; status_label: string;
+  next_step: string; country_label: string; currency_label: string;
+};
+export type SupplierDuplicate = {
+  supplier_id: string; supplier_name: string; duplicate_id: string;
+  duplicate_name: string; reasons: string[]; alert: string;
+};
+
 export type SupplierDashboardData = {
     catalog_products: number;
     orders_by_status: Record<string, number>;
@@ -1494,6 +1534,11 @@ export type SupplierDashboardData = {
     avg_order_value: number;
     active_clients: number;
     top_products: { name: string; total_qty: number }[];
+    country_label?: string;
+    currency_label?: string;
+    onboarding?: SupplierOnboarding;
+    actions?: SupplierDashboardAction[];
+    old_pending_count?: number;
 };
 
 export type SupplierClientData = {
@@ -3112,6 +3157,12 @@ export const suppliers = {
         request<SupplierInvitationState>(`/suppliers/${id}/invitation-link`),
     resendInvitation: (id: string) =>
         request<SupplierInvitationState & { message: string }>(`/suppliers/${id}/resend-invitation`, { method: 'POST' }),
+    duplicates: () =>
+        request<{ items: SupplierDuplicate[] }>('/suppliers/duplicates'),
+    merge: (id: string, duplicateId: string) =>
+        request<{ message: string; supplier: any }>(`/suppliers/${id}/merge`, {
+            method: 'POST', body: { duplicate_id: duplicateId },
+        }),
 };
 
 // Relation fournisseur (bloc 2) : état d'invitation unique, notifications.
@@ -3196,6 +3247,9 @@ export const supplier_orders = {
             headers: { 'X-Idempotency-Key': generateIdempotencyKey() }
         }),
     getFilterSuppliers: () => request<any[]>('/orders/filter-suppliers'),
+    purchaseOrder: (orderId: string) =>
+        request<{ order_id: string; text: string; delivery: SupplierDeliveryDetail }>(
+            `/orders/${orderId}/purchase-order`),
     suggestMatches: (orderId: string) =>
         request<{ suggestions: MatchSuggestion[] }>(`/orders/${orderId}/suggest-matches`, { method: 'POST' }),
     confirmDelivery: (orderId: string, mappings: DeliveryMappingItem[]) =>
@@ -4171,6 +4225,12 @@ export const supplierProfile = {
 export const supplierDashboard = {
     get: () => request<SupplierDashboardData>('/supplier/dashboard'),
     getRatings: () => request<SupplierRatingData[]>('/supplier/ratings'),
+    onboarding: () => request<SupplierOnboarding>('/supplier/onboarding'),
+};
+
+export const supplierInvoices = {
+    list: () => request<any[]>('/supplier/invoices'),
+    create: (data: any) => request<any>('/supplier/invoices', { method: 'POST', body: data }),
 };
 
 export const supplierOrders = {
@@ -4210,6 +4270,13 @@ export const supplierCatalog = {
     create: (data: CatalogProductCreate) => request<CatalogProductData>('/supplier/catalog', { method: 'POST', body: data }),
     update: (id: string, data: CatalogProductCreate) => request<CatalogProductData>(`/supplier/catalog/${id}`, { method: 'PUT', body: data }),
     delete: (id: string) => request<{ message: string }>(`/supplier/catalog/${id}`, { method: 'DELETE' }),
+    // Import catalogue aligné sur le mobile : analyse puis confirmation.
+    parseImport: (formData: FormData) =>
+        request<any>('/supplier/catalog/import/parse', { method: 'POST', body: formData }),
+    confirmImport: (data: { importData: any[]; mapping: Record<string, string>; fileName?: string; publicationStatus?: string }) =>
+        request<{ message: string; count: number; errors?: any[] }>('/supplier/catalog/import/confirm', {
+            method: 'POST', body: data,
+        }),
 };
 
 

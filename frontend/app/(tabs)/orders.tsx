@@ -13,6 +13,7 @@ import {
   Modal,
   Alert,
   Platform,
+  Share,
   DeviceEventEmitter,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -925,6 +926,15 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
     }
   }
 
+  async function handleSendPurchaseOrder(order: OrderFull) {
+    try {
+      const purchase = await ordersApi.purchaseOrder(order.order_id);
+      await Share.share({ title: t('supplier_experience.purchase_order_title'), message: purchase.text });
+    } catch {
+      Alert.alert(t('common.error'), t('orders.update_error'));
+    }
+  }
+
   async function handleShareOrderPdf(order: OrderFull) {
     if (!currentStore) {
       Alert.alert(t('common.error'), t('orders.store_config_missing'));
@@ -1584,6 +1594,11 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                       <View style={styles.orderInfo}>
                         <Text style={styles.orderSupplier}>{order.supplier_name}</Text>
                         <Text style={styles.orderDate}>{formatDate(order.created_at)}</Text>
+                        {order.is_old_pending ? (
+                          <Text style={[styles.orderDate, { color: colors.danger, fontWeight: '700' }]}>
+                            {t('supplier_experience.old_pending_badge', { days: order.pending_age_days ?? 0 })}
+                          </Text>
+                        ) : null}
                       </View>
                       <View style={[styles.statusBadge, { backgroundColor: config.color + '20' }]}>
                         <Ionicons name={config.icon} size={14} color={config.color} />
@@ -2298,6 +2313,31 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                     orderStatus={detailOrder.status}
                     onChanged={() => void loadData()}
                   />
+
+                  {(detailOrder as any).delivery ? (
+                    <View style={styles.detailSection}>
+                      <Text style={styles.detailSectionTitle}>{t('supplier_experience.delivery_title')}</Text>
+                      <Text style={styles.detailNotes}>
+                        {t('supplier_experience.delivery_address')} : {(detailOrder as any).delivery.delivery_address || t('common.not_specified')}
+                      </Text>
+                      <Text style={styles.detailNotes}>
+                        {t('supplier_experience.delivery_phone')} : {(detailOrder as any).delivery.delivery_phone || t('common.not_specified')}
+                      </Text>
+                      {(detailOrder as any).delivery.next_step ? (
+                        <Text style={styles.detailNotes}>
+                          {t('supplier_experience.next_step')} : {(detailOrder as any).delivery.next_step}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  <TouchableOpacity
+                    style={styles.sharePdfBtn}
+                    onPress={() => handleSendPurchaseOrder(detailOrder)}
+                  >
+                    <Ionicons name="send-outline" size={20} color={colors.primary} />
+                    <Text style={styles.sharePdfBtnText}>{t('supplier_experience.purchase_order_send')}</Text>
+                  </TouchableOpacity>
 
                   {/* PDF Share Button */}
                   <TouchableOpacity

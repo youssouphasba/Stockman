@@ -211,6 +211,8 @@ export default function Suppliers() {
     const [orderDetailLoading, setOrderDetailLoading] = useState(false);
     const [deliveryOrderId, setDeliveryOrderId] = useState<string | null>(null);
     const [selectedSupplier, setSelectedSupplier] = useState<any>(null);
+    const [editingSupplierId, setEditingSupplierId] = useState<string | null>(null);
+    const [ficheDuplicates, setFicheDuplicates] = useState<any[]>([]);
     const [showSupplierDetails, setShowSupplierDetails] = useState(false);
     const [supplierTab, setSupplierTab] = useState<'perf' | 'logs' | 'invoices'>('perf');
     const [partialItems, setPartialItems] = useState<Array<{ item_id: string; received_quantity: number; actual_unit_price?: number }>>([]);
@@ -480,7 +482,7 @@ export default function Suppliers() {
         if (!(await confirmDialog('Supprimer ce fournisseur '))) return;
         try {
             await suppliersApi.delete(supplierId);
-            setSuccess("Fournisseur supprim?.");
+            setSuccess("Fournisseur supprimé.");
             setContextMenuSupplierId(null);
             void loadData(true);
             setTimeout(() => setSuccess(null), 3000);
@@ -586,6 +588,9 @@ export default function Suppliers() {
                 setOrders(merged.orders);
                 setPendingOfflineSummary(merged.summary);
                 latestManualOrdersSyncRef.current = Date.now();
+                suppliersApi.duplicates()
+                    .then((res) => setFicheDuplicates(res.items || []))
+                    .catch(() => setFicheDuplicates([]));
             } else if (activeTab === 'orders') {
                 const isCacheValid =
                     !forceRefresh &&
@@ -1003,7 +1008,7 @@ export default function Suppliers() {
                 amount: result.total_amount != null ? String(result.total_amount) : current.amount,
                 notes: [
                     current.notes.trim(),
-                    `Facture importee : ${file.name}`,
+                    `Facture importée : ${file.name}`,
                     result.supplier_name ? `Fournisseur détecté : ${result.supplier_name}` : '',
                     result.date ? `Date détectée : ${result.date}` : '',
                 ].filter(Boolean).join('\n'),
@@ -1042,7 +1047,7 @@ export default function Suppliers() {
                 })
                 .filter(Boolean);
             if (matchedItems.length === 0) {
-                setSuccess("Aucun produit import? n'a pu ?tre rapproch? avec votre catalogue.");
+                setSuccess("Aucun produit importé n'a pu être rapproché avec votre catalogue.");
                 setTimeout(() => setSuccess(null), 3500);
                 return;
             }
@@ -1051,8 +1056,8 @@ export default function Suppliers() {
                 supplier_user_id: '',
                 expected_delivery: '',
                 notes: importedInvoicePreview.invoice_number
-                    ? `Prepare depuis la facture ${importedInvoicePreview.invoice_number}`
-                    : 'Prepare depuis une facture importee',
+                    ? `Préparé depuis la facture ${importedInvoicePreview.invoice_number}`
+                    : 'Préparé depuis une facture importée',
                 items: matchedItems,
             });
             setShowSupplierDetails(false);
@@ -1066,12 +1071,56 @@ export default function Suppliers() {
         }
     };
 
+    const openEditSupplier = (supplier: any) => {
+        setEditingSupplierId(supplier.supplier_id);
+        setNewSupplier({
+            name: supplier.name || '',
+            contact_name: supplier.contact_name || '',
+            email: supplier.email || '',
+            phone: supplier.phone || '',
+            address: supplier.address || '',
+            notes: supplier.notes || '',
+        });
+        setShowSupplierDetails(false);
+        setShowSupplierModal(true);
+    };
+
+    const handleMergeFicheDuplicate = async (duplicate: any) => {
+        if (!(await confirmDialog({ title: t('supplier_experience.duplicates_title'), message: duplicate.alert }))) return;
+        try {
+            await suppliersApi.merge(duplicate.supplier_id, duplicate.duplicate_id);
+            setSuccess(t('supplier_experience.duplicates_merged'));
+            await loadData(true);
+            setTimeout(() => setSuccess(null), 3000);
+        } catch (err: any) {
+            notify(err.message || 'Fusion impossible.', 'error');
+        }
+    };
+
+    const handleSendPurchaseOrder = async (orderId: string) => {
+        try {
+            const purchase = await ordersApi.purchaseOrder(orderId);
+            if (navigator.share) {
+                await navigator.share({ title: t('supplier_experience.purchase_order_title'), text: purchase.text });
+            } else {
+                await navigator.clipboard.writeText(purchase.text);
+                setSuccess('Bon de commande copié : collez-le dans WhatsApp ou votre email.');
+                setTimeout(() => setSuccess(null), 3500);
+            }
+        } catch {
+            notify("Impossible de préparer le bon de commande.", 'error');
+        }
+    };
+
     const handleCreateSupplier = async (e: React.FormEvent) => {
         e.preventDefault();
         setSubmitting(true);
         try {
-            const response = await suppliersApi.create(newSupplier);
-            setSuccess((response as any)?.offline_pending ? "Fournisseur enregistré hors ligne. Il sera synchronisé automatiquement." : "Fournisseur ajouté avec succès !");
+            const response = editingSupplierId
+                ? await suppliersApi.update(editingSupplierId, newSupplier)
+                : await suppliersApi.create(newSupplier);
+            setSuccess(editingSupplierId ? "Fiche fournisseur mise à jour." : (response as any)?.offline_pending ? "Fournisseur enregistré hors ligne. Il sera synchronisé automatiquement." : "Fournisseur ajouté avec succès !");
+            setEditingSupplierId(null);
             setShowSupplierModal(false);
             setNewSupplier({ name: '', contact_name: '', email: '', phone: '', address: '', notes: '' });
             await loadData(true);
@@ -1330,7 +1379,7 @@ export default function Suppliers() {
                 supplier_price: 0,
             });
             setShowSuggestionLinkModal(false);
-            setSuccess("Fournisseur associ? au produit.");
+            setSuccess("Fournisseur associé au produit.");
             setTimeout(() => setSuccess(null), 3000);
             const supplier = manualSuppliers.find((item: any) => item.supplier_id === selectedSuggestionSupplierId);
             openManualOrderDraft(supplier, [{
@@ -1592,7 +1641,7 @@ export default function Suppliers() {
                 <div className="flex gap-3">
                     {activeTab === 'manual' && (
                         <button
-                            onClick={() => setShowSupplierModal(true)}
+                            onClick={() => { setEditingSupplierId(null); setNewSupplier({ name: '', contact_name: '', email: '', phone: '', address: '', notes: '' }); setShowSupplierModal(true); }}
                             className="btn-primary flex items-center gap-2"
                         >
                             <UserPlus size={18} />
@@ -1689,6 +1738,20 @@ export default function Suppliers() {
                             />
                         </div>
 
+                        {ficheDuplicates.length > 0 && (
+                            <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl mb-4">
+                                <p className="text-amber-200 font-bold text-sm">{t('supplier_experience.duplicates_title')}</p>
+                                {ficheDuplicates.map((duplicate: any) => (
+                                    <div key={`${duplicate.supplier_id}-${duplicate.duplicate_id}`} className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                                        <p className="text-sm text-amber-100">{duplicate.alert}</p>
+                                        <button onClick={() => void handleMergeFicheDuplicate(duplicate)} className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-bold text-white hover:bg-amber-600">
+                                            {t('supplier_experience.duplicates_merge')}
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
                         {/* Supplier Duplicates Banner */}
                         {supplierDuplicatesBlockedUntil > Date.now() && (
                             <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl mb-4">
@@ -1764,7 +1827,7 @@ export default function Suppliers() {
                             <div className="py-20 text-center text-slate-500 glass-card">
                                 <UserPlus size={64} className="mx-auto mb-4 opacity-10" />
                                 <p className="text-xl mb-4">Vous n'avez pas encore de fournisseurs enregistrés.</p>
-                                <button onClick={() => setShowSupplierModal(true)} className="text-primary font-bold hover:underline">
+                                <button onClick={() => { setEditingSupplierId(null); setNewSupplier({ name: '', contact_name: '', email: '', phone: '', address: '', notes: '' }); setShowSupplierModal(true); }} className="text-primary font-bold hover:underline">
                                     Ajouter mon premier fournisseur
                                 </button>
                             </div>
@@ -1922,7 +1985,7 @@ export default function Suppliers() {
                         ) : ordersView === 'orders' && orders.length === 0 ? (
                             <div className="py-20 text-center text-slate-500 glass-card">
                                 <ClipboardList size={64} className="mx-auto mb-4 opacity-10" />
-                                <p className="text-xl">Aucun bon de commande trouv?.</p>
+                                <p className="text-xl">Aucun bon de commande trouvé.</p>
                             </div>
                         ) : ordersView === 'orders' ? (
                             <div className="space-y-4">
@@ -2023,7 +2086,7 @@ export default function Suppliers() {
                                         <tbody className="divide-y divide-white/5">
                                             {returnsList.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={5} className="px-6 py-10 text-center text-slate-500">Aucun retour fournisseur enregistr?.</td>
+                                                    <td colSpan={5} className="px-6 py-10 text-center text-slate-500">Aucun retour fournisseur enregistré.</td>
                                                 </tr>
                                             ) : returnsList.map((ret) => (
                                                 <tr key={ret.return_id} className="hover:bg-white/5 transition-colors">
@@ -2031,7 +2094,7 @@ export default function Suppliers() {
                                                         <div className="font-mono text-white">#{String(ret.return_id).substring(0, 8)}</div>
                                                         <div className="text-xs text-slate-500">{formatDate(ret.created_at)}</div>
                                                     </td>
-                                                    <td className="px-6 py-4 text-white font-bold">{ret.supplier_name || 'Fournisseur non renseign?'}</td>
+                                                    <td className="px-6 py-4 text-white font-bold">{ret.supplier_name || 'Fournisseur non renseigné'}</td>
                                                     <td className="px-6 py-4 text-primary font-bold">{formatCurrency(ret.total_amount || 0)}</td>
                                                     <td className="px-6 py-4">
                                                         <span className={`px-3 py-1 rounded-full text-[10px] font-bold border ${ret.status === 'completed' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : ret.status === 'pending' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' : 'bg-slate-500/10 text-slate-300 border-white/10'}`}>
@@ -2077,7 +2140,7 @@ export default function Suppliers() {
                                                         <div className="font-mono text-white">#{String(note.credit_note_id).substring(0, 8)}</div>
                                                         <div className="text-xs text-slate-500">{formatDate(note.created_at)}</div>
                                                     </td>
-                                                    <td className="px-6 py-4 text-white font-bold">{note.supplier_name || 'Fournisseur non renseign?'}</td>
+                                                    <td className="px-6 py-4 text-white font-bold">{note.supplier_name || 'Fournisseur non renseigné'}</td>
                                                     <td className="px-6 py-4 text-primary font-bold">{formatCurrency(note.amount || 0)}</td>
                                                     <td className="px-6 py-4">
                                                         <span className={`px-3 py-1 rounded-full text-[10px] font-bold border ${note.status === 'active' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : note.status === 'expired' ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' : 'bg-amber-500/10 text-amber-400 border-amber-500/20'}`}>
@@ -2281,7 +2344,7 @@ export default function Suppliers() {
                                         <p className="text-2xl font-black text-emerald-400 mt-2">
                                             {Math.round(((procurementOverview.supplier_ranking || []).reduce((sum: number, supplier: any) => sum + Number(supplier.on_time_rate || 0), 0) / Math.max((procurementOverview.supplier_ranking || []).length, 1)) || 0)}%
                                         </p>
-                                        <p className="text-xs text-slate-400 mt-2">Ponctualit? moyenne de vos fournisseurs suivis.</p>
+                                        <p className="text-xs text-slate-400 mt-2">Ponctualité moyenne de vos fournisseurs suivis.</p>
                                     </div>
                                     <div className="glass-card p-5">
                                         <p className="text-[10px] font-black uppercase text-slate-500">Livraison complète</p>
@@ -2387,7 +2450,7 @@ export default function Suppliers() {
                                                 <p className="text-sm text-slate-400 mt-1">Vos partenaires les plus solides sur la période sélectionnée.</p>
                                             </div>
                                             <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-slate-300">
-                                                {topSuppliersPreview.length} affich?(s)
+                                                {topSuppliersPreview.length} affiché(s)
                                             </span>
                                         </div>
                                         <div className="space-y-3">
@@ -2818,7 +2881,7 @@ export default function Suppliers() {
                         ) : filteredMarketplace.length === 0 ? (
                             <div className="py-20 text-center text-slate-500 glass-card">
                                 <GlobeIcon size={64} className="mx-auto mb-4 opacity-10" />
-                                <p className="text-xl">Aucun fournisseur trouv?.</p>
+                                <p className="text-xl">Aucun fournisseur trouvé.</p>
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -2868,7 +2931,7 @@ export default function Suppliers() {
 
                                             {leadMatch && (
                                                 <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs">
-                                                    <p className="font-bold text-emerald-300">Produit trouv? chez ce fournisseur</p>
+                                                    <p className="font-bold text-emerald-300">Produit trouvé chez ce fournisseur</p>
                                                     <p className="mt-1 font-semibold text-white">{leadMatch.name}</p>
                                                     <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-300">
                                                         <span className="rounded-full border border-white/10 px-2 py-0.5">
@@ -2931,7 +2994,7 @@ export default function Suppliers() {
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
                     <div className="bg-surface-raised border border-white/10 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
                         <div className="p-6 border-b border-white/10 flex justify-between items-center">
-                            <h2 className="text-xl font-bold text-white">Ajouter un Fournisseur</h2>
+                            <h2 className="text-xl font-bold text-white">{editingSupplierId ? t('supplier_experience.edit_supplier') : 'Ajouter un fournisseur'}</h2>
                             <button onClick={requestCloseSupplierModal} className="p-2 text-slate-400 hover:text-white">
                                 <X size={24} />
                             </button>
@@ -3172,7 +3235,7 @@ export default function Suppliers() {
                                     <>
                                         <div className="grid grid-cols-12 gap-3 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                                             <div className="col-span-5">{t('suppliers.order_modal.col_product', 'Produit')}</div>
-                                            <div className="col-span-2 text-center">{t('suppliers.order_modal.col_qty', 'Qt?')}</div>
+                                            <div className="col-span-2 text-center">{t('suppliers.order_modal.col_qty', 'Qté')}</div>
                                             <div className="col-span-3 text-right">{t('suppliers.order_modal.col_price', 'Prix unit.')}</div>
                                             <div className="col-span-2 text-right">{t('suppliers.order_modal.col_total', 'Total')}</div>
                                         </div>
@@ -3447,6 +3510,22 @@ export default function Suppliers() {
                                 )}
                             </div>
 
+                            <button
+                                onClick={() => void handleSendPurchaseOrder(selectedOrder.order_id)}
+                                className="px-6 py-3 bg-primary/10 text-primary font-bold rounded-xl hover:bg-primary hover:text-white transition-all"
+                            >
+                                {t('supplier_experience.purchase_order_send')}
+                            </button>
+
+                            {selectedOrder.delivery && (
+                                <div className="bg-white/5 rounded-2xl p-5 border border-white/5 space-y-2 text-sm text-slate-300">
+                                    <h3 className="font-bold text-white">{t('supplier_experience.delivery_title')}</h3>
+                                    <p>{t('supplier_experience.delivery_address')} : {selectedOrder.delivery.delivery_address || 'Non précisée'}</p>
+                                    <p>{t('supplier_experience.delivery_phone')} : {selectedOrder.delivery.delivery_phone || 'Non précisé'}</p>
+                                    {selectedOrder.delivery.next_step && <p>{t('supplier_experience.next_step')} : {selectedOrder.delivery.next_step}</p>}
+                                </div>
+                            )}
+
                             {/* Items Table */}
                             <div className="space-y-4">
                                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -3458,7 +3537,7 @@ export default function Suppliers() {
                                         <thead className="bg-white/5 text-slate-500 font-bold">
                                             <tr>
                                                 <th className="px-4 py-3">Produit</th>
-                                                <th className="px-4 py-3 text-center">Command?</th>
+                                                <th className="px-4 py-3 text-center">Commandé</th>
                                                 <th className="px-4 py-3 text-center">Reçu</th>
                                                 <th className="px-4 py-3 text-right">Prix</th>
                                             </tr>
@@ -3471,7 +3550,7 @@ export default function Suppliers() {
                                                         <td className="px-4 py-3 font-bold text-white">{item.product_name}</td>
                                                         <td className="px-4 py-3 text-center text-slate-400">{item.quantity}</td>
                                                         <td className="px-4 py-3 text-center text-emerald-400 font-bold">{receivedQuantity}</td>
-                                                        <td className="px-4 py-3 text-right text-white">{Number(item.unit_price || 0).toLocaleString()} F</td>
+                                                        <td className="px-4 py-3 text-right text-white">{Number(item.unit_price || 0).toLocaleString()} FCFA</td>
                                                     </tr>
                                                 );
                                             })}
@@ -3684,7 +3763,7 @@ export default function Suppliers() {
                             <div className="space-y-4">
                                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                                     <div className="p-5 bg-white/5 border border-white/5 rounded-3xl"><p className="text-[10px] font-black text-slate-500 uppercase">Commandes</p><p className="text-2xl font-black text-white">{supplierStats.orders_count || 0}</p></div>
-                                    <div className="p-5 bg-white/5 border border-white/5 rounded-3xl"><p className="text-[10px] font-black text-slate-500 uppercase">Total livr?</p><p className="text-xl font-black text-white">{formatCurrency(supplierStats.total_spent || 0)}</p></div>
+                                    <div className="p-5 bg-white/5 border border-white/5 rounded-3xl"><p className="text-[10px] font-black text-slate-500 uppercase">Total livré</p><p className="text-xl font-black text-white">{formatCurrency(supplierStats.total_spent || 0)}</p></div>
                                     <div className="p-5 bg-white/5 border border-white/5 rounded-3xl"><p className="text-[10px] font-black text-slate-500 uppercase">En attente</p><p className="text-xl font-black text-amber-400">{formatCurrency(supplierStats.pending_spent || 0)}</p></div>
                                     <div className="p-5 bg-emerald-500/5 border border-emerald-500/20 rounded-3xl"><p className="text-[10px] font-black text-emerald-500/50 uppercase">Taux de service</p><p className="text-xl font-black text-emerald-400">{supplierStats.orders_count ? Math.round(((supplierStats.delivered_count || 0) / supplierStats.orders_count) * 100) : 0}%</p></div>
                                 </div>
@@ -3692,7 +3771,10 @@ export default function Suppliers() {
                                     <div className="flex justify-between gap-4"><span className="text-slate-400">Commandes livrées</span><span className="text-white font-bold">{supplierStats.delivered_count || 0}</span></div>
                                     <div className="flex justify-between gap-4"><span className="text-slate-400">Commandes ouvertes</span><span className="text-white font-bold">{supplierStats.pending_orders || 0}</span></div>
                                     <div className="flex justify-between gap-4"><span className="text-slate-400">Délai moyen</span><span className="text-white font-bold">{supplierStats.avg_delivery_days || 0} jours</span></div>
-                                    <div className="flex justify-between gap-4"><span className="text-slate-400">Contact</span><span className="text-white font-bold text-right">{selectedSupplier.contact_name || selectedSupplier.phone || 'Non renseign?'}</span></div>
+                                    <div className="flex justify-between gap-4"><span className="text-slate-400">Contact</span><span className="text-white font-bold text-right">{selectedSupplier.contact_name || selectedSupplier.phone || 'Non renseigné'}</span></div>
+                                    <button onClick={() => openEditSupplier(selectedSupplier)} className="mt-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-bold text-white hover:bg-white/10">
+                                        {t('supplier_experience.edit_supplier')}
+                                    </button>
                                 </div>
 
                                 {/* Vague 3: AI Score + Optimal Order Day */}
@@ -4131,14 +4213,14 @@ export default function Suppliers() {
                                                 disabled={invoiceImporting}
                                                 className="px-4 py-2 rounded-xl bg-white/5 text-slate-300 text-xs font-bold hover:bg-white/10 transition-all disabled:opacity-50"
                                             >
-                                                {invoiceImporting ? 'Import?' : 'Importer une facture'}
+                                                {invoiceImporting ? 'Import…' : 'Importer une facture'}
                                             </button>
                                             <Button variant="primary" size="sm"
                                                 type="submit"
                                                 disabled={invoiceSaving || !invoiceForm.invoice_number.trim() || !invoiceForm.amount}
                                                 className="text-xs"
                                             >
-                                                {invoiceSaving ? 'Enregistrement?' : 'Ajouter la facture'}
+                                                {invoiceSaving ? 'Enregistrement…' : 'Ajouter la facture'}
                                             </Button>
                                         </div>
                                     </div>
@@ -4296,7 +4378,7 @@ export default function Suppliers() {
                                         <p className="text-2xl font-black text-white">12</p>
                                     </div>
                                     <div className="p-5 bg-white/5 border border-white/5 rounded-3xl space-y-1">
-                                        <p className="text-[10px] font-black text-slate-500 uppercase">Total Command?</p>
+                                        <p className="text-[10px] font-black text-slate-500 uppercase">Total commandé</p>
                                         <p className="text-xl font-black text-white">450,000 F</p>
                                     </div>
                                     <div className="p-5 bg-emerald-500/5 border border-emerald-500/20 rounded-3xl space-y-1">

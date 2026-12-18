@@ -348,6 +348,11 @@ export const GUIDES: Record<string, { title: string; steps: GuideStep[] }> = {
                 icon: "cash-outline",
                 title: 'guide_content.suppliers.s7.t',
                 description: 'guide_content.suppliers.s7.d'
+            },
+            {
+                icon: "checkmark-done-outline",
+                title: 'guide_content.suppliers.s8.t',
+                description: 'guide_content.suppliers.s8.d'
             }
         ]
     },

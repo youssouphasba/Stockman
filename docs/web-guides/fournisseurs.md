@@ -136,3 +136,15 @@ Le comportement offline a ete fiabilise sur cet ecran.
 - Aucun rattachement automatique : s'inscrire avec l'email ou le téléphone d'un fournisseur ne suffit pas. Le fournisseur doit d'abord vérifier son email ou son téléphone, puis accepter explicitement la demande de rattachement dans son tableau de bord. Il peut aussi la refuser ; elle ne lui sera plus proposée.
 - Quand la fiche est rattachée, elle et le compte fournisseur ne font qu'un : une commande passée sur la fiche arrive directement dans le compte du fournisseur connecté, qui l'accepte ou la refuse avant de l'expédier. Connecter un fournisseur du marketplace rattache la fiche manuelle existante au lieu de créer un doublon.
 - Les deux côtés sont prévenus à chaque étape : nouvelle commande, acceptation, expédition, livraison confirmée, annulation, nouveau message et nouvelle facture. Les notifications sont lisibles dans l'application et envoyées en notification push quand l'appareil est enregistré.
+
+## 13. Clarté d'usage au Sénégal (FCFA)
+
+- Le module fournisseurs est proposé au Sénégal, avec des prix en FCFA : aucun écran ne demande de SIREN, de SIRET ou de numéro de TVA.
+- Le fournisseur démarre avec une checklist « Pour bien démarrer » : fiche, catalogue publié, photo des produits, Wave ou Orange Money seulement s'il le souhaite, rattachement à un commerçant, première commande. Chaque étape mène à l'écran utile.
+- Le tableau de bord fournisseur montre des actions cliquables : commandes en attente depuis plus de 48 h, commandes à confirmer ou à expédier, messages non lus, factures non payées, prochaine étape de démarrage.
+- Le catalogue et les réglages sont simplifiés : l'essentiel d'abord (nom, prix en FCFA, stock, unité, photo pour un produit ; nom de l'entreprise, téléphone, ville et zones de livraison pour la fiche), le reste est optionnel.
+- Le détail d'une commande montre l'adresse et le téléphone de livraison figés à la commande, et la suite concrète après chaque statut, notamment après l'expédition : le fournisseur prévient de l'heure d'arrivée, le commerçant réceptionne et saisit ses prix de vente.
+- Une ancienne commande en attente reste toujours visible, en tête de liste avec son âge, même avec un filtre de période de 30 jours.
+- Le commerçant peut envoyer le bon de commande en texte depuis l'écran de la commande (partage, WhatsApp, email), en plus du PDF.
+- Si deux fiches semblent être le même fournisseur (même email, même téléphone, même nom ou même compte connecté), une alerte explique pourquoi et propose de les fusionner en une seule fiche : commandes, produits liés, factures et historique suivent.
+- Sur le web, le fournisseur retrouve les mêmes écrans que sur le mobile : catalogue, import du catalogue, commandes, messages, factures et réglages, avec le même vocabulaire. Le commerçant peut aussi modifier une fiche fournisseur sur le web.

@@ -410,6 +410,11 @@ export default function SupplierOrdersScreen() {
                   <Text style={styles.orderDate}>
                     {order.created_at ? new Date(order.created_at).toLocaleDateString(i18n.language) : ''}
                   </Text>
+                  {order.is_old_pending ? (
+                    <Text style={[styles.orderExpectedDate, { color: colors.danger, fontWeight: '700' }]}>
+                      {t('supplier_experience.old_pending_badge', { days: order.pending_age_days ?? 0 })}
+                    </Text>
+                  ) : null}
                   {order.expected_delivery ? (
                     <Text style={styles.orderExpectedDate}>
                       {t('orders.expected_delivery')}: {new Date(order.expected_delivery).toLocaleDateString(i18n.language)}
@@ -586,6 +591,29 @@ export default function SupplierOrdersScreen() {
                       {formatNumber(selectedOrder.total_amount)} {t('common.currency_default')}
                     </Text>
                   </View>
+                </View>
+
+                {/* Livraison et suite concrète, même vocabulaire que le web */}
+                <View style={styles.detailSection}>
+                  <Text style={styles.detailSectionTitle}>{t('supplier_experience.delivery_title')}</Text>
+                  <Text style={styles.deliveryInfoValue}>
+                    {t('supplier_experience.delivery_address')} : {selectedOrder.delivery?.delivery_address
+                      ? `${selectedOrder.delivery.delivery_address}${selectedOrder.delivery.delivery_city ? `, ${selectedOrder.delivery.delivery_city}` : ''}`
+                      : t('common.not_specified')}
+                  </Text>
+                  <Text style={styles.deliveryInfoValue}>
+                    {t('supplier_experience.delivery_phone')} : {selectedOrder.delivery?.delivery_phone || t('common.not_specified')}
+                  </Text>
+                  {selectedOrder.delivery && !selectedOrder.delivery.delivery_complete ? (
+                    <Text style={[styles.deliveryInfoValue, { color: colors.warning }]}>
+                      {t('supplier_experience.delivery_missing', { fields: selectedOrder.delivery.delivery_missing.join(', ') })}
+                    </Text>
+                  ) : null}
+                  {selectedOrder.delivery?.next_step ? (
+                    <Text style={styles.deliveryInfoValue}>
+                      {t('supplier_experience.next_step')} : {selectedOrder.delivery.next_step}
+                    </Text>
+                  ) : null}
                 </View>
 
                 <View style={styles.detailSection}>
