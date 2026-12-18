@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../services/api';
+import { admin as api } from '../../services/api';
 
 type Props = { showToast: (message: string, type?: 'success' | 'error') => void };
 
