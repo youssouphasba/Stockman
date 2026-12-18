@@ -699,3 +699,22 @@ export function boxtalAmountDue(order: OrderLike | null | undefined): number {
   if (typeof order?.amount_due === 'number') return order.amount_due;
   return (order?.total_amount || 0) + (order?.delivery_fee || boxtalDelivery(order)?.fee || 0);
 }
+
+// Message de confirmation d'une commande Boxtal : la livraison est déjà choisie et
+// l'adresse complète, la boutique n'a pas à « recontacter pour confirmer ». Seul le
+// paiement restant est nommé : à la livraison, ou déjà réglé en ligne.
+export function boxtalOrderSuccessMessage(
+  orderNumber: string,
+  paymentMethod: string | null | undefined,
+  amountDueLabel?: string | null,
+): string {
+  const amount = amountDueLabel ? ` : ${amountDueLabel}` : '';
+  const payment = paymentMethod === 'on_delivery'
+    ? ` Paiement à la livraison${amount}.`
+    : paymentMethod && paymentMethod !== 'other'
+      ? ` Paiement en ligne${amount}.`
+      : amountDueLabel
+        ? ` Montant à régler, livraison comprise${amount}.`
+        : '';
+  return `Commande envoyée : ${orderNumber}.${payment} La boutique préparera votre colis ; vous recevrez le suivi Boxtal dès l'expédition.`;
+}

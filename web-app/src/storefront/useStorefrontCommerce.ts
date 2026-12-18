@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { StorefrontPayload, StorefrontProduct } from './types';
 import { usePlacedOrder } from './OrderPayment';
 import type { BoxtalDeliveryChoice } from './BoxtalDelivery';
+import { boxtalOrderSuccessMessage, validateBoxtalAddress } from '../lib/boxtalShipping';
 import { usePersistentCart } from './productLinks';
 
 export type CartLine = { product: StorefrontProduct; quantity: number };
@@ -93,7 +94,26 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
             setOrder({ ...IDLE, error: PREVIEW_ORDER_DISABLED });
             return false;
         }
-        if (!form.name.trim() || lines.length === 0) return false;
+        // Validation avant envoi, jamais après création : panier, nom et, avec
+        // Boxtal, adresse structurée complète et point relais choisi.
+        if (lines.length === 0) {
+            setOrder({ ...IDLE, error: "Ajoutez au moins un produit au panier avant d'envoyer la commande." });
+            return false;
+        }
+        if (!form.name.trim()) {
+            setOrder({ ...IDLE, error: "Indiquez votre nom complet avant d'envoyer la commande." });
+            return false;
+        }
+        if (delivery && 'boxtal' in delivery) {
+            if (validateBoxtalAddress(delivery.boxtal.address).length > 0) {
+                setOrder({ ...IDLE, error: 'Complétez votre adresse de livraison Boxtal : prénom, nom, numéro, rue, code postal, ville, pays, téléphone et e-mail.' });
+                return false;
+            }
+            if (delivery.boxtal.mode === 'relay' && !delivery.boxtal.parcel_point) {
+                setOrder({ ...IDLE, error: 'Choisissez votre point relais Boxtal dans la liste.' });
+                return false;
+            }
+        }
         setOrder({ ...IDLE, submitting: true });
         try {
             const response = await postJson(`/api/public/ecommerce/${slug}/orders`, {
@@ -126,6 +146,11 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                     orderStatus: data.status || 'pending',
                 });
                 setOrder(IDLE);
+                return true;
+            }
+            if (delivery && 'boxtal' in delivery) {
+                const amountDue = typeof data.amount_due === 'number' ? data.amount_due : data.total_amount;
+                setOrder({ ...IDLE, success: boxtalOrderSuccessMessage(data.order_number, paymentMethod, typeof amountDue === 'number' ? formatAmount(amountDue, payload?.site.currency || 'XOF') : null) });
                 return true;
             }
             const due = delivery && typeof data.amount_due === 'number' ? ` Montant à régler, livraison comprise : ${formatAmount(data.amount_due, payload?.site.currency || 'XOF')}.` : '';
