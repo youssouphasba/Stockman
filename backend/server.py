@@ -5938,6 +5938,8 @@ async def send_system_activation_push(user_doc: dict, account_doc: Optional[dict
         caller_owner_id=user_id,
     )
     sent_count = int((result or {}).get("sent", 0) or 0)
+    if not sent_count and (result or {}).get("ok"):
+        sent_count = len((result or {}).get("tickets") or []) or 1
     status = "sent" if sent_count > 0 else "failed"
     access_context = build_effective_access_context(user_doc, account_doc)
     await record_system_delivery(
@@ -12004,13 +12006,13 @@ async def admin_activation_stats(
         {"_id": 0, "user_id": 1, "created_at": 1, "is_demo": 1, "onboarding_demo": 1},
     ).to_list(None) if cohort_ids else []
     sales = await db.sales.find(
-        {"user_id": {"$in": cohort_ids}, "status": "completed"},
+        {"user_id": {"$in": cohort_ids}, "$or": [{"status": "completed"}, {"status": {"$exists": False}}]},
         {"_id": 0, "user_id": 1, "created_at": 1, "status": 1, "is_demo": 1, "onboarding_demo": 1},
     ).to_list(None) if cohort_ids else []
     system_deliveries = await db.system_message_deliveries.find(
         {"target_user_id": {"$in": cohort_ids}},
         {"_id": 0, "channel": 1, "scenario": 1, "milestone": 1, "status": 1,
-         "target_user_id": 1, "created_at": 1, "sent_at": 1},
+         "target_user_id": 1, "created_at": 1, "sent_at": 1, "provider_result.ok": 1, "provider_result.tickets": 1},
     ).to_list(None) if cohort_ids else []
     whatsapp_deliveries = await db.whatsapp_deliveries.find(
         {"$or": [

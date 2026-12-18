@@ -64,6 +64,13 @@ def _clean(value: Any, fallback: str = "inconnu") -> str:
 
 
 def _is_verified(user: Mapping[str, Any]) -> bool:
+    created_at = parse_dt(user.get("created_at"))
+    if (
+        created_at
+        and created_at < datetime(2026, 3, 20, tzinfo=timezone.utc)
+        and not user.get("required_verification")
+    ):
+        return True
     return bool(
         parse_dt(user.get("verification_completed_at"))
         or user.get("is_email_verified")
@@ -87,7 +94,11 @@ def _user_dimensions(user: Mapping[str, Any], account: Optional[Mapping[str, Any
     return {
         "country": _clean(user.get("country_code") or account.get("country_code"), "N/A").upper(),
         "plan": _clean(account.get("plan") or user.get("plan"), "starter").lower(),
-        "surface": _clean(user.get("signup_surface"), "legacy").lower(),
+        "surface": (
+            _clean(user.get("signup_surface"), "legacy").lower()
+            if user.get("signup_surface")
+            else ("web" if _clean(account.get("plan") or user.get("plan"), "starter").lower() == "enterprise" else "legacy")
+        ),
     }
 
 
@@ -387,7 +398,13 @@ def _relance_effectiveness(
                 "scenario": str(raw.get("scenario") or "inconnu"),
                 "milestone": str(raw.get("milestone") or ""),
                 "user_id": user_id,
-                "status": str(raw.get("status") or ""),
+                "status": (
+                    "sent"
+                    if raw.get("status") == "failed"
+                    and isinstance(raw.get("provider_result"), Mapping)
+                    and raw["provider_result"].get("ok")
+                    else str(raw.get("status") or "")
+                ),
                 "provider_status": None,
                 "sent_at": parse_dt(raw.get("sent_at") or raw.get("created_at")),
                 "category": None,
