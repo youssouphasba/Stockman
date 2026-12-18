@@ -10,7 +10,7 @@ const PRIMARY_WEB_HOSTS = new Set(['app.stockman.pro', 'stockman.pro', 'www.stoc
 const REVALIDATE_SECONDS = 60;
 
 export type PublicProductPayload = {
-    site: { slug: string; name: string; currency: string; logo_url?: string | null; model_id?: string; base_url: string };
+    site: { slug: string; name: string; currency: string; logo_url?: string | null; address?: string | null; phone?: string | null; email?: string | null; seo_title?: string | null; seo_description?: string | null; model_id?: string; base_url: string };
     product: {
         product_id: string;
         name: string;
@@ -21,6 +21,7 @@ export type PublicProductPayload = {
         image?: string | null;
         category?: string | null;
         available: boolean;
+        updated_at?: string | null;
     };
 };
 
@@ -90,18 +91,78 @@ export function formatPrice(value: number, currency: string) {
     }
 }
 
-// Métadonnées de la vitrine : la première photo de produit sert d'aperçu.
+// Adresse de référence de la boutique : domaine connecté vérifié si le serveur le donne,
+// sinon l'adresse Stockman de la requête. Évite les doublons entre les deux adresses.
+export function shopCanonical(payload: any, origin: string): string | undefined {
+    const base = payload?.site?.base_url;
+    if (typeof base === 'string' && /^https?:\/\//i.test(base)) return base.replace(/\/$/, '');
+    return payload?.site?.slug ? `${origin}/shop/${encodeURIComponent(payload.site.slug)}` : undefined;
+}
+
+function shopTitle(payload: any) {
+    const site = payload?.site;
+    return shortText(site?.seo_title, 120) || shortText(site?.hero_title, 120) || site?.name || 'Boutique en ligne';
+}
+
+function shopDescription(payload: any) {
+    const site = payload?.site;
+    const categories = Array.from(new Set((payload?.products || []).map((product: any) => product?.category).filter(Boolean))).slice(0, 3);
+    const fallback = site?.name
+        ? `${site.name} : catalogue en ligne${categories.length ? ` (${categories.join(', ')})` : ''}, prix et disponibilité à jour, commande en ligne.`
+        : 'Catalogue en ligne et commandes web.';
+    return shortText(site?.seo_description, 180) || shortText(site?.welcome_message, 180) || shortText(site?.delivery_info, 180) || fallback;
+}
+
+// Métadonnées de la vitrine : titre et description du commerçant (réglages SEO) ou, à défaut,
+// son texte d'accueil ; la première photo de produit ou le logo sert d'aperçu.
 export function shopMetadata(payload: any, origin: string): Metadata {
     const site = payload?.site;
-    const title = site?.hero_title || site?.name || 'Boutique Stockman';
-    const description = site?.welcome_message || site?.delivery_info || 'Catalogue en ligne et commandes web.';
-    const firstImage = (payload?.products || []).map((product: any) => absoluteUrl(product?.image, origin)).find(Boolean);
+    const title = shopTitle(payload);
+    const description = shopDescription(payload);
+    const canonical = shopCanonical(payload, origin);
+    const firstImage = (payload?.products || []).map((product: any) => absoluteUrl(product?.image, origin)).find(Boolean)
+        || absoluteUrl(site?.logo_url, origin);
     return {
-        title,
+        // Titre absolu : pas de suffixe « | Stockman » sur la boutique du commerçant.
+        title: { absolute: title },
         description,
-        openGraph: { title, description, type: 'website', images: firstImage ? [{ url: firstImage }] : undefined },
+        alternates: canonical ? { canonical } : undefined,
+        robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 } },
+        openGraph: { title, description, type: 'website', url: canonical, siteName: site?.name || title, locale: 'fr_FR', images: firstImage ? [{ url: firstImage, alt: site?.name || title }] : undefined },
         twitter: { card: firstImage ? 'summary_large_image' : 'summary', title, description, images: firstImage ? [firstImage] : undefined },
     };
+}
+
+// Données structurées de la vitrine : la boutique (Store) et ses offres produits,
+// lus par Google pour afficher la boutique et ses articles avec prix et disponibilité.
+export function shopJsonLd(payload: any, origin: string) {
+    const site = payload?.site;
+    if (!site?.name) return null;
+    const canonical = shopCanonical(payload, origin);
+    const logo = absoluteUrl(site.logo_url, origin);
+    const products = (payload?.products || []).filter((product: any) => product?.product_id && product?.name).slice(0, 100);
+    const data: Record<string, unknown> = {
+        '@context': 'https://schema.org',
+        '@type': 'Store',
+        name: site.name,
+        description: shopDescription(payload),
+        ...(canonical ? { url: canonical } : {}),
+        ...(logo ? { logo, image: logo } : {}),
+        ...(site.address ? { address: { '@type': 'PostalAddress', streetAddress: site.address } } : {}),
+        ...(site.phone ? { telephone: site.phone } : {}),
+        ...(site.email ? { email: site.email } : {}),
+        ...(products.length ? {
+            makesOffer: products.map((product: any) => ({
+                '@type': 'Offer',
+                url: canonical ? `${canonical}/produit/${encodeURIComponent(product.product_id)}` : undefined,
+                price: product.selling_price,
+                priceCurrency: site.currency || 'XOF',
+                availability: product.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+                itemOffered: { '@type': 'Product', name: product.name, ...(product.category ? { category: product.category } : {}) },
+            })),
+        } : {}),
+    };
+    return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
 export function productCanonical(payload: PublicProductPayload) {
@@ -117,10 +178,11 @@ export function productMetadata(payload: PublicProductPayload, origin: string): 
     const image = absoluteUrl(product.image, origin);
     const canonical = productCanonical(payload);
     return {
-        title,
+        title: { absolute: title },
         description,
         alternates: { canonical },
-        openGraph: { title: `${product.name} : ${price}`, description, type: 'website', url: canonical, siteName: site.name, images: image ? [{ url: image, alt: product.name }] : undefined },
+        robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 } },
+        openGraph: { title: `${product.name} : ${price}`, description, type: 'website', url: canonical, siteName: site.name, locale: 'fr_FR', images: image ? [{ url: image, alt: product.name }] : undefined },
         twitter: { card: image ? 'summary_large_image' : 'summary', title: `${product.name} : ${price}`, description, images: image ? [image] : undefined },
     };
 }
@@ -133,6 +195,8 @@ export function productJsonLd(payload: PublicProductPayload, origin: string) {
         '@context': 'https://schema.org',
         '@type': 'Product',
         name: product.name,
+        sku: product.product_id,
+        url: productCanonical(payload),
         ...(product.description ? { description: shortText(product.description, 5000) } : {}),
         ...(image ? { image: [image] } : {}),
         ...(product.category ? { category: product.category } : {}),
@@ -142,7 +206,7 @@ export function productJsonLd(payload: PublicProductPayload, origin: string) {
             price: product.selling_price,
             priceCurrency: site.currency || 'XOF',
             availability: product.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-            seller: { '@type': 'Organization', name: site.name },
+            seller: { '@type': 'Store', name: site.name, url: site.base_url },
         },
     };
     // « < » échappé : le texte d'un produit ne peut pas fermer la balise de script.

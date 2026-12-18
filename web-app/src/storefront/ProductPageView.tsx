@@ -3,10 +3,11 @@
 import StorefrontClient from '../app/shop/[slug]/StorefrontClient';
 import { formatPrice, productJsonLd, type PublicProductPayload } from './server';
 
-export default function ProductPageView({ slug, modelId, payload, origin }: {
+export default function ProductPageView({ slug, modelId, payload, shopPayload, origin }: {
     slug: string;
     modelId?: string | null;
     payload: PublicProductPayload | null;
+    shopPayload?: any;
     origin: string;
 }) {
     return (
@@ -24,7 +25,7 @@ export default function ProductPageView({ slug, modelId, payload, origin }: {
                     </noscript>
                 </>
             )}
-            <StorefrontClient slug={slug} modelId={modelId} />
+            <StorefrontClient slug={slug} modelId={modelId} initialPayload={shopPayload || null} />
         </>
     );
 }

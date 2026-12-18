@@ -239,7 +239,7 @@ test('Site activation uses the existing API and keeps hidden fields unchanged', 
 test('The site domain has its own card, inside its own collapsed step, and never travels with the form', () => {
   const shown = content(createHarness({ states: { starterSection: 'online', ecommerceSite: site } }));
   const steps = shown.nodes.filter((node) => node.type === 'EcommerceSettingsStep');
-  assert.deepEqual(steps.map((node) => node.props.title), ['Produits affichés', 'Apparence', 'Coordonnées', 'Livraison', 'Paiement', 'Nom de domaine']);
+  assert.deepEqual(steps.map((node) => node.props.title), ['Produits affichés', 'Apparence', 'Référencement Google', 'Coordonnées', 'Livraison', 'Paiement', 'Nom de domaine']);
   assert.ok(steps.every((node) => node.props.open === false));
   const domainStep = steps.find((node) => node.props.title === 'Nom de domaine');
   assert.equal(domainStep.props.summary, 'www.stockman-test.example');

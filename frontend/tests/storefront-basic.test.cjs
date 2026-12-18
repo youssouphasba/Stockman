@@ -20,14 +20,27 @@ function basicBody() {
 
 test('Stockman Basic keeps its exact render; the private preview only adds isolated branches', () => {
   const { text } = basicBody();
-  assert.equal(sha256(text), '9925855e6d547e668dab53c7553d17e1705ba0004f10612fe807b00194b6d601');
+  assert.equal(sha256(text), '7bbf1e66d62e5e8f4f8ab4ea0f270c57d583080282860429cd838d22d06954c4');
+  // Rendu serveur SEO : les données initiales ne changent pas le rendu, elles le remplissent dès le premier HTML.
+  const seoBranches = [
+    ["  // Données déjà lues par le serveur : la page contient la boutique et ses produits dès le\n  // premier HTML (Google, aperçu sans script), puis le navigateur relit le catalogue à jour.\n  const [payload, setPayload] = useState<SitePayload | null>(initialPayload || null);\n  const [loading, setLoading] = useState(!initialPayload);\n", "  const [payload, setPayload] = useState<SitePayload | null>(null);\n  const [loading, setLoading] = useState(true);\n"],
+    ["    if (!initialPayload) setLoading(true);\n", "    setLoading(true);\n"],
+    ["  }, [slug, previewToken]); // eslint-disable-line react-hooks/exhaustive-deps\n", "  }, [slug, previewToken]);\n"],
+    ["  if (loading && !payload) {", "  if (loading) {"],
+  ];
+  let withoutSeo = text;
+  for (const [branch, original] of seoBranches) {
+    assert.equal(withoutSeo.split(branch).length - 1, 1, branch.slice(0, 60));
+    withoutSeo = withoutSeo.replace(branch, original);
+  }
+  assert.equal(withoutSeo.includes('initialPayload'), false);
   // Adresse propre à chaque produit, partage et panier conservé : branches isolées ; sans elles, on retrouve le rendu d'avant.
   const productLinkBranches = [
     ["  // Fiche produit ouverte : elle a sa propre adresse sur le site public (partage, référencement).\n  const productRoute = useProductRoute(slug, payload?.products, isPreview);\n  const selectedProduct = productRoute.product;\n  // Le panier du site public est gardé sur l'appareil ; celui d'un aperçu reste en mémoire.\n  usePersistentCart(slug, payload?.products, !isPreview, cart, setCart);\n", ""],
     ["  const [menuOpen, setMenuOpen] = useState(false);\n", "  const [menuOpen, setMenuOpen] = useState(false);\n  const [selectedProduct, setSelectedProduct] = useState<PublicProduct | null>(null);\n"],
     ["              <div className=\"mt-5\">\n                <ShareProduct slug={slug} productId={selectedProduct.product_id} name={selectedProduct.name} disabled={isPreview} className=\"inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50\" />\n              </div>\n", ""],
   ];
-  let withoutLinks = text;
+  let withoutLinks = withoutSeo;
   for (const [branch, original] of productLinkBranches) {
     assert.equal(withoutLinks.split(branch).length - 1, 1, branch.slice(0, 60));
     withoutLinks = withoutLinks.replace(branch, original);
@@ -135,7 +148,7 @@ test('The private preview disables commercial actions and never puts the token i
   assert.match(text, /disabled=\{privatePreview \|\| contactSubmitting/);
   const full = fs.readFileSync(path.join(root, STOREFRONT), 'utf8');
   assert.doesNotMatch(full, /preview\/\$\{previewToken\}|[?&]token=/);
-  assert.match(full, /return <Renderer slug=\{slug\} previewToken=\{previewToken\} \/>;/);
+  assert.match(full, /return <Renderer slug=\{slug\} previewToken=\{previewToken\} initialPayload=\{initialPayload\} \/>;/);
   const page = fs.readFileSync(path.join(root, 'web-app/src/app/preview/page.tsx'), 'utf8');
   assert.match(page, /robots: \{ index: false, follow: false, nocache: true/);
   assert.match(page, /referrer: 'no-referrer'/);

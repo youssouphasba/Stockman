@@ -15,7 +15,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ShopProductPage({ params }: PageProps) {
     const { slug, productId } = await params;
-    const [payload, origin] = await Promise.all([fetchProductBySlug(slug, productId), requestOrigin()]);
-    const modelId = payload?.site.model_id ?? (await fetchShopBySlug(slug))?.site?.model_id;
-    return <ProductPageView slug={slug} modelId={modelId} payload={payload} origin={origin} />;
+    const [payload, shopPayload, origin] = await Promise.all([fetchProductBySlug(slug, productId), fetchShopBySlug(slug), requestOrigin()]);
+    return <ProductPageView slug={slug} modelId={payload?.site.model_id ?? shopPayload?.site?.model_id} payload={payload} shopPayload={shopPayload} origin={origin} />;
 }

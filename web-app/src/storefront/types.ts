@@ -12,6 +12,7 @@ export type StorefrontProduct = {
     category?: string | null;
     available: boolean;
     created_at?: string | null;
+    updated_at?: string | null;
     sales_count?: number;
 };
 
@@ -27,6 +28,9 @@ export type StorefrontSite = {
     currency: string;
     hero_title?: string | null;
     welcome_message?: string | null;
+    seo_title?: string | null;
+    seo_description?: string | null;
+    base_url?: string;
     brand_color?: string | null;
     delivery_info?: string | null;
     whatsapp_phone?: string | null;

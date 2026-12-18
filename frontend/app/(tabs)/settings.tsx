@@ -228,7 +228,7 @@ function SettingsAccordionSection({
   );
 }
 
-type EcommerceStepId = 'products' | 'appearance' | 'contact' | 'delivery' | 'payment' | 'domain';
+type EcommerceStepId = 'products' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain';
 
 // Version affichée dans « À propos » : numéro de l'application, puis la mise à jour à distance en cours
 // d'exécution. Cela permet de vérifier d'un coup d'œil qu'une publication OTA est bien appliquée.
@@ -1351,6 +1351,44 @@ export default function SettingsScreen() {
                   .catch(() => undefined);
               }}
             />
+          </EcommerceStep>
+
+          <EcommerceStep
+            title={t('settings_screen.referencement_google')}
+            summary={(ecommerceDraft.seo_title || '').trim() ? ecommerceDraft.seo_title : t('settings_screen.seo_automatique')}
+            icon="search-outline"
+            open={ecommerceStep === 'seo'}
+            onToggle={() => toggleEcommerceStep('seo')}
+            styles={styles}
+            colors={colors}
+          >
+            <Text style={styles.settingDesc}>{t('settings_screen.seo_explication')}</Text>
+            <Text style={ecommerceFieldLabel}>{t('settings_screen.seo_titre')} · {(ecommerceDraft.seo_title || '').length}/120</Text>
+            <TextInput
+              style={styles.input}
+              value={ecommerceDraft.seo_title || ''}
+              maxLength={120}
+              onChangeText={(value) => setEcommerceDraft((draft: any) => ({ ...draft, seo_title: value }))}
+              placeholder={ecommerceSite.site_name || ecommerceSite.store_name || t('settings_screen.seo_titre_placeholder')}
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel={t('settings_screen.seo_titre')}
+            />
+            <Text style={ecommerceFieldLabel}>{t('settings_screen.seo_description')} · {(ecommerceDraft.seo_description || '').length}/320</Text>
+            <TextInput
+              style={[styles.input, { minHeight: 76, textAlignVertical: 'top' }]}
+              value={ecommerceDraft.seo_description || ''}
+              maxLength={320}
+              multiline
+              onChangeText={(value) => setEcommerceDraft((draft: any) => ({ ...draft, seo_description: value }))}
+              placeholder={t('settings_screen.seo_description_placeholder')}
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel={t('settings_screen.seo_description')}
+            />
+            <View style={{ borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: '#ffffff', padding: 14, gap: 4 }}>
+              <Text numberOfLines={1} style={{ color: '#64748b', fontSize: 12 }}>{ecommerceSite.site_url}</Text>
+              <Text numberOfLines={1} style={{ color: '#1a0dab', fontSize: 16, fontWeight: '500' }}>{(ecommerceDraft.seo_title || '').trim() || ecommerceSite.site_name || ecommerceSite.store_name || t('settings_screen.seo_titre_placeholder')}</Text>
+              <Text numberOfLines={2} style={{ color: '#475569', fontSize: 13, lineHeight: 18 }}>{(ecommerceDraft.seo_description || '').trim() || ecommerceSite.welcome_message || t('settings_screen.seo_description_placeholder')}</Text>
+            </View>
           </EcommerceStep>
 
           <EcommerceStep

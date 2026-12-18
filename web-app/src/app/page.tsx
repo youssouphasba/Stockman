@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import HomeClient from "./HomeClient";
 import StorefrontClient from "./shop/[slug]/StorefrontClient";
-import { fetchShopByDomain, isCustomStorefrontHost, requestHost, requestOrigin, shopMetadata } from "../storefront/server";
+import { notFound } from "next/navigation";
+import { fetchShopByDomain, isCustomStorefrontHost, requestHost, requestOrigin, shopJsonLd, shopMetadata } from "../storefront/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const host = await requestHost();
   if (isCustomStorefrontHost(host)) {
     const payload = await fetchShopByDomain(host);
     if (payload?.site?.slug) return shopMetadata(payload, await requestOrigin());
+    return { title: { absolute: "Boutique introuvable" }, robots: { index: false, follow: false } };
   }
   return metadata;
 }
@@ -47,9 +49,23 @@ export default async function Page() {
   if (isCustomStorefrontHost(host)) {
     const payload = await fetchShopByDomain(host);
     const slug = payload?.site?.slug;
-    if (slug) {
-      return <StorefrontClient slug={slug} modelId={payload?.site?.model_id} />;
-    }
+    if (!slug) notFound();
+    const jsonLd = shopJsonLd(payload, await requestOrigin());
+    return (
+      <>
+        {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}
+        <StorefrontClient slug={slug} modelId={payload.site.model_id} initialPayload={payload} />
+      </>
+    );
   }
-  return <HomeClient />;
+  // Données structurées Stockman : seulement ici, jamais sur la boutique d'un commerçant.
+  const softwareJsonLd = JSON.stringify({
+    "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Stockman",
+    applicationCategory: "BusinessApplication", operatingSystem: "Web, iOS, Android",
+    url: "https://app.stockman.pro",
+    description: "Logiciel de gestion de stock et back-office professionnel pour business. Dashboard, Caisse POS, Comptabilité P&L, CRM, Multi-boutiques.",
+    inLanguage: ["fr", "en", "ar"],
+    author: { "@type": "Organization", name: "Stockman", url: "https://stockman.pro" },
+  });
+  return (<><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: softwareJsonLd }} /><HomeClient /></>);
 }

@@ -25,6 +25,7 @@ import {
     Printer,
     QrCode,
     Save,
+    Search,
     Settings as SettingsIcon,
     Shield,
     Store,
@@ -173,7 +174,7 @@ function Notice({ title, text }: { title: string; text: string }) {
     );
 }
 
-type EcommerceStepId = 'products' | 'appearance' | 'contact' | 'delivery' | 'payment' | 'domain';
+type EcommerceStepId = 'products' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain';
 
 // Rubrique repliable des réglages du site : le résumé indique l'état actuel sans avoir à l'ouvrir.
 // Le contenu n'est monté qu'à la première ouverture, puis reste monté pour ne perdre aucune saisie.
@@ -211,6 +212,8 @@ function buildEcommerceDraft(next: any) {
         contact_phone: next?.contact_phone || '',
         contact_address: next?.contact_address || '',
         delivery_info: next?.delivery_info || '',
+        seo_title: next?.seo_title || '',
+        seo_description: next?.seo_description || '',
         whatsapp_phone: next?.whatsapp_phone || '',
         payment_instructions: next?.payment_instructions || '',
         wave_phone: next?.wave_phone || '',
@@ -938,6 +941,28 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                                 .catch(() => null);
                                         }}
                                     />
+                                </EcommerceStep>
+
+                                <EcommerceStep
+                                    icon={<Search size={18} />}
+                                    title="Référencement Google"
+                                    summary={(ecommerceDraft.seo_title || '').trim() ? ecommerceDraft.seo_title : 'Titre et description automatiques depuis votre boutique'}
+                                    open={ecommerceStep === 'seo'}
+                                    onToggle={() => toggleEcommerceStep('seo')}
+                                >
+                                    <p className="text-sm leading-6 text-slate-400">Ce titre et cette description s'affichent dans Google et dans les aperçus WhatsApp/Facebook de votre boutique. Laissez vide pour utiliser automatiquement le nom et le texte d'accueil de votre boutique. Chaque produit publié a aussi sa propre page référencée, avec son prix et sa disponibilité.</p>
+                                    <Field label="Titre Google" hint={`Nom de la boutique et ce que vous vendez, ville si utile. ${(ecommerceDraft.seo_title || '').length}/120 caractères, idéalement 60 maximum.`}>
+                                        <input value={ecommerceDraft.seo_title || ''} maxLength={120} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, seo_title: event.target.value }))} placeholder={ecommerceSite.site_name || ecommerceSite.store_name || 'Nom de ma boutique'} className={inputClass} />
+                                    </Field>
+                                    <Field label="Description Google" hint={`Ce que le client trouve chez vous, en une ou deux phrases. ${(ecommerceDraft.seo_description || '').length}/320 caractères, idéalement 160 maximum.`}>
+                                        <textarea value={ecommerceDraft.seo_description || ''} maxLength={320} rows={3} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, seo_description: event.target.value }))} placeholder="Produits, prix à jour et commande en ligne." className={textareaClass} />
+                                    </Field>
+                                    <div className="rounded-2xl border border-white/10 bg-white p-4">
+                                        <p className="truncate text-xs text-slate-500">{ecommerceSite.site_url}</p>
+                                        <p className="mt-1 truncate text-base font-medium text-[#1a0dab]">{(ecommerceDraft.seo_title || '').trim() || ecommerceSite.site_name || ecommerceSite.store_name || 'Nom de ma boutique'}</p>
+                                        <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-600">{(ecommerceDraft.seo_description || '').trim() || ecommerceSite.welcome_message || 'Catalogue en ligne, prix et disponibilité à jour, commande en ligne.'}</p>
+                                    </div>
+                                    <p className="text-xs leading-5 text-slate-500">Plan du site transmis aux moteurs de recherche : <a href={`${(ecommerceSite.site_url || '').replace(/\/$/, '')}/sitemap.xml`} target="_blank" rel="noreferrer" className="text-primary hover:underline">{`${(ecommerceSite.site_url || '').replace(/\/$/, '')}/sitemap.xml`}</a></p>
                                 </EcommerceStep>
 
                                 <EcommerceStep
