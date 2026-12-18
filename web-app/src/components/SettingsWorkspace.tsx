@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     Bell,
+    Bot,
     ChevronDown,
     ChevronRight,
     CreditCard,
@@ -50,6 +51,7 @@ import MarketingSettingsPanel from './MarketingSettingsPanel';
 import InvoiceLegalFields from './InvoiceLegalFields';
 import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../utils/invoiceLegal';
 import RestaurantServiceSettingsPanel from './RestaurantServiceSettingsPanel';
+import AiConnectionsPanel from './AiConnectionsPanel';
 
 type SettingsWorkspaceProps = {
     user?: AppUser | null;
@@ -1515,6 +1517,17 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 
                 {activeTab === 'security' ? (
                     <>
+                        {canManageOrgSettings ? (
+                            <SectionCard
+                                icon={<Bot size={24} className="text-primary" />}
+                                title={t('ai_connections.title', 'Connexions IA')}
+                                scope={t('settings_workspace.scopes.store', 'Boutique')}
+                                description={t('ai_connections.description', 'Autorisez Claude ou un autre client IA à travailler sur une seule boutique, avec des droits séparés en lecture et en écriture.')}
+                                actionHint={t('ai_connections.action_hint', 'Révocation immédiate à tout moment.')}
+                            >
+                                <AiConnectionsPanel onNotice={(message, tone) => setBanner({ tone: tone || 'success', message })} />
+                            </SectionCard>
+                        ) : null}
                         <SectionCard
                             icon={<Shield size={24} className="text-primary" />}
                             title={t('settings_workspace.security.password.title')}
