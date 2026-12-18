@@ -156,6 +156,7 @@ const ONLINE_ONLY_MUTATION_PREFIXES = [
     '/ecommerce/stripe-connect',
     '/admin/stripe-connect',
     '/admin/boxtal',
+    '/admin/whatsapp',
     '/ecommerce/boxtal',
     '/subscription/sync',
     '/ai/',
@@ -3661,6 +3662,18 @@ export type WhatsAppConversation = {
     assigned_to?: string | null;
     notes?: string;
 };
+export type WhatsAppMedia = {
+    storage_id?: string;
+    filename?: string | null;
+    mime_type?: string | null;
+    size?: number;
+    sha256?: string;
+    voice?: boolean;
+    caption?: string;
+    status?: string;
+    download_path?: string;
+    download_error?: string;
+};
 export type WhatsAppMessage = {
     message_id: string;
     conversation_id: string;
@@ -3668,6 +3681,9 @@ export type WhatsAppMessage = {
     direction: 'inbound' | 'outbound';
     type: string;
     body: string;
+    media?: WhatsAppMedia | null;
+    media_id?: string | null;
+    error?: string | null;
     scenario?: string | null;
     status: string;
     admin_name?: string | null;
@@ -3824,6 +3840,28 @@ export const admin = {
         request<{ conversation: WhatsAppConversation; messages: WhatsAppMessage[]; window_open: boolean }>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}`),
     replyWhatsAppConversation: (conversationId: string, content: string) =>
         request<{ message: WhatsAppMessage }>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}/reply`, { method: 'POST', body: { content } }),
+    replyWhatsAppMedia: (conversationId: string, file: File | Blob, filename: string, caption = '') => {
+        const formData = new FormData();
+        formData.append('file', file, filename);
+        formData.append('caption', caption);
+        return request<{ message: WhatsAppMessage }>(
+            `/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}/reply-media`,
+            { method: 'POST', body: formData },
+        );
+    },
+    getWhatsAppMediaBlob: async (storageId: string): Promise<Blob> => {
+        const response = await fetch(`${API_URL}/api/admin/whatsapp/media/${encodeURIComponent(storageId)}`, {
+            credentials: 'include',
+            headers: IS_BROWSER ? { 'X-Stockman-Surface': 'web' } : undefined,
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({ detail: 'Média WhatsApp illisible' }));
+            throw new ApiError(typeof error.detail === 'string' ? error.detail : 'Média WhatsApp illisible', response.status);
+        }
+        return response.blob();
+    },
+    retryWhatsAppMedia: (messageId: string) =>
+        request<{ message: WhatsAppMessage }>(`/admin/whatsapp/messages/${encodeURIComponent(messageId)}/media/retry`, { method: 'POST' }),
     reopenWhatsAppConversation: (conversationId: string) =>
         request<any>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}/reopen`, { method: 'POST' }),
     updateWhatsAppConversation: (conversationId: string, data: { status?: string; notes?: string; assigned_to?: string | null; mark_read?: boolean }) =>

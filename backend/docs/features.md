@@ -642,10 +642,10 @@ Sur mobile, les réglages de la boutique en ligne se chargent indépendamment de
 
 ### Stockman envoie-t-il des messages WhatsApp ?
 - Oui, depuis le numéro WhatsApp dédié de Stockman Pro, uniquement si le commerçant a coché, à l'inscription, la case d'acceptation des messages WhatsApp liés à son compte et à l'aide au démarrage. La case n'est jamais précochée et les comptes existants ne sont jamais inscrits rétroactivement.
-- Les messages accompagnent le démarrage : bienvenue après vérification, rappel de vérification, aide pour créer les premiers produits, première vente et félicitations après la première vraie vente. Chaque message propose une seule action, avec un bouton qui ouvre l'écran utile, par exemple l'import de produits.
+- Les messages accompagnent le démarrage : bienvenue automatiquement après la création du compte, rappel de vérification, aide pour créer les premiers produits une seule fois à J+2 si aucun produit, première vente à J+5 si des produits existent sans vente, et félicitations après la première vraie vente. Chaque message propose une seule action, avec un bouton qui ouvre l'écran utile, par exemple l'import de produits.
 - Répondre AIDE sur WhatsApp écrit à l'équipe Stockman, qui répond dans la conversation. Répondre STOP arrête les messages WhatsApp.
 - Trois messages marketing d'activation au maximum par commerçant. La séquence s'arrête dès que l'action visée est faite : produits créés, première vente enregistrée ou compte vérifié.
-- L'équipe Stockman pilote les conversations dans Admin → Support → WhatsApp Stockman Pro, avec les statuts d'envoi et de lecture. Hors de la fenêtre de 24 heures ouverte par le dernier message du commerçant, seul un modèle approuvé par Meta peut partir.
+- L'équipe Stockman pilote les conversations dans Admin → Support → WhatsApp Stockman Pro, avec les statuts d'envoi et de lecture. Elle peut écouter les vocaux reçus, voir les images, télécharger les fichiers et répondre par texte, vocal, image ou fichier dans la fenêtre de 24 heures. Hors de cette fenêtre, seul un modèle approuvé par Meta peut partir.
 
 ### Comment changer le mot de passe ?
 - **Paramètres** → **Sécurité** → **Changer le mot de passe**

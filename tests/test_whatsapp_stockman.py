@@ -4,7 +4,10 @@ import hashlib
 import hmac
 import importlib.util
 import os
+import io
+import shutil
 import unittest
+import wave
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -133,17 +136,24 @@ class FakeDb:
         self.whatsapp_conversations = Collection()
         self.whatsapp_messages = Collection()
         self.whatsapp_consent_events = Collection()
+        self.whatsapp_media = Collection()
 
 
 class FakeResponse:
     status_code = 200
+    content = b"contenu-media"
+    headers = {"content-type": "audio/ogg"}
+
+    def __init__(self, payload=None):
+        self.payload = payload or {"messages": [{"id": "wamid.test"}]}
 
     def json(self):
-        return {"messages": [{"id": "wamid.test"}]}
+        return self.payload
 
 
 class FakeClient:
     calls = []
+    media_mime = "audio/ogg"
 
     def __init__(self, timeout=None):
         pass
@@ -154,9 +164,46 @@ class FakeClient:
     async def __aexit__(self, *args):
         return False
 
-    async def post(self, url, json, headers):
-        self.calls.append((url, json, headers))
+    async def post(self, url, json=None, headers=None, data=None, files=None):
+        self.calls.append((url, json, headers, data, files))
+        if url.endswith("/media"):
+            return FakeResponse({"id": "media-out"})
         return FakeResponse()
+
+    async def get(self, url, headers=None):
+        self.calls.append((url, None, headers, None, None))
+        if url.startswith("https://graph.facebook.com/"):
+            return FakeResponse({
+                "url": "https://lookaside.example/media",
+                "mime_type": self.media_mime,
+                "file_size": len(FakeResponse.content),
+                "sha256": "abc",
+            })
+        return FakeResponse({})
+
+
+class FakeGridFSStream:
+    def __init__(self, content):
+        self.content = content
+
+    async def read(self):
+        return self.content
+
+
+class FakeGridFSBucket:
+    def __init__(self):
+        self.files = {}
+        self.counter = 0
+
+    async def upload_from_stream(self, filename, content, metadata=None):
+        self.counter += 1
+        # ObjectId-like 24 hex characters, compatible with bson.ObjectId.
+        file_id = f"{self.counter:024x}"
+        self.files[file_id] = content
+        return file_id
+
+    async def open_download_stream(self, file_id):
+        return FakeGridFSStream(self.files[str(file_id)])
 
 
 ENV = {
@@ -172,6 +219,8 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         self.env = mock.patch.dict(os.environ, ENV)
         self.env.start()
         FakeClient.calls = []
+        FakeClient.media_mime = "audio/ogg"
+        self.bucket = FakeGridFSBucket()
         self.db = FakeDb()
         self.user = {
             "user_id": "user_1",
@@ -186,6 +235,7 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
             deeplink_builder=lambda path, params: f"stockman:///{path}?action={params.get('action', '')}",
             signed_link_builder=lambda deeplink, purpose: "https://app.stockman.pro/api/open-app?t=signed-token",
             http_client_factory=FakeClient,
+            media_bucket_factory=lambda: self.bucket,
         )
 
     async def asyncTearDown(self):
@@ -199,16 +249,16 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         self.user["whatsapp_consent"] = consent
 
     async def test_no_send_without_admin_switch_or_consent(self):
-        result = await self.service.send_template(self.user, "welcome", "account_verified")
+        result = await self.service.send_template(self.user, "welcome", "account_created")
         self.assertEqual(result["reason"], "whatsapp_disabled")
         await self.service.update_settings({"enabled": True}, {"email": "admin@stockman.pro"})
-        result = await self.service.send_template(self.user, "welcome", "account_verified")
+        result = await self.service.send_template(self.user, "welcome", "account_created")
         self.assertEqual(result["reason"], "no_consent_or_phone")
         self.assertEqual(FakeClient.calls, [])
 
     async def test_welcome_exact_wording_deeplink_and_no_duplicate(self):
         await self.enable_and_consent()
-        result = await self.service.send_template(self.user, "welcome", "account_verified")
+        result = await self.service.send_template(self.user, "welcome", "account_created")
         self.assertEqual(result["status"], "sent")
         payload = FakeClient.calls[0][1]
         self.assertEqual(payload["to"], "221771234567")
@@ -219,7 +269,7 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
             "Nous vous accompagnons pour créer vos produits et gérer votre commerce avec précision",
             whatsapp.WELCOME_BODY,
         )
-        again = await self.service.send_template(self.user, "welcome", "account_verified")
+        again = await self.service.send_template(self.user, "welcome", "account_created")
         self.assertEqual(again["reason"], "already_sent")
         self.assertEqual(len(FakeClient.calls), 1)
 
@@ -230,22 +280,22 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
             {"email": "admin@stockman.pro"},
         )
         for scenario, milestone in (
-            ("welcome", "account_verified"),
-            ("add_first_products", "j1"),
-            ("add_first_products", "j3"),
+            ("welcome", "account_created"),
+            ("add_first_products", "j2"),
+            ("first_sale_reminder", "j5"),
         ):
             self.assertEqual(
                 (await self.service.send_template(self.user, scenario, milestone))["status"],
                 "sent",
             )
         blocked = await self.service.send_template(
-            self.user, "first_sale_reminder", "j1"
+            self.user, "first_sale_reminder", "j5-bis"
         )
         self.assertEqual(blocked["reason"], "marketing_cap_reached")
 
     async def test_webhook_help_stop_status_and_window_reply(self):
         await self.enable_and_consent()
-        await self.service.send_template(self.user, "welcome", "account_verified")
+        await self.service.send_template(self.user, "welcome", "account_created")
         now = int(datetime.now(timezone.utc).timestamp())
         payload = {
             "entry": [{
@@ -304,6 +354,76 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
                 conversation["conversation_id"], "Bonjour", {"user_id": "admin_1"}
             )
 
+    async def test_inbound_voice_is_downloaded_stored_and_readable(self):
+        await self.enable_and_consent()
+        now = int(datetime.now(timezone.utc).timestamp())
+        payload = {"entry": [{"changes": [{"value": {
+            "contacts": [{"wa_id": "221771234567", "profile": {"name": "Awa"}}],
+            "messages": [{
+                "id": "wamid.voice", "from": "221771234567", "timestamp": str(now),
+                "type": "audio",
+                "audio": {"id": "media-in", "mime_type": "audio/ogg; codecs=opus", "voice": True},
+            }],
+        }}]}]}
+        await self.service.process_webhook(payload)
+        detail = await self.service.conversation_detail("wa_221771234567")
+        message = detail["messages"][0]
+        self.assertEqual(message["body"], "[note vocale]")
+        self.assertTrue(message["media"]["voice"])
+        self.assertEqual(message["media"]["status"], "stored")
+        stored = await self.service.get_stored_media(message["media"]["storage_id"])
+        self.assertEqual(stored[1], b"contenu-media")
+        self.assertEqual(stored[0]["mime_type"], "audio/ogg")
+
+    async def test_admin_sends_image_and_document_in_window(self):
+        await self.enable_and_consent()
+        conversation = await self.service._upsert_conversation("221771234567", user_doc=self.user)
+        await self.db.whatsapp_conversations.update_one(
+            {"conversation_id": conversation["conversation_id"]},
+            {"$set": {"window_expires_at": datetime.now(timezone.utc) + timedelta(hours=2)}},
+        )
+        image = await self.service.send_media(
+            conversation["conversation_id"], b"image-bytes",
+            filename="photo.png", mime_type="image/png", caption="Voici la photo",
+            admin={"user_id": "admin_1", "name": "Admin"},
+        )
+        self.assertEqual(image["type"], "image")
+        self.assertEqual(image["status"], "sent")
+        self.assertEqual(image["media"]["wa_media_id"], "media-out")
+        payloads = [call[1] for call in FakeClient.calls if call[1]]
+        self.assertEqual(payloads[-1]["image"], {"id": "media-out", "caption": "Voici la photo"})
+
+        document = await self.service.send_media(
+            conversation["conversation_id"], b"%PDF-test",
+            filename="facture.pdf", mime_type="application/pdf",
+            admin={"user_id": "admin_1", "name": "Admin"},
+        )
+        self.assertEqual(document["type"], "document")
+        payloads = [call[1] for call in FakeClient.calls if call[1]]
+        self.assertEqual(payloads[-1]["document"]["filename"], "facture.pdf")
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg absent")
+    async def test_browser_wav_voice_is_converted_to_ogg(self):
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(8000)
+            wav.writeframes(b"\x00\x00" * 800)
+        content, filename, mime = await self.service._prepare_outbound_audio(
+            buffer.getvalue(), "note-vocale.wav", "audio/wav"
+        )
+        self.assertEqual(filename, "note-vocale.ogg")
+        self.assertEqual(mime, "audio/ogg")
+        self.assertTrue(content.startswith(b"OggS"))
+
+    async def test_media_limits_and_formats_are_refused(self):
+        with self.assertRaises(ValueError):
+            whatsapp.classify_media("application/zip", "archive.zip")
+        kind, mime, maximum = whatsapp.classify_media("image/png", "photo.png")
+        self.assertEqual((kind, mime, maximum), ("image", "image/png", whatsapp.MAX_IMAGE_BYTES))
+        self.assertEqual(whatsapp.safe_media_filename("../../facture finale.pdf", "application/pdf"), "facture-finale.pdf")
+
     def test_signature_and_templates_catalog(self):
         body = b'{"entry":[]}'
         signature = "sha256=" + hmac.new(b"secret-test", body, hashlib.sha256).hexdigest()
@@ -336,6 +456,11 @@ class WhatsAppWiringTests(unittest.TestCase):
             '@admin_router.get("/whatsapp/status")',
             '@admin_router.put("/whatsapp/settings")',
             '@admin_router.get("/whatsapp/conversations")',
+            '@admin_router.post("/whatsapp/conversations/{conversation_id}/reply-media")',
+            '@admin_router.get("/whatsapp/media/{storage_id}")',
+            'schedule_welcome_whatsapp(user_doc)',
+            'mapped = ("add_first_products", "j2")',
+            'mapped = ("first_sale_reminder", "j5")',
             'whatsapp_consent: bool = False',
             'send_welcome_whatsapp_once(dict(user_doc))',
             'send_activation_whatsapp(user_doc, target)',
