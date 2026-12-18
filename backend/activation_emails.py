@@ -76,6 +76,204 @@ PRODUCT_REMINDER_CONTENT: Dict[str, Dict[str, str]] = {
 }
 
 
+RESTAURANT_SECTORS = {"restaurant", "fast_food", "traiteur"}
+RESTAURANT_ALIASES = {
+    "resto", "fast food", "fast-food", "fastfood", "snack", "dibiterie",
+    "sandwicherie", "pizzeria", "burger", "tacos", "food truck", "food-truck",
+    "food_truck", "foodtruck", "maquis", "gargote", "cafe", "café", "bar",
+    "brasserie", "cantine", "grillade", "rotisserie", "rôtisserie", "catering",
+    "événementiel",
+}
+BAKERY_ALIASES = {"boulangerie", "boulanger", "patisserie", "pâtisserie", "confiserie"}
+
+
+def business_profile(user_doc: Optional[Dict[str, Any]] = None, account_doc: Optional[Dict[str, Any]] = None) -> str:
+    """Profil de vocabulaire et de déclenchement selon le type de commerce.
+
+    Le compte fait foi, puis l'utilisateur. Un rôle fournisseur n'entre pas
+    dans l'activation commerçant : ses messages métier sont séparés.
+    """
+    user_doc = user_doc or {}
+    account_doc = account_doc or {}
+    if str(user_doc.get("role") or "").strip().lower() == "supplier":
+        return "supplier"
+    raw = str(account_doc.get("business_type") or user_doc.get("business_type") or "").strip().lower()
+    if raw in RESTAURANT_SECTORS or raw in RESTAURANT_ALIASES:
+        return "restaurant"
+    if raw in BAKERY_ALIASES:
+        return "bakery"
+    if raw in {"", "autre"}:
+        return "generic"
+    return "shop"
+
+
+def profile_labels(profile: str) -> Dict[str, str]:
+    if profile == "restaurant":
+        return {
+            "catalog": "carte",
+            "items": "plats et boissons",
+            "first_action": "première commande",
+            "establishment": "restaurant",
+            "access": "votre carte, vos commandes et vos chiffres",
+        }
+    if profile == "bakery":
+        return {
+            "catalog": "vitrine",
+            "items": "pains, pâtisseries et articles de vitrine",
+            "first_action": "première vente",
+            "establishment": "boulangerie",
+            "access": "votre vitrine, vos ventes et vos clients",
+        }
+    if profile == "generic":
+        return {
+            "catalog": "catalogue",
+            "items": "articles",
+            "first_action": "première vente",
+            "establishment": "activité",
+            "access": "votre catalogue, vos ventes et vos clients",
+        }
+    return {
+        "catalog": "catalogue",
+        "items": "produits",
+        "first_action": "première vente",
+        "establishment": "boutique",
+        "access": "vos produits, vos ventes et vos clients",
+    }
+
+
+RESTAURANT_CATALOG_REMINDER_CONTENT: Dict[str, Dict[str, str]] = {
+    "j1": {
+        "email_subject": "Créez la carte de votre restaurant",
+        "push_title": "Votre carte vous attend",
+        "push_body": "Ajoutez vos plats et boissons pour prendre votre première commande. Nous vous accompagnons si besoin.",
+        "email_body": (
+            "Votre compte est prêt, mais la carte de votre restaurant est encore vide. "
+            "Commencez par vos plats et boissons les plus demandés, avec leur prix. "
+            "Vous pourrez ajouter les recettes, ingrédients et détails plus tard. "
+            "Nous vous accompagnons pour créer votre carte et prendre votre première commande : "
+            "répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas."
+        ),
+        "action_label": "Créer ma carte",
+    },
+    "j3": {
+        "email_subject": "Votre carte Stockman est encore vide",
+        "push_title": "Créez votre carte",
+        "push_body": "Ajoutez vos plats et boissons pour ouvrir le service dans Stockman. Nous vous accompagnons si besoin.",
+        "email_body": (
+            "Sans plats ni boissons à la carte, Stockman ne peut ni prendre vos commandes "
+            "ni les envoyer en cuisine. Ajoutez d'abord les articles que vous servez le plus souvent. "
+            "Nous vous accompagnons pour créer votre carte et prendre votre première commande : "
+            "répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas."
+        ),
+        "action_label": "Ajouter mes plats",
+    },
+    "j7": {
+        "email_subject": "Dernier rappel : mettez votre carte dans Stockman",
+        "push_title": "Prêt pour le service ?",
+        "push_body": "Ajoutez vos plats et boissons, puis prenez votre première commande. Nous vous accompagnons si besoin.",
+        "email_body": (
+            "C'est notre dernier rappel pour votre carte. Ajoutez seulement vos plats et boissons "
+            "les plus demandés pour prendre vos commandes, suivre le service et connaître votre résultat du jour. "
+            "Nous vous accompagnons pour créer votre carte et prendre votre première commande : "
+            "répondez simplement à cet e-mail avec le mot AIDE et l'équipe Stockman vous aidera pas à pas."
+        ),
+        "action_label": "Créer ma carte",
+    },
+}
+
+BAKERY_CATALOG_REMINDER_CONTENT: Dict[str, Dict[str, str]] = {
+    "j1": {
+        "email_subject": "Créez la vitrine de votre boulangerie",
+        "push_title": "Votre vitrine vous attend",
+        "push_body": "Ajoutez vos pains et pâtisseries pour faire votre première vente. Nous vous accompagnons si besoin.",
+        "email_body": (
+            "Votre compte est prêt, mais votre vitrine est encore vide. Commencez par vos pains, "
+            "pâtisseries et articles les plus vendus, avec leur prix. Vous pourrez compléter les recettes "
+            "et ingrédients plus tard. Nous vous accompagnons pour créer votre vitrine et faire votre "
+            "première vente : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas."
+        ),
+        "action_label": "Importer ma vitrine",
+    },
+    "j3": {
+        "email_subject": "Votre vitrine Stockman est encore vide",
+        "push_title": "Créez votre vitrine",
+        "push_body": "Importez vos pains et pâtisseries depuis une liste. Nous vous accompagnons si besoin.",
+        "email_body": (
+            "Sans articles en vitrine, Stockman ne peut ni encaisser vos ventes ni suivre vos fournées. "
+            "Importez une liste existante ou ajoutez vos articles les plus vendus. Nous vous accompagnons "
+            "pour créer votre vitrine et faire votre première vente : répondez simplement à cet e-mail "
+            "avec le mot AIDE si vous voulez de l'aide pas à pas."
+        ),
+        "action_label": "Importer ma liste",
+    },
+    "j7": {
+        "email_subject": "Dernier rappel : mettez votre vitrine dans Stockman",
+        "push_title": "Prêt à encaisser ?",
+        "push_body": "Ajoutez vos pains et pâtisseries les plus vendus et faites votre première vente. Nous vous accompagnons si besoin.",
+        "email_body": (
+            "C'est notre dernier rappel pour votre vitrine. Ajoutez seulement vos articles les plus vendus "
+            "pour encaisser, suivre vos fournées et connaître votre résultat du jour. Nous vous accompagnons "
+            "pour créer votre vitrine et faire votre première vente : répondez simplement à cet e-mail avec "
+            "le mot AIDE et l'équipe Stockman vous aidera pas à pas."
+        ),
+        "action_label": "Ajouter mes articles",
+    },
+}
+
+
+def catalog_reminder_content(profile: str, milestone: str) -> Dict[str, str]:
+    if profile == "restaurant":
+        return dict(RESTAURANT_CATALOG_REMINDER_CONTENT[milestone])
+    if profile == "bakery":
+        return dict(BAKERY_CATALOG_REMINDER_CONTENT[milestone])
+    content = dict(PRODUCT_REMINDER_CONTENT[milestone])
+    if profile == "generic":
+        content = {
+            key: value.replace("produits", "articles").replace("boutique", "activité")
+            for key, value in content.items()
+        }
+    return content
+
+
+def welcome_content(profile: str) -> Dict[str, str]:
+    if profile == "restaurant":
+        return {
+            "email_subject": "Bienvenue sur Stockman : créez votre carte",
+            "email_body": (
+                "Votre compte Stockman est prêt. Commencez par une seule action : ajoutez les plats "
+                "et boissons les plus demandés de votre carte, avec leur prix. Vous pourrez compléter "
+                "les recettes et ingrédients plus tard, puis prendre votre première commande. "
+                "Nous vous accompagnons pour créer votre carte et prendre votre première commande : "
+                "répondez simplement à cet e-mail avec le mot AIDE et l'équipe Stockman vous aidera pas à pas."
+            ),
+            "action_label": "Créer ma carte",
+        }
+    if profile == "bakery":
+        return {
+            "email_subject": "Bienvenue sur Stockman : créez votre vitrine",
+            "email_body": (
+                "Votre compte Stockman est prêt. Commencez par une seule action : collez la liste de vos "
+                "pains, pâtisseries et articles les plus vendus. Stockman prépare votre vitrine, vous vérifiez, "
+                "puis vous pourrez enregistrer votre première vente. Nous vous accompagnons pour créer votre "
+                "vitrine et faire votre première vente : répondez simplement à cet e-mail avec le mot AIDE "
+                "et l'équipe Stockman vous aidera pas à pas."
+            ),
+            "action_label": "Importer ma vitrine",
+        }
+    labels = profile_labels(profile)
+    return {
+        "email_subject": f"Bienvenue sur Stockman : ajoutez vos {labels['items']}",
+        "email_body": (
+            f"Votre compte Stockman est prêt. Commencez par une seule action : collez la liste de vos "
+            f"{labels['items']} les plus vendus. Stockman prépare votre {labels['catalog']}, vous vérifiez, "
+            f"puis vous pourrez enregistrer votre {labels['first_action']}. Nous vous accompagnons pour créer "
+            f"vos {labels['items']} et faire votre {labels['first_action']} : répondez simplement à cet e-mail "
+            "avec le mot AIDE et l'équipe Stockman vous aidera pas à pas."
+        ),
+        "action_label": f"Importer mes {labels['items']}",
+    }
+
+
 def milestone_days(milestone: str) -> int:
     return {"h1": 0, "j1": 1, "j3": 3, "j7": 7, "j21": 21, "j35": 35}.get(milestone, 0)
 

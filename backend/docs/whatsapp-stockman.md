@@ -43,7 +43,7 @@ Maximum trois messages marketing d'activation par commerçant au total. La
 séquence s'arrête dès que l'action visée est faite. Anti-doublon par scénario
 et par palier : un message envoyé n'est jamais renvoyé.
 
-Texte de bienvenue validé, à ne pas reformuler :
+Texte de bienvenue boutique validé, à ne pas reformuler :
 
 > Bienvenue chez Stockman Pro. Nous vous accompagnons pour créer vos produits
 > et gérer votre commerce avec précision. Touchez Commencer pour ajouter vos
@@ -64,12 +64,27 @@ selon le scénario.
 | Premiers produits | `stockman_produits_v1` | Marketing | Commencer |
 | Première vente | `stockman_premiere_vente_v1` | Marketing | Caisse |
 | Première vente faite | `stockman_premiere_vente_faite_v1` | Utilitaire | Voir mes chiffres |
+| Bienvenue restaurant | `stockman_bienvenue_restaurant_v1` | Marketing | Commencer |
+| Rappel de vérification restaurant | `stockman_verification_restaurant_v1` | Utilitaire | Reprendre |
+| Premiers plats (carte) | `stockman_carte_restaurant_v1` | Marketing | Commencer |
+| Première commande | `stockman_premiere_commande_v1` | Marketing | Caisse |
+| Première commande faite | `stockman_premiere_commande_faite_v1` | Utilitaire | Voir mes chiffres |
 | Reprise du support | `stockman_support_v1` | Utilitaire | — |
+
+Les variantes restaurant (restaurant, fast-food, traiteur) parlent de carte,
+de plats et boissons et de première commande ; elles ne doivent jamais être
+remplacées par les modèles boutique. Les comptes fournisseurs ne reçoivent
+aucun message d'activation commerçant.
 
 Les noms peuvent être remplacés par les variables
 `WHATSAPP_STOCKMAN_TEMPLATE_WELCOME`, `WHATSAPP_STOCKMAN_TEMPLATE_VERIFICATION`,
 `WHATSAPP_STOCKMAN_TEMPLATE_PRODUCTS`, `WHATSAPP_STOCKMAN_TEMPLATE_FIRST_SALE`,
-`WHATSAPP_STOCKMAN_TEMPLATE_FIRST_SALE_DONE` et
+`WHATSAPP_STOCKMAN_TEMPLATE_FIRST_SALE_DONE`,
+`WHATSAPP_STOCKMAN_TEMPLATE_WELCOME_RESTAURANT`,
+`WHATSAPP_STOCKMAN_TEMPLATE_VERIFICATION_RESTAURANT`,
+`WHATSAPP_STOCKMAN_TEMPLATE_DISHES`,
+`WHATSAPP_STOCKMAN_TEMPLATE_FIRST_ORDER`,
+`WHATSAPP_STOCKMAN_TEMPLATE_FIRST_ORDER_DONE` et
 `WHATSAPP_STOCKMAN_TEMPLATE_SUPPORT` si Meta impose un autre nom.
 
 Le catalogue exact, avec le corps de chaque modèle, est visible dans
@@ -129,9 +144,9 @@ et répondent ; seuls les superadmins changent l'interrupteur et les plafonds.
    messages, pas le commerçant.
 3. Renseigner les variables serveur ci-dessus dans l'environnement du backend.
 4. Déclarer le webhook et s'abonner aux messages et statuts.
-5. Soumettre les six modèles et obtenir leur approbation.
+5. Soumettre les onze modèles (boutique, restaurant et support) et obtenir leur approbation.
 6. Tester avec un numéro sénégalais consentant : bienvenue, AIDE, réponse admin
-   dans les 24 heures, STOP, modèle de reprise hors fenêtre, deeplink d'import.
+   dans les 24 heures, STOP, modèle de reprise hors fenêtre, deeplinks d'import produits et de Carte restaurant.
 7. Seulement ensuite, ouvrir l'interrupteur dans l'admin.
 
 ## Coûts de référence

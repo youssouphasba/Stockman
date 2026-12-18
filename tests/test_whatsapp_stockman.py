@@ -432,10 +432,27 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         catalog = {item["scenario"]: item for item in whatsapp.template_catalog()}
         self.assertEqual(
             set(catalog),
-            {"welcome", "verification_reminder", "add_first_products", "first_sale_reminder", "first_sale_done", "support_reopen"},
+            {
+                "welcome", "verification_reminder", "add_first_products", "first_sale_reminder",
+                "first_sale_done", "welcome_restaurant", "verification_reminder_restaurant",
+                "add_first_dishes", "first_order_reminder", "first_order_done", "support_reopen",
+            },
         )
         self.assertEqual(catalog["welcome"]["category"], "marketing")
         self.assertIn("api/open-app?t={{1}}", catalog["welcome"]["button_url_base"])
+        for scenario in (
+            "welcome_restaurant", "verification_reminder_restaurant", "add_first_dishes",
+            "first_order_reminder", "first_order_done",
+        ):
+            body = catalog[scenario]["body"].lower()
+            self.assertNotIn("produit", body, scenario)
+            self.assertNotIn("boutique", body, scenario)
+        self.assertIn("carte", catalog["add_first_dishes"]["body"])
+        self.assertIn("première commande", catalog["first_order_reminder"]["body"])
+        self.assertTrue(
+            {"welcome_restaurant", "add_first_dishes", "first_order_reminder"}
+            <= whatsapp.MARKETING_SCENARIOS
+        )
 
 
 if __name__ == "__main__":
@@ -459,8 +476,10 @@ class WhatsAppWiringTests(unittest.TestCase):
             '@admin_router.post("/whatsapp/conversations/{conversation_id}/reply-media")',
             '@admin_router.get("/whatsapp/media/{storage_id}")',
             'schedule_welcome_whatsapp(user_doc)',
-            'mapped = ("add_first_products", "j2")',
-            'mapped = ("first_sale_reminder", "j5")',
+            'mapped = ("add_first_dishes" if restaurant else "add_first_products", "j2")',
+            'mapped = ("first_order_reminder" if restaurant else "first_sale_reminder", "j5")',
+            '"welcome_restaurant" if profile == "restaurant" else "welcome"',
+            '"first_order_done" if profile == "restaurant" else "first_sale_done"',
             'whatsapp_consent: bool = False',
             'send_welcome_whatsapp_once(dict(user_doc))',
             'send_activation_whatsapp(user_doc, target)',

@@ -36,6 +36,12 @@ WELCOME_BODY = (
     "produits, ou répondez AIDE et on vous guide pas à pas. Répondez STOP pour arrêter."
 )
 
+RESTAURANT_WELCOME_BODY = (
+    "Bienvenue chez Stockman Pro. Nous vous accompagnons pour créer votre carte "
+    "et gérer votre restaurant avec précision. Touchez Commencer pour ajouter vos "
+    "plats et boissons, ou répondez AIDE et on vous guide pas à pas. Répondez STOP pour arrêter."
+)
+
 # Catalogue des modèles à faire approuver chez Meta. Le nom peut être remplacé
 # par variable d'environnement si Meta impose un autre nom lors de l'approbation.
 TEMPLATES: Dict[str, Dict[str, Any]] = {
@@ -113,6 +119,80 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "deeplink_params": {"source": "whatsapp_first_sale_done"},
         "params": ["name"],
     },
+    "welcome_restaurant": {
+        "env": "WHATSAPP_STOCKMAN_TEMPLATE_WELCOME_RESTAURANT",
+        "default_name": "stockman_bienvenue_restaurant_v1",
+        "category": "marketing",
+        "language": "fr",
+        "body": RESTAURANT_WELCOME_BODY,
+        "button_label": "Commencer",
+        "deeplink_path": "products",
+        "deeplink_params": {"source": "whatsapp_welcome_restaurant", "action": "create"},
+        "params": [],
+    },
+    "verification_reminder_restaurant": {
+        "env": "WHATSAPP_STOCKMAN_TEMPLATE_VERIFICATION_RESTAURANT",
+        "default_name": "stockman_verification_restaurant_v1",
+        "category": "utility",
+        "language": "fr",
+        "body": (
+            "Bonjour {{1}}, votre compte Stockman Pro attend toujours sa vérification. "
+            "Touchez Reprendre pour la terminer. Nous vous accompagnons pour créer votre "
+            "carte et gérer votre restaurant avec précision. Répondez AIDE si vous "
+            "bloquez, STOP pour arrêter."
+        ),
+        "button_label": "Reprendre",
+        "deeplink_path": "dashboard",
+        "deeplink_params": {"source": "whatsapp_verification_restaurant"},
+        "params": ["name"],
+    },
+    "add_first_dishes": {
+        "env": "WHATSAPP_STOCKMAN_TEMPLATE_DISHES",
+        "default_name": "stockman_carte_restaurant_v1",
+        "category": "marketing",
+        "language": "fr",
+        "body": (
+            "Bonjour {{1}}, la carte de votre restaurant Stockman Pro est encore vide. "
+            "Nous vous accompagnons pour créer votre carte et gérer votre restaurant "
+            "avec précision. Touchez Commencer pour ajouter vos plats et boissons les plus "
+            "demandés, ou répondez AIDE et on vous guide pas à pas. Répondez STOP pour arrêter."
+        ),
+        "button_label": "Commencer",
+        "deeplink_path": "products",
+        "deeplink_params": {"source": "whatsapp_dishes", "action": "create"},
+        "params": ["name"],
+    },
+    "first_order_reminder": {
+        "env": "WHATSAPP_STOCKMAN_TEMPLATE_FIRST_ORDER",
+        "default_name": "stockman_premiere_commande_v1",
+        "category": "marketing",
+        "language": "fr",
+        "body": (
+            "Bonjour {{1}}, votre carte est prête dans Stockman Pro. Touchez Caisse "
+            "pour prendre votre première commande et voir votre résultat du jour. "
+            "Nous vous accompagnons pour gérer votre restaurant avec précision. "
+            "Répondez AIDE si vous bloquez, STOP pour arrêter."
+        ),
+        "button_label": "Caisse",
+        "deeplink_path": "pos",
+        "deeplink_params": {"source": "whatsapp_first_order"},
+        "params": ["name"],
+    },
+    "first_order_done": {
+        "env": "WHATSAPP_STOCKMAN_TEMPLATE_FIRST_ORDER_DONE",
+        "default_name": "stockman_premiere_commande_faite_v1",
+        "category": "utility",
+        "language": "fr",
+        "body": (
+            "Bravo {{1}}, votre première commande est enregistrée dans Stockman Pro. "
+            "Touchez Voir mes chiffres pour suivre vos commandes, votre service et votre "
+            "résultat du jour. Répondez AIDE si vous avez une question, STOP pour arrêter."
+        ),
+        "button_label": "Voir mes chiffres",
+        "deeplink_path": "dashboard",
+        "deeplink_params": {"source": "whatsapp_first_order_done"},
+        "params": ["name"],
+    },
     "support_reopen": {
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_SUPPORT",
         "default_name": "stockman_support_v1",
@@ -129,7 +209,10 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
     },
 }
 
-MARKETING_SCENARIOS = {"welcome", "add_first_products", "first_sale_reminder"}
+MARKETING_SCENARIOS = {
+    "welcome", "add_first_products", "first_sale_reminder",
+    "welcome_restaurant", "add_first_dishes", "first_order_reminder",
+}
 
 # Médias WhatsApp, alignés sur Denkma : téléchargement immédiat chez Meta,
 # stockage privé GridFS, lecture seulement depuis l'admin authentifié.
