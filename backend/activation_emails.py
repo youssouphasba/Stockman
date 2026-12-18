@@ -36,35 +36,40 @@ PRODUCT_REMINDER_CONTENT: Dict[str, Dict[str, str]] = {
     "j1": {
         "email_subject": "Ajoutez vos premiers produits en quelques minutes",
         "push_title": "Vos produits vous attendent",
-        "push_body": "Collez votre liste de produits : Stockman prépare votre catalogue.",
+        "push_body": "Collez votre liste de produits : Stockman prépare votre catalogue. Nous vous accompagnons jusqu'à votre première vente.",
         "email_body": (
             "Votre compte est prêt, mais votre catalogue est encore vide. "
             "Commencez simplement : collez la liste de vos produits les plus vendus "
             "(nom, prix de vente et quantité approximative). Vous pourrez compléter "
-            "les détails plus tard."
+            "les détails plus tard. Nous vous accompagnons pour créer vos produits et faire "
+            "votre première vente : répondez simplement à cet e-mail avec le mot AIDE "
+            "si vous voulez de l'aide pas à pas."
         ),
         "action_label": "Importer mes produits",
     },
     "j3": {
         "email_subject": "Votre boutique Stockman est encore vide",
         "push_title": "Créez votre catalogue",
-        "push_body": "Importez vos produits depuis une liste, sans tout saisir un par un.",
+        "push_body": "Importez vos produits depuis une liste, sans tout saisir un par un. Nous vous accompagnons si besoin.",
         "email_body": (
             "Sans produits, Stockman ne peut ni encaisser vos ventes ni suivre votre stock. "
             "L'import texte transforme une liste existante, par exemple un message WhatsApp "
-            "ou un tableau, en produits prêts à vérifier puis à enregistrer."
+            "ou un tableau, en produits prêts à vérifier puis à enregistrer. "
+            "Nous vous accompagnons pour créer vos produits et faire votre première vente : "
+            "répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas."
         ),
         "action_label": "Importer ma liste de produits",
     },
     "j7": {
         "email_subject": "Dernier rappel : mettez vos produits dans Stockman",
         "push_title": "Prêt à encaisser ?",
-        "push_body": "Ajoutez vos produits les plus vendus et faites votre première vente.",
+        "push_body": "Ajoutez vos produits les plus vendus et faites votre première vente. Nous vous accompagnons : répondez AIDE à notre e-mail.",
         "email_body": (
             "C'est notre dernier rappel pour vos produits. Ajoutez seulement vos articles "
             "les plus vendus pour commencer à encaisser, voir vos ruptures et connaître "
-            "votre résultat du jour. Si vous bloquez, répondez simplement à cet e-mail : "
-            "l'équipe Stockman vous aidera."
+            "votre résultat du jour. Nous vous accompagnons pour créer vos produits et faire "
+            "votre première vente : répondez simplement à cet e-mail avec le mot AIDE "
+            "et l'équipe Stockman vous aidera pas à pas."
         ),
         "action_label": "Ajouter mes produits",
     },
@@ -128,7 +133,7 @@ def build_activation_email_html(
     return f"""Bonjour {safe_name},<br><br>
 {safe_body}<br><br>
 <a href="{html.escape(action_url, quote=True)}" style="background:#0f172a;color:white;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:700;display:inline-block;">{html.escape(action_label)}</a>{web_link}<br><br>
-Une question ? Répondez à cet e-mail, l'équipe Stockman vous répondra.<br><br>
+Besoin d'accompagnement ? Répondez à cet e-mail avec le mot AIDE, l'équipe Stockman vous aidera pas à pas.<br><br>
 À bientôt,<br>L'équipe Stockman.<br><br>
 <span style="color:#64748b;font-size:12px;">{html.escape(reason)} <a href="{html.escape(unsubscribe_url, quote=True)}" style="color:#64748b;">Ne plus recevoir ces conseils par e-mail</a></span>"""
 
@@ -152,7 +157,7 @@ def build_activation_email_text(
         lines.append(f"Ouvrir Stockman sur le web : {web_url}")
     lines.extend([
         "",
-        "Une question ? Répondez à cet e-mail, l'équipe Stockman vous répondra.",
+        "Besoin d'accompagnement ? Répondez à cet e-mail avec le mot AIDE, l'équipe Stockman vous aidera pas à pas.",
         "",
         "À bientôt,",
         "L'équipe Stockman.",

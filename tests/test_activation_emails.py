@@ -48,6 +48,22 @@ def activation_target(days_since_creation: int):
     return namespace["choose_system_activation_target"](user, {"plan": "starter"}, access, 0, 0, None, None, NOW)
 
 
+def verification_target(**age):
+    namespace = load(["choose_verification_reminder_target"], {
+        "Any": Any, "Dict": Dict, "Optional": Optional, "datetime": datetime,
+        "timedelta": timedelta,
+        "is_billable_owner_doc": lambda user: True,
+        "is_required_verification_complete": lambda user: False,
+        "normalize_plan": lambda plan: plan,
+        "parse_datetime_value": lambda value: value,
+        "build_app_deeplink": lambda screen, params: f"stockman://{screen}",
+        "activation_emails": activation_emails,
+    })
+    base = {"user_id": "u", "email": "o@example.com", "required_verification": "email",
+            "created_at": NOW - timedelta(**age)}
+    return namespace["choose_verification_reminder_target"](base, NOW)
+
+
 class ActivationEmailTests(unittest.TestCase):
     def test_product_reminder_is_sent_three_times_at_most(self):
         milestones = {day: (activation_target(day) or {}).get("milestone") for day in range(0, 120)}
@@ -100,7 +116,8 @@ class ActivationEmailTests(unittest.TestCase):
         for body in (html_body, text_body):
             self.assertIn("Importer mes produits", body)
             self.assertIn("action=import_text#inventory", body)
-            self.assertIn("Répondez à cet e-mail", body)
+            self.assertIn("Répondez à cet e-mail avec le mot AIDE", body)
+            self.assertIn("accompagnement", body)
 
     def test_otp_and_billing_emails_have_accents_text_price_and_date(self):
         self.assertIn("Votre code de vérification Stockman", SOURCE)
@@ -111,6 +128,29 @@ class ActivationEmailTests(unittest.TestCase):
         self.assertIn("reply_to=activation_emails.CONTACT_EMAIL", SOURCE)
         self.assertIn("if await send_trial_reminder_email(u, days_left):", SOURCE)
         self.assertIn("schedule_welcome_email(updated_user)", SOURCE)
+
+    def test_welcome_and_reminders_have_no_price_and_offer_accompaniment(self):
+        # Bienvenue : ni prix ni date de fin d'essai, accompagnement présent.
+        welcome = ast.get_source_segment(
+            SOURCE, next(node for node in TREE.body if getattr(node, "name", None) == "send_welcome_email_once"))
+        self.assertIn("Nous vous accompagnons pour créer vos produits et faire votre première vente", welcome)
+        self.assertIn("répondez simplement à cet e-mail avec le mot AIDE", welcome)
+        for forbidden in ("display_price", "trial_line", "par mois", "jusqu'au"):
+            self.assertNotIn(forbidden, welcome)
+        # Relances produits J1/J3/J7 et vérification H+1/J1 : aucun prix
+        # d'abonnement, accompagnement dans l'e-mail et le push.
+        targets = [activation_target(day) for day in (1, 3, 7)]
+        targets += [verification_target(hours=2), verification_target(days=2)]
+        for target in targets:
+            for field in ("email_subject", "email_body", "push_title", "push_body"):
+                for forbidden in ("€", "FCFA", "par mois", "essai gratuit", "fin de l'essai"):
+                    self.assertNotIn(forbidden, target[field], (field, target[field]))
+            self.assertIn("accompagn", target["email_body"])
+            self.assertIn("AIDE", target["email_body"])
+            self.assertIn("accompagn", target["push_body"])
+        # Le prix et la date restent dans l'e-mail de fin d'essai / facturation.
+        self.assertIn("Date de fin de l'essai", SOURCE)
+        self.assertIn("par mois après l'essai", SOURCE)
 
     def test_links_and_unsubscribe_use_the_stockman_domain(self):
         with mock.patch.dict(os.environ, {}, clear=True):

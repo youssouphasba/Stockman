@@ -5532,8 +5532,8 @@ def choose_system_activation_target(
                 "action_label": "Enregistrer ma première vente",
                 "email_subject": "Enregistrez votre première vente dans Stockman",
                 "push_title": "Prêt pour la première vente",
-                "push_body": "Vos produits sont là. Passez en caisse pour enregistrer votre première vente.",
-                "email_body": f"Vos {product_count} produit(s) sont prêts. Enregistrez votre première vente pour voir votre total encaissé, votre stock restant et votre résultat du jour.",
+                "push_body": "Vos produits sont là. Passez en caisse pour enregistrer votre première vente. Nous vous accompagnons si besoin.",
+                "email_body": f"Vos {product_count} produit(s) sont prêts. Enregistrez votre première vente pour voir votre total encaissé, votre stock restant et votre résultat du jour. Nous vous accompagnons pour faire votre première vente : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas.",
                 "plan": plan,
                 "phase": account_phase,
                 **activation_emails.channel_due_times(anchor, milestone),
@@ -5553,8 +5553,8 @@ def choose_system_activation_target(
                 "action_label": "Voir mes chiffres",
                 "email_subject": "Vos chiffres Stockman méritent une vérification",
                 "push_title": "Un point rapide sur vos chiffres",
-                "push_body": "Ouvrez Stockman pour vérifier vos ventes, vos dépenses et votre stock.",
-                "email_body": "Revenez quelques minutes dans Stockman pour vérifier vos ventes, vos dépenses et l'état de votre stock.",
+                "push_body": "Ouvrez Stockman pour vérifier vos ventes, vos dépenses et votre stock. Nous vous accompagnons si besoin.",
+                "email_body": "Revenez quelques minutes dans Stockman pour vérifier vos ventes, vos dépenses et l'état de votre stock. Nous vous accompagnons : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas.",
                 "plan": plan,
                 "phase": account_phase,
                 **activation_emails.channel_due_times(anchor, milestone),
@@ -5581,14 +5581,19 @@ def choose_verification_reminder_target(user_doc: dict, now: datetime) -> Option
         body = (
             "Votre compte Stockman est créé, mais sa vérification n'est pas terminée. "
             "Reprenez-la maintenant pour accéder à votre boutique et ajouter vos produits. "
-            "Si votre code a expiré, demandez-en un nouveau depuis l'écran de vérification."
+            "Si votre code a expiré, demandez-en un nouveau depuis l'écran de vérification. "
+            "Nous vous accompagnons pour terminer votre vérification, créer vos produits et "
+            "faire votre première vente : répondez simplement à cet e-mail avec le mot AIDE "
+            "si vous voulez de l'aide pas à pas."
         )
     else:
         subject = "Votre compte Stockman attend toujours sa vérification"
         body = (
             "Votre compte Stockman est toujours en attente de vérification. "
             "Terminez-la pour débloquer votre boutique, importer vos produits et enregistrer "
-            "votre première vente. Si vous bloquez, répondez à cet e-mail."
+            "votre première vente. Nous vous accompagnons pour créer vos produits et faire "
+            "votre première vente : répondez simplement à cet e-mail avec le mot AIDE "
+            "et l'équipe Stockman vous aidera pas à pas."
         )
     return {
         "scenario": "verification_reminder",
@@ -5598,7 +5603,7 @@ def choose_verification_reminder_target(user_doc: dict, now: datetime) -> Option
         "action_label": "Terminer ma vérification",
         "email_subject": subject,
         "push_title": "Terminez votre vérification",
-        "push_body": "Reprenez la vérification de votre compte Stockman pour accéder à votre boutique.",
+        "push_body": "Reprenez la vérification de votre compte Stockman pour accéder à votre boutique. Nous vous accompagnons si vous bloquez.",
         "email_body": body,
         "plan": normalize_plan(user_doc.get("plan") or "starter"),
         "phase": "verification_pending",
@@ -5938,27 +5943,16 @@ async def send_welcome_email_once(user_doc: dict) -> None:
             "plan": plan,
             "phase": "active",
         }
-        trial_ends_at = parse_datetime_value((account_doc or {}).get("trial_ends_at") or user_doc.get("trial_ends_at"))
-        end_label = activation_emails.format_french_date(trial_ends_at)
-        try:
-            price = resolve_plan_amount(
-                plan,
-                (account_doc or {}).get("currency") or user_doc.get("currency"),
-                country_code=(account_doc or {}).get("country_code") or user_doc.get("country_code"),
-            ).get("display_price")
-        except Exception:
-            price = None
-        trial_line = f"Votre plan {plan.title()} est en essai gratuit"
-        if end_label:
-            trial_line += f" jusqu'au {end_label}"
-        if price:
-            trial_line += f", puis {price} par mois"
-        trial_line += "."
+        # Bienvenue et relances : pas de prix ni de date de fin d'essai, on parle
+        # d'accompagnement. Le prix ne figure que dans les e-mails de fin d'essai
+        # et de facturation.
         target["email_subject"] = "Bienvenue sur Stockman : ajoutez vos produits"
         target["email_body"] = (
-            "Votre compte Stockman est prêt. " + trial_line + " "
+            "Votre compte Stockman est prêt. "
             "Commencez par une seule action : collez la liste de vos produits les plus vendus. "
-            "Stockman prépare votre catalogue, vous vérifiez, puis vous pourrez enregistrer votre première vente."
+            "Stockman prépare votre catalogue, vous vérifiez, puis vous pourrez enregistrer votre première vente. "
+            "Nous vous accompagnons pour créer vos produits et faire votre première vente : "
+            "répondez simplement à cet e-mail avec le mot AIDE et l'équipe Stockman vous aidera pas à pas."
         )
         await send_system_activation_email(user_doc, account_doc, target, {}, datetime.now(timezone.utc))
     except Exception as exc:
@@ -5989,7 +5983,7 @@ async def send_demo_conversion_email(session_doc: dict, now: datetime) -> None:
     })
     action_url = build_signed_app_open_link(deeplink, purpose="demo_conversion")
     subject = "Créez votre compte Stockman à partir de votre démo"
-    body = "Votre démo est terminée. Créez votre compte pour repartir sur un espace propre et continuer avec vos propres produits, clients et ventes."
+    body = "Votre démo est terminée. Créez votre compte pour repartir sur un espace propre et continuer avec vos propres produits, clients et ventes. Nous vous accompagnons pour créer vos produits et faire votre première vente : répondez simplement à cet e-mail avec le mot AIDE si vous voulez de l'aide pas à pas."
     unsubscribe_url = build_marketing_unsubscribe_link(email)
     reason = "Vous recevez cet e-mail parce que vous avez essayé la démo Stockman."
     web_url = get_web_app_base_url()
