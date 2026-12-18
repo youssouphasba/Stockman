@@ -29,6 +29,8 @@ export type StorefrontProduct = {
     quantity: number;
     unit?: string | null;
     image?: string | null;
+    // Variantes WebP redimensionnées (photos servies par Stockman seulement).
+    image_srcset?: string | null;
     // Galerie de photos, la première est la photo principale.
     images?: string[];
     // Options (Taille, Couleur…) et variantes vendables, quand le produit en a.

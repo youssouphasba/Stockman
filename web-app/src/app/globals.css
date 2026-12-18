@@ -916,3 +916,13 @@ body {
 [data-theme="light"] .group:hover .group-hover\:bg-white\/10 {
   background-color: #F1F5F9 !important;
 }
+
+/* Boutique Stockman Basic : focus clavier toujours visible (WCAG 2.4.7),
+   jamais masqué par l'en-tête collant (WCAG 2.4.11). */
+.stockman-basic {
+  scroll-padding-top: 96px;
+}
+.stockman-basic :focus-visible {
+  outline: 2px solid #0f172a;
+  outline-offset: 2px;
+}

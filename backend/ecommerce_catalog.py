@@ -13,7 +13,9 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
+import io
 import re
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -21,6 +23,13 @@ import product_variants
 
 # Au-delà, le catalogue public est tronqué et le signale (« catalog.truncated »).
 PUBLIC_CATALOG_LIMIT = 5000
+# Page de catalogue public : la vitrine ne télécharge plus tout le catalogue pour
+# chercher ou paginer. 60 produits au maximum par réponse (48 affichés par page).
+PUBLIC_PAGE_LIMIT = 60
+PUBLIC_PAGE_DEFAULT = 48
+# Largeurs servies pour les photos produits intégrées : cartes (320/640) et fiche (960).
+# La photo d'origine reste servie sans paramètre « w » (aperçus de partage, flux).
+PRODUCT_IMAGE_WIDTHS = (320, 640, 960)
 # Quand le commerçant masque le nombre de pièces en stock, la quantité publique devient ce plafond
 # d'achat constant : le panier reste borné sans révéler le stock réel, petit ou grand. Le serveur
 # refuse toujours une commande au-delà du stock réel, sans en donner le nombre.
@@ -84,6 +93,69 @@ def _version(updated_at: Any) -> str:
 def product_image_path(slug: str, product_id: str, updated_at: Any, index: int = 0) -> str:
     suffix = f"&i={index}" if index else ""
     return f"/api/public/ecommerce/{slug}/products/{product_id}/image?v={_version(updated_at)}{suffix}"
+
+
+def product_image_srcset(slug: str, product_id: str, updated_at: Any, index: int = 0) -> str:
+    """Variantes WebP redimensionnées d'une photo intégrée, pour « srcset »."""
+    base = product_image_path(slug, product_id, updated_at, index)
+    separator = "&" if "?" in base else "?"
+    return ", ".join(f"{base}{separator}w={width} {width}w" for width in PRODUCT_IMAGE_WIDTHS)
+
+
+def resize_product_image(data: bytes, width: int) -> Optional[Tuple[bytes, str]]:
+    """Photo produit redimensionnée en WebP, jamais agrandie.
+
+    Renvoie None si l'image est illisible ou déjà plus petite que la largeur
+    demandée : l'appelant sert alors l'original. Les métadonnées disparaissent
+    au réencodage, comme pour la bibliothèque de médias.
+    """
+    if width not in PRODUCT_IMAGE_WIDTHS:
+        return None
+    try:
+        from PIL import Image, ImageOps
+
+        with Image.open(io.BytesIO(data)) as source:
+            if source.format not in {"JPEG", "PNG", "WEBP", "GIF"}:
+                return None
+            image = ImageOps.exif_transpose(source)
+            if image.width <= width:
+                return None
+            has_alpha = image.mode in ("RGBA", "LA", "PA") or (image.mode == "P" and "transparency" in image.info)
+            image = image.convert("RGBA" if has_alpha else "RGB")
+            height = max(1, round(image.height * width / image.width))
+            resized = image.resize((width, height), Image.Resampling.LANCZOS)
+            buffer = io.BytesIO()
+            resized.save(buffer, format="WEBP", quality=82, method=4)
+            return buffer.getvalue(), "image/webp"
+    except Exception:
+        return None
+
+
+_ACCENT_CLASSES = {
+    "a": "[aàáâäãå]", "c": "[cç]", "e": "[eèéêë]", "i": "[iìíîï]",
+    "n": "[nñ]", "o": "[oòóôöõ]", "u": "[uùúûü]", "y": "[yýÿ]",
+    "oe": "(?:oe|œ)", "ae": "(?:ae|æ)",
+}
+
+
+def search_pattern(token: str) -> str:
+    """Motif Mongo insensible aux accents et à la casse, pour un mot de recherche."""
+    folded = "".join(
+        char for char in unicodedata.normalize("NFD", str(token or "").lower())
+        if not unicodedata.combining(char)
+    ).replace("œ", "oe").replace("æ", "ae")
+    parts: List[str] = []
+    index = 0
+    while index < len(folded):
+        pair = folded[index:index + 2]
+        if pair in ("oe", "ae"):
+            parts.append(_ACCENT_CLASSES[pair])
+            index += 2
+            continue
+        char = folded[index]
+        parts.append(_ACCENT_CLASSES.get(char, re.escape(char)))
+        index += 1
+    return "".join(parts)
 
 
 def image_kind(value: Any) -> Optional[str]:
@@ -300,27 +372,17 @@ class PublicCatalog:
             for row in rows
         }
 
-    async def list_products(
+    async def _shape_docs(
         self,
+        docs: List[Dict[str, Any]],
+        query: Dict[str, Any],
         owner_id: str,
         store_id: Optional[str],
-        show_out_of_stock: bool,
         slug: str,
         inline_images: bool = False,
         show_stock_quantity: bool = True,
-    ) -> Dict[str, Any]:
-        """Catalogue public trié par nom. inline_images : photos recopiées telles quelles (aperçu privé,
-        dont le site peut ne pas être en ligne et donc ne pas servir les photos par adresse)."""
-        query = public_products_query(owner_id, store_id, show_out_of_stock)
-        projection = dict(_LIST_FIELDS)
-        if inline_images:
-            projection["image"] = 1
-            projection["images"] = 1
-        docs = await self.db.products.find(query, projection).sort("name", 1).limit(PUBLIC_CATALOG_LIMIT).to_list(PUBLIC_CATALOG_LIMIT)
-        total = len(docs)
-        if total >= PUBLIC_CATALOG_LIMIT:
-            total = await self.db.products.count_documents(query)
-
+    ) -> List[Dict[str, Any]]:
+        """Forme publique d'une liste de fiches déjà lues (photos par adresse)."""
         images: Dict[str, Optional[str]] = {}
         galleries: Dict[str, List[Optional[str]]] = {}
         if inline_images:
@@ -374,7 +436,147 @@ class PublicCatalog:
             )
             for doc in docs
         ]
+        for product, doc in zip(products, docs):
+            # Variantes WebP seulement pour les photos intégrées servies par Stockman :
+            # une adresse externe garde son image telle quelle, sans srcset inventé.
+            image = product.get("image") or ""
+            if image.startswith("/api/public/ecommerce/") and "/image?" in image:
+                product["image_srcset"] = product_image_srcset(
+                    slug, doc.get("product_id"), doc.get("updated_at"))
+            else:
+                product["image_srcset"] = None
+        return products
+
+    async def list_products(
+        self,
+        owner_id: str,
+        store_id: Optional[str],
+        show_out_of_stock: bool,
+        slug: str,
+        inline_images: bool = False,
+        show_stock_quantity: bool = True,
+    ) -> Dict[str, Any]:
+        """Catalogue public trié par nom. inline_images : photos recopiées telles quelles (aperçu privé,
+        dont le site peut ne pas être en ligne et donc ne pas servir les photos par adresse)."""
+        query = public_products_query(owner_id, store_id, show_out_of_stock)
+        projection = dict(_LIST_FIELDS)
+        if inline_images:
+            projection["image"] = 1
+            projection["images"] = 1
+        docs = await self.db.products.find(query, projection).sort("name", 1).limit(PUBLIC_CATALOG_LIMIT).to_list(PUBLIC_CATALOG_LIMIT)
+        total = len(docs)
+        if total >= PUBLIC_CATALOG_LIMIT:
+            total = await self.db.products.count_documents(query)
+        products = await self._shape_docs(
+            docs, query, owner_id, store_id, slug,
+            inline_images=inline_images, show_stock_quantity=show_stock_quantity)
         return {"products": products, "total": total, "truncated": total > len(products)}
+
+    async def _category_facets(self, owner_id: str, query: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Catégories du catalogue publié avec leur nombre de produits, pour les filtres."""
+        counts: Dict[str, int] = {}
+        if hasattr(self.db.products, "aggregate"):
+            pipeline = [
+                {"$match": query},
+                {"$group": {"_id": "$category_id", "count": {"$sum": 1}}},
+            ]
+            rows = await self.db.products.aggregate(pipeline).to_list(500)
+            counts = {str(row.get("_id")): int(row.get("count") or 0)
+                      for row in rows if row.get("_id")}
+        else:
+            docs = await self.db.products.find(
+                query, {"_id": 0, "category_id": 1}).to_list(PUBLIC_CATALOG_LIMIT)
+            for doc in docs:
+                if doc.get("category_id"):
+                    key = str(doc["category_id"])
+                    counts[key] = counts.get(key, 0) + 1
+        if not counts:
+            return []
+        names = await self._category_names(
+            owner_id, [{"category_id": key} for key in counts])
+        facets = [{"name": names[key], "count": counts[key]}
+                  for key in counts if names.get(key)]
+        return sorted(facets, key=lambda item: item["name"].lower())
+
+    async def list_page(
+        self,
+        owner_id: str,
+        store_id: Optional[str],
+        show_out_of_stock: bool,
+        slug: str,
+        *,
+        query_text: str = "",
+        category: Optional[str] = None,
+        max_price: Optional[float] = None,
+        in_stock_only: bool = False,
+        sort: str = "name",
+        offset: int = 0,
+        limit: int = PUBLIC_PAGE_DEFAULT,
+        show_stock_quantity: bool = True,
+    ) -> Dict[str, Any]:
+        """Une page du catalogue public, cherchée et filtrée côté serveur.
+
+        La recherche ignore accents et casse, chaque mot doit se retrouver dans
+        le nom, la description ou la catégorie. Réponse bornée à
+        PUBLIC_PAGE_LIMIT produits, quel que soit le catalogue.
+        """
+        base_query = public_products_query(owner_id, store_id, show_out_of_stock)
+        conditions: List[Dict[str, Any]] = list(base_query.get("$and") or [])
+        if in_stock_only:
+            conditions.append({"$or": [{"quantity": {"$gt": 0}},
+                                       {"variants.quantity": {"$gt": 0}}]})
+        if max_price is not None and max_price >= 0:
+            conditions.append({"$or": [{"selling_price": {"$lte": max_price}},
+                                       {"variants.selling_price": {"$lte": max_price}}]})
+        if category:
+            pattern = f"^{search_pattern(category.strip())}$"
+            rows = await self.db.categories.find(
+                {"user_id": owner_id, "name": {"$regex": pattern, "$options": "i"}},
+                {"_id": 0, "category_id": 1}).to_list(50)
+            ids = [row.get("category_id") for row in rows if row.get("category_id")]
+            # Catégorie inconnue : page vide explicite, jamais tout le catalogue.
+            conditions.append({"category_id": {"$in": ids}} if ids
+                              else {"category_id": {"$in": ["__aucune__"]}})
+        tokens = [token for token in re.split(r"\s+", str(query_text or "").strip()) if token][:6]
+        for token in tokens:
+            pattern = search_pattern(token[:60])
+            if not pattern:
+                continue
+            rows = await self.db.categories.find(
+                {"user_id": owner_id, "name": {"$regex": pattern, "$options": "i"}},
+                {"_id": 0, "category_id": 1}).to_list(50)
+            category_ids = [row.get("category_id") for row in rows if row.get("category_id")]
+            options: List[Dict[str, Any]] = [
+                {"name": {"$regex": pattern, "$options": "i"}},
+                {"description": {"$regex": pattern, "$options": "i"}},
+            ]
+            if category_ids:
+                options.append({"category_id": {"$in": category_ids}})
+            conditions.append({"$or": options})
+        query = {**base_query, "$and": conditions}
+        sort_field, direction = {
+            "name": ("name", 1),
+            "price_asc": ("selling_price", 1),
+            "price_desc": ("selling_price", -1),
+            "newest": ("created_at", -1),
+        }.get(sort, ("name", 1))
+        limit = max(1, min(int(limit or PUBLIC_PAGE_DEFAULT), PUBLIC_PAGE_LIMIT))
+        offset = max(0, min(int(offset or 0), 100000))
+        total = await self.db.products.count_documents(query)
+        docs = await (self.db.products.find(query, dict(_LIST_FIELDS))
+                      .sort(sort_field, direction).skip(offset).limit(limit)
+                      .to_list(limit))
+        products = await self._shape_docs(
+            docs, query, owner_id, store_id, slug,
+            show_stock_quantity=show_stock_quantity)
+        return {
+            "products": products,
+            "total": total,
+            "offset": offset,
+            "limit": limit,
+            "has_more": offset + len(products) < total,
+            "categories": await self._category_facets(owner_id, base_query),
+        }
 
     async def get_product(
         self,
@@ -418,6 +620,7 @@ class PublicCatalog:
         show_out_of_stock: bool,
         product_id: str,
         index: int = 0,
+        width: Optional[int] = None,
     ) -> Optional[Dict[str, Any]]:
         """Photo d'un produit publié : {data, media_type, etag} ou {redirect} pour une adresse web.
 
@@ -439,7 +642,12 @@ class PublicCatalog:
         if not decoded:
             return None
         data, media_type = decoded
-        return {"data": data, "media_type": media_type, "etag": hashlib.sha256(data).hexdigest()[:32]}
+        if width:
+            resized = resize_product_image(data, int(width))
+            if resized:
+                data, media_type = resized
+        return {"data": data, "media_type": media_type,
+                "etag": hashlib.sha256(data).hexdigest()[:32]}
 
     async def sitemap_products(self, owner_id: str, store_id: Optional[str], show_out_of_stock: bool) -> List[Dict[str, Any]]:
         query = public_products_query(owner_id, store_id, show_out_of_stock)

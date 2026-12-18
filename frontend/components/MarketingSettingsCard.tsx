@@ -4,6 +4,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import * as WebBrowser from 'expo-web-browser';
 import { ecommerce } from '../services/api';
+import AdsCampaignsCard from './AdsCampaignsCard';
 
 type Props = {
   canEdit: boolean;
@@ -203,6 +204,8 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
           </View>
         );
       })}
+
+      <AdsCampaignsCard canEdit={canEdit} onFeedback={onFeedback} />
 
       <Text style={[label, { fontSize: FontSize.md }]}>Vos pixels et canaux</Text>
       {draft.channels.map((item: any) => {

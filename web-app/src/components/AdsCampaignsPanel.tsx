@@ -1,0 +1,228 @@
+'use client';
+
+// Campagnes publicitaires guidées : le commerçant prépare son brouillon
+// (produit, objectif, budget saisi par lui, durée, zone), puis l'exporte ou
+// l'ouvre dans la plateforme où il paie directement. Aucun budget proposé,
+// aucune création par API tant que les permissions ne sont pas accordées.
+import React, { useCallback, useEffect, useState } from 'react';
+import { ecommerce as ecommerceApi } from '../services/api';
+
+type Props = {
+    canEdit: boolean;
+    onNotice: (tone: 'success' | 'error', message: string) => void;
+};
+
+const inputClass = 'w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none focus:border-primary';
+
+export default function AdsCampaignsPanel({ canEdit, onNotice }: Props) {
+    const [data, setData] = useState<any>(null);
+    const [busy, setBusy] = useState(false);
+    const [form, setForm] = useState({
+        provider: 'meta', objective: 'whatsapp_messages', product_id: '',
+        name: '', budget_amount: '', budget_type: 'daily', duration_days: '',
+        start_date: '', target_countries: '', target_city: '',
+    });
+
+    const load = useCallback(async () => {
+        try {
+            const result = await ecommerceApi.getAdsCampaigns();
+            setData(result);
+            setForm((current) => ({
+                ...current,
+                product_id: current.product_id || result.products?.[0]?.product_id || '',
+                target_countries: current.target_countries || result.options?.country_code || '',
+            }));
+        } catch (error: any) {
+            onNotice('error', error?.message || 'Campagnes guidées indisponibles.');
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => { void load(); }, [load]);
+
+    if (!data) return <p className="text-sm text-slate-300">Chargement des campagnes guidées…</p>;
+
+    const providers = data.options?.providers || [];
+    const provider = providers.find((item: any) => item.provider === form.provider) || providers[0];
+    const patch = (values: Partial<typeof form>) => setForm((current) => ({ ...current, ...values }));
+
+    const create = async () => {
+        if (!form.budget_amount.trim()) {
+            onNotice('error', 'Saisissez votre budget : Stockman ne propose aucun montant à votre place.');
+            return;
+        }
+        if (!form.duration_days.trim()) {
+            onNotice('error', 'Saisissez la durée de la campagne, en jours.');
+            return;
+        }
+        setBusy(true);
+        try {
+            await ecommerceApi.createAdsCampaignDraft({
+                provider: form.provider,
+                objective: form.objective,
+                product_id: form.product_id,
+                name: form.name.trim() || null,
+                budget_amount: Number(form.budget_amount.replace(',', '.')),
+                budget_type: form.budget_type,
+                duration_days: Number(form.duration_days),
+                start_date: form.start_date || null,
+                target_countries: form.target_countries.split(/[,\s]+/).filter(Boolean),
+                target_city: form.target_city.trim() || null,
+            });
+            onNotice('success', 'Brouillon de campagne enregistré. Rien n’est dépensé : exportez-le ou ouvrez la plateforme pour le créer avec votre compte.');
+            await load();
+        } catch (error: any) {
+            onNotice('error', error?.message || 'Brouillon impossible à enregistrer.');
+        } finally { setBusy(false); }
+    };
+
+    const download = async (draft: any) => {
+        try {
+            const exported = await ecommerceApi.exportAdsCampaignDraft(draft.draft_id, 'json');
+            const blob = new Blob([JSON.stringify(exported, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${draft.draft_id}.json`;
+            link.click();
+            URL.revokeObjectURL(url);
+        } catch (error: any) {
+            onNotice('error', error?.message || 'Export impossible.');
+        }
+    };
+
+    return (
+        <section aria-label="Campagnes publicitaires guidées" className="space-y-3">
+            <h4 className="text-sm font-black uppercase tracking-widest text-white">Préparer une campagne</h4>
+            <p className="text-sm leading-6 text-slate-300">{data.options?.note_fr}</p>
+            <p className="text-sm leading-6 text-slate-300">
+                Choisissez le produit, l’objectif, votre budget, la durée et la zone. Stockman
+                prépare le brouillon avec le lien de votre produit ; vous créez ensuite la
+                campagne dans la plateforme, avec votre compte et votre moyen de paiement.
+            </p>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-sm text-slate-300">
+                    Plateforme
+                    <select value={form.provider} disabled={!canEdit} className={`${inputClass} mt-1`}
+                        onChange={(event) => {
+                            const next = providers.find((item: any) => item.provider === event.target.value);
+                            patch({ provider: event.target.value, objective: next?.objectives?.[0]?.id || '' });
+                        }}>
+                        {providers.map((item: any) => (
+                            <option key={item.provider} value={item.provider}
+                                disabled={item.availability?.status === 'unavailable'}>
+                                {item.label_fr}{item.availability?.status === 'unavailable' ? ' (indisponible ici)' : ''}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <label className="text-sm text-slate-300">
+                    Objectif
+                    <select value={form.objective} disabled={!canEdit} className={`${inputClass} mt-1`}
+                        onChange={(event) => patch({ objective: event.target.value })}>
+                        {(provider?.objectives || []).map((item: any) => (
+                            <option key={item.id} value={item.id}>{item.fr}</option>
+                        ))}
+                    </select>
+                </label>
+                <label className="text-sm text-slate-300">
+                    Produit à promouvoir
+                    <select value={form.product_id} disabled={!canEdit} className={`${inputClass} mt-1`}
+                        onChange={(event) => patch({ product_id: event.target.value })}>
+                        {(data.products || []).map((item: any) => (
+                            <option key={item.product_id} value={item.product_id}>
+                                {item.name}{item.available ? '' : ' (rupture)'}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <label className="text-sm text-slate-300">
+                    Nom de la campagne (facultatif)
+                    <input value={form.name} disabled={!canEdit} className={`${inputClass} mt-1`}
+                        onChange={(event) => patch({ name: event.target.value })} />
+                </label>
+                <label className="text-sm text-slate-300">
+                    Votre budget *
+                    <input value={form.budget_amount} disabled={!canEdit} inputMode="decimal"
+                        placeholder="Montant saisi par vous" className={`${inputClass} mt-1`}
+                        onChange={(event) => patch({ budget_amount: event.target.value })} />
+                </label>
+                <label className="text-sm text-slate-300">
+                    Budget par jour ou total ?
+                    <select value={form.budget_type} disabled={!canEdit} className={`${inputClass} mt-1`}
+                        onChange={(event) => patch({ budget_type: event.target.value })}>
+                        <option value="daily">Par jour</option>
+                        <option value="total">Pour toute la campagne</option>
+                    </select>
+                </label>
+                <label className="text-sm text-slate-300">
+                    Durée (jours) *
+                    <input value={form.duration_days} disabled={!canEdit} inputMode="numeric"
+                        placeholder="Nombre de jours saisi par vous" className={`${inputClass} mt-1`}
+                        onChange={(event) => patch({ duration_days: event.target.value })} />
+                </label>
+                <label className="text-sm text-slate-300">
+                    Date de début (facultative)
+                    <input type="date" value={form.start_date} disabled={!canEdit}
+                        className={`${inputClass} mt-1`}
+                        onChange={(event) => patch({ start_date: event.target.value })} />
+                </label>
+                <label className="text-sm text-slate-300">
+                    Zone visée (codes pays, ex. SN, FR) *
+                    <input value={form.target_countries} disabled={!canEdit}
+                        className={`${inputClass} mt-1`}
+                        onChange={(event) => patch({ target_countries: event.target.value })} />
+                </label>
+                <label className="text-sm text-slate-300">
+                    Ville (facultative)
+                    <input value={form.target_city} disabled={!canEdit}
+                        className={`${inputClass} mt-1`}
+                        onChange={(event) => patch({ target_city: event.target.value })} />
+                </label>
+            </div>
+
+            {provider?.availability?.note_fr && (
+                <p className="text-sm leading-6 text-slate-300">{provider.availability.note_fr}</p>
+            )}
+            {provider?.api_creation && !provider.api_creation.can_create_api && (
+                <div className="rounded-2xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm leading-6 text-amber-100">
+                    <p className="font-bold">Création automatique depuis Stockman : fermée pour le moment.</p>
+                    {(provider.api_creation.reasons_fr || []).map((reason: string) => (
+                        <p key={reason} className="mt-1">{reason}</p>
+                    ))}
+                </div>
+            )}
+
+            <button type="button" disabled={!canEdit || busy || !form.product_id} onClick={() => void create()}
+                className="rounded-2xl border border-white/15 px-5 py-3 font-black text-white disabled:opacity-50">
+                Enregistrer le brouillon
+            </button>
+
+            {(data.drafts || []).map((draft: any) => (
+                <div key={draft.draft_id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-300">
+                    <p className="font-black text-white">{draft.name}</p>
+                    <p>
+                        {draft.provider_label_fr} · {draft.product_name} · budget {draft.budget_amount} {draft.currency}
+                        {draft.budget_type === 'daily' ? ' par jour' : ' au total'} · {draft.duration_days} jour(s)
+                        du {draft.start_date} au {draft.end_date} · zone {(draft.target_countries || []).join(', ')}
+                        {draft.target_city ? ` (${draft.target_city})` : ''}
+                    </p>
+                    <p className="break-all">Lien du produit : {draft.destination_url}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                        <button type="button" onClick={() => void download(draft)}
+                            className="rounded-xl border border-white/15 px-4 py-2 font-bold text-white">
+                            Exporter le brouillon
+                        </button>
+                        {draft.open_url && (
+                            <a href={draft.open_url} target="_blank" rel="noreferrer"
+                                className="rounded-xl bg-primary px-4 py-2 font-black text-white">
+                                Ouvrir {draft.provider_label_fr}
+                            </a>
+                        )}
+                    </div>
+                </div>
+            ))}
+        </section>
+    );
+}
