@@ -6,6 +6,8 @@ export type StorefrontVariant = {
     name: string;
     option_values: string[];
     selling_price: number;
+    compare_at_price?: number | null;
+    weight_kg?: number | null;
     quantity: number;
     available: boolean;
     image?: string | null;
@@ -21,6 +23,9 @@ export type StorefrontProduct = {
     name: string;
     description?: string | null;
     selling_price: number;
+    // Prix barré saisi par le commerçant, affiché seulement s'il dépasse le prix de vente.
+    compare_at_price?: number | null;
+    weight_kg?: number | null;
     quantity: number;
     unit?: string | null;
     image?: string | null;
@@ -67,6 +72,21 @@ export type StorefrontSite = {
     denkma_delivery?: boolean;
     // Livraison Boxtal : offres en point relais ou à domicile du compte Boxtal du commerçant.
     boxtal_delivery?: boolean;
+    // Livraison générique du commerçant : zones, retrait, local. Le devis serveur donne les prix.
+    merchant_delivery?: {
+        enabled: boolean;
+        has_shipping: boolean;
+        has_local: boolean;
+        has_pickup: boolean;
+        pickup_name?: string | null;
+        local_name?: string | null;
+        free_over?: number | null;
+    } | null;
+    // Promotions automatiques annoncées ; les codes ne sont jamais dévoilés.
+    promotions?: {
+        has_codes: boolean;
+        automatic: { title: string; kind: string; value?: number | null; min_subtotal?: number | null; min_quantity?: number | null }[];
+    } | null;
     // Faux : « Disponible » sans nombre exact, et pas de badge « Plus que X ».
     show_stock_quantity?: boolean;
     // Pixels du commerçant seulement (aucun pixel Stockman), chargés après consentement.

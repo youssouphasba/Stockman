@@ -49,6 +49,7 @@ import MarketingSettingsCard from '../../components/MarketingSettingsCard';
 import EcommercePaymentCard from '../../components/EcommercePaymentCard';
 import DenkmaSettingsCard from '../../components/DenkmaSettingsCard';
 import BoxtalSettingsCard from '../../components/BoxtalSettingsCard';
+import ShippingPromotionsCard from '../../components/ShippingPromotionsCard';
 import StripeConnectCard from '../../components/StripeConnectCard';
 import InvoiceLegalFields from '../../components/InvoiceLegalFields';
 import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../../utils/invoiceLegal';
@@ -1466,6 +1467,7 @@ export default function SettingsScreen() {
             />
             <DenkmaSettingsCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} />
             <BoxtalSettingsCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} onStatusChange={(status) => setBoxtalReady(Boolean(status?.connected && status.enabled && status.setup_complete))} />
+            <ShippingPromotionsCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} />
           </EcommerceStep>
 
           <EcommerceStep

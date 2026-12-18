@@ -27,6 +27,8 @@ export function withVariant(product: StorefrontProduct, variant: StorefrontVaria
         variant_id: variant.variant_id,
         variant_name: variant.name,
         selling_price: variant.selling_price,
+        compare_at_price: variant.compare_at_price ?? null,
+        weight_kg: variant.weight_kg ?? product.weight_kg ?? null,
         quantity: variant.quantity,
         available: variant.available,
         image: variant.image || product.image,

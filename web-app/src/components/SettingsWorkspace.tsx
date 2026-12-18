@@ -45,6 +45,7 @@ import StripeConnectPanel from './StripeConnectPanel';
 import type { StripeConnectStatus } from '../services/api';
 import DenkmaSettingsPanel from './DenkmaSettingsPanel';
 import BoxtalSettingsPanel from './BoxtalSettingsPanel';
+import ShippingPromotionsPanel from './ShippingPromotionsPanel';
 import MarketingSettingsPanel from './MarketingSettingsPanel';
 import InvoiceLegalFields from './InvoiceLegalFields';
 import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../utils/invoiceLegal';
@@ -1011,6 +1012,11 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent la livraison Boxtal depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier la livraison Boxtal."}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
                                         onStatusChange={(status) => setBoxtalReady(Boolean(status?.connected && status.enabled && status.setup_complete))}
+                                    />
+                                    <ShippingPromotionsPanel
+                                        canEdit={canManageOrgSettings && !webConsultationOnly}
+                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent la livraison et les promotions depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier la livraison et les promotions."}
+                                        onNotice={(tone, message) => setBanner({ tone, message })}
                                     />
                                 </EcommerceStep>
 

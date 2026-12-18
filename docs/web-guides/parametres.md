@@ -112,3 +112,14 @@ On y trouve notamment :
 | Comment savoir si une sauvegarde a bien fonctionne ? | Les reglages importants affichent maintenant une confirmation visuelle apres enregistrement. |
 | Pourquoi le test push echoue parfois ? | Si Expo, FCM ou la configuration du terminal ne sont pas corrects, l'application affiche maintenant l'erreur reelle. |
 | Est-ce qu'un changement de boutique efface mes actions offline ? | Non, la file locale deja en attente est preservee. |
+
+### Livraison de la boutique et promotions
+
+Dans l'étape « Livraison » de la boutique en ligne, la section « Livraison de
+la boutique (zones, retrait, local) » règle vos propres zones (pays, régions,
+villes, préfixes de code postal ; la plus précise gagne), vos tarifs (forfait,
+poids, montant du panier), le franco de port saisi, le retrait et la livraison
+locale, en plus de Boxtal et Denkma. La section « Promotions et codes promo »
+règle codes et remises automatiques (dates, limites, minimum, produits ou
+catégories, cumul explicite) et affiche le suivi : usage, remises, panier
+moyen et modes de livraison. Le serveur recalcule tout à la commande.

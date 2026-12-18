@@ -197,12 +197,20 @@ def normalize_variants(
             raise VariantError(f"Le stock de la variante « {name} » ne peut pas être négatif.")
         selling_price = entry.get("selling_price")
         purchase_price = entry.get("purchase_price")
+        compare_at_price = entry.get("compare_at_price")
+        weight_kg = entry.get("weight_kg")
         selling_price = None if selling_price is None else _number(selling_price, "le prix de la variante")
         purchase_price = None if purchase_price is None else _number(purchase_price, "le coût de la variante")
         if selling_price is not None and selling_price < 0:
             raise VariantError(f"Le prix de la variante « {name} » ne peut pas être négatif.")
         if purchase_price is not None and purchase_price < 0:
             raise VariantError(f"Le coût de la variante « {name} » ne peut pas être négatif.")
+        compare_at_price = None if compare_at_price is None else _number(compare_at_price, "le prix barré de la variante")
+        if compare_at_price is not None and compare_at_price < 0:
+            raise VariantError(f"Le prix barré de la variante « {name} » ne peut pas être négatif.")
+        weight_kg = None if weight_kg is None else _number(weight_kg, "le poids de la variante")
+        if weight_kg is not None and weight_kg < 0:
+            raise VariantError(f"Le poids de la variante « {name} » ne peut pas être négatif.")
 
         sku = _clean_text(entry.get("sku"), MAX_SKU) or None
         barcode = _clean_text(entry.get("barcode"), MAX_SKU) or None
@@ -235,6 +243,8 @@ def normalize_variants(
             "quantity": quantity,
             "purchase_price": purchase_price,
             "selling_price": selling_price,
+            "compare_at_price": compare_at_price,
+            "weight_kg": weight_kg,
             "image_index": image_index,
             "is_active": entry.get("is_active") is not False,
         })
@@ -273,6 +283,46 @@ def variant_purchase_price(product: Mapping[str, Any], variant: Mapping[str, Any
     return _number(price, "le coût de la variante")
 
 
+def variant_compare_at_price(product: Mapping[str, Any], variant: Mapping[str, Any]) -> Optional[float]:
+    """Prix barré saisi, seulement s'il dépasse le prix de vente effectif."""
+    raw = variant.get("compare_at_price")
+    if raw is None:
+        raw = product.get("compare_at_price")
+    if raw is None:
+        return None
+    compare = _number(raw, "le prix barré")
+    return compare if compare > variant_selling_price(product, variant) else None
+
+
+def variant_weight_kg(product: Mapping[str, Any], variant: Mapping[str, Any]) -> Optional[float]:
+    raw = variant.get("weight_kg")
+    if raw is None:
+        raw = product.get("weight_kg")
+    if raw is None:
+        return None
+    weight = _number(raw, "le poids")
+    return weight if weight > 0 else None
+
+
+def product_weight_kg(product: Mapping[str, Any], variant: Optional[Mapping[str, Any]] = None) -> Optional[float]:
+    if variant:
+        return variant_weight_kg(product, variant)
+    raw = product.get("weight_kg")
+    if raw is None:
+        return None
+    weight = _number(raw, "le poids")
+    return weight if weight > 0 else None
+
+
+def product_compare_at_price(product: Mapping[str, Any]) -> Optional[float]:
+    raw = product.get("compare_at_price")
+    if raw is None:
+        return None
+    compare = _number(raw, "le prix barré")
+    selling = _number(product.get("selling_price"), "le prix du produit")
+    return compare if compare > selling > 0 else None
+
+
 def public_variants(product: Mapping[str, Any], *, show_stock_quantity: bool = True, purchase_cap: float = 20) -> List[Dict[str, Any]]:
     """Variantes publiables : prix effectif et disponibilité, sans coût ni SKU interne.
 
@@ -292,6 +342,8 @@ def public_variants(product: Mapping[str, Any], *, show_stock_quantity: bool = T
             "name": variant.get("name"),
             "option_values": list(variant.get("option_values") or []),
             "selling_price": price,
+            "compare_at_price": variant_compare_at_price(product, variant),
+            "weight_kg": variant_weight_kg(product, variant),
             "quantity": public_quantity,
             "available": available,
             "image_index": variant.get("image_index"),
@@ -341,6 +393,15 @@ def normalize_product_commerce(payload: Dict[str, Any], *, current: Optional[Map
             positive = [price for price in prices if price > 0]
             if positive:
                 result["selling_price"] = min(positive)
+    for field, label in (("compare_at_price", "le prix barré"), ("weight_kg", "le poids")):
+        raw = result.get(field, current.get(field))
+        if raw is None or raw == "":
+            result[field] = None
+        else:
+            number = _number(raw, label)
+            if number < 0:
+                raise VariantError(f"{label.capitalize()} ne peut pas être négatif.")
+            result[field] = number or None
     return result
 
 

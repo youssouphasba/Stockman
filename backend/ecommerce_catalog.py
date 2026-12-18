@@ -38,6 +38,8 @@ _LIST_FIELDS = {
     "name": 1,
     "description": 1,
     "selling_price": 1,
+    "compare_at_price": 1,
+    "weight_kg": 1,
     "quantity": 1,
     "unit": 1,
     "category_id": 1,
@@ -182,6 +184,12 @@ def shape_product(
         "name": doc.get("name"),
         "description": doc.get("description"),
         "selling_price": selling_price,
+        "compare_at_price": (
+            min(variant["compare_at_price"] for variant in variants if variant.get("compare_at_price"))
+            if variants and any(variant.get("compare_at_price") for variant in variants)
+            else product_variants.product_compare_at_price(doc)
+        ),
+        "weight_kg": product_variants.product_weight_kg(doc),
         "quantity": public_quantity,
         "unit": doc.get("unit") or "piece",
         "image": gallery[0] if gallery else image,

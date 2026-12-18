@@ -119,6 +119,8 @@ import ecommerce_payment
 import ecommerce_marketing
 import restaurant_payments
 import ecommerce_sale
+import ecommerce_shipping
+import ecommerce_promotions
 import product_variants
 from ecommerce_catalog import PRODUCT_ID_PATTERN, PublicCatalog
 import finance_report
@@ -1986,8 +1988,20 @@ class PublicBoxtalParcelPoint(BaseModel):
     city: str = Field(default="", max_length=120)
 
 
+class PublicMerchantDestination(BaseModel):
+    country: str = Field(default="", max_length=2)
+    region: str = Field(default="", max_length=120)
+    city: str = Field(default="", max_length=120)
+    postal_code: str = Field(default="", max_length=20)
+    address: str = Field(default="", max_length=500)
+
+
 class PublicEcommerceDeliveryChoice(BaseModel):
-    provider: Literal["denkma", "boxtal"] = "denkma"
+    provider: Literal["denkma", "boxtal", "merchant"] = "denkma"
+    # Livraison générique du commerçant : mode choisi dans le devis serveur et destination.
+    # Les frais sont toujours recalculés côté serveur ; un mode non proposé est refusé.
+    option_id: Optional[str] = Field(default=None, max_length=80)
+    destination: Optional[PublicMerchantDestination] = None
     # Denkma : position ou point relais confirmé sur la page Denkma.
     destination_session_id: Optional[str] = Field(default=None, min_length=3, max_length=80, pattern="^[A-Za-z0-9_-]+$")
     # Boxtal : offre choisie, adresse structurée et point relais éventuel.
@@ -2016,11 +2030,24 @@ class PublicEcommerceOrderCreate(BaseModel):
     items: List[PublicEcommerceOrderItem]
     # Livraison Denkma : position ou point relais confirmé sur la page Denkma, sans adresse écrite.
     delivery: Optional[PublicEcommerceDeliveryChoice] = None
+    # Code promo saisi par le client ; le serveur juge seul son éligibilité.
+    promo_code: Optional[str] = Field(default=None, max_length=40)
     # Choix du client quand la boutique affiche un compte Wave ou Orange Money ; absent sur une page ouverte avant le réglage.
     payment_method: Optional[Literal["wave", "orange_money", "on_delivery", "stripe"]] = None
     # Provenance de la visite (UTM et référent) et session boutique, pour le suivi du commerçant.
     attribution: Optional[PublicAttribution] = None
     session_id: Optional[str] = Field(default=None, max_length=80, pattern="^[A-Za-z0-9_-]+$")
+
+
+class PublicCheckoutQuoteRequest(BaseModel):
+    items: List[PublicEcommerceOrderItem]
+    destination: Optional[PublicMerchantDestination] = None
+    delivery_option_id: Optional[str] = Field(default=None, max_length=80)
+    # Frais Boxtal ou Denkma déjà devisés par leur parcours, pour la remise livraison offerte.
+    external_delivery_fee: Optional[float] = Field(default=None, ge=0)
+    promo_code: Optional[str] = Field(default=None, max_length=40)
+    customer_email: Optional[EmailStr] = None
+    customer_phone: Optional[str] = Field(default=None, max_length=40)
 
 
 class PublicEcommercePaymentToken(BaseModel):
@@ -2181,6 +2208,9 @@ class PublicEcommerceOrderResponse(BaseModel):
     status: str
     total_amount: float
     delivery_fee: float = 0
+    discount_amount: float = 0
+    shipping_discount_amount: float = 0
+    discounts: List[Dict[str, Any]] = Field(default_factory=list)
     amount_due: Optional[float] = None
     # État du paiement, et jeton remis au seul client pour le suivre depuis la boutique.
     payment: Optional[Dict[str, Any]] = None
@@ -3023,26 +3053,7 @@ async def upsert_ecommerce_contact_customer(
     return customer.customer_id
 
 
-@app.post("/api/public/ecommerce/{slug}/orders", response_model=PublicEcommerceOrderResponse)
-@limiter.limit("10/minute")
-async def create_public_ecommerce_order(
-    request: Request,
-    payload: PublicEcommerceOrderCreate,
-    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
-):
-    account_doc = await get_public_ecommerce_account_by_slug(slug)
-    if not payload.items:
-        raise HTTPException(status_code=400, detail="Le panier est vide")
-    try:
-        # Seul Denkma retire le paiement à la livraison ; avec Boxtal, le commerçant
-        # expédie et encaisse selon son réglage, le paiement à la livraison reste proposé.
-        payment_method = ecommerce_payment.choose_method(
-            account_doc, payload.payment_method,
-            denkma_delivery=bool(payload.delivery and payload.delivery.provider == "denkma"),
-        )
-    except PaymentError as exc:
-        raise HTTPException(status_code=exc.status, detail=exc.message)
-
+async def _resolve_ecommerce_store(account_doc: Dict[str, Any]) -> Tuple[str, Optional[str], Optional[Dict[str, Any]]]:
     owner_id = account_doc.get("owner_user_id")
     store_id = account_doc.get("ecommerce_default_store_id")
     store_doc = None
@@ -3051,17 +3062,20 @@ async def create_public_ecommerce_order(
     if not store_doc:
         store_doc = await db.stores.find_one({"user_id": owner_id}, {"_id": 0})
         store_id = (store_doc or {}).get("store_id")
-    if not store_id:
-        raise HTTPException(status_code=404, detail="Boutique en ligne introuvable")
+    return owner_id, store_id, store_doc
 
-    # Lignes regroupées par produit ET variante : deux tailles du même produit
-    # restent deux lignes, chacune revérifiée en prix et en stock côté serveur.
+
+async def _checkout_lines(owner_id: str, store_id: str, items: List[PublicEcommerceOrderItem]) -> Dict[str, Any]:
+    """Lignes du panier revérifiées côté serveur : prix, stock, poids, catégorie.
+
+    Renvoie les lignes de commande, le sous-total en centimes et le poids total
+    (None si un article n'a pas de poids saisi : aucun poids n'est inventé).
+    """
     requested: Dict[Any, float] = {}
-    for item in payload.items:
+    for item in items:
         key = (item.product_id, (item.variant_id or "").strip() or None)
         requested[key] = requested.get(key, 0) + float(item.quantity)
     requested_product_ids = sorted({product_id for product_id, _variant_id in requested})
-
     products = await db.products.find(
         {
             "product_id": {"$in": requested_product_ids},
@@ -3073,7 +3087,10 @@ async def create_public_ecommerce_order(
     ).to_list(len(requested_product_ids))
     products_by_id = {product.get("product_id"): product for product in products}
     order_items = []
-    total_amount = 0.0
+    promo_lines = []
+    subtotal_cents = 0
+    total_weight = 0.0
+    weight_known = True
     for (product_id, variant_id), quantity in requested.items():
         product = products_by_id.get(product_id)
         if not product:
@@ -3094,30 +3111,264 @@ async def create_public_ecommerce_order(
         )
         if unit_price <= 0:
             raise HTTPException(status_code=400, detail=f"Un produit du panier n'est plus disponible : {label}")
-        line_total = round(unit_price * quantity, 2)
-        total_amount += line_total
+        # Quantités fractionnaires possibles (vente au poids) : total de ligne arrondi au centime.
+        line_cents = ecommerce_shipping.to_cents(round(unit_price * quantity, 2))
+        subtotal_cents += line_cents
+        weight = product_variants.product_weight_kg(product, variant)
+        if weight is None:
+            weight_known = False
+        else:
+            total_weight += weight * quantity
         order_items.append({
             "product_id": product_id,
             "product_name": product.get("name"),
             "variant_id": variant.get("variant_id") if variant else None,
             "variant_name": variant.get("name") if variant else None,
             "variant_sku": variant.get("sku") if variant else None,
+            "category_id": product.get("category_id"),
             "quantity": quantity,
             "unit_price": unit_price,
-            "total": line_total,
+            "compare_at_price": (
+                product_variants.variant_compare_at_price(product, variant) if variant
+                else product_variants.product_compare_at_price(product)
+            ),
+            "weight_kg": weight,
+            "total": ecommerce_shipping.from_cents(line_cents),
             "unit": product.get("unit") or "pièce",
         })
+        promo_lines.append({
+            "product_id": product_id,
+            "category_id": product.get("category_id"),
+            "quantity": quantity,
+            "total_cents": line_cents,
+        })
+    return {
+        "order_items": order_items,
+        "promo_lines": promo_lines,
+        "subtotal_cents": subtotal_cents,
+        "total_weight_kg": round(total_weight, 3) if weight_known else None,
+    }
 
+
+async def _promotion_usage(account_doc: Dict[str, Any], promotions: List[Dict[str, Any]], key: Optional[str]) -> Tuple[Dict[str, int], Dict[str, int]]:
+    """Usages déjà consommés, lus dans les compteurs atomiques (jamais dans les commandes)."""
+    account_id = str(account_doc.get("account_id") or account_doc.get("owner_user_id") or "")
+    totals: Dict[str, int] = {}
+    per_customer: Dict[str, int] = {}
+    for promo in promotions:
+        promo_id = str(promo.get("id"))
+        doc = await db.ecommerce_promotion_usage.find_one({"_id": f"{account_id}:{promo_id}"}, {"_id": 0, "count": 1})
+        totals[promo_id] = int((doc or {}).get("count") or 0)
+        if key:
+            doc = await db.ecommerce_promotion_usage.find_one(
+                {"_id": f"{account_id}:{promo_id}:{key}"}, {"_id": 0, "count": 1})
+            per_customer[promo_id] = int((doc or {}).get("count") or 0)
+    return totals, per_customer
+
+
+async def _evaluate_promotions(account_doc: Dict[str, Any], promo_lines: List[Dict[str, Any]], *,
+                               delivery_fee_cents: int, code: Optional[str],
+                               email: Any, phone: Any) -> Dict[str, Any]:
+    promotions = ecommerce_promotions.promotions_of(account_doc)
+    key = ecommerce_promotions.customer_key(email, phone)
+    totals, per_customer = await _promotion_usage(account_doc, promotions, key)
+    try:
+        result = ecommerce_promotions.evaluate(
+            promotions, promo_lines, delivery_fee_cents=delivery_fee_cents, code=code,
+            usage_totals=totals, usage_customer=per_customer, has_customer_identity=bool(key),
+        )
+    except ecommerce_promotions.PromoError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    result["customer_key"] = key
+    return result
+
+
+async def _claim_promotion_usage(account_doc: Dict[str, Any], discounts: List[Dict[str, Any]],
+                                 promotions: List[Dict[str, Any]], key: Optional[str]) -> List[str]:
+    """Consomme les limites de façon atomique avant la création de la commande.
+
+    Renvoie les compteurs incrémentés, à rendre si la commande échoue ensuite.
+    Deux commandes simultanées ne peuvent pas dépasser une limite saisie.
+    """
+    account_id = str(account_doc.get("account_id") or account_doc.get("owner_user_id") or "")
+    by_id = {str(promo.get("id")): promo for promo in promotions}
+    claimed: List[str] = []
+    try:
+        for discount in discounts:
+            promo = by_id.get(str(discount.get("promotion_id"))) or {}
+            checks = [(f"{account_id}:{promo.get('id')}", promo.get("usage_limit_total"))]
+            if key:
+                checks.append((f"{account_id}:{promo.get('id')}:{key}", promo.get("usage_limit_per_customer")))
+            for counter_id, limit in checks:
+                if limit is None:
+                    await db.ecommerce_promotion_usage.update_one(
+                        {"_id": counter_id}, {"$inc": {"count": 1}}, upsert=True)
+                else:
+                    # Incrément conditionnel : le compteur n'avance que sous la limite.
+                    updated = await db.ecommerce_promotion_usage.find_one_and_update(
+                        {"_id": counter_id, "count": {"$lt": int(limit)}},
+                        {"$inc": {"count": 1}},
+                        projection={"_id": 0, "count": 1},
+                    )
+                    if not updated:
+                        created = await db.ecommerce_promotion_usage.find_one_and_update(
+                            {"_id": counter_id, "count": {"$exists": False}},
+                            {"$set": {"count": 1}},
+                            projection={"_id": 0, "count": 1},
+                        )
+                        if not created:
+                            # Premier usage : création atomique si le compteur n'existe pas.
+                            try:
+                                await db.ecommerce_promotion_usage.insert_one({"_id": counter_id, "count": 1})
+                            except Exception:
+                                raise HTTPException(
+                                    status_code=422,
+                                    detail="Code promo invalide : cette promotion a atteint sa limite d'utilisation.",
+                                )
+                claimed.append(counter_id)
+    except HTTPException:
+        await _release_promotion_usage(claimed)
+        raise
+    return claimed
+
+
+async def _release_promotion_usage(counter_ids: List[str]) -> None:
+    for counter_id in counter_ids:
+        await db.ecommerce_promotion_usage.update_one(
+            {"_id": counter_id, "count": {"$gt": 0}}, {"$inc": {"count": -1}})
+
+
+@app.post("/api/public/ecommerce/{slug}/checkout/quote")
+@limiter.limit("60/minute")
+async def public_ecommerce_checkout_quote(
+    request: Request,
+    payload: PublicCheckoutQuoteRequest,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+):
+    """Devis serveur du panier : livraison générique proposée, remises, total en centimes.
+
+    La vitrine affiche ce devis ; la commande recalcule tout de la même façon.
+    """
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    if not payload.items:
+        raise HTTPException(status_code=400, detail="Le panier est vide")
+    owner_id, store_id, _store_doc = await _resolve_ecommerce_store(account_doc)
+    if not store_id:
+        raise HTTPException(status_code=404, detail="Boutique en ligne introuvable")
+    lines = await _checkout_lines(owner_id, store_id, payload.items)
+    settings = ecommerce_shipping.settings_of(account_doc)
+    destination = payload.destination.model_dump() if payload.destination else {}
+    shipping_quote = ecommerce_shipping.quote(
+        settings, destination, subtotal_cents=lines["subtotal_cents"],
+        total_weight_kg=lines["total_weight_kg"],
+    )
+    chosen = None
+    delivery_fee_cents = ecommerce_shipping.to_cents(payload.external_delivery_fee or 0)
+    if payload.delivery_option_id:
+        try:
+            chosen = ecommerce_shipping.choose(
+                settings, payload.delivery_option_id, destination,
+                subtotal_cents=lines["subtotal_cents"], total_weight_kg=lines["total_weight_kg"],
+            )
+        except ecommerce_shipping.ShippingError as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.message)
+        delivery_fee_cents = int(chosen["fee_cents"])
+    promo = await _evaluate_promotions(
+        account_doc, lines["promo_lines"], delivery_fee_cents=delivery_fee_cents,
+        code=payload.promo_code, email=payload.customer_email, phone=payload.customer_phone,
+    )
+    amount_due_cents = (
+        lines["subtotal_cents"] - promo["discount_cents"]
+        + delivery_fee_cents - promo["shipping_discount_cents"]
+    )
+    return {
+        "currency": account_doc.get("currency") or "XOF",
+        "subtotal_cents": lines["subtotal_cents"],
+        "subtotal": ecommerce_shipping.from_cents(lines["subtotal_cents"]),
+        "weight_kg": lines["total_weight_kg"],
+        "shipping": shipping_quote,
+        "delivery_option": chosen,
+        "delivery_fee_cents": delivery_fee_cents,
+        "discounts": promo["discounts"],
+        "discount_cents": promo["discount_cents"],
+        "shipping_discount_cents": promo["shipping_discount_cents"],
+        "amount_due_cents": amount_due_cents,
+        "amount_due": ecommerce_shipping.from_cents(amount_due_cents),
+    }
+
+
+@app.post("/api/public/ecommerce/{slug}/orders", response_model=PublicEcommerceOrderResponse)
+@limiter.limit("10/minute")
+async def create_public_ecommerce_order(
+    request: Request,
+    payload: PublicEcommerceOrderCreate,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    if not payload.items:
+        raise HTTPException(status_code=400, detail="Le panier est vide")
+    try:
+        # Seul Denkma retire le paiement à la livraison ; avec Boxtal, le commerçant
+        # expédie et encaisse selon son réglage, le paiement à la livraison reste proposé.
+        payment_method = ecommerce_payment.choose_method(
+            account_doc, payload.payment_method,
+            denkma_delivery=bool(payload.delivery and payload.delivery.provider == "denkma"),
+        )
+    except PaymentError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+
+    owner_id, store_id, store_doc = await _resolve_ecommerce_store(account_doc)
+    if not store_id:
+        raise HTTPException(status_code=404, detail="Boutique en ligne introuvable")
+
+    # Lignes regroupées par produit ET variante, revérifiées en prix, stock et poids.
+    checkout = await _checkout_lines(owner_id, store_id, payload.items)
+    order_items = checkout["order_items"]
+    subtotal_cents = checkout["subtotal_cents"]
+    total_amount = ecommerce_shipping.from_cents(subtotal_cents)
+
+    shipping_settings = ecommerce_shipping.settings_of(account_doc)
     delivery = None
     if payload.delivery and payload.delivery.provider == "boxtal":
         # Frais calculés côté serveur d'après la grille du commerçant et le total des articles.
         delivery = await run_boxtal_operation(_boxtal_checkout(account_doc, payload, total_amount))
+    elif payload.delivery and payload.delivery.provider == "merchant":
+        # Livraison générique : mode recalculé pour la destination, refusé s'il n'est pas proposé.
+        destination = payload.delivery.destination.model_dump() if payload.delivery.destination else {}
+        try:
+            delivery = ecommerce_shipping.choose(
+                shipping_settings, payload.delivery.option_id, destination,
+                subtotal_cents=subtotal_cents, total_weight_kg=checkout["total_weight_kg"],
+            )
+        except ecommerce_shipping.ShippingError as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.message)
+        if delivery.get("kind") != "pickup" and not (payload.customer_address or "").strip() and not destination.get("address"):
+            raise HTTPException(status_code=422, detail="Indiquez votre adresse de livraison avant d'envoyer la commande.")
     elif payload.delivery:
         if not payload.delivery.destination_session_id:
             raise HTTPException(status_code=422, detail="Choisissez votre position ou votre point relais avant d'envoyer la commande.")
         delivery = await run_denkma_operation(ecommerce_denkma_service.checkout_delivery(account_doc, payload.delivery.destination_session_id, payload.customer_phone))
-    delivery_fee = float((delivery or {}).get("fee") or 0)
-    amount_due = round(total_amount + delivery_fee, 2)
+    elif ecommerce_shipping.offered(account_doc):
+        # Livraison générique activée par le commerçant : le client choisit un mode proposé
+        # (retrait, local, zone) ou Boxtal/Denkma quand ils coexistent. Aucun mode deviné.
+        raise HTTPException(status_code=422, detail="Choisissez un mode de livraison avant d'envoyer la commande.")
+    delivery_fee_cents = ecommerce_shipping.to_cents((delivery or {}).get("fee") or 0)
+
+    # Promotions jugées par le serveur, livraison offerte comprise ; un code
+    # invalide refuse la commande avec un message clair, jamais un silence.
+    promo = await _evaluate_promotions(
+        account_doc, checkout["promo_lines"], delivery_fee_cents=delivery_fee_cents,
+        code=payload.promo_code, email=payload.customer_email, phone=payload.customer_phone,
+    )
+    discount_cents = promo["discount_cents"]
+    shipping_discount_cents = promo["shipping_discount_cents"]
+    delivery_fee = ecommerce_shipping.from_cents(delivery_fee_cents - shipping_discount_cents)
+    amount_due_cents = subtotal_cents - discount_cents + delivery_fee_cents - shipping_discount_cents
+    amount_due = ecommerce_shipping.from_cents(amount_due_cents)
+    # Limites d'usage consommées atomiquement ; rendues si la commande échoue ensuite.
+    claimed_usage = await _claim_promotion_usage(
+        account_doc, promo["discounts"], ecommerce_promotions.promotions_of(account_doc), promo.get("customer_key"),
+    )
 
     now = datetime.now(timezone.utc)
     order_id = f"eord_{uuid.uuid4().hex[:12]}"
@@ -3139,13 +3390,22 @@ async def create_public_ecommerce_order(
         "customer_email": str(payload.customer_email) if payload.customer_email else None,
         "customer_address": (
             boxtal_address_label(delivery) if delivery and delivery.get("provider") == "boxtal"
-            else denkma_address_label(delivery) if delivery
-            else (payload.customer_address or "").strip() or None
+            else denkma_address_label(delivery) if delivery and delivery.get("provider") == "denkma"
+            else (payload.customer_address or "").strip()
+            or ((delivery or {}).get("destination") or {}).get("address")
+            or ((delivery or {}).get("detail") if delivery and delivery.get("kind") == "pickup" else None)
+            or None
         ),
         "notes": (payload.notes or "").strip() or None,
         "items": order_items,
-        "total_amount": round(total_amount, 2),
+        "total_amount": total_amount,
+        "subtotal_amount": total_amount,
+        "discounts": promo["discounts"],
+        "discount_amount": ecommerce_shipping.from_cents(discount_cents),
+        "shipping_discount_amount": ecommerce_shipping.from_cents(shipping_discount_cents),
+        "promo_code": (payload.promo_code or "").strip().upper() or None,
         "delivery": delivery,
+        "delivery_fee_before_discount": ecommerce_shipping.from_cents(delivery_fee_cents),
         "delivery_fee": delivery_fee,
         "amount_due": amount_due,
         "payment": order_payment["payment"],
@@ -3156,7 +3416,11 @@ async def create_public_ecommerce_order(
         "created_at": now,
         "updated_at": now,
     }
-    await db.ecommerce_orders.insert_one(order_doc)
+    try:
+        await db.ecommerce_orders.insert_one(order_doc)
+    except Exception:
+        await _release_promotion_usage(claimed_usage)
+        raise
     # Achat compté une fois dans le suivi, et relances du panier arrêtées dès la commande.
     try:
         await db.ecommerce_events.insert_one({
@@ -3197,7 +3461,11 @@ async def create_public_ecommerce_order(
         # Un échec reste visible sur la commande : « Livrer avec Denkma » le reprendra.
         order_doc["delivery"] = await ecommerce_denkma_service.register_order(account_doc, order_doc)
     title = "Nouvelle commande E-com"
-    delivery_label = "Boxtal" if delivery and delivery.get("provider") == "boxtal" else "Denkma"
+    delivery_label = (
+        "Boxtal" if delivery and delivery.get("provider") == "boxtal"
+        else str(delivery.get("name") or "livraison") if delivery and delivery.get("provider") == "merchant"
+        else "Denkma"
+    )
     delivery_note = f" (livraison {delivery_label} de {format_order_amount(delivery_fee)} {account_doc.get('currency') or 'XOF'} comprise)" if delivery else ""
     message = f"{payload.customer_name.strip()} a envoyé une commande de {amount_due} {account_doc.get('currency') or 'XOF'}{delivery_note}."
     wallet = ecommerce_payment.wallet_account(account_doc, payment_method)
@@ -3331,8 +3599,11 @@ async def create_public_ecommerce_order(
         order_id=order_id,
         order_number=order_number,
         status="pending",
-        total_amount=round(total_amount, 2),
+        total_amount=total_amount,
         delivery_fee=delivery_fee,
+        discount_amount=ecommerce_shipping.from_cents(discount_cents),
+        shipping_discount_amount=ecommerce_shipping.from_cents(shipping_discount_cents),
+        discounts=promo["discounts"],
         amount_due=amount_due,
         payment={"method": payment_method, "status": ecommerce_payment.AWAITING},
         payment_token=order_payment["token"],
@@ -4037,6 +4308,9 @@ class ProductVariant(BaseModel):
     quantity: float = 0
     purchase_price: Optional[float] = None  # None means use parent price
     selling_price: Optional[float] = None   # None means use parent price
+    # Prix barré saisi par le commerçant (affichage seulement) et poids pour les tarifs au poids.
+    compare_at_price: Optional[float] = None
+    weight_kg: Optional[float] = None
     # Photo de la variante : position dans la galerie du produit (images).
     image_index: Optional[int] = None
     is_active: bool = True
@@ -4101,6 +4375,8 @@ class Product(BaseModel):
     quantity_precision: float = 1.0
     purchase_price: float = 0.0
     selling_price: float = 0.0
+    compare_at_price: Optional[float] = None
+    weight_kg: Optional[float] = None
     min_stock: float = 0
     max_stock: float = 100
     lead_time_days: int = 3 # Average time to receive stock
@@ -4148,6 +4424,8 @@ class ProductCreate(BaseModel):
     quantity_precision: Optional[float] = None
     purchase_price: float = 0.0
     selling_price: float = 0.0
+    compare_at_price: Optional[float] = None
+    weight_kg: Optional[float] = None
     min_stock: float = 0
     max_stock: float = 100
     lead_time_days: int = 3
@@ -4186,6 +4464,8 @@ class ProductUpdate(BaseModel):
     quantity_precision: Optional[float] = None
     purchase_price: Optional[float] = None
     selling_price: Optional[float] = None
+    compare_at_price: Optional[float] = None
+    weight_kg: Optional[float] = None
     min_stock: Optional[float] = None
     max_stock: Optional[float] = None
     lead_time_days: Optional[int] = None
@@ -6425,6 +6705,11 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
             "boxtal_delivery": ecommerce_boxtal_service.offered(
                 account_doc, await ecommerce_boxtal_service.platform_offers_policy()
             ),
+            # Livraison générique du commerçant (zones, retrait, local) : résumé sans destination,
+            # le devis serveur donne les modes et prix exacts pour le panier du client.
+            "merchant_delivery": ecommerce_shipping.public_summary(ecommerce_shipping.settings_of(account_doc)),
+            # Promotions : automatiques en cours annoncées, codes jamais dévoilés.
+            "promotions": ecommerce_promotions.public_summary(ecommerce_promotions.promotions_of(account_doc)),
             "marketing": ecommerce_marketing.public_view(
                 await marketing_account_view(account_doc), await marketing_platform_policy()),
         },
@@ -24082,16 +24367,18 @@ async def refresh_ecommerce_order_denkma(order_id: str, request: Request, user: 
     return await db.ecommerce_orders.find_one({"order_id": order_id}, {"_id": 0})
 
 
-async def get_boxtal_account(user: User, request: Request, *, write: bool) -> Dict[str, Any]:
+async def get_boxtal_account(user: User, request: Request, *, write: bool, label: str = "la livraison Boxtal", restrict_web_write: bool = False) -> Dict[str, Any]:
     # Comme Stripe Connect : ouvert à tous les plans, sans blocage d'écriture web
     # Starter/Pro (ensure_subscription_write_allowed sans la requête ne contrôle que
     # l'abonnement). Réservé au propriétaire ou à un administrateur de la boutique,
     # jamais aux comptes démo.
     owner_id = get_owner_id(user)
     if user.is_demo or not (is_org_admin_user(user) or owner_id == user.user_id):
-        raise HTTPException(status_code=403, detail="Seuls le propriétaire ou un administrateur de la boutique peuvent gérer la livraison Boxtal.")
+        raise HTTPException(status_code=403, detail=f"Seuls le propriétaire ou un administrateur de la boutique peuvent gérer {label}.")
     if write:
-        ensure_subscription_write_allowed(user)
+        # Boxtal/Stripe : ouverts à tous les plans sur le web. Livraison générique et
+        # promotions : écriture web réservée à Enterprise, comme le reste de la boutique.
+        ensure_subscription_write_allowed(user, request=request if restrict_web_write else None)
     await ensure_ecommerce_site_for_owner(owner_id, user.active_store_id)
     account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0})
     if not account_doc:
@@ -24131,6 +24418,111 @@ async def connect_ecommerce_boxtal(data: EcommerceBoxtalConnect, request: Reques
 async def update_ecommerce_boxtal_settings(data: EcommerceBoxtalSettings, request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=True)
     return await run_boxtal_operation(ecommerce_boxtal_service.update_settings(account_doc, data.model_dump(), await boxtal_actor_role(user, account_doc)))
+
+
+class EcommerceShippingSettingsRequest(BaseModel):
+    settings: Dict[str, Any] = Field(default_factory=dict)
+
+
+class EcommercePromotionsRequest(BaseModel):
+    promotions: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+@api_router.get("/ecommerce/shipping/settings")
+async def get_ecommerce_shipping_settings(request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_boxtal_account(user, request, write=False, label="la livraison de la boutique")
+    return {"settings": ecommerce_shipping.settings_of(account_doc)}
+
+
+@api_router.put("/ecommerce/shipping/settings")
+async def update_ecommerce_shipping_settings(data: EcommerceShippingSettingsRequest, request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_boxtal_account(user, request, write=True, label="la livraison de la boutique", restrict_web_write=True)
+    try:
+        settings = ecommerce_shipping.normalize_settings(data.settings)
+    except ecommerce_shipping.ShippingError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    await db.business_accounts.update_one(
+        {"account_id": account_doc["account_id"]},
+        {"$set": {"ecommerce_shipping": settings, "updated_at": datetime.now(timezone.utc)}},
+    )
+    return {"settings": settings}
+
+
+@api_router.get("/ecommerce/promotions")
+async def get_ecommerce_promotions(request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_boxtal_account(user, request, write=False, label="les promotions de la boutique")
+    promotions = ecommerce_promotions.promotions_of(account_doc)
+    totals, _per_customer = await _promotion_usage(account_doc, promotions, None)
+    return {"promotions": [{**promo, "usage_count": totals.get(str(promo.get("id")), 0)} for promo in promotions]}
+
+
+@api_router.put("/ecommerce/promotions")
+async def update_ecommerce_promotions(data: EcommercePromotionsRequest, request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_boxtal_account(user, request, write=True, label="les promotions de la boutique", restrict_web_write=True)
+    try:
+        promotions = ecommerce_promotions.normalize_promotions(data.promotions)
+    except ecommerce_promotions.PromoError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    await db.business_accounts.update_one(
+        {"account_id": account_doc["account_id"]},
+        {"$set": {"ecommerce_promotions": promotions, "updated_at": datetime.now(timezone.utc)}},
+    )
+    totals, _per_customer = await _promotion_usage(account_doc, promotions, None)
+    return {"promotions": [{**promo, "usage_count": totals.get(str(promo.get("id")), 0)} for promo in promotions]}
+
+
+@api_router.get("/ecommerce/promotions/stats")
+async def get_ecommerce_promotions_stats(request: Request, user: User = Depends(require_auth)):
+    """Suivi commerçant : usage des promotions, remises, panier moyen et modes de livraison.
+
+    Calculé depuis les commandes en ligne réelles, jamais estimé.
+    """
+    account_doc = await get_boxtal_account(user, request, write=False, label="les promotions de la boutique")
+    owner_id = account_doc.get("owner_user_id")
+    orders = await db.ecommerce_orders.find(
+        {"user_id": owner_id, "status": {"$nin": ["cancelled", "rejected"]}},
+        {"_id": 0, "discounts": 1, "discount_amount": 1, "shipping_discount_amount": 1,
+         "total_amount": 1, "amount_due": 1, "delivery": 1, "delivery_fee": 1},
+    ).to_list(5000)
+    per_promotion: Dict[str, Dict[str, Any]] = {}
+    delivery_modes: Dict[str, Dict[str, Any]] = {}
+    promo_orders = 0
+    promo_cart_total = 0.0
+    cart_total = 0.0
+    for order in orders:
+        cart_total += float(order.get("total_amount") or 0)
+        discounts = order.get("discounts") or []
+        if discounts:
+            promo_orders += 1
+            promo_cart_total += float(order.get("total_amount") or 0)
+        for discount in discounts:
+            key = str(discount.get("promotion_id") or discount.get("title") or "")
+            row = per_promotion.setdefault(key, {
+                "promotion_id": discount.get("promotion_id"), "title": discount.get("title"),
+                "code": discount.get("code"), "automatic": bool(discount.get("automatic")),
+                "usage_count": 0, "discount_total": 0.0,
+            })
+            row["usage_count"] += 1
+            row["discount_total"] = round(row["discount_total"] + float(discount.get("amount") or 0), 2)
+        delivery = order.get("delivery") or {}
+        mode = (
+            str(delivery.get("name")) if delivery.get("provider") == "merchant" and delivery.get("name")
+            else "Boxtal" if delivery.get("provider") == "boxtal"
+            else "Denkma" if delivery.get("provider") == "denkma"
+            else "Sans mode choisi"
+        )
+        mode_row = delivery_modes.setdefault(mode, {"mode": mode, "orders": 0, "delivery_fees": 0.0})
+        mode_row["orders"] += 1
+        mode_row["delivery_fees"] = round(mode_row["delivery_fees"] + float(order.get("delivery_fee") or 0), 2)
+    return {
+        "orders": len(orders),
+        "promo_orders": promo_orders,
+        "discount_total": round(sum(float(order.get("discount_amount") or 0) + float(order.get("shipping_discount_amount") or 0) for order in orders), 2),
+        "average_cart": round(cart_total / len(orders), 2) if orders else None,
+        "average_cart_with_promo": round(promo_cart_total / promo_orders, 2) if promo_orders else None,
+        "promotions": sorted(per_promotion.values(), key=lambda row: -row["usage_count"]),
+        "delivery_modes": sorted(delivery_modes.values(), key=lambda row: -row["orders"]),
+    }
 
 
 @api_router.delete("/ecommerce/boxtal")
@@ -25210,7 +25602,10 @@ async def convert_ecommerce_order_to_sale(order: Dict[str, Any], user: User) -> 
                 sold_quantity_input=quantity,
                 sold_unit=product.get("unit") or item.get("unit"),
             ))
-        total_amount = round(sum(item.total for item in sale_items), 2)
+        gross_amount = round(sum(item.total for item in sale_items), 2)
+        # Remise articles tracée en comptabilité ; la livraison offerte ne réduit pas la vente.
+        discount_amount = min(gross_amount, round(float(current.get("discount_amount") or 0), 2))
+        total_amount = round(gross_amount - discount_amount, 2)
         on_credit = not ecommerce_payment.settled(current)
         # Wave et Orange Money sont des paiements mobiles : la vente ne doit pas être classée en espèces.
         payment_method = "credit" if on_credit else ecommerce_payment.sale_payment_method(current)
@@ -25221,13 +25616,15 @@ async def convert_ecommerce_order_to_sale(order: Dict[str, Any], user: User) -> 
             store_id=store_id,
             items=sale_items,
             total_amount=total_amount,
+            discount_amount=discount_amount,
             payment_method=payment_method,
             customer_id=current.get("customer_id"),
             customer_name=current.get("customer_name"),
             loyalty_points_earned=customer_effects["loyalty_points_earned"],
             customer_total_spent_increment=customer_effects["customer_total_spent_increment"],
             credit_debt_applied=customer_effects["credit_debt_applied"],
-            notes=f"Commande E-com {reference}" + (" livrée à crédit" if on_credit else ""),
+            notes=f"Commande E-com {reference}" + (" livrée à crédit" if on_credit else "")
+            + (f" ; remise {discount_amount}" if discount_amount else ""),
             status="completed",
             service_type="delivery",
             current_amount=total_amount,

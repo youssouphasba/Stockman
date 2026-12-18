@@ -10,6 +10,10 @@ import { OrderPaymentPanel, PaymentChoice, offeredPaymentMethod, paymentOptionsF
 import type { StorefrontProduct, StorefrontSite, StorefrontVariant } from './types';
 import { ProductGallery, VariantPicker } from './VariantPicker';
 import { cartKey, defaultVariant, hasVariants, priceRange, withVariant } from './variantSelection';
+import {
+    EMPTY_DESTINATION, MerchantDeliveryPicker, PromoCodeField, QuoteDiscountLines, useCheckoutQuote,
+    type MerchantDestination,
+} from './MerchantDelivery';
 import { AbandonedConsent } from './marketing';
 
 export type CardStyle = 'minimal' | 'bordered' | 'portrait';
@@ -81,6 +85,9 @@ export function ProductCard({ product, cardStyle, currency, outline, showStockQu
                 <h3 className={`mt-1 text-[var(--sf-text)] [font-family:var(--sf-font-heading)] ${portrait ? 'text-base font-medium' : 'text-sm font-semibold'} line-clamp-2`}>{product.name}</h3>
                 <p className={`mt-1 text-sm text-[var(--sf-text)] ${portrait ? '' : 'font-semibold'}`}>
                     {price}{showUnit && <span className="font-normal text-[var(--sf-muted)]"> / {unit}</span>}
+                    {product.compare_at_price != null && product.compare_at_price > product.selling_price && (
+                        <span className="ml-2 font-normal text-[var(--sf-muted)] line-through">{formatAmount(product.compare_at_price, currency)}</span>
+                    )}
                 </p>
                 {bordered && (
                     <p className={`mt-1 text-xs font-medium ${product.available ? 'text-[var(--sf-muted)]' : 'text-[var(--sf-text)]'}`}>
@@ -159,6 +166,9 @@ export function ProductDialog({ product, currency, outline, cartQuantities = {},
                     <h2 id="sf-product-title" className="mt-2 text-2xl font-semibold leading-tight [font-family:var(--sf-font-heading)] sm:text-3xl">{product.name}</h2>
                     <p className="mt-3 text-xl font-semibold">
                         {formatAmount(selected.selling_price, currency)}
+                        {selected.compare_at_price != null && selected.compare_at_price > selected.selling_price && (
+                            <span className="ml-2 text-base font-normal text-[var(--sf-muted)] line-through">{formatAmount(selected.compare_at_price, currency)}</span>
+                        )}
                         {unit !== 'pièce' && <span className="text-base font-normal text-[var(--sf-muted)]"> / {unit}</span>}
                     </p>
                     <p className="mt-3 inline-flex items-center gap-2 text-sm text-[var(--sf-muted)]">
@@ -264,11 +274,39 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
     const boxtal = useBoxtalDelivery(site.slug, Boolean(site.boxtal_delivery), preview, commerce.total);
     // Denkma et Boxtal peuvent coexister : le client choisit son mode de livraison. Le paiement
     // à la livraison reste possible avec Boxtal ; seul Denkma le retire (le livreur n'encaisse pas).
-    const [chosenProvider, setChosenProvider] = useState<'denkma' | 'boxtal' | null>(null);
-    const bothProviders = denkma.available && boxtal.available;
-    const provider = bothProviders ? (chosenProvider || 'denkma') : denkma.available ? 'denkma' : boxtal.available ? 'boxtal' : null;
-    // Aucun frais de livraison tant que le panier est vide ou qu'aucun mode n'est choisi.
-    const deliveryFee = commerce.lines.length === 0 ? 0 : provider === 'denkma' ? (denkma.choice ? denkma.fee : 0) : provider === 'boxtal' ? (boxtal.selected ? boxtal.fee : 0) : 0;
+    const merchantAvailable = Boolean(site.merchant_delivery?.enabled);
+    const [chosenProvider, setChosenProvider] = useState<'denkma' | 'boxtal' | 'merchant' | null>(null);
+    const availableProviders = [
+        ...(denkma.available ? ['denkma' as const] : []),
+        ...(boxtal.available ? ['boxtal' as const] : []),
+        ...(merchantAvailable ? ['merchant' as const] : []),
+    ];
+    const provider = chosenProvider && availableProviders.includes(chosenProvider)
+        ? chosenProvider
+        : availableProviders[0] || null;
+    const [destination, setDestination] = useState<MerchantDestination>(EMPTY_DESTINATION);
+    const [merchantOptionId, setMerchantOptionId] = useState<string | null>(null);
+    const [promoCode, setPromoCode] = useState<string | null>(null);
+    const externalFee = provider === 'denkma' ? (denkma.choice ? denkma.fee : 0) : provider === 'boxtal' ? (boxtal.selected ? boxtal.fee : 0) : 0;
+    const quoteState = useCheckoutQuote({
+        slug: site.slug, preview,
+        enabled: merchantAvailable || Boolean(site.promotions),
+        items: commerce.lines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity })),
+        destination,
+        deliveryOptionId: provider === 'merchant' ? merchantOptionId : null,
+        externalDeliveryFee: externalFee,
+        promoCode, email: form.email, phone: form.phone,
+    });
+    const quote = quoteState.quote;
+    const merchantOption = quote?.delivery_option || quote?.shipping.options.find((option) => option.id === merchantOptionId) || null;
+    // Aucun frais tant que le panier est vide ou qu'aucun mode n'est choisi.
+    const deliveryFee = commerce.lines.length === 0 ? 0
+        : provider === 'merchant' ? (merchantOption ? merchantOption.fee : 0)
+        : externalFee;
+    const shippingDiscount = quote ? quote.shipping_discount_cents / 100 : 0;
+    const amountDue = quote && (provider === 'merchant' || promoCode || quote.discounts.length > 0)
+        ? quote.amount_due
+        : commerce.total + deliveryFee;
     const paymentOptions = paymentOptionsFor(site.payment, provider === 'denkma');
     const [chosenPayment, setPaymentMethod] = useState<string | null>(null);
     const paymentMethod = offeredPaymentMethod(paymentOptions, chosenPayment);
@@ -278,7 +316,9 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
         ? Boolean(denkma.choice && form.phone.trim())
         : provider === 'boxtal'
             ? boxtal.ready
-            : true;
+            : provider === 'merchant'
+                ? Boolean(merchantOption && (merchantOption.kind === 'pickup' || destination.address.trim() || form.address.trim()))
+                : true;
     const canSubmit = !preview && !commerce.order.submitting && form.name.trim() && commerce.lines.length > 0 && !denkma.loading && !boxtal.loading && deliveryReady;
     const update = (key: keyof OrderForm) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((current) => ({ ...current, [key]: event.target.value }));
 
@@ -321,16 +361,17 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                         </ul>
                     )}
                     {commerce.lines.length > 0 && (
-                        <form className="mt-6 space-y-3 border-t border-[var(--sf-border)] pt-6" onSubmit={(event) => { event.preventDefault(); const boxtalChoice = provider === 'boxtal' ? boxtal.payload() : null; void commerce.submitOrder(form, provider === 'denkma' && denkma.choice ? { destination_session_id: denkma.choice.sessionId } : boxtalChoice ? { boxtal: boxtalChoice } : null, paymentMethod).then((ok) => { if (ok) { setForm(EMPTY_ORDER); denkma.reset(); boxtal.reset(); } }); }}>
-                            {((provider === 'denkma' && denkma.choice) || (provider === 'boxtal' && boxtal.selected)) && (
+                        <form className="mt-6 space-y-3 border-t border-[var(--sf-border)] pt-6" onSubmit={(event) => { event.preventDefault(); const boxtalChoice = provider === 'boxtal' ? boxtal.payload() : null; void commerce.submitOrder(form, provider === 'denkma' && denkma.choice ? { destination_session_id: denkma.choice.sessionId } : boxtalChoice ? { boxtal: boxtalChoice } : provider === 'merchant' && merchantOptionId ? { merchant: { option_id: merchantOptionId, destination: { ...destination, address: destination.address || form.address } } } : null, paymentMethod, promoCode).then((ok) => { if (ok) { setForm(EMPTY_ORDER); denkma.reset(); boxtal.reset(); setPromoCode(null); setMerchantOptionId(null); } }); }}>
+                            {(provider || (quote && quote.discounts.length > 0)) && (
                                 <>
                                     <div className="flex items-baseline justify-between text-sm text-[var(--sf-muted)]"><span>Articles</span><span>{formatAmount(commerce.total, currency)}</span></div>
-                                    <div className="flex items-baseline justify-between text-sm text-[var(--sf-muted)]"><span>{provider === 'boxtal' ? 'Livraison Boxtal' : 'Livraison Denkma'}</span><span>{deliveryFee === 0 ? 'Offerte' : formatAmount(deliveryFee, currency)}</span></div>
+                                    <QuoteDiscountLines variant="theme" quote={quote} format={(amount) => formatAmount(amount, currency)} />
+                                    {provider && <div className="flex items-baseline justify-between text-sm text-[var(--sf-muted)]"><span>{provider === 'boxtal' ? 'Livraison Boxtal' : provider === 'merchant' ? (merchantOption?.name || 'Livraison') : 'Livraison Denkma'}</span><span>{deliveryFee - shippingDiscount <= 0 ? 'Offerte' : formatAmount(deliveryFee - shippingDiscount, currency)}</span></div>}
                                 </>
                             )}
                             <div className="flex items-baseline justify-between">
                                 <span className="text-sm text-[var(--sf-muted)]">Total</span>
-                                <span className="text-xl font-semibold">{formatAmount(commerce.total + deliveryFee, currency)}</span>
+                                <span className="text-xl font-semibold">{formatAmount(amountDue, currency)}</span>
                             </div>
                             <label className="block text-sm font-medium" htmlFor="sf-order-name">{provider === 'boxtal' ? 'Prénom et nom' : 'Nom complet'} <span aria-hidden="true">*</span></label>
                             <input id="sf-order-name" required value={form.name} onChange={update('name')} autoComplete="name" className={fieldClass} />
@@ -338,19 +379,42 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                             <input id="sf-order-phone" type="tel" required={provider === 'denkma' || provider === 'boxtal'} value={form.phone} onChange={update('phone')} autoComplete="tel" className={fieldClass} />
                             <label className="block text-sm font-medium" htmlFor="sf-order-email">E-mail{provider === 'boxtal' && <> <span aria-hidden="true">*</span> <span className="font-normal text-[var(--sf-muted)]">(pour le suivi)</span></>}</label>
                             <input id="sf-order-email" type="email" required={provider === 'boxtal'} value={form.email} onChange={update('email')} autoComplete="email" className={fieldClass} />
-                            {denkma.available || denkma.loading || boxtal.available || boxtal.loading ? (
+                            {site.promotions && (
+                                <PromoCodeField
+                                    variant="theme"
+                                    appliedCode={promoCode}
+                                    onApply={setPromoCode}
+                                    error={promoCode ? quoteState.error : null}
+                                    automaticTitles={(site.promotions.automatic || []).map((promo) => promo.title)}
+                                />
+                            )}
+                            {denkma.available || denkma.loading || boxtal.available || boxtal.loading || merchantAvailable ? (
                                 <div className="space-y-3">
-                                    {bothProviders && (
-                                        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Transporteur">
-                                            {([['denkma', 'Livraison Denkma'], ['boxtal', 'Livraison Boxtal']] as const).map(([value, label]) => (
-                                                <button key={value} type="button" role="radio" aria-checked={provider === value} onClick={() => setChosenProvider(value)} className={`min-h-11 rounded-[var(--sf-radius)] border px-4 text-sm font-semibold ${provider === value ? 'border-[var(--sf-accent)] ring-1 ring-[var(--sf-accent)]' : 'border-[var(--sf-border)]'}`}>{label}</button>
+                                    {availableProviders.length > 1 && (
+                                        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Mode de livraison">
+                                            {availableProviders.map((value) => (
+                                                <button key={value} type="button" role="radio" aria-checked={provider === value} onClick={() => setChosenProvider(value)} className={`min-h-11 rounded-[var(--sf-radius)] border px-4 text-sm font-semibold ${provider === value ? 'border-[var(--sf-accent)] ring-1 ring-[var(--sf-accent)]' : 'border-[var(--sf-border)]'}`}>{value === 'denkma' ? 'Livraison Denkma' : value === 'boxtal' ? 'Livraison Boxtal' : 'Livraison de la boutique'}</button>
                                             ))}
                                         </div>
                                     )}
                                     {provider === 'boxtal' ? (
                                         <BoxtalDeliveryPicker delivery={boxtal} variant="theme" format={(amount) => formatAmount(amount, currency)} itemsTotal={commerce.total} contact={{ name: form.name, phone: form.phone, email: form.email }} />
+                                    ) : provider === 'merchant' ? (
+                                        <MerchantDeliveryPicker
+                                            variant="theme"
+                                            destination={destination}
+                                            onDestination={setDestination}
+                                            options={quote?.shipping.options || []}
+                                            selectedId={merchantOptionId}
+                                            onSelect={setMerchantOptionId}
+                                            loading={quoteState.loading}
+                                            format={(amount) => formatAmount(amount, currency)}
+                                        />
                                     ) : (
                                         <DenkmaDeliveryPicker delivery={denkma} variant="theme" format={(amount) => formatAmount(amount, currency)} />
+                                    )}
+                                    {provider === 'merchant' && quoteState.error && !promoCode && (
+                                        <p role="alert" className="text-sm font-medium">{quoteState.error}</p>
                                     )}
                                 </div>
                             ) : (
