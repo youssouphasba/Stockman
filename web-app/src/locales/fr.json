@@ -4009,5 +4009,26 @@
     "promotions_saved": "Promotions enregistrées.",
     "stats_title": "Suivi",
     "stats_line": "{{orders}} commande(s), {{promoOrders}} avec promotion, remises totales {{discount}}, panier moyen {{average}}, panier moyen avec promotion {{averagePromo}}."
+  },
+  "customer_accounts": {
+    "title": "Comptes clients et avis",
+    "summary": "Connexion par code e-mail, commandes, adresses, avis modérés",
+    "enabled": "Comptes clients",
+    "reviews_enabled": "Avis produits",
+    "reviews_require_verified": "Avis réservés aux achats vérifiés",
+    "reviews_auto_approve_verified": "Publier automatiquement les achats vérifiés",
+    "save_settings": "Enregistrer les réglages",
+    "settings_saved": "Réglages des comptes clients et des avis enregistrés.",
+    "pending": "En attente",
+    "approved": "Publiés",
+    "rejected": "Refusés",
+    "all": "Tous",
+    "verified_purchase": "Achat vérifié",
+    "approve": "Approuver et publier",
+    "reject": "Refuser",
+    "unpublish": "Retirer de la boutique",
+    "reply": "Répondre publiquement à cet avis",
+    "save_reply": "Enregistrer la réponse",
+    "no_reviews": "Aucun avis dans cette liste."
   }
 }

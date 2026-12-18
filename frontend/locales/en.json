@@ -7156,6 +7156,10 @@
       "f14": {
         "t": "Stockman Academy (certification training)",
         "d": "Complete the 5 practical retail management modules (catalog and margins, POS cash register, stock and WAC, customers and credit, profitability and cash flow), complete the real missions in your store, then pass the timed exam to earn your PDF certificate with an online verifiable QR code. Available on Starter, Pro, and Enterprise."
+      },
+      "f15": {
+        "t": "Customer accounts and product reviews",
+        "d": "In the online store settings, step “Customer accounts and reviews”: your customers sign in to your store with an email code, no password, and find their orders, addresses and favourites. They can leave a review (1 to 5 stars) on your products; no review is published without your approval, except verified purchases (delivered order) if you enable automatic publishing for them. You can also limit reviews to verified purchases, reply publicly to a review, unpublish a review, or switch customer accounts and reviews off. Your customers' email addresses are never shown in reviews."
       }
     },
     "subscription": {
@@ -7553,5 +7557,26 @@
     "promotions_saved": "Promotions saved.",
     "stats_title": "Tracking",
     "stats_line": "{{orders}} order(s), {{promoOrders}} with a promotion, total discounts {{discount}}, average cart {{average}}, average cart with promotion {{averagePromo}}."
+  },
+  "customer_accounts": {
+    "title": "Customer accounts and reviews",
+    "summary": "Email-code sign-in, orders, addresses, moderated reviews",
+    "enabled": "Customer accounts",
+    "reviews_enabled": "Product reviews",
+    "reviews_require_verified": "Reviews limited to verified purchases",
+    "reviews_auto_approve_verified": "Publish verified purchases automatically",
+    "save_settings": "Save settings",
+    "settings_saved": "Customer account and review settings saved.",
+    "pending": "Pending",
+    "approved": "Published",
+    "rejected": "Rejected",
+    "all": "All",
+    "verified_purchase": "Verified purchase",
+    "approve": "Approve and publish",
+    "reject": "Reject",
+    "unpublish": "Remove from store",
+    "reply": "Reply publicly to this review",
+    "save_reply": "Save reply",
+    "no_reviews": "No reviews in this list."
   }
 }

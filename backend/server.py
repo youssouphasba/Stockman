@@ -1,4 +1,4 @@
-﻿from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, Query, UploadFile, File, Form, Body, Path
+﻿from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, Query, UploadFile, File, Form, Body, Path, Header
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from dotenv import load_dotenv
@@ -124,6 +124,8 @@ import ecommerce_sale
 import ecommerce_reservation
 import ecommerce_shipping
 import ecommerce_promotions
+import ecommerce_customer_accounts
+from ecommerce_customer_accounts import CustomerAccountError, CustomerAccountsService
 import product_variants
 from ecommerce_catalog import PRODUCT_ID_PATTERN, PublicCatalog
 import finance_report
@@ -1303,6 +1305,7 @@ async def create_indexes_and_init():
                 await db.ecommerce_abandoned_carts.create_index([("account_id", 1), ("session_id", 1)], unique=True)
                 await db.ecommerce_abandoned_carts.create_index([("status", 1), ("updated_at", 1)])
                 await db.ecommerce_marketing_optouts.create_index([("account_id", 1), ("contact_key", 1)], unique=True)
+                await ecommerce_customer_accounts_service.ensure_indexes()
                 await db.ecommerce_ads_oauth_states.create_index("state_hash", unique=True)
                 await db.ecommerce_ads_oauth_states.create_index("expires_at", expireAfterSeconds=0)
                 try:
@@ -2299,6 +2302,61 @@ class PublicEcommerceContactCreate(BaseModel):
 class PublicEcommerceContactResponse(BaseModel):
     status: str
     request_id: str
+
+
+class CustomerCodeRequest(BaseModel):
+    email: EmailStr
+    name: Optional[str] = Field(default=None, max_length=120)
+
+
+class CustomerCodeVerify(BaseModel):
+    email: EmailStr
+    code: str = Field(..., pattern=r"^\d{6}$")
+    name: Optional[str] = Field(default=None, max_length=120)
+
+
+class CustomerProfileUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=120)
+    phone: Optional[str] = Field(default=None, max_length=40)
+
+
+class CustomerAddressRequest(BaseModel):
+    address_id: Optional[str] = Field(default=None, max_length=80)
+    label: str = Field(default="", max_length=60)
+    name: str = Field(default="", max_length=120)
+    phone: str = Field(default="", max_length=40)
+    street: str = Field(default="", max_length=300)
+    city: str = Field(default="", max_length=120)
+    postal_code: str = Field(default="", max_length=20)
+    country: str = Field(default="", max_length=2)
+    is_default: bool = False
+
+
+class CustomerFavoriteRequest(BaseModel):
+    product_id: str = Field(..., min_length=1, max_length=80)
+    favorite: bool = True
+
+
+class CustomerFavoritesMerge(BaseModel):
+    product_ids: List[str] = Field(default_factory=list, max_length=200)
+
+
+class CustomerReviewCreate(BaseModel):
+    rating: int = Field(..., ge=1, le=5)
+    title: str = Field(default="", max_length=120)
+    body: str = Field(..., min_length=3, max_length=1000)
+
+
+class CustomerAccountsSettingsRequest(BaseModel):
+    enabled: bool = True
+    reviews_enabled: bool = True
+    reviews_require_verified: bool = False
+    reviews_auto_approve_verified: bool = False
+
+
+class MerchantReviewUpdate(BaseModel):
+    status: Optional[Literal["pending", "approved", "rejected"]] = None
+    reply: Optional[str] = Field(default=None, max_length=1000)
 
 
 class EcommerceOrderStatusUpdate(BaseModel):
@@ -3425,8 +3483,15 @@ async def create_public_ecommerce_order(
     request: Request,
     payload: PublicEcommerceOrderCreate,
     slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    authorization: Optional[str] = Header(default=None),
 ):
     account_doc = await get_public_ecommerce_account_by_slug(slug)
+    # Client connecté à son compte boutique : la commande lui est rattachée
+    # (historique, achat vérifié). Un jeton invalide refuse la commande plutôt
+    # que de la détacher en silence.
+    storefront_customer = None
+    if isinstance(authorization, str) and authorization.strip():
+        storefront_customer = await require_storefront_customer(account_doc, authorization)
     if not payload.items:
         raise HTTPException(status_code=400, detail="Le panier est vide")
     try:
@@ -3516,8 +3581,9 @@ async def create_public_ecommerce_order(
         "site_slug": account_doc.get("ecommerce_slug"),
         "customer_name": payload.customer_name.strip(),
         "customer_id": customer_id,
+        "customer_account_id": (storefront_customer or {}).get("customer_account_id"),
         "customer_phone": (payload.customer_phone or "").strip() or None,
-        "customer_email": str(payload.customer_email) if payload.customer_email else None,
+        "customer_email": str(payload.customer_email).strip().lower() if payload.customer_email else None,
         "customer_address": (
             boxtal_address_label(delivery) if delivery and delivery.get("provider") == "boxtal"
             else denkma_address_label(delivery) if delivery and delivery.get("provider") == "denkma"
@@ -3880,6 +3946,272 @@ async def create_public_ecommerce_contact_request(
         logger.warning(f"E-commerce contact email notification failed: {email_err}")
 
     return PublicEcommerceContactResponse(status="ok", request_id=request_id)
+
+
+
+# ── Comptes clients et avis produits de la boutique ─────────────────────────
+# Connexion sans mot de passe par code e-mail (comme les comptes clients
+# Shopify actuels) : le compte est créé à la première connexion réussie.
+# Le jeton de session voyage dans l'en-tête Authorization, jamais dans une URL.
+
+async def run_customer_operation(operation):
+    try:
+        return await operation
+    except CustomerAccountError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+
+
+async def require_storefront_customer(account_doc: Dict[str, Any], authorization: Optional[str]) -> Dict[str, Any]:
+    return await run_customer_operation(
+        ecommerce_customer_accounts_service.authenticate(account_doc, authorization))
+
+
+async def public_product_or_404(account_doc: Dict[str, Any], product_id: str) -> Dict[str, Any]:
+    _owner_doc, _store_doc, store_id = await resolve_public_storefront(account_doc)
+    product = await ecommerce_public_catalog.get_product(
+        account_doc.get("owner_user_id"), store_id,
+        bool(account_doc.get("ecommerce_show_out_of_stock_products")),
+        public_shop_slug(account_doc) or "", product_id,
+        show_stock_quantity=account_doc.get("ecommerce_show_stock_quantity") is not False,
+    )
+    if not product:
+        raise HTTPException(status_code=404, detail="Produit introuvable")
+    return product
+
+
+@app.post("/api/public/ecommerce/{slug}/account/request-code")
+@limiter.limit("5/minute")
+async def request_customer_code(
+    request: Request,
+    payload: CustomerCodeRequest,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    code = await run_customer_operation(
+        ecommerce_customer_accounts_service.request_code(account_doc, str(payload.email)))
+    # Réponse identique dans tous les cas : ni l'existence d'un compte, ni un
+    # renvoi trop rapproché ne sont révélés.
+    if code:
+        shop_name = account_doc.get("ecommerce_site_name") or account_doc.get("ecommerce_slug") or "la boutique"
+        sent = await notification_service.send_email_notification(
+            [str(payload.email).strip().lower()],
+            f"Votre code de connexion {shop_name} : {code}",
+            (
+                f"<p>Bonjour,</p>"
+                f"<p>Voici votre code de connexion à votre compte client chez "
+                f"<strong>{html.escape(str(shop_name))}</strong> :</p>"
+                f"<div style=\"font-size:32px;font-weight:700;letter-spacing:6px;margin:16px 0\">{code}</div>"
+                f"<p>Il est valable 10 minutes. Si vous n'avez pas demandé ce code, ignorez ce message.</p>"
+            ),
+            text_body=(
+                f"Votre code de connexion à votre compte client chez {shop_name} : {code}\n"
+                "Il est valable 10 minutes. Si vous n'avez pas demandé ce code, ignorez ce message."
+            ),
+        )
+        if not sent:
+            logger.warning("Customer account code email could not be sent for shop %s", slug)
+    return {"status": "ok",
+            "message": "Si cette adresse peut recevoir un code, il vient d'être envoyé. Vérifiez votre boîte e-mail."}
+
+
+@app.post("/api/public/ecommerce/{slug}/account/verify")
+@limiter.limit("10/minute")
+async def verify_customer_code(
+    request: Request,
+    payload: CustomerCodeVerify,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    return await run_customer_operation(ecommerce_customer_accounts_service.verify_code(
+        account_doc, str(payload.email), payload.code, name=payload.name))
+
+
+@app.get("/api/public/ecommerce/{slug}/account/me")
+@limiter.limit("60/minute")
+async def get_customer_me(
+    request: Request,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    authorization: Optional[str] = Header(default=None),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    customer = await require_storefront_customer(account_doc, authorization)
+    return {"customer": ecommerce_customer_accounts_service.customer_view(customer)}
+
+
+@app.put("/api/public/ecommerce/{slug}/account/profile")
+@limiter.limit("30/minute")
+async def update_customer_profile(
+    request: Request,
+    payload: CustomerProfileUpdate,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    authorization: Optional[str] = Header(default=None),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    customer = await require_storefront_customer(account_doc, authorization)
+    view = await run_customer_operation(ecommerce_customer_accounts_service.update_profile(
+        customer, name=payload.name, phone=payload.phone))
+    return {"customer": view}
+
+
+@app.post("/api/public/ecommerce/{slug}/account/addresses")
+@limiter.limit("30/minute")
+async def save_customer_address(
+    request: Request,
+    payload: CustomerAddressRequest,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    authorization: Optional[str] = Header(default=None),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    customer = await require_storefront_customer(account_doc, authorization)
+    view = await run_customer_operation(
+        ecommerce_customer_accounts_service.save_address(customer, payload.model_dump()))
+    return {"customer": view}
+
+
+@app.delete("/api/public/ecommerce/{slug}/account/addresses/{address_id}")
+@limiter.limit("30/minute")
+async def delete_customer_address(
+    request: Request,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    address_id: str = Path(..., max_length=80),
+    authorization: Optional[str] = Header(default=None),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    customer = await require_storefront_customer(account_doc, authorization)
+    view = await run_customer_operation(
+        ecommerce_customer_accounts_service.delete_address(customer, address_id))
+    return {"customer": view}
+
+
+@app.get("/api/public/ecommerce/{slug}/account/orders")
+@limiter.limit("60/minute")
+async def get_customer_orders(
+    request: Request,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    authorization: Optional[str] = Header(default=None),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    customer = await require_storefront_customer(account_doc, authorization)
+    orders = await ecommerce_customer_accounts_service.customer_orders(account_doc, customer)
+    return {"orders": orders}
+
+
+@app.put("/api/public/ecommerce/{slug}/account/favorites")
+@limiter.limit("60/minute")
+async def update_customer_favorite(
+    request: Request,
+    payload: CustomerFavoriteRequest,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    authorization: Optional[str] = Header(default=None),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    customer = await require_storefront_customer(account_doc, authorization)
+    if payload.favorite:
+        await public_product_or_404(account_doc, payload.product_id)
+    view = await run_customer_operation(ecommerce_customer_accounts_service.set_favorite(
+        customer, payload.product_id, payload.favorite))
+    return {"customer": view}
+
+
+@app.post("/api/public/ecommerce/{slug}/account/favorites/merge")
+@limiter.limit("30/minute")
+async def merge_customer_favorites(
+    request: Request,
+    payload: CustomerFavoritesMerge,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    authorization: Optional[str] = Header(default=None),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    customer = await require_storefront_customer(account_doc, authorization)
+    view = await run_customer_operation(
+        ecommerce_customer_accounts_service.merge_favorites(customer, payload.product_ids))
+    return {"customer": view}
+
+
+@app.post("/api/public/ecommerce/{slug}/account/logout")
+@limiter.limit("30/minute")
+async def logout_customer(
+    request: Request,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    authorization: Optional[str] = Header(default=None),
+):
+    await get_public_ecommerce_account_by_slug(slug)
+    await ecommerce_customer_accounts_service.logout(authorization)
+    return {"status": "ok"}
+
+
+@app.delete("/api/public/ecommerce/{slug}/account")
+@limiter.limit("10/minute")
+async def delete_customer_account(
+    request: Request,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    authorization: Optional[str] = Header(default=None),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    customer = await require_storefront_customer(account_doc, authorization)
+    await ecommerce_customer_accounts_service.delete_account(customer)
+    return {"status": "ok", "message": "Votre compte client et vos avis ont été supprimés."}
+
+
+@app.get("/api/public/ecommerce/{slug}/products/{product_id}/reviews")
+@limiter.limit("60/minute")
+async def get_product_reviews(
+    request: Request,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    product_id: str = Path(..., pattern=PRODUCT_ID_PATTERN),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    await public_product_or_404(account_doc, product_id)
+    settings = ecommerce_customer_accounts.public_settings(account_doc)
+    if not settings["reviews_enabled"]:
+        return {"enabled": False, "summary": {"count": 0, "average": None}, "reviews": []}
+    result = await ecommerce_customer_accounts_service.product_reviews(account_doc, product_id)
+    return {"enabled": True, **result}
+
+
+@app.post("/api/public/ecommerce/{slug}/products/{product_id}/reviews")
+@limiter.limit("10/minute")
+async def submit_product_review(
+    request: Request,
+    payload: CustomerReviewCreate,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    product_id: str = Path(..., pattern=PRODUCT_ID_PATTERN),
+    authorization: Optional[str] = Header(default=None),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    customer = await require_storefront_customer(account_doc, authorization)
+    product = await public_product_or_404(account_doc, product_id)
+    review = await run_customer_operation(ecommerce_customer_accounts_service.submit_review(
+        account_doc, customer, product_id=product_id,
+        product_name=product.get("name") or "", rating=payload.rating,
+        title=payload.title, body=payload.body))
+    if review.get("status") == "pending":
+        try:
+            await notification_service.notify_user(
+                db, account_doc.get("owner_user_id"), "Nouvel avis à modérer",
+                f"Un client a laissé un avis {review.get('rating')}/5 sur "
+                f"« {product.get('name') or 'un produit'} ». Approuvez-le ou refusez-le "
+                "dans Réglages, section Comptes clients et avis.",
+                {"type": "ecommerce_review", "review_id": review.get("review_id")},
+            )
+        except Exception as notify_err:
+            logger.warning(f"E-commerce review push notification failed: {notify_err}")
+    return {"review": review,
+            "message": ("Votre avis est publié. Merci !"
+                        if review.get("status") == "approved"
+                        else "Merci ! Votre avis sera publié après validation par la boutique.")}
+
+
+@app.get("/api/public/ecommerce/{slug}/account/reviews")
+@limiter.limit("60/minute")
+async def get_customer_reviews(
+    request: Request,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    authorization: Optional[str] = Header(default=None),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    customer = await require_storefront_customer(account_doc, authorization)
+    return {"reviews": await ecommerce_customer_accounts_service.own_reviews(account_doc, customer)}
 
 
 @app.get("/public/receipts/t/{public_token}", response_class=HTMLResponse)
@@ -6557,6 +6889,8 @@ async def _boxtal_admin_incident(order, detail):
 ecommerce_boxtal_service = EcommerceBoxtalService(db, web_base_url=get_web_app_base_url(), on_delivered=lambda order: mark_boxtal_order_delivered(order), on_incident=_boxtal_admin_incident)
 # Paiement des commandes en ligne : le client paie le commerçant, Stockman suit seulement l'état.
 ecommerce_payment_service = EcommercePaymentService(db)
+# Comptes clients et avis : codes et sessions hachés avec JWT_SECRET, par boutique.
+ecommerce_customer_accounts_service = CustomerAccountsService(db, secret=SECRET_KEY)
 
 
 def get_normalized_request_host(request: Optional[Request]) -> Optional[str]:
@@ -6797,8 +7131,13 @@ async def build_public_product_payload(account_doc: Dict[str, Any], product_id: 
             # Pixels du commerçant seulement, chargés après consentement ; aucun pixel Stockman.
             "marketing": ecommerce_marketing.public_view(
                 await marketing_account_view(account_doc), await marketing_platform_policy()),
+            "customer_accounts": ecommerce_customer_accounts.public_settings(account_doc),
         },
-        "product": product,
+        "product": {
+            **product,
+            "reviews": (await ecommerce_customer_accounts_service.rating_summaries(account_doc)).get(
+                product.get("product_id"), {"count": 0, "average": None}),
+        },
     }
 
 
@@ -6829,6 +7168,7 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
         show_stock_quantity=account_doc.get("ecommerce_show_stock_quantity") is not False,
     )
 
+    summaries = await ecommerce_customer_accounts_service.rating_summaries(account_doc)
     payload = {
         "site": {
             "slug": public_shop_slug(account_doc),
@@ -6868,8 +7208,13 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
             "promotions": ecommerce_promotions.public_summary(ecommerce_promotions.promotions_of(account_doc)),
             "marketing": ecommerce_marketing.public_view(
                 await marketing_account_view(account_doc), await marketing_platform_policy()),
+            # Comptes clients (code e-mail) et avis modérés, si le commerçant les laisse ouverts.
+            "customer_accounts": ecommerce_customer_accounts.public_settings(account_doc),
         },
-        "products": catalog["products"],
+        "products": [
+            {**product, "reviews": summaries.get(product.get("product_id"), {"count": 0, "average": None})}
+            for product in catalog["products"]
+        ],
         "catalog": {"total": catalog["total"], "truncated": catalog["truncated"]},
     }
     # Un aperçu fournit son propre thème ; sinon le thème publié d'un modèle à sections est servi.
@@ -24734,6 +25079,57 @@ def marketing_feed_urls(account_doc: Dict[str, Any]) -> Dict[str, str]:
             for channel in ecommerce_marketing.FEED_CHANNELS}
 
 
+
+async def get_customer_accounts_account(user: User, *, write: bool,
+                                        request: Optional[Request] = None) -> Dict[str, Any]:
+    owner_id = get_owner_id(user)
+    if user.is_demo or not (is_org_admin_user(user) or owner_id == user.user_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Seuls le propriétaire ou un administrateur de la boutique peuvent gérer les comptes clients et les avis.")
+    if write:
+        # Écriture web réservée à Enterprise, comme les autres réglages du site ;
+        # la modération reste possible sur mobile pour tous les plans.
+        ensure_subscription_write_allowed(user, request=request)
+    await ensure_ecommerce_site_for_owner(owner_id, user.active_store_id)
+    account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0})
+    if not account_doc:
+        raise HTTPException(status_code=404, detail="Compte commercial introuvable")
+    return account_doc
+
+
+@api_router.get("/ecommerce/customer-accounts")
+async def get_ecommerce_customer_accounts(user: User = Depends(require_auth),
+                                          status: Optional[str] = None):
+    account_doc = await get_customer_accounts_account(user, write=False)
+    return await ecommerce_customer_accounts_service.merchant_reviews(account_doc, status=status)
+
+
+@api_router.put("/ecommerce/customer-accounts/settings")
+async def update_ecommerce_customer_accounts_settings(
+        data: CustomerAccountsSettingsRequest, request: Request,
+        user: User = Depends(require_auth)):
+    account_doc = await get_customer_accounts_account(user, write=True, request=request)
+    settings = ecommerce_customer_accounts.normalize_settings(data.model_dump())
+    await db.business_accounts.update_one(
+        {"account_id": account_doc["account_id"]},
+        {"$set": {"ecommerce_customer_accounts": settings,
+                  "updated_at": datetime.now(timezone.utc)}},
+    )
+    fresh = {**account_doc, "ecommerce_customer_accounts": settings}
+    return await ecommerce_customer_accounts_service.merchant_reviews(fresh)
+
+
+@api_router.put("/ecommerce/reviews/{review_id}")
+async def moderate_ecommerce_review(review_id: str, data: MerchantReviewUpdate,
+                                    request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_customer_accounts_account(user, write=True, request=request)
+    reply = data.reply if "reply" in data.model_fields_set else None
+    review = await run_customer_operation(ecommerce_customer_accounts_service.moderate_review(
+        account_doc, review_id, status=data.status, reply=reply, actor_id=user.user_id))
+    return {"review": review}
+
+
 @api_router.get("/ecommerce/marketing")
 async def get_ecommerce_marketing(user: User = Depends(require_auth)):
     account_doc = await get_marketing_account(user, write=False)
@@ -26565,7 +26961,7 @@ async def update_ecommerce_order_status(
         payment = order.get("payment") or {}
         if payment.get("method") == ecommerce_payment.STRIPE and payment.get("status") == ecommerce_payment.PAID and payment.get("refund_status") != "full":
             raise HTTPException(status_code=409, detail="Remboursez d'abord intégralement le paiement par carte Stripe, puis annulez la commande.")
-    account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0, "ecommerce_site_name": 1, "ecommerce_slug": 1, "currency": 1}) or {}
+    account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0, "ecommerce_site_name": 1, "ecommerce_slug": 1, "ecommerce_public_slug": 1, "ecommerce_customer_accounts": 1, "currency": 1}) or {}
     if payload.status == "delivered":
         if payload.paid and not ecommerce_payment.settled(order):
             # Le client a payé à la réception : le paiement est confirmé avant d'enregistrer la vente.
@@ -26576,6 +26972,20 @@ async def update_ecommerce_order_status(
         if customer_email:
             try:
                 store_name = account_doc.get("ecommerce_site_name") or account_doc.get("ecommerce_slug") or "la boutique"
+                # Invitation neutre à laisser un avis, seulement si la boutique
+                # laisse les comptes clients et les avis ouverts.
+                review_settings = ecommerce_customer_accounts.public_settings(account_doc)
+                account_url = f"{get_web_app_base_url()}/shop/{public_shop_slug(account_doc) or account_doc.get('ecommerce_slug')}?compte=1"
+                review_html = (
+                    f"<p>Vous pouvez laisser un avis sur vos produits depuis votre compte client : "
+                    f"<a href=\"{account_url}\">{account_url}</a> "
+                    f"(connexion par code e-mail, sans mot de passe).</p>"
+                    if review_settings["reviews_enabled"] else ""
+                )
+                review_text = (
+                    f"\nVous pouvez laisser un avis sur vos produits depuis votre compte client : {account_url}"
+                    if review_settings["reviews_enabled"] else ""
+                )
                 await notification_service.send_email_notification(
                     [customer_email],
                     f"Commande livrée {updated.get('order_number') or updated.get('order_id')}",
@@ -26583,10 +26993,12 @@ async def update_ecommerce_order_status(
                         f"<p>Bonjour {html.escape(str(updated.get('customer_name') or ''))},</p>"
                         f"<p>Votre commande <strong>{html.escape(str(updated.get('order_number') or updated.get('order_id') or ''))}</strong> chez "
                         f"{html.escape(str(store_name))} a été livrée.</p>"
+                        + review_html
                     ),
                     text_body=(
                         f"Bonjour {updated.get('customer_name') or ''},\n"
                         f"Votre commande {updated.get('order_number') or updated.get('order_id') or ''} a été livrée."
+                        + review_text
                     ),
                 )
             except Exception as email_err:

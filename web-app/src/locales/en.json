@@ -3965,5 +3965,26 @@
     "promotions_saved": "Promotions saved.",
     "stats_title": "Tracking",
     "stats_line": "{{orders}} order(s), {{promoOrders}} with a promotion, total discounts {{discount}}, average cart {{average}}, average cart with promotion {{averagePromo}}."
+  },
+  "customer_accounts": {
+    "title": "Customer accounts and reviews",
+    "summary": "Email-code sign-in, orders, addresses, moderated reviews",
+    "enabled": "Customer accounts",
+    "reviews_enabled": "Product reviews",
+    "reviews_require_verified": "Reviews limited to verified purchases",
+    "reviews_auto_approve_verified": "Publish verified purchases automatically",
+    "save_settings": "Save settings",
+    "settings_saved": "Customer account and review settings saved.",
+    "pending": "Pending",
+    "approved": "Published",
+    "rejected": "Rejected",
+    "all": "All",
+    "verified_purchase": "Verified purchase",
+    "approve": "Approve and publish",
+    "reject": "Reject",
+    "unpublish": "Remove from store",
+    "reply": "Reply publicly to this review",
+    "save_reply": "Save reply",
+    "no_reviews": "No reviews in this list."
   }
 }

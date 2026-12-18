@@ -64,7 +64,7 @@ function useHeaderScroll() {
     return state;
 }
 
-export function Header({ settings, site, logoUrl, items, currentPageId, cartCount, onNavigate, onSearch, onOpenCart, isHome }: {
+export function Header({ settings, site, logoUrl, items, currentPageId, cartCount, onNavigate, onSearch, onOpenCart, isHome, account }: {
     settings: ThemeSettings;
     site: StorefrontSite;
     logoUrl?: string | null;
@@ -76,6 +76,8 @@ export function Header({ settings, site, logoUrl, items, currentPageId, cartCoun
     onSearch: (query: string) => void;
     onOpenCart: () => void;
     isHome?: boolean;
+    // Bouton compte client, à côté du panier.
+    account?: React.ReactNode;
 }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const [query, setQuery] = useState('');
@@ -133,13 +135,13 @@ export function Header({ settings, site, logoUrl, items, currentPageId, cartCoun
                     <>
                         <div className="hidden flex-1 lg:flex">{nav}</div>
                         <button type="button" onClick={() => navigate('home')} className="mx-auto min-w-0 lg:mx-0"><Brand name={name} logoUrl={logoUrl} /></button>
-                        <div className="flex flex-1 items-center justify-end gap-2">{search}{cart}</div>
+                        <div className="flex flex-1 items-center justify-end gap-2">{search}{account}{cart}</div>
                     </>
                 ) : (
                     <>
                         <button type="button" onClick={() => navigate('home')} className="min-w-0"><Brand name={name} logoUrl={logoUrl} /></button>
                         <div className="flex flex-1 justify-center">{nav}</div>
-                        <div className="flex items-center gap-2">{search}{cart}</div>
+                        <div className="flex items-center gap-2">{search}{account}{cart}</div>
                     </>
                 )}
             </div>
