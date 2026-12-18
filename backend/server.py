@@ -116,6 +116,7 @@ from ecommerce_denkma import DenkmaError, EcommerceDenkmaService, serves as denk
 from ecommerce_boxtal import BoxtalError, EcommerceBoxtalService, address_label as boxtal_address_label
 from ecommerce_boxtal import available as boxtal_available_for_account
 import ecommerce_payment
+import ecommerce_marketing
 import restaurant_payments
 import ecommerce_sale
 import product_variants
@@ -1139,6 +1140,8 @@ async def run_startup_migrations():
         await admin_alert_service.ensure_indexes()
         # Annulations de livraison que Denkma n'a pas pu recevoir : reprises jusqu'à sa confirmation.
         asyncio.create_task(supervised_loop("denkma_cancellations", lambda: ecommerce_denkma_service.retry_cancellations(), 300))
+        # Relances paniers abandonnés consenties (e-mail automatique, WhatsApp préparé pour le commerçant).
+        asyncio.create_task(supervised_loop("abandoned_carts", dispatch_abandoned_cart_reminders, 3600))
     except Exception as e:
         logger.error(f"Migration error: {e}")
 
@@ -1259,6 +1262,10 @@ async def create_indexes_and_init():
                 await db.ecommerce_orders.create_index([("site_slug", 1), ("created_at", -1)])
                 await db.ecommerce_events.create_index([("user_id", 1), ("site_slug", 1), ("event_type", 1), ("created_at", -1)])
                 await db.ecommerce_events.create_index([("site_slug", 1), ("created_at", -1)])
+                await db.ecommerce_events.create_index([("site_slug", 1), ("client_event_id", 1)], unique=True, sparse=True)
+                await db.ecommerce_abandoned_carts.create_index([("account_id", 1), ("session_id", 1)], unique=True)
+                await db.ecommerce_abandoned_carts.create_index([("status", 1), ("updated_at", 1)])
+                await db.ecommerce_marketing_optouts.create_index([("account_id", 1), ("contact_key", 1)], unique=True)
                 try:
                     await ecommerce_theme_service.ensure_indexes()
                     await orange_money_service.ensure_orange_money_indexes(db)
@@ -1991,6 +1998,15 @@ class PublicEcommerceDeliveryChoice(BaseModel):
     parcel_point: Optional[PublicBoxtalParcelPoint] = None
 
 
+class PublicAttribution(BaseModel):
+    utm_source: Optional[str] = Field(default=None, max_length=120)
+    utm_medium: Optional[str] = Field(default=None, max_length=120)
+    utm_campaign: Optional[str] = Field(default=None, max_length=120)
+    utm_term: Optional[str] = Field(default=None, max_length=120)
+    utm_content: Optional[str] = Field(default=None, max_length=120)
+    referrer: Optional[str] = Field(default=None, max_length=500)
+
+
 class PublicEcommerceOrderCreate(BaseModel):
     customer_name: str = Field(..., min_length=2, max_length=120)
     customer_phone: Optional[str] = Field(default=None, max_length=40)
@@ -2002,6 +2018,9 @@ class PublicEcommerceOrderCreate(BaseModel):
     delivery: Optional[PublicEcommerceDeliveryChoice] = None
     # Choix du client quand la boutique affiche un compte Wave ou Orange Money ; absent sur une page ouverte avant le réglage.
     payment_method: Optional[Literal["wave", "orange_money", "on_delivery", "stripe"]] = None
+    # Provenance de la visite (UTM et référent) et session boutique, pour le suivi du commerçant.
+    attribution: Optional[PublicAttribution] = None
+    session_id: Optional[str] = Field(default=None, max_length=80, pattern="^[A-Za-z0-9_-]+$")
 
 
 class PublicEcommercePaymentToken(BaseModel):
@@ -2110,10 +2129,50 @@ class EcommerceDenkmaSignup(BaseModel):
 
 
 class PublicEcommerceEventCreate(BaseModel):
-    event_type: str = Field(..., pattern="^(site_view|add_to_cart)$")
+    event_type: str = Field(..., pattern="^(site_view|product_view|add_to_cart|checkout_started)$")
     product_id: Optional[str] = Field(default=None, max_length=80)
     variant_id: Optional[str] = Field(default=None, max_length=80)
     quantity: Optional[float] = Field(default=None, ge=0)
+    # Déduplication : le même événement renvoyé (rechargement, double clic) ne compte qu'une fois.
+    client_event_id: Optional[str] = Field(default=None, max_length=80, pattern="^[A-Za-z0-9_-]+$")
+    session_id: Optional[str] = Field(default=None, max_length=80, pattern="^[A-Za-z0-9_-]+$")
+    attribution: Optional[PublicAttribution] = None
+    value: Optional[float] = Field(default=None, ge=0)
+
+
+class PublicAbandonedCartCreate(BaseModel):
+    session_id: str = Field(..., min_length=8, max_length=80, pattern="^[A-Za-z0-9_-]+$")
+    items: List[PublicEcommerceOrderItem]
+    customer_name: Optional[str] = Field(default=None, max_length=120)
+    customer_email: Optional[EmailStr] = None
+    customer_phone: Optional[str] = Field(default=None, max_length=40)
+    # Consentements séparés par canal : sans accord explicite, aucune relance.
+    consent_email: bool = False
+    consent_whatsapp: bool = False
+    attribution: Optional[PublicAttribution] = None
+
+
+class MarketingChannelUpdate(BaseModel):
+    enabled: bool = False
+    id: Optional[str] = Field(default=None, max_length=80)
+    target_countries: List[str] = Field(default_factory=list, max_length=10)
+
+
+class MarketingAbandonedUpdate(BaseModel):
+    enabled: bool = False
+    email: bool = True
+    whatsapp: bool = True
+    delay_hours: int = Field(default=4, ge=1, le=168)
+    max_reminders: int = Field(default=2, ge=1, le=3)
+
+
+class MarketingSettingsUpdate(BaseModel):
+    channels: Dict[str, MarketingChannelUpdate] = Field(default_factory=dict)
+    abandoned: Optional[MarketingAbandonedUpdate] = None
+
+
+class AdminMarketingChannelsUpdate(BaseModel):
+    channels: Dict[str, bool] = Field(default_factory=dict)
 
 
 class PublicEcommerceOrderResponse(BaseModel):
@@ -2588,12 +2647,23 @@ async def record_public_ecommerce_event(
     slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
 ):
     account_doc = await get_public_ecommerce_account_by_slug(slug)
-
+    if payload.client_event_id:
+        existing = await db.ecommerce_events.find_one(
+            {"site_slug": account_doc.get("ecommerce_slug"), "client_event_id": payload.client_event_id},
+            {"_id": 0, "event_id": 1},
+        )
+        if existing:
+            return {"status": "ok", "duplicate": True}
     owner_id = account_doc.get("owner_user_id")
     store_id = account_doc.get("ecommerce_default_store_id")
     now = datetime.now(timezone.utc)
     event_doc: Dict[str, Any] = {
         "event_id": f"eevt_{uuid.uuid4().hex[:12]}",
+        **({"client_event_id": payload.client_event_id} if payload.client_event_id else {}),
+        "session_id": payload.session_id,
+        "attribution": ecommerce_marketing.sanitize_attribution(
+            payload.attribution.model_dump() if payload.attribution else None),
+        "value": payload.value,
         "event_type": payload.event_type,
         "site_slug": account_doc.get("ecommerce_slug"),
         "user_id": owner_id,
@@ -2625,6 +2695,156 @@ async def record_public_ecommerce_event(
             })
     await db.ecommerce_events.insert_one(event_doc)
     return {"status": "ok"}
+
+
+@app.post("/api/public/ecommerce/{slug}/abandoned-cart")
+@limiter.limit("20/minute")
+async def capture_public_abandoned_cart(
+    request: Request,
+    payload: PublicAbandonedCartCreate,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+):
+    """Panier gardé pour relance, seulement avec un contact et un consentement par canal."""
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    settings = ecommerce_marketing.normalize_settings(account_doc.get("ecommerce_marketing"))
+    if not settings["abandoned"]["enabled"]:
+        return {"status": "disabled"}
+    if not payload.items or not (payload.consent_email or payload.consent_whatsapp):
+        return {"status": "ignored"}
+    contact = ecommerce_marketing.contact_key(payload.customer_email, payload.customer_phone)
+    if not contact:
+        return {"status": "ignored"}
+    opted_out = await db.ecommerce_marketing_optouts.find_one(
+        {"account_id": account_doc.get("account_id"), "contact_key": contact}, {"_id": 0, "contact_key": 1})
+    if opted_out:
+        return {"status": "opted_out"}
+    owner_id = account_doc.get("owner_user_id")
+    store_id = account_doc.get("ecommerce_default_store_id")
+    # Prix et produits revérifiés côté serveur, comme une commande.
+    items = []
+    total = 0.0
+    for item in payload.items[:50]:
+        product = await db.products.find_one(
+            {"product_id": item.product_id, "user_id": owner_id, "is_active": {"$ne": False}},
+            {"_id": 0, "product_id": 1, "name": 1, "selling_price": 1, "variants": 1})
+        if not product:
+            continue
+        variant = product_variants.find_variant(product, item.variant_id) if item.variant_id else None
+        unit_price = (product_variants.variant_selling_price(product, variant) if variant
+                      else float(product.get("selling_price") or 0))
+        if unit_price <= 0:
+            continue
+        quantity = float(item.quantity)
+        total += unit_price * quantity
+        items.append({"product_id": product["product_id"], "product_name": product.get("name"),
+                      "variant_id": variant.get("variant_id") if variant else None,
+                      "variant_name": variant.get("name") if variant else None,
+                      "quantity": quantity, "unit_price": unit_price,
+                      "total": round(unit_price * quantity, 2)})
+    if not items:
+        return {"status": "ignored"}
+    now = datetime.now(timezone.utc)
+    existing = await db.ecommerce_abandoned_carts.find_one(
+        {"account_id": account_doc.get("account_id"), "session_id": payload.session_id}, {"_id": 0})
+    if existing and existing.get("status") == "recovered":
+        return {"status": "recovered"}
+    cart_id = (existing or {}).get("cart_id") or f"cart_{uuid.uuid4().hex[:16]}"
+    doc = {
+        "cart_id": cart_id, "account_id": account_doc.get("account_id"), "user_id": owner_id,
+        "store_id": store_id, "site_slug": account_doc.get("ecommerce_slug"),
+        "session_id": payload.session_id, "status": "open", "items": items,
+        "total_amount": round(total, 2), "currency": account_doc.get("currency") or "XOF",
+        "customer_name": (payload.customer_name or "").strip() or None,
+        "customer_email": str(payload.customer_email).lower() if payload.customer_email else None,
+        "customer_phone": (payload.customer_phone or "").strip() or None,
+        "contact_key": contact,
+        "consent_email": bool(payload.consent_email and payload.customer_email),
+        "consent_whatsapp": bool(payload.consent_whatsapp and payload.customer_phone),
+        "attribution": ecommerce_marketing.sanitize_attribution(
+            payload.attribution.model_dump() if payload.attribution else None),
+        "reminders_sent": int((existing or {}).get("reminders_sent") or 0),
+        "last_reminder_at": (existing or {}).get("last_reminder_at"),
+        "created_at": (existing or {}).get("created_at") or now, "updated_at": now,
+    }
+    await db.ecommerce_abandoned_carts.update_one(
+        {"account_id": doc["account_id"], "session_id": payload.session_id}, {"$set": doc}, upsert=True)
+    return {"status": "ok"}
+
+
+@app.get("/api/public/ecommerce/{slug}/abandoned-cart/{cart_id}")
+async def resume_public_abandoned_cart(
+    cart_id: str, token: str = Query(...),
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+):
+    """Lien de reprise signé : rend les articles du panier, rien d'autre."""
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    if not hmac.compare_digest(ecommerce_marketing.signed_cart_token(SECRET_KEY, cart_id), token):
+        raise HTTPException(status_code=404, detail="Lien de reprise invalide ou expiré.")
+    cart = await db.ecommerce_abandoned_carts.find_one(
+        {"cart_id": cart_id, "account_id": account_doc.get("account_id")}, {"_id": 0})
+    if not cart or cart.get("status") != "open":
+        raise HTTPException(status_code=404, detail="Ce panier n'est plus disponible.")
+    return {"items": [{"product_id": item["product_id"], "variant_id": item.get("variant_id"),
+                       "quantity": item["quantity"]} for item in cart.get("items") or []]}
+
+
+@app.get("/api/public/ecommerce/{slug}/marketing/opt-out")
+@app.post("/api/public/ecommerce/{slug}/marketing/opt-out")
+async def public_marketing_opt_out(
+    account_id: str = Query(...), contact: str = Query(...), token: str = Query(...),
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+):
+    """Désinscription en un clic (lien des e-mails de relance) ; STOP vaut aussi opt-out."""
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    if account_doc.get("account_id") != account_id or not hmac.compare_digest(
+            ecommerce_marketing.signed_optout_token(SECRET_KEY, account_id, contact), token):
+        raise HTTPException(status_code=404, detail="Lien de désinscription invalide.")
+    now = datetime.now(timezone.utc)
+    await db.ecommerce_marketing_optouts.update_one(
+        {"account_id": account_id, "contact_key": contact},
+        {"$set": {"account_id": account_id, "contact_key": contact, "created_at": now}}, upsert=True)
+    await db.ecommerce_abandoned_carts.update_many(
+        {"account_id": account_id, "contact_key": contact, "status": "open"},
+        {"$set": {"status": "opted_out", "updated_at": now}})
+    return HTMLResponse("<p>Vous ne recevrez plus de relances de cette boutique.</p>")
+
+
+@app.get("/api/public/ecommerce/{slug}/feed/{channel}.{feed_format}")
+async def public_marketing_feed(
+    channel: str = Path(..., pattern="^(meta|google|tiktok|snap)$"),
+    feed_format: str = Path(..., pattern="^(xml|csv)$"),
+    token: str = Query(...),
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+):
+    """Flux catalogue tokenisé du commerçant, seulement si le canal existe dans son pays."""
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    account_view = await marketing_account_view(account_doc)
+    settings = ecommerce_marketing.normalize_settings(account_doc.get("ecommerce_marketing"))
+    if not ecommerce_marketing.feed_token_valid(SECRET_KEY, account_doc.get("account_id") or "",
+                                                settings["feed"]["version"], token):
+        raise HTTPException(status_code=404, detail="Flux introuvable.")
+    policy = await marketing_platform_policy()
+    availability = ecommerce_marketing.channel_availability(channel, account_view.get("country_code"))
+    if not policy.get(channel, True) or not availability["feed_available"]:
+        raise HTTPException(status_code=404, detail="Ce flux n'est pas disponible pour ce pays.")
+    payload = await build_public_ecommerce_payload(account_doc)
+    base_url = public_site_base_url(account_doc)
+    result = ecommerce_marketing.feed_rows(
+        payload["products"], base_url=base_url,
+        currency=payload["site"].get("currency") or "XOF")
+    now = datetime.now(timezone.utc)
+    feed_state = {**settings["feed"], "status": result["status"], "generated_at": now.isoformat(),
+                  "product_count": len(result["rows"]), "issues": result["issues"]}
+    await db.business_accounts.update_one(
+        {"account_id": account_doc["account_id"]},
+        {"$set": {"ecommerce_marketing.feed": feed_state}})
+    if feed_format == "csv":
+        return Response(content=ecommerce_marketing.feed_csv(result["rows"]),
+                        media_type="text/csv; charset=utf-8")
+    return Response(content=ecommerce_marketing.feed_xml(
+        result["rows"], shop_name=payload["site"].get("name") or slug, base_url=base_url),
+        media_type="application/xml; charset=utf-8")
+
 
 
 def _normalize_customer_channels(value: Any) -> Set[str]:
@@ -2929,10 +3149,49 @@ async def create_public_ecommerce_order(
         "amount_due": amount_due,
         "payment": order_payment["payment"],
         "currency": account_doc.get("currency") or "XOF",
+        "attribution": ecommerce_marketing.sanitize_attribution(
+            payload.attribution.model_dump() if payload.attribution else None),
+        "session_id": payload.session_id,
         "created_at": now,
         "updated_at": now,
     }
     await db.ecommerce_orders.insert_one(order_doc)
+    # Achat compté une fois dans le suivi, et relances du panier arrêtées dès la commande.
+    try:
+        await db.ecommerce_events.insert_one({
+            "event_id": f"eevt_{uuid.uuid4().hex[:12]}",
+            "client_event_id": f"purchase_{order_id}",
+            "session_id": payload.session_id,
+            "attribution": order_doc["attribution"],
+            "value": amount_due,
+            "event_type": "purchase",
+            "site_slug": account_doc.get("ecommerce_slug"),
+            "user_id": owner_id,
+            "account_id": account_doc.get("account_id"),
+            "store_id": store_id,
+            "order_id": order_id,
+            "created_at": now,
+            "visitor_key": hashlib.sha256(
+                f"{request.client.host if request.client else ''}|{request.headers.get('user-agent', '')}".encode("utf-8")
+            ).hexdigest()[:24],
+        })
+        cart_match: Dict[str, Any] = {"account_id": account_doc.get("account_id"), "status": "open"}
+        contact = ecommerce_marketing.contact_key(payload.customer_email, payload.customer_phone)
+        if payload.session_id and contact:
+            cart_match["$or"] = [{"session_id": payload.session_id}, {"contact_key": contact}]
+        elif payload.session_id:
+            cart_match["session_id"] = payload.session_id
+        elif contact:
+            cart_match["contact_key"] = contact
+        else:
+            cart_match = {}
+        if cart_match:
+            await db.ecommerce_abandoned_carts.update_many(
+                cart_match,
+                {"$set": {"status": "recovered", "recovered_order_id": order_id, "updated_at": now}},
+            )
+    except Exception as marketing_err:
+        logger.warning(f"Marketing purchase tracking deferred for order {order_id}: {marketing_err}")
     if delivery and delivery.get("provider") == "denkma":
         # Un échec reste visible sur la commande : « Livrer avec Denkma » le reprendra.
         order_doc["delivery"] = await ecommerce_denkma_service.register_order(account_doc, order_doc)
@@ -6056,6 +6315,19 @@ def public_site_base_url(account_doc: Dict[str, Any]) -> str:
     return f"{get_web_app_base_url()}/shop/{slug}"
 
 
+async def marketing_platform_policy() -> Dict[str, bool]:
+    doc = await db.platform_settings.find_one({"key": "marketing_channels"}, {"_id": 0})
+    return ecommerce_marketing.normalize_platform_policy(doc)
+
+
+async def marketing_account_view(account_doc: Dict[str, Any]) -> Dict[str, Any]:
+    """Compte enrichi du pays du propriétaire si le compte ne le porte pas."""
+    if account_doc.get("country_code"):
+        return account_doc
+    owner = await db.users.find_one({"user_id": account_doc.get("owner_user_id")}, {"_id": 0, "country_code": 1}) or {}
+    return {**account_doc, "country_code": owner.get("country_code")}
+
+
 async def build_public_product_payload(account_doc: Dict[str, Any], product_id: str) -> Dict[str, Any]:
     """Fiche d'un produit seul, pour la page produit (titre, aperçu de partage, référencement)."""
     owner_doc, store_doc, store_id = await resolve_public_storefront(account_doc)
@@ -6085,6 +6357,9 @@ async def build_public_product_payload(account_doc: Dict[str, Any], product_id: 
             "seo_description": account_doc.get("ecommerce_seo_description"),
             "model_id": theme["model_id"] if theme else legacy_theme_identity().get("model_id"),
             "base_url": public_site_base_url(account_doc),
+            # Pixels du commerçant seulement, chargés après consentement ; aucun pixel Stockman.
+            "marketing": ecommerce_marketing.public_view(
+                await marketing_account_view(account_doc), await marketing_platform_policy()),
         },
         "product": product,
     }
@@ -6149,6 +6424,8 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
             "boxtal_delivery": ecommerce_boxtal_service.offered(
                 account_doc, await ecommerce_boxtal_service.platform_offers_policy()
             ),
+            "marketing": ecommerce_marketing.public_view(
+                await marketing_account_view(account_doc), await marketing_platform_policy()),
         },
         "products": catalog["products"],
         "catalog": {"total": catalog["total"], "truncated": catalog["truncated"]},
@@ -13302,6 +13579,36 @@ async def admin_activation_stats(
          "owner_user_id": 1, "user_id": 1, "delivery": 1, "created_at": 1, "updated_at": 1},
     ).sort("updated_at", -1).to_list(1000)
     whatsapp_service = get_whatsapp_stockman_service()
+    # Marketing plateforme : agrégats seulement, jamais les identifiants de pixels.
+    marketing_accounts = await db.business_accounts.find(
+        {"ecommerce_enabled": True},
+        {"_id": 0, "account_id": 1, "owner_user_id": 1, "country_code": 1,
+         "ecommerce_enabled": 1,
+         "ecommerce_marketing.channels.meta.enabled": 1,
+         "ecommerce_marketing.channels.google.enabled": 1,
+         "ecommerce_marketing.channels.tiktok.enabled": 1,
+         "ecommerce_marketing.channels.snap.enabled": 1,
+         "ecommerce_marketing.feed.status": 1},
+    ).to_list(None)
+    published_counts: Dict[str, int] = {}
+    async for row in db.products.aggregate([
+        {"$match": {"is_active": {"$ne": False}, "selling_price": {"$gt": 0}}},
+        {"$group": {"_id": "$user_id", "count": {"$sum": 1}}},
+    ]):
+        published_counts[str(row.get("_id"))] = int(row.get("count") or 0)
+    marketing_events = await db.ecommerce_events.find(
+        {"created_at": {"$gte": window_start, "$lte": now}},
+        {"_id": 0, "user_id": 1, "created_at": 1}).to_list(20000)
+    marketing_orders = await db.ecommerce_orders.find(
+        {"created_at": {"$gte": window_start, "$lte": now}},
+        {"_id": 0, "user_id": 1, "created_at": 1, "status": 1}).to_list(10000)
+    marketing_carts = await db.ecommerce_abandoned_carts.find(
+        {"status": "open"}, {"_id": 0, "status": 1}).to_list(5000)
+    report["marketing"] = ecommerce_marketing.admin_aggregates(
+        accounts=marketing_accounts, published_products=published_counts,
+        events=marketing_events, orders=marketing_orders, carts=marketing_carts,
+        now=now, days=days)
+    report["marketing"]["platform_channels"] = await marketing_platform_policy()
     report["supervision"] = admin_activation_stats.build_supervision_report(
         accounts=accounts,
         users=list(users_by_id.values()),
@@ -23835,6 +24142,247 @@ async def disconnect_ecommerce_boxtal(request: Request, user: User = Depends(req
 async def get_ecommerce_boxtal_content_categories(request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=False)
     return await run_boxtal_operation(ecommerce_boxtal_service.content_categories(account_doc))
+
+
+
+async def get_marketing_account(user: User, *, write: bool, request: Optional[Request] = None) -> Dict[str, Any]:
+    owner_id = get_owner_id(user)
+    if user.is_demo or not (is_org_admin_user(user) or owner_id == user.user_id):
+        raise HTTPException(status_code=403, detail="Seuls le propriétaire ou un administrateur de la boutique peuvent gérer le marketing.")
+    if write:
+        # Écriture web réservée à Enterprise, comme les autres réglages du site.
+        ensure_subscription_write_allowed(user, request=request)
+    await ensure_ecommerce_site_for_owner(owner_id, user.active_store_id)
+    account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0})
+    if not account_doc:
+        raise HTTPException(status_code=404, detail="Compte commercial introuvable")
+    return await marketing_account_view(account_doc)
+
+
+def marketing_feed_urls(account_doc: Dict[str, Any]) -> Dict[str, str]:
+    settings = ecommerce_marketing.normalize_settings(account_doc.get("ecommerce_marketing"))
+    token = ecommerce_marketing.feed_token(SECRET_KEY, account_doc.get("account_id") or "",
+                                           settings["feed"]["version"])
+    slug = public_shop_slug(account_doc)
+    base = get_api_public_base_url()
+    return {channel: f"{base}/api/public/ecommerce/{slug}/feed/{channel}.xml?token={token}"
+            for channel in ecommerce_marketing.FEED_CHANNELS}
+
+
+@api_router.get("/ecommerce/marketing")
+async def get_ecommerce_marketing(user: User = Depends(require_auth)):
+    account_doc = await get_marketing_account(user, write=False)
+    return ecommerce_marketing.merchant_view(
+        account_doc, await marketing_platform_policy(), marketing_feed_urls(account_doc))
+
+
+@api_router.put("/ecommerce/marketing")
+async def update_ecommerce_marketing(data: MarketingSettingsUpdate, request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_marketing_account(user, write=True, request=request)
+    try:
+        settings = ecommerce_marketing.settings_updates(
+            data.model_dump(), account_doc.get("ecommerce_marketing"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    # Un canal indisponible dans le pays de la boutique ne peut pas être activé.
+    for channel, entry in settings["channels"].items():
+        if entry["enabled"] and ecommerce_marketing.channel_availability(
+                channel, account_doc.get("country_code"))["status"] == "unavailable":
+            entry["enabled"] = False
+    await db.business_accounts.update_one(
+        {"account_id": account_doc["account_id"]},
+        {"$set": {"ecommerce_marketing": settings, "updated_at": datetime.now(timezone.utc)}})
+    fresh = await marketing_account_view(
+        await db.business_accounts.find_one({"account_id": account_doc["account_id"]}, {"_id": 0}) or account_doc)
+    return ecommerce_marketing.merchant_view(fresh, await marketing_platform_policy(), marketing_feed_urls(fresh))
+
+
+@api_router.post("/ecommerce/marketing/feed/regenerate")
+async def regenerate_ecommerce_marketing_feed(request: Request, user: User = Depends(require_auth)):
+    """Nouvelle version du flux : l'ancien lien tokenisé cesse de fonctionner."""
+    account_doc = await get_marketing_account(user, write=True, request=request)
+    settings = ecommerce_marketing.normalize_settings(account_doc.get("ecommerce_marketing"))
+    settings["feed"] = {**settings["feed"], "version": settings["feed"]["version"] + 1,
+                        "status": "never", "generated_at": None, "product_count": None, "issues": []}
+    await db.business_accounts.update_one(
+        {"account_id": account_doc["account_id"]}, {"$set": {"ecommerce_marketing": settings}})
+    fresh = await marketing_account_view(
+        await db.business_accounts.find_one({"account_id": account_doc["account_id"]}, {"_id": 0}) or account_doc)
+    # État réel du catalogue dès la régénération, sans attendre le premier appel du canal.
+    try:
+        payload = await build_public_ecommerce_payload(fresh)
+        result = ecommerce_marketing.feed_rows(
+            payload["products"], base_url=public_site_base_url(fresh),
+            currency=payload["site"].get("currency") or "XOF")
+        settings["feed"].update({"status": result["status"],
+                                 "generated_at": datetime.now(timezone.utc).isoformat(),
+                                 "product_count": len(result["rows"]), "issues": result["issues"]})
+        await db.business_accounts.update_one(
+            {"account_id": account_doc["account_id"]},
+            {"$set": {"ecommerce_marketing.feed": settings["feed"]}})
+        fresh = {**fresh, "ecommerce_marketing": settings}
+    except Exception as exc:
+        logger.warning(f"Marketing feed status deferred: {exc}")
+    return ecommerce_marketing.merchant_view(fresh, await marketing_platform_policy(), marketing_feed_urls(fresh))
+
+
+@api_router.get("/ecommerce/marketing/analytics")
+async def get_ecommerce_marketing_analytics(days: int = Query(30, ge=1, le=365),
+                                           user: User = Depends(require_auth)):
+    account_doc = await get_marketing_account(user, write=False)
+    owner_id = account_doc.get("owner_user_id")
+    now = datetime.now(timezone.utc)
+    start = now - timedelta(days=days)
+    events = await db.ecommerce_events.find(
+        {"user_id": owner_id, "created_at": {"$gte": start, "$lte": now}}, {"_id": 0}).to_list(20000)
+    orders = await db.ecommerce_orders.find(
+        {"user_id": owner_id, "created_at": {"$gte": start, "$lte": now}}, {"_id": 0}).to_list(5000)
+    prior_orders = await db.ecommerce_orders.find(
+        {"user_id": owner_id, "created_at": {"$lt": start}},
+        {"_id": 0, "customer_id": 1, "customer_email": 1, "customer_phone": 1, "created_at": 1}).to_list(5000)
+    carts = await db.ecommerce_abandoned_carts.find(
+        {"account_id": account_doc.get("account_id")}, {"_id": 0}).to_list(2000)
+    report = ecommerce_marketing.merchant_analytics(
+        events=events, orders=orders, prior_orders=prior_orders, carts=carts,
+        now=now, days=days, currency=account_doc.get("currency"))
+    report["settings"] = ecommerce_marketing.merchant_view(
+        account_doc, await marketing_platform_policy(), marketing_feed_urls(account_doc))
+    report["abandoned_carts"] = [marketing_cart_view(cart, account_doc) for cart in
+                                 sorted(carts, key=lambda c: str(c.get("updated_at") or ""), reverse=True)[:50]]
+    return report
+
+
+def marketing_cart_view(cart: Dict[str, Any], account_doc: Dict[str, Any]) -> Dict[str, Any]:
+    slug = public_shop_slug(account_doc)
+    resume = (f"{public_site_base_url(account_doc)}?panier={cart.get('cart_id')}"
+              f"&jeton={ecommerce_marketing.signed_cart_token(SECRET_KEY, cart.get('cart_id') or '')}")
+    whatsapp_link = None
+    if cart.get("consent_whatsapp") and cart.get("customer_phone") and cart.get("status") == "open":
+        digits = re.sub(r"\D", "", str(cart["customer_phone"]))
+        shop_name = account_doc.get("ecommerce_site_name") or account_doc.get("store_name") or "votre boutique"
+        text = (f"Bonjour, votre panier chez {shop_name} vous attend : {resume} "
+                f"Répondez STOP pour ne plus recevoir de relances.")
+        whatsapp_link = f"https://wa.me/{digits}?text={quote(text)}"
+    return {
+        "cart_id": cart.get("cart_id"), "status": cart.get("status"),
+        "customer_name": cart.get("customer_name"), "customer_email": cart.get("customer_email"),
+        "customer_phone": cart.get("customer_phone"), "items": cart.get("items") or [],
+        "total_amount": cart.get("total_amount"), "currency": cart.get("currency"),
+        "consent_email": bool(cart.get("consent_email")), "consent_whatsapp": bool(cart.get("consent_whatsapp")),
+        "reminders_sent": int(cart.get("reminders_sent") or 0),
+        "attribution": cart.get("attribution"), "resume_url": resume,
+        "whatsapp_link": whatsapp_link,
+        "created_at": cart["created_at"].isoformat() if isinstance(cart.get("created_at"), datetime) else cart.get("created_at"),
+        "updated_at": cart["updated_at"].isoformat() if isinstance(cart.get("updated_at"), datetime) else cart.get("updated_at"),
+    }
+
+
+async def dispatch_abandoned_cart_reminders(account_id: Optional[str] = None) -> Dict[str, int]:
+    """Relances dues : e-mail envoyé par Stockman au nom de la boutique.
+
+    WhatsApp part du numéro du commerçant : la relance est préparée (lien
+    wa.me dans son suivi) et comptée quand il la marque envoyée, jamais
+    simulée. Consentement, fenêtre, plafond et opt-out sont revérifiés ici.
+    """
+    now = datetime.now(timezone.utc)
+    query: Dict[str, Any] = {"status": "open", "updated_at": {"$lte": now - timedelta(hours=1)}}
+    if account_id:
+        query["account_id"] = account_id
+    carts = await db.ecommerce_abandoned_carts.find(query, {"_id": 0}).to_list(500)
+    sent = prepared = 0
+    accounts: Dict[str, Dict[str, Any]] = {}
+    for cart in carts:
+        aid = cart.get("account_id")
+        if aid not in accounts:
+            accounts[aid] = await db.business_accounts.find_one({"account_id": aid}, {"_id": 0}) or {}
+        account_doc = accounts[aid]
+        if not account_doc:
+            continue
+        settings = ecommerce_marketing.normalize_settings(account_doc.get("ecommerce_marketing"))
+        opted_out = bool(await db.ecommerce_marketing_optouts.find_one(
+            {"account_id": aid, "contact_key": cart.get("contact_key")}, {"_id": 0, "contact_key": 1}))
+        channel = ecommerce_marketing.reminder_due(cart, settings["abandoned"], now, opted_out)
+        if not channel:
+            continue
+        if channel == "whatsapp":
+            if int(cart.get("whatsapp_prepared_for") or 0) == int(cart.get("reminders_sent") or 0) + 1:
+                continue  # déjà préparée pour cette relance
+            await db.ecommerce_abandoned_carts.update_one(
+                {"cart_id": cart["cart_id"]},
+                {"$set": {"whatsapp_prepared_at": now,
+                          "whatsapp_prepared_for": int(cart.get("reminders_sent") or 0) + 1}})
+            prepared += 1
+            continue
+        view = marketing_cart_view(cart, account_doc)
+        slug = public_shop_slug(account_doc)
+        optout = (f"{get_api_public_base_url()}/api/public/ecommerce/{slug}/marketing/opt-out"
+                  f"?account_id={aid}&contact={quote(str(cart.get('contact_key') or ''))}"
+                  f"&token={ecommerce_marketing.signed_optout_token(SECRET_KEY, aid or '', str(cart.get('contact_key') or ''))}")
+        shop_name = account_doc.get("ecommerce_site_name") or account_doc.get("store_name") or "Votre boutique"
+        items_text = ", ".join(f"{item.get('product_name')} x{item.get('quantity')}" for item in cart.get("items") or [])
+        html_body = (f"<p>Bonjour {html.escape(str(cart.get('customer_name') or ''))},</p>"
+                     f"<p>Votre panier chez {html.escape(str(shop_name))} vous attend : {html.escape(items_text)}.</p>"
+                     f"<p><a href=\"{view['resume_url']}\">Reprendre mon panier</a></p>"
+                     f"<p><a href=\"{optout}\">Ne plus recevoir de relances de cette boutique</a></p>")
+        text_body = (f"Votre panier chez {shop_name} vous attend : {items_text}.\n"
+                     f"Reprendre mon panier : {view['resume_url']}\n"
+                     f"Ne plus recevoir de relances : {optout}")
+        try:
+            await notification_service.send_email_notification(
+                [cart["customer_email"]], f"Votre panier chez {shop_name} vous attend",
+                html_body, text_body=text_body,
+                reply_to=account_doc.get("ecommerce_contact_email"))
+        except Exception as exc:
+            logger.warning(f"Abandoned cart email failed for {cart.get('cart_id')}: {exc}")
+            continue
+        await db.ecommerce_abandoned_carts.update_one(
+            {"cart_id": cart["cart_id"]},
+            {"$set": {"last_reminder_at": now, "last_reminder_channel": "email"},
+             "$inc": {"reminders_sent": 1}})
+        sent += 1
+    return {"email_sent": sent, "whatsapp_prepared": prepared}
+
+
+@api_router.post("/ecommerce/marketing/abandoned/dispatch")
+async def dispatch_ecommerce_marketing_abandoned(request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_marketing_account(user, write=True, request=request)
+    return await dispatch_abandoned_cart_reminders(account_doc.get("account_id"))
+
+
+@api_router.post("/ecommerce/marketing/abandoned/{cart_id}/whatsapp-sent")
+async def mark_ecommerce_marketing_whatsapp_sent(cart_id: str, request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_marketing_account(user, write=True, request=request)
+    now = datetime.now(timezone.utc)
+    result = await db.ecommerce_abandoned_carts.update_one(
+        {"cart_id": cart_id, "account_id": account_doc.get("account_id"), "status": "open",
+         "consent_whatsapp": True},
+        {"$set": {"last_reminder_at": now, "last_reminder_channel": "whatsapp"},
+         "$inc": {"reminders_sent": 1}})
+    if not result.matched_count:
+        raise HTTPException(status_code=404, detail="Panier introuvable ou relance WhatsApp non consentie.")
+    return {"status": "ok"}
+
+
+@api_router.get("/admin/marketing/channels")
+async def admin_marketing_channels(admin: User = Depends(require_admin_access)):
+    """Interrupteurs plateforme par canal et disponibilités vérifiées (agrégats seulement)."""
+    policy = await marketing_platform_policy()
+    return {"channels": policy, "verified_at": ecommerce_marketing.VERIFIED_AT,
+            "availability": {channel: {country: ecommerce_marketing.channel_availability(channel, country)
+                                       for country in ("SN", "FR")}
+                             for channel in ecommerce_marketing.CHANNELS}}
+
+
+@api_router.put("/admin/marketing/channels")
+async def admin_marketing_channels_update(data: AdminMarketingChannelsUpdate,
+                                          admin: User = Depends(require_admin_access)):
+    policy = ecommerce_marketing.normalize_platform_policy({"channels": data.channels})
+    await db.platform_settings.update_one(
+        {"key": "marketing_channels"},
+        {"$set": {"key": "marketing_channels", "channels": policy,
+                  "updated_by": admin.user_id, "updated_at": datetime.now(timezone.utc)}},
+        upsert=True)
+    return {"channels": policy, "verified_at": ecommerce_marketing.VERIFIED_AT}
 
 
 class AdminBoxtalOfferRequest(BaseModel):

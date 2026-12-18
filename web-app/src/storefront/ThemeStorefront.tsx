@@ -15,6 +15,7 @@ import { withVariant } from './variantSelection';
 import { useStorefrontCommerce } from './useStorefrontCommerce';
 import { useProductRoute } from './productLinks';
 import ShareProduct from './ShareProduct';
+import StorefrontMarketing, { trackCommerce } from './marketing';
 import { relatedProducts } from './catalogSearch';
 import { LIVE_PREVIEW_EDIT, LIVE_PREVIEW_INSERT, LIVE_PREVIEW_READY, LIVE_PREVIEW_SELECT, readLivePreviewMessage } from './livePreview';
 import { documentTitle, hashForRoute, resolvePage, routeFromHash, siteNavigation } from './routes';
@@ -94,6 +95,18 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
     useEffect(() => {
         if (paymentExpected) setCartOpen(true);
     }, [paymentExpected]);
+    useEffect(() => {
+        if (product && !preview) {
+            trackCommerce(slug, { type: 'product_view', productId: product.product_id, value: product.selling_price, quantity: 1 });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [product?.product_id, preview, slug]);
+    useEffect(() => {
+        if (cartOpen && !preview && commerce.lines.length > 0) {
+            trackCommerce(slug, { type: 'checkout_started', quantity: commerce.count, value: commerce.total });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cartOpen, preview, slug]);
 
     useEffect(() => {
         // Aperçu : les données fournies font foi. Site public : elles ont servi au rendu
@@ -278,6 +291,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
             className={`sf-root ${revealing ? 'sf-js' : ''} ${FONT_VARIABLES} min-h-screen bg-[var(--sf-bg)] text-[var(--sf-text)] antialiased [font-family:var(--sf-font-body)]`}
             style={{ ...tokens.style, ...fonts } as React.CSSProperties}
         >
+            <StorefrontMarketing payload={payload} preview={preview} />
             <a href="#sf-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-[var(--sf-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold">Aller au contenu</a>
             {preview && !embedded && <PreviewBanner expiresAt={payload.preview?.expires_at} siteEnabled={payload.preview?.site_enabled} />}
             <AnnouncementBar settings={settings} onNavigate={navigate} />

@@ -45,6 +45,7 @@ import AccountSwitcherModal from '../../components/AccountSwitcherModal';
 import StoreSelector from '../../components/StoreSelector';
 import EcommerceAppearanceEditor from '../../components/EcommerceAppearanceEditor';
 import EcommerceDomainCard from '../../components/EcommerceDomainCard';
+import MarketingSettingsCard from '../../components/MarketingSettingsCard';
 import EcommercePaymentCard from '../../components/EcommercePaymentCard';
 import DenkmaSettingsCard from '../../components/DenkmaSettingsCard';
 import BoxtalSettingsCard from '../../components/BoxtalSettingsCard';
@@ -228,7 +229,7 @@ function SettingsAccordionSection({
   );
 }
 
-type EcommerceStepId = 'products' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain';
+type EcommerceStepId = 'products' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain' | 'marketing';
 
 // Version affichée dans « À propos » : numéro de l'application, puis la mise à jour à distance en cours
 // d'exécution. Cela permet de vérifier d'un coup d'œil qu'une publication OTA est bien appliquée.
@@ -1491,6 +1492,18 @@ export default function SettingsScreen() {
             colors={colors}
           >
             <EcommerceDomainCard site={ecommerceSite} canEdit={canManageStoreSettings} styles={styles} onSiteChange={handleDomainChange} onFeedback={showFeedback} />
+          </EcommerceStep>
+
+          <EcommerceStep
+            title="Marketing & suivi"
+            summary="Pixels, flux catalogue, paniers abandonnés, conversion"
+            icon="megaphone-outline"
+            open={ecommerceStep === 'marketing'}
+            onToggle={() => toggleEcommerceStep('marketing')}
+            styles={styles}
+            colors={colors}
+          >
+            <MarketingSettingsCard canEdit={canManageStoreSettings} onFeedback={showFeedback} />
           </EcommerceStep>
 
           {ecommerceDirty && (

@@ -30,6 +30,8 @@ const NON_CACHEABLE_GET_PREFIXES = [
     '/admin/stats/activation',
     '/whatsapp/consent',
     '/ecommerce/boxtal',
+    '/ecommerce/marketing',
+    '/admin/marketing',
     '/auth/',
     '/demo/session',
     '/demo/session/',
@@ -160,6 +162,8 @@ const ONLINE_ONLY_MUTATION_PREFIXES = [
     '/admin/whatsapp',
     '/admin/stats/activation',
     '/ecommerce/boxtal',
+    '/ecommerce/marketing',
+    '/admin/marketing',
     '/subscription/sync',
     '/ai/',
 ];
@@ -2550,6 +2554,14 @@ export const ecommerce = {
         request<any>(`/ecommerce/orders/${encodeURIComponent(orderId)}/boxtal/cancel`, { method: 'POST' }),
     returnWithBoxtal: (orderId: string, data: BoxtalDims) =>
         request<any>(`/ecommerce/orders/${encodeURIComponent(orderId)}/boxtal/return`, { method: 'POST', body: data }),
+    // Marketing & suivi : pixels du commerçant, flux catalogue, paniers abandonnés.
+    getMarketing: () => request<any>('/ecommerce/marketing'),
+    updateMarketing: (data: any) => request<any>('/ecommerce/marketing', { method: 'PUT', body: data }),
+    getMarketingAnalytics: (days = 30) => request<any>(`/ecommerce/marketing/analytics?days=${days}`),
+    regenerateMarketingFeed: () => request<any>('/ecommerce/marketing/feed/regenerate', { method: 'POST' }),
+    dispatchAbandonedCarts: () => request<any>('/ecommerce/marketing/abandoned/dispatch', { method: 'POST' }),
+    markAbandonedWhatsappSent: (cartId: string) =>
+        request<any>(`/ecommerce/marketing/abandoned/${encodeURIComponent(cartId)}/whatsapp-sent`, { method: 'POST' }),
     getStats: () =>
         request<EcommerceStats>('/ecommerce/stats'),
     listOrders: (status?: string, skip = 0, limit = 50) => {
@@ -4041,6 +4053,9 @@ export const admin = {
     setStripePlatformMethod: (method: string, enabled: boolean) => request<StripePlatformPaymentMethods>(`/admin/stripe-connect/payment-methods/${encodeURIComponent(method)}`, { method: 'PUT', body: { enabled } }),
     getBoxtalPlatformOffers: () => request<BoxtalPlatformOffers>('/admin/boxtal/offers'),
     setBoxtalPlatformOffer: (code: string, enabled: boolean) => request<BoxtalPlatformOffers>(`/admin/boxtal/offers/${encodeURIComponent(code)}`, { method: 'PUT', body: { enabled } }),
+    getMarketingChannels: () => request<any>('/admin/marketing/channels'),
+    setMarketingChannels: (channels: Record<string, boolean>) =>
+        request<any>('/admin/marketing/channels', { method: 'PUT', body: { channels } }),
     getWhatsAppStatus: () => request<WhatsAppStatus>('/admin/whatsapp/status'),
     setWhatsAppSettings: (data: { enabled?: boolean; daily_cap?: number; per_user_daily_cap?: number; marketing_cap_per_user?: number }) =>
         request<{ settings: any; status: WhatsAppStatus }>('/admin/whatsapp/settings', { method: 'PUT', body: data }),

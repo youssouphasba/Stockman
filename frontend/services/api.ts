@@ -1223,6 +1223,14 @@ export const ecommerce = {
     request<any>(`/ecommerce/orders/${encodeURIComponent(orderId)}/boxtal/cancel`, { method: 'POST' }),
   returnWithBoxtal: (orderId: string, data: BoxtalDims) =>
     request<any>(`/ecommerce/orders/${encodeURIComponent(orderId)}/boxtal/return`, { method: 'POST', body: data }),
+  // Marketing & suivi : pixels du commerçant, flux catalogue, paniers abandonnés.
+  getMarketing: () => request<any>('/ecommerce/marketing'),
+  updateMarketing: (data: any) => request<any>('/ecommerce/marketing', { method: 'PUT', body: data }),
+  getMarketingAnalytics: (days = 30) => request<any>(`/ecommerce/marketing/analytics?days=${days}`),
+  regenerateMarketingFeed: () => request<any>('/ecommerce/marketing/feed/regenerate', { method: 'POST' }),
+  dispatchAbandonedCarts: () => request<any>('/ecommerce/marketing/abandoned/dispatch', { method: 'POST' }),
+  markAbandonedWhatsappSent: (cartId: string) =>
+    request<any>(`/ecommerce/marketing/abandoned/${encodeURIComponent(cartId)}/whatsapp-sent`, { method: 'POST' }),
   getStats: () =>
     request<EcommerceStats>('/ecommerce/stats'),
   listOrders: (status?: string, skip = 0, limit = 50) => {
