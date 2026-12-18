@@ -217,7 +217,23 @@ export type InvoiceData = {
   footer?: string;
   paymentTerms?: string;
   brandingMode?: 'invoice' | 'receipt';
+  businessLegalLines?: string[];
+  legalMentions?: string[];
+  recipientLines?: string[];
+  saleDate?: string;
+  paymentDueDate?: string;
+  purchaseOrderNumber?: string;
+  originalInvoiceNumber?: string;
+  subtotalHt?: number;
+  taxBreakdown?: { tax_rate: number; base_ht: number; tax_amount: number }[];
+  discountAmount?: number;
 };
+
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch] as string));
+}
 
 export function buildProfessionalInvoiceHtml(data: InvoiceData) {
   const primaryColor = '#6C63FF';
@@ -268,13 +284,18 @@ export function buildProfessionalInvoiceHtml(data: InvoiceData) {
     <body>
       <div class="header">
         <div class="company-info">
-          <h1>${businessName}</h1>
-          <p>${businessAddress}</p>
+          <h1>${escapeHtml(businessName)}</h1>
+          <p>${escapeHtml(businessAddress)}</p>
+          ${(data.businessLegalLines || []).map((line) => `<p>${escapeHtml(line)}</p>`).join('')}
         </div>
         <div class="invoice-details">
           <h2>${data.title}</h2>
-          <div class="meta-item"><span class="meta-label">Réf:</span> ${data.ref}</div>
-          <div class="meta-item"><span class="meta-label">Date:</span> ${data.date}</div>
+          <div class="meta-item"><span class="meta-label">Réf:</span> ${escapeHtml(data.ref)}</div>
+          <div class="meta-item"><span class="meta-label">Date d'émission:</span> ${escapeHtml(data.date)}</div>
+          ${data.saleDate ? `<div class="meta-item"><span class="meta-label">Date de vente/prestation:</span> ${escapeHtml(data.saleDate)}</div>` : ''}
+          ${data.purchaseOrderNumber ? `<div class="meta-item"><span class="meta-label">Bon de commande:</span> ${escapeHtml(data.purchaseOrderNumber)}</div>` : ''}
+          ${data.originalInvoiceNumber ? `<div class="meta-item"><span class="meta-label">Facture d'origine:</span> ${escapeHtml(data.originalInvoiceNumber)}</div>` : ''}
+          ${data.paymentDueDate ? `<div class="meta-item"><span class="meta-label">Échéance de paiement:</span> ${escapeHtml(data.paymentDueDate)}</div>` : ''}
         </div>
       </div>
 
@@ -297,19 +318,23 @@ export function buildProfessionalInvoiceHtml(data: InvoiceData) {
 
       <div class="total-section">
         <div class="total-box">
+          ${data.subtotalHt != null ? `<div class="total-row"><span>Total HT:</span><span>${formatCurrency(data.subtotalHt, data.currency)}</span></div>` : ''}
+          ${(data.taxBreakdown || []).map((row) => `<div class="total-row"><span>TVA ${row.tax_rate} % (base ${formatCurrency(row.base_ht, data.currency)}):</span><span>${formatCurrency(row.tax_amount, data.currency)}</span></div>`).join('')}
+          ${data.discountAmount ? `<div class="total-row"><span>Remise:</span><span>-${formatCurrency(data.discountAmount, data.currency)}</span></div>` : ''}
           <div class="total-row">
-            <span>Total:</span>
+            <span>Total TTC:</span>
             <span class="grand-total">${formatCurrency(data.total, data.currency)}</span>
           </div>
           ${data.paymentMethod ? `<div style="margin-top: 10px; font-size: 12px; color: #666; text-align: right;">${i18n.t('accounting.paid_by') || 'Payé par'}: ${data.paymentMethod}</div>` : ''}
         </div>
       </div>
 
-      ${data.paymentTerms ? `<div class="notes">${i18n.t('invoice.payment_terms', { defaultValue: 'Conditions de paiement' })}: ${data.paymentTerms}</div>` : ''}
-      ${data.notes ? `<div class="notes">${i18n.t('common.notes') || 'Notes'}: ${data.notes}</div>` : ''}
+      ${data.paymentTerms ? `<div class="notes">${i18n.t('invoice.payment_terms', { defaultValue: 'Conditions de paiement' })}: ${escapeHtml(data.paymentTerms)}</div>` : ''}
+      ${(data.legalMentions || []).map((line) => `<div class="notes">${escapeHtml(line)}</div>`).join('')}
+      ${data.notes ? `<div class="notes">${i18n.t('common.notes') || 'Notes'}: ${escapeHtml(data.notes)}</div>` : ''}
 
       <div class="footer">
-        ${footer ? `<div>${footer}</div>` : ''}
+        ${footer ? `<div>${escapeHtml(footer)}</div>` : ''}
         ${i18n.t('common.generated_by_stockman_at', {
     date: new Date().toLocaleDateString(i18n.language),
     time: new Date().toLocaleTimeString(i18n.language)

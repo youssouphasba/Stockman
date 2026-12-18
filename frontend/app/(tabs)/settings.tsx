@@ -49,6 +49,8 @@ import EcommercePaymentCard from '../../components/EcommercePaymentCard';
 import DenkmaSettingsCard from '../../components/DenkmaSettingsCard';
 import BoxtalSettingsCard from '../../components/BoxtalSettingsCard';
 import StripeConnectCard from '../../components/StripeConnectCard';
+import InvoiceLegalFields from '../../components/InvoiceLegalFields';
+import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../../utils/invoiceLegal';
 import EcommerceStep from '../../components/EcommerceSettingsStep';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
@@ -453,6 +455,7 @@ export default function SettingsScreen() {
   const [invoicePrefix, setInvoicePrefix] = useState('FAC');
   const [invoiceFooter, setInvoiceFooter] = useState('');
   const [invoicePaymentTerms, setInvoicePaymentTerms] = useState('');
+  const [invoiceLegal, setInvoiceLegal] = useState<InvoiceLegalValues>({});
   const [helpGuide, setHelpGuide] = useState<{ title: string; steps: any[] } | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
   // Sector state removed - sector is set at registration
@@ -643,6 +646,10 @@ export default function SettingsScreen() {
       setInvoicePrefix(activeStore?.invoice_prefix ?? result?.invoice_prefix ?? 'FAC');
       setInvoiceFooter(activeStore?.invoice_footer ?? result?.invoice_footer ?? '');
       setInvoicePaymentTerms(activeStore?.invoice_payment_terms ?? result?.invoice_payment_terms ?? '');
+      setInvoiceLegal(Object.fromEntries(INVOICE_LEGAL_FIELDS.map((field) => [
+        field.key,
+        (activeStore as any)?.[field.key] ?? (result as any)?.[field.key] ?? (field.kind === 'boolean' ? false : ''),
+      ])));
     } catch {
       if (isCurrent()) {
         setLoadedSettingsContext(settingsContext);
@@ -881,6 +888,7 @@ export default function SettingsScreen() {
         invoice_prefix: invoicePrefix,
         invoice_footer: invoiceFooter,
         invoice_payment_terms: invoicePaymentTerms,
+        ...invoiceLegalPayload(invoiceLegal),
       });
       if (saveContext !== settingsContextRef.current) return;
       setCurrentStore(updatedStore);
@@ -894,6 +902,10 @@ export default function SettingsScreen() {
       setInvoicePrefix(updatedStore.invoice_prefix ?? 'FAC');
       setInvoiceFooter(updatedStore.invoice_footer || '');
       setInvoicePaymentTerms(updatedStore.invoice_payment_terms || '');
+      setInvoiceLegal(Object.fromEntries(INVOICE_LEGAL_FIELDS.map((field) => [
+        field.key,
+        (updatedStore as any)[field.key] ?? (field.kind === 'boolean' ? false : ''),
+      ])));
       setSettingsData((prev) => prev ? ({
         ...prev,
         receipt_business_name: updatedStore.receipt_business_name,
@@ -1940,6 +1952,12 @@ export default function SettingsScreen() {
               onChangeText={setInvoiceFooter}
               placeholder={t('settings.invoice_footer_placeholder')}
               placeholderTextColor={colors.textMuted}
+            />
+            <InvoiceLegalFields
+              values={invoiceLegal}
+              fallbackCountry={user?.country_code}
+              inputStyle={styles.input}
+              onChange={(key, value) => setInvoiceLegal((prev) => ({ ...prev, [key]: value }))}
             />
             </>}
           </View>

@@ -27,6 +27,8 @@ import { GUIDES } from '../../constants/guides';
 import ContactSupportModal from '../../components/ContactSupportModal';
 import ChangePasswordModal from '../../components/ChangePasswordModal';
 import AccountSwitcherModal from '../../components/AccountSwitcherModal';
+import InvoiceLegalFields from '../../components/InvoiceLegalFields';
+import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../../utils/invoiceLegal';
 
 export default function SupplierSettingsScreen() {
   const { t, i18n } = useTranslation();
@@ -64,6 +66,7 @@ export default function SupplierSettingsScreen() {
   const [invoicePrefix, setInvoicePrefix] = useState('FAC');
   const [invoicePaymentTerms, setInvoicePaymentTerms] = useState('');
   const [invoiceFooter, setInvoiceFooter] = useState('');
+  const [invoiceLegal, setInvoiceLegal] = useState<InvoiceLegalValues>({});
 
   const loadProfile = useCallback(async () => {
     try {
@@ -117,6 +120,10 @@ export default function SupplierSettingsScreen() {
     setInvoicePrefix(p.invoice_prefix || 'FAC');
     setInvoicePaymentTerms(p.invoice_payment_terms || '');
     setInvoiceFooter(p.invoice_footer || '');
+    setInvoiceLegal(Object.fromEntries(INVOICE_LEGAL_FIELDS.map((field) => [
+      field.key,
+      (p as any)[field.key] ?? (field.kind === 'boolean' ? false : ''),
+    ])));
   }
 
   async function handleSave() {
@@ -141,7 +148,8 @@ export default function SupplierSettingsScreen() {
       invoice_prefix: invoicePrefix.trim() || 'FAC',
       invoice_payment_terms: invoicePaymentTerms.trim() || undefined,
       invoice_footer: invoiceFooter.trim() || undefined,
-    };
+      ...invoiceLegalPayload(invoiceLegal),
+    } as SupplierProfileCreate;
     try {
       let result: SupplierProfileData;
       if (isNew) {
@@ -416,6 +424,12 @@ export default function SupplierSettingsScreen() {
                 placeholderTextColor={colors.textMuted}
                 multiline
                 numberOfLines={3}
+              />
+              <InvoiceLegalFields
+                values={invoiceLegal}
+                fallbackCountry={user?.country_code}
+                inputStyle={styles.input}
+                onChange={(key, value) => setInvoiceLegal((prev) => ({ ...prev, [key]: value }))}
               />
             </>
           ) : (

@@ -326,6 +326,11 @@ export default function Accounting() {
     // Free invoice creation
     const [showFreeInvoiceModal, setShowFreeInvoiceModal] = useState(false);
     const [freeInvCustomerName, setFreeInvCustomerName] = useState('');
+    const [freeInvCustomerAddress, setFreeInvCustomerAddress] = useState('');
+    const [freeInvCustomerLegalId, setFreeInvCustomerLegalId] = useState('');
+    const [freeInvCustomerProfessional, setFreeInvCustomerProfessional] = useState(false);
+    const [freeInvPurchaseOrder, setFreeInvPurchaseOrder] = useState('');
+    const [freeInvDueDate, setFreeInvDueDate] = useState('');
     const [freeInvItems, setFreeInvItems] = useState<{ description: string; quantity: string; unit_price: string; tax_rate: string }[]>([
         { description: '', quantity: '1', unit_price: '', tax_rate: '0' },
     ]);
@@ -718,6 +723,11 @@ export default function Accounting() {
     const handleOpenFreeInvoice = () => {
         const baselineItems = [{ description: '', quantity: '1', unit_price: '', tax_rate: '0' }];
         setFreeInvCustomerName('');
+        setFreeInvCustomerAddress('');
+        setFreeInvCustomerLegalId('');
+        setFreeInvCustomerProfessional(false);
+        setFreeInvPurchaseOrder('');
+        setFreeInvDueDate('');
         setFreeInvItems(baselineItems);
         setFreeInvDiscount('');
         setFreeInvPaymentTerms('');
@@ -757,8 +767,17 @@ export default function Accounting() {
         if (validItems.length === 0) return;
         setFreeInvSaving(true);
         try {
+            const country = (currentUser?.country_code || 'SN').toUpperCase();
+            const legalId = freeInvCustomerLegalId.trim() || undefined;
             const invoice = await accountingApi.createFreeInvoice({
                 customer_name: freeInvCustomerName.trim() || undefined,
+                customer_address: freeInvCustomerAddress.trim() || undefined,
+                customer_siren: country === 'FR' ? legalId : undefined,
+                customer_ninea: country === 'SN' ? legalId : undefined,
+                customer_vat_number: country !== 'FR' && country !== 'SN' ? legalId : undefined,
+                customer_is_professional: freeInvCustomerProfessional,
+                purchase_order_number: freeInvPurchaseOrder.trim() || undefined,
+                payment_due_date: freeInvDueDate ? new Date(freeInvDueDate).toISOString() : undefined,
                 items: validItems.map(i => ({
                     description: i.description.trim(),
                     quantity: parseFloat(i.quantity) || 1,
@@ -1062,7 +1081,7 @@ export default function Accounting() {
                 { label: t('guide.accounting.tab_losses', "Onglet Pertes"), description: t('guide.accounting.tab_losses_desc', "Permet de relire les pertes, leurs motifs et leur poids relatif pour décider où agir en premier."), type: 'info' },
                 { label: t('guide.accounting.tab_products', "Onglet Produits"), description: t('guide.accounting.tab_products_desc', "Classement des produits par chiffre d'affaires, marge et quantité vendue sur la période."), type: 'info' },
                 { label: t('guide.accounting.tab_sales', "Carte Historique des ventes"), description: t('guide.accounting.tab_sales_desc', "Historique des ventes visible dans la colonne principale, avec filtre Voir tout, Mois ou Année et possibilité d'annuler une vente si votre rôle l'autorise."), type: 'info' },
-                { label: t('guide.accounting.tab_invoices', "Onglet Factures"), description: t('guide.accounting.tab_invoices_desc', "Créez et consultez des factures clients, puis téléchargez-les en PDF ou imprimez-les."), type: 'info' },
+                { label: t('guide.accounting.tab_invoices', "Onglet Factures"), description: t('guide.accounting.tab_invoices_desc', "Créez et consultez des factures clients, puis téléchargez-les en PDF ou imprimez-les. Renseignez vos mentions obligatoires (SIRET en France, NINEA au Sénégal, TVA intracommunautaire en zone euro) dans les réglages documents de la boutique."), type: 'info' },
             ],
         },
         {
@@ -2411,6 +2430,40 @@ export default function Accounting() {
                                     placeholder="Nom du client (optionnel)"
                                     className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:border-primary focus:outline-none"
                                 />
+                                <input
+                                    type="text"
+                                    value={freeInvCustomerAddress}
+                                    onChange={e => setFreeInvCustomerAddress(e.target.value)}
+                                    placeholder="Adresse du client"
+                                    className="mt-3 w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:border-primary focus:outline-none"
+                                />
+                                <input
+                                    type="text"
+                                    value={freeInvCustomerLegalId}
+                                    onChange={e => setFreeInvCustomerLegalId(e.target.value)}
+                                    placeholder="SIREN (France), NINEA (Sénégal) ou TVA intracommunautaire du client professionnel"
+                                    className="mt-3 w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:border-primary focus:outline-none"
+                                />
+                                <label className="mt-3 flex items-center gap-2 text-sm text-slate-300">
+                                    <input type="checkbox" checked={freeInvCustomerProfessional} onChange={e => setFreeInvCustomerProfessional(e.target.checked)} className="h-4 w-4" />
+                                    Client professionnel
+                                </label>
+                                <div className="mt-3 grid grid-cols-2 gap-3">
+                                    <input
+                                        type="text"
+                                        value={freeInvPurchaseOrder}
+                                        onChange={e => setFreeInvPurchaseOrder(e.target.value)}
+                                        placeholder="Bon de commande (si établi)"
+                                        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:border-primary focus:outline-none"
+                                    />
+                                    <input
+                                        type="date"
+                                        value={freeInvDueDate}
+                                        onChange={e => setFreeInvDueDate(e.target.value)}
+                                        aria-label="Échéance de paiement"
+                                        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-primary focus:outline-none"
+                                    />
+                                </div>
                             </div>
 
                             {/* Items */}

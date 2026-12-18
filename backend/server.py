@@ -113,6 +113,7 @@ import restaurant_payments
 import ecommerce_sale
 from ecommerce_catalog import PRODUCT_ID_PATTERN, PublicCatalog
 import finance_report
+import invoice_legal
 from ecommerce_payment import EcommercePaymentService, PaymentError
 from services.pricing import (
     DEFAULT_COUNTRY_CODE,
@@ -1627,6 +1628,28 @@ class Store(BaseModel):
     invoice_prefix: Optional[str] = None
     invoice_footer: Optional[str] = None
     invoice_payment_terms: Optional[str] = None
+    invoice_country_code: Optional[str] = None
+    invoice_legal_form: Optional[str] = None
+    invoice_capital: Optional[str] = None
+    invoice_siren: Optional[str] = None
+    invoice_siret: Optional[str] = None
+    invoice_vat_number: Optional[str] = None
+    invoice_ninea: Optional[str] = None
+    invoice_rccm_number: Optional[str] = None
+    invoice_rccm_place: Optional[str] = None
+    invoice_entreprenant_declaration: Optional[str] = None
+    invoice_entreprenant_exempt: Optional[bool] = None
+    invoice_registry_label: Optional[str] = None
+    invoice_registry_id: Optional[str] = None
+    invoice_tax_regime: Optional[str] = None
+    invoice_vat_franchise: Optional[bool] = None
+    invoice_vat_on_debits: Optional[bool] = None
+    invoice_operation_nature: Optional[str] = None
+    invoice_late_penalty_terms: Optional[str] = None
+    invoice_early_discount_terms: Optional[str] = None
+    invoice_payment_due_days: Optional[int] = None
+    invoice_exemption_reference: Optional[str] = None
+    invoice_specific_tax_mention: Optional[str] = None
     terminals: Optional[List[str]] = None
     store_notification_contacts: Optional[Dict[str, List[str]]] = None
     tax_enabled: Optional[bool] = None
@@ -1650,6 +1673,28 @@ class StoreUpdate(BaseModel):
     invoice_prefix: Optional[str] = None
     invoice_footer: Optional[str] = None
     invoice_payment_terms: Optional[str] = None
+    invoice_country_code: Optional[str] = None
+    invoice_legal_form: Optional[str] = None
+    invoice_capital: Optional[str] = None
+    invoice_siren: Optional[str] = None
+    invoice_siret: Optional[str] = None
+    invoice_vat_number: Optional[str] = None
+    invoice_ninea: Optional[str] = None
+    invoice_rccm_number: Optional[str] = None
+    invoice_rccm_place: Optional[str] = None
+    invoice_entreprenant_declaration: Optional[str] = None
+    invoice_entreprenant_exempt: Optional[bool] = None
+    invoice_registry_label: Optional[str] = None
+    invoice_registry_id: Optional[str] = None
+    invoice_tax_regime: Optional[str] = None
+    invoice_vat_franchise: Optional[bool] = None
+    invoice_vat_on_debits: Optional[bool] = None
+    invoice_operation_nature: Optional[str] = None
+    invoice_late_penalty_terms: Optional[str] = None
+    invoice_early_discount_terms: Optional[str] = None
+    invoice_payment_due_days: Optional[int] = None
+    invoice_exemption_reference: Optional[str] = None
+    invoice_specific_tax_mention: Optional[str] = None
     terminals: Optional[List[str]] = None
     store_notification_contacts: Optional[Dict[str, List[str]]] = None
     tax_enabled: Optional[bool] = None
@@ -4185,6 +4230,28 @@ class UserSettings(BaseModel):
     invoice_prefix: Optional[str] = None
     invoice_footer: Optional[str] = None
     invoice_payment_terms: Optional[str] = None
+    invoice_country_code: Optional[str] = None
+    invoice_legal_form: Optional[str] = None
+    invoice_capital: Optional[str] = None
+    invoice_siren: Optional[str] = None
+    invoice_siret: Optional[str] = None
+    invoice_vat_number: Optional[str] = None
+    invoice_ninea: Optional[str] = None
+    invoice_rccm_number: Optional[str] = None
+    invoice_rccm_place: Optional[str] = None
+    invoice_entreprenant_declaration: Optional[str] = None
+    invoice_entreprenant_exempt: Optional[bool] = None
+    invoice_registry_label: Optional[str] = None
+    invoice_registry_id: Optional[str] = None
+    invoice_tax_regime: Optional[str] = None
+    invoice_vat_franchise: Optional[bool] = None
+    invoice_vat_on_debits: Optional[bool] = None
+    invoice_operation_nature: Optional[str] = None
+    invoice_late_penalty_terms: Optional[str] = None
+    invoice_early_discount_terms: Optional[str] = None
+    invoice_payment_due_days: Optional[int] = None
+    invoice_exemption_reference: Optional[str] = None
+    invoice_specific_tax_mention: Optional[str] = None
     billing_contact_name: Optional[str] = None
     billing_contact_email: Optional[EmailStr] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -4443,6 +4510,13 @@ class Customer(BaseModel):
     name: str
     phone: Optional[str] = None
     email: Optional[str] = None
+    address: Optional[str] = None
+    billing_address: Optional[str] = None
+    delivery_address: Optional[str] = None
+    siren: Optional[str] = None
+    vat_number: Optional[str] = None
+    ninea: Optional[str] = None
+    is_professional: Optional[bool] = None
     loyalty_points: int = 0
     total_spent: float = 0.0
     current_debt: float = 0.0  # NEW: Track customer debt
@@ -19452,6 +19526,13 @@ class CustomerCreate(BaseModel):
     name: str
     phone: Optional[str] = None
     email: Optional[str] = None
+    address: Optional[str] = None
+    billing_address: Optional[str] = None
+    delivery_address: Optional[str] = None
+    siren: Optional[str] = None
+    vat_number: Optional[str] = None
+    ninea: Optional[str] = None
+    is_professional: Optional[bool] = None
     notes: Optional[str] = None
     note_history: Optional[List[Dict[str, Any]]] = None
     birthday: Optional[str] = None
@@ -19587,6 +19668,28 @@ class SupplierProfile(BaseModel):
     invoice_prefix: str = "FAC"
     invoice_footer: str = ""
     invoice_payment_terms: str = ""
+    invoice_country_code: str = ""
+    invoice_legal_form: str = ""
+    invoice_capital: str = ""
+    invoice_siren: str = ""
+    invoice_siret: str = ""
+    invoice_vat_number: str = ""
+    invoice_ninea: str = ""
+    invoice_rccm_number: str = ""
+    invoice_rccm_place: str = ""
+    invoice_entreprenant_declaration: str = ""
+    invoice_entreprenant_exempt: bool = False
+    invoice_registry_label: str = ""
+    invoice_registry_id: str = ""
+    invoice_tax_regime: str = ""
+    invoice_vat_franchise: bool = False
+    invoice_vat_on_debits: bool = False
+    invoice_operation_nature: str = ""
+    invoice_late_penalty_terms: str = ""
+    invoice_early_discount_terms: str = ""
+    invoice_payment_due_days: Optional[int] = None
+    invoice_exemption_reference: str = ""
+    invoice_specific_tax_mention: str = ""
     rating_average: float = 0.0
     rating_count: int = 0
     is_verified: bool = False
@@ -19609,6 +19712,28 @@ class SupplierProfileCreate(BaseModel):
     invoice_prefix: str = "FAC"
     invoice_footer: str = ""
     invoice_payment_terms: str = ""
+    invoice_country_code: str = ""
+    invoice_legal_form: str = ""
+    invoice_capital: str = ""
+    invoice_siren: str = ""
+    invoice_siret: str = ""
+    invoice_vat_number: str = ""
+    invoice_ninea: str = ""
+    invoice_rccm_number: str = ""
+    invoice_rccm_place: str = ""
+    invoice_entreprenant_declaration: str = ""
+    invoice_entreprenant_exempt: bool = False
+    invoice_registry_label: str = ""
+    invoice_registry_id: str = ""
+    invoice_tax_regime: str = ""
+    invoice_vat_franchise: bool = False
+    invoice_vat_on_debits: bool = False
+    invoice_operation_nature: str = ""
+    invoice_late_penalty_terms: str = ""
+    invoice_early_discount_terms: str = ""
+    invoice_payment_due_days: Optional[int] = None
+    invoice_exemption_reference: str = ""
+    invoice_specific_tax_mention: str = ""
 
 class CatalogProduct(BaseModel):
     catalog_id: str = Field(default_factory=lambda: f"cata_{uuid.uuid4().hex[:12]}")
@@ -19794,6 +19919,9 @@ class CustomerInvoiceItem(BaseModel):
     quantity: float
     unit_price: float
     line_total: float
+    unit_price_ht: Optional[float] = None
+    line_total_ht: Optional[float] = None
+    discount_amount: float = 0.0
     tax_rate: float = 0.0
     tax_amount: float = 0.0
 
@@ -19822,6 +19950,18 @@ class CustomerInvoice(BaseModel):
     footer: Optional[str] = None
     payment_terms: Optional[str] = None
     notes: Optional[str] = None
+    country_code: Optional[str] = None
+    business_legal_lines: List[str] = Field(default_factory=list)
+    legal_mentions: List[str] = Field(default_factory=list)
+    tax_breakdown: List[dict] = Field(default_factory=list)
+    customer_address: Optional[str] = None
+    customer_billing_address: Optional[str] = None
+    customer_delivery_address: Optional[str] = None
+    customer_legal_lines: List[str] = Field(default_factory=list)
+    customer_is_professional: Optional[bool] = None
+    purchase_order_number: Optional[str] = None
+    payment_due_date: Optional[datetime] = None
+    original_invoice_number: Optional[str] = None
     sale_created_at: Optional[datetime] = None
     issued_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -21246,6 +21386,9 @@ async def update_store(data: StoreUpdate, store_id: str = Path(..., pattern="^[a
         raise HTTPException(status_code=403, detail="Seuls les administrateurs opérations peuvent modifier les boutiques")
     owner_id = get_owner_id(user)
     update = {k: v for k, v in data.model_dump().items() if v is not None}
+    legal_errors = invoice_legal.validate_invoice_legal_fields(update)
+    if legal_errors:
+        raise HTTPException(status_code=400, detail=" ".join(legal_errors))
     if not update:
         raise HTTPException(status_code=400, detail="Aucun champ à mettre à jour")
     await db.stores.update_one({"store_id": store_id, "user_id": owner_id}, {"$set": update})
@@ -29011,7 +29154,54 @@ async def _load_document_profile_for_store(user: User, store_id: Optional[str]) 
         "invoice_prefix": merged.get("invoice_prefix") or "FAC",
         "invoice_footer": merged.get("invoice_footer") or merged.get("receipt_footer") or "Merci pour votre confiance.",
         "invoice_payment_terms": merged.get("invoice_payment_terms"),
+        **{field: merged.get(field) for field in invoice_legal.INVOICE_LEGAL_FIELDS},
+        "country_code": invoice_legal.normalize_country(
+            merged.get("invoice_country_code"),
+            (store_doc or {}).get("country_code") or (account_doc or {}).get("country_code") or user.country_code,
+        ),
     }
+
+
+async def _next_invoice_number(owner_id: str, store_id: Optional[str], prefix: Optional[str]) -> str:
+    """Numéro unique, chronologique et continu, par boutique et préfixe."""
+    clean_prefix = "".join(ch for ch in (prefix or "FAC").upper() if ch.isalnum()) or "FAC"
+    counter_id = f"{owner_id}:{store_id or ''}:{clean_prefix}"
+    existing_counter = await db.invoice_counters.find_one({"_id": counter_id}, {"_id": 1})
+    if not existing_counter:
+        already = await db.customer_invoices.count_documents({"user_id": owner_id, "store_id": store_id})
+        try:
+            await db.invoice_counters.insert_one({"_id": counter_id, "seq": already})
+        except DuplicateKeyError:
+            pass
+    doc = await db.invoice_counters.find_one_and_update(
+        {"_id": counter_id}, {"$inc": {"seq": 1}}, upsert=True, return_document=ReturnDocument.AFTER,
+    )
+    return f"{clean_prefix}-{int(doc.get('seq') or 1):05d}"
+
+
+def _invoice_legal_snapshot(profile: dict, customer: Optional[dict] = None) -> dict:
+    country = profile.get("country_code") or invoice_legal.normalize_country(profile.get("invoice_country_code"))
+    cust = customer or {}
+    return {
+        "country_code": country,
+        "business_legal_lines": invoice_legal.legal_identity_lines(profile, country),
+        "legal_mentions": invoice_legal.legal_footer_mentions(profile, country, cust.get("is_professional")),
+        "customer_address": cust.get("address"),
+        "customer_billing_address": cust.get("billing_address"),
+        "customer_delivery_address": cust.get("delivery_address"),
+        "customer_legal_lines": invoice_legal.customer_legal_lines(cust, country),
+        "customer_is_professional": cust.get("is_professional"),
+    }
+
+
+def _payment_due_date(profile: dict, issued_at: datetime) -> Optional[datetime]:
+    days = profile.get("invoice_payment_due_days")
+    if days is None:
+        return None
+    try:
+        return issued_at + timedelta(days=max(0, int(days)))
+    except (TypeError, ValueError):
+        return None
 
 
 async def _build_customer_name_map(owner_id: str, customer_ids: List[str]) -> Dict[str, str]:
@@ -29046,14 +29236,15 @@ async def _create_or_get_invoice_from_sale_doc(sale_doc: dict, user: User) -> Cu
 
     document_profile = await _load_document_profile_for_store(user, sale_doc.get("store_id"))
     customer_name = sale_doc.get("customer_name")
-    if sale_doc.get("customer_id") and not customer_name:
+    customer_doc = None
+    if sale_doc.get("customer_id"):
         customer_doc = await db.customers.find_one(
             apply_store_scope_with_legacy(
                 {"customer_id": sale_doc.get("customer_id"), "user_id": owner_id},
                 user,
                 requested_store_id=sale_doc.get("store_id"),
             ),
-            {"_id": 0, "name": 1, "store_id": 1},
+            {"_id": 0},
         )
         customer_doc = await backfill_legacy_store_field(
             db.customers,
@@ -29061,25 +29252,32 @@ async def _create_or_get_invoice_from_sale_doc(sale_doc: dict, user: User) -> Cu
             customer_doc,
             user.model_copy(update={"active_store_id": sale_doc.get("store_id") or user.active_store_id}),
         )
-        customer_name = (customer_doc or {}).get("name")
+        customer_name = customer_name or (customer_doc or {}).get("name")
 
     issued_at = datetime.now(timezone.utc)
-    invoice_items = [
-        CustomerInvoiceItem(
+    tax_mode = sale_doc.get("tax_mode") or "ttc"
+    invoice_items = []
+    for item in sale_doc.get("items", []):
+        quantity = float(item.get("quantity", 0) or 0)
+        line_total = float(item.get("total", 0.0) or 0.0)
+        tax_amount = float(item.get("tax_amount", 0.0) or 0.0)
+        line_total_ht = round(line_total - tax_amount, 2) if tax_mode == "ttc" else round(line_total, 2)
+        invoice_items.append(CustomerInvoiceItem(
             product_id=item.get("product_id"),
             product_name=item.get("product_name"),
             description=item.get("product_name") or "Article",
-            quantity=float(item.get("quantity", 0)),
-            unit_price=float(item.get("selling_price", 0.0)),
-            line_total=float(item.get("total", 0.0)),
-            tax_rate=float(item.get("tax_rate", 0.0)),
-            tax_amount=float(item.get("tax_amount", 0.0)),
-        )
-        for item in sale_doc.get("items", [])
-    ]
+            quantity=quantity,
+            unit_price=float(item.get("selling_price", 0.0) or 0.0),
+            line_total=line_total,
+            unit_price_ht=round(line_total_ht / quantity, 2) if quantity else None,
+            line_total_ht=line_total_ht,
+            discount_amount=float(item.get("discount_amount", 0.0) or 0.0),
+            tax_rate=float(item.get("tax_rate", 0.0) or 0.0),
+            tax_amount=tax_amount,
+        ))
 
     invoice = CustomerInvoice(
-        invoice_number=_build_invoice_number(document_profile.get("invoice_prefix"), sale_doc["sale_id"], issued_at),
+        invoice_number=await _next_invoice_number(owner_id, sale_doc.get("store_id"), document_profile.get("invoice_prefix")),
         invoice_label=document_profile.get("invoice_label") or "Facture",
         invoice_prefix=document_profile.get("invoice_prefix") or "FAC",
         user_id=owner_id,
@@ -29100,6 +29298,10 @@ async def _create_or_get_invoice_from_sale_doc(sale_doc: dict, user: User) -> Cu
         footer=document_profile.get("invoice_footer"),
         payment_terms=document_profile.get("invoice_payment_terms"),
         notes=sale_doc.get("notes"),
+        tax_breakdown=invoice_legal.tax_breakdown([item.model_dump() for item in invoice_items]),
+        purchase_order_number=sale_doc.get("ecommerce_order_id") or sale_doc.get("purchase_order_number"),
+        payment_due_date=_payment_due_date(document_profile, issued_at),
+        **_invoice_legal_snapshot(document_profile, customer_doc),
         sale_created_at=sale_doc.get("created_at"),
         issued_at=issued_at,
     )
@@ -29234,6 +29436,17 @@ class FreeInvoiceItemCreate(BaseModel):
 class FreeInvoiceCreate(BaseModel):
     customer_name: Optional[str] = None
     customer_id: Optional[str] = None
+    customer_address: Optional[str] = None
+    customer_billing_address: Optional[str] = None
+    customer_delivery_address: Optional[str] = None
+    customer_siren: Optional[str] = None
+    customer_vat_number: Optional[str] = None
+    customer_ninea: Optional[str] = None
+    customer_is_professional: Optional[bool] = None
+    purchase_order_number: Optional[str] = None
+    payment_due_date: Optional[datetime] = None
+    sale_created_at: Optional[datetime] = None
+    original_invoice_number: Optional[str] = None
     items: List[FreeInvoiceItemCreate]
     discount_amount: float = 0.0
     payment_method: Optional[str] = None
@@ -29252,64 +29465,77 @@ async def create_free_invoice(
     if not data.items:
         raise HTTPException(status_code=400, detail="At least one item is required")
 
-    # Get invoice settings from user doc
-    user_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
-    settings = (user_doc or {}).get("invoice_settings") or {}
-    prefix = settings.get("invoice_prefix", "FAC")
-    label = settings.get("invoice_label", "Facture")
-    business_name = settings.get("invoice_business_name") or (user_doc or {}).get("business_name", "")
-    business_address = settings.get("invoice_business_address", "")
-    footer = settings.get("invoice_footer", "")
-    payment_terms_default = settings.get("invoice_payment_terms", "")
+    store_id = getattr(user, "active_store_id", None) or ""
+    profile = await _load_document_profile_for_store(user, store_id or None)
+    prefix = profile.get("invoice_prefix") or "FAC"
 
-    # Build items
+    customer_doc = None
+    if data.customer_id:
+        customer_doc = await db.customers.find_one(
+            {"customer_id": data.customer_id, "user_id": owner_id}, {"_id": 0}
+        )
+    customer = dict(customer_doc or {})
+    for key, value in {
+        "address": data.customer_address,
+        "billing_address": data.customer_billing_address,
+        "delivery_address": data.customer_delivery_address,
+        "siren": data.customer_siren,
+        "vat_number": data.customer_vat_number,
+        "ninea": data.customer_ninea,
+        "is_professional": data.customer_is_professional,
+    }.items():
+        if value is not None:
+            customer[key] = value
+
     invoice_items = []
     subtotal_ht = 0.0
     tax_total = 0.0
     for item in data.items:
-        line_total = round(item.quantity * item.unit_price, 2)
-        tax_amount = round(line_total * item.tax_rate / 100, 2)
-        subtotal_ht += line_total
+        line_total_ht = round(item.quantity * item.unit_price, 2)
+        tax_amount = round(line_total_ht * item.tax_rate / 100, 2)
+        subtotal_ht += line_total_ht
         tax_total += tax_amount
         invoice_items.append(CustomerInvoiceItem(
             description=item.description,
             quantity=item.quantity,
             unit_price=item.unit_price,
-            line_total=line_total,
+            line_total=round(line_total_ht + tax_amount, 2),
+            unit_price_ht=item.unit_price,
+            line_total_ht=line_total_ht,
             tax_rate=item.tax_rate,
             tax_amount=tax_amount,
         ))
 
     total_amount = round(subtotal_ht + tax_total - data.discount_amount, 2)
-
-    # Auto invoice number
-    count = await db.customer_invoices.count_documents({"user_id": owner_id})
-    invoice_number = f"{prefix}-{count + 1:05d}"
-
-    store_id = getattr(user, "active_store_id", None) or ""
-    currency = getattr(user, "currency", None) or "XOF"
-
+    issued_at = datetime.now(timezone.utc)
     invoice = CustomerInvoice(
-        invoice_number=invoice_number,
-        invoice_label=label,
+        invoice_number=await _next_invoice_number(owner_id, store_id or None, prefix),
+        invoice_label=profile.get("invoice_label") or "Facture",
         invoice_prefix=prefix,
         user_id=owner_id,
         store_id=store_id,
         sale_id=None,
         customer_id=data.customer_id,
-        customer_name=data.customer_name,
-        currency=currency,
+        customer_name=data.customer_name or customer.get("name"),
+        currency=profile.get("currency") or getattr(user, "currency", None) or "XOF",
         items=invoice_items,
         discount_amount=data.discount_amount,
         subtotal_ht=round(subtotal_ht, 2),
         tax_total=round(tax_total, 2),
         total_amount=total_amount,
         payment_method=data.payment_method,
-        payment_terms=data.payment_terms or payment_terms_default,
+        payment_terms=data.payment_terms or profile.get("invoice_payment_terms"),
         notes=data.notes,
-        business_name=business_name,
-        business_address=business_address,
-        footer=footer,
+        business_name=profile.get("invoice_business_name"),
+        business_address=profile.get("invoice_business_address"),
+        footer=profile.get("invoice_footer"),
+        tax_breakdown=invoice_legal.tax_breakdown([item.model_dump() for item in invoice_items]),
+        purchase_order_number=data.purchase_order_number,
+        payment_due_date=data.payment_due_date or _payment_due_date(profile, issued_at),
+        original_invoice_number=data.original_invoice_number,
+        sale_created_at=data.sale_created_at,
+        issued_at=issued_at,
+        **_invoice_legal_snapshot(profile, customer),
     )
     await db.customer_invoices.insert_one(invoice.model_dump())
     return invoice
@@ -30306,6 +30532,9 @@ async def update_settings(settings_update: dict, user: User = Depends(require_au
     if not settings_update:
         raise HTTPException(status_code=400, detail="Aucune modification fournie")
 
+    legal_errors = invoice_legal.validate_invoice_legal_fields(settings_update)
+    if legal_errors:
+        raise HTTPException(status_code=400, detail=" ".join(legal_errors))
     sections = partition_settings_update(settings_update)
     if sections["unknown"]:
         raise HTTPException(
@@ -33908,12 +34137,18 @@ async def create_supplier_profile(data: SupplierProfileCreate, user: User = Depe
     existing = await db.supplier_profiles.find_one({"user_id": user.user_id}, {"_id": 0})
     if existing:
         raise HTTPException(status_code=400, detail="Profil déjà existant. Utilisez PUT pour modifier.")
+    legal_errors = invoice_legal.validate_invoice_legal_fields(data.model_dump())
+    if legal_errors:
+        raise HTTPException(status_code=400, detail=" ".join(legal_errors))
     profile = SupplierProfile(**data.model_dump(), user_id=user.user_id)
     await db.supplier_profiles.insert_one(profile.model_dump())
     return profile
 
 @api_router.put("/supplier/profile", response_model=SupplierProfile)
 async def update_supplier_profile(data: SupplierProfileCreate, user: User = Depends(require_supplier)):
+    legal_errors = invoice_legal.validate_invoice_legal_fields(data.model_dump())
+    if legal_errors:
+        raise HTTPException(status_code=400, detail=" ".join(legal_errors))
     update_dict = data.model_dump()
     update_dict["updated_at"] = datetime.now(timezone.utc)
     result = await db.supplier_profiles.find_one_and_update(
@@ -34426,6 +34661,28 @@ class SupplierInvoiceOut(BaseModel):
     invoice_prefix: Optional[str] = None
     invoice_footer: Optional[str] = None
     invoice_payment_terms: Optional[str] = None
+    invoice_country_code: Optional[str] = None
+    invoice_legal_form: Optional[str] = None
+    invoice_capital: Optional[str] = None
+    invoice_siren: Optional[str] = None
+    invoice_siret: Optional[str] = None
+    invoice_vat_number: Optional[str] = None
+    invoice_ninea: Optional[str] = None
+    invoice_rccm_number: Optional[str] = None
+    invoice_rccm_place: Optional[str] = None
+    invoice_entreprenant_declaration: Optional[str] = None
+    invoice_entreprenant_exempt: Optional[bool] = None
+    invoice_registry_label: Optional[str] = None
+    invoice_registry_id: Optional[str] = None
+    invoice_tax_regime: Optional[str] = None
+    invoice_vat_franchise: Optional[bool] = None
+    invoice_vat_on_debits: Optional[bool] = None
+    invoice_operation_nature: Optional[str] = None
+    invoice_late_penalty_terms: Optional[str] = None
+    invoice_early_discount_terms: Optional[str] = None
+    invoice_payment_due_days: Optional[int] = None
+    invoice_exemption_reference: Optional[str] = None
+    invoice_specific_tax_mention: Optional[str] = None
     created_at: datetime
 
 @api_router.get("/supplier/invoices")
@@ -34527,6 +34784,14 @@ async def create_supplier_invoice_from_order(data: SupplierInvoiceCreate, user: 
         "invoice_prefix": inv_prefix,
         "invoice_footer": (profile or {}).get("invoice_footer") or "",
         "invoice_payment_terms": (profile or {}).get("invoice_payment_terms") or "",
+        **{field: (profile or {}).get(field) for field in invoice_legal.INVOICE_LEGAL_FIELDS},
+        "country_code": invoice_legal.normalize_country((profile or {}).get("invoice_country_code"), user.country_code),
+        "business_legal_lines": invoice_legal.legal_identity_lines(
+            profile or {}, invoice_legal.normalize_country((profile or {}).get("invoice_country_code"), user.country_code)
+        ),
+        "legal_mentions": invoice_legal.legal_footer_mentions(
+            profile or {}, invoice_legal.normalize_country((profile or {}).get("invoice_country_code"), user.country_code), True
+        ),
         "created_at": datetime.now(timezone.utc),
     }
     await db.supplier_generated_invoices.insert_one(invoice)

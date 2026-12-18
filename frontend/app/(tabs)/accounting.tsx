@@ -345,6 +345,9 @@ function AccountingWorkspace() {
     const [invoiceClient, setInvoiceClient] = useState('');
     const [invoiceItems, setInvoiceItems] = useState([{ desc: '', qty: '1', price: '', tva: '0' }]);
     const [invoiceNote, setInvoiceNote] = useState('');
+    const [invoiceClientAddress, setInvoiceClientAddress] = useState('');
+    const [invoiceClientLegalId, setInvoiceClientLegalId] = useState('');
+    const [invoiceClientProfessional, setInvoiceClientProfessional] = useState(false);
     const [customersList, setCustomersList] = useState<Customer[]>([]);
 
     const scrollToSection = useCallback((key: string) => {
@@ -562,10 +565,10 @@ function AccountingWorkspace() {
 
     const buildInvoiceItemsHtml = (invoice: CustomerInvoice) => invoice.items.map((item) => `
         <tr>
-            <td style="padding: 10px 5px; border-bottom: 1px solid #eee;">${item.description || item.product_name || '-'}</td>
+            <td style="padding: 10px 5px; border-bottom: 1px solid #eee;">${item.description || item.product_name || '-'}${item.tax_rate ? ` (TVA ${item.tax_rate} %)` : ''}${item.discount_amount ? `<div style="font-size:10px;color:#666;">Remise : -${formatCurrency(item.discount_amount)}</div>` : ''}</td>
             <td style="padding: 10px 5px; border-bottom: 1px solid #eee; text-align:center">${item.quantity}</td>
-            <td style="padding: 10px 5px; border-bottom: 1px solid #eee; text-align:right">${formatCurrency(item.unit_price)}</td>
-            <td style="padding: 10px 5px; border-bottom: 1px solid #eee; text-align:right">${formatCurrency(item.line_total)}</td>
+            <td style="padding: 10px 5px; border-bottom: 1px solid #eee; text-align:right">${formatCurrency(item.unit_price_ht ?? item.unit_price)} HT</td>
+            <td style="padding: 10px 5px; border-bottom: 1px solid #eee; text-align:right">${formatCurrency(item.line_total_ht ?? item.line_total)} HT</td>
         </tr>
     `).join('');
 
@@ -590,6 +593,23 @@ function AccountingWorkspace() {
             paymentTerms: invoice.payment_terms,
             footer: invoice.footer,
             brandingMode: 'invoice',
+            businessLegalLines: invoice.business_legal_lines,
+            legalMentions: invoice.legal_mentions,
+            recipientLines: [
+                invoice.customer_address,
+                invoice.customer_billing_address && invoice.customer_billing_address !== invoice.customer_address
+                    ? `Adresse de facturation : ${invoice.customer_billing_address}` : null,
+                invoice.customer_delivery_address && invoice.customer_delivery_address !== invoice.customer_address
+                    ? `Adresse de livraison : ${invoice.customer_delivery_address}` : null,
+                ...(invoice.customer_legal_lines || []),
+            ].filter(Boolean) as string[],
+            saleDate: invoice.sale_created_at ? formatDate(invoice.sale_created_at) : undefined,
+            paymentDueDate: invoice.payment_due_date ? formatDate(invoice.payment_due_date) : undefined,
+            purchaseOrderNumber: invoice.purchase_order_number || undefined,
+            originalInvoiceNumber: invoice.original_invoice_number || undefined,
+            subtotalHt: invoice.subtotal_ht,
+            taxBreakdown: invoice.tax_breakdown?.length ? invoice.tax_breakdown : undefined,
+            discountAmount: invoice.discount_amount,
         });
 
         await printAndShare(html, `${invoice.invoice_prefix || 'FAC'}_${invoice.invoice_number}`);
@@ -1126,45 +1146,38 @@ function AccountingWorkspace() {
 
     const generateInvoicePdf = async () => {
         if (!currentStore) return;
-
-        const itemsHtml = invoiceItems
-            .filter(item => item.desc && item.price)
-            .map(item => {
-                const price = parseFloat(item.price.replace(',', '.') || '0') || 0;
-                const qty = parseFloat(item.qty.replace(',', '.') || '0') || 0;
-                const tva = parseFloat(item.tva.replace(',', '.') || '0') || 0;
-                const lineTotal = price * qty * (1 + tva / 100);
-                return `
-                <tr>
-                    <td style="padding: 10px 5px; border-bottom: 1px solid #eee;">${item.desc}</td>
-                    <td style="padding: 10px 5px; border-bottom: 1px solid #eee; text-align:center">${item.qty}</td>
-                    <td style="padding: 10px 5px; border-bottom: 1px solid #eee; text-align:right">${formatCurrency(price)}</td>
-                    <td style="padding: 10px 5px; border-bottom: 1px solid #eee; text-align:right">${formatCurrency(lineTotal)}</td>
-                </tr>`;
-            }).join('');
-
-        const now = new Date();
-        const refNum = `FAC-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(Math.floor(Math.random() * 9999)).padStart(4, '0')}`;
-
-        const html = buildProfessionalInvoiceHtml({
-            store: currentStore,
-            title: currentStore.invoice_label || t('accounting.invoice_title'),
-            ref: refNum,
-            date: now.toLocaleDateString(i18n.language),
-            recipientLabel: t('accounting.recipient_label'),
-            recipientName: invoiceClient || t('accounting.client_diverse'),
-            itemsHtml,
-            total: invoiceTotal,
-            currency: user?.currency,
-            notes: invoiceNote,
-            paymentMethod: t('accounting.payment_cash'),
-            paymentTerms: currentStore.invoice_payment_terms,
-            footer: currentStore.invoice_footer,
-            brandingMode: 'invoice',
-        });
-
-        await printAndShare(html, `Facture_${refNum}`);
-        setShowInvoiceModal(false);
+        const validItems = invoiceItems.filter(item => item.desc.trim() && item.price);
+        if (!validItems.length) return;
+        try {
+            const country = (currentStore.invoice_country_code || user?.country_code || 'SN').toUpperCase();
+            const legalId = invoiceClientLegalId.trim() || undefined;
+            const invoice = await accountingApi.createFreeInvoice({
+                customer_name: invoiceClient.trim() || undefined,
+                customer_address: invoiceClientAddress.trim() || undefined,
+                customer_siren: country === 'FR' ? legalId : undefined,
+                customer_ninea: country === 'SN' ? legalId : undefined,
+                customer_vat_number: country !== 'FR' && country !== 'SN' ? legalId : undefined,
+                customer_is_professional: invoiceClientProfessional,
+                items: validItems.map(item => ({
+                    description: item.desc.trim(),
+                    quantity: parseFloat(item.qty.replace(',', '.') || '0') || 0,
+                    unit_price: parseFloat(item.price.replace(',', '.') || '0') || 0,
+                    tax_rate: parseFloat(item.tva.replace(',', '.') || '0') || 0,
+                })),
+                notes: invoiceNote.trim() || undefined,
+            });
+            if ((invoice as any)?.offline_pending) {
+                Alert.alert(t('common.success'), t('invoice.offline_pending', { defaultValue: 'Facture en attente de synchronisation : le numéro définitif et les mentions seront appliqués à la synchronisation.' }));
+                setShowInvoiceModal(false);
+                return;
+            }
+            await generateStoredInvoicePdf(invoice);
+            setShowInvoiceModal(false);
+            await loadData();
+        } catch (error) {
+            console.error(error);
+            Alert.alert(t('common.error'), t('accounting.invoice_create_error', { defaultValue: "Impossible de créer la facture." }));
+        }
     };
 
     const generateActivityReportPdf = async () => {
@@ -2248,6 +2261,28 @@ function AccountingWorkspace() {
                                         ))}
                                     </ScrollView>
                                 )}
+
+                                <TextInput
+                                    style={styles.input}
+                                    value={invoiceClientAddress}
+                                    onChangeText={setInvoiceClientAddress}
+                                    placeholder={t('invoice.client_address', { defaultValue: 'Adresse du client' })}
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                                <TextInput
+                                    style={styles.input}
+                                    value={invoiceClientLegalId}
+                                    onChangeText={setInvoiceClientLegalId}
+                                    placeholder={t('invoice.client_legal_id', { defaultValue: 'SIREN (France), NINEA (Sénégal) ou TVA intracommunautaire du client professionnel' })}
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                                <TouchableOpacity
+                                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}
+                                    onPress={() => setInvoiceClientProfessional((value) => !value)}
+                                >
+                                    <Ionicons name={invoiceClientProfessional ? 'checkbox' : 'square-outline'} size={20} color={colors.primary} />
+                                    <Text style={{ color: colors.text }}>{t('invoice.client_professional', { defaultValue: 'Client professionnel' })}</Text>
+                                </TouchableOpacity>
 
                                 {/* Items */}
                                 <Text style={styles.fieldLabel}>{t('invoice.items')}</Text>

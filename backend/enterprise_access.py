@@ -37,6 +37,28 @@ STORE_SCOPED_SETTING_FIELDS: Set[str] = {
     "invoice_prefix",
     "invoice_footer",
     "invoice_payment_terms",
+    "invoice_country_code",
+    "invoice_legal_form",
+    "invoice_capital",
+    "invoice_siren",
+    "invoice_siret",
+    "invoice_vat_number",
+    "invoice_ninea",
+    "invoice_rccm_number",
+    "invoice_rccm_place",
+    "invoice_entreprenant_declaration",
+    "invoice_entreprenant_exempt",
+    "invoice_registry_label",
+    "invoice_registry_id",
+    "invoice_tax_regime",
+    "invoice_vat_franchise",
+    "invoice_vat_on_debits",
+    "invoice_operation_nature",
+    "invoice_late_penalty_terms",
+    "invoice_early_discount_terms",
+    "invoice_payment_due_days",
+    "invoice_exemption_reference",
+    "invoice_specific_tax_mention",
     "tax_enabled",
     "tax_rate",
     "tax_mode",
@@ -508,6 +530,35 @@ def merge_effective_settings(
     invoice_payment_terms = store_settings.get("invoice_payment_terms")
     if invoice_payment_terms is None:
         invoice_payment_terms = user_settings.get("invoice_payment_terms")
+    invoice_legal_values = {}
+    for _field in (
+        "invoice_country_code",
+        "invoice_legal_form",
+        "invoice_capital",
+        "invoice_siren",
+        "invoice_siret",
+        "invoice_vat_number",
+        "invoice_ninea",
+        "invoice_rccm_number",
+        "invoice_rccm_place",
+        "invoice_entreprenant_declaration",
+        "invoice_entreprenant_exempt",
+        "invoice_registry_label",
+        "invoice_registry_id",
+        "invoice_tax_regime",
+        "invoice_vat_franchise",
+        "invoice_vat_on_debits",
+        "invoice_operation_nature",
+        "invoice_late_penalty_terms",
+        "invoice_early_discount_terms",
+        "invoice_payment_due_days",
+        "invoice_exemption_reference",
+        "invoice_specific_tax_mention",
+    ):
+        _value = store_settings.get(_field)
+        if _value is None:
+            _value = user_settings.get(_field)
+        invoice_legal_values[_field] = _value
     tax_enabled = store_settings.get("tax_enabled")
     if tax_enabled is None:
         tax_enabled = user_settings.get("tax_enabled", False)
@@ -547,6 +598,7 @@ def merge_effective_settings(
         "invoice_prefix": invoice_prefix,
         "invoice_footer": invoice_footer,
         "invoice_payment_terms": invoice_payment_terms,
+        **invoice_legal_values,
         "billing_contact_name": (account_doc or {}).get("billing_contact_name"),
         "billing_contact_email": (account_doc or {}).get("billing_contact_email"),
         "created_at": user_settings.get("created_at") or datetime.now(timezone.utc),
