@@ -57,6 +57,7 @@ ACTION_LABELS: Dict[str, str] = {
     "POST /admin/users/bulk-plan": "Forfait modifié en masse",
     "PUT /admin/users/{user_id}/plan": "Forfait du compte modifié",
     "PUT /admin/users/{user_id}/boxtal-sandbox-pilot": "Pilote sandbox Boxtal du compte modifié",
+    "PUT /admin/users/{user_id}/stripe-test-pilot": "Pilote test Stripe du compte modifié",
     "POST /admin/set-plan": "Forfait modifié",
     "POST /admin/set-plan-all": "Forfait modifié pour tout un rôle",
     "DELETE /admin/users": "Compte supprimé",

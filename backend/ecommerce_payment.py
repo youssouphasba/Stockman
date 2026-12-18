@@ -133,17 +133,51 @@ def stripe_eligible(account: Mapping[str, Any]) -> bool:
 stripe_card_eligible = stripe_eligible
 
 
+# --- Mode pilote Stripe test ---------------------------------------------------
+# Interrupteur global fermé, la boutique test autorisée depuis l'admin (fiche du
+# compte, marque `ecommerce_stripe_test_pilot_allowed`) peut quand même connecter
+# Stripe Connect en mode test uniquement, pour valider inscription, Checkout,
+# webhook et remboursement sans ouvrir Stripe aux commerçants ni encaisser un
+# vrai paiement. La clé test serveur est distincte de la clé réelle et le
+# serveur refuse toute clé réelle pour le pilote (voir stripe_connect_service).
+
+
+def stripe_test_pilot_allowed(account: Mapping[str, Any]) -> bool:
+    """Boutique autorisée pilote Stripe test depuis l'admin (fiche du compte)."""
+    return account.get("ecommerce_stripe_test_pilot_allowed") is True
+
+
+def stripe_test_pilot(account: Mapping[str, Any]) -> bool:
+    """Ce compte peut utiliser Stripe en mode test malgré l'interrupteur fermé."""
+    return bool(
+        stripe_eligible(account)
+        and not stripe_connect_platform_enabled()
+        and stripe_test_pilot_allowed(account)
+    )
+
+
 def stripe_offered(account: Mapping[str, Any]) -> bool:
     """Paiement en ligne proposé seulement si la plateforme est ouverte et si le propriétaire a activé
     un compte Stripe dont l'encaissement est actif. Les booléens miroirs ne contiennent aucun
     identifiant Stripe. Les moyens précis (carte, portefeuilles, Bancontact, iDEAL…) sont ceux que
-    le commerçant a activés dans sa configuration Stripe : Stripe les affiche lui-même au client."""
-    return bool(
-        stripe_connect_platform_enabled()
-        and stripe_eligible(account)
+    le commerçant a activés dans sa configuration Stripe : Stripe les affiche lui-même au client.
+
+    Exception pilote : boutique autorisée depuis l'admin et compte Stripe de test
+    connecté (miroir `ecommerce_stripe_livemode` à False) : le paiement de test
+    est proposé sur sa seule vitrine, aucun vrai paiement n'est possible. Un
+    compte de test ne devient jamais proposable en réel à l'ouverture globale :
+    il faudra reconnecter un compte réel."""
+    if not (
+        stripe_eligible(account)
         and account.get("ecommerce_stripe_enabled") is True
         and account.get("ecommerce_stripe_charges_enabled") is True
-    )
+    ):
+        return False
+    livemode = account.get("ecommerce_stripe_livemode")
+    if stripe_connect_platform_enabled():
+        # Miroir absent (compte connecté avant le pilote) : comportement historique.
+        return livemode is not False
+    return bool(stripe_test_pilot_allowed(account) and livemode is False)
 
 
 # Alias historique, même règle que stripe_offered.
@@ -213,6 +247,8 @@ def settings_view(account: Mapping[str, Any]) -> Dict[str, Any]:
     # Faux : l'écran de réglage ne montre pas les comptes Wave et Orange Money.
     view["mobile_money_available"] = mobile_money_offered(account)
     view["stripe_connect_eligible"] = stripe_eligible(account)
+    view["stripe_platform_enabled"] = stripe_connect_platform_enabled()
+    view["stripe_test_pilot"] = stripe_test_pilot(account)
     view["stripe_available"] = stripe_offered(account)
     # Alias historique pour les écrans qui lisent encore l'ancien nom.
     view["stripe_card_available"] = view["stripe_available"]

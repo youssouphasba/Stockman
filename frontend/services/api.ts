@@ -1048,6 +1048,8 @@ export type StripeConnectStatus = {
   eligible: boolean;
   reason_code: string;
   platform_enabled: boolean;
+  // Pilote test : interrupteur fermé, boutique autorisée depuis l'admin, mode test uniquement.
+  test_pilot?: boolean;
   platform_configured?: boolean;
   configured?: boolean;
   livemode?: boolean | null;

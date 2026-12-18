@@ -198,7 +198,14 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                 text: t('stripe_connect.not_eligible_text', 'Le paiement en ligne Stripe est proposé aux boutiques situées dans la zone euro et facturant en euros. Votre boutique ne remplit pas encore ces conditions ; vos autres moyens de paiement restent inchangés.'),
             };
         }
-        if (!status.platform_enabled || !(status.configured ?? status.platform_configured)) {
+        if (reason === 'test_pilot_not_configured') {
+            return {
+                tone: 'warning' as const,
+                title: t('stripe_connect.test_pilot_not_configured_title', 'Mode pilote test : clé test Stripe manquante'),
+                text: t('stripe_connect.test_pilot_not_configured_text', 'Cette boutique est autorisée en pilote Stripe test, mais la clé test Stripe n’est pas encore configurée sur le serveur Stockman. Contactez Stockman : aucun vrai paiement ne sera possible en pilote.'),
+            };
+        }
+        if ((!status.platform_enabled && !status.test_pilot) || !(status.configured ?? status.platform_configured)) {
             return {
                 tone: 'neutral' as const,
                 title: t('stripe_connect.not_open_title', 'Le paiement en ligne arrive bientôt'),
@@ -265,7 +272,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
         };
     })();
 
-    const showOnboarding = Boolean(status?.eligible && status.platform_enabled && (status.configured ?? status.platform_configured)
+    const showOnboarding = Boolean(status?.eligible && (status.platform_enabled || status.test_pilot) && (status.configured ?? status.platform_configured)
         && status.onboarding_available && !status.charges_enabled
         && !['closed', 'rejected', 'unsupported'].includes(reason));
     const showDashboard = Boolean(status?.connected && status.dashboard_available);
@@ -283,6 +290,11 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                     <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-400">
                         {t('stripe_connect.intro', 'Vos clients paient sur la page sécurisée de Stripe, par carte ou avec les autres moyens que vous activez. L’argent est versé directement sur votre compte Stripe, puis sur votre compte bancaire : Stockman ne détient jamais ces fonds et ne prend aucune commission (0 %).')}
                     </p>
+                    {status?.test_pilot && (
+                        <p className="mt-2 max-w-2xl rounded-xl border border-amber-400/30 bg-amber-500/[0.06] px-3 py-2 text-sm font-semibold leading-6 text-amber-200">
+                            {t('stripe_connect.test_pilot_note', 'Mode pilote : connexion Stripe en mode test uniquement, aucun vrai paiement ne peut être encaissé.')}
+                        </p>
+                    )}
                 </div>
                 <button
                     type="button"
@@ -323,7 +335,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                                     ? <AlertTriangle className={`h-4 w-4 ${stateView.tone === 'error' ? 'text-rose-300' : 'text-amber-300'}`} aria-hidden="true" />
                                     : <CreditCard className="h-4 w-4 text-slate-400" aria-hidden="true" />}
                             {stateView.title}
-                            {status.connected && status.livemode === false && (
+                            {(status.test_pilot || (status.connected && status.livemode === false)) && (
                                 <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-amber-200">
                                     {t('stripe_connect.test_mode', 'Mode test')}
                                 </span>

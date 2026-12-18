@@ -251,3 +251,38 @@ test('A method cut by the Stockman platform switch is locked on mobile and web',
     );
   }
 });
+
+test('Test pilot shop can connect in test mode while the platform stays closed', () => {
+  const view = loadView();
+  const pilot = view(status({
+    platform_enabled: false, test_pilot: true, livemode: false, onboarding_available: true,
+  }));
+  assert.equal(pilot.stateKey, 'not_connected');
+  assert.equal(pilot.canConnect, true);
+  const pilotNoKey = view(status({
+    platform_enabled: false, test_pilot: true, livemode: false,
+    reason_code: 'test_pilot_not_configured', onboarding_available: false,
+  }));
+  assert.equal(pilotNoKey.stateKey, 'test_pilot_not_configured');
+  assert.equal(pilotNoKey.canConnect, false);
+  // Écrans mobile et web : note pilote visible, connexion débloquée en pilote.
+  assert.match(read('frontend/components/StripeConnectCard.tsx'), /status\.test_pilot \? 'stripe_connect\.test_pilot_note'/);
+  const panel = read('web-app/src/components/StripeConnectPanel.tsx');
+  assert.match(panel, /status\?\.test_pilot && \(/);
+  assert.match(panel, /\(status\.platform_enabled \|\| status\.test_pilot\)/);
+  assert.match(panel, /test_pilot_not_configured_title/);
+  // Carte admin pilote sur la fiche compte, superadmin uniquement côté serveur.
+  assert.match(read('web-app/src/components/AdminDashboard.tsx'), /AdminStripePilotCard/);
+  assert.match(read('web-app/src/services/api.ts'), /stripe-test-pilot/);
+  for (const directory of ['frontend/locales', 'web-app/src/locales', 'web-app/public/locales']) {
+    const fr = JSON.parse(read(`${directory}/fr.json`));
+    const en = JSON.parse(read(`${directory}/en.json`));
+    assert.match(fr.stripe_connect.test_pilot_note, /aucun vrai paiement/, directory);
+    assert.match(en.stripe_connect.test_pilot_note, /no real payment/, directory);
+    assert.deepEqual(
+      Object.keys(fr.stripe_connect).sort(),
+      Object.keys(en.stripe_connect).sort(),
+      directory,
+    );
+  }
+});
