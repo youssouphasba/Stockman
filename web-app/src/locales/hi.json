@@ -2508,6 +2508,8 @@
     "cancel_pending": "Annulation de l’expédition en cours chez Boxtal",
     "cancel_refused": "Boxtal n’a pas pu annuler cette expédition",
     "state_pending": "À expédier : créez l’étiquette Boxtal",
+    "state_creating_label": "Création de l’étiquette Boxtal en cours",
+    "state_label_uncertain": "Étiquette Boxtal incertaine : vérifiez votre compte Boxtal, ne recréez pas d’étiquette",
     "state_label_created": "Étiquette créée : déposez le colis",
     "state_in_transit": "En transit",
     "state_available_pickup": "Disponible au point relais",

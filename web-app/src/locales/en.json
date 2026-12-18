@@ -3824,6 +3824,8 @@
     "cancel_pending": "Shipment cancellation in progress with Boxtal",
     "cancel_refused": "Boxtal could not cancel this shipment",
     "state_pending": "To ship: create the Boxtal label",
+    "state_creating_label": "Creating the Boxtal label",
+    "state_label_uncertain": "Boxtal label uncertain: check your Boxtal account, do not create another label",
     "state_label_created": "Label created: drop off the parcel",
     "state_in_transit": "In transit",
     "state_available_pickup": "Available at the parcel point",
