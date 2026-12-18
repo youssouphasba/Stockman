@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Linking, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
@@ -11,6 +11,8 @@ import {
   boxtalFormatKg,
   boxtalGridBeyondNotes,
   boxtalGridWarnings,
+  boxtalRateGridCell,
+  BOXTAL_RATE_GRID_COLUMNS_KG,
   boxtalSettingsPayload,
   boxtalSettingsView,
   toggleBoxtalOffer,
@@ -476,11 +478,32 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
                 {(['relay', 'home'] as BoxtalMode[]).map((mode) => (
                   <View key={mode} style={{ gap: Spacing.xs }}>
                     <Text style={[text, { fontWeight: '600' }]}>{t(mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home')}</Text>
-                    {catalog.filter((offer) => offer.mode === mode).map((offer) => (
-                      <Text key={offer.code} style={muted}>{offer.label} — {referenceCostText(offer)}</Text>
-                    ))}
+                    <ScrollView horizontal showsHorizontalScrollIndicator>
+                      <View>
+                        <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: Spacing.xs }}>
+                          <Text style={[muted, { width: 170, fontWeight: '700' }]}>{t(mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home')}</Text>
+                          {BOXTAL_RATE_GRID_COLUMNS_KG.map((weight) => (
+                            <Text key={weight} style={[muted, { width: 72, textAlign: 'right', fontWeight: '700' }]}>{t('boxtal_settings.rate_grid_weight_col', { weight: boxtalFormatKg(weight, i18n.language) })}</Text>
+                          ))}
+                        </View>
+                        {catalog.filter((offer) => offer.mode === mode && offer.platform_enabled !== false).map((offer) => (
+                          <View key={offer.code} style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: Spacing.xs }}>
+                            <Text style={[text, { width: 170 }]}>{offer.label}</Text>
+                            {BOXTAL_RATE_GRID_COLUMNS_KG.map((weight) => {
+                              const cell = boxtalRateGridCell(offer, weight);
+                              return (
+                                <Text key={weight} style={[text, { width: 72, textAlign: 'right' }]}>
+                                  {cell === null ? '—' : boxtalFormatEuro(cell, i18n.language)}
+                                </Text>
+                              );
+                            })}
+                          </View>
+                        ))}
+                      </View>
+                    </ScrollView>
                   </View>
                 ))}
+                <Text style={muted}>{t('boxtal_settings.rate_grid_table_note')}</Text>
                 <TouchableOpacity onPress={() => openLink(status?.reference_rates_meta?.official_grid_pdf_url || 'https://resource.boxtal.com/documents/tarifs/tarifs-boxtal.pdf')}>
                   <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>{t('boxtal_settings.rate_grid_official')}</Text>
                 </TouchableOpacity>

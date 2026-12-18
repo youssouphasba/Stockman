@@ -436,3 +436,28 @@ test('Reference rates warn, without blocking, when customer fees are below the e
   assert.match(frText('boxtal_settings.reference_note'), /à réviser début janvier 2027/);
   assert.match(frText('boxtal_settings.grid_warning'), /avertissement seulement/);
 });
+
+test('Rate grid table: modes in rows, weight bands in columns, dash when not public', () => {
+  const s = loadShipping();
+  assert.deepEqual([...s.BOXTAL_RATE_GRID_COLUMNS_KG], [0.25, 0.5, 1, 2, 5, 10, 20]);
+  const priced = { code: 'x', label: 'X', mode: 'relay', platform_enabled: true, reference_rates: [{ max_weight_kg: 0.5, price_ht: 3.14 }, { max_weight_kg: 1, price_ht: 3.51 }, { max_weight_kg: 2, price_ht: 4.9 }] };
+  assert.equal(s.boxtalRateGridCell(priced, 0.25), 3.14);
+  assert.equal(s.boxtalRateGridCell(priced, 1), 3.51);
+  assert.equal(s.boxtalRateGridCell(priced, 5), null);
+  const partial = { ...priced, reference_rates_partial: true, reference_rates: [{ max_weight_kg: 0.25, price_ht: 3.7 }, { max_weight_kg: 1, price_ht: 4.26 }] };
+  assert.equal(s.boxtalRateGridCell(partial, 0.25), 3.7);
+  assert.equal(s.boxtalRateGridCell(partial, 0.5), null);
+  assert.equal(s.boxtalRateGridCell(partial, 1), 4.26);
+  assert.equal(s.boxtalRateGridCell({ ...priced, reference_rates: null }, 1), null);
+  for (const file of ['frontend/components/BoxtalSettingsCard.tsx', 'web-app/src/components/BoxtalSettingsPanel.tsx']) {
+    const source = read(file);
+    assert.match(source, /BOXTAL_RATE_GRID_COLUMNS_KG\.map/, file);
+    assert.match(source, /boxtalRateGridCell\(offer, weight\)/, file);
+    assert.match(source, /platform_enabled !== false/, file);
+    for (const key of ['rate_grid_title', 'rate_grid_desc', 'rate_grid_official', 'rate_grid_table_note', 'rate_grid_weight_col']) {
+      assert.ok(source.includes(`boxtal_settings.${key}`), `${file} ${key}`);
+    }
+  }
+  assert.match(frText('boxtal_settings.rate_grid_title'), /Grille tarifaire Boxtal consultable/);
+  assert.match(frText('boxtal_settings.rate_grid_table_note'), /tarif Boxtal non public/);
+});

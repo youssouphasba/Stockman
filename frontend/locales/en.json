@@ -7265,6 +7265,8 @@
     "rate_grid_title": "Boxtal price list",
     "rate_grid_desc": "Indicative Boxtal costs excl. tax by transport mode and weight band, France to France, public price list from November 2026. “Rate not public”: Boxtal does not publish this rate by band, no figure is invented. The actual price charged to your Boxtal account may differ (options, dimensions, surcharges); to be reviewed in early January 2027.",
     "rate_grid_official": "See the official Boxtal price list (PDF)",
+    "rate_grid_table_note": "“—”: Boxtal rate not public at this weight, no figure invented. Only offers enabled by Stockman are listed; others will appear here if Stockman enables them.",
+    "rate_grid_weight_col": "≤ {{weight}} kg",
     "grid_warning": "Warning, up to {{weight}} kg: your customer fee ({{customer}}) is below the estimated Boxtal cost excl. tax for {{offer}} ({{cost}}), i.e. about {{difference}} at your expense per parcel. This is only a warning: you can still save.",
     "grid_warning_partial": "Warning, up to {{weight}} kg: your customer fee ({{customer}}) is below the estimated Boxtal cost excl. tax for {{offer}} ({{cost}}, partial public rate), i.e. about {{difference}} at your expense per parcel. This is only a warning: you can still save.",
     "grid_beyond_note": "Up to {{weight}} kg: Boxtal rate not public above {{last}} kg for {{offer}}, so no gap can be estimated for this band.",
