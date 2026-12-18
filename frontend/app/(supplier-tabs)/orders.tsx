@@ -857,6 +857,9 @@ export default function SupplierOrdersScreen() {
                         {selectedInvoice.invoice_business_address ? (
                           <Text style={styles.invoiceDocumentBusinessMeta}>{selectedInvoice.invoice_business_address}</Text>
                         ) : null}
+                        {(selectedInvoice.business_legal_lines || []).map((line) => (
+                          <Text key={line} style={styles.invoiceDocumentBusinessMeta}>{line}</Text>
+                        ))}
                       </View>
                       <View style={styles.invoiceDocumentMeta}>
                         <Text style={styles.invoiceDocumentMetaLabel}>{t('supplier_orders_screen.numero')}</Text>
@@ -880,6 +883,9 @@ export default function SupplierOrdersScreen() {
                         {t('supplier_orders_screen.conditions_de_vente')} {selectedInvoice.invoice_payment_terms}
                       </Text>
                     ) : null}
+                    {(selectedInvoice.legal_mentions || []).map((line) => (
+                      <Text key={line} style={styles.invoiceDocumentFootnote}>{line}</Text>
+                    ))}
                     {selectedInvoice.invoice_footer ? (
                       <Text style={styles.invoiceDocumentFootnote}>{selectedInvoice.invoice_footer}</Text>
                     ) : null}

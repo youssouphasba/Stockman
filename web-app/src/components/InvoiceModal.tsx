@@ -43,18 +43,38 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
         doc.setFontSize(11);
         doc.setFont('helvetica', 'normal');
         doc.text(businessName, 14, 32);
+        let headerY = 38;
         if (businessAddress) {
-            doc.text(businessAddress, 14, 38);
+            doc.text(businessAddress, 14, headerY);
+            headerY += 6;
         }
+        (invoice.business_legal_lines || []).forEach((line) => {
+            doc.text(line, 14, headerY);
+            headerY += 6;
+        });
 
         doc.setFont('helvetica', 'bold');
         doc.text(`${t('invoice.reference', { defaultValue: 'Reference' })}: ${invoice.invoice_number}`, 140, 22, { align: 'right' });
         doc.setFont('helvetica', 'normal');
         doc.text(`${t('common.date', { defaultValue: 'Date' })}: ${new Date(invoice.issued_at).toLocaleDateString('fr-FR')}`, 140, 28, { align: 'right' });
         doc.text(`${t('invoice.client', { defaultValue: 'Client' })}: ${invoice.customer_name || t('accounting.client_diverse', { defaultValue: 'Client divers' })}`, 140, 34, { align: 'right' });
+        let metaY = 40;
+        const metaLines = [
+            invoice.sale_created_at ? `Date de vente/prestation : ${new Date(invoice.sale_created_at).toLocaleDateString('fr-FR')}` : null,
+            invoice.purchase_order_number ? `Bon de commande : ${invoice.purchase_order_number}` : null,
+            invoice.original_invoice_number ? `Facture d'origine : ${invoice.original_invoice_number}` : null,
+            invoice.payment_due_date ? `Échéance de paiement : ${new Date(invoice.payment_due_date).toLocaleDateString('fr-FR')}` : null,
+            invoice.customer_address || null,
+            invoice.customer_billing_address && invoice.customer_billing_address !== invoice.customer_address
+                ? `Adresse de facturation : ${invoice.customer_billing_address}` : null,
+            invoice.customer_delivery_address && invoice.customer_delivery_address !== invoice.customer_address
+                ? `Adresse de livraison : ${invoice.customer_delivery_address}` : null,
+            ...(invoice.customer_legal_lines || []),
+        ].filter(Boolean) as string[];
+        metaLines.forEach((line) => { doc.text(line, 196, metaY, { align: 'right' }); metaY += 6; });
 
         autoTable(doc, {
-            startY: 48,
+            startY: Math.max(48, headerY + 6, metaY + 4),
             head: [[
                 t('common.description', { defaultValue: 'Description' }),
                 t('common.qty_short', { defaultValue: 'Qte' }),
@@ -62,10 +82,10 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                 t('common.total', { defaultValue: 'Total' }),
             ]],
             body: invoice.items.map((item) => [
-                item.description,
+                `${item.description}${item.tax_rate ? ` (TVA ${item.tax_rate} %)` : ''}${item.discount_amount ? ` — remise ${formatMoney(item.discount_amount, invoice.currency)}` : ''}`,
                 item.quantity.toString(),
-                formatMoney(item.unit_price, invoice.currency),
-                formatMoney(item.line_total, invoice.currency),
+                `${formatMoney(item.unit_price_ht ?? item.unit_price, invoice.currency)} HT`,
+                `${formatMoney(item.line_total_ht ?? item.line_total, invoice.currency)} HT`,
             ]),
             theme: 'grid',
             headStyles: { fillColor: [59, 130, 246] },
@@ -75,7 +95,10 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
         const finalY = (doc as any).lastAutoTable?.finalY || 120;
         doc.setFont('helvetica', 'normal');
         doc.text(`${t('invoice.subtotal_ht', { defaultValue: 'Sous-total HT' })}: ${formatMoney(invoice.subtotal_ht || 0, invoice.currency)}`, 196, finalY + 10, { align: 'right' });
-        doc.text(`${t('invoice.tax_total', { defaultValue: 'TVA' })}: ${formatMoney(invoice.tax_total || 0, invoice.currency)}`, 196, finalY + 16, { align: 'right' });
+        (invoice.tax_breakdown?.length ? invoice.tax_breakdown : [{ tax_rate: 0, base_ht: invoice.subtotal_ht || 0, tax_amount: invoice.tax_total || 0 }])
+            .forEach((row, index) => {
+                doc.text(`TVA ${row.tax_rate} % (base ${formatMoney(row.base_ht, invoice.currency)}): ${formatMoney(row.tax_amount, invoice.currency)}`, 196, finalY + 16 + index * 6, { align: 'right' });
+            });
         if ((invoice.discount_amount || 0) > 0) {
             doc.text(`${t('invoice.discount', { defaultValue: 'Remise' })}: -${formatMoney(invoice.discount_amount || 0, invoice.currency)}`, 196, finalY + 22, { align: 'right' });
         }
@@ -92,6 +115,10 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
             doc.text(`${t('common.notes', { defaultValue: 'Notes' })}: ${invoice.notes}`, 14, footerY, { maxWidth: 180 });
             footerY += 10;
         }
+        (invoice.legal_mentions || []).forEach((line) => {
+            doc.text(line, 14, footerY, { maxWidth: 180 });
+            footerY += 10;
+        });
         if (invoice.footer) {
             doc.text(invoice.footer, 14, footerY, { maxWidth: 180 });
         }
@@ -110,17 +137,34 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                             {invoice.business_address && (
                                 <p className="text-sm text-slate-500 mt-2 max-w-md">{invoice.business_address}</p>
                             )}
+                            {(invoice.business_legal_lines || []).map((line) => (
+                                <p key={line} className="text-sm text-slate-500 max-w-md">{line}</p>
+                            ))}
                         </div>
                         <div className="text-right">
                             <p className="text-xs font-black uppercase tracking-[0.25em] text-slate-400 mb-2">{t('invoice.reference', { defaultValue: 'Reference' })}</p>
                             <p className="text-xl font-black">{invoice.invoice_number}</p>
-                            <p className="text-sm text-slate-500 mt-2">{new Date(invoice.issued_at).toLocaleString('fr-FR')}</p>
+                            <p className="text-sm text-slate-500 mt-2">Date d&apos;émission : {new Date(invoice.issued_at).toLocaleString('fr-FR')}</p>
+                            {invoice.sale_created_at && <p className="text-sm text-slate-500">Date de vente/prestation : {new Date(invoice.sale_created_at).toLocaleDateString('fr-FR')}</p>}
+                            {invoice.purchase_order_number && <p className="text-sm text-slate-500">Bon de commande : {invoice.purchase_order_number}</p>}
+                            {invoice.original_invoice_number && <p className="text-sm text-slate-500">Facture d&apos;origine : {invoice.original_invoice_number}</p>}
+                            {invoice.payment_due_date && <p className="text-sm text-slate-500">Échéance de paiement : {new Date(invoice.payment_due_date).toLocaleDateString('fr-FR')}</p>}
                         </div>
                     </div>
 
                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 mb-6">
                         <p className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">{t('invoice.client', { defaultValue: 'Client' })}</p>
                         <p className="text-lg font-bold text-slate-900">{invoice.customer_name || t('accounting.client_diverse', { defaultValue: 'Client divers' })}</p>
+                        {invoice.customer_address && <p className="text-sm text-slate-500">{invoice.customer_address}</p>}
+                        {invoice.customer_billing_address && invoice.customer_billing_address !== invoice.customer_address && (
+                            <p className="text-sm text-slate-500">Adresse de facturation : {invoice.customer_billing_address}</p>
+                        )}
+                        {invoice.customer_delivery_address && invoice.customer_delivery_address !== invoice.customer_address && (
+                            <p className="text-sm text-slate-500">Adresse de livraison : {invoice.customer_delivery_address}</p>
+                        )}
+                        {(invoice.customer_legal_lines || []).map((line) => (
+                            <p key={line} className="text-sm text-slate-500">{line}</p>
+                        ))}
                     </div>
 
                     <div className="space-y-3 mb-8">
@@ -128,9 +172,9 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                             <div key={`${item.description}-${index}`} className="flex items-start justify-between border-b border-slate-100 pb-3">
                                 <div className="pr-4">
                                     <p className="font-bold">{item.description}</p>
-                                    <p className="text-xs text-slate-500">{item.quantity} x {formatMoney(item.unit_price, invoice.currency)}</p>
+                                    <p className="text-xs text-slate-500">{item.quantity} x {formatMoney(item.unit_price_ht ?? item.unit_price, invoice.currency)} HT{item.tax_rate ? ` · TVA ${item.tax_rate} %` : ''}{item.discount_amount ? ` · remise ${formatMoney(item.discount_amount, invoice.currency)}` : ''}</p>
                                 </div>
-                                <span className="font-bold">{formatMoney(item.line_total, invoice.currency)}</span>
+                                <span className="font-bold">{formatMoney(item.line_total_ht ?? item.line_total, invoice.currency)} HT</span>
                             </div>
                         ))}
                     </div>
@@ -140,10 +184,12 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                             <span className="text-slate-500">{t('invoice.subtotal_ht', { defaultValue: 'Sous-total HT' })}</span>
                             <span>{formatMoney(invoice.subtotal_ht || 0, invoice.currency)}</span>
                         </div>
-                        <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('invoice.tax_total', { defaultValue: 'TVA' })}</span>
-                            <span>{formatMoney(invoice.tax_total || 0, invoice.currency)}</span>
-                        </div>
+                        {(invoice.tax_breakdown?.length ? invoice.tax_breakdown : [{ tax_rate: 0, base_ht: invoice.subtotal_ht || 0, tax_amount: invoice.tax_total || 0 }]).map((row) => (
+                            <div key={row.tax_rate} className="flex justify-between text-sm">
+                                <span className="text-slate-500">TVA {row.tax_rate} % (base {formatMoney(row.base_ht, invoice.currency)})</span>
+                                <span>{formatMoney(row.tax_amount, invoice.currency)}</span>
+                            </div>
+                        ))}
                         {(invoice.discount_amount || 0) > 0 && (
                             <div className="flex justify-between text-sm text-rose-500">
                                 <span>{t('invoice.discount', { defaultValue: 'Remise' })}</span>
@@ -151,12 +197,12 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                             </div>
                         )}
                         <div className="flex justify-between text-lg font-black pt-2">
-                            <span>{t('invoice.total', { defaultValue: 'Total' })}</span>
+                            <span>{t('invoice.total', { defaultValue: 'Total TTC' })}</span>
                             <span className="text-primary">{formatMoney(invoice.total_amount, invoice.currency)}</span>
                         </div>
                     </div>
 
-                    {(invoice.payment_terms || invoice.notes || invoice.footer) && (
+                    {(invoice.payment_terms || invoice.notes || invoice.footer || invoice.legal_mentions?.length) && (
                         <div className="border-t border-slate-200 pt-6 mt-8 space-y-2 text-sm text-slate-500">
                             {invoice.payment_terms && (
                                 <p><span className="font-bold text-slate-700">{t('invoice.payment_terms', { defaultValue: 'Conditions de paiement' })}:</span> {invoice.payment_terms}</p>
@@ -164,6 +210,7 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                             {invoice.notes && (
                                 <p><span className="font-bold text-slate-700">{t('common.notes', { defaultValue: 'Notes' })}:</span> {invoice.notes}</p>
                             )}
+                            {(invoice.legal_mentions || []).map((line) => <p key={line}>{line}</p>)}
                             {invoice.footer && <p>{invoice.footer}</p>}
                         </div>
                     )}

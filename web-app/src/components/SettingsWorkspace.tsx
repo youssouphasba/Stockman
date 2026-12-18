@@ -44,6 +44,8 @@ import StripeConnectPanel from './StripeConnectPanel';
 import type { StripeConnectStatus } from '../services/api';
 import DenkmaSettingsPanel from './DenkmaSettingsPanel';
 import BoxtalSettingsPanel from './BoxtalSettingsPanel';
+import InvoiceLegalFields from './InvoiceLegalFields';
+import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../utils/invoiceLegal';
 import RestaurantServiceSettingsPanel from './RestaurantServiceSettingsPanel';
 
 type SettingsWorkspaceProps = {
@@ -272,6 +274,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const [invoicePrefix, setInvoicePrefix] = useState('');
     const [invoiceFooter, setInvoiceFooter] = useState('');
     const [invoicePaymentTerms, setInvoicePaymentTerms] = useState('');
+    const [invoiceLegal, setInvoiceLegal] = useState<InvoiceLegalValues>({});
     const [taxEnabled, setTaxEnabled] = useState(false);
     const [taxRate, setTaxRate] = useState(0);
     const [taxMode, setTaxMode] = useState<'ttc' | 'ht'>('ttc');
@@ -449,6 +452,10 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
             setInvoicePrefix(res?.invoice_prefix || 'FAC');
             setInvoiceFooter(res?.invoice_footer || '');
             setInvoicePaymentTerms(res?.invoice_payment_terms || '');
+            setInvoiceLegal(Object.fromEntries(INVOICE_LEGAL_FIELDS.map((field) => [
+                field.key,
+                (res as any)?.[field.key] ?? (field.kind === 'boolean' ? false : ''),
+            ])));
             setTaxEnabled(Boolean(res?.tax_enabled));
             setTaxRate(Number(res?.tax_rate || 0));
             setTaxMode(res?.tax_mode || 'ttc');
@@ -1194,6 +1201,11 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     <Field label={t('settings_workspace.documents.invoice.footer_label')} hint={t('settings_workspace.documents.invoice.footer_hint')}>
                                         <input type="text" value={invoiceFooter} onChange={(event) => setInvoiceFooter(event.target.value)} className={inputClass} />
                                     </Field>
+                                    <InvoiceLegalFields
+                                        values={invoiceLegal}
+                                        fallbackCountry={user?.country_code}
+                                        onChange={(key, value) => setInvoiceLegal((prev) => ({ ...prev, [key]: value }))}
+                                    />
                                 </div>
                                 <button
                                     type="button"
@@ -1205,6 +1217,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                             invoice_prefix: invoicePrefix,
                                             invoice_footer: invoiceFooter,
                                             invoice_payment_terms: invoicePaymentTerms,
+                                            ...invoiceLegalPayload(invoiceLegal),
                                         });
                                         syncFromSettings(updated);
                                     }, t('settings_workspace.feedback.invoice_saved'))}
