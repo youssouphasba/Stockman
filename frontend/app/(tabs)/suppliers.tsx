@@ -42,6 +42,7 @@ import {
   OrderWithDetails,
   SupplierInvoice,
   SupplierCommunicationLog,
+  SupplierDuplicate,
 } from '../../services/api';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -168,6 +169,7 @@ export default function SuppliersScreen() {
 
   // Chat state
   const [showChat, setShowChat] = useState(false);
+  const [duplicates, setDuplicates] = useState<SupplierDuplicate[]>([]);
   const [chatPartnerId, setChatPartnerId] = useState<string | undefined>();
   const [chatPartnerName, setChatPartnerName] = useState<string | undefined>();
 
@@ -186,6 +188,9 @@ export default function SuppliersScreen() {
         suppliersApi.list(),
         replenishmentApi.getSuggestions(),
       ]);
+      suppliersApi.duplicates()
+        .then((res) => setDuplicates(res.items || []))
+        .catch(() => setDuplicates([]));
       if (suppRes.status === 'fulfilled') {
         const suppliers = suppRes.value.items ?? suppRes.value as any;
         const mergedSuppliers = (await mergeSuppliersOfflineState(suppliers)).suppliers as Supplier[];
@@ -1005,6 +1010,45 @@ export default function SuppliersScreen() {
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
+
+          {tab === 'manual' && duplicates.length > 0 ? (
+            <View style={{ padding: Spacing.md, marginBottom: Spacing.md, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.warning + '60', backgroundColor: colors.warning + '14' }}>
+              <Text style={{ color: colors.text, fontWeight: '700', fontSize: FontSize.md }}>
+                {t('supplier_experience.duplicates_title')}
+              </Text>
+              {duplicates.map((duplicate) => (
+                <View key={`${duplicate.supplier_id}-${duplicate.duplicate_id}`} style={{ marginTop: Spacing.sm }}>
+                  <Text style={{ color: colors.textMuted, fontSize: FontSize.sm }}>{duplicate.alert}</Text>
+                  <TouchableOpacity
+                    style={{ marginTop: Spacing.xs, alignSelf: 'flex-start', paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.md, backgroundColor: colors.warning }}
+                    onPress={() => Alert.alert(
+                      t('supplier_experience.duplicates_title'),
+                      duplicate.alert,
+                      [
+                        { text: t('common.cancel'), style: 'cancel' },
+                        {
+                          text: t('supplier_experience.duplicates_merge'),
+                          onPress: async () => {
+                            try {
+                              await suppliersApi.merge(duplicate.supplier_id, duplicate.duplicate_id);
+                              Alert.alert(t('common.success'), t('supplier_experience.duplicates_merged'));
+                              void loadData();
+                            } catch {
+                              Alert.alert(t('common.error'), t('suppliers.save_error'));
+                            }
+                          },
+                        },
+                      ],
+                    )}
+                  >
+                    <Text style={{ color: '#fff', fontWeight: '700', fontSize: FontSize.sm }}>
+                      {t('supplier_experience.duplicates_merge')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          ) : null}
 
           {tab === 'manual' ? (
             <>

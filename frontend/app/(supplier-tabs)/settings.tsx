@@ -236,6 +236,10 @@ export default function SupplierSettingsScreen() {
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <Text style={styles.pageTitle}>{t('supplier_settings.page_title')}</Text>
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>{t('supplier_experience.senegal_fcfa')}</Text>
+          <Text>{t('supplier_experience.settings_essentials')}</Text>
+        </View>
 
         {/* User info */}
         <View style={styles.card}>

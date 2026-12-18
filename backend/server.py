@@ -120,6 +120,7 @@ import invoice_legal
 import supplier_reliability
 import supplier_relation
 import supplier_debt
+import supplier_experience
 from ecommerce_payment import EcommercePaymentService, PaymentError
 from services.pricing import (
     DEFAULT_COUNTRY_CODE,
@@ -21204,6 +21205,12 @@ class Order(BaseModel):
     # Échéance de paiement convenue, vue à l'identique des deux côtés
     # tant qu'aucune facture ne porte sa propre échéance (bloc 3).
     payment_due_date: Optional[datetime] = None
+    # Livraison figée à la commande (bloc 4) : adresse et téléphone vus
+    # par le fournisseur dans le détail, jamais inventés.
+    delivery_address: Optional[str] = None
+    delivery_city: Optional[str] = None
+    delivery_phone: Optional[str] = None
+    delivery_contact_name: Optional[str] = None
     debt_version: int = 0
     received_items: Dict[str, int] = {}  # item_id -> quantity received so far
     approval_required: bool = False
@@ -21231,6 +21238,10 @@ class OrderCreate(BaseModel):
     notes: Optional[str] = None
     expected_delivery: Optional[datetime] = None
     payment_due_date: Optional[datetime] = None
+    delivery_address: Optional[str] = None
+    delivery_city: Optional[str] = None
+    delivery_phone: Optional[str] = None
+    delivery_contact_name: Optional[str] = None
 
 class OrderStatusUpdate(BaseModel):
     status: str
@@ -21359,6 +21370,7 @@ class CatalogProduct(BaseModel):
     weight: Optional[float] = None
     weight_unit: str = "kg"
     delivery_time: str = ""
+    image_url: str = ""
     publication_status: str = "draft"
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -21380,6 +21392,7 @@ class CatalogProductCreate(BaseModel):
     weight: Optional[float] = None
     weight_unit: str = "kg"
     delivery_time: str = ""
+    image_url: str = ""
     publication_status: str = "draft"
 
 
@@ -21390,6 +21403,7 @@ class SupplierCatalogBulkCreateRequest(BaseModel):
 class SupplierCatalogBulkUpdateItem(BaseModel):
     catalog_id: str
     name: Optional[str] = None
+    image_url: Optional[str] = None
     price: Optional[float] = None
     stock_available: Optional[int] = None
     available: Optional[bool] = None
@@ -33765,6 +33779,62 @@ async def get_suppliers(user: User = Depends(require_permission("suppliers", "re
         results.append(await _enrich_supplier_fiche(fiche))
     return {"items": results, "total": total}
 
+@api_router.get("/suppliers/duplicates", dependencies=[Depends(require_suppliers_module)])
+async def get_supplier_duplicates(user: User = Depends(require_permission("suppliers", "read"))):
+    """Alerte doublons : fiches qui semblent être le même fournisseur."""
+    owner_id = get_owner_id(user)
+    query = apply_store_scope_with_legacy({"user_id": owner_id, "is_active": True}, user)
+    fiches = await db.suppliers.find(query, {"_id": 0}).to_list(500)
+    return {"items": supplier_experience.find_duplicates(fiches)}
+
+
+class SupplierMergeRequest(BaseModel):
+    duplicate_id: str
+
+
+@api_router.post("/suppliers/{supplier_id}/merge", dependencies=[Depends(require_suppliers_module)])
+async def merge_supplier_fiche(supplier_id: str, data: SupplierMergeRequest,
+                               user: User = Depends(require_permission("suppliers", "write"))):
+    """Fusionne un doublon dans la fiche conservée : commandes, produits
+    liés, factures et historique suivent, le doublon est désactivé."""
+    owner_id = get_owner_id(user)
+    if supplier_id == data.duplicate_id:
+        raise HTTPException(status_code=400, detail="Choisissez deux fiches différentes à fusionner")
+    primary = await db.suppliers.find_one(
+        {"supplier_id": supplier_id, "user_id": owner_id, "is_active": True}, {"_id": 0})
+    duplicate = await db.suppliers.find_one(
+        {"supplier_id": data.duplicate_id, "user_id": owner_id, "is_active": True}, {"_id": 0})
+    if not primary or not duplicate:
+        raise HTTPException(status_code=404, detail="Fournisseur non trouvé")
+    ensure_scoped_document_access(user, primary, detail="Acces refuse pour ce fournisseur")
+    ensure_scoped_document_access(user, duplicate, detail="Acces refuse pour ce fournisseur")
+    if primary.get("linked_user_id") and duplicate.get("linked_user_id") \
+            and primary["linked_user_id"] != duplicate["linked_user_id"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Ces deux fiches sont rattachées à deux comptes fournisseurs différents : fusion impossible")
+    merged = supplier_experience.merge_fiche_fields(primary, duplicate)
+    merged["email_normalized"] = supplier_relation.normalize_email(merged.get("email")) or None
+    merged["phone_normalized"] = supplier_relation.normalize_phone(merged.get("phone")) or None
+    merged["is_connected"] = bool(merged.get("linked_user_id"))
+    merged["updated_at"] = datetime.now(timezone.utc)
+    await db.suppliers.update_one(
+        {"supplier_id": supplier_id, "user_id": owner_id}, {"$set": merged})
+    moved = {}
+    for collection_name in ("orders", "supplier_products", "supplier_invoices", "supplier_logs"):
+        result = await getattr(db, collection_name).update_many(
+            {"supplier_id": data.duplicate_id, "user_id": owner_id},
+            {"$set": {"supplier_id": supplier_id}})
+        moved[collection_name] = result.modified_count
+    await db.suppliers.update_one(
+        {"supplier_id": data.duplicate_id, "user_id": owner_id},
+        {"$set": {"is_active": False, "merged_into": supplier_id,
+                  "updated_at": datetime.now(timezone.utc)}})
+    fiche = await db.suppliers.find_one({"supplier_id": supplier_id}, {"_id": 0})
+    return {"message": "Fiches fusionnées : une seule fiche fournisseur conservée",
+            "supplier": await _enrich_supplier_fiche(fiche), "moved": moved}
+
+
 @api_router.get("/suppliers/{supplier_id}", dependencies=[Depends(require_suppliers_module)])
 async def get_supplier(supplier_id: str, user: User = Depends(require_permission("suppliers", "read"))):
     owner_id = get_owner_id(user)
@@ -34619,10 +34689,10 @@ async def get_orders(
         ]
 
     if start_date or end_date:
-        query["created_at"] = {}
+        date_range = {}
         if start_date:
             try:
-                query["created_at"]["$gte"] = datetime.fromisoformat(start_date.replace("Z", "+00:00"))
+                date_range["$gte"] = datetime.fromisoformat(start_date.replace("Z", "+00:00"))
             except:
                 pass
         if end_date:
@@ -34631,12 +34701,28 @@ async def get_orders(
                 dt_end = datetime.fromisoformat(end_date.replace("Z", "+00:00"))
                 if len(end_date) <= 10:
                     dt_end = dt_end.replace(hour=23, minute=59, second=59)
-                query["created_at"]["$lte"] = dt_end
+                date_range["$lte"] = dt_end
             except:
                 pass
+        if date_range:
+            if status and status != "pending":
+                query["created_at"] = date_range
+            else:
+                # Une ancienne commande en attente reste toujours
+                # visible : aucune fenêtre de dates ne la masque.
+                visible = {"$or": [{"created_at": date_range}, {"status": "pending"}]}
+                if "$or" in query:
+                    query["$and"] = [{"$or": query.pop("$or")}, visible]
+                else:
+                    query.update(visible)
 
     total = await db.orders.count_documents(query)
-    orders = await db.orders.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    if status:
+        orders = await db.orders.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+        orders = supplier_experience.annotate_orders(orders)
+    else:
+        all_orders = await db.orders.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
+        orders = supplier_experience.sort_orders_visible(all_orders)[skip:skip + limit]
 
     # Get supplier names (manual suppliers)
     supplier_ids = list(set(o["supplier_id"] for o in orders if not o.get("is_connected")))
@@ -34803,6 +34889,8 @@ async def get_order(order_id: str, user: User = Depends(require_procurement_acce
             item["product"] = products_map.get(item["product_id"])
 
     order["items"] = items
+    order["delivery"] = supplier_experience.delivery_detail(
+        order, merchant={"name": user.name, "phone": user.phone}, viewer_role="merchant")
     await _enrich_orders_debt([order])
     return order
 
@@ -34949,6 +35037,11 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
 
     total_amount = round(sum(line["quantity"] * line["unit_price"] for line in validated_items), 2)
 
+    # Adresse et téléphone de livraison figés sur la commande : ceux
+    # saisis par le commerçant, sinon ceux de sa boutique et de son
+    # compte. Rien n'est inventé si tout est vide.
+    delivery_store = await db.stores.find_one(
+        {"store_id": user.active_store_id}, {"_id": 0}) if user.active_store_id else None
     order = Order(
         user_id=owner_id,
         store_id=user.active_store_id,
@@ -34958,7 +35051,13 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
         total_amount=total_amount,
         notes=order_data.notes,
         expected_delivery=order_data.expected_delivery,
-        payment_due_date=order_data.payment_due_date
+        payment_due_date=order_data.payment_due_date,
+        delivery_address=(order_data.delivery_address or (delivery_store or {}).get("address")
+                          or (delivery_store or {}).get("invoice_business_address")),
+        delivery_city=order_data.delivery_city,
+        delivery_phone=order_data.delivery_phone or user.phone,
+        delivery_contact_name=(order_data.delivery_contact_name
+                               or (delivery_store or {}).get("name") or user.name),
     )
 
     await db.orders.insert_one(order.model_dump())
@@ -35045,6 +35144,36 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
                 logger.warning(f"Failed to send order email to supplier: {e}")
 
     return {"message": "Commande créée", "order_id": order.order_id, "is_connected": is_connected, "supplier_user_id": supplier_user_id, "supplier_id": resolved_supplier_id}
+
+@api_router.get("/orders/{order_id}/purchase-order", dependencies=[Depends(require_suppliers_module)])
+async def get_purchase_order(order_id: str, user: User = Depends(require_procurement_access("read"))):
+    """Bon de commande en texte, prêt à envoyer (partage, WhatsApp, email)."""
+    owner_id = get_owner_id(user)
+    order = await db.orders.find_one({"order_id": order_id, "user_id": owner_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(status_code=404, detail="Commande non trouvée")
+    ensure_scoped_document_access(user, order, detail="Acces refuse pour cette commande")
+    items = await db.order_items.find({"order_id": order_id}, {"_id": 0}).to_list(100)
+    supplier_name = "Fournisseur"
+    if order.get("is_connected") and order.get("supplier_user_id"):
+        profile = await db.supplier_profiles.find_one(
+            {"user_id": order["supplier_user_id"]}, {"_id": 0, "company_name": 1})
+        supplier_name = (profile or {}).get("company_name") or supplier_name
+    else:
+        fiche = await db.suppliers.find_one(
+            {"supplier_id": order.get("supplier_id"), "user_id": owner_id}, {"_id": 0, "name": 1})
+        supplier_name = (fiche or {}).get("name") or supplier_name
+    store = await db.stores.find_one({"store_id": order.get("store_id")}, {"_id": 0}) \
+        if order.get("store_id") else None
+    delivery = supplier_experience.delivery_detail(
+        order, merchant={"name": user.name, "phone": user.phone},
+        store=store or {}, viewer_role="merchant")
+    text = supplier_experience.purchase_order_text(
+        order, items, supplier_name,
+        delivery.get("delivery_contact_name") or user.name, delivery)
+    return {"order_id": order_id, "text": text, "delivery": delivery,
+            "currency_label": supplier_experience.CURRENCY_LABEL}
+
 
 @api_router.put("/orders/{order_id}/status", dependencies=[Depends(require_suppliers_module)])
 async def update_order_status(order_id: str, status_data: OrderStatusUpdate, user: User = Depends(require_procurement_access("write"))):
@@ -36200,7 +36329,9 @@ def _validate_supplier_payment_config(data: SupplierProfileCreate, user: User,
                 ecommerce_payment.merchant_code(payload["orange_money_merchant_code"]) or ""
     except PaymentError as exc:
         raise HTTPException(status_code=400, detail=exc.message)
-    return payload
+    # Module fournisseurs au Sénégal seulement : pays réel SN, aucun
+    # champ France (SIREN, SIRET, TVA) conservé.
+    return supplier_experience.senegal_profile_fields(payload)
 
 
 @api_router.get("/supplier/profile")
@@ -36215,7 +36346,8 @@ async def create_supplier_profile(data: SupplierProfileCreate, user: User = Depe
     existing = await db.supplier_profiles.find_one({"user_id": user.user_id}, {"_id": 0})
     if existing:
         raise HTTPException(status_code=400, detail="Profil déjà existant. Utilisez PUT pour modifier.")
-    legal_errors = invoice_legal.validate_invoice_legal_fields(data.model_dump())
+    legal_errors = invoice_legal.validate_invoice_legal_fields(
+        supplier_experience.senegal_profile_fields(data.model_dump()))
     if legal_errors:
         raise HTTPException(status_code=400, detail=" ".join(legal_errors))
     profile = SupplierProfile(**_validate_supplier_payment_config(data, user), user_id=user.user_id)
@@ -36224,7 +36356,8 @@ async def create_supplier_profile(data: SupplierProfileCreate, user: User = Depe
 
 @api_router.put("/supplier/profile", response_model=SupplierProfile)
 async def update_supplier_profile(data: SupplierProfileCreate, user: User = Depends(require_supplier)):
-    legal_errors = invoice_legal.validate_invoice_legal_fields(data.model_dump())
+    legal_errors = invoice_legal.validate_invoice_legal_fields(
+        supplier_experience.senegal_profile_fields(data.model_dump()))
     if legal_errors:
         raise HTTPException(status_code=400, detail=" ".join(legal_errors))
     existing_profile = await db.supplier_profiles.find_one(
@@ -36254,6 +36387,10 @@ async def get_supplier_catalog(user: User = Depends(require_supplier)):
 @api_router.post("/supplier/catalog", response_model=CatalogProduct)
 async def create_catalog_product(data: CatalogProductCreate, user: User = Depends(require_supplier)):
     payload = data.model_dump()
+    image_url = supplier_experience.valid_image_url(payload.get("image_url"))
+    if image_url is None:
+        raise HTTPException(status_code=400, detail="Photo du produit : indiquez un lien http(s) valide, ou laissez vide")
+    payload["image_url"] = image_url
     payload["publication_status"] = normalize_catalog_publication_status(payload.get("publication_status"))
     item = CatalogProduct(**payload, supplier_user_id=user.user_id)
     await db.catalog_products.insert_one(item.model_dump())
@@ -36275,6 +36412,11 @@ async def bulk_create_catalog_products(
     for index, item_data in enumerate(data.items):
         payload = item_data.model_dump()
         payload["publication_status"] = normalize_catalog_publication_status(payload.get("publication_status"))
+        image_url = supplier_experience.valid_image_url(payload.get("image_url"))
+        if image_url is None:
+            errors.append({"index": index, "error": "Photo du produit : lien http(s) invalide"})
+            continue
+        payload["image_url"] = image_url
         if not str(payload.get("name") or "").strip():
             errors.append({"index": index, "error": "Nom du produit manquant"})
             continue
@@ -36292,6 +36434,10 @@ async def bulk_create_catalog_products(
 @api_router.put("/supplier/catalog/{catalog_id}", response_model=CatalogProduct)
 async def update_catalog_product(catalog_id: str, data: CatalogProductCreate, user: User = Depends(require_supplier)):
     update_dict = data.model_dump()
+    image_url = supplier_experience.valid_image_url(update_dict.get("image_url"))
+    if image_url is None:
+        raise HTTPException(status_code=400, detail="Photo du produit : indiquez un lien http(s) valide, ou laissez vide")
+    update_dict["image_url"] = image_url
     update_dict["publication_status"] = normalize_catalog_publication_status(update_dict.get("publication_status"))
     update_dict["updated_at"] = datetime.now(timezone.utc)
     result = await db.catalog_products.find_one_and_update(
@@ -36323,6 +36469,12 @@ async def bulk_update_catalog_products(
               errors.append({"catalog_id": item.catalog_id, "error": "Nom du produit vide"})
               continue
           update_fields["name"] = str(item.name).strip()
+      if item.image_url is not None:
+          image_url = supplier_experience.valid_image_url(item.image_url)
+          if image_url is None:
+              errors.append({"catalog_id": item.catalog_id, "error": "Photo du produit : lien http(s) invalide"})
+              continue
+          update_fields["image_url"] = image_url
       if item.price is not None:
           update_fields["price"] = max(0.0, float(item.price))
       if item.stock_available is not None:
@@ -36486,6 +36638,22 @@ async def confirm_supplier_catalog_import(
 
 # ===================== SUPPLIER DASHBOARD (CAS 1) =====================
 
+@api_router.get("/supplier/onboarding")
+async def get_supplier_onboarding(user: User = Depends(require_supplier)):
+    """Checklist de démarrage fournisseur (Sénégal, FCFA)."""
+    profile = await db.supplier_profiles.find_one({"user_id": user.user_id}, {"_id": 0})
+    catalog = await db.catalog_products.find(
+        {"supplier_user_id": user.user_id}, {"_id": 0}).to_list(500)
+    orders = await db.orders.find(
+        {"supplier_user_id": user.user_id, "is_connected": True}, {"_id": 0}).to_list(500)
+    linked_merchants = await db.suppliers.count_documents(
+        {"linked_user_id": user.user_id, "is_active": True})
+    checklist = supplier_experience.onboarding_checklist(
+        profile, catalog, orders, linked_merchants=linked_merchants)
+    return {**checklist,
+            "actions": supplier_experience.dashboard_actions(checklist, orders)}
+
+
 @api_router.get("/supplier/dashboard")
 async def get_supplier_dashboard(user: User = Depends(require_supplier)):
     catalog_count = await db.catalog_products.count_documents({"supplier_user_id": user.user_id})
@@ -36537,15 +36705,38 @@ async def get_supplier_dashboard(user: User = Depends(require_supplier)):
             })
 
     profile = await db.supplier_profiles.find_one({"user_id": user.user_id}, {"_id": 0})
+    catalog = await db.catalog_products.find(
+        {"supplier_user_id": user.user_id}, {"_id": 0}).to_list(500)
+    linked_merchants = await db.suppliers.count_documents(
+        {"linked_user_id": user.user_id, "is_active": True})
+    checklist = supplier_experience.onboarding_checklist(
+        profile, catalog, orders, linked_merchants=linked_merchants)
+    conversations = await db.conversations.find(
+        {"supplier_id": user.user_id}, {"_id": 0, "unread_supplier": 1}).to_list(200)
+    unread_messages = sum(int(c.get("unread_supplier") or 0) for c in conversations)
+    unpaid_invoices = await db.supplier_generated_invoices.count_documents(
+        {"supplier_user_id": user.user_id, "status": {"$in": ["unpaid", "partial"]}})
+    visible_orders = supplier_experience.sort_orders_visible(orders)
+    old_pending = [o for o in visible_orders if o.get("is_old_pending")]
 
     return {
+        "country_code": supplier_experience.COUNTRY_CODE,
+        "country_label": supplier_experience.COUNTRY_LABEL,
+        "currency_code": supplier_experience.CURRENCY_CODE,
+        "currency_label": supplier_experience.CURRENCY_LABEL,
+        "onboarding": checklist,
+        "actions": supplier_experience.dashboard_actions(
+            checklist, orders, unread_messages=unread_messages,
+            unpaid_invoices=unpaid_invoices),
+        "old_pending_count": len(old_pending),
+        "old_pending_orders": old_pending[:10],
         "catalog_products": catalog_count,
         "orders_by_status": orders_by_status,
         "total_orders": len(orders),
         "total_revenue": round(total_revenue, 2),
         "rating_average": profile.get("rating_average", 0) if profile else 0,
         "rating_count": profile.get("rating_count", 0) if profile else 0,
-        "recent_orders": orders[:5],
+        "recent_orders": visible_orders[:5],
         "pending_action": pending_action,
         "revenue_this_month": round(revenue_this_month, 2),
         "avg_order_value": avg_order_value,
@@ -36615,10 +36806,10 @@ async def get_supplier_orders(
         query["user_id"] = shopkeeper_user_id
 
     if start_date or end_date:
-        query["created_at"] = {}
+        date_range = {}
         if start_date:
             try:
-                query["created_at"]["$gte"] = datetime.fromisoformat(start_date.replace("Z", "+00:00"))
+                date_range["$gte"] = datetime.fromisoformat(start_date.replace("Z", "+00:00"))
             except:
                 pass
         if end_date:
@@ -36626,16 +36817,27 @@ async def get_supplier_orders(
                 dt_end = datetime.fromisoformat(end_date.replace("Z", "+00:00"))
                 if len(end_date) <= 10:
                     dt_end = dt_end.replace(hour=23, minute=59, second=59)
-                query["created_at"]["$lte"] = dt_end
+                date_range["$lte"] = dt_end
             except:
                 pass
+        if date_range:
+            if status and status != "pending":
+                query["created_at"] = date_range
+            else:
+                query["$or"] = [{"created_at": date_range}, {"status": "pending"}]
 
-    orders = await db.orders.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    orders = await db.orders.find(query, {"_id": 0}).sort("created_at", -1).to_list(500)
+    # Anciennes commandes en attente toujours visibles, en tête.
+    orders = supplier_experience.sort_orders_visible(orders)[:200]
 
-    # Get shopkeeper names
+    # Get shopkeeper names, téléphones et boutiques (livraison)
     user_ids = list(set(o["user_id"] for o in orders))
-    users = await db.users.find({"user_id": {"$in": user_ids}}, {"_id": 0, "user_id": 1, "name": 1}).to_list(100)
+    users = await db.users.find({"user_id": {"$in": user_ids}}, {"_id": 0, "user_id": 1, "name": 1, "phone": 1}).to_list(100)
     users_map = {u["user_id"]: u["name"] for u in users}
+    users_by_id = {u["user_id"]: u for u in users}
+    store_ids = list(set(o["store_id"] for o in orders if o.get("store_id")))
+    stores = await db.stores.find({"store_id": {"$in": store_ids}}, {"_id": 0}).to_list(100) if store_ids else []
+    stores_by_id = {st["store_id"]: st for st in stores}
 
     # Fetch order items from order_items collection (not embedded)
     order_ids = [o["order_id"] for o in orders]
@@ -36657,6 +36859,10 @@ async def get_supplier_orders(
 
     for order in orders:
         order["shopkeeper_name"] = users_map.get(order["user_id"], "Inconnu")
+        order["delivery"] = supplier_experience.delivery_detail(
+            order, merchant=users_by_id.get(order["user_id"]) or {},
+            store=stores_by_id.get(order.get("store_id")) or {},
+            viewer_role="supplier")
         items = order_items_map.get(order["order_id"], [])
         order["items_count"] = len(items)
 

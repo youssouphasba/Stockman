@@ -3641,6 +3641,34 @@
     "enterprise_ios_cta": "Pour accéder au plan Enterprise, ouvrez la présentation dédiée sur le web.",
     "discover_enterprise": "Découvrir Enterprise"
   },
+  "supplier_experience": {
+    "onboarding_title": "Pour bien démarrer",
+    "onboarding_progress": "{{done}} étape(s) sur {{total}}",
+    "onboarding_done": "Votre espace fournisseur est prêt.",
+    "actions_title": "À faire maintenant",
+    "delivery_title": "Livraison",
+    "delivery_address": "Adresse de livraison",
+    "delivery_phone": "Téléphone de livraison",
+    "delivery_contact": "Contact de livraison",
+    "delivery_missing": "À compléter : {{fields}}. Demandez au commerçant de préciser sa livraison.",
+    "next_step": "La suite",
+    "old_pending_badge": "En attente depuis {{days}} jour(s)",
+    "photo_label": "Photo du produit (lien de l'image)",
+    "photo_hint": "Collez le lien d'une photo du produit : le commerçant le reconnaîtra sans se tromper.",
+    "catalog_essentials": "L'essentiel : nom, prix en FCFA, stock, unité et photo. Le reste est optionnel.",
+    "settings_essentials": "L'essentiel : nom de l'entreprise, téléphone, ville et zones de livraison au Sénégal. Prix en FCFA.",
+    "senegal_fcfa": "Sénégal · prix en FCFA",
+    "purchase_order_send": "Envoyer le bon de commande",
+    "purchase_order_title": "Bon de commande",
+    "duplicates_title": "Doublons possibles",
+    "duplicates_merge": "Fusionner en une seule fiche",
+    "duplicates_merged": "Fiches fusionnées : une seule fiche fournisseur conservée.",
+    "messages_title": "Messages",
+    "import_title": "Importer le catalogue",
+    "invoices_title": "Factures",
+    "settings_title": "Réglages",
+    "edit_supplier": "Modifier la fiche fournisseur"
+  },
   "supplier": {
     "accept": "Accepter",
     "active_clients": "Clients actifs",
@@ -6180,6 +6208,7 @@
         "t": "Alertes Péremption",
         "d": "Les lots arrivant à expiration dans les 30 jours s'affichent ici. Gérez vos produits périssables avant qu'il ne soit trop tard."
       },
+        "s8": {"t": "Démarrage clair, au Sénégal en FCFA", "d": "Le fournisseur suit une checklist de démarrage et des actions cliquables. Le détail de commande montre l'adresse et le téléphone de livraison et la suite après expédition. Une ancienne commande en attente reste toujours visible. Envoyez le bon de commande depuis l'écran, et fusionnez les fiches en double quand l'alerte le propose."},
       "s8": {
         "t": "Réapprovisionnement Intelligent",
         "d": "Le système analyse vos ventes et suggère les produits à commander. Si un fournisseur est déjà lié au produit, vous pouvez créer directement une commande. Sinon, ouvrez la fiche produit pour associer le bon fournisseur avant de commander."

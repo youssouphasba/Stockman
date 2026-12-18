@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { supplierDashboard, supplierRelation, SupplierDashboardData, SupplierLinkRequest, SupplierNotification } from '../../services/api';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -29,7 +29,16 @@ interface RatingRecord {
 }
 
 
+const ACTION_ROUTES: Record<string, string> = {
+  catalog: '/(supplier-tabs)/catalog',
+  orders: '/(supplier-tabs)/orders',
+  invoices: '/(supplier-tabs)/orders',
+  messages: '/(supplier-tabs)/messages',
+  settings: '/(supplier-tabs)/settings',
+};
+
 export default function SupplierDashboard() {
+  const router = useRouter();
   const { colors } = useTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { t } = useTranslation();
@@ -105,6 +114,58 @@ export default function SupplierDashboard() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.secondary} />}
       >
         <Text style={styles.pageTitle}>{t('supplier.dashboard_title')}</Text>
+        <Text style={styles.emptyText}>{t('supplier_experience.senegal_fcfa')}</Text>
+
+        {/* Actions cliquables : ce qu'il faut faire maintenant */}
+        {(data?.actions?.length ?? 0) > 0 && (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t('supplier_experience.actions_title')}</Text>
+            {data!.actions!.map((action) => (
+              <TouchableOpacity
+                key={action.key}
+                style={styles.orderRow}
+                onPress={() => router.push((ACTION_ROUTES[action.action] || '/(supplier-tabs)/orders') as any)}
+              >
+                <View style={styles.orderInfo}>
+                  <Text style={styles.orderId}>{action.label}</Text>
+                  <Text style={styles.orderDate}>{action.detail}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={action.urgent ? colors.danger : colors.primary} />
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {/* Checklist de démarrage : chaque étape mène à l'écran utile */}
+        {data?.onboarding && !data.onboarding.complete && (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t('supplier_experience.onboarding_title')}</Text>
+            <Text style={styles.emptyText}>
+              {t('supplier_experience.onboarding_progress', {
+                done: data.onboarding.done_count, total: data.onboarding.total_count,
+              })}
+            </Text>
+            {data.onboarding.steps.map((step) => (
+              <TouchableOpacity
+                key={step.key}
+                style={styles.orderRow}
+                disabled={step.done}
+                onPress={() => router.push((ACTION_ROUTES[step.action] || '/(supplier-tabs)/settings') as any)}
+              >
+                <Ionicons
+                  name={step.done ? 'checkmark-circle' : 'ellipse-outline'}
+                  size={22}
+                  color={step.done ? colors.success : colors.primary}
+                />
+                <View style={styles.orderInfo}>
+                  <Text style={styles.orderId}>{step.label}</Text>
+                  <Text style={styles.orderDate}>{step.detail}</Text>
+                </View>
+                {!step.done && <Ionicons name="chevron-forward" size={20} color={colors.primary} />}
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
 
         {/* Demandes de rattachement : rien n'est lié sans l'accord du fournisseur */}
         {linkRequests.length > 0 && (

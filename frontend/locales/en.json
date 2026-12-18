@@ -3562,6 +3562,34 @@
     "see_plans": "See plans",
     "unlock_to_access": "Unlock access"
   },
+  "supplier_experience": {
+    "onboarding_title": "Getting started",
+    "onboarding_progress": "{{done}} of {{total}} steps",
+    "onboarding_done": "Your supplier space is ready.",
+    "actions_title": "To do now",
+    "delivery_title": "Delivery",
+    "delivery_address": "Delivery address",
+    "delivery_phone": "Delivery phone",
+    "delivery_contact": "Delivery contact",
+    "delivery_missing": "To complete: {{fields}}. Ask the shopkeeper to specify delivery details.",
+    "next_step": "Next step",
+    "old_pending_badge": "Waiting for {{days}} day(s)",
+    "photo_label": "Product photo (image link)",
+    "photo_hint": "Paste a link to a product photo so the shopkeeper recognises it.",
+    "catalog_essentials": "The essentials: name, price in FCFA, stock, unit and photo. The rest is optional.",
+    "settings_essentials": "The essentials: company name, phone, city and delivery areas in Senegal. Prices in FCFA.",
+    "senegal_fcfa": "Senegal · prices in FCFA",
+    "purchase_order_send": "Send the purchase order",
+    "purchase_order_title": "Purchase order",
+    "duplicates_title": "Possible duplicates",
+    "duplicates_merge": "Merge into a single record",
+    "duplicates_merged": "Records merged: a single supplier record kept.",
+    "messages_title": "Messages",
+    "import_title": "Import the catalog",
+    "invoices_title": "Invoices",
+    "settings_title": "Settings",
+    "edit_supplier": "Edit the supplier record"
+  },
   "supplier": {
     "accept": "Accept",
     "active_clients": "Active Clients",
@@ -6082,6 +6110,7 @@
         "t": "Expiration Alerts",
         "d": "Batches expiring within 30 days are listed here. Manage your perishable products before it is too late."
       },
+        "s8": {"t": "Clear start, in Senegal in FCFA", "d": "Suppliers follow a getting-started checklist and clickable actions. The order detail shows the delivery address and phone and what happens after shipping. An old pending order always stays visible. Send the purchase order from the order screen, and merge duplicate records when the alert suggests it."},
       "s8": {
         "t": "Smart Restocking",
         "d": "The system analyzes your sales and suggests which products to reorder. If a supplier is already linked to the product, you can create an order directly. Otherwise, open the product sheet to link the right supplier before ordering."
