@@ -3796,6 +3796,7 @@ export type BoxtalPlatformOffers = {
 // WhatsApp Stockman Pro : numéro dédié, consentement, modèles Meta et boîte support admin.
 export type WhatsAppTemplateInfo = {
     scenario: string;
+    account_type?: string;
     name: string;
     category: string;
     language: string;

@@ -568,7 +568,7 @@ export default function RegisterScreen() {
                     </Text>
                   </View>
 
-                  {selectedRole !== 'supplier' && (
+                  {(
                     <View style={styles.checkRow}>
                       <TouchableOpacity onPress={() => setWhatsappConsent((prev) => !prev)} accessibilityRole="checkbox" accessibilityState={{ checked: whatsappConsent }}>
                         <Ionicons

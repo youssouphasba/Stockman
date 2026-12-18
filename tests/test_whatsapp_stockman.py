@@ -429,13 +429,17 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         signature = "sha256=" + hmac.new(b"secret-test", body, hashlib.sha256).hexdigest()
         self.assertTrue(whatsapp.verify_webhook_signature(body, signature, "secret-test"))
         self.assertFalse(whatsapp.verify_webhook_signature(body, "sha256=faux", "secret-test"))
-        catalog = {item["scenario"]: item for item in whatsapp.template_catalog()}
+        catalog_items = whatsapp.template_catalog()
+        catalog = {item["scenario"]: item for item in catalog_items if item["language"] == "fr"}
         self.assertEqual(
             set(catalog),
             {
                 "welcome", "verification_reminder", "add_first_products", "first_sale_reminder",
                 "first_sale_done", "welcome_restaurant", "verification_reminder_restaurant",
-                "add_first_dishes", "first_order_reminder", "first_order_done", "support_reopen",
+                "add_first_dishes", "first_order_reminder", "first_order_done",
+                "welcome_bakery", "verification_reminder_bakery", "add_first_bakery_products",
+                "first_bakery_sale_reminder", "first_bakery_sale_done", "welcome_supplier", "verification_reminder_supplier", "publish_supplier_catalog",
+                "first_supplier_order_reminder", "first_supplier_order_done", "support_reopen",
             },
         )
         self.assertEqual(catalog["welcome"]["category"], "marketing")
@@ -453,6 +457,23 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
             {"welcome_restaurant", "add_first_dishes", "first_order_reminder"}
             <= whatsapp.MARKETING_SCENARIOS
         )
+        # Matrice : 21 scénarios, fr + en, types de compte explicites.
+        self.assertEqual(len(catalog_items), 42)
+        self.assertEqual(
+            {(item["account_type"], item["language"]) for item in catalog_items},
+            {(kind, lang) for kind in ("shop", "restaurant", "bakery", "supplier", "all") for lang in ("fr", "en")},
+        )
+        self.assertIn("viennoiseries", catalog["welcome_bakery"]["body"])
+        supplier_body = catalog["welcome_supplier"]["body"]
+        self.assertIn("Vendez vos produits aux commerçants", supplier_body)
+        self.assertIn("catalogue", supplier_body)
+        self.assertIn("commandes", supplier_body)
+        self.assertIn("visible", catalog["publish_supplier_catalog"]["body"])
+        self.assertIn("première commande de commerçant", catalog["first_supplier_order_done"]["body"])
+        english = whatsapp.template_spec("welcome_supplier", {"language": "en-US"})
+        self.assertEqual(english["language"], "en")
+        self.assertIn("Sell your products to merchants", english["body"])
+        self.assertEqual(whatsapp.template_spec("welcome", {"language": "wo"})["language"], "fr")
 
 
 if __name__ == "__main__":
@@ -476,14 +497,16 @@ class WhatsAppWiringTests(unittest.TestCase):
             '@admin_router.post("/whatsapp/conversations/{conversation_id}/reply-media")',
             '@admin_router.get("/whatsapp/media/{storage_id}")',
             'schedule_welcome_whatsapp(user_doc)',
-            'mapped = ("add_first_dishes" if restaurant else "add_first_products", "j2")',
-            'mapped = ("first_order_reminder" if restaurant else "first_sale_reminder", "j5")',
-            '"welcome_restaurant" if profile == "restaurant" else "welcome"',
-            '"first_order_done" if profile == "restaurant" else "first_sale_done"',
+            '"publish_supplier_catalog" if supplier',
+            '"first_supplier_order_reminder" if supplier',
+            '"welcome_supplier" if profile == "supplier"',
+            '"first_bakery_sale_done" if profile == "bakery"',
             'whatsapp_consent: bool = False',
             'send_welcome_whatsapp_once(dict(user_doc))',
             'send_activation_whatsapp(user_doc, target)',
             'schedule_first_sale_whatsapp(owner_id)',
+            'schedule_first_supplier_order_whatsapp(supplier_user_id)',
+            'send_supplier_activation_whatsapp(now)',
         ):
             self.assertIn(fragment, self.server)
 
