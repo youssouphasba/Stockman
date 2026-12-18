@@ -713,11 +713,27 @@ class StripeConnectService:
         if str(doc.get("country") or "").upper() != country:
             # Compte local créé avant l'ouverture de la zone euro : aligner le pays réel.
             doc = await self._update_connect_doc(doc, {"country": country})
-        owner = dict(owner_doc or {})
-        email = _clean_text(account_doc.get("ecommerce_contact_email") or owner.get("email"), 254)
-        display_name = _clean_text(
-            account_doc.get("ecommerce_site_name") or account_doc.get("business_name") or owner.get("name"), 120
-        )
+        if doc.get("creation_error_code") == "stripe_account_token_required":
+            # La première tentative envoyait contact_email/display_name : Stripe
+            # l'a refusée (plateforme française, account token exigé). Les
+            # paramètres changent, la clé d'idempotence doit donc changer aussi,
+            # sinon Stripe refuse la reprise pour paramètres différents.
+            doc = await self._update_connect_doc(
+                doc,
+                {
+                    "creation_idempotency_key": "stockman-connect-"
+                    + hashlib.sha256(
+                        f"{account_doc.get('account_id')}:{mode}:{country}:sans-identite".encode("utf-8")
+                    ).hexdigest()[:40],
+                    "creation_error_code": None,
+                    "onboarding_status": "creating",
+                },
+            )
+        # Plateforme basée en France : Stripe exige un account token créé côté
+        # client pour recevoir identity (hors pays), display_name, contact_email
+        # ou contact_phone ; les envoyer directement fait échouer la création
+        # (account_token_required). L'inscription hébergée Stripe collecte ces
+        # informations directement auprès du commerçant : on ne les envoie pas.
         params: Dict[str, Any] = {
             "dashboard": "express",
             "identity": {"country": country.lower()},
@@ -733,10 +749,6 @@ class StripeConnectService:
             },
             "include": ACCOUNT_INCLUDE,
         }
-        if email and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
-            params["contact_email"] = email.lower()
-        if display_name:
-            params["display_name"] = display_name
         try:
             stripe_account = await _maybe_await(
                 gateway.create_account(params, idempotency_key=str(doc["creation_idempotency_key"]))

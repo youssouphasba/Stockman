@@ -303,6 +303,10 @@ class StripeConnectTest(unittest.TestCase):
         self.assertEqual(params["identity"], {"country": "fr"})
         self.assertEqual(params["configuration"]["merchant"]["capabilities"]["card_payments"], {"requested": True})
         self.assertEqual(params["defaults"]["responsibilities"], {"fees_collector": "stripe", "losses_collector": "stripe"})
+        # Plateforme française : ces champs exigeraient un account token côté
+        # client ; l'inscription hébergée Stripe les collecte directement.
+        for field in ("contact_email", "display_name", "contact_phone", "account_token"):
+            self.assertNotIn(field, params)
         self.assertTrue(key.startswith("stockman-connect-"))
         run(self.service.create_or_resume_account(self.account, self.owner))
         self.assertEqual(len(self.gateway.create_account_calls), 1)
@@ -322,6 +326,37 @@ class StripeConnectTest(unittest.TestCase):
         self.assertTrue(status["card_available"])
         self.assertTrue(self.stored_account()["ecommerce_stripe_charges_enabled"])
         self.assertTrue(self.stored_account()["ecommerce_stripe_enabled"])
+
+    def test_creation_retry_after_account_token_refusal_rotates_idempotency_key(self):
+        # Boutique dont la première tentative a été refusée par Stripe
+        # (account_token_required) : la reprise repart sans les champs
+        # d'identité et avec une nouvelle clé d'idempotence.
+        run(self.db.stripe_connect_accounts.insert_one({
+            "account_id": "acct_stockman_1",
+            "owner_user_id": "owner_1",
+            "stripe_account_id": None,
+            "country": "FR",
+            "currency": "EUR",
+            "livemode": False,
+            "test_pilot": False,
+            "enabled": True,
+            "charges_enabled": False,
+            "payouts_enabled": False,
+            "card_payments_status": "not_connected",
+            "onboarding_status": "creation_failed",
+            "creation_error_code": "stripe_account_token_required",
+            "requirements_action_required": True,
+            "requirements_summary": {},
+            "creation_idempotency_key": "stockman-connect-ancienne-cle",
+            "created_at": NOW,
+            "updated_at": NOW,
+        }))
+        doc = run(self.service.create_or_resume_account(self.account, self.owner))
+        self.assertEqual(doc["stripe_account_id"], "acct_test_stockman")
+        params, key = self.gateway.create_account_calls[0]
+        self.assertNotEqual(key, "stockman-connect-ancienne-cle")
+        self.assertNotIn("contact_email", params)
+        self.assertNotIn("display_name", params)
 
     def test_onboarding_and_dashboard_links(self):
         onboarding = run(self.service.onboarding_link(self.account, self.owner))
