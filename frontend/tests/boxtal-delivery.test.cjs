@@ -461,3 +461,36 @@ test('Rate grid table: modes in rows, weight bands in columns, dash when not pub
   assert.match(frText('boxtal_settings.rate_grid_title'), /Grille tarifaire Boxtal consultable/);
   assert.match(frText('boxtal_settings.rate_grid_table_note'), /tarif Boxtal non public/);
 });
+
+test('Storefront groups many carriers by mode, best price and speed first, rest expandable', () => {
+  const s = loadShipping();
+  const options = [
+    { offer_code: 'home-std', label: 'Domicile standard', mode: 'home', speed: 'standard', fee: 6.9 },
+    { offer_code: 'relay-eco', label: 'Relais éco', mode: 'relay', speed: 'economy', fee: 4.9 },
+    { offer_code: 'relay-express', label: 'Relais express', mode: 'relay', speed: 'express', fee: 4.9 },
+    { offer_code: 'relay-std', label: 'Relais standard', mode: 'relay', speed: 'standard', fee: 4.9 },
+    { offer_code: 'relay-std-2', label: 'Relais standard bis', mode: 'relay', speed: 'standard', fee: 4.9 },
+    { offer_code: 'home-express', label: 'Domicile express', mode: 'home', speed: 'express', fee: 6.9 },
+  ];
+  const groups = s.groupBoxtalPublicOptions(options, 20, 60);
+  // Mode le moins cher d'abord, express avant standard avant économique à prix égal.
+  assert.equal(groups.map((g) => g.mode).join(','), 'relay,home');
+  assert.equal(groups[0].options.map((o) => o.offer_code).join(','), 'relay-express,relay-std,relay-std-2,relay-eco');
+  assert.equal(groups[0].bestFee, 4.9);
+  assert.equal(groups[1].bestFee, 6.9);
+  // Franco atteint : tous les frais tombent à zéro, la rapidité départage.
+  const free = s.groupBoxtalPublicOptions(options, 60, 60);
+  assert.equal(free[0].bestFee, 0);
+  assert.equal(s.sortBoxtalPublicOptions(options, 20, 60)[0].offer_code, 'relay-express');
+  assert.equal(s.BOXTAL_STOREFRONT_VISIBLE_PER_MODE, 3);
+  assert.equal(s.boxtalSpeedLabel('express'), 'Express');
+  assert.equal(s.boxtalSpeedLabel('economy'), 'Économique');
+  assert.equal(s.boxtalSpeedLabel(null), null);
+  // L'écran vitrine regroupe, replie le surplus et garde le choix visible.
+  const picker = read('web-app/src/storefront/BoxtalDelivery.tsx');
+  assert.match(picker, /groupBoxtalPublicOptions\(delivery\.options, itemsTotal, threshold\)/);
+  assert.match(picker, /BOXTAL_STOREFRONT_VISIBLE_PER_MODE/);
+  assert.match(picker, /aria-expanded=\{expanded\}/);
+  assert.match(picker, /autres transporteurs/);
+  assert.match(picker, /à partir de/);
+});

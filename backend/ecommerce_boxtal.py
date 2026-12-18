@@ -52,41 +52,44 @@ DEFAULT_RETURN_OFFER = "POFR-ColissimoAccess"
 # DEFAULT_PLATFORM_OFFER_CODES : les 7 offres de la v1, activées par défaut dans
 # l'admin. Les autres offres ne sont choisissables par le commerçant que si le
 # superadmin les active dans l'admin Stockman (politique plateforme ci-dessous).
+# speed : classement qualitatif de rapidité déduit du service (express, standard,
+# économique), pour trier et présenter les options en vitrine. Ce n'est ni un délai
+# chiffré ni un engagement du transporteur.
 OFFERS_CATALOG: Tuple[Dict[str, Any], ...] = (
     # Point relais
-    {"code": "MONR-CpourToi", "label": "Mondial Relay — point relais", "carrier": "Mondial Relay", "mode": "relay", "network": "MONR"},
-    {"code": "CHRP-ChronoRelais", "label": "Chronopost — Chrono Relais", "carrier": "Chronopost", "mode": "relay", "network": "CHRP"},
-    {"code": "CHRP-Chrono2ShopDirect", "label": "Chronopost — Chrono 2Shop Direct", "carrier": "Chronopost", "mode": "relay", "network": "CHRP"},
-    {"code": "CHRP-ChronoShoptoShop", "label": "Chronopost — Shop2Shop", "carrier": "Chronopost", "mode": "relay", "network": "CHRP"},
-    {"code": "POFR-ColissimoPickupStation", "label": "Colissimo — point de retrait", "carrier": "Colissimo", "mode": "relay", "network": "POFR"},
-    {"code": "SOGP-RelaisColis", "label": "Relais Colis — point relais", "carrier": "Relais Colis", "mode": "relay", "network": "SOGP"},
-    {"code": "COPR-CoprRelaisRelaisNat", "label": "Colis Privé — point relais", "carrier": "Colis Privé", "mode": "relay", "network": "COPR"},
-    {"code": "UPSE-StandardAP", "label": "UPS — Standard Access Point", "carrier": "UPS", "mode": "relay", "network": "UPSE"},
-    {"code": "UPSE-EconomyAccessPoint", "label": "UPS — Economy Access Point", "carrier": "UPS", "mode": "relay", "network": "UPSE"},
+    {"code": "MONR-CpourToi", "label": "Mondial Relay — point relais", "carrier": "Mondial Relay", "mode": "relay", "network": "MONR", "speed": "standard"},
+    {"code": "CHRP-ChronoRelais", "label": "Chronopost — Chrono Relais", "carrier": "Chronopost", "mode": "relay", "network": "CHRP", "speed": "express"},
+    {"code": "CHRP-Chrono2ShopDirect", "label": "Chronopost — Chrono 2Shop Direct", "carrier": "Chronopost", "mode": "relay", "network": "CHRP", "speed": "standard"},
+    {"code": "CHRP-ChronoShoptoShop", "label": "Chronopost — Shop2Shop", "carrier": "Chronopost", "mode": "relay", "network": "CHRP", "speed": "economy"},
+    {"code": "POFR-ColissimoPickupStation", "label": "Colissimo — point de retrait", "carrier": "Colissimo", "mode": "relay", "network": "POFR", "speed": "standard"},
+    {"code": "SOGP-RelaisColis", "label": "Relais Colis — point relais", "carrier": "Relais Colis", "mode": "relay", "network": "SOGP", "speed": "standard"},
+    {"code": "COPR-CoprRelaisRelaisNat", "label": "Colis Privé — point relais", "carrier": "Colis Privé", "mode": "relay", "network": "COPR", "speed": "standard"},
+    {"code": "UPSE-StandardAP", "label": "UPS — Standard Access Point", "carrier": "UPS", "mode": "relay", "network": "UPSE", "speed": "standard"},
+    {"code": "UPSE-EconomyAccessPoint", "label": "UPS — Economy Access Point", "carrier": "UPS", "mode": "relay", "network": "UPSE", "speed": "economy"},
     # Domicile
-    {"code": "LPFR-LettreSuivieNational", "label": "La Poste — Lettre Suivie", "carrier": "La Poste", "mode": "home", "network": None},
-    {"code": "LPFR-LettreSuivieSU", "label": "La Poste — Lettre Suivie service universel", "carrier": "La Poste", "mode": "home", "network": None},
-    {"code": "POFR-ColissimoAccess", "label": "Colissimo — à domicile", "carrier": "Colissimo", "mode": "home", "network": None},
-    {"code": "POFR-ColissimoExpert", "label": "Colissimo — à domicile avec signature", "carrier": "Colissimo", "mode": "home", "network": None},
-    {"code": "CHRP-Chrono13", "label": "Chronopost — Chrono 13", "carrier": "Chronopost", "mode": "home", "network": None},
-    {"code": "CHRP-Chrono13Samedi", "label": "Chronopost — Chrono 13 Samedi", "carrier": "Chronopost", "mode": "home", "network": None},
-    {"code": "CHRP-Chrono18", "label": "Chronopost — Chrono 18", "carrier": "Chronopost", "mode": "home", "network": None},
-    {"code": "CHRP-Chrono18BAL", "label": "Chronopost — Chrono 18 boîte aux lettres", "carrier": "Chronopost", "mode": "home", "network": None},
-    {"code": "CHRP-Chrono2ShopDirectRetour", "label": "Chronopost — dépôt relais, livraison domicile", "carrier": "Chronopost", "mode": "home", "network": None},
-    {"code": "MONR-DomicileFrance", "label": "Mondial Relay — à domicile", "carrier": "Mondial Relay", "mode": "home", "network": None},
-    {"code": "COPR-CoprRelaisDomicileNat", "label": "Colis Privé — à domicile", "carrier": "Colis Privé", "mode": "home", "network": None},
-    {"code": "COPR-CoprRelaisSignatureNat", "label": "Colis Privé — à domicile avec signature", "carrier": "Colis Privé", "mode": "home", "network": None},
-    {"code": "UPSE-Standard", "label": "UPS — Standard", "carrier": "UPS", "mode": "home", "network": None},
-    {"code": "UPSE-ExpressSaver", "label": "UPS — Express Saver", "carrier": "UPS", "mode": "home", "network": None},
-    {"code": "UPSE-Express", "label": "UPS — Express", "carrier": "UPS", "mode": "home", "network": None},
-    {"code": "UPSE-Expedited", "label": "UPS — Expedited", "carrier": "UPS", "mode": "home", "network": None},
-    {"code": "UPSE-ExpressPlus", "label": "UPS — Express Plus", "carrier": "UPS", "mode": "home", "network": None},
-    {"code": "DHLE-DomesticExpress", "label": "DHL — Domestic Express", "carrier": "DHL", "mode": "home", "network": None},
-    {"code": "FEDX-DomesticExpress", "label": "FedEx — Priority (domestique)", "carrier": "FedEx", "mode": "home", "network": None},
-    {"code": "TNTE-ExpressNational", "label": "TNT — Express National 13 h", "carrier": "TNT", "mode": "home", "network": None},
-    {"code": "TNTE-ExpressNational18H", "label": "TNT — Express National 18 h", "carrier": "TNT", "mode": "home", "network": None},
-    {"code": "TNTE-ExpressNationalPremium12H", "label": "TNT — National Premium 12 h", "carrier": "TNT", "mode": "home", "network": None},
-    {"code": "TNTE-ExpressNationalPremium10H", "label": "TNT — National Premium 10 h", "carrier": "TNT", "mode": "home", "network": None},
+    {"code": "LPFR-LettreSuivieNational", "label": "La Poste — Lettre Suivie", "carrier": "La Poste", "mode": "home", "network": None, "speed": "economy"},
+    {"code": "LPFR-LettreSuivieSU", "label": "La Poste — Lettre Suivie service universel", "carrier": "La Poste", "mode": "home", "network": None, "speed": "economy"},
+    {"code": "POFR-ColissimoAccess", "label": "Colissimo — à domicile", "carrier": "Colissimo", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "POFR-ColissimoExpert", "label": "Colissimo — à domicile avec signature", "carrier": "Colissimo", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "CHRP-Chrono13", "label": "Chronopost — Chrono 13", "carrier": "Chronopost", "mode": "home", "network": None, "speed": "express"},
+    {"code": "CHRP-Chrono13Samedi", "label": "Chronopost — Chrono 13 Samedi", "carrier": "Chronopost", "mode": "home", "network": None, "speed": "express"},
+    {"code": "CHRP-Chrono18", "label": "Chronopost — Chrono 18", "carrier": "Chronopost", "mode": "home", "network": None, "speed": "express"},
+    {"code": "CHRP-Chrono18BAL", "label": "Chronopost — Chrono 18 boîte aux lettres", "carrier": "Chronopost", "mode": "home", "network": None, "speed": "express"},
+    {"code": "CHRP-Chrono2ShopDirectRetour", "label": "Chronopost — dépôt relais, livraison domicile", "carrier": "Chronopost", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "MONR-DomicileFrance", "label": "Mondial Relay — à domicile", "carrier": "Mondial Relay", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "COPR-CoprRelaisDomicileNat", "label": "Colis Privé — à domicile", "carrier": "Colis Privé", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "COPR-CoprRelaisSignatureNat", "label": "Colis Privé — à domicile avec signature", "carrier": "Colis Privé", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "UPSE-Standard", "label": "UPS — Standard", "carrier": "UPS", "mode": "home", "network": None, "speed": "standard"},
+    {"code": "UPSE-ExpressSaver", "label": "UPS — Express Saver", "carrier": "UPS", "mode": "home", "network": None, "speed": "express"},
+    {"code": "UPSE-Express", "label": "UPS — Express", "carrier": "UPS", "mode": "home", "network": None, "speed": "express"},
+    {"code": "UPSE-Expedited", "label": "UPS — Expedited", "carrier": "UPS", "mode": "home", "network": None, "speed": "express"},
+    {"code": "UPSE-ExpressPlus", "label": "UPS — Express Plus", "carrier": "UPS", "mode": "home", "network": None, "speed": "express"},
+    {"code": "DHLE-DomesticExpress", "label": "DHL — Domestic Express", "carrier": "DHL", "mode": "home", "network": None, "speed": "express"},
+    {"code": "FEDX-DomesticExpress", "label": "FedEx — Priority (domestique)", "carrier": "FedEx", "mode": "home", "network": None, "speed": "express"},
+    {"code": "TNTE-ExpressNational", "label": "TNT — Express National 13 h", "carrier": "TNT", "mode": "home", "network": None, "speed": "express"},
+    {"code": "TNTE-ExpressNational18H", "label": "TNT — Express National 18 h", "carrier": "TNT", "mode": "home", "network": None, "speed": "express"},
+    {"code": "TNTE-ExpressNationalPremium12H", "label": "TNT — National Premium 12 h", "carrier": "TNT", "mode": "home", "network": None, "speed": "express"},
+    {"code": "TNTE-ExpressNationalPremium10H", "label": "TNT — National Premium 10 h", "carrier": "TNT", "mode": "home", "network": None, "speed": "express"},
 )
 DEFAULT_PLATFORM_OFFER_CODES = frozenset({
     "MONR-CpourToi", "CHRP-ChronoRelais", "POFR-ColissimoPickupStation",
@@ -1028,7 +1031,7 @@ class EcommerceBoxtalService:
             fee = grid_fee(view["grids"][offer["mode"]], weight)
             if fee is None:
                 continue
-            options.append({"offer_code": code, "label": offer["label"], "mode": offer["mode"], "fee": fee})
+            options.append({"offer_code": code, "label": offer["label"], "carrier": offer.get("carrier"), "mode": offer["mode"], "speed": offer.get("speed"), "fee": fee})
         return {"available": bool(options), "options": options, "free_shipping_threshold": view["free_shipping_threshold"]}
 
     async def parcel_points(self, account: Mapping[str, Any], offer_code: str, postal_code: str,

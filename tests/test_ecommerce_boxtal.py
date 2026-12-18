@@ -375,6 +375,14 @@ class BoxtalServiceTest(unittest.TestCase):
         fees = {option["offer_code"]: option["fee"] for option in options["options"]}
         # Poids par défaut 0,8 kg : première tranche de chaque grille.
         self.assertEqual(fees, {"MONR-CpourToi": 4.90, "POFR-ColissimoAccess": 6.90})
+        # La vitrine regroupe par mode et trie prix puis rapidité qualitative :
+        # chaque option publique porte son transporteur et son classement.
+        by_code = {option["offer_code"]: option for option in options["options"]}
+        self.assertEqual(by_code["MONR-CpourToi"]["carrier"], "Mondial Relay")
+        self.assertEqual(by_code["MONR-CpourToi"]["speed"], "standard")
+        self.assertEqual(by_code["POFR-ColissimoAccess"]["speed"], "standard")
+        for offer in ecommerce_boxtal.OFFERS_CATALOG:
+            self.assertIn(offer["speed"], {"express", "standard", "economy"}, offer["code"])
 
     def test_checkout_fee_serveur_et_franco(self):
         account = self.ready()
