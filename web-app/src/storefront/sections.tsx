@@ -11,6 +11,7 @@ import { EditableText, type InlineEdit } from './editable';
 import { EmptySectionFrame } from './layout';
 import { formatAmount, type ContactForm, type StorefrontCommerce } from './useStorefrontCommerce';
 import { filterCatalogProducts } from './catalogSearch';
+import { useServerCatalogPage } from './catalogPage';
 import {
     booleanSetting, enumSetting, numberSetting, textSetting,
     type StorefrontMedia, type StorefrontPageKind, type StorefrontProduct, type StorefrontSite, type ThemeBlockData, type ThemeSectionData,
@@ -35,6 +36,7 @@ export type SectionContext = {
     catalogCategory: string | null;
     // Catalogue public tronqué au plafond serveur : le client doit le savoir.
     catalog?: { total: number; truncated: boolean };
+    slug?: string;
 };
 
 type TextSpec = { label?: string; max_length?: number; multiline?: boolean };
@@ -267,7 +269,7 @@ function CategoryListSection({ section, context }: { section: ThemeSectionData; 
                 <div className={`mt-8 ${SCROLLER} gap-3 sm:grid-cols-3 sm:gap-4 ${DESKTOP_COLUMNS[balancedColumns(visible.length)]} lg:gap-6`}>
                     {visible.map((category, index) => (
                         <div key={category.name} data-sf-reveal style={delay(index < 3 ? index : 0)} className="w-[44%] shrink-0 snap-start sm:w-auto">
-                            <button type="button" onClick={() => context.navigate('catalog', category.name)} className="sf-card group relative block aspect-[4/5] w-full overflow-hidden rounded-[var(--sf-radius-lg)] bg-[var(--sf-surface)] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--sf-accent)]">
+                            <button type="button" onClick={() => context.navigate('catalog', category.name)} className="sf-card group relative block aspect-[4/5] w-full overflow-hidden rounded-[var(--sf-radius-lg)] bg-[var(--sf-surface)] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--sf-focus,var(--sf-text))]">
                                 {category.image ? <ProductImage product={category.image} className="transition duration-700 group-hover:scale-105" /> : null}
                                 <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[rgba(0,0,0,0.72)] to-transparent p-5 pt-20">
                                     <span className="block text-lg font-semibold text-[#FFFFFF] [font-family:var(--sf-font-heading)] sm:text-xl">{category.name}</span>
@@ -744,9 +746,25 @@ function CatalogSection({ section, context, first }: { section: ThemeSectionData
     }), sort), [category, context.products, inStockOnly, parsedMaxPrice, query, sort]);
     const hasActiveFilters = Boolean(query.trim() || category || maxPrice.trim() || inStockOnly);
     const clearFilters = () => { setQuery(''); setCategory(null); setMaxPrice(''); setInStockOnly(false); setPage(1); };
-    const pages = Math.max(1, Math.ceil(filtered.length / PRODUCTS_PER_PAGE));
+    // Très grand catalogue : recherche, filtres et pagination côté serveur,
+    // une page à la fois, au lieu de chercher dans la partie téléchargée.
+    const serverMode = !context.preview && Boolean(context.catalog?.truncated && context.slug);
+    const serverPage = useServerCatalogPage({
+        enabled: serverMode, slug: context.slug || '', query, category,
+        maxPrice: parsedMaxPrice !== null && Number.isFinite(parsedMaxPrice) && parsedMaxPrice >= 0 ? parsedMaxPrice : null,
+        inStockOnly, sort, page, perPage: PRODUCTS_PER_PAGE,
+    });
+    const serverVisible = useMemo(
+        () => (sort === 'featured' || sort === 'best_sellers'
+            ? sortProducts(serverPage.products, sort) : serverPage.products),
+        [serverPage.products, sort]);
+    const resultCount = serverMode ? serverPage.total : filtered.length;
+    const pages = Math.max(1, Math.ceil(resultCount / PRODUCTS_PER_PAGE));
     const current = Math.min(page, pages);
-    const visible = filtered.slice((current - 1) * PRODUCTS_PER_PAGE, current * PRODUCTS_PER_PAGE);
+    const visible = serverMode ? serverVisible
+        : filtered.slice((current - 1) * PRODUCTS_PER_PAGE, current * PRODUCTS_PER_PAGE);
+    const shownCategories = serverMode && serverPage.categories.length > 0
+        ? serverPage.categories : categories;
     const truncated = context.catalog?.truncated ? context.catalog : null;
     return (
         <section className="py-12">
@@ -794,9 +812,9 @@ function CatalogSection({ section, context, first }: { section: ThemeSectionData
                         )}
                     </div>
                 )}
-                {showFilters && categories.length > 0 && (
+                {showFilters && shownCategories.length > 0 && (
                     <div className="mt-4 flex gap-2 overflow-x-auto pb-2" role="group" aria-label="Filtrer par catégorie">
-                        {[{ name: null as string | null, label: 'Tout', count: context.products.length }, ...categories.map((item) => ({ name: item.name as string | null, label: item.name, count: item.count }))].map((item) => (
+                        {[{ name: null as string | null, label: 'Tout', count: truncated?.total ?? context.products.length }, ...shownCategories.map((item) => ({ name: item.name as string | null, label: item.name, count: item.count }))].map((item) => (
                             <button key={item.label} type="button" aria-pressed={category === item.name} onClick={() => { setCategory(item.name); setPage(1); }} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-[var(--sf-radius-pill)] border px-4 text-sm font-medium transition ${category === item.name ? 'border-[var(--sf-accent)] bg-[var(--sf-accent)] text-[var(--sf-on-accent)]' : 'border-[var(--sf-border)] text-[var(--sf-text)] hover:border-[var(--sf-text)]'}`}>
                                 {item.label}
                                 <span className={`text-xs ${category === item.name ? 'opacity-80' : 'text-[var(--sf-muted)]'}`}>{item.count}</span>
@@ -804,10 +822,10 @@ function CatalogSection({ section, context, first }: { section: ThemeSectionData
                         ))}
                     </div>
                 )}
-                <p className="mt-6 text-sm text-[var(--sf-muted)]" aria-live="polite">{filtered.length} produit{filtered.length > 1 ? 's' : ''}</p>
+                <p className="mt-6 text-sm text-[var(--sf-muted)]" aria-live="polite">{serverMode && serverPage.loading ? 'Recherche…' : `${resultCount} produit${resultCount > 1 ? 's' : ''}`}</p>
                 {truncated && (
                     <p role="note" className="mt-3 rounded-[var(--sf-radius)] border border-[var(--sf-border)] bg-[var(--sf-surface)] p-3 text-sm text-[var(--sf-text)]">
-                        Catalogue très large : seuls {context.products.length} produits sur {truncated.total} sont affichés ici, et la recherche porte sur ces produits affichés. Contactez la boutique pour le reste du catalogue.
+                        Catalogue très large ({truncated.total} produits) : la recherche et les filtres portent sur tout le catalogue, page par page.
                     </p>
                 )}
                 {visible.length === 0 ? (

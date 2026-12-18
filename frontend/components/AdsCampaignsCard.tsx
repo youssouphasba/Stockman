@@ -1,0 +1,187 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Linking, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useTheme } from '../contexts/ThemeContext';
+import { BorderRadius, FontSize, Spacing } from '../constants/theme';
+import { ecommerce } from '../services/api';
+
+type Props = {
+  canEdit: boolean;
+  onFeedback: (message: string, tone?: 'success' | 'error') => void;
+};
+
+// Campagnes publicitaires guidées : brouillon préparé dans Stockman (produit,
+// objectif, budget saisi par le commerçant, durée, zone), puis exporté ou
+// ouvert dans la plateforme où il paie directement. Aucun budget proposé,
+// aucune création par API tant que les permissions ne sont pas accordées.
+export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
+  const { colors } = useTheme();
+  const [data, setData] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState({
+    provider: 'meta', objective: 'whatsapp_messages', product_id: '',
+    budget_amount: '', budget_type: 'daily', duration_days: '',
+    target_countries: '', target_city: '',
+  });
+
+  const load = useCallback(async () => {
+    try {
+      const result = await ecommerce.getAdsCampaigns();
+      setData(result);
+      setForm((current) => ({
+        ...current,
+        product_id: current.product_id || result.products?.[0]?.product_id || '',
+        target_countries: current.target_countries || result.options?.country_code || '',
+      }));
+    } catch (error: any) {
+      onFeedback(error?.message || 'Campagnes guidées indisponibles.', 'error');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const label = { color: colors.text, fontSize: FontSize.sm, fontWeight: '600' as const };
+  const muted = { color: colors.textMuted, fontSize: FontSize.sm, lineHeight: 20 };
+  const input = {
+    borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.md,
+    padding: Spacing.sm, color: colors.text, backgroundColor: colors.card, marginTop: Spacing.xs,
+  };
+  const button = {
+    minHeight: 44, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.border,
+    alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: Spacing.md,
+  };
+
+  if (!data) {
+    return (
+      <View style={{ padding: Spacing.md, alignItems: 'center' }}>
+        <ActivityIndicator color={colors.primary} />
+        <Text style={[muted, { marginTop: Spacing.sm }]}>Chargement des campagnes guidées…</Text>
+      </View>
+    );
+  }
+
+  const providers = data.options?.providers || [];
+  const provider = providers.find((item: any) => item.provider === form.provider) || providers[0];
+  const patch = (values: Partial<typeof form>) => setForm((current) => ({ ...current, ...values }));
+
+  const choice = (selected: boolean, text: string, onPress: () => void, disabled = false) => (
+    <TouchableOpacity key={text} accessibilityRole="button" accessibilityState={{ selected, disabled }}
+      disabled={disabled || !canEdit} onPress={onPress}
+      style={[button, selected && { backgroundColor: colors.primary, borderColor: colors.primary },
+        { opacity: disabled ? 0.5 : 1 }]}>
+      <Text style={{ color: selected ? '#fff' : colors.text, fontWeight: '700' }}>{text}</Text>
+    </TouchableOpacity>
+  );
+
+  const create = async () => {
+    if (!form.budget_amount.trim()) {
+      onFeedback('Saisissez votre budget : Stockman ne propose aucun montant à votre place.', 'error');
+      return;
+    }
+    if (!form.duration_days.trim()) {
+      onFeedback('Saisissez la durée de la campagne, en jours.', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      await ecommerce.createAdsCampaignDraft({
+        provider: form.provider, objective: form.objective, product_id: form.product_id,
+        budget_amount: Number(form.budget_amount.replace(',', '.')),
+        budget_type: form.budget_type, duration_days: Number(form.duration_days),
+        target_countries: form.target_countries.split(/[,\s]+/).filter(Boolean),
+        target_city: form.target_city.trim() || null,
+      });
+      onFeedback('Brouillon enregistré. Rien n’est dépensé : ouvrez la plateforme pour créer la campagne avec votre compte.');
+      await load();
+    } catch (error: any) {
+      onFeedback(error?.message || 'Brouillon impossible à enregistrer.', 'error');
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <View style={{ gap: Spacing.md }}>
+      <Text style={[label, { fontSize: FontSize.md }]}>Préparer une campagne</Text>
+      <Text style={muted}>{data.options?.note_fr}</Text>
+
+      <Text style={muted}>Plateforme</Text>
+      <View style={{ gap: Spacing.xs }}>
+        {providers.map((item: any) => choice(
+          form.provider === item.provider,
+          `${item.label_fr}${item.availability?.status === 'unavailable' ? ' (indisponible ici)' : ''}`,
+          () => patch({ provider: item.provider, objective: item.objectives?.[0]?.id || '' }),
+          item.availability?.status === 'unavailable',
+        ))}
+      </View>
+      <Text style={muted}>Objectif</Text>
+      <View style={{ gap: Spacing.xs }}>
+        {(provider?.objectives || []).map((item: any) => choice(
+          form.objective === item.id, item.fr, () => patch({ objective: item.id })))}
+      </View>
+      <Text style={muted}>Produit à promouvoir</Text>
+      <View style={{ gap: Spacing.xs }}>
+        {(data.products || []).slice(0, 20).map((item: any) => choice(
+          form.product_id === item.product_id,
+          `${item.name}${item.available ? '' : ' (rupture)'}`,
+          () => patch({ product_id: item.product_id })))}
+      </View>
+
+      <Text style={muted}>Votre budget *</Text>
+      <TextInput value={form.budget_amount} editable={canEdit} keyboardType="decimal-pad"
+        placeholder="Montant saisi par vous" placeholderTextColor={colors.textMuted}
+        onChangeText={(value) => patch({ budget_amount: value })} style={input} />
+      <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
+        {choice(form.budget_type === 'daily', 'Par jour', () => patch({ budget_type: 'daily' }))}
+        {choice(form.budget_type === 'total', 'Total campagne', () => patch({ budget_type: 'total' }))}
+      </View>
+      <Text style={muted}>Durée (jours) *</Text>
+      <TextInput value={form.duration_days} editable={canEdit} keyboardType="numeric"
+        placeholder="Nombre de jours saisi par vous" placeholderTextColor={colors.textMuted}
+        onChangeText={(value) => patch({ duration_days: value })} style={input} />
+      <Text style={muted}>Zone visée (codes pays, ex. SN, FR) *</Text>
+      <TextInput value={form.target_countries} editable={canEdit} autoCapitalize="characters"
+        onChangeText={(value) => patch({ target_countries: value })} style={input} />
+      <Text style={muted}>Ville (facultative)</Text>
+      <TextInput value={form.target_city} editable={canEdit}
+        onChangeText={(value) => patch({ target_city: value })} style={input} />
+
+      {provider?.availability?.note_fr ? <Text style={muted}>{provider.availability.note_fr}</Text> : null}
+      {provider?.api_creation && !provider.api_creation.can_create_api ? (
+        <View style={{ gap: Spacing.xs, borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.md, padding: Spacing.md }}>
+          <Text style={label}>Création automatique depuis Stockman : fermée pour le moment.</Text>
+          {(provider.api_creation.reasons_fr || []).map((reason: string) => (
+            <Text key={reason} style={muted}>{reason}</Text>
+          ))}
+        </View>
+      ) : null}
+
+      <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy || !form.product_id}
+        style={[button, { backgroundColor: colors.primary, borderColor: colors.primary }]}
+        onPress={() => void create()}>
+        <Text style={{ color: '#fff', fontWeight: '800' }}>Enregistrer le brouillon</Text>
+      </TouchableOpacity>
+
+      {(data.drafts || []).map((draft: any) => (
+        <View key={draft.draft_id} style={{ gap: Spacing.xs, borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.md, padding: Spacing.md }}>
+          <Text style={label}>{draft.name}</Text>
+          <Text style={muted}>
+            {draft.provider_label_fr} · {draft.product_name} · budget {draft.budget_amount} {draft.currency}
+            {draft.budget_type === 'daily' ? ' par jour' : ' au total'} · {draft.duration_days} jour(s)
+            du {draft.start_date} au {draft.end_date} · zone {(draft.target_countries || []).join(', ')}
+          </Text>
+          <Text style={muted}>Lien du produit : {draft.destination_url}</Text>
+          <TouchableOpacity accessibilityRole="button" style={button}
+            onPress={() => void Share.share({ message: `${draft.name}\n${draft.destination_url}` })}>
+            <Text style={{ color: colors.text, fontWeight: '700' }}>Partager le brouillon</Text>
+          </TouchableOpacity>
+          {draft.open_url ? (
+            <TouchableOpacity accessibilityRole="button"
+              style={[button, { backgroundColor: colors.primary, borderColor: colors.primary }]}
+              onPress={() => void Linking.openURL(draft.open_url)}>
+              <Text style={{ color: '#fff', fontWeight: '800' }}>Ouvrir {draft.provider_label_fr}</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}

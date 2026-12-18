@@ -2,6 +2,16 @@
    « Discrètes » et « Expressives » se règlent dans le style du site ; tout mouvement est coupé
    pour les visiteurs qui demandent moins d'animations (prefers-reduced-motion). */
 
+/* Focus clavier toujours visible (WCAG 2.4.7) et jamais masqué par l'en-tête
+   collant (WCAG 2.4.11). */
+.sf-root {
+  scroll-padding-top: 96px;
+}
+.sf-root :focus-visible {
+  outline: 2px solid var(--sf-focus, var(--sf-text));
+  outline-offset: 2px;
+}
+
 /* Textes modifiables sur place, uniquement dans l'aperçu de l'éditeur visuel. */
 .sf-root .sf-editable {
   outline: 1px dashed transparent;

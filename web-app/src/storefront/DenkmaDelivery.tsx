@@ -3,6 +3,7 @@
 // Livraison Denkma au moment de la commande : le client choisit sa position (à domicile) ou un
 // point relais sur la page Denkma, sans écrire d'adresse. Commun aux deux rendus de la vitrine.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useModalDialog } from './dialog';
 
 export type DenkmaMode = 'home_to_home' | 'home_to_relay';
 export type DenkmaChoice = { sessionId: string; mode: DenkmaMode; amount: number; relayName?: string | null };
@@ -157,6 +158,7 @@ export default function DenkmaDeliveryPicker({ delivery, variant, format }: {
 }) {
     const s = STYLES[variant];
     const { choice, pending } = delivery;
+    const dialogRef = useModalDialog<HTMLDivElement>(delivery.cancel, { enabled: Boolean(pending) });
     return (
         <div className="space-y-3" role="group" aria-labelledby="denkma-delivery-title">
             <p id="denkma-delivery-title" className={s.title}>Livraison par Denkma <span aria-hidden="true">*</span></p>
@@ -181,7 +183,7 @@ export default function DenkmaDeliveryPicker({ delivery, variant, format }: {
             {pending && (
                 <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
                     <div className="absolute inset-0 bg-black/50" onClick={delivery.cancel} aria-hidden="true" />
-                    <div role="dialog" aria-modal="true" aria-label="Choisir le lieu de livraison avec Denkma" className={s.panel}>
+                    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Choisir le lieu de livraison avec Denkma" className={s.panel}>
                         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-black/10 px-4 py-2.5">
                             <p className="text-sm font-semibold">{pending.mode === 'home_to_relay' ? 'Choisissez votre point relais' : 'Indiquez votre position'}</p>
                             <button type="button" onClick={delivery.cancel} className={s.link}>Fermer</button>

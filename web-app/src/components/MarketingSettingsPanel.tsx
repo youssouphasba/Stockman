@@ -5,6 +5,7 @@
 // pixel plateforme dans la boutique et ne facture pas la publicité.
 import React, { useCallback, useEffect, useState } from 'react';
 import { ecommerce as ecommerceApi } from '../services/api';
+import AdsCampaignsPanel from './AdsCampaignsPanel';
 
 type Props = {
     canEdit: boolean;
@@ -225,6 +226,8 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
                     );
                 })}
             </section>
+
+            <AdsCampaignsPanel canEdit={canEdit} onNotice={onNotice} />
 
             <section aria-label="Pixels et canaux" className="space-y-3">
                 <h4 className="text-sm font-black uppercase tracking-widest text-white">Vos pixels et canaux</h4>

@@ -109,8 +109,11 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
     }, [cartOpen, preview, slug]);
 
     useEffect(() => {
-        // Aperçu : les données fournies font foi. Site public : elles ont servi au rendu
-        // serveur, on relit le catalogue à jour en arrière-plan (stock, prix, paiement).
+        // Données du rendu serveur : elles font foi, sans re-télécharger tout le
+        // catalogue dans le navigateur (cache serveur de 60 secondes ; prix et
+        // stock sont revérifiés par le serveur à la commande). Sans rendu
+        // serveur, ou pour un aperçu privé, on lit la boutique ici.
+        if (initialPayload && !previewToken) return;
         if (initialPayload && previewToken) return;
         let cancelled = false;
         // L'aperçu privé lit une révision grâce au jeton transmis dans le corps ; le site public lit par adresse.
@@ -279,6 +282,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
         catalogQuery: catalogFilter.query,
         catalogCategory: catalogFilter.category,
         catalog: payload.catalog,
+        slug,
     };
     const name = siteDisplayName(settings, payload.site);
     const firstType = sections.find((section) => !section.hidden)?.type;

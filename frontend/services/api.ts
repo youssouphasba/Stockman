@@ -1250,6 +1250,9 @@ export const ecommerce = {
       request<any>(`/ecommerce/marketing/connections/${encodeURIComponent(provider)}/selection`, { method: 'PUT', body: { selected } }),
   disconnectAdsConnection: (provider: string) =>
       request<any>(`/ecommerce/marketing/connections/${encodeURIComponent(provider)}`, { method: 'DELETE' }),
+  getAdsCampaigns: (q = '') => request<any>(`/ecommerce/marketing/campaigns${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  createAdsCampaignDraft: (data: any) => request<any>('/ecommerce/marketing/campaigns', { method: 'POST', body: data }),
+  exportAdsCampaignDraft: (draftId: string, format: string) => request<any>(`/ecommerce/marketing/campaigns/${encodeURIComponent(draftId)}/export?format=${format}`),
   getStats: () =>
     request<EcommerceStats>('/ecommerce/stats'),
   listOrders: (status?: string, skip = 0, limit = 50) => {

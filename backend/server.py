@@ -118,6 +118,7 @@ from ecommerce_boxtal import available as boxtal_available_for_account
 import ecommerce_payment
 import ecommerce_marketing
 import ecommerce_ads_connections
+import ecommerce_ads_campaigns
 import restaurant_payments
 import ecommerce_sale
 import ecommerce_reservation
@@ -2255,6 +2256,20 @@ class AdminAdsConnectionsUpdate(BaseModel):
     providers: Dict[str, bool] = Field(default_factory=dict)
 
 
+class AdsCampaignDraftCreate(BaseModel):
+    # Budget, durée et zone saisis par le commerçant : aucun défaut inventé.
+    provider: str = Field(..., max_length=20)
+    objective: str = Field(..., max_length=40)
+    product_id: str = Field(..., max_length=80)
+    name: Optional[str] = Field(default=None, max_length=160)
+    budget_amount: Optional[float] = None
+    budget_type: Optional[str] = Field(default=None, max_length=10)
+    duration_days: Optional[int] = None
+    start_date: Optional[str] = Field(default=None, max_length=10)
+    target_countries: List[str] = Field(default_factory=list, max_length=10)
+    target_city: Optional[str] = Field(default=None, max_length=120)
+
+
 class PublicEcommerceOrderResponse(BaseModel):
     order_id: str
     order_number: str
@@ -2596,6 +2611,56 @@ async def get_public_ecommerce_site_by_domain(
     return await build_public_ecommerce_payload(account_doc)
 
 
+async def build_public_catalog_page(account_doc: Dict[str, Any], **filters) -> Dict[str, Any]:
+    """Une page de catalogue cherchée côté serveur : la vitrine ne télécharge
+    plus tout le catalogue pour chercher, filtrer ou paginer."""
+    _owner_doc, _store_doc, store_id = await resolve_public_storefront(account_doc)
+    page = await ecommerce_public_catalog.list_page(
+        account_doc.get("owner_user_id"),
+        store_id,
+        bool(account_doc.get("ecommerce_show_out_of_stock_products")),
+        public_shop_slug(account_doc) or "",
+        show_stock_quantity=account_doc.get("ecommerce_show_stock_quantity") is not False,
+        **filters,
+    )
+    return {"site": {"slug": public_shop_slug(account_doc)}, **page}
+
+
+@app.get("/api/public/ecommerce/_by-domain/products")
+async def get_public_ecommerce_products_page_by_domain(
+    request: Request,
+    domain: Optional[str] = Query(None, max_length=255),
+    q: str = Query("", max_length=120),
+    category: Optional[str] = Query(None, max_length=120),
+    max_price: Optional[float] = Query(None, ge=0),
+    in_stock_only: bool = False,
+    sort: str = Query("name", pattern="^(name|price_asc|price_desc|newest)$"),
+    offset: int = Query(0, ge=0, le=100000),
+    limit: int = Query(48, ge=1, le=60),
+):
+    account_doc = await get_public_ecommerce_account_by_domain(domain or get_normalized_request_host(request))
+    return await build_public_catalog_page(
+        account_doc, query_text=q, category=category, max_price=max_price,
+        in_stock_only=in_stock_only, sort=sort, offset=offset, limit=limit)
+
+
+@app.get("/api/public/ecommerce/{slug}/products")
+async def get_public_ecommerce_products_page(
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    q: str = Query("", max_length=120),
+    category: Optional[str] = Query(None, max_length=120),
+    max_price: Optional[float] = Query(None, ge=0),
+    in_stock_only: bool = False,
+    sort: str = Query("name", pattern="^(name|price_asc|price_desc|newest)$"),
+    offset: int = Query(0, ge=0, le=100000),
+    limit: int = Query(48, ge=1, le=60),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    return await build_public_catalog_page(
+        account_doc, query_text=q, category=category, max_price=max_price,
+        in_stock_only=in_stock_only, sort=sort, offset=offset, limit=limit)
+
+
 # Les chemins qui commencent par « _ » ne peuvent pas être l'adresse d'une boutique (lettres, chiffres, tirets).
 @app.get("/api/public/ecommerce/_by-domain/products/{product_id}")
 async def get_public_ecommerce_product_by_domain(
@@ -2648,6 +2713,7 @@ async def get_public_ecommerce_product_image(
     slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
     product_id: str = Path(..., pattern=PRODUCT_ID_PATTERN),
     i: int = 0,
+    w: Optional[int] = Query(None),
 ):
     account_doc = await get_public_ecommerce_account_by_slug(slug)
     _owner_doc, _store_doc, store_id = await resolve_public_storefront(account_doc)
@@ -2657,6 +2723,7 @@ async def get_public_ecommerce_product_image(
         bool(account_doc.get("ecommerce_show_out_of_stock_products")),
         product_id,
         index=max(0, min(int(i or 0), product_variants.MAX_IMAGES - 1)),
+        width=w if w in (320, 640, 960) else None,
     )
     if not image:
         raise HTTPException(status_code=404, detail="Image introuvable")
@@ -25336,6 +25403,140 @@ async def admin_ads_connections_update(data: AdminAdsConnectionsUpdate,
                   "updated_by": admin.user_id, "updated_at": datetime.now(timezone.utc)}},
         upsert=True)
     return {"providers": policy, "verified_at": ecommerce_ads_connections.VERIFIED_AT}
+
+
+
+# --- Brouillons de campagnes publicitaires guidées ---------------------------
+# Phase permissions : préparation, export et ouverture de la plateforme.
+# La création par API reste fermée tant que les permissions d'écriture ne
+# sont pas accordées et vérifiées (voir ecommerce_ads_campaigns).
+
+
+async def ads_campaign_api_states(account_doc: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    policy = await ads_connections_policy()
+    marketing_policy = await marketing_platform_policy()
+    connections = account_doc.get("ecommerce_ads_connections") or {}
+    return {
+        provider: ecommerce_ads_campaigns.api_creation_state(
+            provider,
+            connections.get(provider) if isinstance(connections, dict) else None,
+            platform_enabled=bool(policy.get(provider, True)
+                                  and marketing_policy.get(provider, True)),
+            configured=ecommerce_ads_connections.provider_configured(provider),
+        )
+        for provider in ecommerce_ads_campaigns.PROVIDERS
+    }
+
+
+async def ads_campaign_drafts_view(account_doc: Dict[str, Any]) -> List[Dict[str, Any]]:
+    states = await ads_campaign_api_states(account_doc)
+    rows = await db.ecommerce_ad_campaign_drafts.find(
+        {"account_id": account_doc.get("account_id")}, {"_id": 0},
+    ).sort("created_at", -1).limit(50).to_list(50)
+    return [ecommerce_ads_campaigns.draft_view(row, states.get(row.get("provider")) or {})
+            for row in rows]
+
+
+@api_router.get("/ecommerce/marketing/campaigns")
+async def get_ads_campaign_drafts(
+    q: str = Query("", max_length=120),
+    user: User = Depends(require_auth),
+):
+    """Brouillons du commerçant, plateformes proposées et produits publiés."""
+    account_doc = await get_marketing_account(user, write=False)
+    _owner_doc, _store_doc, store_id = await resolve_public_storefront(account_doc)
+    page = await ecommerce_public_catalog.list_page(
+        account_doc.get("owner_user_id"), store_id, True,
+        public_shop_slug(account_doc) or "", query_text=q, limit=60,
+        show_stock_quantity=account_doc.get("ecommerce_show_stock_quantity") is not False)
+    states = await ads_campaign_api_states(account_doc)
+    return {
+        "options": ecommerce_ads_campaigns.options_view(
+            account_doc.get("country_code"), states),
+        "products": [{"product_id": item["product_id"], "name": item["name"],
+                      "selling_price": item["selling_price"],
+                      "available": item["available"], "image": item.get("image")}
+                     for item in page["products"]],
+        "products_total": page["total"],
+        "drafts": await ads_campaign_drafts_view(account_doc),
+    }
+
+
+@api_router.post("/ecommerce/marketing/campaigns")
+async def create_ads_campaign_draft(
+    data: AdsCampaignDraftCreate, request: Request,
+    user: User = Depends(require_auth),
+):
+    """Enregistre un brouillon : rien n'est créé ni dépensé chez la plateforme."""
+    account_doc = await get_marketing_account(user, write=True, request=request)
+    _owner_doc, store_doc, store_id = await resolve_public_storefront(account_doc)
+    product = await ecommerce_public_catalog.get_product(
+        account_doc.get("owner_user_id"), store_id, True,
+        public_shop_slug(account_doc) or "", data.product_id,
+        show_stock_quantity=account_doc.get("ecommerce_show_stock_quantity") is not False)
+    if not product:
+        raise HTTPException(status_code=422,
+                            detail="Choisissez un produit publié de votre boutique.")
+    try:
+        draft = ecommerce_ads_campaigns.validate_draft(
+            data.model_dump(), shop_country=account_doc.get("country_code"),
+            product=product,
+            currency=store_doc.get("currency") or account_doc.get("currency") or "XOF",
+            base_url=public_site_base_url(account_doc))
+    except ecommerce_ads_campaigns.CampaignDraftError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    draft["account_id"] = account_doc.get("account_id")
+    draft["owner_user_id"] = account_doc.get("owner_user_id")
+    await db.ecommerce_ad_campaign_drafts.insert_one(draft)
+    states = await ads_campaign_api_states(account_doc)
+    return ecommerce_ads_campaigns.draft_view(draft, states.get(draft["provider"]) or {})
+
+
+@api_router.get("/ecommerce/marketing/campaigns/{draft_id}/export")
+async def export_ads_campaign_draft(
+    draft_id: str = Path(..., pattern="^adcamp_[0-9a-f]{16}$"),
+    format: str = Query("json", pattern="^(json|csv)$"),
+    user: User = Depends(require_auth),
+):
+    account_doc = await get_marketing_account(user, write=False)
+    draft = await db.ecommerce_ad_campaign_drafts.find_one(
+        {"draft_id": draft_id, "account_id": account_doc.get("account_id")}, {"_id": 0})
+    if not draft:
+        raise HTTPException(status_code=404, detail="Brouillon de campagne introuvable.")
+    if format == "csv":
+        return Response(
+            content=ecommerce_ads_campaigns.export_csv(draft),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{draft_id}.csv"'})
+    return ecommerce_ads_campaigns.export_json(draft)
+
+
+@api_router.post("/ecommerce/marketing/campaigns/{draft_id}/create-api")
+async def create_ads_campaign_via_api(
+    draft_id: str = Path(..., pattern="^adcamp_[0-9a-f]{16}$"),
+    request: Request = None,
+    user: User = Depends(require_auth),
+):
+    """Création par API : fermée dans cette phase, raisons explicites.
+
+    Aucun appel plateforme n'est fait tant que la permission d'écriture n'est
+    pas accordée et vérifiée ; le brouillon s'exporte ou s'ouvre chez la
+    plateforme, où le commerçant paie directement.
+    """
+    account_doc = await get_marketing_account(user, write=True, request=request)
+    draft = await db.ecommerce_ad_campaign_drafts.find_one(
+        {"draft_id": draft_id, "account_id": account_doc.get("account_id")}, {"_id": 0})
+    if not draft:
+        raise HTTPException(status_code=404, detail="Brouillon de campagne introuvable.")
+    states = await ads_campaign_api_states(account_doc)
+    state = states.get(draft.get("provider")) or {}
+    return JSONResponse(status_code=403, content={
+        "detail": ("La création de campagne par API n'est pas encore ouverte : "
+                   "exportez le brouillon ou ouvrez la plateforme pour la créer "
+                   "avec votre compte."),
+        "code": "ads_campaign_api_closed",
+        "api_creation": state,
+    })
 
 
 
