@@ -153,6 +153,24 @@ def notification_copy(event: str, *, order_id: str = "", actor_name: str = "",
             "Fournisseur connecté",
             f"{actor or 'Votre fournisseur'} a accepté le rattachement : "
             "ses commandes arrivent maintenant dans son compte Stockman."),
+        "payment_recorded": (
+            "Paiement enregistré",
+            f"{actor or 'Votre correspondant'} a enregistré un paiement sur la commande{ref}. "
+            "Le reste dû est le même des deux côtés."),
+        "credit_note_applied": (
+            "Avoir utilisé",
+            f"{actor or 'Le commerçant'} a utilisé un avoir sur la commande{ref}. "
+            "Le reste dû est le même des deux côtés."),
+        "price_change_proposed": (
+            "Prix à renégocier",
+            f"{actor or 'Votre correspondant'} propose un nouveau prix unitaire sur la commande{ref}. "
+            "Acceptez ou refusez pour tracer l'accord."),
+        "price_change_accepted": (
+            "Nouveau prix accepté",
+            f"{actor or 'Votre correspondant'} a accepté le nouveau prix unitaire de la commande{ref}."),
+        "price_change_rejected": (
+            "Nouveau prix refusé",
+            f"{actor or 'Votre correspondant'} a refusé le nouveau prix unitaire de la commande{ref}."),
         "link_request": (
             "Demande de rattachement",
             f"{actor or 'Un commerçant'} vous a ajouté comme fournisseur. "

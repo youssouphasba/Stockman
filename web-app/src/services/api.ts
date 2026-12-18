@@ -1096,6 +1096,7 @@ export type SupplierInvoice = {
     file_url?: string;
     notes?: string;
     created_at: string;
+  debt?: SupplierDebt;
 };
 
 export type SupplierCommunicationLog = {
@@ -1295,6 +1296,12 @@ export type SupplierProfileData = {
     delivery_zones: string[];
     min_order_amount: number;
     average_delivery_days: number;
+    wave_phone?: string;
+    wave_name?: string;
+    wave_link?: string;
+    orange_money_phone?: string;
+    orange_money_name?: string;
+    orange_money_merchant_code?: string;
     rating_average: number;
     rating_count: number;
     is_verified: boolean;
@@ -1365,6 +1372,66 @@ export type MarketplaceCatalogProduct = CatalogProductData & {
     supplier_rating: number;
 };
 
+// Dette partagée commerçant ↔ fournisseur (bloc 3) : même facture, même
+// échéance, même payé et même reste des deux côtés. Wave et Orange Money
+// n'apparaissent dans payment_options que si le propriétaire du compte
+// fournisseur les a configurés, au Sénégal seulement.
+export type SupplierPaymentOption = {
+  method: 'cash' | 'wave' | 'orange_money' | 'bank_transfer' | 'other';
+  label: string;
+  phone?: string | null;
+  link?: string | null;
+  merchant_code?: string | null;
+  name?: string | null;
+};
+
+export type SupplierDebtPayment = {
+  payment_id: string;
+  kind: 'payment' | 'credit_note';
+  amount: number;
+  method: string;
+  recorded_by_role?: string | null;
+  recorded_by_name?: string | null;
+  credit_note_id?: string | null;
+  note?: string | null;
+  paid_at?: string | null;
+  created_at?: string | null;
+};
+
+export type SupplierPriceChange = {
+  change_id: string;
+  order_id: string;
+  item_id: string;
+  product_name?: string | null;
+  quantity?: number | null;
+  old_unit_price: number;
+  new_unit_price: number;
+  proposed_by_role: string;
+  proposed_by_name?: string | null;
+  note?: string | null;
+  status: 'pending' | 'accepted' | 'rejected';
+  decided_by_role?: string | null;
+  decided_by_name?: string | null;
+  created_at?: string | null;
+  decided_at?: string | null;
+};
+
+export type SupplierDebt = {
+  order_id?: string | null;
+  invoice_id?: string | null;
+  invoice_number?: string | null;
+  total_amount: number;
+  due_date?: string | null;
+  paid_amount: number;
+  credit_applied_amount: number;
+  settled_amount: number;
+  remaining_amount: number;
+  payment_status: 'unpaid' | 'partial' | 'paid' | 'cancelled';
+  payments: SupplierDebtPayment[];
+  price_changes: SupplierPriceChange[];
+  payment_options: SupplierPaymentOption[];
+};
+
 export type Order = {
     order_id: string;
     user_id: string;
@@ -1376,6 +1443,9 @@ export type Order = {
     notes?: string;
     expected_delivery?: string;
     received_items?: Record<string, number>;
+    payment_due_date?: string | null;
+    payment_status?: string;
+    debt?: SupplierDebt;
     created_at: string;
     updated_at: string;
 };
@@ -3132,6 +3202,34 @@ export const supplier_orders = {
         request<{ message: string; results: any[] }>(`/orders/${orderId}/confirm-delivery`, { method: 'POST', body: { mappings } }),
     mapProduct: (catalogId: string, productId: string) =>
         request<{ message: string }>('/orders/map-product', { method: 'POST', body: { catalog_id: catalogId, product_id: productId } }),
+    // Dette partagée (bloc 3) : montant toujours explicite, jamais pré-rempli.
+    getDebt: (orderId: string) => request<SupplierDebt>(`/orders/${orderId}/debt`),
+    recordPayment: (orderId: string, data: { amount: number; method: string; note?: string }) =>
+        request<{ message: string; debt: SupplierDebt }>(`/orders/${orderId}/payments`, {
+            method: 'POST', body: data,
+            headers: { 'X-Idempotency-Key': generateIdempotencyKey() },
+        }),
+    markPaid: (orderId: string, data: { amount: number; method: string; note?: string }) =>
+        request<{ message: string; debt: SupplierDebt }>(`/orders/${orderId}/mark-paid`, {
+            method: 'POST', body: data,
+            headers: { 'X-Idempotency-Key': generateIdempotencyKey() },
+        }),
+    getCreditNotes: (orderId: string) =>
+        request<{ items: any[] }>(`/orders/${orderId}/credit-notes`),
+    applyCreditNote: (orderId: string, creditNoteId: string, amount: number) =>
+        request<{ message: string; debt: SupplierDebt }>(
+            `/orders/${orderId}/credit-notes/${creditNoteId}/apply`, {
+                method: 'POST', body: { amount },
+                headers: { 'X-Idempotency-Key': generateIdempotencyKey() },
+            }),
+    proposePrice: (orderId: string, itemId: string, newUnitPrice: number, note?: string) =>
+        request<SupplierPriceChange>(`/orders/${orderId}/items/${itemId}/price-proposals`, {
+            method: 'POST', body: { new_unit_price: newUnitPrice, note },
+        }),
+    decidePrice: (orderId: string, changeId: string, accept: boolean) =>
+        request<SupplierPriceChange & { debt: SupplierDebt }>(
+            `/orders/${orderId}/price-proposals/${changeId}/decision`,
+            { method: 'POST', body: { accept } }),
 };
 
 export const replenishment = {
@@ -4044,6 +4142,12 @@ export const supplierProfile = {
         delivery_zones?: string[];
         min_order_amount?: number;
         average_delivery_days?: number;
+        wave_phone?: string;
+        wave_name?: string;
+        wave_link?: string;
+        orange_money_phone?: string;
+        orange_money_name?: string;
+        orange_money_merchant_code?: string;
     }) => request<SupplierProfileData>('/supplier/profile', { method: 'POST', body: data }),
     update: (data: {
         company_name: string;
@@ -4055,6 +4159,12 @@ export const supplierProfile = {
         delivery_zones?: string[];
         min_order_amount?: number;
         average_delivery_days?: number;
+        wave_phone?: string;
+        wave_name?: string;
+        wave_link?: string;
+        orange_money_phone?: string;
+        orange_money_name?: string;
+        orange_money_merchant_code?: string;
     }) => request<SupplierProfileData>('/supplier/profile', { method: 'PUT', body: data }),
 };
 
@@ -4074,6 +4184,25 @@ export const supplierOrders = {
     },
     getClients: () => request<SupplierClientData[]>('/supplier/clients'),
     updateStatus: (id: string, status: string) => request<any>(`/supplier/orders/${id}/status`, { method: 'PUT', body: { status } }),
+    getDebt: (orderId: string) => request<SupplierDebt>(`/supplier/orders/${orderId}/debt`),
+    recordPayment: (orderId: string, data: { amount: number; method: string; note?: string }) =>
+        request<{ message: string; debt: SupplierDebt }>(`/supplier/orders/${orderId}/payments`, {
+            method: 'POST', body: data,
+            headers: { 'X-Idempotency-Key': generateIdempotencyKey() },
+        }),
+    markPaid: (orderId: string, data: { amount: number; method: string; note?: string }) =>
+        request<{ message: string; debt: SupplierDebt }>(`/supplier/orders/${orderId}/mark-paid`, {
+            method: 'POST', body: data,
+            headers: { 'X-Idempotency-Key': generateIdempotencyKey() },
+        }),
+    proposePrice: (orderId: string, itemId: string, newUnitPrice: number, note?: string) =>
+        request<SupplierPriceChange>(`/supplier/orders/${orderId}/items/${itemId}/price-proposals`, {
+            method: 'POST', body: { new_unit_price: newUnitPrice, note },
+        }),
+    decidePrice: (orderId: string, changeId: string, accept: boolean) =>
+        request<SupplierPriceChange & { debt: SupplierDebt }>(
+            `/supplier/orders/${orderId}/price-proposals/${changeId}/decision`,
+            { method: 'POST', body: { accept } }),
 };
 
 export const supplierCatalog = {

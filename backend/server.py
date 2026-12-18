@@ -119,6 +119,7 @@ import finance_report
 import invoice_legal
 import supplier_reliability
 import supplier_relation
+import supplier_debt
 from ecommerce_payment import EcommercePaymentService, PaymentError
 from services.pricing import (
     DEFAULT_COUNTRY_CODE,
@@ -4918,6 +4919,420 @@ async def _notify_supplier_event(
         await notification_service.notify_user(db, recipient_user_id, title, body, payload)
     except Exception as exc:
         logger.warning(f"Push fournisseur non envoyé ({event}): {exc}")
+
+
+# ===================== DETTE PARTAGÉE (BLOC 3) =====================
+# Commande, facture, échéance, payé, reste, paiements partiels et moyen
+# de paiement : une seule dette calculée côté serveur, renvoyée à
+# l'identique au commerçant et au fournisseur. Aucun montant inventé :
+# chaque paiement exige un montant explicite, jamais supérieur au reste.
+# Wave et Orange Money seulement au Sénégal et si le propriétaire du
+# compte fournisseur les a configurés. Un avoir réduit le reste mais
+# n'est pas de l'argent payé.
+
+class SupplierPaymentCreate(BaseModel):
+    amount: float
+    method: str
+    note: Optional[str] = None
+
+
+class SupplierCreditNoteApply(BaseModel):
+    amount: float
+    note: Optional[str] = None
+
+
+class SupplierPriceProposalCreate(BaseModel):
+    new_unit_price: float
+    note: Optional[str] = None
+
+
+class SupplierPriceProposalDecision(BaseModel):
+    accept: bool
+
+
+async def _supplier_invoice_for_order(order: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    invoice = await db.supplier_generated_invoices.find_one(
+        {"order_id": order.get("order_id")}, {"_id": 0})
+    if invoice:
+        return invoice
+    return await db.supplier_invoices.find_one(
+        {"order_id": order.get("order_id"), "user_id": order.get("user_id")}, {"_id": 0})
+
+
+async def _supplier_payment_options_for_order(order: Dict[str, Any]) -> List[Dict[str, Any]]:
+    supplier_user_id = order.get("supplier_user_id")
+    if not supplier_user_id:
+        # Fiche manuelle : aucun compte propriétaire n'a configuré Wave ou
+        # Orange Money, donc aucun bouton, numéro ni lien mobile money.
+        return supplier_debt.payment_options(None, None)
+    profile = await db.supplier_profiles.find_one(
+        {"user_id": supplier_user_id}, {"_id": 0})
+    supplier_user = await db.users.find_one(
+        {"user_id": supplier_user_id},
+        {"_id": 0, "country_code": 1, "currency": 1})
+    return supplier_debt.payment_options(profile, supplier_user)
+
+
+async def _debt_for_order(order: Dict[str, Any]) -> Dict[str, Any]:
+    invoice = await _supplier_invoice_for_order(order)
+    entries = await db.supplier_order_payments.find(
+        {"order_id": order.get("order_id")}, {"_id": 0}).to_list(500)
+    price_changes = await db.supplier_price_changes.find(
+        {"order_id": order.get("order_id")}, {"_id": 0}).sort("created_at", 1).to_list(200)
+    debt = supplier_debt.compute_debt(order, invoice, entries, price_changes)
+    debt["payment_options"] = await _supplier_payment_options_for_order(order)
+    return debt
+
+
+async def _enrich_orders_debt(orders: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Ajoute la même dette à chaque commande, en requêtes groupées."""
+    if not orders:
+        return orders
+    order_ids = [order["order_id"] for order in orders if order.get("order_id")]
+    generated = await db.supplier_generated_invoices.find(
+        {"order_id": {"$in": order_ids}}, {"_id": 0}).to_list(1000)
+    manual = await db.supplier_invoices.find(
+        {"order_id": {"$in": order_ids}}, {"_id": 0}).to_list(1000)
+    invoice_by_order: Dict[str, Dict[str, Any]] = {}
+    for invoice in manual:
+        invoice_by_order.setdefault(invoice.get("order_id"), invoice)
+    for invoice in generated:
+        invoice_by_order[invoice.get("order_id")] = invoice
+    entries = await db.supplier_order_payments.find(
+        {"order_id": {"$in": order_ids}}, {"_id": 0}).to_list(5000)
+    entries_by_order: Dict[str, List[Dict[str, Any]]] = {}
+    for entry in entries:
+        entries_by_order.setdefault(entry.get("order_id"), []).append(entry)
+    changes = await db.supplier_price_changes.find(
+        {"order_id": {"$in": order_ids}}, {"_id": 0}).sort("created_at", 1).to_list(2000)
+    changes_by_order: Dict[str, List[Dict[str, Any]]] = {}
+    for change in changes:
+        changes_by_order.setdefault(change.get("order_id"), []).append(change)
+    supplier_user_ids = list({order.get("supplier_user_id") for order in orders
+                              if order.get("supplier_user_id")})
+    profiles = await db.supplier_profiles.find(
+        {"user_id": {"$in": supplier_user_ids}}, {"_id": 0}).to_list(500) \
+        if supplier_user_ids else []
+    profile_by_user = {profile.get("user_id"): profile for profile in profiles}
+    supplier_users = await db.users.find(
+        {"user_id": {"$in": supplier_user_ids}},
+        {"_id": 0, "user_id": 1, "country_code": 1, "currency": 1}).to_list(500) \
+        if supplier_user_ids else []
+    user_by_id = {doc.get("user_id"): doc for doc in supplier_users}
+    for order in orders:
+        debt = supplier_debt.compute_debt(
+            order, invoice_by_order.get(order.get("order_id")),
+            entries_by_order.get(order.get("order_id"), []),
+            changes_by_order.get(order.get("order_id"), []))
+        supplier_user_id = order.get("supplier_user_id")
+        debt["payment_options"] = supplier_debt.payment_options(
+            profile_by_user.get(supplier_user_id), user_by_id.get(supplier_user_id)) \
+            if supplier_user_id else supplier_debt.payment_options(None, None)
+        order["debt"] = debt
+        order["payment_status"] = debt["payment_status"]
+    return orders
+
+
+async def _claim_debt_version(order: Dict[str, Any]) -> None:
+    """Revendication atomique : deux paiements simultanés ne peuvent pas
+    dépasser le reste dû, le second recharge la dette à jour."""
+    version = int(order.get("debt_version") or 0)
+    query: Dict[str, Any] = {"order_id": order["order_id"]}
+    if version:
+        query["debt_version"] = version
+    else:
+        query["$or"] = [{"debt_version": 0}, {"debt_version": {"$exists": False}}]
+    claimed = await db.orders.find_one_and_update(
+        query,
+        {"$set": {"debt_version": version + 1,
+                  "updated_at": datetime.now(timezone.utc)}},
+        return_document=True)
+    if not claimed:
+        raise HTTPException(
+            status_code=409,
+            detail="Cette dette vient de changer, rechargez la commande pour voir le reste à jour")
+
+
+async def _sync_invoice_payment_status(order: Dict[str, Any], debt: Dict[str, Any]) -> None:
+    """Le statut stocké de la facture suit toujours la dette calculée."""
+    if not debt.get("invoice_id"):
+        return
+    await db.supplier_generated_invoices.update_one(
+        {"invoice_id": debt["invoice_id"]},
+        {"$set": {"status": debt["payment_status"]}})
+    await db.supplier_invoices.update_one(
+        {"invoice_id": debt["invoice_id"]},
+        {"$set": {"status": debt["payment_status"]}})
+
+
+async def _record_supplier_payment(
+    order: Dict[str, Any], data: SupplierPaymentCreate, actor: User,
+    actor_role: str, idempotency_key: Optional[str] = None,
+) -> Dict[str, Any]:
+    if idempotency_key:
+        existing = await db.supplier_order_payments.find_one(
+            {"order_id": order["order_id"], "idempotency_key": idempotency_key}, {"_id": 0})
+        if existing:
+            return await _debt_for_order(order)
+    if order.get("status") == "cancelled":
+        raise HTTPException(status_code=400, detail="Commande annulée : aucun paiement ne peut y être enregistré")
+    amount = supplier_debt.valid_payment_amount(data.amount)
+    if amount is None:
+        raise HTTPException(status_code=400, detail="Indiquez le montant réellement payé, supérieur à zéro")
+    method = str(data.method or "").strip().lower()
+    debt = await _debt_for_order(order)
+    if not supplier_debt.method_allowed(method, debt["payment_options"]):
+        if method in supplier_debt.MOBILE_MONEY_METHODS:
+            raise HTTPException(
+                status_code=400,
+                detail="Wave et Orange Money sont proposés seulement au Sénégal, "
+                       "avec le compte configuré par le propriétaire du compte fournisseur")
+        raise HTTPException(status_code=400, detail="Moyen de paiement inconnu")
+    if amount > debt["remaining_amount"] + 0.001:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Ce montant dépasse le reste dû ({debt['remaining_amount']:.0f}) : "
+                   "enregistrez au plus le reste, jamais un montant inventé")
+    await _claim_debt_version(order)
+    now = datetime.now(timezone.utc)
+    entry = {
+        "payment_id": f"spay_{uuid.uuid4().hex[:12]}",
+        "order_id": order["order_id"],
+        "merchant_user_id": order.get("user_id"),
+        "supplier_id": order.get("supplier_id"),
+        "supplier_user_id": order.get("supplier_user_id"),
+        "store_id": order.get("store_id"),
+        "kind": "payment",
+        "amount": amount,
+        "method": method,
+        "recorded_by_role": actor_role,
+        "recorded_by_user_id": actor.user_id,
+        "recorded_by_name": actor.name,
+        "credit_note_id": None,
+        "note": (data.note or "").strip() or None,
+        "idempotency_key": idempotency_key,
+        "paid_at": now,
+        "created_at": now,
+    }
+    await db.supplier_order_payments.insert_one(entry)
+    updated_debt = await _debt_for_order(order)
+    await _sync_invoice_payment_status(order, updated_debt)
+    recipient = order.get("supplier_user_id") if actor_role == "merchant" else order.get("user_id")
+    if recipient and recipient != actor.user_id:
+        await _notify_supplier_event(
+            recipient, "payment_recorded", actor_name=actor.name,
+            order_id=order["order_id"],
+            invoice_number=updated_debt.get("invoice_number") or "",
+            data={"supplier_id": order.get("supplier_id"),
+                  "payment_status": updated_debt["payment_status"]})
+    return updated_debt
+
+
+async def _apply_credit_note_to_order(
+    order: Dict[str, Any], credit_note_id: str, data: SupplierCreditNoteApply,
+    actor: User, idempotency_key: Optional[str] = None,
+) -> Dict[str, Any]:
+    if idempotency_key:
+        existing = await db.supplier_order_payments.find_one(
+            {"order_id": order["order_id"], "idempotency_key": idempotency_key}, {"_id": 0})
+        if existing:
+            return await _debt_for_order(order)
+    if order.get("status") == "cancelled":
+        raise HTTPException(status_code=400, detail="Commande annulée : aucun avoir ne peut y être utilisé")
+    amount = supplier_debt.valid_payment_amount(data.amount)
+    if amount is None:
+        raise HTTPException(status_code=400, detail="Indiquez le montant d'avoir à utiliser, supérieur à zéro")
+    credit_note = await db.credit_notes.find_one(
+        {"credit_note_id": credit_note_id, "user_id": order.get("user_id")}, {"_id": 0})
+    if not credit_note or credit_note.get("type") != "supplier":
+        raise HTTPException(status_code=404, detail="Avoir fournisseur introuvable")
+    if credit_note.get("supplier_id") != order.get("supplier_id"):
+        raise HTTPException(
+            status_code=400,
+            detail="Cet avoir concerne un autre fournisseur : il ne peut pas payer cette commande")
+    available = supplier_debt.credit_note_available(credit_note)
+    if amount > available + 0.001:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cet avoir n'a plus que {available:.0f} utilisable")
+    debt = await _debt_for_order(order)
+    if amount > debt["remaining_amount"] + 0.001:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Ce montant dépasse le reste dû ({debt['remaining_amount']:.0f})")
+    await _claim_debt_version(order)
+    # Débit atomique de l'avoir : un double appui ne l'utilise pas deux fois.
+    claimed_note = await db.credit_notes.find_one_and_update(
+        {"credit_note_id": credit_note_id, "user_id": order.get("user_id"),
+         "status": "active",
+         "used_amount": credit_note.get("used_amount") or 0},
+        {"$set": {"used_amount": round((credit_note.get("used_amount") or 0) + amount, 2)}},
+        return_document=True)
+    if not claimed_note:
+        raise HTTPException(status_code=409, detail="Cet avoir vient de changer, rechargez la commande")
+    if supplier_debt.credit_note_available(claimed_note) <= 0:
+        await db.credit_notes.update_one(
+            {"credit_note_id": credit_note_id}, {"$set": {"status": "used"}})
+    now = datetime.now(timezone.utc)
+    await db.supplier_order_payments.insert_one({
+        "payment_id": f"spay_{uuid.uuid4().hex[:12]}",
+        "order_id": order["order_id"],
+        "merchant_user_id": order.get("user_id"),
+        "supplier_id": order.get("supplier_id"),
+        "supplier_user_id": order.get("supplier_user_id"),
+        "store_id": order.get("store_id"),
+        "kind": "credit_note",
+        "amount": amount,
+        "method": supplier_debt.CREDIT_NOTE_METHOD,
+        "recorded_by_role": "merchant",
+        "recorded_by_user_id": actor.user_id,
+        "recorded_by_name": actor.name,
+        "credit_note_id": credit_note_id,
+        "note": (data.note or "").strip() or None,
+        "idempotency_key": idempotency_key,
+        "paid_at": now,
+        "created_at": now,
+    })
+    updated_debt = await _debt_for_order(order)
+    await _sync_invoice_payment_status(order, updated_debt)
+    if order.get("supplier_user_id"):
+        await _notify_supplier_event(
+            order["supplier_user_id"], "credit_note_applied", actor_name=actor.name,
+            order_id=order["order_id"],
+            data={"supplier_id": order.get("supplier_id"),
+                  "payment_status": updated_debt["payment_status"]})
+    return updated_debt
+
+
+async def _propose_price_change(
+    order: Dict[str, Any], item_id: str, data: SupplierPriceProposalCreate,
+    actor: User, actor_role: str,
+) -> Dict[str, Any]:
+    item = await db.order_items.find_one(
+        {"item_id": item_id, "order_id": order["order_id"]}, {"_id": 0})
+    if not item:
+        raise HTTPException(status_code=404, detail="Ligne de commande introuvable")
+    debt = await _debt_for_order(order)
+    blocked = supplier_debt.price_change_block_reason(order, debt)
+    if blocked:
+        raise HTTPException(status_code=400, detail=blocked)
+    new_price = supplier_reliability.valid_price(data.new_unit_price)
+    if new_price is None:
+        raise HTTPException(status_code=400, detail="Indiquez le nouveau prix unitaire convenu, positif ou nul")
+    old_price = supplier_debt.money(item.get("unit_price"))
+    if round(new_price, 2) == old_price:
+        raise HTTPException(status_code=400, detail="C'est déjà le prix unitaire de cette ligne")
+    pending = await db.supplier_price_changes.find_one(
+        {"order_id": order["order_id"], "item_id": item_id, "status": "pending"}, {"_id": 0})
+    if pending:
+        raise HTTPException(
+            status_code=409,
+            detail="Une proposition de prix attend déjà l'accord de l'autre côté pour cette ligne")
+    now = datetime.now(timezone.utc)
+    change = {
+        "change_id": f"spc_{uuid.uuid4().hex[:12]}",
+        "order_id": order["order_id"],
+        "item_id": item_id,
+        "product_id": item.get("product_id"),
+        "product_name": item.get("product_name"),
+        "quantity": item.get("quantity"),
+        "old_unit_price": old_price,
+        "new_unit_price": round(new_price, 2),
+        "proposed_by_role": actor_role,
+        "proposed_by_user_id": actor.user_id,
+        "proposed_by_name": actor.name,
+        "note": (data.note or "").strip() or None,
+        "status": "pending",
+        "decided_by_role": None,
+        "decided_by_user_id": None,
+        "decided_by_name": None,
+        "created_at": now,
+        "decided_at": None,
+    }
+    if not order.get("supplier_user_id"):
+        # Fiche manuelle : pas d'autre compte pour donner son accord, le
+        # commerçant corrige son bon de commande et la trace le dit.
+        change.update({
+            "status": "accepted",
+            "decided_by_role": "merchant_manual",
+            "decided_by_user_id": actor.user_id,
+            "decided_by_name": actor.name,
+            "decided_at": now,
+        })
+        await db.supplier_price_changes.insert_one(change)
+        await _apply_price_change(order, item, change)
+        return {**change, "debt": await _debt_for_order(order)}
+    await db.supplier_price_changes.insert_one(change)
+    recipient = order.get("supplier_user_id") if actor_role == "merchant" else order.get("user_id")
+    if recipient:
+        await _notify_supplier_event(
+            recipient, "price_change_proposed", actor_name=actor.name,
+            order_id=order["order_id"],
+            data={"supplier_id": order.get("supplier_id"), "change_id": change["change_id"]})
+    return change
+
+
+async def _apply_price_change(order: Dict[str, Any], item: Dict[str, Any],
+                              change: Dict[str, Any]) -> None:
+    new_price = supplier_debt.money(change.get("new_unit_price"))
+    await db.order_items.update_one(
+        {"item_id": item["item_id"], "order_id": order["order_id"]},
+        {"$set": {"unit_price": new_price,
+                  "total_price": round(new_price * int(item.get("quantity") or 0), 2)}})
+    items = await db.order_items.find({"order_id": order["order_id"]}, {"_id": 0}).to_list(200)
+    total = round(sum(supplier_debt.money(line.get("total_price")) for line in items), 2)
+    await db.orders.update_one(
+        {"order_id": order["order_id"]},
+        {"$set": {"total_amount": total, "updated_at": datetime.now(timezone.utc)}})
+    order["total_amount"] = total
+
+
+async def _decide_price_change(
+    order: Dict[str, Any], change_id: str, accept: bool, actor: User, actor_role: str,
+) -> Dict[str, Any]:
+    change = await db.supplier_price_changes.find_one(
+        {"change_id": change_id, "order_id": order["order_id"]}, {"_id": 0})
+    if not change:
+        raise HTTPException(status_code=404, detail="Proposition de prix introuvable")
+    if change.get("status") != "pending":
+        raise HTTPException(status_code=409, detail="Cette proposition a déjà été tranchée")
+    if change.get("proposed_by_role") == actor_role:
+        raise HTTPException(
+            status_code=400,
+            detail="L'accord doit venir de l'autre côté : vous ne pouvez pas accepter votre propre proposition")
+    item = await db.order_items.find_one(
+        {"item_id": change.get("item_id"), "order_id": order["order_id"]}, {"_id": 0})
+    if not item:
+        raise HTTPException(status_code=404, detail="Ligne de commande introuvable")
+    if accept:
+        debt = await _debt_for_order(order)
+        blocked = supplier_debt.price_change_block_reason(order, debt)
+        if blocked:
+            raise HTTPException(status_code=400, detail=blocked)
+        if supplier_debt.money(item.get("unit_price")) != supplier_debt.money(change.get("old_unit_price")):
+            raise HTTPException(status_code=409, detail="Le prix de cette ligne a déjà changé, rechargez la commande")
+    now = datetime.now(timezone.utc)
+    decided = await db.supplier_price_changes.find_one_and_update(
+        {"change_id": change_id, "status": "pending"},
+        {"$set": {"status": "accepted" if accept else "rejected",
+                  "decided_by_role": actor_role,
+                  "decided_by_user_id": actor.user_id,
+                  "decided_by_name": actor.name,
+                  "decided_at": now}},
+        return_document=True)
+    if not decided:
+        raise HTTPException(status_code=409, detail="Cette proposition vient d'être tranchée, rechargez la commande")
+    decided.pop("_id", None)
+    if accept:
+        await _apply_price_change(order, item, decided)
+    recipient = order.get("supplier_user_id") if actor_role == "merchant" else order.get("user_id")
+    if recipient:
+        await _notify_supplier_event(
+            recipient,
+            "price_change_accepted" if accept else "price_change_rejected",
+            actor_name=actor.name, order_id=order["order_id"],
+            data={"supplier_id": order.get("supplier_id"), "change_id": change_id})
+    return {**decided, "debt": await _debt_for_order(order)}
 
 
 async def _send_supplier_invitation_email(fiche: Dict[str, Any], merchant: User, link: str) -> bool:
@@ -20786,6 +21201,10 @@ class Order(BaseModel):
     total_amount: float = 0.0
     notes: Optional[str] = None
     expected_delivery: Optional[datetime] = None
+    # Échéance de paiement convenue, vue à l'identique des deux côtés
+    # tant qu'aucune facture ne porte sa propre échéance (bloc 3).
+    payment_due_date: Optional[datetime] = None
+    debt_version: int = 0
     received_items: Dict[str, int] = {}  # item_id -> quantity received so far
     approval_required: bool = False
     approval_status: str = "not_required"
@@ -20811,6 +21230,7 @@ class OrderCreate(BaseModel):
     items: List[dict]  # [{product_id, quantity, unit_price}]
     notes: Optional[str] = None
     expected_delivery: Optional[datetime] = None
+    payment_due_date: Optional[datetime] = None
 
 class OrderStatusUpdate(BaseModel):
     status: str
@@ -20855,6 +21275,15 @@ class SupplierProfile(BaseModel):
     invoice_late_penalty_terms: str = ""
     invoice_early_discount_terms: str = ""
     invoice_payment_due_days: Optional[int] = None
+    # Comptes de paiement du fournisseur, configurés par son propriétaire :
+    # Wave et Orange Money ne sont proposés au commerçant que si ces
+    # champs sont remplis, au Sénégal seulement (bloc 3).
+    wave_phone: str = ""
+    wave_name: str = ""
+    wave_link: str = ""
+    orange_money_phone: str = ""
+    orange_money_name: str = ""
+    orange_money_merchant_code: str = ""
     invoice_exemption_reference: str = ""
     invoice_specific_tax_mention: str = ""
     rating_average: float = 0.0
@@ -20899,6 +21328,15 @@ class SupplierProfileCreate(BaseModel):
     invoice_late_penalty_terms: str = ""
     invoice_early_discount_terms: str = ""
     invoice_payment_due_days: Optional[int] = None
+    # Comptes de paiement du fournisseur, configurés par son propriétaire :
+    # Wave et Orange Money ne sont proposés au commerçant que si ces
+    # champs sont remplis, au Sénégal seulement (bloc 3).
+    wave_phone: Optional[str] = None
+    wave_name: Optional[str] = None
+    wave_link: Optional[str] = None
+    orange_money_phone: Optional[str] = None
+    orange_money_name: Optional[str] = None
+    orange_money_merchant_code: Optional[str] = None
     invoice_exemption_reference: str = ""
     invoice_specific_tax_mention: str = ""
 
@@ -21076,6 +21514,8 @@ class SupplierInvoice(BaseModel):
     due_date: Optional[datetime] = None
     file_url: Optional[str] = None
     notes: Optional[str] = None
+    # Dette partagée calculée côté serveur (bloc 3), identique des deux côtés.
+    debt: Optional[Dict[str, Any]] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -33889,8 +34329,11 @@ async def get_supplier_price_history(supplier_id: str, user: User = Depends(requ
     return response
 
 
-@api_router.get("/suppliers/{supplier_id}/invoices", response_model=List[SupplierInvoice], dependencies=[Depends(require_suppliers_module)])
+@api_router.get("/suppliers/{supplier_id}/invoices", dependencies=[Depends(require_suppliers_module)])
 async def get_supplier_invoices(supplier_id: str, user: User = Depends(require_permission("suppliers", "read"))):
+    """Factures de ce fournisseur, y compris celles émises par le compte
+    fournisseur connecté : même facture, même échéance, même dette des
+    deux côtés (bloc 3)."""
     owner_id = get_owner_id(user)
     supplier = await db.suppliers.find_one({"supplier_id": supplier_id, "user_id": owner_id}, {"_id": 0})
     supplier = await backfill_legacy_store_field(
@@ -33905,9 +34348,43 @@ async def get_supplier_invoices(supplier_id: str, user: User = Depends(require_p
     invoices = await db.supplier_invoices.find(
         {"supplier_id": supplier_id, "user_id": owner_id}, {"_id": 0}
     ).sort("created_at", -1).to_list(100)
-    return [SupplierInvoice(**i) for i in invoices]
+    if supplier.get("linked_user_id"):
+        received = await db.supplier_generated_invoices.find(
+            {"supplier_user_id": supplier["linked_user_id"],
+             "shopkeeper_user_id": owner_id}, {"_id": 0}
+        ).sort("created_at", -1).to_list(100)
+        known_ids = {invoice.get("invoice_id") for invoice in invoices}
+        known_orders = {invoice.get("order_id") for invoice in invoices if invoice.get("order_id")}
+        for invoice in received:
+            if invoice.get("invoice_id") in known_ids:
+                continue
+            if invoice.get("order_id") and invoice.get("order_id") in known_orders:
+                continue
+            invoices.append({
+                **invoice,
+                "user_id": owner_id,
+                "supplier_id": supplier_id,
+                "amount": invoice.get("total_amount"),
+            })
+    invoices.sort(key=lambda invoice: str(invoice.get("created_at") or ""), reverse=True)
+    for invoice in invoices:
+        order = None
+        if invoice.get("order_id"):
+            order = await db.orders.find_one(
+                {"order_id": invoice["order_id"], "user_id": owner_id}, {"_id": 0})
+        if order:
+            debt = await _debt_for_order(order)
+        else:
+            debt = supplier_debt.compute_debt(
+                {"order_id": None, "status": "pending"}, invoice, [])
+            debt["payment_options"] = await _supplier_payment_options_for_order(
+                {"supplier_user_id": supplier.get("linked_user_id")})
+        invoice["debt"] = debt
+        invoice["status"] = debt["payment_status"]
+        invoice["due_date"] = debt["due_date"]
+    return invoices
 
-@api_router.post("/suppliers/{supplier_id}/invoices", response_model=SupplierInvoice, dependencies=[Depends(require_suppliers_module)])
+@api_router.post("/suppliers/{supplier_id}/invoices", dependencies=[Depends(require_suppliers_module)])
 async def create_supplier_invoice(supplier_id: str, inv_data: dict, user: User = Depends(require_permission("suppliers", "write"))):
     owner_id = get_owner_id(user)
     supplier = await db.suppliers.find_one({"supplier_id": supplier_id, "user_id": owner_id}, {"_id": 0})
@@ -33920,7 +34397,34 @@ async def create_supplier_invoice(supplier_id: str, inv_data: dict, user: User =
     if not supplier:
         raise HTTPException(status_code=404, detail="Fournisseur non trouvé")
     ensure_scoped_document_access(user, supplier, detail="Acces refuse pour ce fournisseur")
-    invoice = SupplierInvoice(**inv_data, supplier_id=supplier_id, user_id=owner_id)
+    # Une facture naît impayée : « payée » ou « partielle » ne se déclarent
+    # pas, elles résultent des paiements enregistrés sur la dette.
+    if str(inv_data.get("status") or "unpaid") != "unpaid":
+        raise HTTPException(
+            status_code=400,
+            detail="Créez la facture impayée, puis enregistrez le paiement avec son montant et son moyen")
+    if not str(inv_data.get("invoice_number") or "").strip():
+        raise HTTPException(status_code=400, detail="Indiquez le numéro de facture")
+    amount = supplier_debt.valid_payment_amount(inv_data.get("amount"))
+    if amount is None:
+        raise HTTPException(status_code=400, detail="Indiquez le montant de la facture, supérieur à zéro")
+    order = None
+    if inv_data.get("order_id"):
+        order = await db.orders.find_one(
+            {"order_id": inv_data["order_id"], "user_id": owner_id}, {"_id": 0})
+        if not order or order.get("supplier_id") != supplier_id:
+            raise HTTPException(status_code=400, detail="Cette commande ne concerne pas ce fournisseur")
+        if await _supplier_invoice_for_order(order):
+            raise HTTPException(status_code=400, detail="Une facture existe déjà pour cette commande")
+        if amount != supplier_debt.money(order.get("total_amount")):
+            raise HTTPException(
+                status_code=400,
+                detail="Le montant de la facture doit être celui du bon de commande : "
+                       "renégociez d'abord le prix unitaire avec l'accord de l'autre côté")
+    payload = {key: value for key, value in inv_data.items()
+               if key in ("order_id", "invoice_number", "due_date", "file_url", "notes")}
+    invoice = SupplierInvoice(**payload, amount=amount, status="unpaid",
+                              supplier_id=supplier_id, user_id=owner_id)
     await db.supplier_invoices.insert_one(invoice.model_dump())
     if supplier.get("linked_user_id"):
         await _notify_supplier_event(
@@ -33928,7 +34432,10 @@ async def create_supplier_invoice(supplier_id: str, inv_data: dict, user: User =
             actor_name=user.name, order_id=invoice.order_id or "",
             invoice_number=invoice.invoice_number,
             data={"invoice_id": invoice.invoice_id, "supplier_id": supplier_id})
-    return invoice
+    result = invoice.model_dump()
+    if order:
+        result["debt"] = await _debt_for_order(order)
+    return result
 
 @api_router.get("/suppliers/{supplier_id}/logs", response_model=List[SupplierCommunicationLog], dependencies=[Depends(require_suppliers_module)])
 async def get_supplier_logs(supplier_id: str, user: User = Depends(require_permission("suppliers", "read"))):
@@ -34191,6 +34698,7 @@ async def get_orders(
         if len(items) > 3:
             order["items_preview"].append(f"+{len(items)-3} autres")
 
+    await _enrich_orders_debt(orders)
     return {"items": orders, "total": total}
 
 @api_router.get("/orders/filter-suppliers", dependencies=[Depends(require_suppliers_module)])
@@ -34295,6 +34803,7 @@ async def get_order(order_id: str, user: User = Depends(require_procurement_acce
             item["product"] = products_map.get(item["product_id"])
 
     order["items"] = items
+    await _enrich_orders_debt([order])
     return order
 
 @api_router.post("/orders", dependencies=[Depends(require_suppliers_module)])
@@ -34448,7 +34957,8 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
         is_connected=is_connected,
         total_amount=total_amount,
         notes=order_data.notes,
-        expected_delivery=order_data.expected_delivery
+        expected_delivery=order_data.expected_delivery,
+        payment_due_date=order_data.payment_due_date
     )
 
     await db.orders.insert_one(order.model_dump())
@@ -34833,6 +35343,8 @@ async def delete_order(order_id: str, user: User = Depends(require_procurement_a
 
     if order["status"] not in ["pending", "cancelled"]:
         raise HTTPException(status_code=400, detail="Impossible de supprimer une commande en cours")
+    if await db.supplier_order_payments.count_documents({"order_id": order_id}):
+        raise HTTPException(status_code=400, detail="Impossible de supprimer une commande avec un paiement ou un avoir enregistré : la trace de la dette doit rester")
 
     delete_query = {"order_id": order_id, "user_id": owner_id}
     if order.get("store_id"):
@@ -34840,6 +35352,172 @@ async def delete_order(order_id: str, user: User = Depends(require_procurement_a
     await db.orders.delete_one(delete_query)
     await db.order_items.delete_many({"order_id": order_id})
     return {"message": "Commande supprimée"}
+
+# ===================== DETTE PARTAGÉE : ROUTES (BLOC 3) =====================
+# Les deux côtés écrivent dans le même registre et relisent la même
+# dette. « Marquer payée » enregistre un paiement du reste exact, avec
+# son moyen : jamais un simple statut sans montant.
+
+async def _merchant_order_for_debt(order_id: str, user: User) -> Dict[str, Any]:
+    owner_id = get_owner_id(user)
+    order = await db.orders.find_one(
+        {"order_id": order_id, "user_id": owner_id}, {"_id": 0})
+    order = await backfill_legacy_store_field(
+        db.orders, {"order_id": order_id, "user_id": owner_id}, order, user)
+    if not order:
+        raise HTTPException(status_code=404, detail="Commande non trouvée")
+    ensure_scoped_document_access(user, order, detail="Accès refusé pour cette commande")
+    return order
+
+
+async def _supplier_order_for_debt(order_id: str, user: User) -> Dict[str, Any]:
+    order = await db.orders.find_one(
+        {"order_id": order_id, "supplier_user_id": user.user_id,
+         "is_connected": True}, {"_id": 0})
+    if not order:
+        raise HTTPException(status_code=404, detail="Commande non trouvée")
+    return order
+
+
+@api_router.get("/orders/{order_id}/debt", dependencies=[Depends(require_suppliers_module)])
+async def get_merchant_order_debt(order_id: str, user: User = Depends(require_procurement_access("read"))):
+    order = await _merchant_order_for_debt(order_id, user)
+    return await _debt_for_order(order)
+
+
+@api_router.post("/orders/{order_id}/payments", dependencies=[Depends(require_suppliers_module)])
+async def record_merchant_supplier_payment(
+    order_id: str, data: SupplierPaymentCreate, request: Request,
+    user: User = Depends(require_procurement_access("write")),
+):
+    """Paiement partiel ou total du commerçant, montant explicite."""
+    order = await _merchant_order_for_debt(order_id, user)
+    debt = await _record_supplier_payment(
+        order, data, user, "merchant",
+        idempotency_key=request.headers.get("X-Idempotency-Key"))
+    return {"message": "Paiement enregistré", "debt": debt}
+
+
+@api_router.post("/orders/{order_id}/mark-paid", dependencies=[Depends(require_suppliers_module)])
+async def mark_merchant_order_paid(
+    order_id: str, data: SupplierPaymentCreate, request: Request,
+    user: User = Depends(require_procurement_access("write")),
+):
+    """Marquer payée : le montant envoyé doit être le reste exact affiché."""
+    order = await _merchant_order_for_debt(order_id, user)
+    debt = await _debt_for_order(order)
+    if supplier_debt.valid_payment_amount(data.amount) != debt["remaining_amount"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Le reste dû est de {debt['remaining_amount']:.0f} : "
+                   "confirmez ce montant exact pour marquer la commande payée")
+    updated = await _record_supplier_payment(
+        order, data, user, "merchant",
+        idempotency_key=request.headers.get("X-Idempotency-Key"))
+    return {"message": "Commande marquée payée", "debt": updated}
+
+
+@api_router.post("/orders/{order_id}/credit-notes/{credit_note_id}/apply",
+                 dependencies=[Depends(require_suppliers_module)])
+async def apply_credit_note_to_order(
+    order_id: str, credit_note_id: str, data: SupplierCreditNoteApply,
+    request: Request, user: User = Depends(require_procurement_access("write")),
+):
+    """Utiliser un avoir fournisseur sur le reste dû de cette commande."""
+    order = await _merchant_order_for_debt(order_id, user)
+    debt = await _apply_credit_note_to_order(
+        order, credit_note_id, data, user,
+        idempotency_key=request.headers.get("X-Idempotency-Key"))
+    return {"message": "Avoir utilisé", "debt": debt}
+
+
+@api_router.get("/orders/{order_id}/credit-notes", dependencies=[Depends(require_suppliers_module)])
+async def get_order_credit_notes(order_id: str, user: User = Depends(require_procurement_access("read"))):
+    """Avoirs utilisables sur cette commande : même fournisseur, actifs."""
+    order = await _merchant_order_for_debt(order_id, user)
+    notes = await db.credit_notes.find(
+        {"user_id": order.get("user_id"), "supplier_id": order.get("supplier_id"),
+         "type": "supplier", "status": "active"}, {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    for note in notes:
+        note["available_amount"] = supplier_debt.credit_note_available(note)
+    return {"items": [note for note in notes if note["available_amount"] > 0]}
+
+
+@api_router.post("/orders/{order_id}/items/{item_id}/price-proposals",
+                 dependencies=[Depends(require_suppliers_module)])
+async def propose_merchant_price_change(
+    order_id: str, item_id: str, data: SupplierPriceProposalCreate,
+    user: User = Depends(require_procurement_access("write")),
+):
+    order = await _merchant_order_for_debt(order_id, user)
+    return await _propose_price_change(order, item_id, data, user, "merchant")
+
+
+@api_router.post("/orders/{order_id}/price-proposals/{change_id}/decision",
+                 dependencies=[Depends(require_suppliers_module)])
+async def decide_merchant_price_change(
+    order_id: str, change_id: str, data: SupplierPriceProposalDecision,
+    user: User = Depends(require_procurement_access("write")),
+):
+    order = await _merchant_order_for_debt(order_id, user)
+    return await _decide_price_change(order, change_id, data.accept, user, "merchant")
+
+
+@api_router.get("/supplier/orders/{order_id}/debt")
+async def get_supplier_order_debt(order_id: str, user: User = Depends(require_supplier)):
+    order = await _supplier_order_for_debt(order_id, user)
+    return await _debt_for_order(order)
+
+
+@api_router.post("/supplier/orders/{order_id}/payments")
+async def record_supplier_received_payment(
+    order_id: str, data: SupplierPaymentCreate, request: Request,
+    user: User = Depends(require_supplier),
+):
+    """Paiement reçu, enregistré par le fournisseur dans le même registre."""
+    order = await _supplier_order_for_debt(order_id, user)
+    debt = await _record_supplier_payment(
+        order, data, user, "supplier",
+        idempotency_key=request.headers.get("X-Idempotency-Key"))
+    return {"message": "Paiement enregistré", "debt": debt}
+
+
+@api_router.post("/supplier/orders/{order_id}/mark-paid")
+async def mark_supplier_order_paid(
+    order_id: str, data: SupplierPaymentCreate, request: Request,
+    user: User = Depends(require_supplier),
+):
+    order = await _supplier_order_for_debt(order_id, user)
+    debt = await _debt_for_order(order)
+    if supplier_debt.valid_payment_amount(data.amount) != debt["remaining_amount"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Le reste dû est de {debt['remaining_amount']:.0f} : "
+                   "confirmez ce montant exact pour marquer la commande payée")
+    updated = await _record_supplier_payment(
+        order, data, user, "supplier",
+        idempotency_key=request.headers.get("X-Idempotency-Key"))
+    return {"message": "Commande marquée payée", "debt": updated}
+
+
+@api_router.post("/supplier/orders/{order_id}/items/{item_id}/price-proposals")
+async def propose_supplier_price_change(
+    order_id: str, item_id: str, data: SupplierPriceProposalCreate,
+    user: User = Depends(require_supplier),
+):
+    order = await _supplier_order_for_debt(order_id, user)
+    return await _propose_price_change(order, item_id, data, user, "supplier")
+
+
+@api_router.post("/supplier/orders/{order_id}/price-proposals/{change_id}/decision")
+async def decide_supplier_price_change(
+    order_id: str, change_id: str, data: SupplierPriceProposalDecision,
+    user: User = Depends(require_supplier),
+):
+    order = await _supplier_order_for_debt(order_id, user)
+    return await _decide_price_change(order, change_id, data.accept, user, "supplier")
+
 
 # ===================== DASHBOARD ROUTE =====================
 # DUPLICATE REMOVED: a simpler version of GET /dashboard was here (used require_permission("stock","read"),
@@ -35193,7 +35871,7 @@ async def get_grand_livre(
 ):
     """
     Returns a unified chronological ledger of all financial transactions:
-    sales (income), expenses (outflow), stock losses, and delivered supplier orders.
+    sales (income), expenses (outflow), stock losses, and supplier payments really paid.
     Each entry includes: date, type, reference, description, amount_in, amount_out, running_balance.
     """
     user_id = get_owner_id(user)
@@ -35294,23 +35972,42 @@ async def get_grand_livre(
             "amount_out": loss_val,
         })
 
-    # 4. DELIVERED SUPPLIER ORDERS â†’ outflow (purchase cost)
-    orders = await db.orders.find({
-        **{k: v for k, v in base_q.items() if k != "store_id"},
-        "status": {"$in": ["delivered", "received", "partially_received", "partial"]},
-        "updated_at": date_filter
-    }).to_list(1000)
-    for o in orders:
-        amount = o.get("total_amount", 0) or 0
+    # 4. PAIEMENTS FOURNISSEURS RÉELS -> sortie d'argent (bloc 3).
+    # Une commande livrée mais impayée n'est pas de l'argent dépensé, et
+    # un avoir utilisé non plus : seul l'argent réellement payé entre au
+    # grand livre, à la date et avec le moyen du paiement.
+    supplier_payments = await db.supplier_order_payments.find({
+        "merchant_user_id": user_id,
+        "kind": "payment",
+        "paid_at": date_filter,
+    }, {"_id": 0}).to_list(5000)
+    paid_order_ids = list({entry.get("order_id") for entry in supplier_payments if entry.get("order_id")})
+    paid_orders = await db.orders.find(
+        {"order_id": {"$in": paid_order_ids}, "user_id": user_id},
+        {"_id": 0, "order_id": 1, "supplier_id": 1, "supplier_user_id": 1}).to_list(1000) \
+        if paid_order_ids else []
+    fiche_ids = list({order.get("supplier_id") for order in paid_orders if order.get("supplier_id")})
+    fiches = await db.suppliers.find(
+        {"supplier_id": {"$in": fiche_ids}, "user_id": user_id},
+        {"_id": 0, "supplier_id": 1, "name": 1}).to_list(1000) if fiche_ids else []
+    fiche_name = {fiche.get("supplier_id"): fiche.get("name") for fiche in fiches}
+    order_supplier_name = {
+        order.get("order_id"): fiche_name.get(order.get("supplier_id")) or "Fournisseur"
+        for order in paid_orders
+    }
+    for entry in supplier_payments:
+        if store_id and entry.get("store_id") and entry.get("store_id") != store_id:
+            continue
+        paid_at = entry.get("paid_at") or entry.get("created_at") or now
         entries.append({
-            "date": o.get("updated_at", o.get("created_at", now)).isoformat() if hasattr(o.get("updated_at", now), "isoformat") else str(o.get("updated_at", "")),
-            "type": "Achat Fournisseur",
-            "type_code": "purchase",
-            "reference": ("ACH-" + o.get("order_id", "")[-6:].upper()) if o.get("order_id") else "ACH-???",
-            "description": f"Commande — {o.get('supplier_name', o.get('notes', 'Fournisseur')[:30] if o.get('notes') else 'Fournisseur')}",
-            "payment_method": "",
+            "date": paid_at.isoformat() if hasattr(paid_at, "isoformat") else str(paid_at),
+            "type": "Paiement Fournisseur",
+            "type_code": "supplier_payment",
+            "reference": ("PAY-" + entry.get("payment_id", "")[-6:].upper()) if entry.get("payment_id") else "PAY-???",
+            "description": f"Paiement — {order_supplier_name.get(entry.get('order_id'), 'Fournisseur')} — commande {entry.get('order_id') or ''}".strip(),
+            "payment_method": entry.get("method") or "",
             "amount_in": 0,
-            "amount_out": round(amount, 2),
+            "amount_out": round(entry.get("amount") or 0, 2),
         })
 
     # Sort all entries chronologically
@@ -35468,6 +36165,44 @@ async def mark_all_supplier_notifications_read(user: User = Depends(require_auth
         {"user_id": owner_id, "is_read": False}, {"$set": {"is_read": True}})
     return {"message": "Notifications marquées comme lues"}
 
+def _validate_supplier_payment_config(data: SupplierProfileCreate, user: User,
+                                      existing: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Comptes Wave/Orange Money du fournisseur : Sénégal seulement,
+    configurés par le propriétaire du compte, formats contrôlés."""
+    payload = data.model_dump()
+    fields = ("wave_phone", "wave_name", "wave_link", "orange_money_phone",
+              "orange_money_name", "orange_money_merchant_code")
+    for field in fields:
+        if payload.get(field) is None:
+            # Champ absent (ancien client) : on garde la configuration
+            # existante au lieu de l'effacer en silence.
+            payload[field] = (existing or {}).get(field) or ""
+    if any(str(payload.get(field) or "").strip() for field in fields):
+        if str(user.country_code or "").upper() != "SN" or \
+                str(user.currency or "XOF").upper() != "XOF":
+            raise HTTPException(
+                status_code=400,
+                detail="Wave et Orange Money sont proposés seulement aux fournisseurs du Sénégal, en FCFA")
+    try:
+        for field in ("wave_phone", "orange_money_phone"):
+            raw = str(payload.get(field) or "").strip()
+            if raw:
+                normalized = ecommerce_payment.wallet_phone(raw)
+                if not normalized or not normalized.startswith("+221"):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Indiquez un numéro sénégalais valide pour le compte de paiement")
+                payload[field] = normalized
+        if str(payload.get("wave_link") or "").strip():
+            payload["wave_link"] = ecommerce_payment.wave_link(payload["wave_link"]) or ""
+        if str(payload.get("orange_money_merchant_code") or "").strip():
+            payload["orange_money_merchant_code"] = \
+                ecommerce_payment.merchant_code(payload["orange_money_merchant_code"]) or ""
+    except PaymentError as exc:
+        raise HTTPException(status_code=400, detail=exc.message)
+    return payload
+
+
 @api_router.get("/supplier/profile")
 async def get_supplier_profile(user: User = Depends(require_supplier)):
     profile = await db.supplier_profiles.find_one({"user_id": user.user_id}, {"_id": 0})
@@ -35483,7 +36218,7 @@ async def create_supplier_profile(data: SupplierProfileCreate, user: User = Depe
     legal_errors = invoice_legal.validate_invoice_legal_fields(data.model_dump())
     if legal_errors:
         raise HTTPException(status_code=400, detail=" ".join(legal_errors))
-    profile = SupplierProfile(**data.model_dump(), user_id=user.user_id)
+    profile = SupplierProfile(**_validate_supplier_payment_config(data, user), user_id=user.user_id)
     await db.supplier_profiles.insert_one(profile.model_dump())
     return profile
 
@@ -35492,7 +36227,9 @@ async def update_supplier_profile(data: SupplierProfileCreate, user: User = Depe
     legal_errors = invoice_legal.validate_invoice_legal_fields(data.model_dump())
     if legal_errors:
         raise HTTPException(status_code=400, detail=" ".join(legal_errors))
-    update_dict = data.model_dump()
+    existing_profile = await db.supplier_profiles.find_one(
+        {"user_id": user.user_id}, {"_id": 0})
+    update_dict = _validate_supplier_payment_config(data, user, existing_profile)
     update_dict["updated_at"] = datetime.now(timezone.utc)
     result = await db.supplier_profiles.find_one_and_update(
         {"user_id": user.user_id},
@@ -35941,6 +36678,7 @@ async def get_supplier_orders(
         if len(items) > 3:
             order["items_preview"].append(f"+{len(items)-3} autres")
 
+    await _enrich_orders_debt(orders)
     return orders
 
 @api_router.put("/supplier/orders/{order_id}/status")
@@ -36023,6 +36761,9 @@ class SupplierInvoiceCreate(BaseModel):
     client_name: Optional[str] = None
     invoice_number: Optional[str] = None
     notes: Optional[str] = None
+    # Échéance explicite ; à défaut, le délai configuré dans le profil
+    # fournisseur (invoice_payment_due_days), jamais un délai inventé.
+    due_date: Optional[datetime] = None
     items: List[Dict[str, Any]] = []
 
 class SupplierInvoiceOut(BaseModel):
@@ -36068,10 +36809,43 @@ class SupplierInvoiceOut(BaseModel):
 
 @api_router.get("/supplier/invoices")
 async def get_supplier_invoices_list(user: User = Depends(require_supplier)):
-    """List all invoices created by this supplier"""
+    """Factures du fournisseur, y compris celles enregistrées par le
+    commerçant sur ses commandes : même facture et même dette (bloc 3)."""
     invoices = await db.supplier_generated_invoices.find(
         {"supplier_user_id": user.user_id}, {"_id": 0}
     ).sort("created_at", -1).to_list(200)
+    my_orders = await db.orders.find(
+        {"supplier_user_id": user.user_id, "is_connected": True},
+        {"_id": 0}).to_list(1000)
+    order_by_id = {order.get("order_id"): order for order in my_orders}
+    known_orders = {invoice.get("order_id") for invoice in invoices if invoice.get("order_id")}
+    if order_by_id:
+        recorded = await db.supplier_invoices.find(
+            {"order_id": {"$in": list(order_by_id)}}, {"_id": 0}
+        ).sort("created_at", -1).to_list(200)
+        for invoice in recorded:
+            if invoice.get("order_id") in known_orders:
+                continue
+            order = order_by_id.get(invoice.get("order_id")) or {}
+            invoices.append({
+                **invoice,
+                "supplier_user_id": user.user_id,
+                "shopkeeper_user_id": order.get("user_id"),
+                "total_amount": invoice.get("amount"),
+            })
+    invoices.sort(key=lambda invoice: str(invoice.get("created_at") or ""), reverse=True)
+    for invoice in invoices:
+        order = order_by_id.get(invoice.get("order_id"))
+        if order:
+            debt = await _debt_for_order(order)
+        else:
+            debt = supplier_debt.compute_debt(
+                {"order_id": None, "status": "pending"}, invoice, [])
+            debt["payment_options"] = await _supplier_payment_options_for_order(
+                {"supplier_user_id": user.user_id})
+        invoice["debt"] = debt
+        invoice["status"] = debt["payment_status"]
+        invoice["due_date"] = debt["due_date"]
     return invoices
 
 @api_router.post("/supplier/invoices")
@@ -36096,11 +36870,9 @@ async def create_supplier_invoice_from_order(data: SupplierInvoiceCreate, user: 
         if not order:
             raise HTTPException(status_code=404, detail="Order not found")
 
-        existing = await db.supplier_generated_invoices.find_one(
-            {"order_id": data.order_id, "supplier_user_id": user.user_id}
-        )
+        existing = await _supplier_invoice_for_order(order)
         if existing:
-            raise HTTPException(status_code=400, detail="Invoice already exists for this order")
+            raise HTTPException(status_code=400, detail="Une facture existe déjà pour cette commande")
 
         items = await db.order_items.find(
             {"order_id": data.order_id}, {"_id": 0}
@@ -36158,6 +36930,9 @@ async def create_supplier_invoice_from_order(data: SupplierInvoiceCreate, user: 
         "items": normalized_items,
         "total_amount": round(order_total, 2),
         "status": "unpaid",
+        "due_date": data.due_date or (
+            datetime.now(timezone.utc) + timedelta(days=int((profile or {}).get("invoice_payment_due_days")))
+            if (profile or {}).get("invoice_payment_due_days") else None),
         "notes": data.notes,
         "invoice_business_name": (profile or {}).get("invoice_business_name") or (profile or {}).get("company_name") or user.name,
         "invoice_business_address": (profile or {}).get("invoice_business_address") or (profile or {}).get("address") or "",
@@ -36183,29 +36958,64 @@ async def create_supplier_invoice_from_order(data: SupplierInvoiceCreate, user: 
             actor_name=invoice.get("invoice_business_name") or user.name,
             order_id=data.order_id or "", invoice_number=inv_number,
             data={"invoice_id": invoice["invoice_id"]})
+    if data.order_id:
+        order_doc = await db.orders.find_one({"order_id": data.order_id}, {"_id": 0})
+        if order_doc:
+            invoice["debt"] = await _debt_for_order(order_doc)
+            invoice["due_date"] = invoice["debt"]["due_date"]
     return invoice
 
 @api_router.put("/supplier/invoices/{invoice_id}/status")
 async def update_supplier_invoice_status(invoice_id: str, status_data: dict, user: User = Depends(require_supplier)):
-    """Mark invoice as paid/partial/unpaid"""
+    """Compatibilité : « payée » ou « partielle » enregistrent un vrai
+    paiement (montant et moyen obligatoires) dans le registre partagé ;
+    le statut résulte de la dette, il ne se déclare plus (bloc 3)."""
     new_status = status_data.get("status", "")
     if new_status not in ("paid", "unpaid", "partial"):
-        raise HTTPException(status_code=400, detail="Invalid status")
+        raise HTTPException(status_code=400, detail="Statut inconnu")
     invoice = await db.supplier_generated_invoices.find_one(
         {"invoice_id": invoice_id, "supplier_user_id": user.user_id}, {"_id": 0})
     if not invoice:
-        raise HTTPException(status_code=404, detail="Invoice not found")
-    await db.supplier_generated_invoices.update_one(
-        {"invoice_id": invoice_id, "supplier_user_id": user.user_id},
-        {"$set": {"status": new_status}}
-    )
-    if invoice.get("shopkeeper_user_id"):
-        await _notify_supplier_event(
-            invoice["shopkeeper_user_id"], "invoice_status",
-            actor_name=user.name, order_id=invoice.get("order_id") or "",
-            invoice_number=invoice.get("invoice_number") or "",
-            data={"invoice_id": invoice_id, "status": new_status})
-    return {"message": "Status updated"}
+        invoice = await db.supplier_invoices.find_one(
+            {"invoice_id": invoice_id}, {"_id": 0})
+        if invoice and invoice.get("order_id"):
+            order_check = await db.orders.find_one(
+                {"order_id": invoice["order_id"], "supplier_user_id": user.user_id},
+                {"_id": 0, "order_id": 1})
+            if not order_check:
+                invoice = None
+        else:
+            invoice = None
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Facture introuvable")
+    if new_status == "unpaid":
+        raise HTTPException(
+            status_code=400,
+            detail="Un paiement enregistré ne s'efface pas : la dette garde sa trace des deux côtés")
+    if not invoice.get("order_id"):
+        raise HTTPException(
+            status_code=400,
+            detail="Cette facture n'est rattachée à aucune commande : enregistrez le paiement depuis la commande")
+    order = await _supplier_order_for_debt(invoice["order_id"], user)
+    amount = status_data.get("amount")
+    method = status_data.get("method")
+    if amount is None or not method:
+        raise HTTPException(
+            status_code=400,
+            detail="Indiquez le montant réellement reçu et son moyen de paiement")
+    debt = await _debt_for_order(order)
+    if new_status == "paid" and supplier_debt.valid_payment_amount(amount) != debt["remaining_amount"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Le reste dû est de {debt['remaining_amount']:.0f} : "
+                   "confirmez ce montant exact pour marquer la facture payée")
+    updated = await _record_supplier_payment(
+        order,
+        SupplierPaymentCreate(amount=amount, method=method,
+                              note=status_data.get("note")),
+        user, "supplier")
+    return {"message": "Paiement enregistré", "debt": updated,
+            "status": updated["payment_status"]}
 
 # ===================== MARKETPLACE ROUTES (CAS 1) =====================
 

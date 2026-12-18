@@ -55,6 +55,7 @@ import { generateAndSharePdf, generatePurchaseOrderPdf } from '../../utils/pdfRe
 import { formatCurrency, formatCurrencyDecimal, formatMinorCurrency, formatUserCurrency, formatNumber } from '../../utils/format';
 import DenkmaShipModal from '../../components/DenkmaShipModal';
 import BoxtalOrderCard from '../../components/BoxtalOrderCard';
+import SupplierDebtCard from '../../components/SupplierDebtCard';
 import { boxtalDelivery } from '../../utils/boxtalShipping';
 import { canConfirmPayment, canRefundStripe, canUndoPayment, deliveryPaymentQuestion, minorToEuroInput, nextStep, orderStatusLabel, parseEuroToMinor, paymentState, stripeCancelBlocked, stripePaidMinor, stripeRefundRemainingMinor, stripeRefundedMinor, unpaidReadyWarning } from '../../utils/orderPayment';
 import { ActionGlow, OrderActionButton } from '../../components/EcommerceOrderUi';
@@ -2288,6 +2289,16 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                     <Text style={styles.totalValue}>{formatCurrency(detailOrder.total_amount, user?.currency)}</Text>
                   </View>
 
+                  {/* Dette partagée : même vérité des deux côtés (bloc 3) */}
+                  <SupplierDebtCard
+                    orderId={detailOrder.order_id}
+                    role="merchant"
+                    initialDebt={detailOrder.debt}
+                    items={detailOrder.items}
+                    orderStatus={detailOrder.status}
+                    onChanged={() => void loadData()}
+                  />
+
                   {/* PDF Share Button */}
                   <TouchableOpacity
                     style={[styles.sharePdfBtn, sharingPdf && { opacity: 0.7 }]}
@@ -3372,4 +3383,4 @@ const getStyles = (colors: any, glassStyle: any, ecommerceWorkspace = false) => 
     marginBottom: Spacing.md,
   },
 });
-
+

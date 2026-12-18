@@ -2,6 +2,7 @@
 
 import { useFeedback } from './ui/Feedback';
 import Button from './ui/Button';
+import SupplierDebtCard from './SupplierDebtCard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDateFormatter } from '../hooks/useDateFormatter';
@@ -935,7 +936,7 @@ export default function Suppliers() {
             const created = await suppliersApi.createInvoice(selectedSupplier.supplier_id, {
                 invoice_number: invoiceForm.invoice_number.trim(),
                 amount: Number(invoiceForm.amount),
-                status: invoiceForm.status || 'unpaid',
+                status: 'unpaid',
                 due_date: invoiceForm.due_date ? new Date(invoiceForm.due_date).toISOString() : undefined,
                 order_id: invoiceForm.order_id || undefined,
                 notes: invoiceForm.notes.trim() || undefined,
@@ -1532,6 +1533,7 @@ export default function Suppliers() {
                 { label: t('guide.suppliers.btn_new_order', "Nouvelle commande"), description: t('guide.suppliers.btn_new_order_desc', "Choisissez un fournisseur, ajoutez les lignes utiles, renseignez la date de livraison prévue et les notes, puis générez le bon de commande. Cette date sert au suivi et à la lecture des retards."), type: 'button' as const },
                 { label: t('guide.suppliers.order_status', "Vue Bons de commande"), description: t('guide.suppliers.order_status_desc', "Cette vue sert à suivre les commandes en attente, confirmées, expédiées, livrées ou annulées. Ouvrez le détail pour voir les lignes, partager le PDF, confirmer une livraison ou lancer un retour."), type: 'info' as const },
                 { label: t('guide.suppliers.orders_returns', "Vue Retours et avoirs"), description: t('guide.suppliers.orders_returns_desc', "Basculez sur cette vue pour créer un retour fournisseur, suivre son statut, puis vérifier l'avoir généré une fois le retour finalisé. Utilisez-la dès qu'une livraison est incomplète, abîmée ou non conforme."), type: 'button' as const },
+                { label: t('guide.suppliers.shared_debt', "Dette partagée"), description: t('guide.suppliers.shared_debt_desc', "Ouvrez une commande pour voir la même dette que le fournisseur : facture, échéance, payé, avoirs utilisés et reste. Enregistrez chaque paiement partiel avec son montant et son moyen, utilisez un avoir, ou marquez payée en confirmant le reste exact. Wave et Orange Money ne sont proposés qu'au Sénégal, si le fournisseur a configuré ses comptes."), type: 'info' as const },
                 { label: t('guide.suppliers.invoice_import', "Importer une facture"), description: t('guide.suppliers.invoice_import_desc', "Importez une facture fournisseur depuis votre ordinateur pour préremplir les informations essentielles. Si des lignes correspondent à votre catalogue, vous pouvez préparer plus vite la commande associée."), type: 'button' as const },
             ],
         },
@@ -3478,6 +3480,16 @@ export default function Suppliers() {
                                 </div>
                             </div>
 
+                            {/* Dette partagée : même vérité des deux côtés (bloc 3) */}
+                            <SupplierDebtCard
+                                orderId={selectedOrder.order_id}
+                                role="merchant"
+                                initialDebt={selectedOrder.debt}
+                                items={selectedOrder.items}
+                                orderStatus={selectedOrder.status}
+                                onChanged={() => void openOrderDetails(selectedOrder.order_id)}
+                            />
+
                             {/* Partial Reception Form */}
                             {(['shipped', 'partially_delivered'].includes(selectedOrder.status)) && (
                                 <div className="bg-indigo-500/5 border border-indigo-500/10 p-6 rounded-2xl space-y-4">
@@ -4188,15 +4200,7 @@ export default function Suppliers() {
                                         </div>
                                         <div className="space-y-2">
                                             <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Statut</label>
-                                            <select
-                                                value={invoiceForm.status}
-                                                onChange={(e) => setInvoiceForm((current) => ({ ...current, status: e.target.value as 'paid' | 'unpaid' | 'partial' }))}
-                                                className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none transition-all focus:border-primary/40"
-                                            >
-                                                <option value="unpaid">Impayée</option>
-                                                <option value="partial">Partielle</option>
-                                                <option value="paid">Payée</option>
-                                            </select>
+                                            <p className="text-sm text-slate-400 py-3">Impayée à la création : le statut résulte des paiements enregistrés sur la commande.</p>
                                         </div>
                                         <div className="space-y-2">
                                             <label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Echeance</label>
@@ -4271,9 +4275,12 @@ export default function Suppliers() {
                                                         {invoice.due_date && <p className="text-[10px] text-slate-500">Echeance {new Date(invoice.due_date).toLocaleDateString()}</p>}
                                                     </div>
                                                 </td>
-                                                <td className="px-4 py-3 text-right font-bold text-white">{formatCurrency(invoice.amount || 0)}</td>
+                                                <td className="px-4 py-3 text-right font-bold text-white">
+                                                    <div>{formatCurrency(invoice.amount || invoice.debt?.total_amount || 0)}</div>
+                                                    {invoice.debt && <div className="text-[10px] font-semibold text-slate-400">Payé {formatCurrency(invoice.debt.paid_amount)} · Reste {formatCurrency(invoice.debt.remaining_amount)}</div>}
+                                                </td>
                                                 <td className="px-4 py-3 text-center">
-                                                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${invoice.status === 'paid' ? 'bg-emerald-500/10 text-emerald-400' : invoice.status === 'partial' ? 'bg-amber-500/10 text-amber-400' : 'bg-rose-500/10 text-rose-400'}`}>{invoice.status}</span>
+                                                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${invoice.status === 'paid' ? 'bg-emerald-500/10 text-emerald-400' : invoice.status === 'partial' ? 'bg-amber-500/10 text-amber-400' : 'bg-rose-500/10 text-rose-400'}`}>{invoice.status === 'paid' ? 'Payée' : invoice.status === 'partial' ? 'Partielle' : 'Impayée'}</span>
                                                 </td>
                                             </tr>
                                         ))}

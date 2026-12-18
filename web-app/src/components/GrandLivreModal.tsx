@@ -104,7 +104,7 @@ export default function GrandLivreModal({ isOpen, onClose, period, startDate, en
                 {
                     name: 'Dépenses & Pertes',
                     columns: cols,
-                    data: data.entries.filter((e: any) => ['expense', 'loss', 'purchase'].includes(e.type_code)),
+                    data: data.entries.filter((e: any) => ['expense', 'loss', 'supplier_payment'].includes(e.type_code)),
                     summaryRows: [['TOTAL SORTIES', data.total_out]],
                 },
             ],

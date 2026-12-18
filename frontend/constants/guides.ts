@@ -343,6 +343,11 @@ export const GUIDES: Record<string, { title: string; steps: GuideStep[] }> = {
                 icon: "document-text-outline",
                 title: 'guide_content.suppliers.s6.t',
                 description: 'guide_content.suppliers.s6.d'
+            },
+            {
+                icon: "cash-outline",
+                title: 'guide_content.suppliers.s7.t',
+                description: 'guide_content.suppliers.s7.d'
             }
         ]
     },

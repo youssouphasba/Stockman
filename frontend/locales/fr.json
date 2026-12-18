@@ -6416,7 +6416,11 @@
       },
       "s6": {
         "t": "Factures fournisseur",
-        "d": "Ajoutez une facture liée au fournisseur ou à une commande pour garder un historique d'achat plus propre et retrouver plus facilement ce qui a été reçu ou payé."
+        "d": "Ajoutez une facture liée au fournisseur ou à une commande : elle naît impayée, porte son échéance, et son statut résulte des paiements enregistrés sur la dette partagée."
+      },
+      "s7": {
+        "t": "Dette partagée",
+        "d": "Chaque commande affiche la même dette des deux côtés : facture, échéance, montant payé, avoirs utilisés et reste à payer. Enregistrez chaque paiement partiel avec son montant et son moyen, ou marquez la commande payée en confirmant le reste exact. Wave et Orange Money ne sont proposés qu'au Sénégal, si le fournisseur a configuré ses comptes. Un prix unitaire ne change qu'avec l'accord tracé de l'autre côté, avant expédition et facture."
       }
     },
     "onlineOrders": {
