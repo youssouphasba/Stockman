@@ -126,6 +126,8 @@ REFERENCE_RATES_META: Dict[str, Any] = {
     "route": "FR-FR",
     "as_of": "2026-11",
     "review_by": "2027-01",
+    "official_url": "https://www.boxtal.com/fr/fr/tarifs-expedition",
+    "official_grid_pdf_url": "https://resource.boxtal.com/documents/tarifs/tarifs-boxtal.pdf",
     "sources": [
         "https://www.boxtal.com/fr/fr/tarifs-expedition",
         "https://www.boxtal.com/fr/fr/blog/2025/12/offres-transporteurs-ce-qui-change-en-2026",

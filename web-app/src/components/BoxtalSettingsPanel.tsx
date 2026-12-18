@@ -440,6 +440,27 @@ export default function BoxtalSettingsPanel({ canEdit, readOnlyMessage, onNotice
 
                             <p className="text-xs leading-5 text-slate-400">{t('boxtal_settings.reference_note')}</p>
 
+                            <div className="space-y-3">
+                                <p className="text-sm font-bold text-white">{t('boxtal_settings.rate_grid_title')}</p>
+                                <p className="text-xs leading-5 text-slate-400">{t('boxtal_settings.rate_grid_desc')}</p>
+                                {(['relay', 'home'] as const).map((mode) => (
+                                    <div key={mode} className="space-y-1">
+                                        <p className="text-sm font-semibold text-white">{t(mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home')}</p>
+                                        {catalog.filter((offer) => offer.mode === mode).map((offer) => (
+                                            <p key={offer.code} className="text-xs text-slate-400">{offer.label} — {referenceCostText(offer)}</p>
+                                        ))}
+                                    </div>
+                                ))}
+                                <a
+                                    href={status?.reference_rates_meta?.official_grid_pdf_url || 'https://resource.boxtal.com/documents/tarifs/tarifs-boxtal.pdf'}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-block text-sm font-bold text-emerald-300 underline"
+                                >
+                                    {t('boxtal_settings.rate_grid_official')}
+                                </a>
+                            </div>
+
                             <div className="space-y-4">
                                 <div>
                                     <p className="text-sm font-bold text-white">{t('boxtal_settings.grids_title')}</p>

@@ -763,6 +763,9 @@ class BoxtalServiceTest(unittest.TestCase):
         self.assertEqual(meta["as_of"], "2026-11")
         self.assertEqual(meta["review_by"], "2027-01")
         self.assertTrue(any("boxtal.com" in source for source in meta["sources"]))
+        self.assertEqual(meta["official_url"], "https://www.boxtal.com/fr/fr/tarifs-expedition")
+        self.assertEqual(meta["official_grid_pdf_url"],
+                         "https://resource.boxtal.com/documents/tarifs/tarifs-boxtal.pdf")
 
 
 if __name__ == "__main__":
