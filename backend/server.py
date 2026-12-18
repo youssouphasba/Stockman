@@ -10196,6 +10196,10 @@ class AdminBoxtalSandboxPilotRequest(BaseModel):
     enabled: bool
 
 
+class AdminStripeTestPilotRequest(BaseModel):
+    enabled: bool
+
+
 @admin_router.put("/users/{user_id}/boxtal-sandbox-pilot")
 async def admin_set_boxtal_sandbox_pilot(user_id: str, data: AdminBoxtalSandboxPilotRequest, admin: User = Depends(require_admin_access)):
     """Autoriser (ou retirer) le pilote sandbox Boxtal pour une boutique.
