@@ -6,9 +6,10 @@ et la réservation rendue. Après une interruption, la réservation expire et le
 là où il s'était arrêté : une sortie de stock déjà écrite pour cette commande n'est pas refaite,
 et la vente garde le même identifiant.
 
-Une commande payée réserve ses articles : ils sortent du stock dès la confirmation du paiement,
-avec la même référence que la sortie faite à la livraison. La livraison ne les sort donc pas une
-seconde fois. Si la commande est annulée ou si le paiement est retiré avant la livraison, la
+Une commande réserve ses articles dès sa création (voir ecommerce_reservation pour l'échéance
+des impayées) : ils sortent du stock disponible avec la même référence que la sortie faite à la
+livraison. La livraison ne les sort donc pas une seconde fois, et la confirmation du paiement ne
+fait que lever l'échéance. Si la commande est annulée, refusée ou expirée avant la livraison, la
 sortie est marquée « libérée » (released_at) et le stock revient.
 """
 
@@ -193,7 +194,8 @@ async def convert(
         await record_sale(sale_id, previous, lines)
     await db.ecommerce_orders.update_one(
         claim,
-        {"$set": {"status": "delivered", "sale_id": sale_id, "delivered_at": clock(), "updated_at": clock()}, "$unset": {"sale_claim": ""}},
+        {"$set": {"status": "delivered", "sale_id": sale_id, "delivered_at": clock(), "updated_at": clock()},
+         "$unset": {"sale_claim": "", "stock_reservation_expires_at": ""}},
     )
     updated: Optional[Dict[str, Any]] = await db.ecommerce_orders.find_one(key, {"_id": 0})
     return updated or dict(previous)
@@ -207,10 +209,13 @@ async def reserve(
     store_id: str,
     record_movement: RecordMovement,
     clock: Callable[[], datetime] = _now,
+    expires_at: Optional[datetime] = None,
 ) -> bool:
-    """Commande payée, pas encore livrée : ses articles sortent du stock tout de suite, pour qu'une
-    vente en caisse ne les prenne pas. Renvoie True si la commande a des articles réservés.
-    Lève SaleError si un article manque : rien n'est alors réservé."""
+    """Commande créée ou payée, pas encore livrée : ses articles sortent du stock tout de suite,
+    pour qu'une vente en caisse ou une autre commande ne les prenne pas. ``expires_at`` pose
+    l'échéance d'une commande impayée (None : pas d'expiration automatique). Renvoie True si la
+    commande a des articles réservés. Lève SaleError si un article manque : rien n'est réservé.
+    Rejouable : une commande déjà réservée ne sort pas son stock une seconde fois."""
     order_id = order["order_id"]
     if order.get("sale_id") or order.get("status") in CLOSED:
         return False
@@ -225,7 +230,11 @@ async def reserve(
     except SaleError:
         await db.ecommerce_orders.update_one(key, {"$unset": {"sale_claim": ""}})
         raise
-    await db.ecommerce_orders.update_one(key, {"$set": {"stock_reserved_at": clock()}, "$unset": {"sale_claim": ""}})
+    await db.ecommerce_orders.update_one(
+        key,
+        {"$set": {"stock_reserved_at": clock(), "stock_reservation_expires_at": expires_at},
+         "$unset": {"sale_claim": ""}},
+    )
     return True
 
 
@@ -281,7 +290,10 @@ async def release(
             return_product["variant_name"] = variant.get("name")
         await record_return(return_product, quantity, after - quantity, after)
         returned += 1
-    await db.ecommerce_orders.update_one({"order_id": order_id, "user_id": owner_id}, {"$unset": {"stock_reserved_at": ""}})
+    await db.ecommerce_orders.update_one(
+        {"order_id": order_id, "user_id": owner_id},
+        {"$unset": {"stock_reserved_at": "", "stock_reservation_expires_at": ""}},
+    )
     return returned
 
 

@@ -190,7 +190,7 @@ class PaymentFlowTest(unittest.TestCase):
 
     def test_the_customer_follows_the_payment_with_the_token_only(self):
         state = run(self.service.state("boutique-test", "eord_test", self.token))
-        self.assertEqual(state, {"order_number": "WEB-TEST", "order_status": "pending", "amount_due": 11500, "currency": "XOF", "method": "wave", "method_type": None, "checkout_status": None, "status": "awaiting", "refund_status": "none", "refunded_amount_minor": 0, "amount_minor": None, "dispute_status": None})
+        self.assertEqual(state, {"order_number": "WEB-TEST", "order_status": "pending", "amount_due": 11500, "currency": "XOF", "method": "wave", "method_type": None, "checkout_status": None, "status": "awaiting", "refund_status": "none", "refunded_amount_minor": 0, "amount_minor": None, "dispute_status": None, "stock_reserved": False, "reservation_expires_at": None, "cancellation_reason": None})
         for slug, order_id, token in (("boutique-test", "eord_test", "wrong"), ("autre", "eord_test", self.token), ("boutique-test", "eord_x", self.token), ("boutique-test", "eord_test", "")):
             with self.assertRaises(PaymentError) as refused:
                 run(self.service.state(slug, order_id, token))

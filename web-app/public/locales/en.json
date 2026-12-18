@@ -3522,7 +3522,15 @@
     "stripe_dispute_review_hint": "The customer is disputing this payment with their bank. Stripe is reviewing the case: follow it in your Stripe dashboard.",
     "unpaid_ready_stripe": "The customer has not paid online yet. Mark the order as ready anyway?",
     "unpaid_ready_stripe_denkma": "The customer has not paid online yet. Request the Denkma courier anyway?",
-    "step_confirm_stripe_hint": "The customer has not paid online yet: Stripe’s confirmation will arrive automatically. Only confirm if you accept preparing the order before payment."
+    "step_confirm_stripe_hint": "The customer has not paid online yet: Stripe’s confirmation will arrive automatically. Only confirm if you accept preparing the order before payment.",
+    "reservation_expired": "Expired unpaid",
+    "reservation_expired_hint": "Payment did not arrive in time: the order was cancelled automatically and its stock is available again.",
+    "reservation_none": "Stock not reserved",
+    "reservation_none_hint": "This order's items can still be sold at the till and in the shop. Turn on reservation in the payment settings to set them aside as soon as the order is placed.",
+    "reservation_until": "Stock reserved until {{when}}",
+    "reservation_until_hint": "Without confirmed payment before this deadline, the order will be cancelled and the stock put back on sale. Confirm the order to keep it longer.",
+    "reservation_held": "Stock reserved",
+    "reservation_held_hint": "The items are set aside for this customer: they can no longer be sold at the till or in the shop, and will leave stock for good on delivery."
   },
   "denkma_shipping": {
     "relay_point": "Relay point: {{name}}",

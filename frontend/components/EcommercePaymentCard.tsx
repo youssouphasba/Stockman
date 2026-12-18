@@ -13,6 +13,8 @@ export type PaymentDraft = {
   orange_money_name?: string | null;
   orange_money_merchant_code?: string | null;
   pay_on_delivery?: boolean;
+  reservation_enabled?: boolean;
+  unpaid_expiry_hours?: number;
   payment_instructions?: string | null;
 };
 
@@ -143,6 +145,35 @@ export default function EcommercePaymentCard({ draft, canEdit, styles, onChange,
         />
       </View>
       </>}
+
+      <View style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.md, padding: Spacing.md, gap: Spacing.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.settingLabel}>{t('ecommerce_payment.reserver_le_stock_des_la_commande')}</Text>
+            {hint(t('ecommerce_payment.les_articles_sont_mis_de_cote'))}
+          </View>
+          <Switch
+            value={draft.reservation_enabled !== false}
+            onValueChange={(value) => onChange({ reservation_enabled: value })}
+            disabled={!canEdit}
+            accessibilityLabel={t('ecommerce_payment.reserver_le_stock_des_la_commande')}
+          />
+        </View>
+        {draft.reservation_enabled !== false && (<>
+          <Text style={styles.settingLabel}>{t('ecommerce_payment.delai_de_paiement_heures')}</Text>
+          <TextInput
+            style={styles.input}
+            value={String(draft.unpaid_expiry_hours ?? 24)}
+            onChangeText={(value) => onChange({ unpaid_expiry_hours: Math.max(1, Math.min(168, parseInt(value.replace(/[^0-9]/g, ''), 10) || 24)) })}
+            placeholder="24"
+            placeholderTextColor={colors.textMuted}
+            keyboardType="number-pad"
+            editable={canEdit}
+            accessibilityLabel={t('ecommerce_payment.delai_de_paiement_heures')}
+          />
+          {hint(t('ecommerce_payment.passe_ce_delai_sans_paiement'))}
+        </>)}
+      </View>
 
       <TextInput
         style={[styles.input, styles.textArea]}

@@ -16,9 +16,9 @@
     "help_answer": "Use the back arrow or Next to change steps, or swipe horizontally. Scroll vertically to read longer steps. Tap the close button to exit at any time.",
     "ecommerce": {
       "orders_title": "Online orders",
-      "orders_description": "Review recent orders and filter by status. The full order history includes older orders with no date limit.",
+      "orders_description": "Review recent orders and filter them by status. Stock is reserved as soon as an order is placed: each order shows its payment deadline, and an expired unpaid order is cancelled with its stock put back on sale. The full order history includes older orders with no date limit.",
       "payment_title": "Order payments",
-      "payment_description": "Customers pay you directly. Add payment instructions in your online store settings. Once you have verified a payment, select “Payment received” in the order.",
+      "payment_description": "Customers pay you directly. Add payment instructions in your online store settings, along with stock reservation at order time and the payment deadline before automatic cancellation (24 hours by default). Once you have verified a payment, select “Payment received” in the order.",
       "mobile_money_title": "Payments with Wave and Orange Money",
       "mobile_money_description": "For stores in Senegal using CFA francs (XOF), add your Wave or Orange Money number under Payment in the site settings. When the customer selects “I’ve paid”, check that you received the money before selecting “Payment received”.",
       "delivery_title": "Prepare and deliver orders",
@@ -4542,7 +4542,15 @@
     "stripe_dispute_review_hint": "The customer is disputing this payment with their bank. Stripe is reviewing the case: follow it in your Stripe dashboard.",
     "unpaid_ready_stripe": "The customer has not paid online yet. Mark the order as ready anyway?",
     "unpaid_ready_stripe_denkma": "The customer has not paid online yet. Request the Denkma courier anyway?",
-    "step_confirm_stripe_hint": "The customer has not paid online yet: Stripe’s confirmation will arrive automatically. Only confirm if you accept preparing the order before payment."
+    "step_confirm_stripe_hint": "The customer has not paid online yet: Stripe’s confirmation will arrive automatically. Only confirm if you accept preparing the order before payment.",
+    "reservation_expired": "Expired unpaid",
+    "reservation_expired_hint": "Payment did not arrive in time: the order was cancelled automatically and its stock is available again.",
+    "reservation_none": "Stock not reserved",
+    "reservation_none_hint": "This order's items can still be sold at the till and in the shop. Turn on reservation in the payment settings to set them aside as soon as the order is placed.",
+    "reservation_until": "Stock reserved until {{when}}",
+    "reservation_until_hint": "Without confirmed payment before this deadline, the order will be cancelled and the stock put back on sale. Confirm the order to keep it longer.",
+    "reservation_held": "Stock reserved",
+    "reservation_held_hint": "The items are set aside for this customer: they can no longer be sold at the till or in the shop, and will leave stock for good on delivery."
   },
   "ecommerce_appearance": {
     "abandonner_le_brouillon": "Discard the draft?",
@@ -4693,7 +4701,11 @@
     "votre_numero_orange_money": "Your Orange Money number",
     "votre_numero_orange_money_77_123": "Your Orange Money number: 77 123 45 67",
     "votre_numero_wave": "Your Wave number",
-    "votre_numero_wave_77_123_45": "Your Wave number: 77 123 45 67"
+    "votre_numero_wave_77_123_45": "Your Wave number: 77 123 45 67",
+    "reserver_le_stock_des_la_commande": "Reserve stock as soon as the order is placed",
+    "les_articles_sont_mis_de_cote": "Items are set aside for the customer as soon as they order: they can no longer be sold at the till or in the shop.",
+    "delai_de_paiement_heures": "Payment deadline before cancellation (hours)",
+    "passe_ce_delai_sans_paiement": "After this delay without confirmed payment, the order is cancelled and the stock goes back on sale. Pay on delivery, a payment announced by the customer and an order you confirmed never expire. With Stripe, the deadline is 2 hours at most."
   },
   "ecommerce_overview": {
     "chargement_des_statistiques_e_com": "Loading online store statistics",
@@ -6126,7 +6138,6 @@
         "t": "Expiration Alerts",
         "d": "Batches expiring within 30 days are listed here. Manage your perishable products before it is too late."
       },
-        "s8": {"t": "Clear start, in Senegal in FCFA", "d": "Suppliers follow a getting-started checklist and clickable actions. The order detail shows the delivery address and phone and what happens after shipping. An old pending order always stays visible. Send the purchase order from the order screen, and merge duplicate records when the alert suggests it."},
       "s8": {
         "t": "Smart Restocking",
         "d": "The system analyzes your sales and suggests which products to reorder. If a supplier is already linked to the product, you can create an order directly. Otherwise, open the product sheet to link the right supplier before ordering."

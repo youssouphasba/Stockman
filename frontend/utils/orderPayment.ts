@@ -19,6 +19,9 @@ export type OrderPayment = {
 
 type OrderLike = {
   status?: string;
+  stock_reserved_at?: string | null;
+  stock_reservation_expires_at?: string | null;
+  cancellation_reason?: string | null;
   payment?: OrderPayment | null;
   delivery?: { provider?: string; denkma_status?: string | null; parcel_status?: string | null; collection_code?: string | null; shipped_at?: string | null; authorized_unpaid_at?: string | null } | null;
 };
@@ -261,4 +264,42 @@ export function nextStep(order: OrderLike | null | undefined): NextStep | null {
     return { action: null, label: '', hint: tr('step_denkma_hint', 'Denkma s’occupe de la livraison : la commande passera à « Livrée » toute seule.') };
   }
   return { action: 'deliver', label: tr('step_deliver', 'Livrer et créer la vente'), hint: tr('step_deliver_hint', 'Quand le client a reçu sa commande, enregistrez la vente.') };
+}
+
+// --- Réservation du stock ---------------------------------------------------------------------
+// Le stock sort du disponible dès la commande. Une commande à payer avant la livraison qui
+// reste impayée expire à l'échéance affichée : elle est annulée et le stock revient. Le
+// paiement à la livraison, un paiement déclaré et une commande prise en charge n'expirent pas.
+
+export function reservationState(order: OrderLike | null | undefined): { label: string; tone: Tone; hint: string } | null {
+  if (!order) return null;
+  if (order.status === 'cancelled' && order.cancellation_reason === 'unpaid_expired') {
+    return {
+      label: tr('reservation_expired', 'Expirée sans paiement'),
+      tone: 'danger',
+      hint: tr('reservation_expired_hint', 'Le paiement n’est pas arrivé dans le délai : la commande a été annulée automatiquement et son stock est de nouveau disponible.'),
+    };
+  }
+  if (CLOSED.includes(order.status || '')) return null;
+  if (!order.stock_reserved_at) {
+    return {
+      label: tr('reservation_none', 'Stock non réservé'),
+      tone: 'warning',
+      hint: tr('reservation_none_hint', 'Les articles de cette commande sont encore vendables en caisse et sur la boutique. Activez la réservation dans les réglages de paiement pour les mettre de côté dès la commande.'),
+    };
+  }
+  const expires = order.stock_reservation_expires_at ? new Date(order.stock_reservation_expires_at) : null;
+  if (expires && !Number.isNaN(expires.getTime()) && order.payment?.status !== 'paid' && order.payment?.status !== 'declared') {
+    const when = expires.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return {
+      label: tr('reservation_until', 'Stock réservé jusqu’au {{when}}', { when }),
+      tone: 'progress',
+      hint: tr('reservation_until_hint', 'Sans paiement confirmé avant cette échéance, la commande sera annulée et le stock remis en vente. Confirmez la commande pour la garder plus longtemps.'),
+    };
+  }
+  return {
+    label: tr('reservation_held', 'Stock réservé'),
+    tone: 'success',
+    hint: tr('reservation_held_hint', 'Les articles sont mis de côté pour ce client : ils ne sont plus vendables en caisse ni sur la boutique, et sortiront définitivement à la livraison.'),
+  };
 }

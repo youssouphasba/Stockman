@@ -121,6 +121,7 @@ import ecommerce_ads_connections
 import ecommerce_ads_campaigns
 import restaurant_payments
 import ecommerce_sale
+import ecommerce_reservation
 import ecommerce_shipping
 import ecommerce_promotions
 import product_variants
@@ -512,13 +513,39 @@ async def idempotency_middleware(request: Request, call_next):
 
     cache_key = f"idem:{request.method}:{request.url.path}:{idem_key}"
     existing = await db.idempotency_cache.find_one({"_id": cache_key})
-    if existing:
+    if existing and existing.get("body") is not None:
         return JSONResponse(
             status_code=existing.get("status_code", 200),
             content=existing.get("body"),
         )
+    # Réclamation atomique : deux envois simultanés avec la même clé (double clic,
+    # nouvel essai réseau) n'exécutent la mutation qu'une fois ; le second attend
+    # la réponse du premier au lieu de créer un doublon, par exemple une commande
+    # qui réserverait le stock une seconde fois.
+    try:
+        await db.idempotency_cache.insert_one(
+            {"_id": cache_key, "status_code": None, "body": None, "created_at": datetime.now(timezone.utc)})
+    except DuplicateKeyError:
+        for _ in range(100):
+            await asyncio.sleep(0.1)
+            existing = await db.idempotency_cache.find_one({"_id": cache_key})
+            if existing and existing.get("body") is not None:
+                return JSONResponse(
+                    status_code=existing.get("status_code", 200),
+                    content=existing.get("body"),
+                )
+            if not existing:
+                break
+        return JSONResponse(
+            status_code=409,
+            content={"detail": "Cette demande est déjà en cours de traitement. Attendez un instant avant de réessayer."},
+        )
 
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception:
+        await db.idempotency_cache.delete_one({"_id": cache_key, "body": None})
+        raise
 
     # Only cache successful responses for mutations
     if 200 <= response.status_code < 300:
@@ -537,6 +564,8 @@ async def idempotency_middleware(request: Request, call_next):
         )
         return JSONResponse(status_code=response.status_code, content=body_json, headers=dict(response.headers))
 
+    # Échec : la clé est rendue pour qu'un nouvel essai puisse repartir.
+    await db.idempotency_cache.delete_one({"_id": cache_key, "body": None})
     return response
 
 # Marqueurs de texte UTF-8 relu par erreur en Windows-1252 (un « é » devenu deux caractères, par exemple).
@@ -1146,6 +1175,8 @@ async def run_startup_migrations():
         asyncio.create_task(supervised_loop("denkma_cancellations", lambda: ecommerce_denkma_service.retry_cancellations(), 300))
         # Relances paniers abandonnés consenties (e-mail automatique, WhatsApp préparé pour le commerçant).
         asyncio.create_task(supervised_loop("abandoned_carts", dispatch_abandoned_cart_reminders, 3600))
+        # Commandes impayées expirées : annulation, stock libéré, commerçant et client prévenus.
+        asyncio.create_task(supervised_loop("unpaid_order_expiry", lambda: expire_unpaid_ecommerce_orders(), 300))
     except Exception as e:
         logger.error(f"Migration error: {e}")
 
@@ -1264,6 +1295,8 @@ async def create_indexes_and_init():
                 await db.ecommerce_orders.create_index("order_id", unique=True)
                 await db.ecommerce_orders.create_index([("user_id", 1), ("store_id", 1), ("created_at", -1)])
                 await db.ecommerce_orders.create_index([("site_slug", 1), ("created_at", -1)])
+                # Balayage des commandes impayées expirées (réservation du stock).
+                await db.ecommerce_orders.create_index([("status", 1), ("stock_reservation_expires_at", 1)])
                 await db.ecommerce_events.create_index([("user_id", 1), ("site_slug", 1), ("event_type", 1), ("created_at", -1)])
                 await db.ecommerce_events.create_index([("site_slug", 1), ("created_at", -1)])
                 await db.ecommerce_events.create_index([("site_slug", 1), ("client_event_id", 1)], unique=True, sparse=True)
@@ -1864,6 +1897,9 @@ class EcommerceSiteInfo(BaseModel):
     stripe_connect_eligible: bool = False
     stripe_available: bool = False
     stripe_card_available: bool = False
+    # Réservation du stock dès la commande et expiration des commandes impayées.
+    reservation_enabled: bool = True
+    unpaid_expiry_hours: int = ecommerce_reservation.DEFAULT_EXPIRY_HOURS
     show_out_of_stock_products: bool = False
     # Activé par défaut : les boutiques existantes gardent le nombre affiché tant que le commerçant ne le masque pas.
     show_stock_quantity: bool = True
@@ -1896,6 +1932,8 @@ class EcommerceSiteUpdate(BaseModel):
     orange_money_name: Optional[str] = Field(default=None, max_length=80)
     orange_money_merchant_code: Optional[str] = Field(default=None, max_length=16)
     pay_on_delivery: Optional[bool] = None
+    reservation_enabled: Optional[bool] = None
+    unpaid_expiry_hours: Optional[int] = Field(default=None, ge=ecommerce_reservation.MIN_EXPIRY_HOURS, le=ecommerce_reservation.MAX_EXPIRY_HOURS)
     show_out_of_stock_products: Optional[bool] = None
     show_stock_quantity: Optional[bool] = None
 
@@ -2245,6 +2283,8 @@ class PublicEcommerceOrderResponse(BaseModel):
     # État du paiement, et jeton remis au seul client pour le suivre depuis la boutique.
     payment: Optional[Dict[str, Any]] = None
     payment_token: Optional[str] = None
+    # Échéance de paiement : passé ce moment, la commande impayée est annulée et le stock libéré.
+    reservation_expires_at: Optional[datetime] = None
 
 
 class PublicEcommerceContactCreate(BaseModel):
@@ -3402,6 +3442,12 @@ async def create_public_ecommerce_order(
     owner_id, store_id, store_doc = await _resolve_ecommerce_store(account_doc)
     if not store_id:
         raise HTTPException(status_code=404, detail="Boutique en ligne introuvable")
+    # Les commandes impayées échues de cette boutique libèrent leur stock avant le contrôle :
+    # un article réservé par une commande morte ne bloque pas un vrai client.
+    try:
+        await expire_unpaid_ecommerce_orders(owner_id=owner_id)
+    except Exception as expiry_err:
+        logger.warning(f"Unpaid order expiry before checkout deferred: {expiry_err}")
 
     # Lignes regroupées par produit ET variante, revérifiées en prix, stock et poids.
     checkout = await _checkout_lines(owner_id, store_id, payload.items)
@@ -3453,6 +3499,8 @@ async def create_public_ecommerce_order(
     )
 
     now = datetime.now(timezone.utc)
+    reservation_settings = ecommerce_reservation.settings_of(account_doc)
+    reservation_expires_at = ecommerce_reservation.expiry_for(reservation_settings, payment_method, now)
     order_id = f"eord_{uuid.uuid4().hex[:12]}"
     order_number = f"WEB-{now.strftime('%Y%m%d')}-{uuid.uuid4().hex[:5].upper()}"
     customer_id = await upsert_ecommerce_customer(owner_id, store_id, payload, order_number, now)
@@ -3491,6 +3539,9 @@ async def create_public_ecommerce_order(
         "delivery_fee": delivery_fee,
         "amount_due": amount_due,
         "payment": order_payment["payment"],
+        # Réservation du stock dès la création ; échéance des commandes à payer avant livraison.
+        "stock_reservation_expires_at": reservation_expires_at,
+        "promo_usage_counter_ids": claimed_usage,
         "currency": account_doc.get("currency") or "XOF",
         "attribution": ecommerce_marketing.sanitize_attribution(
             payload.attribution.model_dump() if payload.attribution else None),
@@ -3503,6 +3554,27 @@ async def create_public_ecommerce_order(
     except Exception:
         await _release_promotion_usage(claimed_usage)
         raise
+    if reservation_settings["enabled"]:
+        # Réserve atomique par produit et variante : si un autre client a pris le dernier
+        # article entre le contrôle et ici, la commande n'existe pas et la promotion est rendue.
+        try:
+            await ecommerce_sale.reserve(
+                db, order_doc, owner_id=owner_id, store_id=store_id,
+                record_movement=_ecommerce_movement_recorder(
+                    order_doc, owner_id, owner_id, store_id,
+                    reason=f"Réservé pour la commande E-com {order_number}",
+                ),
+                expires_at=reservation_expires_at,
+            )
+            order_doc["stock_reserved_at"] = now
+            _invalidate_dashboard_ai_caches(owner_id, store_id)
+        except ecommerce_sale.SaleError as exc:
+            await db.ecommerce_orders.delete_one({"order_id": order_id})
+            await _release_promotion_usage(claimed_usage)
+            raise HTTPException(
+                status_code=409,
+                detail=f"{exc.message}. Il vient peut-être d'être réservé par une autre commande : rechargez la boutique pour voir le stock restant.",
+            )
     # Achat compté une fois dans le suivi, et relances du panier arrêtées dès la commande.
     try:
         await db.ecommerce_events.insert_one({
@@ -3688,6 +3760,7 @@ async def create_public_ecommerce_order(
         discounts=promo["discounts"],
         amount_due=amount_due,
         payment={"method": payment_method, "status": ecommerce_payment.AWAITING},
+        reservation_expires_at=reservation_expires_at,
         payment_token=order_payment["token"],
     )
 
@@ -6637,6 +6710,7 @@ async def ensure_ecommerce_site_for_owner(owner_id: str, store_id: Optional[str]
         "whatsapp_phone": account_doc.get("ecommerce_whatsapp_phone"),
         "payment_instructions": account_doc.get("ecommerce_payment_instructions"),
         **ecommerce_payment.settings_view(account_doc),
+        **ecommerce_reservation.settings_view(account_doc),
         "show_out_of_stock_products": bool(account_doc.get("ecommerce_show_out_of_stock_products") is True),
         "show_stock_quantity": account_doc.get("ecommerce_show_stock_quantity") is not False,
     }
@@ -24275,6 +24349,14 @@ async def update_ecommerce_site(data: EcommerceSiteUpdate, request: Request, use
         updates.update(ecommerce_payment.settings_updates(data.model_dump(include=set(ecommerce_payment.SETTINGS_FIELDS)), account_doc or {}))
     except PaymentError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
+    if data.reservation_enabled is not None or data.unpaid_expiry_hours is not None:
+        try:
+            updates[ecommerce_reservation.SETTINGS_FIELD] = ecommerce_reservation.validate_settings(
+                {"reservation_enabled": data.reservation_enabled, "unpaid_expiry_hours": data.unpaid_expiry_hours},
+                account_doc.get(ecommerce_reservation.SETTINGS_FIELD) or {},
+            )
+        except ecommerce_reservation.ReservationError as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.message)
     if data.show_out_of_stock_products is not None:
         updates["ecommerce_show_out_of_stock_products"] = bool(data.show_out_of_stock_products)
     if data.show_stock_quantity is not None:
@@ -26112,6 +26194,10 @@ async def list_ecommerce_orders(
     user: User = Depends(require_permission("stock", "read")),
 ):
     owner_id = get_owner_id(user)
+    try:
+        await expire_unpaid_ecommerce_orders(owner_id=owner_id)
+    except Exception as expiry_err:
+        logger.warning(f"Unpaid order expiry before listing deferred: {expiry_err}")
     query: Dict[str, Any] = {"user_id": owner_id}
     if user.active_store_id:
         query["store_id"] = user.active_store_id
@@ -26145,7 +26231,8 @@ async def get_ecommerce_order(order_id: str, user: User = Depends(require_permis
 
 def _ecommerce_movement_recorder(
     order: Dict[str, Any],
-    user: User,
+    owner_id: str,
+    actor_id: str,
     store_id: str,
     *,
     reason: str,
@@ -26153,7 +26240,6 @@ def _ecommerce_movement_recorder(
     source_type: str = ecommerce_sale.MOVEMENT_SOURCE,
 ):
     """Écrit le mouvement de stock d'un article de commande en ligne (sortie, ou entrée quand une réservation est libérée)."""
-    owner_id = get_owner_id(user)
 
     async def record(product: Dict[str, Any], quantity: float, before: float, after: float) -> None:
         movement = StockMovement(
@@ -26174,13 +26260,14 @@ def _ecommerce_movement_recorder(
         await db.stock_movements.insert_one(movement.model_dump())
         if movement_type == "out":
             alert_product = {key: value for key, value in product.items() if key not in ("variant_id", "variant_name")}
-            await check_and_create_alerts(Product(**{**alert_product, "quantity": product.get("quantity") or after}), user.user_id, store_id=store_id)
+            await check_and_create_alerts(Product(**{**alert_product, "quantity": product.get("quantity") or after}), actor_id, store_id=store_id)
 
     return record
 
 
 async def reserve_ecommerce_order_stock(order: Dict[str, Any], user: User) -> Optional[str]:
-    """Paiement confirmé avant la livraison : les articles sortent du stock pour que la caisse ne les vende pas.
+    """Paiement confirmé avant la livraison : la réservation posée à la création devient définitive
+    (échéance levée) ; si elle n'existait pas, les articles sortent du stock maintenant.
     Renvoie un message si la réservation n'a pas pu se faire ; le paiement reste enregistré."""
     store_id = order.get("store_id") or user.active_store_id
     if not store_id:
@@ -26189,7 +26276,7 @@ async def reserve_ecommerce_order_stock(order: Dict[str, Any], user: User) -> Op
     try:
         reserved = await ecommerce_sale.reserve(
             db, order, owner_id=get_owner_id(user), store_id=store_id,
-            record_movement=_ecommerce_movement_recorder(order, user, store_id, reason=f"Réservé pour la commande E-com {reference} (payée)"),
+            record_movement=_ecommerce_movement_recorder(order, get_owner_id(user), user.user_id, store_id, reason=f"Réservé pour la commande E-com {reference} (payée)"),
         )
     except ecommerce_sale.SaleError as exc:
         return f"Paiement enregistré, mais le stock n'a pas pu être réservé : {exc.message}"
@@ -26198,21 +26285,103 @@ async def reserve_ecommerce_order_stock(order: Dict[str, Any], user: User) -> Op
     return None
 
 
-async def release_ecommerce_order_stock(order: Dict[str, Any], user: User, why: str) -> None:
-    """Commande annulée ou paiement retiré avant la livraison : le stock réservé revient."""
-    store_id = order.get("store_id") or user.active_store_id
-    if not store_id:
+async def release_ecommerce_order_stock(order: Dict[str, Any], user: Optional[User], why: str) -> None:
+    """Commande annulée, refusée ou expirée avant la livraison : le stock réservé revient.
+    Sans utilisateur (expiration automatique), le propriétaire de la commande fait foi."""
+    owner_id = get_owner_id(user) if user else order.get("user_id")
+    store_id = order.get("store_id") or (user.active_store_id if user else None)
+    if not store_id or not owner_id:
         return
     reference = order.get("order_number") or order.get("order_id")
     returned = await ecommerce_sale.release(
-        db, order, owner_id=get_owner_id(user), store_id=store_id,
+        db, order, owner_id=owner_id, store_id=store_id,
         record_return=_ecommerce_movement_recorder(
-            order, user, store_id, reason=f"Réservation libérée : commande E-com {reference} {why}",
+            order, owner_id, user.user_id if user else owner_id, store_id,
+            reason=f"Réservation libérée : commande E-com {reference} {why}",
             movement_type="in", source_type="ecommerce_release",
         ),
     )
     if returned:
-        _invalidate_dashboard_ai_caches(get_owner_id(user), store_id)
+        _invalidate_dashboard_ai_caches(owner_id, store_id)
+
+
+async def _release_order_promotion_usage(order: Dict[str, Any]) -> None:
+    """Rend les limites de promotion consommées par une commande annulée ou expirée, une seule fois."""
+    claimed = await db.ecommerce_orders.find_one_and_update(
+        {"order_id": order.get("order_id"), "promo_usage_counter_ids": {"$exists": True, "$ne": []}},
+        {"$set": {"promo_usage_counter_ids": []}},
+        projection={"_id": 0, "promo_usage_counter_ids": 1},
+        return_document=ReturnDocument.BEFORE,
+    )
+    if claimed:
+        await _release_promotion_usage(list(claimed.get("promo_usage_counter_ids") or []))
+
+
+async def expire_unpaid_ecommerce_orders(owner_id: Optional[str] = None, limit: int = 100) -> int:
+    """Annule les commandes impayées dont l'échéance est passée et libère leur stock.
+
+    Rejouable et sûr en concurrence : la commande n'est annulée que si elle est
+    toujours en attente, impayée, non déclarée et échue au moment de l'écriture.
+    Un paiement confirmé ou déclaré entre-temps gagne toujours. Renvoie le
+    nombre de commandes expirées."""
+    now = datetime.now(timezone.utc)
+    query = ecommerce_reservation.expired_query(now)
+    if owner_id:
+        query["user_id"] = owner_id
+    candidates = await db.ecommerce_orders.find(query, {"_id": 0}).sort("stock_reservation_expires_at", 1).limit(limit).to_list(limit)
+    expired = 0
+    for candidate in candidates:
+        if not ecommerce_reservation.is_expired(candidate, now):
+            continue
+        claimed = await db.ecommerce_orders.find_one_and_update(
+            {"order_id": candidate.get("order_id"), **ecommerce_reservation.expired_query(now)},
+            {"$set": {
+                "status": "cancelled", "cancelled_at": now, "expired_at": now,
+                "cancellation_reason": "unpaid_expired", "updated_at": now,
+            }},
+            projection={"_id": 0},
+            return_document=ReturnDocument.AFTER,
+        )
+        if not claimed:
+            continue
+        expired += 1
+        await release_ecommerce_order_stock(claimed, None, "expirée sans paiement")
+        await _release_order_promotion_usage(claimed)
+        provider = (claimed.get("delivery") or {}).get("provider")
+        if provider in {"denkma", "boxtal"}:
+            account_doc = await db.business_accounts.find_one({"owner_user_id": claimed.get("user_id")}, {"_id": 0}) or {}
+            try:
+                if provider == "denkma":
+                    await ecommerce_denkma_service.cancel_order(account_doc, claimed)
+                else:
+                    await ecommerce_boxtal_service.cancel_order(account_doc, claimed)
+            except Exception as delivery_err:
+                logger.warning(f"Expired order {claimed.get('order_id')} delivery cancellation deferred: {delivery_err}")
+        reference = claimed.get("order_number") or claimed.get("order_id")
+        await notify_ecommerce_owner(
+            claimed.get("user_id"),
+            "Commande expirée sans paiement",
+            f"La commande {reference} n'a pas été payée dans le délai : elle est annulée et son stock est de nouveau disponible.",
+            claimed.get("order_id"),
+        )
+        customer_email = str(claimed.get("customer_email") or "").strip().lower()
+        if customer_email:
+            try:
+                await notification_service.send_email_notification(
+                    [customer_email],
+                    f"Commande annulée {reference}",
+                    f"<p>Bonjour {html.escape(str(claimed.get('customer_name') or ''))},</p>"
+                    f"<p>Votre commande <strong>{html.escape(str(reference))}</strong> a été annulée car le paiement n'a pas été reçu dans le délai. "
+                    "Les articles réservés ont été remis en vente. Vous pouvez commander à nouveau sur la boutique.</p>",
+                    text_body=(
+                        f"Bonjour {claimed.get('customer_name') or ''},\n"
+                        f"Votre commande {reference} a été annulée car le paiement n'a pas été reçu dans le délai. "
+                        "Les articles réservés ont été remis en vente. Vous pouvez commander à nouveau sur la boutique."
+                    ),
+                )
+            except Exception as email_err:
+                logger.warning(f"E-commerce expired order email failed: {email_err}")
+    return expired
 
 
 async def settle_ecommerce_credit(order: Dict[str, Any], user: User) -> None:
@@ -26319,7 +26488,7 @@ async def convert_ecommerce_order_to_sale(order: Dict[str, Any], user: User) -> 
     try:
         updated = await ecommerce_sale.convert(
             db, order, owner_id=owner_id, store_id=store_id, record_sale=record_sale,
-            record_movement=_ecommerce_movement_recorder(order, user, store_id, reason=f"Vente E-com {reference} livrée"),
+            record_movement=_ecommerce_movement_recorder(order, owner_id, user.user_id, store_id, reason=f"Vente E-com {reference} livrée"),
         )
     except ecommerce_sale.SaleError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
@@ -26359,6 +26528,12 @@ async def confirm_paid_ecommerce_order(
         )
         updated = confirmed or updated
     if updated.get("status") not in {"delivered", "cancelled", "rejected"}:
+        # Paiement confirmé : plus d'échéance, la réservation tient jusqu'à la livraison.
+        await db.ecommerce_orders.update_one(
+            {"order_id": order_id, "user_id": owner_id},
+            {"$set": {"stock_reservation_expires_at": None}},
+        )
+        updated = {**updated, "stock_reservation_expires_at": None}
         stock_warning = await reserve_ecommerce_order_stock(updated, user)
     if (updated.get("delivery") or {}).get("provider") == "denkma" and updated.get("status") in {"confirmed", "preparing"}:
         denkma_account = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
@@ -26422,13 +26597,19 @@ async def update_ecommerce_order_status(
             else "Commande livrée et vente enregistrée"
         )
         return {"message": message, "order": ecommerce_payment.merchant_view(updated)}
+    status_updates: Dict[str, Any] = {"status": payload.status, "updated_at": datetime.now(timezone.utc)}
+    if payload.status in {"confirmed", "preparing", "ready"}:
+        # Le commerçant prend la commande en charge : elle n'expire plus automatiquement,
+        # même si le paiement n'est pas encore confirmé.
+        status_updates["stock_reservation_expires_at"] = None
     await db.ecommerce_orders.update_one(
         {"order_id": order_id, "user_id": owner_id},
-        {"$set": {"status": payload.status, "updated_at": datetime.now(timezone.utc)}},
+        {"$set": status_updates},
     )
     if payload.status in {"cancelled", "rejected"}:
-        # Une commande payée avait réservé ses articles : ils reviennent en stock.
+        # Les articles réservés dès la commande reviennent en stock, la promotion est rendue.
         await release_ecommerce_order_stock({**order, "status": payload.status}, user, "annulée" if payload.status == "cancelled" else "refusée")
+        await _release_order_promotion_usage(order)
     if payload.status in {"cancelled", "rejected"} and (order.get("delivery") or {}).get("provider") == "denkma":
         denkma_account = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
         await ecommerce_denkma_service.cancel_order(denkma_account, order)
@@ -26475,7 +26656,8 @@ async def update_ecommerce_order_payment(
     user: User = Depends(require_permission("stock", "write")),
 ):
     """« Paiement reçu » : le commerçant confirme que le client l'a payé (ou corrige une erreur).
-    Avant la livraison, le paiement confirmé réserve le stock ; après une livraison à crédit, il solde la dette."""
+    Le stock est réservé dès la commande ; le paiement confirmé lève son échéance.
+    Après une livraison à crédit, il solde la dette."""
     ensure_subscription_write_allowed(user)
     owner_id = get_owner_id(user)
     query = {"order_id": order_id, "user_id": owner_id}
@@ -26492,9 +26674,20 @@ async def update_ecommerce_order_payment(
     else:
         result = await run_payment_operation(ecommerce_payment_service.mark(order, paid=False, actor_id=user.user_id))
         updated = result["order"]
-        if result["changed"]:
-            # Paiement retiré avant la livraison : la réservation tombe.
-            await release_ecommerce_order_stock(updated, user, "(paiement retiré)")
+        if result["changed"] and updated.get("status") not in {"delivered", "cancelled", "rejected"}:
+            # Paiement retiré avant la livraison : le stock reste réservé, mais l'échéance
+            # repart de maintenant. Sans nouveau paiement, la commande expirera et libérera tout.
+            account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
+            expires_at = ecommerce_reservation.expiry_for(
+                ecommerce_reservation.settings_of(account_doc),
+                (updated.get("payment") or {}).get("method"),
+                datetime.now(timezone.utc),
+            )
+            await db.ecommerce_orders.update_one(
+                {"order_id": order_id, "user_id": owner_id},
+                {"$set": {"stock_reservation_expires_at": expires_at}},
+            )
+            updated = {**updated, "stock_reservation_expires_at": expires_at}
     if result["changed"] and payload.paid:
         customer_email = str(updated.get("customer_email") or "").strip().lower()
         if customer_email:

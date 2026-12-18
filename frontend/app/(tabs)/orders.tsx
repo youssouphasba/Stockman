@@ -58,7 +58,7 @@ import DenkmaShipModal from '../../components/DenkmaShipModal';
 import BoxtalOrderCard from '../../components/BoxtalOrderCard';
 import SupplierDebtCard from '../../components/SupplierDebtCard';
 import { boxtalDelivery } from '../../utils/boxtalShipping';
-import { canConfirmPayment, canRefundStripe, canUndoPayment, deliveryPaymentQuestion, minorToEuroInput, nextStep, orderStatusLabel, parseEuroToMinor, paymentState, stripeCancelBlocked, stripePaidMinor, stripeRefundRemainingMinor, stripeRefundedMinor, unpaidReadyWarning } from '../../utils/orderPayment';
+import { canConfirmPayment, canRefundStripe, canUndoPayment, deliveryPaymentQuestion, minorToEuroInput, nextStep, orderStatusLabel, parseEuroToMinor, paymentState, reservationState, stripeCancelBlocked, stripePaidMinor, stripeRefundRemainingMinor, stripeRefundedMinor, unpaidReadyWarning } from '../../utils/orderPayment';
 import { ActionGlow, OrderActionButton } from '../../components/EcommerceOrderUi';
 import { amountDue, canShipWithDenkma, collectionCode, denkmaDelivery, denkmaDestination, denkmaState } from '../../utils/denkmaShipping';
 import { useAuth } from '../../contexts/AuthContext';
@@ -1432,6 +1432,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                     </View>
                   </View>
                   <Text style={[styles.orderDate, { color: paymentToneColor(paymentState(order).tone), fontWeight: '600' }]}>{paymentState(order).label}</Text>
+                  {reservationState(order) ? <Text style={[styles.orderDate, { color: paymentToneColor(reservationState(order)!.tone), fontWeight: '600' }]}>{reservationState(order)!.label}</Text> : null}
                   {collectionCode(denkmaDelivery(order)) ? <Text style={[styles.orderDate, { color: colors.primary, fontWeight: '700' }]}>{t('orders_screen.code_a_donner_au_livreur')} {collectionCode(denkmaDelivery(order))}</Text> : null}
                   {order.customer_address ? <Text numberOfLines={1} style={styles.orderDate}>{order.customer_address}</Text> : null}
                   <Text style={[styles.orderDate, { marginTop: Spacing.xs }]}>{t('orders_screen.appuyez_pour_voir_les_details')}</Text>
@@ -2025,6 +2026,10 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                         <Text style={styles.infoCardTitle}>{t('orders_screen.paiement')}</Text>
                         <Text style={[styles.infoCardText, { color: paymentToneColor(payment.tone), fontWeight: '700' }]}>{payment.label}</Text>
                         <Text style={styles.infoCardText}>{payment.hint}</Text>
+                        {reservationState(selectedWebOrder) ? (<>
+                          <Text style={[styles.infoCardText, { color: paymentToneColor(reservationState(selectedWebOrder)!.tone), fontWeight: '700', marginTop: Spacing.sm }]}>{reservationState(selectedWebOrder)!.label}</Text>
+                          <Text style={styles.infoCardText}>{reservationState(selectedWebOrder)!.hint}</Text>
+                        </>) : null}
                         {canConfirmPayment(selectedWebOrder) && step?.action !== 'payment' ? (
                           <OrderActionButton
                             color={colors.success}
