@@ -495,12 +495,12 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
             </div>
 
             <div className="mt-5">
-                <p className="text-xs font-black uppercase tracking-widest text-slate-400">Modèles Meta à approuver</p>
+                <p className="text-xs font-black uppercase tracking-widest text-slate-400">Modèles Meta à approuver ({status.templates.length})</p>
                 <div className="mt-2 space-y-2">
                     {status.templates.map((template) => (
-                        <div key={template.scenario} className="rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+                        <div key={`${template.scenario}-${template.language}`} className="rounded-xl border border-white/10 bg-white/5 px-4 py-3">
                             <p className="text-sm font-bold text-white">
-                                {template.name} <span className="text-xs font-normal text-slate-500">· {template.category} · {template.language}{template.button_label ? ` · bouton ${template.button_label}` : ''}</span>
+                                {template.name} <span className="text-xs font-normal text-slate-500">· {template.account_type === 'supplier' ? 'Fournisseur' : template.account_type === 'restaurant' ? 'Restaurant' : template.account_type === 'bakery' ? 'Boulangerie' : template.account_type === 'all' ? 'Tous comptes' : 'Boutique'} · {template.category} · {template.language}{template.button_label ? ` · bouton ${template.button_label}` : ''}</span>
                             </p>
                             <p className="mt-1 whitespace-pre-wrap text-xs text-slate-400">{template.body}</p>
                             {template.button_url_base ? (

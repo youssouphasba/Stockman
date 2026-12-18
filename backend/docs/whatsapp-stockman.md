@@ -32,12 +32,17 @@ l'admin avec le marqueur « aide demandée ».
 
 Une action par message, bouton deeplink quand c'est utile :
 
-1. Bienvenue automatiquement après la création du compte.
-2. Rappel de vérification à H+1 puis J+1 si le compte n'est toujours pas vérifié.
-3. Ajout des premiers produits une seule fois à J+2 si aucun produit.
-4. Première vente à J+5 si des produits existent sans vente.
-5. Félicitations après la première vraie vente.
-6. Reprise du support hors fenêtre de 24 heures, depuis l'admin.
+Par type de compte, jamais le vocabulaire d'un autre métier :
+
+- Boutique : bienvenue, vérification H+1/J+1, premiers produits à J+2,
+  première vente à J+5 si produits sans vente, félicitations première vente.
+- Boulangerie : bienvenue pains/viennoiseries/pâtisseries, vérification, produits à J+2, première vente à J+5, félicitations première vente.
+- Restaurant : bienvenue carte, vérification, plats et boissons à J+2,
+  première commande à J+5 si carte sans commande, félicitations première commande.
+- Fournisseur (Sénégal, FCFA) : bienvenue vente aux commerçants, vérification,
+  catalogue non visible à J+2, catalogue visible sans commande reçue à J+5,
+  félicitations première commande de commerçant reçue.
+- Support : reprise hors fenêtre de 24 heures, depuis l'admin, tous comptes.
 
 Maximum trois messages marketing d'activation par commerçant au total. La
 séquence s'arrête dès que l'action visée est faite. Anti-doublon par scénario
@@ -52,7 +57,7 @@ Texte de bienvenue boutique validé, à ne pas reformuler :
 
 ## Modèles Meta à approuver
 
-Langue `fr`. Le bouton d'URL utilise la base
+Langues `fr` et `en` selon la langue du compte, français en repli. Le pays ne crée pas de modèle séparé, sauf le fournisseur limité au Sénégal et libellé en FCFA. Le bouton d'URL utilise la base
 `https://app.stockman.pro/api/open-app?t={{1}}`, le suffixe signé étant fourni
 à l'envoi et ouvrant l'import de produits, le tableau de bord ou la caisse
 selon le scénario.
@@ -69,6 +74,16 @@ selon le scénario.
 | Premiers plats (carte) | `stockman_carte_restaurant_v1` | Marketing | Commencer |
 | Première commande | `stockman_premiere_commande_v1` | Marketing | Caisse |
 | Première commande faite | `stockman_premiere_commande_faite_v1` | Utilitaire | Voir mes chiffres |
+| Bienvenue boulangerie | `stockman_bienvenue_boulangerie_v1` | Marketing | Commencer |
+| Vérification boulangerie | `stockman_verification_boulangerie_v1` | Utilitaire | Reprendre |
+| Produits boulangerie | `stockman_produits_boulangerie_v1` | Marketing | Commencer |
+| Première vente boulangerie | `stockman_premiere_vente_boulangerie_v1` | Marketing | Caisse |
+| Première vente boulangerie faite | `stockman_premiere_vente_boulangerie_faite_v1` | Utilitaire | Voir mes chiffres |
+| Bienvenue fournisseur | `stockman_bienvenue_fournisseur_v1` | Marketing | Publier mon catalogue |
+| Vérification fournisseur | `stockman_verification_fournisseur_v1` | Utilitaire | Reprendre |
+| Catalogue fournisseur visible | `stockman_catalogue_fournisseur_v1` | Marketing | Publier mon catalogue |
+| Première commande fournisseur | `stockman_premiere_commande_fournisseur_v1` | Marketing | Voir mon catalogue |
+| Première commande fournisseur reçue | `stockman_premiere_commande_fournisseur_faite_v1` | Utilitaire | Voir la commande |
 | Reprise du support | `stockman_support_v1` | Utilitaire | — |
 
 Les variantes restaurant (restaurant, fast-food, traiteur) parlent de carte,

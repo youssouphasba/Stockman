@@ -6932,12 +6932,16 @@ def get_whatsapp_stockman_service():
 
 async def send_welcome_whatsapp_once(user_doc: dict) -> None:
     try:
-        if not is_billable_owner_doc(user_doc) or user_doc.get("is_demo") or user_doc.get("parent_user_id"):
+        if user_doc.get("is_demo") or user_doc.get("parent_user_id"):
+            return
+        if not is_billable_owner_doc(user_doc) and user_doc.get("role") != "supplier":
             return
         profile = activation_emails.business_profile(user_doc)
-        if profile == "supplier":
-            return
-        scenario = "welcome_restaurant" if profile == "restaurant" else "welcome"
+        scenario = (
+            "welcome_supplier" if profile == "supplier"
+            else "welcome_restaurant" if profile == "restaurant"
+            else "welcome"
+        )
         await get_whatsapp_stockman_service().send_template(
             user_doc, scenario, "account_created"
         )
@@ -6958,22 +6962,34 @@ async def send_activation_whatsapp(
     created_at = parse_datetime_value(user_doc.get("created_at")) or now
     age_days = max(0, (now - created_at).days)
     profile = target.get("business_profile") or activation_emails.business_profile(user_doc)
-    if profile == "supplier":
-        return
     restaurant = profile == "restaurant"
+    bakery = profile == "bakery"
+    supplier = profile == "supplier"
     if target.get("scenario") == "verification_reminder":
         mapped = (
-            "verification_reminder_restaurant" if restaurant else "verification_reminder",
+            "verification_reminder_supplier" if supplier
+            else "verification_reminder_restaurant" if restaurant
+            else "verification_reminder",
             target.get("milestone"),
         )
     elif target.get("scenario") == "add_first_products":
         if age_days < 2:
             return
-        mapped = ("add_first_dishes" if restaurant else "add_first_products", "j2")
+        mapped = (
+            "publish_supplier_catalog" if supplier
+            else "add_first_dishes" if restaurant
+            else "add_first_products",
+            "j2",
+        )
     elif target.get("scenario") == "first_sale":
         if age_days < 5:
             return
-        mapped = ("first_order_reminder" if restaurant else "first_sale_reminder", "j5")
+        mapped = (
+            "first_supplier_order_reminder" if supplier
+            else "first_order_reminder" if restaurant
+            else "first_sale_reminder",
+            "j5",
+        )
     else:
         return
     if not mapped[1]:
@@ -7008,7 +7024,9 @@ async def send_first_sale_whatsapp_once(owner_id: str) -> None:
             if profile != "supplier":
                 await get_whatsapp_stockman_service().send_template(
                     user_doc,
-                    "first_order_done" if profile == "restaurant" else "first_sale_done",
+                    "first_order_done" if profile == "restaurant"
+                    else "first_bakery_sale_done" if profile == "bakery"
+                    else "first_sale_done",
                     "first_sale",
                 )
     except Exception as exc:
@@ -7219,8 +7237,87 @@ async def send_anonymous_installation_system_notifications(now: datetime) -> Non
             await send_anonymous_installation_system_push(installation, target, now)
 
 
+async def send_supplier_activation_whatsapp(now: datetime) -> None:
+    """Séquence fournisseur : vendre aux commerçants, pas seulement gérer.
+
+    Vérification H+1/J+1, catalogue non visible une fois à J+2, catalogue
+    visible sans commande reçue à J+5. Consentement et anti-doublon sont
+    appliqués par le service WhatsApp.
+    """
+    suppliers = await db.users.find(
+        {"is_demo": {"$ne": True}, "is_active": {"$ne": False}, "role": "supplier"},
+        {"_id": 0, "hashed_password": 0},
+    ).sort("created_at", -1).limit(500).to_list(500)
+    for user_doc in suppliers:
+        created_at = parse_datetime_value(user_doc.get("created_at")) or now
+        age = now - created_at
+        if not is_required_verification_complete(user_doc):
+            if timedelta(hours=1) <= age < timedelta(days=7):
+                milestone = "h1" if age < timedelta(hours=24) else "j1"
+                await send_activation_whatsapp(user_doc, {
+                    "scenario": "verification_reminder",
+                    "milestone": milestone,
+                    "business_profile": "supplier",
+                }, now)
+            continue
+        visible_catalog = await db.catalog_products.count_documents({
+            "supplier_user_id": user_doc.get("user_id"),
+            "available": {"$ne": False},
+            "$or": [
+                {"publication_status": "published"},
+                {"publication_status": {"$exists": False}},
+                {"publication_status": None},
+            ],
+        })
+        if visible_catalog <= 0:
+            if age >= timedelta(days=2):
+                await send_activation_whatsapp(user_doc, {
+                    "scenario": "add_first_products",
+                    "business_profile": "supplier",
+                }, now)
+            continue
+        received_orders = await db.orders.count_documents({
+            "supplier_user_id": user_doc.get("user_id"),
+            "is_connected": True,
+            "status": {"$nin": ["cancelled", "rejected"]},
+        })
+        if received_orders <= 0 and age >= timedelta(days=5):
+            await send_activation_whatsapp(user_doc, {
+                "scenario": "first_sale",
+                "business_profile": "supplier",
+            }, now)
+
+
+async def send_first_supplier_order_whatsapp_once(supplier_user_id: str) -> None:
+    try:
+        order_count = await db.orders.count_documents({
+            "supplier_user_id": supplier_user_id,
+            "is_connected": True,
+            "status": {"$nin": ["cancelled", "rejected"]},
+        })
+        if order_count != 1:
+            return
+        user_doc = await db.users.find_one(
+            {"user_id": supplier_user_id, "role": "supplier"}, {"_id": 0}
+        )
+        if user_doc:
+            await get_whatsapp_stockman_service().send_template(
+                user_doc, "first_supplier_order_done", "first_supplier_order"
+            )
+    except Exception as exc:
+        logger.warning(
+            "First supplier order WhatsApp failed for %s: %s", supplier_user_id, exc
+        )
+
+
+def schedule_first_supplier_order_whatsapp(supplier_user_id: Optional[str]) -> None:
+    if supplier_user_id:
+        asyncio.create_task(send_first_supplier_order_whatsapp_once(supplier_user_id))
+
+
 async def check_activation_campaigns_loop():
     now = datetime.now(timezone.utc)
+    await send_supplier_activation_whatsapp(now)
     await send_anonymous_installation_system_notifications(now)
     demo_sessions = await db.demo_sessions.find(
         {
@@ -22018,7 +22115,7 @@ async def register(request: Request, user_data: UserCreate, response: Response):
         }
 
         await db.users.insert_one(user_doc)
-        if user_data.whatsapp_consent and role == "shopkeeper":
+        if user_data.whatsapp_consent and role in ("shopkeeper", "supplier"):
             consent = await get_whatsapp_stockman_service().record_consent(
                 user_doc,
                 accepted=True,
@@ -35407,6 +35504,7 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
             order_id=order.order_id,
             data={"supplier_id": resolved_supplier_id},
         )
+        schedule_first_supplier_order_whatsapp(supplier_user_id)
 
     # Send order email to manual supplier (not connected to marketplace)
     if not is_connected:

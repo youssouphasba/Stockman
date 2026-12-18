@@ -46,6 +46,7 @@ RESTAURANT_WELCOME_BODY = (
 # par variable d'environnement si Meta impose un autre nom lors de l'approbation.
 TEMPLATES: Dict[str, Dict[str, Any]] = {
     "welcome": {
+        "account_type": "shop",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_WELCOME",
         "default_name": "stockman_bienvenue_v1",
         "category": "marketing",
@@ -57,6 +58,7 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "params": [],
     },
     "verification_reminder": {
+        "account_type": "shop",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_VERIFICATION",
         "default_name": "stockman_verification_v1",
         "category": "utility",
@@ -73,6 +75,7 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "params": ["name"],
     },
     "add_first_products": {
+        "account_type": "shop",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_PRODUCTS",
         "default_name": "stockman_produits_v1",
         "category": "marketing",
@@ -89,6 +92,7 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "params": ["name"],
     },
     "first_sale_reminder": {
+        "account_type": "shop",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_FIRST_SALE",
         "default_name": "stockman_premiere_vente_v1",
         "category": "marketing",
@@ -105,6 +109,7 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "params": ["name"],
     },
     "first_sale_done": {
+        "account_type": "shop",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_FIRST_SALE_DONE",
         "default_name": "stockman_premiere_vente_faite_v1",
         "category": "utility",
@@ -120,6 +125,7 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "params": ["name"],
     },
     "welcome_restaurant": {
+        "account_type": "restaurant",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_WELCOME_RESTAURANT",
         "default_name": "stockman_bienvenue_restaurant_v1",
         "category": "marketing",
@@ -131,6 +137,7 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "params": [],
     },
     "verification_reminder_restaurant": {
+        "account_type": "restaurant",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_VERIFICATION_RESTAURANT",
         "default_name": "stockman_verification_restaurant_v1",
         "category": "utility",
@@ -147,6 +154,7 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "params": ["name"],
     },
     "add_first_dishes": {
+        "account_type": "restaurant",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_DISHES",
         "default_name": "stockman_carte_restaurant_v1",
         "category": "marketing",
@@ -163,6 +171,7 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "params": ["name"],
     },
     "first_order_reminder": {
+        "account_type": "restaurant",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_FIRST_ORDER",
         "default_name": "stockman_premiere_commande_v1",
         "category": "marketing",
@@ -179,6 +188,7 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "params": ["name"],
     },
     "first_order_done": {
+        "account_type": "restaurant",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_FIRST_ORDER_DONE",
         "default_name": "stockman_premiere_commande_faite_v1",
         "category": "utility",
@@ -193,7 +203,143 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "deeplink_params": {"source": "whatsapp_first_order_done"},
         "params": ["name"],
     },
+    "welcome_bakery": {
+        "account_type": "bakery", "env": "WHATSAPP_STOCKMAN_TEMPLATE_WELCOME_BAKERY",
+        "default_name": "stockman_bienvenue_boulangerie_v1", "category": "marketing", "language": "fr",
+        "body": ("Bienvenue chez Stockman Pro. Nous vous accompagnons pour créer vos pains, "
+                 "viennoiseries et pâtisseries et gérer votre boulangerie avec précision. "
+                 "Touchez Commencer pour ajouter vos produits, ou répondez AIDE et on vous "
+                 "guide pas à pas. Répondez STOP pour arrêter."),
+        "button_label": "Commencer", "deeplink_path": "products",
+        "deeplink_params": {"source": "whatsapp_welcome_bakery", "action": "create"}, "params": [],
+    },
+    "verification_reminder_bakery": {
+        "account_type": "bakery", "env": "WHATSAPP_STOCKMAN_TEMPLATE_VERIFICATION_BAKERY",
+        "default_name": "stockman_verification_boulangerie_v1", "category": "utility", "language": "fr",
+        "body": ("Bonjour {{1}}, votre compte Stockman Pro attend toujours sa vérification. "
+                 "Touchez Reprendre pour la terminer. Nous vous accompagnons pour créer vos "
+                 "pains, viennoiseries et pâtisseries et gérer votre boulangerie avec précision. "
+                 "Répondez AIDE si vous bloquez, STOP pour arrêter."),
+        "button_label": "Reprendre", "deeplink_path": "dashboard",
+        "deeplink_params": {"source": "whatsapp_verification_bakery"}, "params": ["name"],
+    },
+    "add_first_bakery_products": {
+        "account_type": "bakery", "env": "WHATSAPP_STOCKMAN_TEMPLATE_BAKERY_PRODUCTS",
+        "default_name": "stockman_produits_boulangerie_v1", "category": "marketing", "language": "fr",
+        "body": ("Bonjour {{1}}, votre boulangerie Stockman Pro n'a pas encore de produits. "
+                 "Nous vous accompagnons pour créer vos pains, viennoiseries et pâtisseries "
+                 "et gérer votre boulangerie avec précision. Touchez Commencer pour ajouter "
+                 "vos meilleures ventes, ou répondez AIDE et on vous guide pas à pas. "
+                 "Répondez STOP pour arrêter."),
+        "button_label": "Commencer", "deeplink_path": "products",
+        "deeplink_params": {"source": "whatsapp_bakery_products", "action": "create"}, "params": ["name"],
+    },
+    "first_bakery_sale_reminder": {
+        "account_type": "bakery", "env": "WHATSAPP_STOCKMAN_TEMPLATE_FIRST_BAKERY_SALE",
+        "default_name": "stockman_premiere_vente_boulangerie_v1", "category": "marketing", "language": "fr",
+        "body": ("Bonjour {{1}}, vos pains, viennoiseries et pâtisseries sont prêts dans "
+                 "Stockman Pro. Touchez Caisse pour enregistrer votre première vente et voir "
+                 "votre résultat du jour. Nous vous accompagnons pour gérer votre boulangerie "
+                 "avec précision. Répondez AIDE si vous bloquez, STOP pour arrêter."),
+        "button_label": "Caisse", "deeplink_path": "pos",
+        "deeplink_params": {"source": "whatsapp_first_bakery_sale"}, "params": ["name"],
+    },
+    "first_bakery_sale_done": {
+        "account_type": "bakery", "env": "WHATSAPP_STOCKMAN_TEMPLATE_FIRST_BAKERY_SALE_DONE",
+        "default_name": "stockman_premiere_vente_boulangerie_faite_v1", "category": "utility", "language": "fr",
+        "body": ("Bravo {{1}}, votre première vente est enregistrée dans Stockman Pro. Touchez "
+                 "Voir mes chiffres pour suivre vos ventes, votre stock et vos dettes. "
+                 "Répondez AIDE si vous avez une question, STOP pour arrêter."),
+        "button_label": "Voir mes chiffres", "deeplink_path": "dashboard",
+        "deeplink_params": {"source": "whatsapp_first_bakery_sale_done"}, "params": ["name"],
+    },
+    "welcome_supplier": {
+        "account_type": "supplier",
+        "env": "WHATSAPP_STOCKMAN_TEMPLATE_WELCOME_SUPPLIER",
+        "default_name": "stockman_bienvenue_fournisseur_v1",
+        "category": "marketing",
+        "language": "fr",
+        "body": (
+            "Bienvenue chez Stockman Pro. Vendez vos produits aux commerçants : "
+            "publiez votre catalogue avec vos prix en FCFA, rendez-le visible et "
+            "recevez leurs commandes. Touchez Publier mon catalogue pour commencer, "
+            "ou répondez AIDE et on vous guide pas à pas. Répondez STOP pour arrêter."
+        ),
+        "button_label": "Publier mon catalogue",
+        "deeplink_path": "catalog",
+        "deeplink_params": {"source": "whatsapp_welcome_supplier"},
+        "params": [],
+    },
+    "verification_reminder_supplier": {
+        "account_type": "supplier",
+        "env": "WHATSAPP_STOCKMAN_TEMPLATE_VERIFICATION_SUPPLIER",
+        "default_name": "stockman_verification_fournisseur_v1",
+        "category": "utility",
+        "language": "fr",
+        "body": (
+            "Bonjour {{1}}, votre compte fournisseur Stockman Pro attend toujours sa "
+            "vérification. Touchez Reprendre pour la terminer, publier votre catalogue "
+            "et vendre vos produits aux commerçants. Répondez AIDE si vous bloquez, "
+            "STOP pour arrêter."
+        ),
+        "button_label": "Reprendre",
+        "deeplink_path": "dashboard",
+        "deeplink_params": {"source": "whatsapp_verification_supplier"},
+        "params": ["name"],
+    },
+    "publish_supplier_catalog": {
+        "account_type": "supplier",
+        "env": "WHATSAPP_STOCKMAN_TEMPLATE_SUPPLIER_CATALOG",
+        "default_name": "stockman_catalogue_fournisseur_v1",
+        "category": "marketing",
+        "language": "fr",
+        "body": (
+            "Bonjour {{1}}, votre catalogue fournisseur n'est pas encore visible par "
+            "les commerçants. Publiez vos produits avec prix en FCFA, stock et photo "
+            "pour qu'ils puissent vous commander. Touchez Publier mon catalogue, ou "
+            "répondez AIDE et on vous guide pas à pas. Répondez STOP pour arrêter."
+        ),
+        "button_label": "Publier mon catalogue",
+        "deeplink_path": "catalog",
+        "deeplink_params": {"source": "whatsapp_supplier_catalog"},
+        "params": ["name"],
+    },
+    "first_supplier_order_reminder": {
+        "account_type": "supplier",
+        "env": "WHATSAPP_STOCKMAN_TEMPLATE_FIRST_SUPPLIER_ORDER",
+        "default_name": "stockman_premiere_commande_fournisseur_v1",
+        "category": "marketing",
+        "language": "fr",
+        "body": (
+            "Bonjour {{1}}, votre catalogue est visible par les commerçants. Vérifiez "
+            "vos prix, votre stock, vos photos et vos zones de livraison pour recevoir "
+            "votre première commande. Touchez Voir mon catalogue, ou répondez AIDE si "
+            "vous bloquez. Répondez STOP pour arrêter."
+        ),
+        "button_label": "Voir mon catalogue",
+        "deeplink_path": "catalog",
+        "deeplink_params": {"source": "whatsapp_first_supplier_order"},
+        "params": ["name"],
+    },
+    "first_supplier_order_done": {
+        "account_type": "supplier",
+        "env": "WHATSAPP_STOCKMAN_TEMPLATE_FIRST_SUPPLIER_ORDER_DONE",
+        "default_name": "stockman_premiere_commande_fournisseur_faite_v1",
+        "category": "utility",
+        "language": "fr",
+        "body": (
+            "Bravo {{1}}, vous avez reçu votre première commande de commerçant dans "
+            "Stockman Pro. Touchez Voir la commande pour la confirmer, préparer les "
+            "produits et suivre la livraison et le paiement. Répondez AIDE si vous avez "
+            "une question, STOP pour arrêter."
+        ),
+        "button_label": "Voir la commande",
+        "deeplink_path": "orders",
+        "deeplink_params": {"source": "whatsapp_first_supplier_order_done"},
+        "params": ["name"],
+    },
     "support_reopen": {
+        "account_type": "all",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_SUPPORT",
         "default_name": "stockman_support_v1",
         "category": "utility",
@@ -212,7 +358,52 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
 MARKETING_SCENARIOS = {
     "welcome", "add_first_products", "first_sale_reminder",
     "welcome_restaurant", "add_first_dishes", "first_order_reminder",
+    "welcome_bakery", "add_first_bakery_products", "first_bakery_sale_reminder",
+    "welcome_supplier", "publish_supplier_catalog", "first_supplier_order_reminder",
 }
+
+# Variantes anglaises : même nom de modèle Meta, langue en. Le français reste
+# le repli pour toute autre langue ; le pays ne crée pas de modèle séparé,
+# sauf le fournisseur, limité au Sénégal et libellé en FCFA ci-dessus.
+TEMPLATE_VARIANTS_EN: Dict[str, Dict[str, str]] = {
+    "welcome": {"body": "Welcome to Stockman Pro. We help you create your products and manage your shop with precision. Tap Start to add your products, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
+    "verification_reminder": {"body": "Hello {{1}}, your Stockman Pro account still needs verification. Tap Resume to finish it. We help you create your products and manage your shop with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Resume"},
+    "add_first_products": {"body": "Hello {{1}}, your Stockman Pro shop still has no products. We help you create your products and manage your shop with precision. Tap Start to add your best sellers, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
+    "first_sale_reminder": {"body": "Hello {{1}}, your products are ready in Stockman Pro. Tap Till to record your first sale and see today's result. We help you manage your shop with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Till"},
+    "first_sale_done": {"body": "Well done {{1}}, your first sale is recorded in Stockman Pro. Tap See my figures to follow your sales, stock and debts. Reply HELP if you have a question, STOP to stop.", "button_label": "See my figures"},
+    "welcome_restaurant": {"body": "Welcome to Stockman Pro. We help you create your menu and manage your restaurant with precision. Tap Start to add your dishes and drinks, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
+    "verification_reminder_restaurant": {"body": "Hello {{1}}, your Stockman Pro account still needs verification. Tap Resume to finish it. We help you create your menu and manage your restaurant with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Resume"},
+    "add_first_dishes": {"body": "Hello {{1}}, your Stockman Pro restaurant menu is still empty. We help you create your menu and manage your restaurant with precision. Tap Start to add your most requested dishes and drinks, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
+    "first_order_reminder": {"body": "Hello {{1}}, your menu is ready in Stockman Pro. Tap Till to take your first order and see today's result. We help you manage your restaurant with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Till"},
+    "first_order_done": {"body": "Well done {{1}}, your first order is recorded in Stockman Pro. Tap See my figures to follow your orders, service and today's result. Reply HELP if you have a question, STOP to stop.", "button_label": "See my figures"},
+    "welcome_bakery": {"body": "Welcome to Stockman Pro. We help you create your breads, pastries and cakes and manage your bakery with precision. Tap Start to add your products, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
+    "verification_reminder_bakery": {"body": "Hello {{1}}, your Stockman Pro account still needs verification. Tap Resume to finish it. We help you create your breads, pastries and cakes and manage your bakery with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Resume"},
+    "add_first_bakery_products": {"body": "Hello {{1}}, your Stockman Pro bakery still has no products. We help you create your breads, pastries and cakes and manage your bakery with precision. Tap Start to add your best sellers, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
+    "first_bakery_sale_reminder": {"body": "Hello {{1}}, your breads, pastries and cakes are ready in Stockman Pro. Tap Till to record your first sale and see today's result. We help you manage your bakery with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Till"},
+    "first_bakery_sale_done": {"body": "Well done {{1}}, your first sale is recorded in Stockman Pro. Tap See my figures to follow your sales, stock and debts. Reply HELP if you have a question, STOP to stop.", "button_label": "See my figures"},
+    "welcome_supplier": {"body": "Welcome to Stockman Pro. Sell your products to merchants: publish your catalogue with prices in FCFA, make it visible and receive their orders. Tap Publish my catalogue to start, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Publish my catalogue"},
+    "verification_reminder_supplier": {"body": "Hello {{1}}, your Stockman Pro supplier account still needs verification. Tap Resume to finish it, publish your catalogue and sell your products to merchants. Reply HELP if you are stuck, STOP to stop.", "button_label": "Resume"},
+    "publish_supplier_catalog": {"body": "Hello {{1}}, your supplier catalogue is not visible to merchants yet. Publish your products with FCFA prices, stock and photos so they can order from you. Tap Publish my catalogue, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Publish my catalogue"},
+    "first_supplier_order_reminder": {"body": "Hello {{1}}, your catalogue is visible to merchants. Check your prices, stock, photos and delivery areas to receive your first order. Tap See my catalogue, or reply HELP if you are stuck. Reply STOP to stop.", "button_label": "See my catalogue"},
+    "first_supplier_order_done": {"body": "Well done {{1}}, you received your first merchant order in Stockman Pro. Tap See the order to confirm it, prepare the products and follow delivery and payment. Reply HELP if you have a question, STOP to stop.", "button_label": "See the order"},
+    "support_reopen": {"body": "Hello {{1}}, the Stockman Pro team is replying about your request. Reply to this message to continue the conversation. Reply STOP to stop.", "button_label": ""},
+}
+
+
+def template_language(user_doc: Optional[Dict[str, Any]] = None) -> str:
+    raw = str((user_doc or {}).get("language") or (user_doc or {}).get("locale") or "fr").lower()
+    return "en" if raw.startswith("en") else "fr"
+
+
+def template_spec(scenario: str, user_doc: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    spec = dict(TEMPLATES[scenario])
+    language = template_language(user_doc)
+    spec["language"] = language
+    if language == "en" and scenario in TEMPLATE_VARIANTS_EN:
+        variant = TEMPLATE_VARIANTS_EN[scenario]
+        spec["body"] = variant["body"]
+        spec["button_label"] = variant["button_label"] or None
+    return spec
 
 # Médias WhatsApp, alignés sur Denkma : téléchargement immédiat chez Meta,
 # stockage privé GridFS, lecture seulement depuis l'admin authentifié.
@@ -351,23 +542,26 @@ def template_name(scenario: str) -> str:
 
 
 def template_catalog() -> List[Dict[str, Any]]:
-    return [
-        {
-            "scenario": scenario,
-            "name": template_name(scenario),
-            "category": spec["category"],
-            "language": spec["language"],
-            "body": spec["body"],
-            "button_label": spec["button_label"],
-            "button_url_base": (
-                "https://app.stockman.pro/api/open-app?t={{1}}"
-                if spec["button_label"]
-                else None
-            ),
-            "env_var": spec["env"],
-        }
-        for scenario, spec in TEMPLATES.items()
-    ]
+    catalog = []
+    for scenario in TEMPLATES:
+        for language in ("fr", "en"):
+            spec = template_spec(scenario, {"language": language})
+            catalog.append({
+                "scenario": scenario,
+                "account_type": spec.get("account_type", "shop"),
+                "name": template_name(scenario),
+                "category": spec["category"],
+                "language": language,
+                "body": spec["body"],
+                "button_label": spec["button_label"],
+                "button_url_base": (
+                    "https://app.stockman.pro/api/open-app?t={{1}}"
+                    if spec["button_label"]
+                    else None
+                ),
+                "env_var": spec["env"],
+            })
+    return catalog
 
 
 def verify_webhook_signature(raw_body: bytes, signature_header: Optional[str], app_secret: Optional[str]) -> bool:
@@ -560,7 +754,7 @@ class WhatsAppStockmanService:
         user_doc: Optional[Dict[str, Any]] = None,
         milestone: str = "",
     ) -> Optional[str]:
-        spec = TEMPLATES[scenario]
+        spec = template_spec(scenario, user_doc)
         if not spec["button_label"] or not spec["deeplink_path"]:
             return None
         if self.deeplink_builder and self.signed_link_builder:
@@ -594,7 +788,7 @@ class WhatsAppStockmanService:
         user_doc: Dict[str, Any],
         milestone: str = "",
     ) -> Dict[str, Any]:
-        spec = TEMPLATES[scenario]
+        spec = template_spec(scenario, user_doc)
         components: List[Dict[str, Any]] = []
         params = []
         for key in spec["params"]:
@@ -930,7 +1124,9 @@ class WhatsAppStockmanService:
             "channel": "whatsapp",
             "scenario": scenario,
             "milestone": milestone,
-            "category": TEMPLATES[scenario]["category"],
+            "category": template_spec(scenario, user_doc)["category"],
+            "account_type": template_spec(scenario, user_doc).get("account_type"),
+            "language": template_spec(scenario, user_doc)["language"],
             "template_name": template_name(scenario),
             "user_id": user_doc["user_id"],
             "phone": f"+{digits}",
@@ -989,7 +1185,7 @@ class WhatsAppStockmanService:
             digits,
             user_doc=user_doc,
             wa_message_id=wa_message_id,
-            body=TEMPLATES[scenario]["body"],
+            body=template_spec(scenario, user_doc)["body"],
             message_type="template",
             scenario=scenario,
             status="sent",
