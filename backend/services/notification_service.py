@@ -25,8 +25,10 @@ class NotificationService:
         if access_token:
             self.headers["Authorization"] = f"Bearer {access_token}"
         self.resend_api_key = os.environ.get("RESEND_API_KEY", "")
-        self.email_from = os.environ.get("RESEND_ALERTS_FROM_EMAIL", os.environ.get("RESEND_FROM_EMAIL", "Stockman <alertes@stockman.pro>"))
+        # Expéditeurs harmonisés : accompagnement depuis contact@, facturation depuis billing@.
         self.communication_email_from = os.environ.get("RESEND_COMMUNICATION_FROM_EMAIL", os.environ.get("RESEND_FROM_EMAIL", "Stockman <contact@stockman.pro>"))
+        self.email_from = self.communication_email_from
+        self.billing_email_from = os.environ.get("RESEND_BILLING_FROM_EMAIL", os.environ.get("RESEND_FROM_EMAIL", "Stockman <billing@stockman.pro>"))
         self.support_email_from = os.environ.get("RESEND_SUPPORT_FROM_EMAIL", os.environ.get("RESEND_FROM_EMAIL", "Stockman Support <support@stockman.pro>"))
 
     async def send_push_notification(

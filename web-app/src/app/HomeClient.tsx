@@ -97,6 +97,12 @@ export default function Home() {
   const [isLogged, setIsLogged] = useState(false);
   const [activeTab, setActiveTabRaw] = useState(() => {
     if (typeof window !== 'undefined') {
+      // Lien d'e-mail d'activation : mémoriser l'import demandé pour qu'il
+      // survive à l'écran de connexion, puis ouvrir l'inventaire.
+      if (new URLSearchParams(window.location.search).get('action') === 'import_text') {
+        window.sessionStorage.setItem('stockman_pending_import_text', '1');
+        return 'inventory';
+      }
       const hash = window.location.hash.replace('#', '');
       if (hash.startsWith('web-login=')) return 'dashboard';
       if (hash) return sanitizeTab(hash);
@@ -137,7 +143,12 @@ export default function Home() {
     if (typeof window !== 'undefined' && !window.history.state?.tab) {
       const currentTab = sanitizeTab(window.location.hash.replace('#', ''));
       if (!currentTab.startsWith('web-login=')) {
-        window.history.replaceState({ tab: currentTab }, '', `#${currentTab}`);
+        const pendingImport = window.sessionStorage.getItem('stockman_pending_import_text') === '1';
+        window.history.replaceState(
+          { tab: pendingImport ? 'inventory' : currentTab },
+          '',
+          pendingImport ? '?action=import_text#inventory' : `#${currentTab}`,
+        );
       }
     }
     return () => window.removeEventListener('popstate', onPopState);

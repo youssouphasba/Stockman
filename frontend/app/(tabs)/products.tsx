@@ -370,7 +370,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   const [trackedImportJob, setTrackedImportJob] = useState<ProductImportJob | null>(null);
   const [trackedDeleteJob, setTrackedDeleteJob] = useState<ProductDeleteJob | null>(null);
   const handledReminderProductRef = useRef<string | null>(null);
-  const handledCreateActionRef = useRef<string | null>(null);
+  const handledActionRef = useRef<string | null>(null);
   const handledProductPrefillRef = useRef<string | null>(null);
   const deliveryReturnContextRef = useRef<{ orderId: string; catalogId: string; token: string } | null>(null);
   const productRefresh = useRef(createScreenRefresh<'catalog' | 'categories' | 'extras' | 'insights'>(MOBILE_PRODUCTS_FOCUS_TTL_MS));
@@ -421,14 +421,20 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     }
   }, [filterParam]);
 
+  // Lien direct (e-mail d'activation, notification) : action=create ouvre le menu
+  // d'ajout, action=import_text ouvre directement l'import de produits par texte.
   useEffect(() => {
     const action = Array.isArray(actionParam) ? actionParam[0] : actionParam;
     const source = Array.isArray(sourceParam) ? sourceParam[0] : sourceParam;
-    if (action !== 'create') return;
+    if (action !== 'create' && action !== 'import_text') return;
     const actionKey = `${source || 'direct'}:${action}`;
-    if (handledCreateActionRef.current === actionKey) return;
-    handledCreateActionRef.current = actionKey;
-    setShowAddMenu(true);
+    if (handledActionRef.current === actionKey) return;
+    handledActionRef.current = actionKey;
+    if (action === 'import_text') {
+      setShowTextImportModal(true);
+    } else {
+      setShowAddMenu(true);
+    }
   }, [actionParam, sourceParam]);
 
   const [restaurantCatalogTab, setRestaurantCatalogTab] = useState<'menu' | 'ingredients'>('menu');
