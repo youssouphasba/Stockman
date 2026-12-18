@@ -359,3 +359,10 @@ class VercelApiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReservedShopSlugTests(unittest.TestCase):
+    def test_reserved_names_never_become_shop_subdomains(self):
+        for reserved in ("app", "www", "api", "admin", "mail", "stockman", "support"):
+            self.assertEqual(normalize_ecommerce_slug(reserved), f"{reserved}-boutique")
+        self.assertEqual(normalize_ecommerce_slug("Magasin de Bitik bi"), "magasin-de-bitik-bi")

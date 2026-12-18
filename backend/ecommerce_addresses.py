@@ -24,6 +24,13 @@ MULTI_LABEL_SUFFIXES = frozenset({
 })
 # Domaines de Stockman et de ses hébergeurs : jamais connectés comme domaine d'un commerçant.
 RESERVED_DOMAINS = ("stockman.pro", "vercel.app", "vercel.com", "railway.app", "localhost")
+# Noms réservés à Stockman : jamais l'adresse d'une boutique en <nom>.stockman.pro.
+RESERVED_SHOP_SLUGS = frozenset({
+    "app", "www", "api", "admin", "mail", "smtp", "imap", "pop", "ftp", "ns1", "ns2", "dns",
+    "stockman", "support", "aide", "help", "blog", "academy", "pricing", "tarifs", "features",
+    "privacy", "terms", "preview", "pay", "shop", "boutique", "boutiques", "static", "cdn",
+    "assets", "media", "images", "dev", "staging", "test", "demo", "status", "auth", "login",
+})
 _HOST_RE = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]")
 
 
@@ -35,7 +42,12 @@ def normalize_ecommerce_slug(value: Optional[str]) -> str:
     if not slug:
         return "boutique"
     # L'adresse publique exige au moins deux caractères.
-    return slug if len(slug) >= 2 else f"boutique-{slug}"
+    if len(slug) < 2:
+        slug = f"boutique-{slug}"
+    # Un nom réservé à Stockman ne devient jamais le sous-domaine d'une boutique.
+    if slug in RESERVED_SHOP_SLUGS:
+        slug = f"{slug}-boutique"
+    return slug
 
 
 class DomainInputError(ValueError):

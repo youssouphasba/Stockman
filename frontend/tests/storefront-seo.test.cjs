@@ -10,7 +10,9 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 function loadServer() {
   const source = read('web-app/src/storefront/server.ts')
     .replace("import type { Metadata } from 'next';", '')
-    .replace("import { headers } from 'next/headers';", 'const headers = async () => new Map();');
+    .replace("import { headers } from 'next/headers';", 'const headers = async () => new Map();')
+    .replace("import { shopSlugFromSubdomain } from './subdomain';", 'const shopSlugFromSubdomain = () => null;')
+    .replace("export { RESERVED_SHOP_SUBDOMAINS, shopSlugFromSubdomain } from './subdomain';", '');
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const sandbox = { exports: {}, module: { exports: {} }, console, URL, Intl, process, fetch: async () => { throw new Error('no network in test'); } };
   sandbox.module.exports = sandbox.exports;
@@ -67,4 +69,25 @@ test('storefront pages render server payload and sitemap uses canonical base', (
   assert.match(read('web-app/src/storefront/sitemap.ts'), /payload\.site\.base_url \|\| base/);
   assert.match(read('web-app/src/app/robots.txt/route.ts'), /Allow: \/api\/public\/ecommerce\//);
   assert.doesNotMatch(read('web-app/src/app/layout.tsx'), /SoftwareApplication/);
+});
+
+test('shop subdomain hostname resolves slug, reserved names refused', () => {
+  const source = read('web-app/src/storefront/subdomain.ts');
+  const js = require('typescript').transpileModule(source, { compilerOptions: { module: require('typescript').ModuleKind.CommonJS, target: require('typescript').ScriptTarget.ES2022 } }).outputText;
+  const sandbox = { exports: {}, module: { exports: {} }, console };
+  sandbox.module.exports = sandbox.exports;
+  vm.runInNewContext(js, sandbox);
+  const { shopSlugFromSubdomain } = sandbox.module.exports;
+  assert.equal(shopSlugFromSubdomain('magasin-de-bitik-bi.stockman.pro'), 'magasin-de-bitik-bi');
+  for (const reserved of ['app', 'www', 'api', 'admin', 'mail', 'stockman']) {
+    assert.equal(shopSlugFromSubdomain(`${reserved}.stockman.pro`), null, reserved);
+  }
+  assert.equal(shopSlugFromSubdomain('app.stockman.pro'), null);
+  assert.equal(shopSlugFromSubdomain('boutique.example.com'), null);
+  // Routage par sous-domaine sur vitrine, produit et sitemap ; redirection ancienne adresse gardée par interrupteur.
+  assert.match(read('web-app/src/app/page.tsx'), /shopSlugFromSubdomain/);
+  assert.match(read('web-app/src/app/produit/[productId]/page.tsx'), /fetchProductBySlug\(subdomainSlug/);
+  assert.match(read('web-app/src/app/sitemap.xml/route.ts'), /slug=\$\{encodeURIComponent\(subdomainSlug\)\}/);
+  assert.match(read('web-app/src/middleware.ts'), /STOCKMAN_SHOP_SUBDOMAINS_ENABLED/);
+  assert.match(read('web-app/src/middleware.ts'), /308/);
 });

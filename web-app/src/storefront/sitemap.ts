@@ -1,6 +1,6 @@
 // Plans du site des boutiques : un plan par boutique (vitrine et pages produit), et sur
 // app.stockman.pro un index qui renvoie vers le plan de chaque boutique en ligne.
-import { API_BASE_URL } from './server';
+import { API_BASE_URL, shopSubdomainUrl, shopSubdomainsEnabled } from './server';
 
 type SitemapPayload = { site: { slug: string; base_url: string; updated_at?: string | null }; products: { product_id: string; updated_at?: string | null }[] };
 
@@ -45,6 +45,6 @@ export async function shopSitemapResponse(query: string, base: string) {
 
 export async function sitemapIndexResponse(origin: string) {
     const payload = await getJson<{ sites: string[] }>('/api/public/ecommerce/_sitemap');
-    const entries = (payload?.sites || []).map((slug) => `<sitemap><loc>${escapeXml(`${origin}/shop/${encodeURIComponent(slug)}/sitemap.xml`)}</loc></sitemap>`);
+    const entries = (payload?.sites || []).map((slug) => `<sitemap><loc>${escapeXml(shopSubdomainsEnabled() ? `${shopSubdomainUrl(slug)}/sitemap.xml` : `${origin}/shop/${encodeURIComponent(slug)}/sitemap.xml`)}</loc></sitemap>`);
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries.join('')}</sitemapindex>`, { headers: XML_HEADERS });
 }

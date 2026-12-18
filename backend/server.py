@@ -5909,7 +5909,7 @@ async def ensure_ecommerce_site_for_owner(owner_id: str, store_id: Optional[str]
         account_doc["ecommerce_default_store_id"] = resolved_store_id
 
     custom_domain = account_doc.get("ecommerce_custom_domain")
-    stockman_site_url = f"{get_web_app_base_url()}/shop/{slug}"
+    stockman_site_url = f"https://{slug}.stockman.pro" if shop_subdomains_enabled() else f"{get_web_app_base_url()}/shop/{slug}"
     custom_domain_url = f"https://{custom_domain}" if custom_domain else None
     domain_status = account_doc.get("ecommerce_domain_status")
     if not custom_domain:
@@ -5980,12 +5980,21 @@ async def resolve_public_storefront(account_doc: Dict[str, Any]) -> Tuple[Dict[s
     return owner_doc, store_doc, store_id
 
 
+def shop_subdomains_enabled() -> bool:
+    """Sous-domaines <boutique>.stockman.pro ouverts seulement après la bascule DNS Cloudflare."""
+    return os.environ.get("STOCKMAN_SHOP_SUBDOMAINS_ENABLED") == "true"
+
+
 def public_site_base_url(account_doc: Dict[str, Any]) -> str:
-    """Adresse de référence du site : le domaine connecté une fois vérifié, sinon l'adresse Stockman."""
+    """Adresse de référence du site : domaine connecté vérifié, sinon sous-domaine Stockman
+    une fois ouvert, sinon l'adresse Stockman historique."""
     custom_domain = account_doc.get("ecommerce_custom_domain")
     if custom_domain and account_doc.get("ecommerce_domain_status") == "verified":
         return f"https://{custom_domain}"
-    return f"{get_web_app_base_url()}/shop/{account_doc.get('ecommerce_slug')}"
+    slug = account_doc.get("ecommerce_slug")
+    if slug and shop_subdomains_enabled():
+        return f"https://{slug}.stockman.pro"
+    return f"{get_web_app_base_url()}/shop/{slug}"
 
 
 async def build_public_product_payload(account_doc: Dict[str, Any], product_id: str) -> Dict[str, Any]:
