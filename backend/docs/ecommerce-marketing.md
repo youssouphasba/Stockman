@@ -120,3 +120,37 @@ consentement et vérification des portées Analytics, Google Ads et, pour la
 France, Merchant Center ; TikTok, profil développeur et revue de
 l'application pour le pilote France. Ne pas demander la gestion de campagnes
 (`ads_management` Meta, Ads Management TikTok) avant une phase dédiée.
+
+## Campagnes publicitaires guidées (phase permissions)
+
+Dans **Marketing & suivi** (mobile et web), « Préparer une campagne » guide le
+commerçant : plateforme, objectif, produit publié, **budget saisi par lui**
+(par jour ou total, aucun montant proposé ni pré-rempli), durée, date de début
+facultative et zone (codes pays, ville facultative). Le brouillon est
+enregistré dans Stockman avec le lien du produit portant les paramètres UTM ;
+il s'exporte (JSON, CSV) ou s'ouvre dans la plateforme, où le commerçant crée
+la campagne avec son compte et paie directement la plateforme. Rien n'est
+dépensé par l'enregistrement du brouillon.
+
+Disponibilités : au Sénégal, Meta vers WhatsApp et Google Ads / YouTube sont
+possibles, sans Google Shopping ni TikTok complet (Promote seulement, campagne
+guidée fermée) ; en France, Meta, Google et TikTok sont possibles. Snapchat
+n'est pas proposé dans cette phase.
+
+La création de campagne par API depuis Stockman reste **fermée** tant que les
+permissions d'écriture ne sont pas accordées et vérifiées : Meta exige
+`ads_management` (la connexion actuelle ne demande que `ads_read`,
+`business_management` et `catalog_management`), TikTok exige « Ads
+Management », et Google exige en plus un accès Google Ads API de production
+approuvé pour Stockman. L'écran affiche cet état fermé avec ses raisons, en
+français et en anglais, plutôt qu'un bouton qui échouerait chez la plateforme.
+Quand elle ouvrira, la création démarrera en pause chez la plateforme.
+
+*In English: guided campaign drafts (product, objective, merchant-entered
+budget with no suggested amount, duration, target area) can be exported or
+opened on the platform, where the merchant pays directly. In Senegal, Meta to
+WhatsApp and Google Ads / YouTube are available, without Google Shopping or
+full TikTok. API campaign creation stays closed until write permissions are
+granted and verified (Meta `ads_management`, TikTok Ads Management, approved
+production Google Ads API access), with the reasons shown in French and
+English.*

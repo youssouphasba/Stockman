@@ -94,7 +94,7 @@ Le réglage « Animations » propose Aucune, Discrètes ou Expressives : apparit
 
 Les sites sont conçus d'abord pour le téléphone : les catégories, la collection mise en avant et les avis défilent au doigt en une rangée ; la sélection de produits s'affiche en grille de deux colonnes. Le réglage « Présentation sur téléphone » permet de choisir, pour la sélection de produits et la collection mise en avant, entre une grille de deux colonnes et un défilement au doigt. L'en-tête se masque quand le visiteur descend et réapparaît dès qu'il remonte. Après un ajout au panier, une confirmation « Ajouté au panier » propose d'ouvrir le panier. La fiche produit monte du bas de l'écran et permet de choisir la quantité, dans la limite du stock publié. Le menu mobile regroupe la recherche, les pages et les coordonnées de la boutique.
 
-Sur le site public, une section vide reste masquée ; dans l'aperçu privé, elle apparaît comme un cadre « Section à compléter ». Les catégories et les produits affichés viennent toujours du catalogue réel ; une photo absente est remplacée par les initiales du produit. Le catalogue propose la recherche sans tenir compte des accents (chaque mot saisi doit se retrouver dans le produit), le tri, les filtres par catégorie avec compteurs, le prix maximum, « En stock seulement », « Tout effacer » et la pagination ; si le catalogue public est tronqué au plafond serveur, un avis le signale au client. La fiche produit propose les autres produits de la même catégorie. Le panier, les commandes, le formulaire de contact et les statistiques fonctionnent comme sur Stockman Basic. Les polices sont hébergées avec le site, sans appel à un service tiers.
+Sur le site public, une section vide reste masquée ; dans l'aperçu privé, elle apparaît comme un cadre « Section à compléter ». Les catégories et les produits affichés viennent toujours du catalogue réel ; une photo absente est remplacée par les initiales du produit. Le catalogue propose la recherche sans tenir compte des accents (chaque mot saisi doit se retrouver dans le produit), le tri, les filtres par catégorie avec compteurs, le prix maximum, « En stock seulement », « Tout effacer » et la pagination ; si le catalogue public dépasse le plafond téléchargé, la recherche, les filtres et la pagination portent sur tout le catalogue côté serveur, une page à la fois (48 produits), et un avis l'explique au client. La fiche produit propose les autres produits de la même catégorie. Le panier, les commandes, le formulaire de contact et les statistiques fonctionnent comme sur Stockman Basic. Les polices sont hébergées avec le site, sans appel à un service tiers.
 
 Les anciennes versions de l'application continuent d'enregistrer le nom, la couleur, le titre et le message d'accueil : sur un modèle à sections, ces changements sont repris dans le modèle publié.
 
@@ -119,3 +119,31 @@ Le serveur vérifie chaque enregistrement : droits Enterprise sur le web, types 
 
 Après un passage à Starter ou Pro, les sections masquées le restent ; dans l'application mobile, leurs textes restent modifiables sous un titre suivi de « (masquée sur le site) ». Les pages personnalisées publiées restent affichées sur le site public. Dans l'application mobile, leurs sections apparaissent sous le titre de leur page et leurs textes restent modifiables ; la création, la suppression, le titre, l'adresse et la place d'une page dans la navigation demandent l'éditeur visuel web Enterprise.
 
+
+## Vitesse et accessibilité de la vitrine
+
+La page boutique est rendue côté serveur (cache de 60 secondes) et le
+navigateur ne re-télécharge plus tout le catalogue après l'affichage : prix et
+stock sont revérifiés par le serveur à la commande. Les photos produits
+intégrées sont servies en variantes WebP redimensionnées (320, 640 et 960 px,
+`srcset`), jamais agrandies ; les médias de thème gardent leurs variantes WebP
+existantes. Mesures sur données synthétiques : un catalogue de 5 000 produits
+représente environ 4,18 Mo de JSON, contre environ 40 Ko pour une page de 48
+produits ; une photo JPEG de 1 600 × 1 200 px d'environ 71 Ko tombe à environ
+3,1 Ko en WebP 640 px.
+
+Accessibilité (cible WCAG 2.2 AA, Basic et thèmes) : les dialogues (fiche
+produit, panier, menu, carte Denkma) piègent le focus au clavier, se ferment
+avec Échap et rendent le focus au bouton qui les avait ouverts ; le focus
+clavier reste visible et jamais masqué par l'en-tête collant ; les palettes de
+thème et les textes de Basic respectent un contraste d'au moins 4,5:1, et le
+texte sur la couleur de marque est choisi pour rester lisible quelle que soit
+la couleur ; les cartes produits Basic n'imbriquent plus d'éléments
+interactifs, et les résultats de recherche sont annoncés aux lecteurs d'écran.
+
+*In English: the storefront is server-rendered (60-second cache) without
+re-downloading the whole catalog in the browser; product photos are served as
+resized WebP variants (320/640/960 px). Dialogs trap keyboard focus, close
+with Escape and return focus to their trigger; focus stays visible, text
+contrast meets WCAG 2.2 AA (4.5:1), and search results are announced to screen
+readers, on both Stockman Basic and section themes.*

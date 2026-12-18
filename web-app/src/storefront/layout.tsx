@@ -1,9 +1,10 @@
 'use client';
 
 /* eslint-disable @next/next/no-img-element -- les médias sont déjà optimisés par Stockman. */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronRight, Mail, MapPin, Menu, Phone, Search, ShoppingBag, X } from 'lucide-react';
 import type { NavigationItem } from './routes';
+import { useModalDialog } from './dialog';
 import { booleanSetting, enumSetting, textSetting, type StorefrontPageKind, type StorefrontRoute, type StorefrontSite, type ThemeSettings } from './types';
 
 export function siteDisplayName(settings: ThemeSettings, site: StorefrontSite) {
@@ -79,19 +80,8 @@ export function Header({ settings, site, logoUrl, items, currentPageId, cartCoun
     const [menuOpen, setMenuOpen] = useState(false);
     const [query, setQuery] = useState('');
     const scroll = useHeaderScroll();
-    const closeMenuRef = useRef<HTMLButtonElement>(null);
-    useEffect(() => {
-        if (!menuOpen) return undefined;
-        closeMenuRef.current?.focus();
-        const handle = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false); };
-        window.addEventListener('keydown', handle);
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => {
-            window.removeEventListener('keydown', handle);
-            document.body.style.overflow = previous;
-        };
-    }, [menuOpen]);
+    const menuRef = useModalDialog<HTMLDivElement>(
+        () => setMenuOpen(false), { enabled: menuOpen });
     const centered = enumSetting(settings, 'header_layout', ['logo-left', 'logo-center'] as const, 'logo-left') === 'logo-center';
     const transparentTop = booleanSetting(settings, 'transparent_header', false) && !!isHome && !scroll.scrolled && !menuOpen;
     const showSearch = booleanSetting(settings, 'show_search', true);
@@ -156,10 +146,10 @@ export function Header({ settings, site, logoUrl, items, currentPageId, cartCoun
             {menuOpen && (
                 <div className="fixed inset-0 z-50 lg:hidden">
                     <div className="sf-overlay absolute inset-0 bg-[var(--sf-overlay)]" onClick={() => setMenuOpen(false)} aria-hidden="true" />
-                    <div role="dialog" aria-modal="true" aria-label="Menu" className="sf-drawer-left relative flex h-full w-[86vw] max-w-sm flex-col overflow-y-auto bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-2xl">
+                    <div ref={menuRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Menu" className="sf-drawer-left relative flex h-full w-[86vw] max-w-sm flex-col overflow-y-auto bg-[var(--sf-bg)] text-[var(--sf-text)] shadow-2xl">
                         <div className="flex items-center justify-between gap-3 border-b border-[var(--sf-border)] px-5 py-4">
                             <Brand name={name} logoUrl={logoUrl} />
-                            <button ref={closeMenuRef} type="button" onClick={() => setMenuOpen(false)} aria-label="Fermer le menu" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-[var(--sf-surface)]"><X className="h-5 w-5" aria-hidden="true" /></button>
+                            <button type="button" onClick={() => setMenuOpen(false)} aria-label="Fermer le menu" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-[var(--sf-surface)]"><X className="h-5 w-5" aria-hidden="true" /></button>
                         </div>
                         {showSearch && (
                             <form role="search" className="px-5 pt-5" onSubmit={(event) => { event.preventDefault(); setMenuOpen(false); onSearch(query); }}>
