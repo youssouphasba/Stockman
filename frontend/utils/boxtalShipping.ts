@@ -136,7 +136,9 @@ export type BoxtalReturn = {
   boxtal_order_id?: string | null;
   label_url?: string | null;
   tracking_code?: string | null;
+  tracking_url?: string | null;
   status?: string | null;
+  error?: string | null;
 };
 
 export type BoxtalOrderDelivery = {
@@ -625,6 +627,8 @@ export function boxtalChoicePayload(
 
 const DELIVERY_STATES: Record<string, string> = {
   pending: 'À expédier : créez l’étiquette Boxtal',
+  creating_label: 'Création de l’étiquette Boxtal en cours',
+  label_uncertain: 'Étiquette Boxtal incertaine : vérifiez votre compte Boxtal, ne recréez pas d’étiquette',
   label_created: 'Étiquette créée : déposez le colis',
   in_transit: 'En transit',
   available_pickup: 'Disponible au point relais',
@@ -669,7 +673,7 @@ export function boxtalState(delivery: BoxtalOrderDelivery): { label: string; ton
   const label = DELIVERY_STATES[status] ? tr(`state_${status}`, DELIVERY_STATES[status]) : status;
   const tone = status === 'delivered'
     ? 'success'
-    : ['cancelled', 'exception', 'returned'].includes(status)
+    : ['cancelled', 'exception', 'returned', 'label_uncertain'].includes(status)
       ? 'warning'
       : status === 'pending'
         ? 'neutral'
@@ -677,9 +681,20 @@ export function boxtalState(delivery: BoxtalOrderDelivery): { label: string; ton
   return { label, tone };
 }
 
+// Une étiquette peut déjà exister chez Boxtal sans numéro connu : création
+// en cours, état incertain, ou ancien message sans numéro. Aucun bouton de
+// création ne doit alors être proposé, pour ne pas acheter deux étiquettes.
+function boxtalLabelCreationBlocked(info?: { boxtal_order_id?: string | null; status?: string | null; error?: string | null } | null): boolean {
+  if (!info || info.boxtal_order_id) return false;
+  return info.status === 'creating_label'
+    || info.status === 'label_uncertain'
+    || Boolean(info.error?.includes("n'a pas renvoyé le numéro"));
+}
+
 export function canShipWithBoxtal(order: OrderLike | null | undefined): boolean {
   const delivery = boxtalDelivery(order);
   if (!delivery || !OPEN_ORDER_STATUSES.includes(order?.status || '')) return false;
+  if (boxtalLabelCreationBlocked(delivery)) return false;
   return !delivery.status || delivery.status === 'pending';
 }
 
@@ -691,7 +706,7 @@ export function canCancelBoxtal(order: OrderLike | null | undefined): boolean {
 
 export function canCreateBoxtalReturn(order: OrderLike | null | undefined): boolean {
   const delivery = boxtalDelivery(order);
-  if (!delivery || delivery.return?.label_url) return false;
+  if (!delivery || delivery.return?.label_url || boxtalLabelCreationBlocked(delivery.return)) return false;
   return ['label_created', 'in_transit', 'available_pickup', 'delivered'].includes(delivery.status || '');
 }
 

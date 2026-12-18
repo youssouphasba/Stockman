@@ -139,6 +139,7 @@ export default function BoxtalOrderCard({ order, formatAmount, onUpdated }: {
                 {lastEvent && <p>{lastEvent.label || lastEvent.message}</p>}
                 {delivery.return?.tracking_code && <p>{t('boxtal_ship.return_tracking', { code: delivery.return.tracking_code })}</p>}
                 {delivery.error && <p className="text-rose-300">{delivery.error}</p>}
+                {delivery.return?.error && <p className="text-rose-300">{delivery.return.error}</p>}
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
                 {canShipWithBoxtal(order) && (
@@ -155,6 +156,9 @@ export default function BoxtalOrderCard({ order, formatAmount, onUpdated }: {
                 <button type="button" onClick={() => void refresh()} className={buttonClass}>{t('boxtal_ship.refresh')}</button>
                 {canCreateBoxtalReturn(order) && (
                     <button type="button" onClick={() => openModal('return')} className={buttonClass}>{t('boxtal_ship.create_return')}</button>
+                )}
+                {delivery.return?.tracking_url && (
+                    <a href={delivery.return.tracking_url} target="_blank" rel="noopener noreferrer" className={buttonClass}>{t('boxtal_ship.tracking_link')}</a>
                 )}
                 {delivery.return?.label_url && (
                     <a href={delivery.return.label_url} target="_blank" rel="noopener noreferrer" className={buttonClass}>{t('boxtal_ship.open_return')}</a>

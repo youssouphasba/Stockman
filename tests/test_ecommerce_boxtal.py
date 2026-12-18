@@ -42,6 +42,7 @@ class FakeBoxtal:
         self.counter = 0
         self.label_ready = True
         self.tracking_status = "IN_TRANSIT"
+        self.create_response = None
 
     def _guard(self, name):
         self.calls.append(name)
@@ -64,26 +65,48 @@ class FakeBoxtal:
         self.counter += 1
         boxtal_id = f"bxt-{self.counter}"
         self.shipments[boxtal_id] = payload
-        return {"id": boxtal_id, "status": "CREATED", "price": {"amount": 6.42},
-                "trackingCode": f"TRK{self.counter}"}
+        if self.create_response is not None:
+            return self.create_response
+        # Forme réelle Boxtal : content, prix sous deliveryPriceExclTax.value.
+        return {"content": {
+            "id": boxtal_id,
+            "status": "CREATED",
+            "deliveryPriceExclTax": {"value": 6.42, "currency": "EUR"},
+            "shipment": {"externalId": payload["shipment"]["externalId"]},
+        }}
 
     async def shipping_order(self, access_key, secret_key, environment, boxtal_order_id):
         self._guard("shipping_order")
-        return {"id": boxtal_order_id, "status": self.tracking_status, "trackingCode": "TRK1"}
+        return {"content": {
+            "id": boxtal_order_id,
+            "status": self.tracking_status,
+            "deliveryPriceExclTax": {"value": 6.42, "currency": "EUR"},
+        }}
 
     async def cancel_shipping_order(self, access_key, secret_key, environment, boxtal_order_id):
         self._guard("cancel_shipping_order")
-        return {}
+        return {"content": {"id": boxtal_order_id, "status": "CANCELLED"}}
 
     async def shipping_document(self, access_key, secret_key, environment, boxtal_order_id, label_type=None):
         self._guard("shipping_document")
         if not self.label_ready:
             raise BoxtalError(404, "boxtal_not_found", "Document pas encore prêt.")
-        return {"url": f"https://labels.example/{boxtal_order_id}.pdf"}
+        # Forme réelle : content[], l'étiquette au format demandé doit être
+        # choisie même si un autre document arrive en premier.
+        return {"content": [
+            {"type": "CUSTOMS", "format": "PDF_A4", "url": "https://labels.example/autre.pdf"},
+            {"type": "LABEL", "format": label_type or "PDF_A4",
+             "url": f"https://labels.example/{boxtal_order_id}.pdf"},
+        ]}
 
     async def tracking(self, access_key, secret_key, environment, boxtal_order_id):
         self._guard("tracking")
-        return {"status": self.tracking_status, "events": [{"status": self.tracking_status}]}
+        # Forme réelle : content[] avec trackingNumber, packageTrackingUrl, history[].
+        return {"content": [{
+            "trackingNumber": "TRK1",
+            "packageTrackingUrl": "https://suivi.example/TRK1",
+            "history": [{"status": "CREATED"}, {"status": self.tracking_status}],
+        }]}
 
     async def parcel_points(self, access_key, secret_key, environment, params):
         self._guard("parcel_points")
@@ -513,6 +536,107 @@ class BoxtalServiceTest(unittest.TestCase):
         self.assertEqual(again["boxtal_order_id"], "bxt-1")
         self.assertEqual(self.api.calls.count("create_shipping_order"), 1)
 
+    def test_lecture_enveloppe_content_reelle(self):
+        # Création/lecture, documents, suivi et webhook aux formes réelles.
+        parsed = ecommerce_boxtal.parse_shipping_order({"content": {
+            "id": "bxt-reel", "status": "CREATED",
+            "deliveryPriceExclTax": {"value": 3.51, "currency": "EUR"},
+            "shipment": {
+                "externalId": "eord_abc123",
+                "packages": [{"value": {"value": 1200.0, "currency": "EUR"}}],
+            },
+        }})
+        self.assertEqual(parsed["boxtal_order_id"], "bxt-reel")
+        self.assertEqual(parsed["external_id"], "eord_abc123")
+        # Prix du transport, jamais la valeur déclarée du colis.
+        self.assertEqual(parsed["label_price"], 3.51)
+
+        self.assertEqual(
+            ecommerce_boxtal.parse_document({"content": [
+                {"type": "CUSTOMS", "format": "PDF_A4", "url": "https://labels.example/autre.pdf"},
+                {"type": "LABEL", "format": "PDF_10x15", "url": "https://labels.example/etiquette.pdf"},
+            ]}, "PDF_10x15"),
+            "https://labels.example/etiquette.pdf",
+        )
+
+        tracking = ecommerce_boxtal.parse_shipping_order({"content": [{
+            "trackingNumber": "TRK-REEL",
+            "packageTrackingUrl": "https://suivi.example/TRK-REEL",
+            "history": [{"status": "CREATED"}, {"status": "IN_TRANSIT"}],
+        }]})
+        self.assertEqual(tracking["tracking_code"], "TRK-REEL")
+        self.assertEqual(tracking["tracking_url"], "https://suivi.example/TRK-REEL")
+        self.assertEqual(tracking["boxtal_status"], "IN_TRANSIT")
+
+        webhook = ecommerce_boxtal.parse_shipping_order({
+            "shippingOrderId": "bxt-reel",
+            "shipmentExternalId": "eord_abc123",
+            "documents": [{"type": "LABEL", "format": "PDF_A4", "url": "https://labels.example/doc.pdf"}],
+            "trackings": [{
+                "trackingNumber": "TRK9",
+                "packageTrackingUrl": "https://suivi.example/TRK9",
+                "history": [{"status": "DELIVERED"}],
+            }],
+        })
+        self.assertEqual(webhook["boxtal_order_id"], "bxt-reel")
+        self.assertEqual(webhook["external_id"], "eord_abc123")
+        self.assertEqual(webhook["label_url"], "https://labels.example/doc.pdf")
+        self.assertEqual(webhook["tracking_code"], "TRK9")
+        self.assertEqual(webhook["boxtal_status"], "DELIVERED")
+
+    def test_ship_succes_sans_numero_bloque_toute_recreation(self):
+        account = self.ready()
+        order = self.make_order(account)
+        self.api.create_response = {"content": {"status": "CREATED"}}
+        with self.assertRaises(BoxtalError) as raised:
+            run(self.service.ship(account, order, {}))
+        self.assertEqual(raised.exception.code, "boxtal_label_uncertain")
+        delivery = self.fresh_order()["delivery"]
+        self.assertEqual(delivery["status"], "label_uncertain")
+        self.assertIsNone(delivery["boxtal_order_id"])
+        # Même si Boxtal répondrait maintenant correctement, aucun second achat.
+        self.api.create_response = None
+        with self.assertRaises(BoxtalError) as raised:
+            run(self.service.ship(account, self.fresh_order(), {}))
+        self.assertEqual(raised.exception.code, "boxtal_label_uncertain")
+        self.assertEqual(self.api.calls.count("create_shipping_order"), 1)
+        # L'annulation ne doit pas annoncer un succès sans numéro connu.
+        delivery = run(self.service.cancel_shipment(account, self.fresh_order()))
+        self.assertEqual(delivery["status"], "label_uncertain")
+        self.assertEqual(delivery["cancel_state"], "refused")
+
+    def test_ship_reponse_perdue_bloque_et_refus_certain_reessayable(self):
+        account = self.ready()
+        order = self.make_order(account)
+        self.api.fail["create_shipping_order"] = BoxtalError(422, "boxtal_refused", "Adresse refusée.")
+        with self.assertRaises(BoxtalError):
+            run(self.service.ship(account, order, {}))
+        self.assertEqual(self.fresh_order()["delivery"]["status"], "pending")
+
+        self.api.fail["create_shipping_order"] = BoxtalError(503, "boxtal_unreachable", "Boxtal ne répond pas.")
+        with self.assertRaises(BoxtalError):
+            run(self.service.ship(account, self.fresh_order(), {}))
+        self.assertEqual(self.fresh_order()["delivery"]["status"], "label_uncertain")
+        del self.api.fail["create_shipping_order"]
+        with self.assertRaises(BoxtalError) as raised:
+            run(self.service.ship(account, self.fresh_order(), {}))
+        self.assertEqual(raised.exception.code, "boxtal_label_uncertain")
+        self.assertEqual(self.api.calls.count("create_shipping_order"), 2)
+
+    def test_ship_ancien_etat_sans_numero_bloque(self):
+        # État produit avant le correctif : statut remis en attente alors que
+        # Boxtal avait répondu en succès sans numéro lisible.
+        account = self.ready()
+        order = self.make_order(account)
+        delivery = dict(order["delivery"])
+        delivery["error"] = "Boxtal n'a pas renvoyé le numéro d'expédition. Vérifiez dans votre compte Boxtal avant de réessayer, pour ne pas acheter deux étiquettes."
+        run(self.db.ecommerce_orders.update_one(
+            {"order_id": "eord_abc123"}, {"$set": {"delivery": delivery}}))
+        with self.assertRaises(BoxtalError) as raised:
+            run(self.service.ship(account, self.fresh_order(), {}))
+        self.assertEqual(raised.exception.code, "boxtal_label_uncertain")
+        self.assertNotIn("create_shipping_order", self.api.calls)
+
     def test_ship_relais_pickup_point_code(self):
         account = self.ready()
         order = self.make_order(account, choice={
@@ -571,6 +695,9 @@ class BoxtalServiceTest(unittest.TestCase):
         self.api.tracking_status = "DELIVERED"
         delivery = run(self.service.refresh(account, self.fresh_order()))
         self.assertEqual(delivery["status"], "delivered")
+        self.assertEqual(delivery["tracking_code"], "TRK1")
+        self.assertEqual(delivery["tracking_url"], "https://suivi.example/TRK1")
+        self.assertEqual(delivery["label_price"], 6.42)
         self.assertEqual(self.delivered, ["eord_abc123"])
 
     def test_cancel_done_refused_pending(self):
@@ -621,6 +748,24 @@ class BoxtalServiceTest(unittest.TestCase):
         self.assertEqual(again["return"]["boxtal_order_id"], "bxt-1")
         self.assertEqual(self.api.calls.count("create_shipping_order"), 1)
 
+    def test_return_succes_sans_numero_bloque_toute_recreation(self):
+        account = self.ready()
+        order = self.make_order(account)
+        run(self.service.ship(account, order, {}))
+        self.api.create_response = {"content": {"status": "CREATED"}}
+        with self.assertRaises(BoxtalError) as raised:
+            run(self.service.return_shipment(account, self.fresh_order(), {}))
+        self.assertEqual(raised.exception.code, "boxtal_label_uncertain")
+        return_info = self.fresh_order()["delivery"]["return"]
+        self.assertEqual(return_info["status"], "label_uncertain")
+        self.assertIsNone(return_info["boxtal_order_id"])
+        self.api.create_response = None
+        with self.assertRaises(BoxtalError) as raised:
+            run(self.service.return_shipment(account, self.fresh_order(), {}))
+        self.assertEqual(raised.exception.code, "boxtal_label_uncertain")
+        # Un seul achat d'expédition et une seule tentative de retour.
+        self.assertEqual(self.api.calls.count("create_shipping_order"), 2)
+
     # --- Webhooks ----------------------------------------------------------------------------
 
     def hook(self):
@@ -645,7 +790,12 @@ class BoxtalServiceTest(unittest.TestCase):
         hook_id, secret = self.hook()
         raw, signature = self.signed(secret, {
             "id": "evt-1", "type": "DOCUMENT_CREATED",
-            "data": {"externalId": "eord_abc123", "documentUrl": "https://labels.example/doc.pdf"},
+            "payload": {
+                "shippingOrderId": "bxt-1",
+                "shipmentExternalId": "eord_abc123",
+                "documents": [{"type": "LABEL", "format": "PDF_10x15",
+                               "url": "https://labels.example/doc.pdf"}],
+            },
         })
         result = run(self.service.handle_event(hook_id, signature, raw))
         self.assertTrue(result["handled"])
@@ -655,13 +805,47 @@ class BoxtalServiceTest(unittest.TestCase):
 
         raw, signature = self.signed(secret, {
             "id": "evt-2", "type": "TRACKING_CHANGED",
-            "data": {"externalId": "eord_abc123", "status": "DELIVERED", "trackingCode": "TRK9"},
+            "payload": {
+                "shippingOrderId": "bxt-1",
+                "shipmentExternalId": "eord_abc123",
+                "trackings": [{
+                    "trackingNumber": "TRK9",
+                    "packageTrackingUrl": "https://suivi.example/TRK9",
+                    "history": [{"status": "IN_TRANSIT"}, {"status": "DELIVERED"}],
+                }],
+            },
         }, encoding="base64")
         run(self.service.handle_event(hook_id, signature, raw))
         delivery = self.fresh_order()["delivery"]
         self.assertEqual(delivery["status"], "delivered")
         self.assertEqual(delivery["tracking_code"], "TRK9")
+        self.assertEqual(delivery["tracking_url"], "https://suivi.example/TRK9")
         self.assertEqual(self.delivered, ["eord_abc123"])
+
+    def test_webhook_reconcilie_etiquette_incertaine_sans_recreation(self):
+        account = self.ready()
+        order = self.make_order(account)
+        self.api.create_response = {"content": {"status": "CREATED"}}
+        with self.assertRaises(BoxtalError):
+            run(self.service.ship(account, order, {}))
+        self.assertEqual(self.fresh_order()["delivery"]["status"], "label_uncertain")
+        hook_id, secret = self.hook()
+        raw, signature = self.signed(secret, {
+            "id": "evt-reconciliation", "type": "DOCUMENT_CREATED",
+            "payload": {
+                "shippingOrderId": "bxt-retrouve",
+                "shipmentExternalId": "eord_abc123",
+                "documents": [{"type": "LABEL", "format": "PDF_10x15",
+                               "url": "https://labels.example/retrouvee.pdf"}],
+            },
+        })
+        self.assertTrue(run(self.service.handle_event(hook_id, signature, raw))["handled"])
+        delivery = self.fresh_order()["delivery"]
+        self.assertEqual(delivery["boxtal_order_id"], "bxt-retrouve")
+        self.assertEqual(delivery["status"], "label_created")
+        self.assertEqual(delivery["label_url"], "https://labels.example/retrouvee.pdf")
+        self.assertIsNone(delivery["error"])
+        self.assertEqual(self.api.calls.count("create_shipping_order"), 1)
 
     def test_webhook_signature_invalide_et_commande_inconnue(self):
         account = self.ready()

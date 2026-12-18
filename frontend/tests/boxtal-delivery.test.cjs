@@ -184,6 +184,13 @@ test('A Boxtal order shows its destination and state, and each gesture is gated 
   assert.equal(s.canCancelBoxtal({ ...order, delivery: { ...order.delivery, status: 'in_transit' } }), false);
   assert.equal(s.canCreateBoxtalReturn({ ...order, delivery: { ...order.delivery, status: 'delivered' } }), true);
   assert.equal(s.canCreateBoxtalReturn({ ...order, delivery: { ...order.delivery, status: 'delivered', return: { label_url: 'https://example.invalid/retour.pdf' } } }), false);
+  assert.equal(s.boxtalState({ ...order.delivery, status: 'label_uncertain' }).tone, 'warning');
+  assert.match(s.boxtalState({ ...order.delivery, status: 'label_uncertain' }).label, /ne recréez pas/);
+  assert.equal(s.canShipWithBoxtal({ ...order, delivery: { ...order.delivery, status: 'label_uncertain' } }), false);
+  assert.equal(s.canShipWithBoxtal({ ...order, delivery: { ...order.delivery, status: 'creating_label' } }), false);
+  assert.equal(s.canShipWithBoxtal({ ...order, delivery: { ...order.delivery, error: "Boxtal n'a pas renvoyé le numéro d'expédition." } }), false);
+  assert.equal(s.canCreateBoxtalReturn({ ...order, delivery: { ...order.delivery, status: 'delivered', return: { status: 'label_uncertain' } } }), false);
+  assert.equal(s.canCreateBoxtalReturn({ ...order, delivery: { ...order.delivery, status: 'delivered', return: { status: 'creating_label' } } }), false);
   assert.equal(s.boxtalAmountDue(order), 54.9);
   assert.equal(s.boxtalAmountDue({ total_amount: 50, delivery: { provider: 'boxtal', fee: 4.9 } }), 54.9);
 });
