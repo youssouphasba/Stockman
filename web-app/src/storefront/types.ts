@@ -1,6 +1,21 @@
 // Données publiques d'une boutique, telles que renvoyées par l'API publique de Stockman.
 import type { PaymentOptions } from './OrderPayment';
 
+export type StorefrontVariant = {
+    variant_id: string;
+    name: string;
+    option_values: string[];
+    selling_price: number;
+    quantity: number;
+    available: boolean;
+    image?: string | null;
+};
+
+export type StorefrontProductOption = {
+    name: string;
+    values: string[];
+};
+
 export type StorefrontProduct = {
     product_id: string;
     name: string;
@@ -9,6 +24,15 @@ export type StorefrontProduct = {
     quantity: number;
     unit?: string | null;
     image?: string | null;
+    // Galerie de photos, la première est la photo principale.
+    images?: string[];
+    // Options (Taille, Couleur…) et variantes vendables, quand le produit en a.
+    options?: StorefrontProductOption[];
+    variants?: StorefrontVariant[];
+    has_variants?: boolean;
+    // Variante choisie, sur la copie du produit qui entre au panier.
+    variant_id?: string | null;
+    variant_name?: string | null;
     category?: string | null;
     available: boolean;
     created_at?: string | null;

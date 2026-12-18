@@ -441,6 +441,27 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
 
 // ─── Shared Types ───
 
+// Options et variantes d'un produit (taille, couleur…) : une variante est
+// une combinaison de valeurs, avec son prix, son stock, son SKU, son
+// code-barres et une photo choisie dans la galerie (image_index).
+export type ProductOption = {
+    name: string;
+    values: string[];
+};
+
+export type ProductVariant = {
+    variant_id?: string;
+    name: string;
+    option_values?: string[];
+    sku?: string | null;
+    barcode?: string | null;
+    quantity: number;
+    purchase_price?: number | null;
+    selling_price?: number | null;
+    image_index?: number | null;
+    is_active?: boolean;
+};
+
 export type ProductModifierOption = {
     id: string;
     name: string;
@@ -4455,3 +4476,4 @@ export const orangeMoney = {
             }
         ),
 };
+

@@ -33,6 +33,15 @@ import { useAuth } from '../../contexts/AuthContext';
 import { hasPlatformModule } from '../../utils/access';
 import { STOCK_CHANGE_OPTIONS, StockChangeReasonChips, StockChangeReasonModal } from '../../components/StockChangeReason';
 import DishOptionsEditor from '../../components/DishOptionsEditor';
+import { ProductGalleryEditor, ProductVariantsEditor } from '../../components/ProductCommerceEditor';
+import {
+  MAX_PRODUCT_IMAGES,
+  MAX_PRODUCT_VARIANTS,
+  optionDraftsFromProduct,
+  optionsFromDrafts,
+  regenerateVariants,
+  type ProductOptionDraft,
+} from '../../utils/productCommerce';
 import { useNetwork } from '../../hooks/useNetwork';
 import { cache, KEYS } from '../../services/cache';
 import { createScreenRefresh } from '../../utils/screenRefresh';
@@ -753,6 +762,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   const [formSubcategory, setFormSubcategory] = useState('');
   const [formCategoryName, setFormCategoryName] = useState('');
   const [formImage, setFormImage] = useState<string | null>(null);
+  const [formImages, setFormImages] = useState<string[]>([]);
 
   const [formSupplierIds, setFormSupplierIds] = useState<string[]>([]);
   const [formPrimarySupplierId, setFormPrimarySupplierId] = useState<string | null>(null);
@@ -781,13 +791,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   // Variants
   const [formHasVariants, setFormHasVariants] = useState(false);
   const [formVariants, setFormVariants] = useState<ProductVariant[]>([]);
-  const [showVariantForm, setShowVariantForm] = useState(false);
-  const [editingVariantIdx, setEditingVariantIdx] = useState<number | null>(null);
-  const [varName, setVarName] = useState('');
-  const [varSku, setVarSku] = useState('');
-  const [varQty, setVarQty] = useState('0');
-  const [varPurchasePrice, setVarPurchasePrice] = useState('');
-  const [varSellingPrice, setVarSellingPrice] = useState('');
+  const [formOptions, setFormOptions] = useState<ProductOptionDraft[]>([]);
 
   // AI auto-categorization & description
   const [aiCatLoading, setAiCatLoading] = useState(false);
@@ -973,6 +977,8 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     subcategory: formSubcategory,
     categoryName: formCategoryName,
     image: formImage || '',
+    images: formImages,
+    options: formOptions,
 
     supplierIds: [...formSupplierIds].sort(),
     primarySupplierId: formPrimarySupplierId || '',
@@ -2177,6 +2183,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setFormSubcategory('');
     setFormCategoryName('');
     setFormImage(null);
+    setFormImages([]);
 
     setFormExpiryDate('');
     setFormDescription('');
@@ -2191,6 +2198,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setAiPriceReasoning('');
     setFormHasVariants(false);
     setFormVariants([]);
+    setFormOptions([]);
     setFormSupplierIds([]);
     setFormPrimarySupplierId(null);
     setFormLocationId('');
@@ -2225,62 +2233,6 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     openHistoryModal(product);
   }
 
-  function resetVariantForm() {
-    setVarName('');
-    setVarSku('');
-    setVarQty('0');
-    setVarPurchasePrice('');
-    setVarSellingPrice('');
-    setEditingVariantIdx(null);
-  }
-
-  function openVariantForm(idx?: number) {
-    if (idx !== undefined) {
-      const v = formVariants[idx];
-      setVarName(v.name);
-      setVarSku(v.sku || '');
-      setVarQty(String(v.quantity));
-      setVarPurchasePrice(v.purchase_price != null ? String(v.purchase_price) : '');
-      setVarSellingPrice(v.selling_price != null ? String(v.selling_price) : '');
-      setEditingVariantIdx(idx);
-    } else {
-      resetVariantForm();
-    }
-    setShowVariantForm(true);
-  }
-
-  function saveVariant() {
-    if (!varName.trim()) return;
-    const variant: ProductVariant = {
-      variant_id: editingVariantIdx !== null ? formVariants[editingVariantIdx].variant_id : `var_temp_${Date.now()}`,
-      name: varName.trim(),
-      sku: varSku.trim() || undefined,
-      quantity: parseInt(varQty) || 0,
-      purchase_price: varPurchasePrice ? parseFloat(varPurchasePrice) : undefined,
-      selling_price: varSellingPrice ? parseFloat(varSellingPrice) : undefined,
-      is_active: true,
-    };
-    if (editingVariantIdx !== null) {
-      setFormVariants(prev => prev.map((v, i) => i === editingVariantIdx ? variant : v));
-    } else {
-      setFormVariants(prev => [...prev, variant]);
-    }
-    setShowVariantForm(false);
-    resetVariantForm();
-    // Auto-update total quantity
-    const allVariants = editingVariantIdx !== null
-      ? formVariants.map((v, i) => i === editingVariantIdx ? variant : v)
-      : [...formVariants, variant];
-    setFormQuantity(String(allVariants.reduce((sum, v) => sum + v.quantity, 0)));
-  }
-
-  function removeVariant(idx: number) {
-    const updated = formVariants.filter((_, i) => i !== idx);
-    setFormVariants(updated);
-    setFormQuantity(String(updated.reduce((sum, v) => sum + v.quantity, 0)));
-    if (updated.length === 0) setFormHasVariants(false);
-  }
-
   function openEditModal(product: Product) {
     deliveryReturnContextRef.current = null;
     setEditingProduct(product);
@@ -2299,7 +2251,11 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     const cat = categoryList.find(c => c.category_id === product.category_id);
     setFormCategoryName(cat?.name || '');
     setFormProductType(product.product_type || 'standard');
-    setFormImage(product.image || null);
+    const productImages = Array.isArray(product.images) && product.images.length > 0
+      ? product.images
+      : (product.image ? [product.image] : []);
+    setFormImages(productImages);
+    setFormImage(productImages[0] || null);
 
     setFormExpiryDate(product.expiry_date ? product.expiry_date.split('T')[0] : '');
     setFormLocationId(product.location_id || '');
@@ -2314,6 +2270,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setFormComboComponents(Array.isArray(product.combo_components) ? product.combo_components : []);
     setFormHasVariants(product.has_variants || false);
     setFormVariants(product.variants || []);
+    setFormOptions(optionDraftsFromProduct(product.options));
     const existingLinks = supplierLinksByProduct[product.product_id] || [];
     const supplierIds = existingLinks.map((link) => link.supplier_id);
     const preferred = existingLinks.find((link) => link.is_preferred)?.supplier_id || supplierIds[0] || null;
@@ -2423,9 +2380,34 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     }
     setFormLoading(true);
     try {
-      const normalizedImage = formImage === null
-        ? (editingProduct ? null : undefined)
-        : formImage;
+      // Options déclarées : les variantes sont régénérées depuis les
+      // combinaisons, en conservant prix, stock et codes déjà saisis.
+      const productOptions = optionsFromDrafts(formOptions);
+      let productVariants: ProductVariant[] = formVariants
+        .filter((variant) => String(variant?.name || '').trim())
+        .map((variant) => ({
+          ...variant,
+          name: String(variant.name || '').trim(),
+          sku: String(variant.sku || '').trim() || null,
+          barcode: String(variant.barcode || '').trim() || null,
+        }));
+      if (productOptions.length > 0) {
+        const regenerated = regenerateVariants(productOptions, productVariants, {
+          selling_price: parseFloat(formSellingPrice) || null,
+          purchase_price: parseFloat(formPurchasePrice) || null,
+        });
+        if (!regenerated) {
+          Alert.alert(
+            t('common.error', 'Erreur'),
+            t('products.too_many_variants', '{{count}} combinaisons dépassent le maximum de {{max}} variantes : réduisez les valeurs.', {
+              count: productOptions.reduce((total, option) => total * option.values.length, 1),
+              max: MAX_PRODUCT_VARIANTS,
+            }),
+          );
+          return;
+        }
+        productVariants = regenerated as ProductVariant[];
+      }
       const measurement = normalizeProductMeasurement({
         unit: formUnit,
         display_unit: formUnit,
@@ -2454,19 +2436,13 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
           ? (categoryList.find((c) => c.name.trim().toLowerCase() === formMenuCategory.trim().toLowerCase())?.category_id || undefined)
           : (formCategory || undefined),
         subcategory: formSubcategory.trim() || undefined,
-        image: normalizedImage,
+        images: formImages,
+        image: formImages[0] || null,
+        options: productVariants.length > 0 ? productOptions : [],
 
         expiry_date: formExpiryDate ? new Date(formExpiryDate).toISOString() : undefined,
-        variants: formHasVariants
-          ? formVariants
-              .filter((variant) => String(variant?.name || '').trim())
-              .map((variant) => ({
-                ...variant,
-                name: String(variant.name || '').trim(),
-                sku: String(variant.sku || '').trim() || undefined,
-              }))
-          : [],
-        has_variants: formHasVariants,
+        variants: productVariants,
+        has_variants: productVariants.length > 0,
         location_id: hasEnterpriseLocations && !isRestaurant ? (formLocationId || undefined) : undefined,
         // Une seule catégorie en restaurant : la catégorie de carte (menu_category).
         // Un ingrédient (is_menu_item=false) n'apparaît jamais en caisse.
@@ -3064,12 +3040,19 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
 
   async function uploadToServer(base64: string) {
     setImageUploading(true);
+    const appendImage = (image: string) => {
+      setFormImages((prev) => {
+        const next = [...prev, image].slice(0, MAX_PRODUCT_IMAGES);
+        setFormImage(next[0] || null);
+        return next;
+      });
+    };
     try {
       const result = await uploads.image(base64, 'products');
-      setFormImage(result.url);
+      appendImage(result.url);
     } catch {
       // Fallback: store base64 locally if upload fails
-      setFormImage('data:image/jpeg;base64,' + base64);
+      appendImage('data:image/jpeg;base64,' + base64);
     } finally {
       setImageUploading(false);
     }
@@ -3112,11 +3095,6 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
               uploadToServer(result.assets[0].base64);
             }
           }
-        },
-        {
-          text: t('products.remove_photo'),
-          style: "destructive",
-          onPress: () => setFormImage(null),
         },
         { text: t('common.cancel'), style: "cancel" }
       ]
@@ -5034,21 +5012,18 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                 keyboardShouldPersistTaps="handled"
               >
 {(showDishAdvanced) && (<>
-                <TouchableOpacity onPress={pickImage} style={styles.imagePickerBtn} disabled={imageUploading}>
-                  {imageUploading ? (
-                    <View style={styles.imagePlaceholder}>
-                      <ActivityIndicator size="large" color={colors.primary} />
-                      <Text style={[styles.imagePlaceholderText, { marginTop: 8 }]}>{t('products.uploading')}</Text>
-                    </View>
-                  ) : formImage ? (
-                    <Image source={{ uri: uploads.getFullUrl(formImage) || formImage }} style={styles.imagePreview} />
-                  ) : (
-                    <View style={styles.imagePlaceholder}>
-                      <Ionicons name="camera-outline" size={32} color={colors.textMuted} />
-                      <Text style={styles.imagePlaceholderText}>{t('products.add_photo')}</Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
+                <ProductGalleryEditor
+                  images={formImages}
+                  variants={formVariants}
+                  uploading={imageUploading}
+                  resolveImage={(image) => uploads.getFullUrl(image) || image}
+                  onAddPhoto={pickImage}
+                  onChange={(images, variants) => {
+                    setFormImages(images);
+                    setFormImage(images[0] || null);
+                    setFormVariants(variants as ProductVariant[]);
+                  }}
+                />
 </>)}
                 <View style={styles.inputRowWithAction}>
                   <View style={{ flex: 1 }}>
@@ -5708,129 +5683,22 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                   </View>
                 )}
 
-                {/* Variants Section */}
-                <View style={{ marginBottom: Spacing.md }}>
-                  <TouchableOpacity
-                    onPress={() => {
-                      setFormHasVariants(!formHasVariants);
-                      if (formHasVariants) { setFormVariants([]); }
-                    }}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: formHasVariants ? Spacing.sm : 0 }}
-                  >
-                    <Ionicons
-                      name={formHasVariants ? 'checkbox' : 'square-outline'}
-                      size={22}
-                      color={formHasVariants ? colors.primary : colors.textMuted}
-                    />
-                    <Text style={{ color: colors.text, fontSize: FontSize.sm, fontWeight: '600' }}>
-                      {t('products.has_variants_label')}
-                    </Text>
-                  </TouchableOpacity>
-
-                  {formHasVariants && (
-                    <View style={{ backgroundColor: colors.glass, borderRadius: BorderRadius.sm, padding: Spacing.sm, borderWidth: 1, borderColor: colors.glassBorder }}>
-                      {formVariants.map((v, idx) => (
-                        <View key={v.variant_id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderBottomWidth: idx < formVariants.length - 1 ? 1 : 0, borderBottomColor: colors.divider }}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={{ color: colors.text, fontSize: FontSize.sm, fontWeight: '600' }}>{v.name}</Text>
-                            <Text style={{ color: colors.textMuted, fontSize: 11 }}>
-                              {t('products.qty')}: {v.quantity} {v.purchase_price != null ? `| ${t('products.purchase')}: ${v.purchase_price}` : ''} {v.selling_price != null ? `| ${t('products.selling')}: ${v.selling_price}` : ''}
-                            </Text>
-                          </View>
-                          <TouchableOpacity onPress={() => openVariantForm(idx)} style={{ padding: 4 }}>
-                            <Ionicons name="create-outline" size={18} color={colors.primary} />
-                          </TouchableOpacity>
-                          <TouchableOpacity onPress={() => removeVariant(idx)} style={{ padding: 4, marginLeft: 4 }}>
-                            <Ionicons name="trash-outline" size={18} color={colors.danger} />
-                          </TouchableOpacity>
-                        </View>
-                      ))}
-
-                      {showVariantForm ? (
-                        <View style={{ marginTop: Spacing.sm, gap: 8 }}>
-                          <TextInput
-                            style={{ backgroundColor: colors.bgDark, color: colors.text, borderRadius: 8, padding: 10, fontSize: 13, borderWidth: 1, borderColor: colors.glassBorder }}
-                            placeholder={t('products.variant_name_placeholder')}
-                            placeholderTextColor={colors.textMuted}
-                            value={varName}
-                            onChangeText={setVarName}
-                          />
-                          <View style={{ flexDirection: 'row', gap: 8 }}>
-                            <TextInput
-                              style={{ flex: 1, backgroundColor: colors.bgDark, color: colors.text, borderRadius: 8, padding: 10, fontSize: 13, borderWidth: 1, borderColor: colors.glassBorder }}
-                              placeholder={t('products.field_quantity')}
-                              placeholderTextColor={colors.textMuted}
-                              keyboardType="numeric"
-                              value={varQty}
-                              onChangeText={setVarQty}
-                            />
-                            <TextInput
-                              style={{ flex: 1, backgroundColor: colors.bgDark, color: colors.text, borderRadius: 8, padding: 10, fontSize: 13, borderWidth: 1, borderColor: colors.glassBorder }}
-                              placeholder={t('products.field_sku_optional')}
-                              placeholderTextColor={colors.textMuted}
-                              value={varSku}
-                              onChangeText={setVarSku}
-                            />
-                          </View>
-                          <View style={{ flexDirection: 'row', gap: 8 }}>
-                            <TextInput
-                              style={{ flex: 1, backgroundColor: colors.bgDark, color: colors.text, borderRadius: 8, padding: 10, fontSize: 13, borderWidth: 1, borderColor: colors.glassBorder }}
-                              placeholder={t('products.field_purchase_price_optional')}
-                              placeholderTextColor={colors.textMuted}
-                              keyboardType="numeric"
-                              value={varPurchasePrice}
-                              onChangeText={setVarPurchasePrice}
-                            />
-                            <TextInput
-                              style={{ flex: 1, backgroundColor: colors.bgDark, color: colors.text, borderRadius: 8, padding: 10, fontSize: 13, borderWidth: 1, borderColor: colors.glassBorder }}
-                              placeholder={t('products.field_selling_price_optional')}
-                              placeholderTextColor={colors.textMuted}
-                              keyboardType="numeric"
-                              value={varSellingPrice}
-                              onChangeText={setVarSellingPrice}
-                            />
-                          </View>
-                          <View style={{ flexDirection: 'row', gap: 8 }}>
-                            <TouchableOpacity
-                              onPress={() => { setShowVariantForm(false); resetVariantForm(); }}
-                              style={{ flex: 1, padding: 10, borderRadius: 8, backgroundColor: colors.glass, alignItems: 'center', borderWidth: 1, borderColor: colors.glassBorder }}
-                            >
-                              <Text style={{ color: colors.textMuted, fontWeight: '600' }}>{t('common.cancel')}</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              onPress={saveVariant}
-                              style={{ flex: 1, padding: 10, borderRadius: 8, backgroundColor: colors.primary, alignItems: 'center' }}
-                            >
-                              <Text style={{ color: '#fff', fontWeight: '600' }}>{editingVariantIdx !== null ? t('common.edit') : t('common.add')}</Text>
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                      ) : (
-                        <TouchableOpacity
-                          onPress={() => openVariantForm()}
-                          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: Spacing.sm, paddingVertical: 8 }}
-                        >
-                          <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
-                          <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '600' }}>{t('products.add_variant')}</Text>
-                        </TouchableOpacity>
-                      )}
-
-                      {formVariants.length > 0 && (
-                        <View style={{ marginTop: 8, padding: 8, backgroundColor: colors.primary + '10', borderRadius: 6 }}>
-                          <Text style={{ color: colors.textMuted, fontSize: 11 }}>
-                            {(() => {
-                              const totalVariantQuantity = formVariants.reduce((sum, variant) => sum + variant.quantity, 0);
-                              return t('products.total_stock_variants_label', {
-                                count: totalVariantQuantity,
-                                unit: t(isPieceUnitValue(formUnit) ? 'products.unit_piece' : 'products.unit_units', { count: totalVariantQuantity }),
-                              });
-                            })()}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                  )}
-                </View>
+                {/* Variantes : options taille/couleur ou variantes simples. */}
+                <ProductVariantsEditor
+                  options={formOptions}
+                  variants={formVariants}
+                  images={formImages}
+                  parentSellingPrice={parseFloat(formSellingPrice) || 0}
+                  parentPurchasePrice={parseFloat(formPurchasePrice) || 0}
+                  onChange={(options, variants) => {
+                    setFormOptions(options);
+                    setFormVariants(variants as ProductVariant[]);
+                    setFormHasVariants(variants.length > 0);
+                    if (variants.length > 0) {
+                      setFormQuantity(String(variants.reduce((sum, variant) => sum + (Number(variant.quantity) || 0), 0)));
+                    }
+                  }}
+                />
 
                 {isRestaurant && (
                   <DishOptionsEditor

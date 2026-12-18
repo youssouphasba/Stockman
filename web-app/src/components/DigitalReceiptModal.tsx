@@ -37,7 +37,7 @@ export default function DigitalReceiptModal({ isOpen, onClose, sale, businessInf
             return `
                 <div class="line">
                     <div class="line-main">
-                        <p class="item-name">${escapeHtml(item.product_name || item.product?.name || 'Article')}</p>
+                        <p class="item-name">${escapeHtml((item.product_name || item.product?.name || 'Article') + (item.variant_name ? ` — ${item.variant_name}` : ''))}</p>
                         <p class="item-meta">${escapeHtml(formatSaleQuantity(item))} x ${escapeHtml(formatAmount(unitPrice))}</p>
                     </div>
                     <span class="item-total">${escapeHtml(formatAmount(lineTotal))}</span>
@@ -211,7 +211,7 @@ export default function DigitalReceiptModal({ isOpen, onClose, sale, businessInf
                         {sale.items?.map((item: any, i: number) => (
                             <div key={i} className="flex justify-between items-start text-sm">
                                 <div className="flex-1 pr-4">
-                                    <p className="font-bold">{item.product_name || item.product?.name}</p>
+                                    <p className="font-bold">{item.product_name || item.product?.name}{item.variant_name ? ` — ${item.variant_name}` : ''}</p>
                                     <p className="text-[10px] text-slate-400 font-bold uppercase">
                                         {formatSaleQuantity(item)} x {formatAmount(item.selling_price ?? item.price ?? item.product?.selling_price ?? 0)}
                                     </p>
@@ -313,3 +313,4 @@ export default function DigitalReceiptModal({ isOpen, onClose, sale, businessInf
         </Modal>
     );
 }
+

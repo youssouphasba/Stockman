@@ -36,6 +36,15 @@ def _get(doc, path):
 
 
 def _matches_condition(value, condition):
+    if isinstance(condition, dict) and set(condition) == {"$elemMatch"}:
+        return isinstance(value, list) and any(
+            isinstance(item, dict) and matches(item, condition["$elemMatch"]) for item in value
+        )
+    if isinstance(value, list) and isinstance(condition, dict) and condition and all(
+        key.startswith("$") for key in condition
+    ) and "$size" not in condition:
+        # Comme MongoDB : « variants.quantity » > 0 si un élément le satisfait.
+        return any(_matches_condition(item, condition) for item in value)
     if isinstance(condition, dict) and condition and all(key.startswith("$") for key in condition):
         for op, expected in condition.items():
             if op == "$exists":
@@ -98,8 +107,50 @@ def matches(doc, query):
     return True
 
 
-def _set_path(doc, path, value):
+def _positional_index(items, field, query):
+    """Index visé par « variants.$.quantity » : l'élément qui satisfait la requête."""
+    if not query:
+        raise NotImplementedError("opérateur positionnel sans requête")
+    elem_match = (query.get(field) or {}).get("$elemMatch") if isinstance(query.get(field), dict) else None
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            continue
+        if elem_match and matches(item, elem_match):
+            return index
+        dotted = {
+            key[len(field) + 1:]: condition
+            for key, condition in query.items()
+            if key.startswith(field + ".")
+        }
+        if dotted and matches(item, dotted):
+            return index
+    raise NotImplementedError("opérateur positionnel sans élément correspondant")
+
+
+def _resolve_path(doc, path, query):
+    parts = path.split(".")
+    resolved = []
+    current = doc
+    for position, part in enumerate(parts):
+        if part == "$":
+            field = ".".join(parts[:position])
+            index = _positional_index(current, field, query)
+            resolved.append(str(index))
+            current = current[index]
+            continue
+        resolved.append(part)
+        if isinstance(current, list) and part.isdigit():
+            current = current[int(part)]
+        elif isinstance(current, dict):
+            current = current.get(part)
+        else:
+            current = None
+    return ".".join(resolved)
+
+
+def _set_path(doc, path, value, query=None):
     # Comme MongoDB : « a.b » écrit le champ b du sous-document a, créé au besoin.
+    path = _resolve_path(doc, path, query)
     *parents, last = path.split(".")
     for part in parents:
         if isinstance(doc, list) and part.isdigit():
@@ -123,11 +174,11 @@ def _unset_path(doc, path):
     doc.pop(last, None)
 
 
-def _apply_update(doc, update, inserting):
+def _apply_update(doc, update, inserting, query=None):
     for op, fields in update.items():
         if op == "$set":
             for key, value in fields.items():
-                _set_path(doc, key, copy.deepcopy(value))
+                _set_path(doc, key, copy.deepcopy(value), query)
         elif op == "$setOnInsert":
             if inserting:
                 for key, value in fields.items():
@@ -137,14 +188,15 @@ def _apply_update(doc, update, inserting):
                 _unset_path(doc, key)
         elif op == "$inc":
             for key, value in fields.items():
-                current = _get(doc, key)
-                _set_path(doc, key, (0 if current is _MISSING or current is None else current) + value)
+                resolved = _resolve_path(doc, key, query)
+                current = _get(doc, resolved)
+                _set_path(doc, resolved, (0 if current is _MISSING or current is None else current) + value, query)
         elif op == "$push":
             for key, value in fields.items():
                 current = _get(doc, key)
                 values = [] if current is _MISSING or current is None else list(current)
                 values.append(copy.deepcopy(value))
-                _set_path(doc, key, values)
+                _set_path(doc, key, values, query)
         else:
             raise NotImplementedError(op)
 
@@ -255,13 +307,13 @@ class FakeCollection:
             if not upsert:
                 return SimpleNamespace(matched_count=0, modified_count=0, upserted_id=None)
             doc = {key: value for key, value in query.items() if not key.startswith("$") and not isinstance(value, dict)}
-            _apply_update(doc, update, inserting=True)
+            _apply_update(doc, update, inserting=True, query=query)
             self._check_unique(doc)
             self.docs.append(doc)
             return SimpleNamespace(matched_count=0, modified_count=0, upserted_id=doc.get("_id"))
         before = copy.deepcopy(self.docs[index])
         candidate = copy.deepcopy(before)
-        _apply_update(candidate, update, inserting=False)
+        _apply_update(candidate, update, inserting=False, query=query)
         self._check_unique(candidate, ignore=self.docs[index])
         self.docs[index] = candidate
         return SimpleNamespace(matched_count=1, modified_count=int(candidate != before), upserted_id=None)
@@ -272,7 +324,7 @@ class FakeCollection:
             if not matches(doc, query):
                 continue
             candidate = copy.deepcopy(doc)
-            _apply_update(candidate, update, inserting=False)
+            _apply_update(candidate, update, inserting=False, query=query)
             self._check_unique(candidate, ignore=doc)
             matched += 1
             modified += int(candidate != doc)
@@ -285,7 +337,7 @@ class FakeCollection:
             return None
         before = copy.deepcopy(self.docs[index])
         candidate = copy.deepcopy(before)
-        _apply_update(candidate, update, inserting=False)
+        _apply_update(candidate, update, inserting=False, query=query)
         self._check_unique(candidate, ignore=self.docs[index])
         self.docs[index] = candidate
         return _project(candidate if return_document == ReturnDocument.AFTER else before, projection)

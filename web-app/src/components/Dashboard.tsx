@@ -1341,6 +1341,57 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                             </div>
                         </div>
                     )}
+
+                    {/* Suivi des variantes : ruptures, stock faible, meilleures ventes. */}
+                    {visibleSections.stock_status && (data?.variant_summary?.variants_total || 0) > 0 && (
+                        <div className="glass-card p-6">
+                            <h3 className="text-lg font-black text-white mb-2 flex items-center gap-2 uppercase tracking-tighter">
+                                Variantes
+                            </h3>
+                            <p className="text-xs text-slate-400 mb-5">
+                                {data.variant_summary.products_with_variants} produit(s) à variantes ·{' '}
+                                {data.variant_summary.variants_total} variante(s) ·{' '}
+                                {data.variant_summary.variants_out_of_stock} en rupture
+                            </p>
+                            {(data.variant_summary.low_stock_variants || []).length > 0 && (
+                                <div className="flex flex-col gap-2 mb-5">
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+                                        Variantes en rupture ou en stock faible
+                                    </p>
+                                    {data.variant_summary.low_stock_variants.map((variant: any) => (
+                                        <div key={`${variant.product_id}-${variant.variant_id}`} className="flex items-center justify-between px-3 py-2 rounded-lg bg-amber-500/5 border border-amber-500/10">
+                                            <div className="flex flex-col min-w-0">
+                                                <span className="text-white text-sm font-semibold truncate">
+                                                    {variant.product_name} — {variant.variant_name}
+                                                </span>
+                                                {variant.sku && <span className="text-slate-500 text-[10px] font-mono">{variant.sku}</span>}
+                                            </div>
+                                            <span className={`text-sm font-black shrink-0 ml-2 ${variant.quantity <= 0 ? 'text-rose-400' : 'text-amber-400'}`}>
+                                                {variant.quantity}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                            {(data.variant_summary.top_variants_30d || []).length > 0 && (
+                                <div className="flex flex-col gap-2">
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                        Variantes les plus vendues (30 jours)
+                                    </p>
+                                    {data.variant_summary.top_variants_30d.map((variant: any) => (
+                                        <div key={`${variant.product_id}-${variant.variant_id}`} className="flex items-center justify-between px-3 py-2 rounded-lg bg-white/5 border border-white/10">
+                                            <span className="text-white text-sm font-semibold truncate">
+                                                {variant.product_name} — {variant.variant_name}
+                                            </span>
+                                            <span className="text-slate-300 text-sm font-black shrink-0 ml-2">
+                                                {variant.quantity} · {formatCurrency(variant.revenue || 0)}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -1359,3 +1410,4 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
         </div>
     );
 }
+

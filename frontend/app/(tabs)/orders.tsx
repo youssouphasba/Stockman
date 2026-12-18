@@ -1943,7 +1943,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                   {(selectedWebOrder.items || []).map((item: any, index: number) => (
                     <View key={`${item.product_id || item.product_name}-${index}`} style={styles.detailRow}>
                       <View style={{ flex: 1, paddingRight: Spacing.sm }}>
-                        <Text style={styles.detailRowText}>{item.product_name}</Text>
+                        <Text style={styles.detailRowText}>{item.product_name}{item.variant_name ? ` — ${item.variant_name}` : ''}</Text>
                         <Text style={styles.detailRowSubtext}>{t('orders_screen.quantite')} {item.quantity}</Text>
                       </View>
                       <Text style={styles.detailRowText}>{formatOrderAmount(item.total || 0)}</Text>
@@ -2718,7 +2718,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                     {returnDetail.items.map((item, index) => (
                       <View key={index} style={styles.detailItemRow}>
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.detailItemName}>{item.product_name}</Text>
+                          <Text style={styles.detailItemName}>{item.product_name}{(item as any).variant_name ? ` — ${(item as any).variant_name}` : ''}</Text>
                           <Text style={styles.detailItemSub}>
                             {item.quantity} x {formatCurrency(item.unit_price, user?.currency)}
                           </Text>
@@ -3423,4 +3423,5 @@ const getStyles = (colors: any, glassStyle: any, ecommerceWorkspace = false) => 
     marginBottom: Spacing.md,
   },
 });
+
 

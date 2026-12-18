@@ -139,6 +139,8 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
     const [openOrderId, setOpenOrderId] = useState<string | null>(null);
     const [openOrdersList, setOpenOrdersList] = useState<any[]>([]);
     const [customizingProduct, setCustomizingProduct] = useState<any | null>(null);
+    // Produit à variantes en attente de choix (taille, couleur…) avant ajout.
+    const [variantPickerProduct, setVariantPickerProduct] = useState<any | null>(null);
     const [loadingTableOrder, setLoadingTableOrder] = useState(false);
     const [covers, setCovers] = useState(1);
     const [coversTouched, setCoversTouched] = useState(false);
@@ -392,7 +394,12 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
         ]);
     };
 
-    const addToCart = (product: any) => {
+    const activeVariants = (product: any) =>
+        (Array.isArray(product?.variants) ? product.variants : []).filter((variant: any) => variant?.is_active !== false);
+    const variantSellingPrice = (product: any, variant: any) =>
+        variant?.selling_price != null ? Number(variant.selling_price) : Number(product?.selling_price || 0);
+
+    const addToCart = (product: any, variant?: any) => {
         if (stockoutWarnMode && (product?.production_mode || 'prepped') !== 'on_demand' && Number(product?.quantity || 0) <= 0) {
             setError(`Rupture de stock : « ${product.name} » — réglage « avertir sans bloquer », l’ajout reste possible.`);
         }
@@ -404,22 +411,42 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             setCustomizingProduct(product);
             return;
         }
+        // Produit à variantes : le choix de la variante est obligatoire,
+        // sinon le stock de la mauvaise taille serait décrémenté.
+        if (!variant && activeVariants(product).length > 0) {
+            setVariantPickerProduct(product);
+            return;
+        }
         if (isWeightedProduct(product)) {
             openWeightedModal(product);
             return;
         }
-        if (requiresFinishedStock(product) && product.quantity <= 0) return;
+        const availableStock = variant ? Number(variant.quantity || 0) : Number(product.quantity || 0);
+        if (requiresFinishedStock(product) && availableStock <= 0) return;
         setCart(current => {
-            const existing = current.find(item => item.product_id === product.product_id && !item.persisted);
+            const existing = current.find(item =>
+                item.product_id === product.product_id
+                && (item.variant_id || null) === (variant?.variant_id || null)
+                && !item.persisted);
             if (existing) {
-                if (requiresFinishedStock(product) && existing.quantity >= product.quantity) return current;
+                if (requiresFinishedStock(product) && existing.quantity >= availableStock) return current;
                 return current.map(item =>
                     item.cart_key === existing.cart_key
                         ? { ...item, quantity: item.quantity + 1 }
                         : item
                 );
             }
-            return [...current, { ...product, cart_key: createCartKey('draft'), quantity: 1, item_notes: '', persisted: false }];
+            return [...current, {
+                ...product,
+                variant_id: variant?.variant_id || undefined,
+                variant_name: variant?.name || undefined,
+                variant_sku: variant?.sku || undefined,
+                selling_price: variant ? variantSellingPrice(product, variant) : product.selling_price,
+                cart_key: createCartKey('draft'),
+                quantity: 1,
+                item_notes: '',
+                persisted: false,
+            }];
         });
     };
 
@@ -452,6 +479,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
         const discountAmount = Math.max(0, (basePrice - item.selling_price) * item.quantity);
         return {
             product_id: item.product_id,
+            variant_id: item.variant_id || undefined,
             quantity: item.quantity,
             price: Math.round(item.selling_price * 100) / 100,
             discount_amount: Math.round(discountAmount * 100) / 100,
@@ -839,16 +867,24 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
 
     const handleBarcodeScanned = (sku: string) => {
         const code = String(sku || '').trim();
-        const matchesCode = (p: any) => p?.sku === code || p?.barcode === code;
+        const matchesCode = (p: any) => p?.sku === code || p?.barcode === code
+            || activeVariants(p).some((variant: any) => variant?.sku === code || variant?.barcode === code);
+        const addScanned = (product: any) => {
+            // Code d'une variante scanné : cette variante entre directement.
+            const variant = activeVariants(product).find(
+                (entry: any) => entry?.sku === code || entry?.barcode === code,
+            );
+            addToCart(product, variant);
+        };
         const product = (Array.isArray(allProducts) ? allProducts : []).find(matchesCode);
         if (product) {
-            addToCart(product);
+            addScanned(product);
         } else if (catalogTruncated && code) {
             // Produit au-delà de ceux chargés en caisse : on le cherche sur le serveur.
             productsApi.list(undefined, 0, 20, undefined, restaurantMode ? true : undefined, code)
                 .then((res: any) => {
                     const found = ((res?.items || res || []) as any[]).find((p) => p?.is_active !== false && matchesCode(p));
-                    if (found) addToCart(found);
+                    if (found) addScanned(found);
                 })
                 .catch(() => { /* scan ignoré si le serveur ne répond pas */ });
         }
@@ -928,6 +964,9 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 item_index: idx,
                                 product_id: item.product_id,
                                 name: item.product_name || prod?.name || item.product_id,
+                                variant_id: item.variant_id || undefined,
+                                variant_name: item.variant_name || undefined,
+                                variant_sku: item.variant_sku || undefined,
                                 selling_price: itemPrice,
                                 tax_rate: item.tax_rate ?? prod?.tax_rate,
                                 quantity: item.quantity,
@@ -1121,6 +1160,11 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                     )}
                                 </div>
                                 <h3 className="text-sm font-bold text-white mb-1 line-clamp-2">{p.name}</h3>
+                                {activeVariants(p).length > 0 && (
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                                        {activeVariants(p).length} variantes
+                                    </p>
+                                )}
                                 {restaurantMode && (
                                     <div className="mb-2 space-y-2">
                                         <span className={`inline-flex px-2 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${getProductionModeClasses(p)}`}>
@@ -1272,7 +1316,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                     <div className="flex justify-between items-start">
                                         <div className="flex-1">
                                             <div className="flex items-center gap-2 flex-wrap">
-                                                <p className="text-white font-bold text-sm leading-tight">{item.name}</p>
+                                                <p className="text-white font-bold text-sm leading-tight">{item.name}{item.variant_name ? ` — ${item.variant_name}` : ''}</p>
                                                 {restaurantMode && (
                                                     <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${item.persisted ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}`}>
                                                         {item.persisted ? 'En cuisine' : 'À envoyer'}
@@ -2070,6 +2114,51 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                 onApply={(type, val) => { if (selectedCartItemId) applyLineDiscount(selectedCartItemId, type, val); }}
             />
 
+            {variantPickerProduct && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Choisir une variante de ${variantPickerProduct.name}`}>
+                    <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#121622] p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <h3 className="text-lg font-bold text-white">{variantPickerProduct.name}</h3>
+                                <p className="text-xs text-slate-400">Choisissez la variante vendue.</p>
+                            </div>
+                            <button type="button" onClick={() => setVariantPickerProduct(null)} className="p-1 text-slate-400 hover:text-white" aria-label="Fermer">
+                                <X size={20} />
+                            </button>
+                        </div>
+                        <div className="space-y-2">
+                            {activeVariants(variantPickerProduct).map((variant: any) => {
+                                const stock = Number(variant.quantity || 0);
+                                const disabled = requiresFinishedStock(variantPickerProduct) && stock <= 0;
+                                const inCartQty = cart
+                                    .filter((item) => item.variant_id === variant.variant_id && !item.persisted)
+                                    .reduce((sum, item) => sum + (item.quantity || 0), 0);
+                                return (
+                                    <button
+                                        key={variant.variant_id || variant.name}
+                                        type="button"
+                                        disabled={disabled}
+                                        onClick={() => {
+                                            addToCart(variantPickerProduct, variant);
+                                            setVariantPickerProduct(null);
+                                        }}
+                                        className="w-full flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-left hover:border-primary/50 disabled:opacity-40"
+                                    >
+                                        <span>
+                                            <span className="block text-sm font-bold text-white">{variant.name}</span>
+                                            <span className="block text-[11px] text-slate-400">
+                                                {disabled ? 'Rupture de stock' : `${stock} en stock`}{inCartQty > 0 ? ` · ${inCartQty} au panier` : ''}
+                                            </span>
+                                        </span>
+                                        <span className="text-primary font-black">{formatCurrency(variantSellingPrice(variantPickerProduct, variant))}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <DishCustomizationModal
                 isOpen={Boolean(customizingProduct)}
                 product={customizingProduct}
@@ -2175,4 +2264,5 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
         </div>
     );
 }
+
 

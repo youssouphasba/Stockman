@@ -7,7 +7,9 @@ import { formatAmount, type OrderForm, type StorefrontCommerce } from './useStor
 import DenkmaDeliveryPicker, { useDenkmaDelivery } from './DenkmaDelivery';
 import BoxtalDeliveryPicker, { useBoxtalDelivery } from './BoxtalDelivery';
 import { OrderPaymentPanel, PaymentChoice, offeredPaymentMethod, paymentOptionsFor } from './OrderPayment';
-import type { StorefrontProduct, StorefrontSite } from './types';
+import type { StorefrontProduct, StorefrontSite, StorefrontVariant } from './types';
+import { ProductGallery, VariantPicker } from './VariantPicker';
+import { cartKey, defaultVariant, hasVariants, priceRange, withVariant } from './variantSelection';
 
 export type CardStyle = 'minimal' | 'bordered' | 'portrait';
 
@@ -47,7 +49,10 @@ export function ProductCard({ product, cardStyle, currency, outline, showStockQu
     onOpen: (product: StorefrontProduct) => void;
     onAdd: (product: StorefrontProduct) => void;
 }) {
-    const price = formatAmount(product.selling_price, currency);
+    const range = priceRange(product);
+    const price = range && range.max > range.min
+        ? `À partir de ${formatAmount(range.min, currency)}`
+        : formatAmount(product.selling_price, currency);
     const unit = unitLabel(product.unit);
     const showUnit = unit !== 'pièce';
     const portrait = cardStyle === 'portrait';
@@ -84,13 +89,13 @@ export function ProductCard({ product, cardStyle, currency, outline, showStockQu
                 <div className={`mt-auto pt-3 ${portrait ? 'flex justify-center' : ''}`}>
                     <button
                         type="button"
-                        onClick={() => onAdd(product)}
+                        onClick={() => (hasVariants(product) ? onOpen(product) : onAdd(product))}
                         disabled={!product.available}
                         className={bordered ? `${accentButtonClass(outline)} w-full` : 'inline-flex min-h-11 items-center gap-2 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] px-4 text-sm font-medium text-[var(--sf-text)] transition hover:border-[var(--sf-text)] disabled:cursor-not-allowed disabled:opacity-50'}
-                        aria-label={`Ajouter ${product.name} au panier`}
+                        aria-label={hasVariants(product) ? `Choisir une variante de ${product.name}` : `Ajouter ${product.name} au panier`}
                     >
                         <Plus className="h-4 w-4" aria-hidden="true" />
-                        Ajouter
+                        {hasVariants(product) ? 'Choisir' : 'Ajouter'}
                     </button>
                 </div>
             </div>
@@ -111,13 +116,14 @@ function useEscape(onClose: () => void) {
     }, [onClose]);
 }
 
-export function ProductDialog({ product, currency, outline, inCart, onClose, onAdd, share, related = [], onOpenRelated }: {
+export function ProductDialog({ product, currency, outline, cartQuantities = {}, onClose, onAdd, share, related = [], onOpenRelated }: {
     product: StorefrontProduct;
     currency: string;
     outline: boolean;
-    inCart: number;
+    // Quantités déjà au panier, par clé de ligne (produit ou produit::variante).
+    cartQuantities?: Record<string, number>;
     onClose: () => void;
-    onAdd: (product: StorefrontProduct, quantity: number) => void;
+    onAdd: (product: StorefrontProduct, quantity: number, variant?: StorefrontVariant | null) => void;
     share?: React.ReactNode;
     // Produits de la même catégorie : un clic ouvre leur fiche à la place de celle-ci.
     related?: StorefrontProduct[];
@@ -125,12 +131,17 @@ export function ProductDialog({ product, currency, outline, inCart, onClose, onA
 }) {
     const closeRef = useRef<HTMLButtonElement>(null);
     const [quantity, setQuantity] = useState(1);
+    const [variant, setVariant] = useState<StorefrontVariant | null>(() => defaultVariant(product));
+    const [galleryImage, setGalleryImage] = useState<string | null>(null);
     useEscape(onClose);
     useEffect(() => { closeRef.current?.focus(); }, []);
     const unit = unitLabel(product.unit);
+    const selected = variant ? withVariant(product, variant) : product;
+    const shownImage = galleryImage || selected.image || product.image || null;
     // Le stock publié borne la quantité, en tenant compte de ce qui est déjà au panier.
-    const remaining = Math.max(0, Math.floor(product.quantity) - inCart);
-    const canAdd = product.available && remaining > 0;
+    const inCart = cartQuantities[cartKey(selected)] || 0;
+    const remaining = Math.max(0, Math.floor(selected.quantity) - inCart);
+    const canAdd = selected.available && remaining > 0 && (!hasVariants(product) || Boolean(variant));
     return (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
             <div className="sf-overlay absolute inset-0 bg-[var(--sf-overlay)]" onClick={onClose} aria-hidden="true" />
@@ -140,19 +151,27 @@ export function ProductDialog({ product, currency, outline, inCart, onClose, onA
                     <X className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <div className="relative aspect-square overflow-hidden bg-[var(--sf-surface)] sm:aspect-auto sm:min-h-[460px]">
-                    <ProductImage product={product} />
+                    <ProductImage product={{ ...product, image: shownImage }} />
                 </div>
                 <div className="flex flex-col p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-8 sm:pt-16">
                     {product.category && <p className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--sf-muted)]">{product.category}</p>}
                     <h2 id="sf-product-title" className="mt-2 text-2xl font-semibold leading-tight [font-family:var(--sf-font-heading)] sm:text-3xl">{product.name}</h2>
                     <p className="mt-3 text-xl font-semibold">
-                        {formatAmount(product.selling_price, currency)}
+                        {formatAmount(selected.selling_price, currency)}
                         {unit !== 'pièce' && <span className="text-base font-normal text-[var(--sf-muted)]"> / {unit}</span>}
                     </p>
                     <p className="mt-3 inline-flex items-center gap-2 text-sm text-[var(--sf-muted)]">
-                        <span aria-hidden="true" className={`h-2 w-2 rounded-full ${product.available ? 'bg-[#16A34A]' : 'bg-[var(--sf-muted)]'}`} />
-                        {product.available ? 'Disponible' : 'Rupture de stock : ce produit ne peut pas être commandé pour le moment.'}
+                        <span aria-hidden="true" className={`h-2 w-2 rounded-full ${selected.available ? 'bg-[#16A34A]' : 'bg-[var(--sf-muted)]'}`} />
+                        {selected.available
+                            ? variant ? `Disponible en ${variant.name}` : 'Disponible'
+                            : variant ? `Rupture de stock en ${variant.name} : choisissez une autre variante.` : 'Rupture de stock : ce produit ne peut pas être commandé pour le moment.'}
                     </p>
+                    <VariantPicker
+                        product={product}
+                        variant={variant}
+                        onChange={(next) => { setVariant(next); setGalleryImage(null); setQuantity(1); }}
+                    />
+                    <ProductGallery product={product} image={shownImage} onSelect={setGalleryImage} />
                     {product.description && <p className="mt-5 whitespace-pre-line text-sm leading-7 text-[var(--sf-text)]">{product.description}</p>}
                     {share && <div className="mt-5">{share}</div>}
                     {related.length > 0 && onOpenRelated && (
@@ -181,9 +200,9 @@ export function ProductDialog({ product, currency, outline, inCart, onClose, onA
                                 <button type="button" onClick={() => setQuantity((value) => Math.min(remaining, value + 1))} disabled={quantity >= remaining} aria-label="Augmenter la quantité" className="inline-flex h-12 w-11 items-center justify-center disabled:opacity-40"><Plus className="h-4 w-4" aria-hidden="true" /></button>
                             </div>
                         )}
-                        <button type="button" onClick={() => onAdd(product, Math.min(quantity, remaining))} disabled={!canAdd} className={`${accentButtonClass(outline)} min-h-12 flex-1`}>
+                        <button type="button" onClick={() => onAdd(product, Math.min(quantity, remaining), variant)} disabled={!canAdd} className={`${accentButtonClass(outline)} min-h-12 flex-1`}>
                             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                            {product.available && remaining === 0 ? 'Quantité maximale au panier' : 'Ajouter au panier'}
+                            {selected.available && remaining === 0 ? 'Quantité maximale au panier' : 'Ajouter au panier'}
                         </button>
                     </div>
                 </div>
@@ -213,7 +232,7 @@ export function CartToast({ product, currency, count, outline, onOpenCart, onClo
             <div className="mt-3 flex items-center gap-3">
                 <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-surface)]"><ProductImage product={product} /></div>
                 <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{product.name}</p>
+                    <p className="truncate text-sm font-semibold">{product.name}{product.variant_name ? ` — ${product.variant_name}` : ''}</p>
                     <p className="text-sm text-[var(--sf-muted)]">{formatAmount(product.selling_price, currency)}</p>
                 </div>
             </div>
@@ -283,16 +302,17 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                     ) : (
                         <ul className="space-y-4">
                             {commerce.lines.map((line) => (
-                                <li key={line.product.product_id} className="flex gap-4">
+                                <li key={line.key} className="flex gap-4">
                                     <div className="h-20 w-20 shrink-0 overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-surface)]"><ProductImage product={line.product} /></div>
                                     <div className="min-w-0 flex-1">
                                         <p className="truncate text-sm font-semibold">{line.product.name}</p>
+                                        {line.product.variant_name && <p className="text-sm text-[var(--sf-muted)]">{line.product.variant_name}</p>}
                                         <p className="text-sm text-[var(--sf-muted)]">{formatAmount(line.product.selling_price, currency)}</p>
                                         <div className="mt-2 flex items-center gap-2">
-                                            <button type="button" onClick={() => commerce.updateQuantity(line.product.product_id, line.quantity - 1)} aria-label={`Retirer une unité de ${line.product.name}`} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--sf-border)]"><Minus className="h-4 w-4" aria-hidden="true" /></button>
+                                            <button type="button" onClick={() => commerce.updateQuantity(line.key, line.quantity - 1)} aria-label={`Retirer une unité de ${line.product.name}`} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--sf-border)]"><Minus className="h-4 w-4" aria-hidden="true" /></button>
                                             <span className="min-w-8 text-center text-sm font-semibold" aria-live="polite">{line.quantity}</span>
-                                            <button type="button" onClick={() => commerce.updateQuantity(line.product.product_id, line.quantity + 1)} disabled={line.quantity >= line.product.quantity} aria-label={`Ajouter une unité de ${line.product.name}`} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--sf-border)] disabled:opacity-40"><Plus className="h-4 w-4" aria-hidden="true" /></button>
-                                            <button type="button" onClick={() => commerce.updateQuantity(line.product.product_id, 0)} aria-label={`Supprimer ${line.product.name} du panier`} className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--sf-muted)] hover:bg-[var(--sf-surface)]"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
+                                            <button type="button" onClick={() => commerce.updateQuantity(line.key, line.quantity + 1)} disabled={line.quantity >= line.product.quantity} aria-label={`Ajouter une unité de ${line.product.name}`} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--sf-border)] disabled:opacity-40"><Plus className="h-4 w-4" aria-hidden="true" /></button>
+                                            <button type="button" onClick={() => commerce.updateQuantity(line.key, 0)} aria-label={`Supprimer ${line.product.name} du panier`} className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--sf-muted)] hover:bg-[var(--sf-surface)]"><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
                                         </div>
                                     </div>
                                 </li>

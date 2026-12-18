@@ -3,7 +3,9 @@
 // Chaque produit a sa propre adresse : /shop/<boutique>/produit/<id> sur Stockman, /produit/<id> sur
 // un domaine connecté. Le lien s'envoie sur WhatsApp avec sa photo et son prix, et Google le référence.
 // La fiche s'ouvre par-dessus la vitrine ; fermer la fiche rend l'adresse de la vitrine.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { cartKey, parseCartKey, withVariant } from './variantSelection';
+import type { StorefrontProduct } from './types';
 
 const PRODUCT_PATH = /\/produit\/([A-Za-z0-9_-]{3,80})\/?$/;
 
@@ -77,13 +79,13 @@ export function useProductRoute<T extends { product_id: string }>(slug: string, 
 // viennent toujours du catalogue publié.
 type StoredCart = Record<string, number>;
 
-function cartKey(slug: string) {
+function storedCartKey(slug: string) {
     return `stockman-shop-cart-${slug}`;
 }
 
 export function readStoredCart(slug: string): StoredCart {
     try {
-        const raw = window.localStorage.getItem(cartKey(slug));
+        const raw = window.localStorage.getItem(storedCartKey(slug));
         const parsed = raw ? JSON.parse(raw) : null;
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
         const result: StoredCart = {};
@@ -98,22 +100,22 @@ export function readStoredCart(slug: string): StoredCart {
 
 export function writeStoredCart(slug: string, cart: StoredCart) {
     try {
-        if (Object.keys(cart).length === 0) window.localStorage.removeItem(cartKey(slug));
-        else window.localStorage.setItem(cartKey(slug), JSON.stringify(cart));
+        if (Object.keys(cart).length === 0) window.localStorage.removeItem(storedCartKey(slug));
+        else window.localStorage.setItem(storedCartKey(slug), JSON.stringify(cart));
     } catch {
         // Stockage indisponible (navigation privée) : le panier reste en mémoire.
     }
 }
 
-type Line<T> = { product: T; quantity: number };
+type Line<T> = { key: string; product: T; quantity: number };
 
 // Recharge le panier gardé une fois le catalogue reçu, puis l'enregistre à chaque changement.
-export function usePersistentCart<T extends { product_id: string; quantity: number; available: boolean }>(
+export function usePersistentCart<T extends StorefrontProduct>(
     slug: string,
     products: T[] | null | undefined,
     enabled: boolean,
     cart: Record<string, Line<T>>,
-    setCart: (cart: Record<string, Line<T>>) => void,
+    setCart: Dispatch<SetStateAction<Record<string, Line<T>>>>,
 ) {
     const restored = useRef(false);
     useEffect(() => {
@@ -121,10 +123,20 @@ export function usePersistentCart<T extends { product_id: string; quantity: numb
         restored.current = true;
         const stored = readStoredCart(slug);
         const next: Record<string, Line<T>> = {};
-        for (const product of products) {
-            const wanted = stored[product.product_id];
-            if (!wanted || !product.available || product.quantity <= 0) continue;
-            next[product.product_id] = { product, quantity: Math.min(wanted, product.quantity) };
+        for (const [key, wanted] of Object.entries(stored)) {
+            const { productId, variantId } = parseCartKey(key);
+            const product = products.find((item) => item.product_id === productId);
+            if (!product || !wanted) continue;
+            // Une ligne de variante ne revient que si la variante existe encore ;
+            // un ancien panier sans variante ne devine pas de taille ou de couleur.
+            const variant = variantId
+                ? (product.variants || []).find((item) => item.variant_id === variantId)
+                : null;
+            if (variantId && !variant) continue;
+            if (!variantId && product.variants && product.variants.length > 0) continue;
+            const lineProduct = (variant ? withVariant(product, variant) : product) as T;
+            if (!lineProduct.available || lineProduct.quantity <= 0) continue;
+            next[key] = { key, product: lineProduct, quantity: Math.min(wanted, lineProduct.quantity) };
         }
         if (Object.keys(next).length > 0) setCart(next);
     }, [enabled, products, setCart, slug]);
@@ -132,7 +144,7 @@ export function usePersistentCart<T extends { product_id: string; quantity: numb
     useEffect(() => {
         if (!enabled || !slug || !restored.current) return;
         const stored: StoredCart = {};
-        for (const [id, line] of Object.entries(cart)) stored[id] = line.quantity;
+        for (const line of Object.values(cart)) stored[cartKey(line.product)] = line.quantity;
         writeStoredCart(slug, stored);
     }, [cart, enabled, slug]);
 }

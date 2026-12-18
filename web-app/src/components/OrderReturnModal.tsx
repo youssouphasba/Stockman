@@ -161,7 +161,7 @@ export default function OrderReturnModal({ isOpen, onClose, order, onSuccess }: 
                                 <div key={idx} className="glass-card p-4 space-y-4 border-white/5">
                                     <div className="flex justify-between items-start">
                                         <div>
-                                            <p className="text-white font-bold">{item.product_name}</p>
+                                            <p className="text-white font-bold">{item.product_name}{item.variant_name ? ` — ${item.variant_name}` : ''}</p>
                                             <p className="text-xs text-slate-500">P.U: {formatCurrency(item.unit_price)}</p>
                                         </div>
                                         <button
@@ -227,3 +227,4 @@ export default function OrderReturnModal({ isOpen, onClose, order, onSuccess }: 
         </Modal>
     );
 }
+

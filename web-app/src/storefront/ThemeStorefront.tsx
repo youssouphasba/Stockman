@@ -10,7 +10,8 @@ import { FONT_VARIABLES, fontStyle } from './fonts';
 import { AnnouncementBar, Footer, Header, PreviewBanner, siteDisplayName } from './layout';
 import { renderSection, sectionLabel, type MotionStyle, type SectionContext } from './sections';
 import { buildTokens, FONT_PAIRINGS } from './tokens';
-import { enumSetting, type StorefrontPayload, type StorefrontProduct, type StorefrontRoute } from './types';
+import { enumSetting, type StorefrontPayload, type StorefrontProduct, type StorefrontRoute, type StorefrontVariant } from './types';
+import { withVariant } from './variantSelection';
 import { useStorefrontCommerce } from './useStorefrontCommerce';
 import { useProductRoute } from './productLinks';
 import ShareProduct from './ShareProduct';
@@ -192,10 +193,12 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
 
     // Confirmation visible après chaque ajout, avec un accès direct au panier.
     const { addToCart } = commerce;
-    const addWithFeedback = useCallback((item: StorefrontProduct, quantity = 1) => {
-        if (!item.available || item.quantity <= 0) return;
-        addToCart(item, quantity);
-        setAdded({ product: item, at: Date.now() });
+    const addWithFeedback = useCallback((item: StorefrontProduct, quantity = 1, variant?: StorefrontVariant | null) => {
+        const lineProduct = variant ? withVariant(item, variant) : item;
+        if (!lineProduct.available || lineProduct.quantity <= 0) return false;
+        if (!addToCart(item, quantity, variant)) return false;
+        setAdded({ product: lineProduct, at: Date.now() });
+        return true;
     }, [addToCart]);
     useEffect(() => {
         if (!added) return undefined;
@@ -327,9 +330,9 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
                     onOpenRelated={productRoute.open}
                     currency={payload.site.currency}
                     outline={tokens.accentNeedsOutline}
-                    inCart={commerce.cart[product.product_id]?.quantity || 0}
+                    cartQuantities={Object.fromEntries(commerce.lines.map((line) => [line.key, line.quantity]))}
                     onClose={productRoute.close}
-                    onAdd={(item, quantity) => { addToCart(item, quantity); productRoute.close(); setAdded(null); setCartOpen(true); }}
+                    onAdd={(item, quantity, variant) => { addToCart(item, quantity, variant); productRoute.close(); setAdded(null); setCartOpen(true); }}
                     share={<ShareProduct slug={slug} productId={product.product_id} name={product.name} disabled={preview} className="inline-flex min-h-11 items-center gap-2 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] px-4 text-sm font-medium text-[var(--sf-text)] transition hover:border-[var(--sf-text)]" />}
                 />
             )}
