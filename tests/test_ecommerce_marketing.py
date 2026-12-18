@@ -88,8 +88,11 @@ def test_feed_rows_xml_csv_and_incidents():
         {"product_id": "p2", "name": "Sans photo", "selling_price": 5000, "available": False},
         {"product_id": "p3", "name": "Sans prix", "selling_price": 0, "available": True},
     ]
-    result = m.feed_rows(products, base_url="https://shop.example", currency="XOF")
-    assert result["status"] == "degraded" and len(result["rows"]) == 2 and len(result["issues"]) == 2
+    products[1]["image"] = "/api/public/ecommerce/boutique/products/p2/image?v=1"
+    result = m.feed_rows(products, base_url="https://shop.example", currency="XOF",
+                         image_base_url="https://api.example")
+    assert result["status"] == "degraded" and len(result["rows"]) == 2 and len(result["issues"]) == 1
+    assert result["rows"][1]["image_link"] == "https://api.example/api/public/ecommerce/boutique/products/p2/image?v=1"
     xml = m.feed_xml(result["rows"], shop_name="Boutique", base_url="https://shop.example")
     assert "Sac &lt;cuir&gt;" in xml and "15000.00 XOF" in xml and "utm_source=catalogue" in xml
     assert "p1" in m.feed_csv(result["rows"])
