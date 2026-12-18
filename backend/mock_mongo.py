@@ -45,6 +45,12 @@ class AsyncCollection:
         
     async def insert_one(self, document, *args, **kwargs):
         return self._col.insert_one(document, *args, **kwargs)
+
+    async def insert_many(self, documents, *args, **kwargs):
+        return self._col.insert_many(documents, *args, **kwargs)
+
+    async def distinct(self, key, filter=None, *args, **kwargs):
+        return self._col.distinct(key, filter, *args, **kwargs)
         
     def find(self, *args, **kwargs):
         cursor = self._col.find(*args, **kwargs)

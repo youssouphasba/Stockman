@@ -117,3 +117,15 @@ Le comportement offline a ete fiabilise sur cet ecran.
 2. **Bons de commande** : preparez, partagez et suivez vos commandes.
 3. **Reapprovisionnement** : utilisez les suggestions pour agir plus vite.
 4. **Mode hors ligne** : reperez les badges **En attente** pour savoir ce qui reste a synchroniser.
+
+## 8. Fiabilité des commandes fournisseurs
+
+- Le prix d'une commande passée chez un fournisseur connecté vient de son catalogue publié, relu par le serveur au moment de la commande. Un produit en brouillon, masqué, supprimé ou appartenant à un autre fournisseur n'est pas commandable. Le minimum de commande et le stock disponible du fournisseur sont vérifiés.
+- Une fiche fournisseur supprimée n'est plus commandable.
+- Les statuts suivent un ordre strict, sans retour en arrière : en attente, confirmée, expédiée, puis réceptionnée par le commerçant. Chez un fournisseur connecté, c'est le fournisseur qui confirme et expédie ; le commerçant valide la réception.
+- À l'expédition, le stock du catalogue fournisseur baisse des quantités expédiées, une seule fois.
+- La réception n'ajoute le stock qu'une seule fois, même en cas de double appui ou de rejeu après une coupure réseau. En réception partielle puis finale, seul le reliquat entre en stock à la fin.
+- Pour un nouveau produit créé à la réception, le commerçant saisit lui-même le prix de vente : aucun prix n'est inventé ni pré-rempli.
+- Le profil public d'un fournisseur dans le marketplace ne montre que les informations nécessaires (nom, ville, catégories, zones de livraison, délais, note) : ni téléphone, ni adresse précise, ni mentions légales de facture.
+- La messagerie n'est possible qu'entre un commerçant et un fournisseur en relation vérifiée (fiche liée active ou commande connectée).
+- Si un fournisseur supprime son compte, son catalogue et son profil public sont retirés : ses produits ne sont plus commandables.

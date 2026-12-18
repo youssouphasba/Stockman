@@ -4050,6 +4050,7 @@ export type DeliveryMappingItem = {
   product_id?: string;
   create_new?: boolean;
   stock_already_recorded?: boolean;
+  selling_price?: number;
 };
 
 // =================== Returns & Credit Notes Types ===================
