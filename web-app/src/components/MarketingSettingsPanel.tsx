@@ -27,6 +27,7 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
     const [draft, setDraft] = useState<any>(null);
     const [days, setDays] = useState(30);
     const [busy, setBusy] = useState(false);
+    const [assetDraft, setAssetDraft] = useState<Record<string, Record<string, string>>>({});
 
     const load = useCallback(async () => {
         try {
@@ -136,6 +137,93 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
                         </p>
                     </div>
                 </div>
+            </section>
+
+
+            <section aria-label="Connexions publicitaires en un clic" className="space-y-3">
+                <h4 className="text-sm font-black uppercase tracking-widest text-white">Connecter vos comptes publicitaires</h4>
+                <p className="text-sm leading-6 text-slate-300">
+                    Connexion en un clic à votre propre compte Meta, Google ou TikTok, quand Stockman
+                    l&apos;a ouverte après validation de la plateforme. Vous choisissez ensuite le compte,
+                    le pixel ou le catalogue à utiliser. La saisie manuelle ci-dessous reste possible.
+                </p>
+                {(report.settings.connections || []).map((connection: any) => {
+                    const types = Array.from(new Set((connection.candidates || []).map((item: any) => item.type))) as string[];
+                    const chosen = assetDraft[connection.provider] || connection.selected || {};
+                    return (
+                        <div key={connection.provider} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <p className="font-black text-white">{connection.label_fr}</p>
+                                <span className="text-xs font-bold text-slate-300">
+                                    {connection.status === 'connected' ? 'Connecté'
+                                        : connection.status === 'needs_selection' ? 'Choix du compte à terminer'
+                                        : connection.status === 'needs_reconnect' ? 'À reconnecter'
+                                        : 'Non connecté'}
+                                </span>
+                            </div>
+                            <p className="mt-1 text-sm leading-6 text-slate-300">{connection.availability?.note_fr}</p>
+                            {connection.blocked_reason_fr && connection.status === 'not_connected' && (
+                                <p className="mt-1 text-sm text-amber-200">{connection.blocked_reason_fr}</p>
+                            )}
+                            <div className="mt-3 flex flex-wrap gap-2">
+                                <button type="button" disabled={!canEdit || busy || !connection.can_connect}
+                                    onClick={() => void act(async () => {
+                                        const result = await ecommerceApi.startAdsConnection(connection.provider, 'web');
+                                        window.location.assign(result.authorization_url);
+                                    }, 'Redirection vers la plateforme…')}
+                                    className="rounded-xl bg-primary px-4 py-2 font-black text-white disabled:opacity-50">
+                                    {connection.status === 'not_connected' ? 'Connecter en un clic' : 'Reconnecter'}
+                                </button>
+                                {connection.status !== 'not_connected' && (
+                                    <button type="button" disabled={!canEdit || busy}
+                                        onClick={() => void act(
+                                            () => ecommerceApi.disconnectAdsConnection(connection.provider),
+                                            'Compte publicitaire déconnecté.')}
+                                        className="rounded-xl border border-white/15 px-4 py-2 font-bold text-white disabled:opacity-50">
+                                        Déconnecter
+                                    </button>
+                                )}
+                            </div>
+                            {types.length > 0 && (
+                                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                                    {types.map((type) => (
+                                        <label key={type} className="text-sm text-slate-300">
+                                            {type === 'ad_account' ? 'Compte publicitaire'
+                                                : type === 'pixel' ? 'Pixel / dataset'
+                                                : type === 'catalog' ? 'Catalogue'
+                                                : type === 'business' ? 'Portefeuille business'
+                                                : type === 'ga4_property' ? 'Propriété GA4'
+                                                : type === 'ga4_account' ? 'Compte GA4'
+                                                : type === 'google_ads_account' ? 'Compte Google Ads'
+                                                : type === 'merchant_account' ? 'Compte Merchant Center' : type}
+                                            <select value={chosen[type] || ''} disabled={!canEdit}
+                                                onChange={(event) => setAssetDraft((current) => ({
+                                                    ...current,
+                                                    [connection.provider]: { ...chosen, [type]: event.target.value },
+                                                }))}
+                                                className={`${inputClass} mt-1`}>
+                                                <option value="">Ne pas choisir</option>
+                                                {(connection.candidates || []).filter((item: any) => item.type === type)
+                                                    .map((item: any) => (
+                                                        <option key={`${item.type}-${item.id}`} value={item.id}>
+                                                            {item.name} ({item.id})
+                                                        </option>
+                                                    ))}
+                                            </select>
+                                        </label>
+                                    ))}
+                                    <button type="button" disabled={!canEdit || busy}
+                                        onClick={() => void act(
+                                            () => ecommerceApi.selectAdsConnectionAssets(connection.provider, chosen),
+                                            'Compte publicitaire choisi pour votre boutique.')}
+                                        className="self-end rounded-xl border border-white/15 px-4 py-3 font-black text-white disabled:opacity-50">
+                                        Utiliser ces comptes
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    );
+                })}
             </section>
 
             <section aria-label="Pixels et canaux" className="space-y-3">

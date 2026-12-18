@@ -120,6 +120,19 @@ export default function AdminActivationStatsPanel({ showToast, onOpenUser }: Pro
         }
     };
 
+    const toggleAdsConnection = async (provider: string, enabled: boolean) => {
+        try {
+            await adminApi.setAdsConnectionsPolicy({
+                ...(data?.marketing?.ads_connection_policy || {}), [provider]: enabled,
+            });
+            showToast(enabled ? 'Connexion un clic ouverte pour cette plateforme.'
+                : 'Connexion un clic coupée pour cette plateforme.');
+            await load();
+        } catch (error: any) {
+            showToast(error?.message || 'Interrupteur de connexion impossible à modifier (superadmin uniquement).', 'error');
+        }
+    };
+
     const toggleMarketingChannel = async (channel: string, enabled: boolean) => {
         try {
             await adminApi.setMarketingChannels({ ...(data?.marketing?.platform_channels || {}), [channel]: enabled });
@@ -368,6 +381,21 @@ export default function AdminActivationStatsPanel({ showToast, onOpenUser }: Pro
                             ))}
                         </div>
                         <p className="mt-2 text-xs text-slate-500">Interrupteurs plateforme (superadmin) : un canal coupé disparaît des boutiques et des réglages commerçants.</p>
+                        <h4 className="mt-5 text-xs font-black uppercase tracking-widest text-white">Connexions publicitaires en un clic</h4>
+                        <p className="mt-1 text-xs text-slate-500">
+                            Fermées par défaut. Ouvrir seulement après validation de l&apos;application Stockman
+                            par la plateforme et pose des variables serveur. Agrégats seulement.
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                            {Object.entries(data.marketing?.ads_connection_policy || {}).map(([provider, enabled]: any) => (
+                                <button key={provider} onClick={() => void toggleAdsConnection(provider, !enabled)}
+                                    className={`rounded-full border px-3 py-2 text-xs font-bold ${enabled ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200' : 'border-white/10 bg-white/5 text-slate-400'}`}>
+                                    {provider} un clic : {enabled ? 'ouvert' : 'coupé'}
+                                    {' · '}{data.marketing?.ads_connection_configured?.[provider] ? 'configuré' : 'non configuré'}
+                                    {' · '}{data.marketing?.ads_connections?.[provider]?.connected || 0} connecté(s)
+                                </button>
+                            ))}
+                        </div>
                     </Card>
 
                     <Card title={`Incidents à traiter · ${data.supervision?.incidents?.total || 0}`}>

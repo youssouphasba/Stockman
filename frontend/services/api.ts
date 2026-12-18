@@ -1242,6 +1242,12 @@ export const ecommerce = {
   dispatchAbandonedCarts: () => request<any>('/ecommerce/marketing/abandoned/dispatch', { method: 'POST' }),
   markAbandonedWhatsappSent: (cartId: string) =>
     request<any>(`/ecommerce/marketing/abandoned/${encodeURIComponent(cartId)}/whatsapp-sent`, { method: 'POST' }),
+  startAdsConnection: (provider: string, returnTo: 'web' | 'mobile') =>
+      request<any>(`/ecommerce/marketing/connections/${encodeURIComponent(provider)}/start`, { method: 'POST', body: { return_to: returnTo } }),
+  selectAdsConnectionAssets: (provider: string, selected: Record<string, string>) =>
+      request<any>(`/ecommerce/marketing/connections/${encodeURIComponent(provider)}/selection`, { method: 'PUT', body: { selected } }),
+  disconnectAdsConnection: (provider: string) =>
+      request<any>(`/ecommerce/marketing/connections/${encodeURIComponent(provider)}`, { method: 'DELETE' }),
   getStats: () =>
     request<EcommerceStats>('/ecommerce/stats'),
   listOrders: (status?: string, skip = 0, limit = 50) => {

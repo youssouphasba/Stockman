@@ -77,3 +77,46 @@ Suivi & stats ajoute les segments plateforme : boutiques en ligne, sans pixel,
 sans produit publié, trafic sans commande, paniers abandonnés en attente, flux
 à corriger, avec l'action conseillée par segment et les interrupteurs de
 canaux. Ni identifiants de pixels ni audiences des commerçants.
+
+## Connexions publicitaires en un clic (Meta, Google, TikTok)
+
+Préparées dans le code, **fermées par défaut**. Le commerçant connecte son
+propre compte, choisit explicitement le compte publicitaire, le pixel ou
+dataset, le catalogue, la propriété GA4 ou le compte Merchant Center parmi
+ceux découverts, puis le pixel choisi est branché sur sa vitrine. La saisie
+manuelle d'identifiant reste le repli. Aucune campagne n'est créée par
+Stockman dans cette première phase, aucun pixel Stockman n'est injecté, et le
+consentement du visiteur reste requis avant tout événement.
+
+Sécurité : état OAuth aléatoire expirant à usage unique, PKCE pour Google,
+jetons commerçants chiffrés au repos avec clé dédiée
+`ADS_CONNECTIONS_ENCRYPTION_KEY` (obligatoire, sinon refus), secrets
+d'application uniquement en variables serveur, déconnexion avec révocation
+quand la plateforme le permet puis effacement des jetons. L'admin ne voit que
+des agrégats connectés / à choisir / à reconnecter par plateforme et pays.
+
+Pays : Meta Sénégal possible sans boutiques Facebook/Instagram ; Google
+Sénégal limité à GA4 et Google Ads, sans Merchant Center ni Shopping ;
+TikTok Sénégal fermé en ouverture directe (Promote seulement, identifiant
+manuel seulement avec un compte légitime existant) ; France complète selon
+validation des applications.
+
+Variables serveur à poser par Stockman, jamais dans le code ni dans le chat :
+`ADS_CONNECTIONS_ENCRYPTION_KEY`, `META_ADS_APP_ID`, `META_ADS_APP_SECRET`,
+`META_ADS_LOGIN_CONFIG_ID` si Facebook Login for Business est retenu,
+`GOOGLE_ADS_OAUTH_CLIENT_ID`, `GOOGLE_ADS_OAUTH_CLIENT_SECRET`,
+`GOOGLE_ADS_DEVELOPER_TOKEN` pour lister les comptes Google Ads,
+`TIKTOK_ADS_APP_ID`, `TIKTOK_ADS_APP_SECRET`. Adresses de retour exactes à
+déclarer chez chaque plateforme :
+`/api/public/ecommerce/marketing/connections/meta/callback`,
+`/api/public/ecommerce/marketing/connections/google/callback` et
+`/api/public/ecommerce/marketing/connections/tiktok/callback` sur le domaine
+API public de production.
+
+Validations à obtenir avant ouverture dans Suivi & stats, une plateforme à la
+fois : Meta, vérification d'entreprise Stockman et revue des permissions
+`ads_read`, `business_management`, `catalog_management` ; Google, écran de
+consentement et vérification des portées Analytics, Google Ads et, pour la
+France, Merchant Center ; TikTok, profil développeur et revue de
+l'application pour le pilote France. Ne pas demander la gestion de campagnes
+(`ads_management` Meta, Ads Management TikTok) avant une phase dédiée.
