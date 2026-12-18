@@ -2216,6 +2216,9 @@ export type EcommerceSite = {
     model_name?: string;
     theme_schema_version?: number;
     slug: string;
+  slug_prefix?: string | null;
+  slug_change_available_at?: string | null;
+  previous_slug_redirect_until?: string | null;
     site_url: string;
     stockman_site_url?: string | null;
     custom_domain_url?: string | null;
@@ -2319,7 +2322,7 @@ export type {
 } from '../lib/boxtalShipping';
 
 export type EcommerceSiteUpdate = Partial<Pick<EcommerceSite,
-    'enabled' | 'store_id' | 'custom_domain' | 'domain_mode' | 'domain_requested_name' | 'domain_request_notes' | 'hero_title' | 'site_name' | 'welcome_message' | 'seo_title' | 'seo_description' | 'brand_color' | 'contact_email' | 'contact_phone' | 'contact_address' | 'delivery_info' | 'whatsapp_phone' | 'payment_instructions' | 'wave_phone' | 'wave_name' | 'wave_link' | 'orange_money_phone' | 'orange_money_name' | 'orange_money_merchant_code' | 'pay_on_delivery' | 'show_out_of_stock_products' | 'show_stock_quantity'
+    'slug_prefix' | 'enabled' | 'store_id' | 'custom_domain' | 'domain_mode' | 'domain_requested_name' | 'domain_request_notes' | 'hero_title' | 'site_name' | 'welcome_message' | 'seo_title' | 'seo_description' | 'brand_color' | 'contact_email' | 'contact_phone' | 'contact_address' | 'delivery_info' | 'whatsapp_phone' | 'payment_instructions' | 'wave_phone' | 'wave_name' | 'wave_link' | 'orange_money_phone' | 'orange_money_name' | 'orange_money_merchant_code' | 'pay_on_delivery' | 'show_out_of_stock_products' | 'show_stock_quantity'
 >>;
 
 export type EcommerceStats = {

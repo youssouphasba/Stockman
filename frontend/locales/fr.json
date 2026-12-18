@@ -5228,6 +5228,15 @@
     "recognized_count_other": "{{count}} produits reconnus"
   },
   "ecommerce_domain": {
+    "modifier_le_prefixe": "Modifier le préfixe de votre boutique",
+    "modifier": "Modifier",
+    "prefix_help": "C'est le début de votre adresse Stockman. L'ancienne adresse redirigera vers la nouvelle pendant 90 jours. Un changement tous les 30 jours.",
+    "prefix_change_warning": "L'ancienne adresse redirigera vers la nouvelle pendant 90 jours. Vous pourrez modifier le préfixe à nouveau dans 30 jours.",
+    "prefix_preview": "Nouvelle adresse : https://{{prefix}}.stockman.pro",
+    "prefix_locked_until": "Vous pourrez modifier le préfixe à partir du {{date}}.",
+    "prefix_updated": "Préfixe de la boutique mis à jour.",
+    "prefix_update_failed": "Impossible de modifier le préfixe pour le moment.",
+    "saving": "Enregistrement...",
     "domaine_connecte_votre_site_est_en": "Domaine connecté : votre site est en ligne.",
     "domaine_enregistre_ajoutez_maintenant_les_enregi": "Domaine enregistré. Ajoutez maintenant les enregistrements indiqués.",
     "impossible_de_connecter_ce_domaine_pour": "Impossible de connecter ce domaine pour le moment.",

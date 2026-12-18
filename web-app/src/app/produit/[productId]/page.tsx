@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import ProductPageView from '../../../storefront/ProductPageView';
 import { fetchProductByDomain, fetchProductBySlug, fetchShopByDomain, fetchShopBySlug, isCustomStorefrontHost, shopSlugFromSubdomain, productMetadata, requestHost, requestOrigin, shopMetadata } from '../../../storefront/server';
 
@@ -29,5 +29,6 @@ export default async function DomainProductPage({ params }: PageProps) {
     ]);
     const slug = payload?.site.slug ?? shopPayload?.site?.slug;
     if (!slug) notFound();
+    if (subdomainSlug && slug !== subdomainSlug) redirect(`${(payload?.site.base_url ?? shopPayload.site.base_url).replace(/\/$/, '')}/produit/${encodeURIComponent(productId)}`);
     return <ProductPageView slug={slug} modelId={payload?.site.model_id ?? shopPayload?.site?.model_id} payload={payload} shopPayload={shopPayload} origin={origin} />;
 }
