@@ -129,3 +129,10 @@ Le comportement offline a ete fiabilise sur cet ecran.
 - Le profil public d'un fournisseur dans le marketplace ne montre que les informations nécessaires (nom, ville, catégories, zones de livraison, délais, note) : ni téléphone, ni adresse précise, ni mentions légales de facture.
 - La messagerie n'est possible qu'entre un commerçant et un fournisseur en relation vérifiée (fiche liée active ou commande connectée).
 - Si un fournisseur supprime son compte, son catalogue et son profil public sont retirés : ses produits ne sont plus commandables.
+
+## 12. Relation et invitation du fournisseur
+
+- Il n'y a qu'une seule invitation par fiche fournisseur. Son état est visible sur la fiche, sur mobile comme sur web : pas encore invité, invitation envoyée (avec la date limite du lien), invitation acceptée, invitation expirée, ou acceptée avec un compte en cours de vérification. Renvoyer une invitation remplace l'ancien lien, qui cesse de fonctionner.
+- Aucun rattachement automatique : s'inscrire avec l'email ou le téléphone d'un fournisseur ne suffit pas. Le fournisseur doit d'abord vérifier son email ou son téléphone, puis accepter explicitement la demande de rattachement dans son tableau de bord. Il peut aussi la refuser ; elle ne lui sera plus proposée.
+- Quand la fiche est rattachée, elle et le compte fournisseur ne font qu'un : une commande passée sur la fiche arrive directement dans le compte du fournisseur connecté, qui l'accepte ou la refuse avant de l'expédier. Connecter un fournisseur du marketplace rattache la fiche manuelle existante au lieu de créer un doublon.
+- Les deux côtés sont prévenus à chaque étape : nouvelle commande, acceptation, expédition, livraison confirmée, annulation, nouveau message et nouvelle facture. Les notifications sont lisibles dans l'application et envoyées en notification push quand l'appareil est enregistré.

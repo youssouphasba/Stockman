@@ -1769,9 +1769,9 @@ export const suppliers = {
   createLog: (id: string, data: SupplierLogCreate) =>
     request<SupplierCommunicationLog>(`/suppliers/${id}/logs`, { method: 'POST', body: data }),
   getInvitationLink: (id: string) =>
-    request<{ link: string }>(`/suppliers/${id}/invitation-link`),
+    request<SupplierInvitationState>(`/suppliers/${id}/invitation-link`),
   resendInvitation: (id: string) =>
-    request<{ message: string }>(`/suppliers/${id}/resend-invitation`, { method: 'POST' }),
+    request<SupplierInvitationState & { message: string }>(`/suppliers/${id}/resend-invitation`, { method: 'POST' }),
 };
 
 // Supplier-Product links
@@ -1899,6 +1899,57 @@ export const supplierCatalog = {
 export const supplierDashboard = {
   get: () => request<SupplierDashboardData>('/supplier/dashboard'),
   getRatings: () => request<any[]>('/supplier/ratings'),
+};
+
+// Relation fournisseur (bloc 2) : rattachement après vérification et
+// consentement, notifications des deux côtés.
+export type SupplierInvitationState = {
+  invitation_state: 'none' | 'sent' | 'pending_verification' | 'accepted' | 'expired';
+  linked?: boolean;
+  link?: string;
+  invitation_sent_at?: string | null;
+  invitation_expires_at?: string | null;
+  invitation_accepted_at?: string | null;
+  email_sent?: boolean;
+};
+
+export type SupplierLinkRequest = {
+  supplier_id: string;
+  fiche_name?: string;
+  merchant_name: string;
+  store_name?: string | null;
+  invitation_state: string;
+  created_at?: string;
+};
+
+export type SupplierNotification = {
+  notification_id: string;
+  event: string;
+  title: string;
+  body: string;
+  data?: Record<string, any>;
+  is_read: boolean;
+  created_at: string;
+};
+
+export const supplierRelation = {
+  linkRequests: () =>
+    request<{ items: SupplierLinkRequest[]; total: number }>('/supplier/link-requests'),
+  acceptLinkRequest: (supplierId: string) =>
+    request<{ message: string; invitation_state: string }>(
+      `/supplier/link-requests/${supplierId}/accept`,
+      { method: 'POST', body: { consent: true } }),
+  declineLinkRequest: (supplierId: string) =>
+    request<{ message: string }>(`/supplier/link-requests/${supplierId}/decline`, { method: 'POST' }),
+  acceptInvitation: (token: string) =>
+    request<{ message: string; invitation_state: string }>('/supplier/invitations/accept', {
+      method: 'POST', body: { token, consent: true },
+    }),
+  notifications: (unreadOnly = false) =>
+    request<{ items: SupplierNotification[]; unread: number }>(
+      `/supplier-notifications${unreadOnly ? '?unread_only=true' : ''}`),
+  markNotificationRead: (notificationId: string) =>
+    request<{ message: string }>(`/supplier-notifications/${notificationId}/read`, { method: 'POST' }),
 };
 
 // Supplier Orders received (CAS 1)
@@ -2647,7 +2698,7 @@ export const smartReminders = {
 // Invitations (CAS 1)
 export const invitations = {
   send: (supplierId: string, email: string) =>
-    request<{ message: string; invitation_id: string; token: string }>(`/suppliers/${supplierId}/invite`, { method: 'POST', body: { email } }),
+    request<SupplierInvitationState & { message: string; supplier_id: string }>(`/suppliers/${supplierId}/invite`, { method: 'POST', body: { email } }),
 };
 
 // Ratings (CAS 1)
@@ -3940,6 +3991,12 @@ export type Supplier = {
   products_supplied?: string;
   delivery_delay?: string;
   payment_conditions?: string;
+  linked?: boolean;
+  linked_user_id?: string | null;
+  is_connected?: boolean;
+  invitation_state?: 'none' | 'sent' | 'pending_verification' | 'accepted' | 'expired';
+  invitation_expires_at?: string | null;
+  pending_consent?: boolean;
   is_active: boolean;
   created_at: string;
 };

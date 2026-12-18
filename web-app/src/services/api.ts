@@ -3039,9 +3039,28 @@ export const suppliers = {
     createLog: (id: string, data: SupplierLogCreate) =>
         request<SupplierCommunicationLog>(`/suppliers/${id}/logs`, { method: 'POST', body: data }),
     getInvitationLink: (id: string) =>
-        request<{ link: string }>(`/suppliers/${id}/invitation-link`),
+        request<SupplierInvitationState>(`/suppliers/${id}/invitation-link`),
     resendInvitation: (id: string) =>
-        request<{ message: string }>(`/suppliers/${id}/resend-invitation`, { method: 'POST' }),
+        request<SupplierInvitationState & { message: string }>(`/suppliers/${id}/resend-invitation`, { method: 'POST' }),
+};
+
+// Relation fournisseur (bloc 2) : état d'invitation unique, notifications.
+export type SupplierInvitationState = {
+    invitation_state: 'none' | 'sent' | 'pending_verification' | 'accepted' | 'expired';
+    linked?: boolean;
+    link?: string;
+    invitation_sent_at?: string | null;
+    invitation_expires_at?: string | null;
+    invitation_accepted_at?: string | null;
+    email_sent?: boolean;
+};
+
+export const supplierNotifications = {
+    list: (unreadOnly = false) =>
+        request<{ items: any[]; unread: number }>(
+            `/supplier-notifications${unreadOnly ? '?unread_only=true' : ''}`),
+    markRead: (notificationId: string) =>
+        request<{ message: string }>(`/supplier-notifications/${notificationId}/read`, { method: 'POST' }),
 };
 
 export const procurementAnalytics = {

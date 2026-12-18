@@ -3732,15 +3732,28 @@ export default function Suppliers() {
                                     </div>
                                 )}
 
-                                {/* Invitation section */}
+                                {/* Invitation section : état unique, visible des deux côtés */}
                                 <div className="bg-white/5 rounded-3xl p-6 border border-white/5 space-y-3">
                                     <p className="text-xs font-black uppercase tracking-widest text-slate-500">{t('suppliers.invite_to_stockman')}</p>
                                     <p className="text-sm text-slate-400">{t('suppliers.invite_stockman_desc')}</p>
+                                    <p className="text-sm font-bold text-white">
+                                        {t(`suppliers.invitation_state_${selectedSupplier.invitation_state || (selectedSupplier.linked ? 'accepted' : 'none')}`)}
+                                    </p>
+                                    {selectedSupplier.pending_consent && !selectedSupplier.linked && (
+                                        <p className="text-xs text-slate-400">{t('suppliers.invitation_pending_consent')}</p>
+                                    )}
+                                    {selectedSupplier.invitation_state === 'sent' && selectedSupplier.invitation_expires_at && (
+                                        <p className="text-xs text-slate-400">
+                                            {t('suppliers.invitation_expires', { date: new Date(selectedSupplier.invitation_expires_at).toLocaleDateString() })}
+                                        </p>
+                                    )}
+                                    {!selectedSupplier.linked && (
                                     <div className="flex flex-wrap gap-3">
                                         <Button variant="soft" size="md"
                                             onClick={async () => {
                                                 try {
                                                     const res = await suppliersApi.getInvitationLink(selectedSupplier.supplier_id);
+                                                    if (!res.link) { notify(t('suppliers.invitation_state_accepted')); return; }
                                                     await navigator.clipboard.writeText(res.link);
                                                     notify(t('suppliers.link_copied'));
                                                 } catch { notify(t('suppliers.copy_error'), 'error'); }
@@ -3763,6 +3776,7 @@ export default function Suppliers() {
                                             </button>
                                         )}
                                     </div>
+                                    )}
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
                                     <div className="p-5 bg-primary/5 border border-primary/20 rounded-3xl">
