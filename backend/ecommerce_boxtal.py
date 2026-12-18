@@ -46,11 +46,15 @@ DEFAULT_RETURN_OFFER = "POFR-ColissimoAccess"
 # Catalogue des offres Boxtal pertinentes pour une expédition France vers la France
 # (adresse client française uniquement) : relais et domicile, sans les offres
 # internationales, outre-mer, import, collecte chez l'expéditeur, palette ni bulk,
-# qui demanderaient d'autres flux. Le réseau de points relais est le code
-# transporteur, préfixe du code d'offre : c'est la valeur attendue par
-# GET /parcel-point dans le paramètre searchNetworks (liste), avec le pays
-# dans countryIsoCode, obligatoire. Envoyer network/country à la place fait
-# refuser la recherche par Boxtal (constaté en sandbox le 18/12/2026).
+# qui demanderaient d'autres flux. La recherche de points relais se fait par
+# offre (GET /v3.2/parcel-point-by-shipping-offer, operationType=ARRIVAL) :
+# Boxtal renvoie les points qui acceptent l'offre choisie. Ne pas revenir à
+# une recherche par réseau avec le préfixe transporteur (MONR, CHRP...) :
+# les réseaux Boxtal se nomment MONR_NETWORK, CHRP_SHOP_ONLY_NETWORK,
+# POFR_NETWORK, SOGP_NETWORK, COPR_NETWORK, et un réseau inconnu renvoie une
+# liste vide sans erreur (constaté en sandbox le 18/12/2026 : « aucun point
+# relais trouvé » partout, y compris Paris et Lyon). Le champ network ci-dessous
+# ne sert plus qu'à identifier le transporteur de l'offre.
 # DEFAULT_PLATFORM_OFFER_CODES : les 7 offres de la v1, activées par défaut dans
 # l'admin. Les autres offres ne sont choisissables par le commerçant que si le
 # superadmin les active dans l'admin Stockman (politique plateforme ci-dessous).
@@ -354,9 +358,12 @@ class BoxtalApi:
                     params: Optional[Dict[str, Any]] = None) -> Any:
         auth = base64.b64encode(f"{access_key}:{secret_key}".encode("utf-8")).decode("ascii")
         headers = {"Authorization": f"Basic {auth}", "Accept": "application/json"}
+        # La plupart des appels sont en v3.1 ; un chemin déjà versionné
+        # (recherche de points relais en v3.2) est utilisé tel quel.
+        full_path = path if re.match(r"^/v\d+\.\d+/", path) else API_PREFIX + path
         try:
             async with self.client_factory(base_url=self.base_url(environment), timeout=self.timeout) as client:
-                response = await client.request(method, API_PREFIX + path, json=body, params=params, headers=headers)
+                response = await client.request(method, full_path, json=body, params=params, headers=headers)
         except Exception as exc:
             logger.warning("Boxtal API unreachable for %s %s: %s", method, path, type(exc).__name__)
             raise BoxtalError(503, "boxtal_unreachable", "Boxtal ne répond pas pour le moment. Réessayez dans quelques minutes.") from exc
@@ -409,8 +416,10 @@ class BoxtalApi:
                                 access_key=access_key, secret_key=secret_key, environment=environment)
 
     async def parcel_points(self, access_key: str, secret_key: str, environment: str, params: Dict[str, Any]) -> Any:
-        return await self._call("GET", "/parcel-point", access_key=access_key, secret_key=secret_key,
-                                environment=environment, params=params)
+        # Recherche par offre en v3.2 : les points renvoyés acceptent l'offre
+        # choisie par le client (operationType=ARRIVAL, retrait par le destinataire).
+        return await self._call("GET", "/v3.2/parcel-point-by-shipping-offer", access_key=access_key,
+                                secret_key=secret_key, environment=environment, params=params)
 
 
 class SecretBox:
@@ -1101,11 +1110,14 @@ class EcommerceBoxtalService:
         if not re.fullmatch(r"\d{5}", postal_code):
             raise BoxtalError(422, "boxtal_postal_code", "Indiquez un code postal français à 5 chiffres pour chercher un point relais.")
         access_key, secret_key, environment = self._credentials(account)
-        # Paramètres exacts de GET /v3.1/parcel-point : countryIsoCode est
-        # obligatoire et le réseau se passe en liste dans searchNetworks.
-        # Les anciens noms network/country faisaient refuser toute recherche.
+        # Paramètres exacts de GET /v3.2/parcel-point-by-shipping-offer :
+        # l'offre choisie, le sens ARRIVAL (retrait par le destinataire), le
+        # code postal, la ville et le pays, obligatoire. La rue, quand elle
+        # est renseignée avec son numéro, sert à trier les points autour de
+        # l'adresse du client.
         params: Dict[str, Any] = {
-            "searchNetworks": [offer["network"]],
+            "shippingOfferCode": offer["code"],
+            "operationType": "ARRIVAL",
             "postalCode": postal_code,
             "countryIsoCode": "FR",
         }
@@ -1114,23 +1126,39 @@ class EcommerceBoxtalService:
         if street and street.strip():
             params["street"] = _clean_text(street, 200)
         data = await self.api.parcel_points(access_key, secret_key, environment, params)
+        raw_items = _list_from(data, ("parcelPoints", "points", "content", "results"))
         points = []
-        for item in _list_from(data, ("parcelPoints", "points", "content", "results"))[:20]:
+        for item in raw_items[:20]:
             if not isinstance(item, Mapping):
                 continue
-            address = _as_dict(item.get("address"))
-            code = _text(_dig(item, ("code", "id", "parcelPointCode", "pickupPointCode")))
+            # Forme réelle de la réponse Boxtal : chaque élément de content
+            # porte le point sous parcelPoint, et son adresse sous
+            # parcelPoint.location (street contient déjà le numéro). Les
+            # anciens noms plats restent acceptés en repli.
+            point = _as_dict(item.get("parcelPoint")) or item
+            location = _as_dict(point.get("location")) or _as_dict(point.get("address")) or _as_dict(item.get("address"))
+            code = _text(_dig(point, ("code", "id", "parcelPointCode", "pickupPointCode")))
             if not code:
                 continue
-            street = _text(_dig(address, ("street", "line1", "address"))) or _text(_dig(item, ("street", "addressLine"))) or ""
-            number = _text(_dig(address, ("number", "houseNumber"))) or ""
+            street_text = _text(_dig(location, ("street", "line1", "address"))) or _text(_dig(point, ("street", "addressLine"))) or ""
+            number = _text(_dig(location, ("number", "houseNumber"))) or ""
+            if number and not street_text.startswith(number):
+                street_text = " ".join(part for part in (number, street_text) if part)
             points.append({
                 "code": code,
-                "name": _text(_dig(item, ("name", "label"))) or "",
-                "street": " ".join(part for part in (number, street) if part),
-                "postal_code": _text(_dig(address, ("postalCode", "zipCode"))) or _text(_dig(item, ("postalCode", "zipCode"))) or postal_code,
-                "city": _text(_dig(address, ("city",))) or _text(_dig(item, ("city",))) or _clean_text(city, 120),
+                "name": _text(_dig(point, ("name", "label"))) or "",
+                "street": " ".join(street_text.split()),
+                "postal_code": _text(_dig(location, ("postalCode", "zipCode"))) or _text(_dig(point, ("postalCode", "zipCode"))) or postal_code,
+                "city": _text(_dig(location, ("city",))) or _text(_dig(point, ("city",))) or _clean_text(city, 120),
             })
+        if not points:
+            # Liste vide : journaliser de quoi diagnostiquer (offre,
+            # environnement, nombre d'éléments bruts reçus), sans l'adresse
+            # du client ni les clés du commerçant.
+            logger.warning(
+                "Boxtal parcel point search returned no usable point: offer=%s environment=%s raw_items=%s",
+                offer["code"], environment, len(raw_items),
+            )
         return {"points": points}
 
     # --- Commande --------------------------------------------------------------------
