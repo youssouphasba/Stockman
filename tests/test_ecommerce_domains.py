@@ -8,7 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ecommerce_addresses import DomainInputError, expected_records, normalize_ecommerce_slug, parse_domain_input  # noqa: E402
+from ecommerce_addresses import (DomainInputError, active_previous_shop_slugs, expected_records,
+    normalize_ecommerce_slug, parse_domain_input, public_shop_slug, shop_prefix_change_available_at,
+    shop_prefix_taken_by, validate_shop_prefix)  # noqa: E402
 from ecommerce_domains import (  # noqa: E402
     ACTIVATION_PENDING,
     ACTIVE,
@@ -366,3 +368,32 @@ class ReservedShopSlugTests(unittest.TestCase):
         for reserved in ("app", "www", "api", "admin", "mail", "stockman", "support"):
             self.assertEqual(normalize_ecommerce_slug(reserved), f"{reserved}-boutique")
         self.assertEqual(normalize_ecommerce_slug("Magasin de Bitik bi"), "magasin-de-bitik-bi")
+
+
+class ShopPrefixChangeTests(unittest.TestCase):
+    def test_merchant_prefix_is_normalized_and_reserved_names_are_refused(self):
+        self.assertEqual(validate_shop_prefix("Café Ndèye"), "cafe-ndeye")
+        self.assertEqual(validate_shop_prefix("Ma Boutique Dakar"), "ma-boutique-dakar")
+        for reserved in ("app", "www", "admin", "stockman"):
+            with self.assertRaises(DomainInputError):
+                validate_shop_prefix(reserved)
+        with self.assertRaises(DomainInputError):
+            validate_shop_prefix("ab")
+
+    def test_previous_prefix_stays_taken_only_during_redirect(self):
+        now = datetime(2026, 12, 18, tzinfo=timezone.utc)
+        account = {
+            "ecommerce_slug": "ancienne-boutique",
+            "ecommerce_public_slug": "nouvelle-boutique",
+            "ecommerce_previous_public_slugs": [
+                {"slug": "ancienne-boutique", "redirect_until": now + timedelta(days=90)},
+                {"slug": "tres-ancienne", "redirect_until": now - timedelta(days=1)},
+            ],
+            "ecommerce_public_slug_changed_at": now,
+        }
+        self.assertEqual(public_shop_slug(account), "nouvelle-boutique")
+        self.assertTrue(shop_prefix_taken_by(account, "nouvelle-boutique", now))
+        self.assertTrue(shop_prefix_taken_by(account, "ancienne-boutique", now))
+        self.assertFalse(shop_prefix_taken_by(account, "tres-ancienne", now))
+        self.assertEqual([item["slug"] for item in active_previous_shop_slugs(account, now)], ["ancienne-boutique"])
+        self.assertEqual(shop_prefix_change_available_at(account), now + timedelta(days=30))

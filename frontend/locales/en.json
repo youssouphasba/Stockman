@@ -4601,6 +4601,15 @@
     "choose_model": "Choose the {{name}} template"
   },
   "ecommerce_domain": {
+    "modifier_le_prefixe": "Change your shop prefix",
+    "modifier": "Change",
+    "prefix_help": "This is the start of your Stockman address. The old address will redirect to the new one for 90 days. One change every 30 days.",
+    "prefix_change_warning": "The old address will redirect to the new one for 90 days. You can change the prefix again in 30 days.",
+    "prefix_preview": "New address: https://{{prefix}}.stockman.pro",
+    "prefix_locked_until": "You can change the prefix from {{date}}.",
+    "prefix_updated": "Shop prefix updated.",
+    "prefix_update_failed": "Unable to change the prefix right now.",
+    "saving": "Saving...",
     "ajoutez_chez_votre_fournisseur_les_enregistremen": "Add at your provider the records that Stockman shows you.",
     "annuler": "Cancel",
     "connecter_votre_nom_de_domaine": "Connect your domain name",

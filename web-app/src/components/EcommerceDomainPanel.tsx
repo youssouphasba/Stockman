@@ -37,6 +37,8 @@ export default function EcommerceDomainPanel({ site, canEdit, readOnlyMessage, o
 }) {
     const { confirm: confirmDialog } = useFeedback();
     const [domain, setDomain] = useState('');
+    const [prefix, setPrefix] = useState(site.slug_prefix || site.slug);
+    const [savingPrefix, setSavingPrefix] = useState(false);
     const [busy, setBusy] = useState<null | 'connect' | 'check' | 'disconnect'>(null);
     const [provider, setProvider] = useState<string | null>(null);
     const autoChecked = useRef<string | null>(null);
@@ -48,6 +50,10 @@ export default function EcommerceDomainPanel({ site, canEdit, readOnlyMessage, o
     const redirect = redirectHint(site);
     const stockmanUrl = site.stockman_site_url || site.site_url;
     const inputProblem = domain.trim() ? domainInputProblem(domain) : null;
+    useEffect(() => { setPrefix(site.slug_prefix || site.slug); }, [site.slug_prefix, site.slug]);
+    const prefixChanged = prefix.trim().toLowerCase() !== (site.slug_prefix || site.slug);
+    const nextChange = site.slug_change_available_at ? new Date(site.slug_change_available_at) : null;
+    const prefixLocked = !!nextChange && nextChange.getTime() > Date.now();
     const siteHost = records.find((record) => record.purpose === 'site')?.host || site.custom_domain || 'www.votredomaine.com';
 
     // Tant que le domaine attend le DNS ou son certificat, une vérification part à l'ouverture.
@@ -82,6 +88,20 @@ export default function EcommerceDomainPanel({ site, canEdit, readOnlyMessage, o
         }
         const next = await run('connect', () => ecommerceApi.connectDomain(domain.trim()), (value) => (domainState(value) === 'active' ? 'Domaine connecté : votre site est en ligne.' : 'Domaine enregistré. Ajoutez maintenant les enregistrements indiqués.'), 'Impossible de connecter ce domaine pour le moment.');
         if (next) setDomain('');
+    }
+
+    async function savePrefix(event: React.FormEvent) {
+        event.preventDefault();
+        if (!prefixChanged || savingPrefix) return;
+        if (!(await confirmDialog("Modifier le préfixe de votre boutique ? L'ancienne adresse redirigera vers la nouvelle pendant 90 jours. Vous pourrez le modifier à nouveau dans 30 jours."))) return;
+        setSavingPrefix(true);
+        try {
+            const next = await ecommerceApi.updateSite({ slug_prefix: prefix.trim() });
+            onSiteChange(next);
+            onNotice('success', 'Préfixe de la boutique mis à jour.');
+        } catch (error: any) {
+            onNotice('error', error?.message || 'Impossible de modifier le préfixe pour le moment.');
+        } finally { setSavingPrefix(false); }
     }
 
     async function disconnect() {
@@ -168,6 +188,37 @@ export default function EcommerceDomainPanel({ site, canEdit, readOnlyMessage, o
                 {state === 'active' && site.custom_domain && address('Votre domaine', `https://${site.custom_domain}`)}
                 {stockmanUrl && address('Adresse Stockman', stockmanUrl)}
             </div>
+
+            {canEdit && (
+                <form onSubmit={(event) => void savePrefix(event)} className="mt-5 space-y-3">
+                    <p className="text-sm font-black text-white">Modifier le préfixe de votre boutique</p>
+                    <p className="text-sm leading-6 text-slate-400">C'est le début de votre adresse Stockman. L'ancienne adresse redirigera vers la nouvelle pendant 90 jours. Un changement tous les 30 jours.</p>
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                            <input
+                                value={prefix}
+                                onChange={(event) => setPrefix(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
+                                placeholder="ma-boutique"
+                                autoCapitalize="none"
+                                autoCorrect="off"
+                                spellCheck={false}
+                                disabled={savingPrefix || prefixLocked}
+                                aria-label="Préfixe de la boutique"
+                                className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none focus:border-primary/50 disabled:opacity-50"
+                            />
+                            <span className="text-sm text-slate-400">.stockman.pro</span>
+                        </div>
+                        <button type="submit" className={`${mainButton} bg-primary text-white hover:bg-primary/90`} disabled={!prefixChanged || savingPrefix || prefixLocked}>
+                            {savingPrefix ? 'Enregistrement...' : 'Modifier le préfixe'}
+                        </button>
+                    </div>
+                    <p className="text-xs leading-5 text-slate-400">
+                        {prefixLocked && nextChange
+                            ? `Vous pourrez modifier le préfixe à partir du ${nextChange.toLocaleDateString('fr-FR')}.`
+                            : `Nouvelle adresse : https://${prefix.trim() || 'ma-boutique'}.stockman.pro`}
+                    </p>
+                </form>
+            )}
 
             {state === 'not_connected' && !canEdit && readOnlyMessage && (
                 <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-300">{readOnlyMessage}</p>

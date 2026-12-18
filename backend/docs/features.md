@@ -195,7 +195,7 @@ Sur mobile, pour un commerce, le bouton **Ajouter un produit** de l'écran **Auc
 - Tant que le domaine personnalisé n'est pas prêt (DNS, propriété du domaine et certificat HTTPS), Stockman continue d'ouvrir l'adresse Stockman du site, pour ne jamais envoyer les visiteurs vers un ancien hébergement encore actif sur ce domaine.
 - Les couleurs du site se choisissent avec des pastilles visuelles dans les paramètres E-com, sans saisie obligatoire de code couleur.
 - Quand le client renseigne au moins une coordonnée utile, Stockman crée ou met à jour automatiquement sa fiche dans le CRM avec la source e-commerce.
-- Chaque compte commerçant dispose d'un site e-commerce public généré par Stockman avec un slug unique, par exemple `/shop/ma-boutique`.
+- Chaque compte commerçant dispose d'un site e-commerce public généré par Stockman avec un préfixe unique, par exemple `/shop/ma-boutique` puis `ma-boutique.stockman.pro` une fois les sous-domaines ouverts. Le commerçant peut modifier ce préfixe (mobile et web, rubrique Nom de domaine) s'il est libre et non réservé, une fois tous les 30 jours ; l'ancienne adresse redirige vers la nouvelle pendant 90 jours et reste réservée pendant ce délai : voir `ecommerce-domain.md`.
 - Le site affiche les produits actifs de la boutique active, avec nom, description, prix de vente, stock disponible, unité, image et catégorie.
 - Les clients peuvent ajouter des produits au panier et envoyer une commande avec nom, téléphone, email, adresse et note.
 - La vitrine affiche jusqu'à 50 produits par page, avec pagination au-delà.

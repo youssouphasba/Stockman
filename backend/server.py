@@ -106,7 +106,11 @@ import fiscal_ledger
 import data_migration
 from ecommerce_theme_service import LEGACY_SETTINGS_TO_THEME, EcommerceThemeService, theme_error_response
 from ecommerce_media import EcommerceMediaLibrary
-from ecommerce_addresses import DomainInputError, normalize_ecommerce_slug, parse_domain_input
+from ecommerce_addresses import (
+    SHOP_PREFIX_REDIRECT_DAYS, DomainInputError, active_previous_shop_slugs,
+    normalize_ecommerce_slug, parse_domain_input, public_shop_slug,
+    shop_prefix_change_available_at, shop_prefix_taken_by, validate_shop_prefix,
+)
 from ecommerce_domains import MARKER_SERVICE, DomainServiceError, EcommerceDomainService, VercelDomains
 from ecommerce_denkma import DenkmaError, EcommerceDenkmaService, serves as denkma_serves
 from ecommerce_boxtal import BoxtalError, EcommerceBoxtalService, address_label as boxtal_address_label
@@ -1197,6 +1201,7 @@ async def create_indexes_and_init():
                 await db.business_accounts.create_index("account_id", unique=True)
                 await db.business_accounts.create_index("owner_user_id")
                 await db.business_accounts.create_index("ecommerce_slug", unique=True, sparse=True)
+                await db.business_accounts.create_index("ecommerce_public_slug", unique=True, sparse=True)
                 await db.subscription_events.create_index("event_id", unique=True)
                 await db.subscription_events.create_index([("created_at", -1)])
                 await db.subscription_events.create_index([("account_id", 1), ("created_at", -1)])
@@ -1788,6 +1793,9 @@ class EcommerceSiteInfo(BaseModel):
     model_name: str = LEGACY_MODEL_NAME
     theme_schema_version: int = THEME_SCHEMA_VERSION
     slug: str
+    slug_prefix: Optional[str] = None
+    slug_change_available_at: Optional[datetime] = None
+    previous_slug_redirect_until: Optional[datetime] = None
     site_url: str
     stockman_site_url: Optional[str] = None
     custom_domain_url: Optional[str] = None
@@ -1845,6 +1853,7 @@ class EcommerceSiteInfo(BaseModel):
 
 
 class EcommerceSiteUpdate(BaseModel):
+    slug_prefix: Optional[str] = Field(default=None, max_length=80)
     enabled: Optional[bool] = None
     store_id: Optional[str] = Field(default=None, max_length=80)
     custom_domain: Optional[str] = Field(default=None, max_length=255)
@@ -2249,10 +2258,7 @@ def denkma_result_page(title: str, text: str) -> str:
 
 
 async def get_public_denkma_account(slug: str) -> Dict[str, Any]:
-    account_doc = await db.business_accounts.find_one({"ecommerce_slug": slug, "ecommerce_enabled": True}, {"_id": 0})
-    if not account_doc:
-        raise HTTPException(status_code=404, detail="Boutique en ligne introuvable")
-    return account_doc
+    return await get_public_ecommerce_account_by_slug(slug)
 
 
 @app.get("/api/public/ecommerce/denkma/connected", response_class=HTMLResponse)
@@ -2394,7 +2400,8 @@ async def public_ecommerce_order_payment(
     order_id: str = Path(..., pattern="^eord_[a-f0-9]{12}$"),
 ):
     # Le jeton du client voyage dans un en-tête : il n'apparaît dans aucune adresse.
-    return await run_payment_operation(ecommerce_payment_service.state(slug, order_id, request.headers.get("x-order-token") or ""))
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    return await run_payment_operation(ecommerce_payment_service.state(account_doc.get("ecommerce_slug"), order_id, request.headers.get("x-order-token") or ""))
 
 
 @app.post("/api/public/ecommerce/{slug}/orders/{order_id}/payment/declared")
@@ -2405,7 +2412,8 @@ async def public_ecommerce_order_payment_declared(
     slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
     order_id: str = Path(..., pattern="^eord_[a-f0-9]{12}$"),
 ):
-    result = await run_payment_operation(ecommerce_payment_service.declare(slug, order_id, data.token))
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    result = await run_payment_operation(ecommerce_payment_service.declare(account_doc.get("ecommerce_slug"), order_id, data.token))
     if result["changed"]:
         order = result["order"]
         state = result["state"]
@@ -2461,9 +2469,9 @@ async def get_public_ecommerce_sitemap(
         return await build_public_sitemap_payload(await get_public_ecommerce_account_by_domain(domain))
     rows = await db.business_accounts.find(
         {"ecommerce_enabled": True, "ecommerce_slug": {"$exists": True, "$ne": None}, "ecommerce_domain_status": {"$ne": "verified"}},
-        {"_id": 0, "ecommerce_slug": 1},
+        {"_id": 0, "ecommerce_slug": 1, "ecommerce_public_slug": 1},
     ).limit(10000).to_list(10000)
-    return {"sites": sorted({row["ecommerce_slug"] for row in rows if row.get("ecommerce_slug")})}
+    return {"sites": sorted({public_shop_slug(row) for row in rows if public_shop_slug(row)})}
 
 
 @app.get("/api/public/ecommerce/{slug}/products/{product_id}")
@@ -2569,12 +2577,7 @@ async def record_public_ecommerce_event(
     request: Request,
     slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
 ):
-    account_doc = await db.business_accounts.find_one(
-        {"ecommerce_slug": slug, "ecommerce_enabled": True},
-        {"_id": 0, "owner_user_id": 1, "account_id": 1, "ecommerce_default_store_id": 1},
-    )
-    if not account_doc:
-        raise HTTPException(status_code=404, detail="Boutique en ligne introuvable")
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
 
     owner_id = account_doc.get("owner_user_id")
     store_id = account_doc.get("ecommerce_default_store_id")
@@ -2582,7 +2585,7 @@ async def record_public_ecommerce_event(
     event_doc: Dict[str, Any] = {
         "event_id": f"eevt_{uuid.uuid4().hex[:12]}",
         "event_type": payload.event_type,
-        "site_slug": slug,
+        "site_slug": account_doc.get("ecommerce_slug"),
         "user_id": owner_id,
         "account_id": account_doc.get("account_id"),
         "store_id": store_id,
@@ -2793,12 +2796,7 @@ async def create_public_ecommerce_order(
     payload: PublicEcommerceOrderCreate,
     slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
 ):
-    account_doc = await db.business_accounts.find_one(
-        {"ecommerce_slug": slug, "ecommerce_enabled": True},
-        {"_id": 0},
-    )
-    if not account_doc:
-        raise HTTPException(status_code=404, detail="Boutique en ligne introuvable")
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
     if not payload.items:
         raise HTTPException(status_code=400, detail="Le panier est vide")
     try:
@@ -2882,7 +2880,7 @@ async def create_public_ecommerce_order(
         "user_id": owner_id,
         "account_id": account_doc.get("account_id"),
         "store_id": store_id,
-        "site_slug": slug,
+        "site_slug": account_doc.get("ecommerce_slug"),
         "customer_name": payload.customer_name.strip(),
         "customer_id": customer_id,
         "customer_phone": (payload.customer_phone or "").strip() or None,
@@ -3057,12 +3055,7 @@ async def create_public_ecommerce_contact_request(
     payload: PublicEcommerceContactCreate,
     slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
 ):
-    account_doc = await db.business_accounts.find_one(
-        {"ecommerce_slug": slug, "ecommerce_enabled": True},
-        {"_id": 0},
-    )
-    if not account_doc:
-        raise HTTPException(status_code=404, detail="Boutique en ligne introuvable")
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
 
     owner_id = account_doc.get("owner_user_id")
     store_id = account_doc.get("ecommerce_default_store_id")
@@ -3080,7 +3073,7 @@ async def create_public_ecommerce_contact_request(
         "user_id": owner_id,
         "account_id": account_doc.get("account_id"),
         "store_id": store_id,
-        "site_slug": slug,
+        "site_slug": account_doc.get("ecommerce_slug"),
         "customer_id": customer_id,
         "customer_name": payload.customer_name.strip(),
         "customer_phone": (payload.customer_phone or "").strip() or None,
@@ -5846,11 +5839,15 @@ async def build_unique_ecommerce_slug(seed: Optional[str], owner_id: str) -> str
     candidate = base_slug
     suffix = 2
     while True:
-        existing = await db.business_accounts.find_one(
-            {"ecommerce_slug": candidate, "owner_user_id": {"$ne": owner_id}},
-            {"_id": 1},
-        )
-        if not existing:
+        candidates = await db.business_accounts.find(
+            {"owner_user_id": {"$ne": owner_id}, "$or": [
+                {"ecommerce_slug": candidate},
+                {"ecommerce_public_slug": candidate},
+                {"ecommerce_previous_public_slugs.slug": candidate},
+            ]},
+            {"_id": 0},
+        ).to_list(length=20)
+        if not any(shop_prefix_taken_by(item, candidate) or item.get("ecommerce_slug") == candidate for item in candidates):
             return candidate
         candidate = f"{base_slug}-{suffix}"
         suffix += 1
@@ -5909,7 +5906,8 @@ async def ensure_ecommerce_site_for_owner(owner_id: str, store_id: Optional[str]
         account_doc["ecommerce_default_store_id"] = resolved_store_id
 
     custom_domain = account_doc.get("ecommerce_custom_domain")
-    stockman_site_url = f"https://{slug}.stockman.pro" if shop_subdomains_enabled() else f"{get_web_app_base_url()}/shop/{slug}"
+    slug_prefix = public_shop_slug(account_doc) or slug
+    stockman_site_url = f"https://{slug_prefix}.stockman.pro" if shop_subdomains_enabled() else f"{get_web_app_base_url()}/shop/{slug_prefix}"
     custom_domain_url = f"https://{custom_domain}" if custom_domain else None
     domain_status = account_doc.get("ecommerce_domain_status")
     if not custom_domain:
@@ -5926,8 +5924,12 @@ async def ensure_ecommerce_site_for_owner(owner_id: str, store_id: Optional[str]
     contact_email = (account_doc.get("ecommerce_contact_email") or owner_doc.get("email") or "").strip().lower() or None
     contact_phone = (account_doc.get("ecommerce_contact_phone") or owner_doc.get("phone") or "").strip() or None
     contact_address = (account_doc.get("ecommerce_contact_address") or (store_doc or {}).get("address") or "").strip() or None
+    previous = active_previous_shop_slugs(account_doc)
     return {
         "slug": slug,
+        "slug_prefix": slug_prefix,
+        "slug_change_available_at": shop_prefix_change_available_at(account_doc),
+        "previous_slug_redirect_until": max((item["redirect_until"] for item in previous), default=None),
         "site_url": site_url,
         **legacy_theme_identity(),
         "stockman_site_url": stockman_site_url,
@@ -5991,7 +5993,7 @@ def public_site_base_url(account_doc: Dict[str, Any]) -> str:
     custom_domain = account_doc.get("ecommerce_custom_domain")
     if custom_domain and account_doc.get("ecommerce_domain_status") == "verified":
         return f"https://{custom_domain}"
-    slug = account_doc.get("ecommerce_slug")
+    slug = public_shop_slug(account_doc)
     if slug and shop_subdomains_enabled():
         return f"https://{slug}.stockman.pro"
     return f"{get_web_app_base_url()}/shop/{slug}"
@@ -6004,7 +6006,7 @@ async def build_public_product_payload(account_doc: Dict[str, Any], product_id: 
         account_doc.get("owner_user_id"),
         store_id,
         bool(account_doc.get("ecommerce_show_out_of_stock_products")),
-        account_doc.get("ecommerce_slug") or "",
+        public_shop_slug(account_doc) or "",
         product_id,
         show_stock_quantity=account_doc.get("ecommerce_show_stock_quantity") is not False,
     )
@@ -6013,7 +6015,7 @@ async def build_public_product_payload(account_doc: Dict[str, Any], product_id: 
     theme = await ecommerce_theme_service.public_theme(account_doc)
     return {
         "site": {
-            "slug": account_doc.get("ecommerce_slug"),
+            "slug": public_shop_slug(account_doc),
             "name": account_doc.get("ecommerce_site_name") or store_doc.get("receipt_business_name") or store_doc.get("name") or owner_doc.get("name"),
             "currency": store_doc.get("currency") or owner_doc.get("currency") or account_doc.get("currency") or "XOF",
             "logo_url": account_doc.get("ecommerce_logo_url"),
@@ -6039,7 +6041,7 @@ async def build_public_sitemap_payload(account_doc: Dict[str, Any]) -> Dict[str,
         bool(account_doc.get("ecommerce_show_out_of_stock_products")),
     )
     return {
-        "site": {"slug": account_doc.get("ecommerce_slug"), "base_url": public_site_base_url(account_doc), "updated_at": account_doc.get("updated_at").isoformat() if isinstance(account_doc.get("updated_at"), datetime) else account_doc.get("updated_at")},
+        "site": {"slug": public_shop_slug(account_doc), "base_url": public_site_base_url(account_doc), "updated_at": account_doc.get("updated_at").isoformat() if isinstance(account_doc.get("updated_at"), datetime) else account_doc.get("updated_at")},
         "products": products,
     }
 
@@ -6053,14 +6055,14 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
         owner_id,
         store_id,
         bool(account_doc.get("ecommerce_show_out_of_stock_products")),
-        account_doc.get("ecommerce_slug") or "",
+        public_shop_slug(account_doc) or "",
         inline_images=theme is not _PUBLISHED_THEME,
         show_stock_quantity=account_doc.get("ecommerce_show_stock_quantity") is not False,
     )
 
     payload = {
         "site": {
-            "slug": account_doc.get("ecommerce_slug"),
+            "slug": public_shop_slug(account_doc),
             "name": account_doc.get("ecommerce_site_name") or store_doc.get("receipt_business_name") or store_doc.get("name") or owner_doc.get("name"),
             **legacy_theme_identity(),
             "logo_url": account_doc.get("ecommerce_logo_url"),
@@ -6105,13 +6107,19 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
 
 
 async def get_public_ecommerce_account_by_slug(slug: str) -> Dict[str, Any]:
-    account_doc = await db.business_accounts.find_one(
-        {"ecommerce_slug": slug, "ecommerce_enabled": True},
+    candidates = await db.business_accounts.find(
+        {"ecommerce_enabled": True, "$or": [
+            {"ecommerce_public_slug": slug},
+            {"ecommerce_slug": slug},
+            {"ecommerce_previous_public_slugs.slug": slug},
+        ]},
         {"_id": 0},
-    )
-    if not account_doc:
-        raise HTTPException(status_code=404, detail="Boutique en ligne introuvable")
-    return account_doc
+    ).to_list(length=20)
+    for account_doc in candidates:
+        if public_shop_slug(account_doc) == slug or shop_prefix_taken_by(account_doc, slug):
+            account_doc["_requested_public_slug"] = slug
+            return account_doc
+    raise HTTPException(status_code=404, detail="Boutique en ligne introuvable")
 
 
 async def get_public_ecommerce_account_by_domain(domain: Optional[str]) -> Dict[str, Any]:
@@ -23245,6 +23253,43 @@ async def update_ecommerce_site(data: EcommerceSiteUpdate, request: Request, use
     if not account_doc:
         raise HTTPException(status_code=400, detail="Site e-commerce indisponible pour ce compte")
     updates: Dict[str, Any] = {"updated_at": datetime.now(timezone.utc)}
+    if data.slug_prefix is not None:
+        try:
+            wanted_prefix = validate_shop_prefix(data.slug_prefix)
+        except DomainInputError as exc:
+            raise HTTPException(status_code=400, detail=exc.message)
+        current_prefix = public_shop_slug(account_doc)
+        if wanted_prefix != current_prefix:
+            now = datetime.now(timezone.utc)
+            available_at = shop_prefix_change_available_at(account_doc)
+            if available_at and available_at > now:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Vous pourrez modifier le préfixe de votre boutique à partir du {available_at.strftime('%d/%m/%Y')}.",
+                )
+            candidates = await db.business_accounts.find(
+                {"account_id": {"$ne": account_doc["account_id"]}, "$or": [
+                    {"ecommerce_public_slug": wanted_prefix},
+                    {"ecommerce_slug": wanted_prefix},
+                    {"ecommerce_previous_public_slugs.slug": wanted_prefix},
+                ]},
+                {"_id": 0},
+            ).to_list(length=20)
+            if any(shop_prefix_taken_by(candidate, wanted_prefix, now) for candidate in candidates):
+                raise HTTPException(status_code=409, detail="Ce préfixe est déjà utilisé par une autre boutique. Choisissez-en un autre.")
+            previous = [
+                {"slug": item["slug"], "redirect_until": item["redirect_until"]}
+                for item in active_previous_shop_slugs(account_doc, now)
+                if item["slug"] != wanted_prefix
+            ]
+            if current_prefix:
+                previous.append({
+                    "slug": current_prefix,
+                    "redirect_until": now + timedelta(days=SHOP_PREFIX_REDIRECT_DAYS),
+                })
+            updates["ecommerce_public_slug"] = wanted_prefix
+            updates["ecommerce_previous_public_slugs"] = previous
+            updates["ecommerce_public_slug_changed_at"] = now
     if data.enabled is not None:
         updates["ecommerce_enabled"] = bool(data.enabled)
     if data.store_id is not None:
@@ -23314,7 +23359,10 @@ async def update_ecommerce_site(data: EcommerceSiteUpdate, request: Request, use
                 account_doc["account_id"], site["slug"], presentation, author_id=user.user_id,
             ))
         updates["ecommerce_configured_at"] = datetime.now(timezone.utc)
-        await db.business_accounts.update_one({"account_id": account_doc["account_id"]}, {"$set": updates})
+        try:
+            await db.business_accounts.update_one({"account_id": account_doc["account_id"]}, {"$set": updates})
+        except DuplicateKeyError:
+            raise HTTPException(status_code=409, detail="Ce préfixe est déjà utilisé par une autre boutique. Choisissez-en un autre.")
         try:
             await EcommerceOnboarding(db).configured(account_doc["account_id"], site["slug"])
         except Exception:

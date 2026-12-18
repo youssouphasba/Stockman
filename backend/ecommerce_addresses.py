@@ -6,7 +6,8 @@ Fonctions pures, sans accès à la base ni au réseau : le serveur et les tests 
 import re
 import unicodedata
 from dataclasses import dataclass
-from typing import Dict, List, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Mapping, Optional
 from urllib.parse import urlsplit
 
 SLUG_MAX_LENGTH = 50
@@ -48,6 +49,67 @@ def normalize_ecommerce_slug(value: Optional[str]) -> str:
     if slug in RESERVED_SHOP_SLUGS:
         slug = f"{slug}-boutique"
     return slug
+
+SHOP_PREFIX_CHANGE_INTERVAL_DAYS = 30
+SHOP_PREFIX_REDIRECT_DAYS = 90
+
+
+def validate_shop_prefix(value: Optional[str]) -> str:
+    """Préfixe choisi par le commerçant : normalisé, jamais réservé ni trop court."""
+    raw = (value or "").strip()
+    if not raw:
+        raise DomainInputError("empty", "Saisissez le préfixe de votre boutique, par exemple ma-boutique.")
+    slug = normalize_ecommerce_slug(raw)
+    # normalize_ecommerce_slug transforme un nom réservé en <nom>-boutique à la création ;
+    # un choix explicite du commerçant, lui, est refusé clairement.
+    raw_slug = re.sub(r"[^a-z0-9]+", "-", "".join(
+        char for char in unicodedata.normalize("NFKD", "".join(_LIGATURES.get(c, c) for c in raw.lower()))
+        if not unicodedata.combining(char)
+    )).strip("-")
+    if raw_slug in RESERVED_SHOP_SLUGS:
+        raise DomainInputError("reserved", "Ce préfixe est réservé à Stockman. Choisissez-en un autre.")
+    if len(slug) < 3:
+        raise DomainInputError("too_short", "Le préfixe doit contenir au moins 3 caractères.")
+    return slug
+
+
+def public_shop_slug(account: Mapping[str, Any]) -> Optional[str]:
+    return account.get("ecommerce_public_slug") or account.get("ecommerce_slug")
+
+
+def _as_utc(value: Any) -> Optional[datetime]:
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if not isinstance(value, datetime):
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def active_previous_shop_slugs(account: Mapping[str, Any], now: Optional[datetime] = None) -> List[Dict[str, Any]]:
+    now = now or datetime.now(timezone.utc)
+    active = []
+    for item in account.get("ecommerce_previous_public_slugs") or []:
+        if not isinstance(item, Mapping) or not item.get("slug"):
+            continue
+        until = _as_utc(item.get("redirect_until"))
+        if until and until > now:
+            active.append({"slug": item["slug"], "redirect_until": until})
+    return active
+
+
+def shop_prefix_taken_by(account: Mapping[str, Any], prefix: str, now: Optional[datetime] = None) -> bool:
+    """Vrai si ce compte occupe le préfixe, en adresse actuelle ou en redirection temporaire."""
+    if public_shop_slug(account) == prefix:
+        return True
+    return any(item["slug"] == prefix for item in active_previous_shop_slugs(account, now))
+
+
+def shop_prefix_change_available_at(account: Mapping[str, Any]) -> Optional[datetime]:
+    changed_at = _as_utc(account.get("ecommerce_public_slug_changed_at"))
+    return changed_at + timedelta(days=SHOP_PREFIX_CHANGE_INTERVAL_DAYS) if changed_at else None
 
 
 class DomainInputError(ValueError):

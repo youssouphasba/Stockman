@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import HomeClient from "./HomeClient";
 import StorefrontClient from "./shop/[slug]/StorefrontClient";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { fetchShopByDomain, fetchShopBySlug, isCustomStorefrontHost, shopSlugFromSubdomain, requestHost, requestOrigin, shopJsonLd, shopMetadata } from "../storefront/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -52,6 +52,7 @@ export default async function Page() {
     const payload = subdomainSlug ? await fetchShopBySlug(subdomainSlug) : await fetchShopByDomain(host);
     const slug = payload?.site?.slug;
     if (!slug) notFound();
+    if (subdomainSlug && slug !== subdomainSlug) redirect(payload.site.base_url);
     const jsonLd = shopJsonLd(payload, await requestOrigin());
     return (
       <>

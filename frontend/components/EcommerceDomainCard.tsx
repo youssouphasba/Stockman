@@ -38,6 +38,8 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
   const { t } = useTranslation();
   const { colors } = useTheme();
   const [domain, setDomain] = useState('');
+  const [prefix, setPrefix] = useState(site.slug_prefix || site.slug);
+  const [savingPrefix, setSavingPrefix] = useState(false);
   const [busy, setBusy] = useState<null | 'connect' | 'check' | 'disconnect'>(null);
   const [provider, setProvider] = useState<string | null>(null);
   const [showRecords, setShowRecords] = useState(false);
@@ -51,6 +53,10 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
   const stockmanUrl = site.stockman_site_url || site.site_url;
   const toneColor = { neutral: colors.textMuted, progress: colors.info, warning: colors.warning, success: colors.success }[status.tone];
   const inputProblem = domain.trim() ? domainInputProblem(domain) : null;
+  useEffect(() => { setPrefix(site.slug_prefix || site.slug); }, [site.slug_prefix, site.slug]);
+  const prefixChanged = prefix.trim().toLowerCase() !== (site.slug_prefix || site.slug);
+  const nextChange = site.slug_change_available_at ? new Date(site.slug_change_available_at) : null;
+  const prefixLocked = !!nextChange && nextChange.getTime() > Date.now();
   const siteHost = records.find((record) => record.purpose === 'site')?.host || site.custom_domain || 'www.votredomaine.com';
 
   async function run(kind: 'connect' | 'check' | 'disconnect', action: () => Promise<EcommerceSite>, success: (next: EcommerceSite) => string, fallback: string) {
@@ -97,6 +103,27 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
       [
         { text: t('ecommerce_domain.annuler'), style: 'cancel' },
         { text: t('ecommerce_domain.retirer'), style: 'destructive', onPress: () => void run('disconnect', () => ecommerce.disconnectDomain(), () => t('ecommerce_domain.domaine_retire_votre_site_reste_en'), t('ecommerce_domain.impossible_de_retirer_le_domaine_pour')) },
+      ],
+    );
+  }
+
+  function savePrefix() {
+    if (!prefixChanged || savingPrefix) return;
+    Alert.alert(
+      t('ecommerce_domain.modifier_le_prefixe'),
+      t('ecommerce_domain.prefix_change_warning'),
+      [
+        { text: t('ecommerce_domain.annuler'), style: 'cancel' },
+        { text: t('ecommerce_domain.modifier'), onPress: () => void (async () => {
+          setSavingPrefix(true);
+          try {
+            const next = await ecommerce.updateSite({ slug_prefix: prefix.trim() });
+            onSiteChange(next);
+            onFeedback(t('ecommerce_domain.prefix_updated'), 'success');
+          } catch (error) {
+            onFeedback(errorMessage(error, t('ecommerce_domain.prefix_update_failed')), 'error');
+          } finally { setSavingPrefix(false); }
+        })() },
       ],
     );
   }
@@ -181,6 +208,36 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
 
       {state === 'active' && !!site.custom_domain && addressRow(t('ecommerce_domain.votre_domaine'), `https://${site.custom_domain}`, true)}
       {!!stockmanUrl && addressRow('Adresse Stockman', stockmanUrl, true)}
+
+      {canEdit && (
+        <View style={{ gap: Spacing.sm }}>
+          <Text style={[styles.settingLabel, { fontWeight: '700' }]}>{t('ecommerce_domain.modifier_le_prefixe')}</Text>
+          <Text style={styles.settingDesc}>{t('ecommerce_domain.prefix_help')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.xs }}>
+            <TextInput
+              style={[styles.input, { flex: 1, marginBottom: 0 }]}
+              value={prefix}
+              onChangeText={(value) => setPrefix(value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
+              placeholder="ma-boutique"
+              placeholderTextColor={colors.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!savingPrefix && !prefixLocked}
+              accessibilityLabel={t('ecommerce_domain.modifier_le_prefixe')}
+            />
+            <Text style={styles.settingDesc}>.stockman.pro</Text>
+          </View>
+          <Text style={styles.settingDesc}>
+            {prefixLocked && nextChange
+              ? t('ecommerce_domain.prefix_locked_until', { date: nextChange.toLocaleDateString() })
+              : t('ecommerce_domain.prefix_preview', { prefix: prefix.trim() || 'ma-boutique' })}
+          </Text>
+          <TouchableOpacity accessibilityRole="button" style={actionButton(colors.primary)} disabled={!prefixChanged || savingPrefix || prefixLocked} onPress={savePrefix}>
+            <Ionicons name="create-outline" size={18} color={colors.primary} />
+            <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>{savingPrefix ? t('ecommerce_domain.saving') : t('ecommerce_domain.modifier_le_prefixe')}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {state === 'not_connected' && canEdit && (
         <View style={{ gap: Spacing.sm }}>
