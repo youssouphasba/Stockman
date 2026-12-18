@@ -7,11 +7,16 @@ import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import { ecommerce, type BoxtalContentCategory, type BoxtalEnvironment, type BoxtalStatus } from '../services/api';
 import {
   boxtalDraftFromStatus,
+  boxtalFormatEuro,
+  boxtalFormatKg,
+  boxtalGridBeyondNotes,
+  boxtalGridWarnings,
   boxtalSettingsPayload,
   boxtalSettingsView,
   toggleBoxtalOffer,
   validateBoxtalSettings,
   type BoxtalMode,
+  type BoxtalOfferCatalogItem,
   type BoxtalSettingsDraft,
 } from '../utils/boxtalShipping';
 
@@ -26,7 +31,7 @@ type Props = {
 // (compte gratuit, paiement différé par prélèvement obligatoire pour l'API, application API v3,
 // clés collées ici). Les frais de transport sont prélevés sur le compte Boxtal du commerçant.
 export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStatusChange }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const [status, setStatus] = useState<BoxtalStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -125,6 +130,25 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
 
   const catalog = status?.offers_catalog || [];
   const missing = draft ? validateBoxtalSettings(draft, catalog) : [];
+  // Écart frais client / coût Boxtal HT estimé : avertissement seulement,
+  // jamais bloquant pour l'enregistrement.
+  const gridWarnings = draft ? boxtalGridWarnings(draft, catalog) : [];
+  const gridBeyondNotes = draft ? boxtalGridBeyondNotes(draft, catalog) : [];
+
+  // Coût de référence affiché à côté de chaque offre, par tranche de poids.
+  const referenceCostText = (offer: BoxtalOfferCatalogItem) => {
+    const rates = offer.reference_rates || [];
+    if (rates.length === 0) return t('boxtal_settings.reference_not_public');
+    const bands = rates.map((rate) => t('boxtal_settings.reference_rate_band', {
+      price: boxtalFormatEuro(rate.price_ht, i18n.language),
+      weight: boxtalFormatKg(rate.max_weight_kg, i18n.language),
+    })).join(' · ');
+    const extras = [
+      offer.reference_rates_partial ? t('boxtal_settings.reference_partial') : '',
+      t('boxtal_settings.reference_beyond', { weight: boxtalFormatKg(rates[rates.length - 1].max_weight_kg, i18n.language) }),
+    ].filter(Boolean).join(' · ');
+    return `${t('boxtal_settings.reference_cost', { rates: bands })} · ${extras}`;
+  };
 
   async function save() {
     if (!draft) return;
@@ -263,6 +287,28 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
           <Ionicons name="add-circle-outline" size={18} color={colors.primary} />
           <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>{t('boxtal_settings.grid_add')}</Text>
         </TouchableOpacity>
+        {gridWarnings.filter((warning) => warning.mode === mode).map((warning) => (
+          <View key={`${mode}-warning-${warning.max_weight_kg}`} style={{ borderLeftWidth: 4, borderLeftColor: colors.warning, backgroundColor: colors.warning + '14', borderRadius: BorderRadius.md, padding: Spacing.md }}>
+            <Text style={[text, { fontWeight: '600' }]}>
+              {t(warning.partial ? 'boxtal_settings.grid_warning_partial' : 'boxtal_settings.grid_warning', {
+                weight: boxtalFormatKg(warning.max_weight_kg, i18n.language),
+                customer: boxtalFormatEuro(warning.customer_price, i18n.language),
+                offer: warning.offer_label,
+                cost: boxtalFormatEuro(warning.reference_price_ht, i18n.language),
+                difference: boxtalFormatEuro(warning.difference, i18n.language),
+              })}
+            </Text>
+          </View>
+        ))}
+        {gridBeyondNotes.filter((note) => note.mode === mode).map((note) => (
+          <Text key={`${mode}-beyond-${note.offer_code}-${note.max_weight_kg}`} style={muted}>
+            {t('boxtal_settings.grid_beyond_note', {
+              weight: boxtalFormatKg(note.max_weight_kg, i18n.language),
+              last: boxtalFormatKg(note.last_public_kg, i18n.language),
+              offer: note.offer_label,
+            })}
+          </Text>
+        ))}
       </View>
     );
   };
@@ -407,6 +453,7 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
                       <View style={{ flex: 1 }}>
                         <Text style={styles.settingLabel}>{offer.label}</Text>
                         <Text style={muted}>{locked ? t('boxtal_settings.offer_platform_disabled') : [t(offer.mode === 'relay' ? 'boxtal_settings.mode_relay' : 'boxtal_settings.mode_home'), offer.network].filter(Boolean).join(' · ')}</Text>
+                        <Text style={muted}>{referenceCostText(offer)}</Text>
                       </View>
                       <Switch
                         value={active && !locked}
@@ -420,6 +467,8 @@ export default function BoxtalSettingsCard({ canEdit, styles, onFeedback, onStat
                   );
                 })}
               </View>
+
+              <Text style={muted}>{t('boxtal_settings.reference_note')}</Text>
 
               <View style={{ gap: Spacing.sm }}>
                 <Text style={[text, { fontWeight: '700' }]}>{t('boxtal_settings.grids_title')}</Text>

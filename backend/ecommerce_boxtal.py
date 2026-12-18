@@ -95,6 +95,74 @@ DEFAULT_PLATFORM_OFFER_CODES = frozenset({
 })
 OFFERS_BY_CODE = {offer["code"]: offer for offer in OFFERS_CATALOG}
 
+# Tarifs Boxtal de référence affichés au commerçant à côté de chaque offre et de
+# ses grilles de frais client, pour qu'il voie si ses frais couvrent le coût
+# estimé de l'étiquette. Prix HT France vers France, grille publique Boxtal
+# relevée en novembre 2026 (confirmée le 13/12/2026), à réviser début janvier
+# 2027 (hausses annoncées). Indicatifs seulement : le prix réel prélevé sur le
+# compte Boxtal du commerçant peut différer (options, dimensions, surcharges,
+# contrat). Une offre absente de cette table n'a pas de grille publique par
+# tranche de poids : l'écran affiche « tarif Boxtal non public », jamais un
+# prix inventé. En particulier CHRP-ChronoRelais (express Chrono Relais 13) et
+# CHRP-Chrono18 n'ont aucun tarif Boxtal public : ne pas leur attribuer les
+# tarifs éco Shop2Shop. SOGP-RelaisColis était « indisponible actuellement »
+# sur boxtal.com au 18/12/2026, sans tarif public. COPR-CoprRelaisRelaisNat
+# n'est connu que partiellement (bornes 0,25 kg et 1 kg relevées le
+# 13/12/2026, tranches intermédiaires inconnues) : seules ces bornes sont
+# affichées, sans interpolation, et l'avertissement le signale comme partiel.
+# MONR-DomicileFrance vient de la grille officielle Boxtal 2026 (blog du
+# 19/12/2025, mise à jour du 05/01/2026) : HT à confirmer, affiché comme HT
+# indicatif.
+# Sources : boxtal.com/fr/fr/tarifs-expedition,
+# boxtal.com/fr/fr/blog/2025/12/offres-transporteurs-ce-qui-change-en-2026,
+# ecommerce.fr/livraison-logistique/boxtal-ou-packlink,
+# ecommerce.fr/livraison-logistique/colissimo-pro,
+# ecommerce.fr/livraison-logistique/mondial-relay-pro,
+# lobstter.com/blogs/nos-partenaires-shopify/boxtal-expedition-multi-transporteurs-shopify.
+REFERENCE_RATES_META: Dict[str, Any] = {
+    "currency": "EUR",
+    "tax": "HT",
+    "indicative": True,
+    "route": "FR-FR",
+    "as_of": "2026-11",
+    "review_by": "2027-01",
+    "sources": [
+        "https://www.boxtal.com/fr/fr/tarifs-expedition",
+        "https://www.boxtal.com/fr/fr/blog/2025/12/offres-transporteurs-ce-qui-change-en-2026",
+        "https://ecommerce.fr/livraison-logistique/boxtal-ou-packlink",
+        "https://ecommerce.fr/livraison-logistique/colissimo-pro",
+        "https://ecommerce.fr/livraison-logistique/mondial-relay-pro",
+        "https://lobstter.com/blogs/nos-partenaires-shopify/boxtal-expedition-multi-transporteurs-shopify",
+    ],
+}
+# code d'offre -> (tranches [(poids max kg, prix HT)], tarif partiel ?)
+_REFERENCE_RATES: Dict[str, Tuple[Tuple[Tuple[float, float], ...], bool]] = {
+    "MONR-CpourToi": (((0.25, 3.04), (0.5, 3.14), (1, 3.51), (2, 4.90)), False),
+    "CHRP-Chrono2ShopDirect": (((0.25, 2.99), (0.5, 3.10), (1, 3.66), (2, 4.63)), False),
+    "CHRP-ChronoShoptoShop": (((0.25, 2.99), (0.5, 3.10), (1, 3.66), (2, 4.63)), False),
+    "POFR-ColissimoPickupStation": (((0.25, 4.82), (0.5, 5.00), (1, 5.11), (2, 6.16), (5, 8.95)), False),
+    "COPR-CoprRelaisRelaisNat": (((0.25, 3.70), (1, 4.26)), True),
+    "POFR-ColissimoAccess": (((0.25, 6.87), (0.5, 7.73), (1, 8.62), (2, 10.49), (5, 12.54)), False),
+    "POFR-ColissimoExpert": (((0.25, 7.92), (0.5, 8.79), (1, 9.67), (2, 11.53), (5, 13.58)), False),
+    "MONR-DomicileFrance": ((
+        (0.25, 5.10), (0.5, 5.55), (1, 6.33), (1.5, 7.26), (3, 8.54),
+        (4, 10.25), (6, 11.11), (8, 13.67), (15, 17.09), (20, 28.21),
+    ), False),
+}
+
+
+def reference_rates(code: str) -> Optional[List[Dict[str, float]]]:
+    """Tranches publiques du coût Boxtal HT de l'offre, ou None si non public."""
+    entry = _REFERENCE_RATES.get(code)
+    if entry is None:
+        return None
+    return [{"max_weight_kg": weight, "price_ht": price} for weight, price in entry[0]]
+
+
+def reference_rates_partial(code: str) -> bool:
+    entry = _REFERENCE_RATES.get(code)
+    return bool(entry and entry[1])
+
 SENDER_FIELDS = ("first_name", "last_name", "company", "email", "phone", "street", "number", "postal_code", "city", "country")
 ADDRESS_FIELDS = ("first_name", "last_name", "street", "number", "postal_code", "city", "country", "phone", "email")
 PARCEL_FIELDS = ("weight_kg", "length_cm", "width_cm", "height_cm", "content_category")
@@ -750,9 +818,17 @@ class EcommerceBoxtalService:
             "sender": view["sender"],
             "parcel": view["parcel"],
             "offers_catalog": [
-                {**offer, "platform_enabled": resolved.get(offer["code"]) is True}
+                {
+                    **offer,
+                    "platform_enabled": resolved.get(offer["code"]) is True,
+                    # Coût Boxtal HT de référence par tranche de poids, ou
+                    # None explicite quand aucun tarif public n'existe.
+                    "reference_rates": reference_rates(offer["code"]),
+                    "reference_rates_partial": reference_rates_partial(offer["code"]),
+                }
                 for offer in OFFERS_CATALOG
             ],
+            "reference_rates_meta": dict(REFERENCE_RATES_META),
             "offers": view["offers"],
             "effective_offers": self.effective_offers(account, resolved),
             "grids": view["grids"],

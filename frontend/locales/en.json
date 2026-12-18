@@ -32,7 +32,7 @@
       "stripe_title": "Stripe online payments",
       "stripe_description": "For stores located in the euro area that sell in euros, open the site settings under Payment, then connect your Stripe Express account and choose your payment methods (card, wallets, local methods; SEPA and Klarna optional). Customers’ money goes directly to your Stripe account, Stockman takes 0% commission and Stripe charges its fees depending on the method used. Payment confirmation is automatic, sometimes delayed by several days for SEPA Direct Debit: nothing to confirm by hand, and do not ship before confirmation. From an order paid online, you can refund all or part of the amount; if a dispute is opened, respond in your Stripe dashboard.",
       "boxtal_title": "Boxtal delivery",
-      "boxtal_description": "Open the “Delivery” section of the site settings, then follow the Boxtal steps: create your free Boxtal account, turn on deferred payment by direct debit (required for the API), create an API v3 application in the developer area and paste your keys into Stockman. Then enter your sender address, usual parcel, parcel-point or home-delivery offers and your delivery fees, and turn delivery on. Shipping costs are charged to your Boxtal account. For each order, create the label from the order, print it, drop off the parcel and track its delivery; a return label can also be created."
+      "boxtal_description": "Open the “Delivery” section of the site settings, then follow the Boxtal steps: create your free Boxtal account, turn on deferred payment by direct debit (required for the API), create an API v3 application in the developer area and paste your keys into Stockman. Then enter your sender address, usual parcel, parcel-point or home-delivery offers and your delivery fees, and turn delivery on. Shipping costs are charged to your Boxtal account. For each order, create the label from the order, print it, drop off the parcel and track its delivery; a return label can also be created. Next to each offer, the indicative Boxtal cost excl. tax by weight band is shown when it is public (“Boxtal rate not public” otherwise); if your customer fees are below the estimated cost of a chosen offer, a non-blocking warning shows the difference at your expense."
     }
   },
   "alert_rule_text": {
@@ -7256,6 +7256,15 @@
     "categories_error": "Boxtal content categories could not be loaded. Please try again shortly.",
     "offers_title": "Offers shown to your customers",
     "offers_desc": "Turn on the Boxtal offers your customers can choose, for parcel points or home delivery. Only offers enabled by Stockman can be selected: the others are locked.",
+    "reference_cost": "Indicative Boxtal cost excl. tax: {{rates}}",
+    "reference_rate_band": "{{price}} up to {{weight}} kg",
+    "reference_not_public": "Boxtal rate not public",
+    "reference_partial": "partial public rate, intermediate bands unknown",
+    "reference_beyond": "above {{weight}} kg: rate not public",
+    "reference_note": "Indicative Boxtal rates excl. tax, France to France, public price list from November 2026 (boxtal.com and public comparisons), to be reviewed in early January 2027. The actual price charged to your Boxtal account may differ (options, dimensions, surcharges). Your customer fees are compared with the estimated cost excl. tax: if your fees are lower, you cover the difference.",
+    "grid_warning": "Warning, up to {{weight}} kg: your customer fee ({{customer}}) is below the estimated Boxtal cost excl. tax for {{offer}} ({{cost}}), i.e. about {{difference}} at your expense per parcel. This is only a warning: you can still save.",
+    "grid_warning_partial": "Warning, up to {{weight}} kg: your customer fee ({{customer}}) is below the estimated Boxtal cost excl. tax for {{offer}} ({{cost}}, partial public rate), i.e. about {{difference}} at your expense per parcel. This is only a warning: you can still save.",
+    "grid_beyond_note": "Up to {{weight}} kg: Boxtal rate not public above {{last}} kg for {{offer}}, so no gap can be estimated for this band.",
     "offer_platform_disabled": "Not enabled by Stockman",
     "mode_relay": "Parcel point",
     "mode_home": "Home delivery",

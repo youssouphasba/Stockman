@@ -38,6 +38,27 @@ export type BoxtalOfferCatalogItem = {
   // Faux quand Stockman n'a pas activé cette offre dans l'admin : elle est
   // verrouillée chez le commerçant et absente de la vitrine.
   platform_enabled?: boolean;
+  // Coût Boxtal HT de référence par tranche de poids (grille publique,
+  // indicatif), affiché à côté de l'offre et comparé aux frais client.
+  // Null ou absent : aucun tarif public, l'écran dit « tarif non public ».
+  reference_rates?: BoxtalReferenceRate[] | null;
+  // Vrai quand seules quelques bornes sont publiques (tranches
+  // intermédiaires inconnues) : l'écran le signale, sans interpolation.
+  reference_rates_partial?: boolean;
+};
+
+export type BoxtalReferenceRate = { max_weight_kg: number; price_ht: number };
+
+export type BoxtalReferenceRatesMeta = {
+  currency?: string;
+  tax?: string;
+  indicative?: boolean;
+  route?: string;
+  // Mois de la grille publique relevée, ex. « 2026-11 ».
+  as_of?: string;
+  // Mois de révision prévu, ex. « 2027-01 ».
+  review_by?: string;
+  sources?: string[];
 };
 
 export type BoxtalGridRow = { max_weight_kg: number; price: number };
@@ -58,6 +79,7 @@ export type BoxtalStatus = {
   sender?: BoxtalSender | null;
   parcel?: BoxtalParcel | null;
   offers_catalog?: BoxtalOfferCatalogItem[];
+  reference_rates_meta?: BoxtalReferenceRatesMeta | null;
   offers?: string[];
   effective_offers?: string[];
   grids?: Partial<BoxtalGrids> | null;
@@ -338,6 +360,130 @@ export function boxtalSettingsPayload(draft: BoxtalSettingsDraft): BoxtalSetting
 
 export function toggleBoxtalOffer(offers: string[], code: string): string[] {
   return offers.includes(code) ? offers.filter((item) => item !== code) : [...offers, code];
+}
+
+// --- Tarifs Boxtal de référence et écart avec les frais client ---
+// Le commerçant fixe ses frais par mode et par tranche de poids ; au checkout,
+// les mêmes frais s'appliquent à toutes les offres du mode, alors que le coût
+// réel de l'étiquette dépend de l'offre choisie par le client. Ces règles
+// pures comparent donc chaque ligne de grille au coût HT de référence de
+// l'offre sélectionnée la plus chère du mode, au poids maximal de la ligne.
+// Avertissement seulement : rien ici ne bloque l'enregistrement (le franco,
+// volontaire, n'est jamais signalé).
+
+export type BoxtalGridWarning = {
+  mode: BoxtalMode;
+  max_weight_kg: number;
+  customer_price: number;
+  offer_code: string;
+  offer_label: string;
+  reference_price_ht: number;
+  // Différence estimée restant à la charge du commerçant, par colis.
+  difference: number;
+  partial: boolean;
+};
+
+export type BoxtalGridBeyondNote = {
+  mode: BoxtalMode;
+  max_weight_kg: number;
+  offer_code: string;
+  offer_label: string;
+  // Dernière tranche publique connue pour cette offre.
+  last_public_kg: number;
+};
+
+const roundCents = (value: number) => Math.round(value * 100) / 100;
+
+// Tranche de référence couvrant le poids (première borne supérieure ou égale,
+// même sémantique que la grille commerçant). Null si l'offre n'a pas de tarif
+// public ou si le poids dépasse la dernière tranche publique : aucun prix
+// n'est inventé au-delà.
+export function boxtalReferenceRateAt(
+  offer: BoxtalOfferCatalogItem,
+  weightKg: number,
+): (BoxtalReferenceRate & { partial: boolean }) | null {
+  const rates = offer.reference_rates || [];
+  for (const rate of rates) {
+    if (weightKg <= rate.max_weight_kg) return { ...rate, partial: Boolean(offer.reference_rates_partial) };
+  }
+  return null;
+}
+
+const selectedEnabledOffers = (draft: BoxtalSettingsDraft, catalog: BoxtalOfferCatalogItem[], mode: BoxtalMode) =>
+  catalog.filter((offer) => offer.mode === mode && offer.platform_enabled !== false && draft.offers.includes(offer.code));
+
+const parsedGridRows = (draft: BoxtalSettingsDraft, mode: BoxtalMode) =>
+  draft.grids[mode]
+    .map((row) => ({ max_weight_kg: parseDecimal(row.max_weight_kg), price: parseDecimal(row.price) }))
+    .filter((row): row is { max_weight_kg: number; price: number } =>
+      row.max_weight_kg !== null && row.max_weight_kg > 0 && row.price !== null && row.price >= 0);
+
+// Une alerte par ligne de grille dont les frais client sont inférieurs au coût
+// HT estimé de l'offre sélectionnée la plus chère du mode. Égalité : pas
+// d'alerte. Offre verrouillée par Stockman ou non sélectionnée : ignorée.
+export function boxtalGridWarnings(draft: BoxtalSettingsDraft, catalog: BoxtalOfferCatalogItem[] = []): BoxtalGridWarning[] {
+  const warnings: BoxtalGridWarning[] = [];
+  for (const mode of ['relay', 'home'] as BoxtalMode[]) {
+    const offers = selectedEnabledOffers(draft, catalog, mode);
+    for (const row of parsedGridRows(draft, mode)) {
+      let worst: BoxtalGridWarning | null = null;
+      for (const offer of offers) {
+        const rate = boxtalReferenceRateAt(offer, row.max_weight_kg);
+        if (!rate || row.price >= rate.price_ht - 0.005) continue;
+        const warning: BoxtalGridWarning = {
+          mode,
+          max_weight_kg: row.max_weight_kg,
+          customer_price: row.price,
+          offer_code: offer.code,
+          offer_label: offer.label,
+          reference_price_ht: rate.price_ht,
+          difference: roundCents(rate.price_ht - row.price),
+          partial: rate.partial,
+        };
+        if (!worst || warning.reference_price_ht > worst.reference_price_ht) worst = warning;
+      }
+      if (worst) warnings.push(worst);
+    }
+  }
+  return warnings;
+}
+
+// Lignes de grille au-delà de la dernière tranche publique d'une offre
+// sélectionnée : pas d'écart chiffré, seulement la mention « tarif non
+// public au-delà de X kg ».
+export function boxtalGridBeyondNotes(draft: BoxtalSettingsDraft, catalog: BoxtalOfferCatalogItem[] = []): BoxtalGridBeyondNote[] {
+  const notes: BoxtalGridBeyondNote[] = [];
+  for (const mode of ['relay', 'home'] as BoxtalMode[]) {
+    const offers = selectedEnabledOffers(draft, catalog, mode).filter((offer) => (offer.reference_rates || []).length > 0);
+    for (const row of parsedGridRows(draft, mode)) {
+      for (const offer of offers) {
+        const rates = offer.reference_rates || [];
+        const last = rates[rates.length - 1];
+        if (last && row.max_weight_kg > last.max_weight_kg) {
+          notes.push({
+            mode,
+            max_weight_kg: row.max_weight_kg,
+            offer_code: offer.code,
+            offer_label: offer.label,
+            last_public_kg: last.max_weight_kg,
+          });
+        }
+      }
+    }
+  }
+  return notes;
+}
+
+// Montants et poids affichés dans les réglages : virgule décimale en français,
+// point sinon. Le symbole € suit le montant, comme dans les grilles saisies.
+export function boxtalFormatEuro(amount: number, language?: string | null): string {
+  const text = amount.toFixed(2);
+  return `${language && !language.toLowerCase().startsWith('fr') ? text : text.replace('.', ',')} €`;
+}
+
+export function boxtalFormatKg(weightKg: number, language?: string | null): string {
+  const text = String(weightKg);
+  return language && !language.toLowerCase().startsWith('fr') ? text : text.replace('.', ',');
 }
 
 // --- Vitrine : frais, franco et adresse du client ---
