@@ -52,6 +52,7 @@ class FakeGateway:
         self.session_counter = 0
         self.refund_counter = 0
         self.account_country = "fr"
+        self.livemode = False
         self.pm_config_list_calls = []
         self.pm_config_update_calls = []
         self.payment_method_configurations = self._pm_configurations()
@@ -117,7 +118,7 @@ class FakeGateway:
             entries = [{"minimum_deadline": {"status": "currently_due"}}]
         return {
             "id": "acct_test_stockman",
-            "livemode": False,
+            "livemode": self.livemode,
             "dashboard": "express",
             "identity": {"country": self.account_country},
             "defaults": {
@@ -160,7 +161,7 @@ class FakeGateway:
             "url": f"https://checkout.stripe.com/c/pay/{session_id}",
             "payment_intent": f"pi_test_{self.session_counter}",
             "expires_at": int((NOW + timedelta(minutes=30)).timestamp()),
-            "livemode": False,
+            "livemode": self.livemode,
         }
 
     async def expire_checkout_session(self, session_id, *, stripe_account_id):
@@ -1052,6 +1053,208 @@ class StripeConnectTest(unittest.TestCase):
             self.assertEqual(refused.exception.code, "webhook_secret_missing")
         with self.assertRaises(StripeConnectError):
             run(self.service.handle_webhook(scope="connected", payload=b"{}", signature="wrong"))
+
+
+
+class StripeTestPilotTest(unittest.TestCase):
+    """Pilote Stripe test : interrupteur global fermé, clé réelle serveur présente,
+    seule la boutique marquée depuis l'admin connecte en mode test."""
+
+    PILOT_ENV = {
+        "STRIPE_CONNECT_ENABLED": "false",
+        "STRIPE_SECRET_KEY": "sk_live_stockman",
+        "STRIPE_CONNECT_TEST_SECRET_KEY": "sk_test_pilot",
+        "STRIPE_CONNECT_WEBHOOK_SECRET": "whsec_live_connected",
+        "STRIPE_CONNECT_PLATFORM_WEBHOOK_SECRET": "whsec_live_platform",
+        "STRIPE_CONNECT_TEST_WEBHOOK_SECRET": "whsec_test_connected",
+        "STRIPE_CONNECT_TEST_PLATFORM_WEBHOOK_SECRET": "whsec_test_platform",
+    }
+
+    def setUp(self):
+        StripeConnectTest.setUp(self)
+        self.pilot_env = patch.dict(os.environ, self.PILOT_ENV)
+        self.pilot_env.start()
+        self.secrets_used = []
+
+        def factory(secret):
+            self.secrets_used.append(secret)
+            return self.gateway
+
+        self.service = StripeConnectService(self.db, gateway_factory=factory, clock=lambda: NOW)
+        self.account = {**self.account, "ecommerce_stripe_test_pilot_allowed": True}
+        run(
+            self.db.business_accounts.update_one(
+                {"account_id": "acct_stockman_1"},
+                {"$set": {"ecommerce_stripe_test_pilot_allowed": True}},
+            )
+        )
+
+    def tearDown(self):
+        self.pilot_env.stop()
+        StripeConnectTest.tearDown(self)
+
+    # Helpers repris de StripeConnectTest sans hériter de ses tests.
+    stored_account = StripeConnectTest.stored_account
+    stored_order = StripeConnectTest.stored_order
+    connect_active = StripeConnectTest.connect_active
+    paid_event = StripeConnectTest.paid_event
+
+    def test_pilot_shop_connects_in_test_mode_only(self):
+        status = run(self.service.status(self.account))
+        self.assertTrue(status["test_pilot"])
+        self.assertFalse(status["platform_enabled"])
+        self.assertEqual(status["reason_code"], "not_connected")
+        self.assertIs(status["livemode"], False)
+        self.assertTrue(status["onboarding_available"])
+
+        self.gateway.account_status = "active"
+        doc = run(self.service.create_or_resume_account(self.account, self.owner))
+        self.assertIs(doc["livemode"], False)
+        self.assertTrue(doc["test_pilot"])
+        # Seule la clé test a servi, jamais la clé réelle.
+        self.assertTrue(self.secrets_used)
+        self.assertEqual(set(self.secrets_used), {"sk_test_pilot"})
+
+        status = run(self.service.status(self.stored_account()))
+        self.assertEqual(status["reason_code"], "active")
+        self.assertTrue(status["stripe_available"])
+        stored = self.stored_account()
+        self.assertIs(stored["ecommerce_stripe_livemode"], False)
+        self.assertTrue(stored["ecommerce_stripe_test_pilot"])
+        # Vitrine : paiement de test proposé malgré l'interrupteur global fermé.
+        self.assertTrue(ecommerce_payment.stripe_offered(stored))
+        options = ecommerce_payment.public_options(stored)
+        self.assertTrue(options["stripe"]["available"])
+
+    def test_other_shop_stays_closed_without_any_stripe_call(self):
+        other = {
+            **self.account,
+            "account_id": "acct_stockman_2",
+            "owner_user_id": "owner_2",
+            "ecommerce_stripe_test_pilot_allowed": False,
+        }
+        status = run(self.service.status(other))
+        self.assertFalse(status["test_pilot"])
+        self.assertEqual(status["reason_code"], "platform_disabled")
+        self.assertFalse(status["onboarding_available"])
+        with self.assertRaises(StripeConnectError) as refused:
+            run(self.service.create_or_resume_account(other, self.owner))
+        self.assertEqual(refused.exception.code, "platform_disabled")
+        self.assertEqual(self.gateway.create_account_calls, [])
+        self.assertEqual(self.secrets_used, [])
+
+    def test_pilot_without_test_key_is_refused_and_live_key_is_never_used(self):
+        for env in (
+            {"STRIPE_CONNECT_TEST_SECRET_KEY": ""},
+            # Une clé réelle collée dans la variable test est refusée.
+            {"STRIPE_CONNECT_TEST_SECRET_KEY": "sk_live_wrong"},
+        ):
+            with patch.dict(os.environ, env):
+                status = run(self.service.status(self.account))
+                self.assertEqual(status["reason_code"], "test_pilot_not_configured")
+                self.assertFalse(status["onboarding_available"])
+                with self.assertRaises(StripeConnectError) as refused:
+                    run(self.service.create_or_resume_account(self.account, self.owner))
+                self.assertEqual(refused.exception.code, "test_pilot_not_configured")
+        self.assertEqual(self.gateway.create_account_calls, [])
+
+    def test_pilot_checkout_webhook_and_refund_stay_in_test_mode(self):
+        self.connect_active()
+        account = self.stored_account()
+        checkout = run(
+            self.service.create_checkout(
+                slug="boutique-test", order=self.stored_order(), account_doc=account
+            )
+        )
+        attempt = run(
+            self.db.stripe_connect_payments.find_one(
+                {"checkout_session_id": checkout["session_id"]}, {"_id": 0}
+            )
+        )
+        self.assertIs(attempt["livemode"], False)
+
+        event = self.paid_event(session_id=checkout["session_id"])
+        # Signé avec le secret réel : refusé, la commande n'est pas confirmée.
+        with self.assertRaises(StripeConnectError):
+            run(
+                self.service.handle_webhook(
+                    scope="connected",
+                    payload=json.dumps(event).encode("utf-8"),
+                    signature="valid-whsec_live_connected",
+                )
+            )
+        confirmed = []
+
+        async def confirm(order):
+            confirmed.append(order["order_id"])
+            service = EcommercePaymentService(self.db, clock=lambda: NOW)
+            await service.mark(order, paid=True, actor_id="stripe", confirmed_by="stripe")
+
+        result = run(
+            self.service.handle_webhook(
+                scope="connected",
+                payload=json.dumps(event).encode("utf-8"),
+                signature="valid-whsec_test_connected",
+                confirm_paid_cb=confirm,
+            )
+        )
+        self.assertTrue(result["paid"])
+        self.assertEqual(confirmed, [self.order["order_id"]])
+
+        refund = run(
+            self.service.refund_order(
+                order=self.stored_order(),
+                account_doc=self.stored_account(),
+                amount_minor=None,
+                idempotency_key="pilot-refund-1",
+                actor_id="owner_1",
+            )
+        )
+        self.assertEqual(refund["refund"]["status"], "succeeded")
+        self.assertEqual(set(self.secrets_used), {"sk_test_pilot"})
+
+    def test_test_event_outside_pilot_shop_is_refused(self):
+        event = {
+            "id": "evt_test_unknown",
+            "type": "checkout.session.completed",
+            "livemode": False,
+            "account": "acct_unknown",
+            "data": {"object": {"id": "cs_test_unknown", "metadata": {}}},
+        }
+        with self.assertRaises(StripeConnectError) as refused:
+            run(
+                self.service.handle_webhook(
+                    scope="connected",
+                    payload=json.dumps(event).encode("utf-8"),
+                    signature="valid-whsec_test_connected",
+                )
+            )
+        self.assertEqual(refused.exception.code, "test_event_not_allowed")
+
+    def test_live_opening_after_pilot_archives_test_account(self):
+        self.connect_active()
+        with patch.dict(os.environ, {"STRIPE_CONNECT_ENABLED": "true"}):
+            status = run(self.service.status(self.stored_account()))
+            self.assertFalse(status["test_pilot"])
+            self.assertEqual(status["reason_code"], "test_pilot_account")
+            self.assertFalse(status["stripe_available"])
+            # Le compte de test n'est jamais proposable en réel sur la vitrine.
+            self.assertFalse(ecommerce_payment.stripe_offered(self.stored_account()))
+            self.gateway.livemode = True
+            doc = run(self.service.create_or_resume_account(self.stored_account(), self.owner))
+            self.assertIs(doc["livemode"], True)
+            self.assertFalse(doc["test_pilot"])
+            self.assertEqual(doc["previous_test_stripe_account_id"], "acct_test_stockman")
+            self.assertIn("sk_live_stockman", self.secrets_used)
+
+    def test_admin_pilot_route_is_superadmin_only_and_labelled(self):
+        url = "/api/admin/users/owner_1/stripe-test-pilot"
+        self.assertFalse(admin_access.can_access("admin", list(admin_access.SCOPES), url))
+        self.assertTrue(admin_access.can_access("superadmin", [], url))
+        self.assertNotEqual(
+            admin_ops.action_label("PUT /admin/users/{user_id}/stripe-test-pilot"),
+            "PUT /admin/users/{user_id}/stripe-test-pilot",
+        )
 
 
 class StripeConnectRoutesTest(unittest.TestCase):

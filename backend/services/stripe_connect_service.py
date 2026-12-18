@@ -297,6 +297,13 @@ class StripeConnectService:
         self.clock = clock
 
     # ------------------------------------------------------------------ config
+    # Deux modes, jamais mélangés. Plateforme ouverte : la clé serveur principale
+    # (STRIPE_SECRET_KEY, réelle en production). Interrupteur global fermé et
+    # boutique autorisée pilote depuis l'admin : la clé test dédiée
+    # (STRIPE_CONNECT_TEST_SECRET_KEY), refusée si ce n'est pas une clé de test,
+    # pour qu'aucun vrai paiement ne soit possible en pilote. Repli pilote : si
+    # la clé principale est elle-même une clé de test (environnement de test),
+    # elle sert aussi au pilote.
     @property
     def platform_enabled(self) -> bool:
         return ecommerce_payment.stripe_connect_platform_enabled()
@@ -305,9 +312,8 @@ class StripeConnectService:
     def secret_key(self) -> str:
         return os.environ.get("STRIPE_SECRET_KEY", "").strip()
 
-    @property
-    def expected_livemode(self) -> Optional[bool]:
-        secret = self.secret_key
+    @staticmethod
+    def _livemode_of(secret: str) -> Optional[bool]:
         if secret.startswith(("sk_live_", "rk_live_")):
             return True
         if secret.startswith(("sk_test_", "rk_test_")):
@@ -315,8 +321,92 @@ class StripeConnectService:
         return None
 
     @property
+    def expected_livemode(self) -> Optional[bool]:
+        return self._livemode_of(self.secret_key)
+
+    @property
     def configured(self) -> bool:
         return bool(self.secret_key and self.expected_livemode is not None)
+
+    @property
+    def test_secret_key(self) -> str:
+        dedicated = os.environ.get("STRIPE_CONNECT_TEST_SECRET_KEY", "").strip()
+        if dedicated:
+            # Une clé réelle collée ici ne doit jamais servir au pilote.
+            return dedicated if self._livemode_of(dedicated) is False else ""
+        return self.secret_key if self.expected_livemode is False else ""
+
+    @property
+    def test_configured(self) -> bool:
+        return bool(self.test_secret_key)
+
+    @staticmethod
+    def test_pilot_allowed(account_doc: Mapping[str, Any]) -> bool:
+        return ecommerce_payment.stripe_test_pilot_allowed(account_doc)
+
+    def test_pilot(self, account_doc: Mapping[str, Any]) -> bool:
+        """Pilote actif pour cette boutique : interrupteur fermé, marque admin posée."""
+        return ecommerce_payment.stripe_test_pilot(account_doc)
+
+    def _mode(self, account_doc: Mapping[str, Any]) -> Optional[bool]:
+        """Mode Stripe des nouveaux appels pour cette boutique (True réel, False test).
+
+        None : ni plateforme ouverte ni pilote, aucun appel Stripe pour elle."""
+        if self.platform_enabled:
+            return self.expected_livemode
+        if self.test_pilot(account_doc):
+            return False
+        return None
+
+    def _gateway_for_livemode(self, livemode: Optional[bool]) -> Any:
+        if livemode is False:
+            if not self.test_configured:
+                raise StripeConnectError(
+                    "Mode pilote Stripe test : la clé test Stripe n'est pas encore "
+                    "configurée sur le serveur. Contactez Stockman.",
+                    503,
+                    "test_pilot_not_configured",
+                )
+            return self.gateway_factory(self.test_secret_key)
+        if not self.configured:
+            raise StripeConnectError("Stripe Connect n'est pas encore configuré sur le serveur.", 503, "not_configured")
+        return self.gateway_factory(self.secret_key)
+
+    def _gateway_for(
+        self,
+        account_doc: Mapping[str, Any],
+        connect_doc: Optional[Mapping[str, Any]] = None,
+        *,
+        existing_only: bool = False,
+    ) -> Any:
+        """Passerelle du bon mode pour cette boutique.
+
+        existing_only : clore un compte ou un paiement de test déjà existant
+        (synchronisation, remboursement) reste possible avec la clé test même
+        si la marque pilote a été retirée ; créer, inscrire ou encaisser exige
+        la plateforme ouverte ou la marque pilote."""
+        doc = dict(connect_doc or {})
+        doc_livemode = doc.get("livemode") if isinstance(doc.get("livemode"), bool) else None
+        if existing_only and doc_livemode is False and doc.get("test_pilot") is True:
+            return self._gateway_for_livemode(False)
+        mode = self._mode(account_doc)
+        if mode is None:
+            raise StripeConnectError("Le paiement en ligne Stripe n'est pas encore ouvert.", 503, "platform_disabled")
+        if doc_livemode is not None and doc.get("stripe_account_id") and doc_livemode != mode:
+            if doc_livemode is False:
+                raise StripeConnectError(
+                    "Ce compte Stripe est un compte de test (pilote). Connectez un compte "
+                    "Stripe réel pour encaisser de vrais paiements.",
+                    409,
+                    "test_pilot_account",
+                )
+            raise StripeConnectError(
+                "Un compte Stripe réel existe déjà pour cette boutique : le mode pilote "
+                "test ne peut pas le remplacer.",
+                409,
+                "live_account_exists",
+            )
+        return self._gateway_for_livemode(mode)
 
     def _gateway(self) -> Any:
         if not self.platform_enabled:
@@ -324,6 +414,14 @@ class StripeConnectService:
         if not self.configured:
             raise StripeConnectError("Stripe Connect n'est pas encore configuré sur le serveur.", 503, "not_configured")
         return self.gateway_factory(self.secret_key)
+
+    def _gateway_for_attempt(self, attempt: Mapping[str, Any]) -> Any:
+        """Clé du mode de la tentative : un paiement de test se rembourse avec la
+        clé test, même pilote retiré ; un paiement réel exige la plateforme ouverte."""
+        livemode = attempt.get("livemode") if isinstance(attempt.get("livemode"), bool) else None
+        if livemode is False:
+            return self._gateway_for_livemode(False)
+        return self._gateway()
 
     def _web_base_url(self) -> str:
         return (
@@ -382,14 +480,27 @@ class StripeConnectService:
         country = self._account_country(account_doc) or str(doc.get("country") or "").strip().upper() or None
         connected = bool(doc.get("stripe_account_id"))
         capability = str(doc.get("card_payments_status") or ("not_connected" if not connected else "pending"))
-        charges_enabled = bool(connected and capability == "active" and not doc.get("closed_at"))
+        pilot = self.test_pilot(account_doc)
+        mode = self._mode(account_doc)
+        configured = self.test_configured if pilot else self.configured
+        doc_livemode = doc.get("livemode") if isinstance(doc.get("livemode"), bool) else None
+        # Compte d'un autre mode que celui ouvert pour la boutique : un compte de
+        # test n'encaisse jamais en réel, un compte réel ne sert jamais au pilote.
+        mode_mismatch = bool(connected and doc_livemode is not None and mode is not None and doc_livemode != mode)
+        charges_enabled = bool(
+            connected and capability == "active" and not doc.get("closed_at") and not mode_mismatch
+        )
         enabled = bool(doc.get("enabled") is True and not doc.get("disconnected_at"))
         if not eligible:
             reason = "country_currency_not_eligible"
-        elif not self.platform_enabled:
+        elif not self.platform_enabled and not pilot:
             reason = "platform_disabled"
-        elif not self.configured:
+        elif pilot and not self.test_configured:
+            reason = "test_pilot_not_configured"
+        elif self.platform_enabled and not self.configured:
             reason = "not_configured"
+        elif mode_mismatch:
+            reason = "test_pilot_account" if doc_livemode is False else "live_account_exists"
         elif not connected:
             reason = "not_connected"
         elif doc.get("closed_at"):
@@ -413,8 +524,10 @@ class StripeConnectService:
             "eligible": eligible,
             "reason_code": reason,
             "platform_enabled": self.platform_enabled,
-            "configured": self.configured,
-            "livemode": self.expected_livemode,
+            # Pilote test : interrupteur fermé, marque admin posée sur cette boutique.
+            "test_pilot": pilot,
+            "configured": configured,
+            "livemode": doc_livemode if connected else mode,
             "country": country,
             "currency": "EUR",
             "commission_percent": 0,
@@ -428,22 +541,33 @@ class StripeConnectService:
             "onboarding_status": doc.get("onboarding_status") or reason,
             "requirements_action_required": bool(doc.get("requirements_action_required")),
             "requirements": doc.get("requirements_summary") or {},
-            "dashboard_available": bool(connected and not doc.get("closed_at")),
-            "onboarding_available": bool(eligible and self.platform_enabled and self.configured and not doc.get("closed_at")),
+            "dashboard_available": bool(
+                connected and not doc.get("closed_at") and (self.platform_enabled or pilot) and not mode_mismatch
+            ),
+            # Compte de test alors que la plateforme réelle est ouverte : l'inscription
+            # repart sur un compte réel (le compte de test est archivé côté Stockman).
+            "onboarding_available": bool(
+                eligible
+                and (self.platform_enabled or pilot)
+                and configured
+                and not doc.get("closed_at")
+                and reason != "live_account_exists"
+            ),
             "stripe_available": bool(
-                eligible and self.platform_enabled and self.configured and charges_enabled and enabled
+                eligible and (self.platform_enabled or pilot) and configured and charges_enabled and enabled
             ),
             # Alias historique pour les écrans qui lisent encore l'ancien nom.
             "card_available": bool(
-                eligible and self.platform_enabled and self.configured and charges_enabled and enabled
+                eligible and (self.platform_enabled or pilot) and configured and charges_enabled and enabled
             ),
             # L'écran « Moyens de paiement » est utilisable dès que le compte Stripe existe,
             # même si l'inscription n'est pas encore terminée.
             "payment_methods_available": bool(
                 eligible
-                and self.platform_enabled
-                and self.configured
+                and (self.platform_enabled or pilot)
+                and configured
                 and connected
+                and not mode_mismatch
                 and not doc.get("closed_at")
                 and not doc.get("disconnected_at")
             ),
@@ -454,11 +578,14 @@ class StripeConnectService:
     async def status(self, account_doc: Mapping[str, Any], *, refresh: bool = False) -> Dict[str, Any]:
         doc = await self.get_connect_doc(account_doc)
         sync_error = None
-        if refresh and doc and doc.get("stripe_account_id") and self.platform_enabled and self.configured:
+        if refresh and doc and doc.get("stripe_account_id"):
             try:
                 doc = await self.sync_account(account_doc, doc)
             except StripeConnectError as exc:
-                sync_error = exc.message
+                # Interrupteur fermé sans pilote, ou compte d'un autre mode : l'état
+                # stocké suffit, ce n'est pas une erreur de synchronisation.
+                if exc.code not in {"platform_disabled", "test_pilot_account", "live_account_exists"}:
+                    sync_error = exc.message
         return self.status_view(account_doc, doc, sync_error=sync_error)
 
     # ------------------------------------------------------------------ account
@@ -471,7 +598,7 @@ class StripeConnectService:
         if existing:
             return existing
         now = self.clock()
-        livemode = self.expected_livemode
+        livemode = self._mode(account_doc)
         country = self._account_country(account_doc)
         idempotency_key = "stockman-connect-" + hashlib.sha256(
             f"{account_id}:{livemode}:{country}".encode("utf-8")
@@ -483,6 +610,8 @@ class StripeConnectService:
             "country": country,
             "currency": "EUR",
             "livemode": livemode,
+            # Compte créé en pilote test : ne doit jamais encaisser en réel.
+            "test_pilot": bool(livemode is False and self.test_pilot(account_doc)),
             "enabled": True,
             "charges_enabled": False,
             "payouts_enabled": False,
@@ -509,8 +638,50 @@ class StripeConnectService:
         owner_doc: Optional[Mapping[str, Any]] = None,
     ) -> Dict[str, Any]:
         self._require_eligible(account_doc)
-        gateway = self._gateway()
         doc = await self._ensure_local_account(account_doc)
+        mode = self._mode(account_doc)
+        doc_livemode = doc.get("livemode") if isinstance(doc.get("livemode"), bool) else None
+        if doc.get("stripe_account_id") and doc_livemode is False and mode is True:
+            # Ouverture réelle après le pilote : le compte de test est archivé côté
+            # Stockman et l'inscription repart sur un compte réel. Les paiements de
+            # test restent remboursables avec la clé test (tentatives conservées).
+            country = self._account_country(account_doc)
+            doc = await self._update_connect_doc(
+                doc,
+                {
+                    "previous_test_stripe_account_id": doc.get("stripe_account_id"),
+                    "stripe_account_id": None,
+                    "livemode": True,
+                    "test_pilot": False,
+                    "enabled": True,
+                    "charges_enabled": False,
+                    "payouts_enabled": False,
+                    "card_payments_status": "not_connected",
+                    "onboarding_status": "creating",
+                    "requirements_action_required": True,
+                    "requirements_summary": {},
+                    "closed_at": None,
+                    "disconnected_at": None,
+                    "creation_idempotency_key": "stockman-connect-" + hashlib.sha256(
+                        f"{account_doc.get('account_id')}:True:{country}".encode("utf-8")
+                    ).hexdigest()[:40],
+                },
+            )
+            await self._sync_mirror(account_doc, doc)
+        elif not doc.get("stripe_account_id") and doc_livemode is not None and mode is not None and doc_livemode != mode:
+            # Document local créé dans l'autre mode, sans compte Stripe : l'aligner.
+            country = self._account_country(account_doc)
+            doc = await self._update_connect_doc(
+                doc,
+                {
+                    "livemode": mode,
+                    "test_pilot": bool(mode is False and self.test_pilot(account_doc)),
+                    "creation_idempotency_key": "stockman-connect-" + hashlib.sha256(
+                        f"{account_doc.get('account_id')}:{mode}:{country}".encode("utf-8")
+                    ).hexdigest()[:40],
+                },
+            )
+        gateway = self._gateway_for(account_doc, doc)
         if doc.get("closed_at"):
             raise StripeConnectError("Ce compte Stripe est fermé. Contactez Stockman avant d'en ouvrir un autre.", 409, "account_closed")
         if doc.get("stripe_account_id"):
@@ -592,6 +763,10 @@ class StripeConnectService:
                 "$set": {
                     "ecommerce_stripe_charges_enabled": charges,
                     "ecommerce_stripe_enabled": enabled,
+                    # Mode du compte connecté, lu par la vitrine : un compte de test
+                    # n'est proposable qu'en pilote, jamais en réel.
+                    "ecommerce_stripe_livemode": doc.get("livemode") if isinstance(doc.get("livemode"), bool) else None,
+                    "ecommerce_stripe_test_pilot": bool(doc.get("test_pilot") is True and doc.get("livemode") is False),
                     "updated_at": self.clock(),
                 }
             },
@@ -603,8 +778,9 @@ class StripeConnectService:
         doc: Mapping[str, Any],
         stripe_account: Mapping[str, Any],
     ) -> Dict[str, Any]:
-        parsed = self._parse_stripe_account(stripe_account)
-        if parsed["livemode"] is not None and self.expected_livemode is not None and parsed["livemode"] != self.expected_livemode:
+        expected = doc.get("livemode") if isinstance(doc.get("livemode"), bool) else self._mode(account_doc)
+        parsed = self._parse_stripe_account(stripe_account, fallback_livemode=expected)
+        if parsed["livemode"] is not None and expected is not None and parsed["livemode"] != expected:
             raise StripeConnectError("Le mode du compte Stripe ne correspond pas à la clé serveur.", 502, "livemode_mismatch")
         updates = {
             **parsed,
@@ -618,7 +794,9 @@ class StripeConnectService:
         await self._sync_mirror(account_doc, updated)
         return updated
 
-    def _parse_stripe_account(self, stripe_account: Mapping[str, Any]) -> Dict[str, Any]:
+    def _parse_stripe_account(
+        self, stripe_account: Mapping[str, Any], *, fallback_livemode: Optional[bool] = None
+    ) -> Dict[str, Any]:
         capabilities = _nested(stripe_account, "configuration", "merchant", "capabilities") or {}
         card = capabilities.get("card_payments") if isinstance(capabilities, Mapping) else {}
         card = card if isinstance(card, Mapping) else {}
@@ -670,7 +848,7 @@ class StripeConnectService:
             onboarding = capability_status
         identity_country = str(_nested(stripe_account, "identity", "country") or "").strip().upper()
         parsed: Dict[str, Any] = {
-            "livemode": stripe_account.get("livemode") if isinstance(stripe_account.get("livemode"), bool) else self.expected_livemode,
+            "livemode": stripe_account.get("livemode") if isinstance(stripe_account.get("livemode"), bool) else fallback_livemode,
             "dashboard": stripe_account.get("dashboard"),
             "fees_collector": responsibilities.get("fees_collector") if isinstance(responsibilities, Mapping) else None,
             "losses_collector": responsibilities.get("losses_collector") if isinstance(responsibilities, Mapping) else None,
@@ -697,7 +875,7 @@ class StripeConnectService:
         connect_doc = doc or await self.get_connect_doc(account_doc)
         if not connect_doc or not connect_doc.get("stripe_account_id"):
             raise StripeConnectError("Aucun compte Stripe n'est encore connecté.", 409, "not_connected")
-        gateway = self._gateway()
+        gateway = self._gateway_for(account_doc, connect_doc, existing_only=True)
         stripe_account = _as_dict(
             await _maybe_await(gateway.retrieve_account(str(connect_doc["stripe_account_id"])))
         )
@@ -719,7 +897,7 @@ class StripeConnectService:
                 },
             },
         }
-        link = _as_dict(await _maybe_await(self._gateway().create_account_link(params)))
+        link = _as_dict(await _maybe_await(self._gateway_for(account_doc, doc).create_account_link(params)))
         return self._link_view(link, doc, account_doc)
 
     async def dashboard_link(self, account_doc: Mapping[str, Any]) -> Dict[str, Any]:
@@ -733,7 +911,7 @@ class StripeConnectService:
                 "account_dashboard": {"refresh_url": f"{self._web_base_url()}/settings?stripe_connect=dashboard_refresh"},
             },
         }
-        link = _as_dict(await _maybe_await(self._gateway().create_account_link(params)))
+        link = _as_dict(await _maybe_await(self._gateway_for(account_doc, doc).create_account_link(params)))
         return self._link_view(link, doc, account_doc)
 
     def _link_view(self, link: Mapping[str, Any], doc: Mapping[str, Any], account_doc: Mapping[str, Any]) -> Dict[str, Any]:
@@ -749,8 +927,9 @@ class StripeConnectService:
         if not doc or not doc.get("stripe_account_id"):
             raise StripeConnectError("Connectez d'abord votre compte Stripe.", 409, "not_connected")
         if enabled:
-            if not self.platform_enabled or not self.configured:
-                raise StripeConnectError("Le paiement en ligne Stripe n'est pas encore ouvert.", 503, "platform_disabled")
+            # Lève platform_disabled / test_pilot_not_configured selon le mode, et
+            # refuse un compte d'un autre mode que celui ouvert pour la boutique.
+            self._gateway_for(account_doc, doc)
             doc = await self.sync_account(account_doc, doc)
             if doc.get("card_payments_status") != "active" or doc.get("closed_at"):
                 raise StripeConnectError(
@@ -857,10 +1036,10 @@ class StripeConnectService:
         self, account_doc: Mapping[str, Any]
     ) -> tuple[Any, Dict[str, Any]]:
         self._require_eligible(account_doc)
-        gateway = self._gateway()
         doc = await self.get_connect_doc(account_doc)
         if not doc or not doc.get("stripe_account_id"):
             raise StripeConnectError("Connectez d'abord votre compte Stripe.", 409, "not_connected")
+        gateway = self._gateway_for(account_doc, doc)
         if doc.get("closed_at"):
             raise StripeConnectError("Ce compte Stripe est fermé.", 409, "account_closed")
         if doc.get("disconnected_at"):
@@ -1056,7 +1235,6 @@ class StripeConnectService:
         account_doc: Mapping[str, Any],
     ) -> Dict[str, Any]:
         self._require_eligible(account_doc)
-        gateway = self._gateway()
         payment = order.get("payment") if isinstance(order.get("payment"), Mapping) else {}
         if payment.get("method") != ecommerce_payment.STRIPE:
             raise StripeConnectError("Cette commande n'a pas été créée avec le paiement en ligne.", 409, "payment_method_mismatch")
@@ -1073,6 +1251,7 @@ class StripeConnectService:
         connect_doc = await self.get_connect_doc(account_doc)
         if not connect_doc or not connect_doc.get("stripe_account_id"):
             raise StripeConnectError("Cette boutique ne propose plus le paiement en ligne.", 409, "not_connected")
+        gateway = self._gateway_for(account_doc, connect_doc)
         if connect_doc.get("disconnected_at") or connect_doc.get("enabled") is not True:
             raise StripeConnectError("Cette boutique ne propose plus le paiement en ligne.", 409, "card_disabled")
         # Resynchronisation avant encaissement : une restriction Stripe retire le paiement en ligne immédiatement.
@@ -1098,7 +1277,10 @@ class StripeConnectService:
                     "payment_processing",
                 )
             expires_at = _aware(existing.get("expires_at"))
-            if existing.get("status") == "open" and existing.get("checkout_url") and expires_at and expires_at > now:
+            # Session d'un autre mode (test puis réel, ou l'inverse) : jamais réutilisée,
+            # et pas d'expiration tentée avec la clé de l'autre mode.
+            same_mode = not isinstance(existing.get("livemode"), bool) or existing.get("livemode") == self._mode(account_doc)
+            if same_mode and existing.get("status") == "open" and existing.get("checkout_url") and expires_at and expires_at > now:
                 if self._same_platform_excluded(existing, platform_excluded):
                     if int(existing.get("amount_minor") or 0) != amount_minor:
                         raise StripeConnectError("Le montant de la commande a changé. Rechargez la page.", 409, "amount_changed")
@@ -1109,7 +1291,7 @@ class StripeConnectService:
                 claim_expires = _aware(existing.get("claim_expires_at"))
                 if claim_expires and claim_expires > now:
                     raise StripeConnectError("Le paiement est déjà en préparation. Réessayez dans quelques instants.", 409, "checkout_in_progress")
-            if existing.get("checkout_session_id") and existing.get("status") in {"open", "creating"}:
+            if same_mode and existing.get("checkout_session_id") and existing.get("status") in {"open", "creating"}:
                 try:
                     await _maybe_await(
                         gateway.expire_checkout_session(
@@ -1133,7 +1315,7 @@ class StripeConnectService:
             "stripe_account_id": connect_doc.get("stripe_account_id"),
             "amount_minor": amount_minor,
             "currency": "EUR",
-            "livemode": self.expected_livemode,
+            "livemode": connect_doc.get("livemode") if isinstance(connect_doc.get("livemode"), bool) else self._mode(account_doc),
             "platform_excluded_payment_methods": platform_excluded,
             "status": "creating",
             "claim_expires_at": now + timedelta(seconds=CLAIM_TTL_SECONDS),
@@ -1275,7 +1457,6 @@ class StripeConnectService:
         actor_id: str,
         reason: Optional[str] = None,
     ) -> Dict[str, Any]:
-        gateway = self._gateway()
         order_id = str(order.get("order_id") or "")
         payment = order.get("payment") if isinstance(order.get("payment"), Mapping) else {}
         if payment.get("method") != ecommerce_payment.STRIPE or payment.get("status") != ecommerce_payment.PAID:
@@ -1294,6 +1475,7 @@ class StripeConnectService:
         attempt = await self._paid_attempt(order_id)
         if not attempt or not attempt.get("payment_intent_id"):
             raise StripeConnectError("Le paiement Stripe de cette commande est introuvable.", 409, "stripe_payment_not_found")
+        gateway = self._gateway_for_attempt(attempt)
         connect_doc = await self.get_connect_doc(account_doc)
         stripe_account_id = str(attempt.get("stripe_account_id") or (connect_doc or {}).get("stripe_account_id") or "")
         if not stripe_account_id:
@@ -1341,6 +1523,7 @@ class StripeConnectService:
             "payment_intent_id": attempt.get("payment_intent_id"),
             "amount_minor": requested,
             "currency": "EUR",
+            "livemode": attempt.get("livemode") if isinstance(attempt.get("livemode"), bool) else None,
             "status": "creating",
             "actor_id": actor_id,
             "reason": _clean_text(reason, 200),
@@ -1445,6 +1628,62 @@ class StripeConnectService:
             return os.environ.get("STRIPE_CONNECT_PLATFORM_WEBHOOK_SECRET", "").strip()
         return os.environ.get("STRIPE_CONNECT_WEBHOOK_SECRET", "").strip()
 
+    def _test_webhook_secret(self, scope: str) -> str:
+        if scope == "platform":
+            return os.environ.get("STRIPE_CONNECT_TEST_PLATFORM_WEBHOOK_SECRET", "").strip()
+        return os.environ.get("STRIPE_CONNECT_TEST_WEBHOOK_SECRET", "").strip()
+
+    def _webhook_candidates(self, scope: str) -> list:
+        """Secrets acceptés pour ce webhook, avec le mode de chacun.
+
+        Réel : le secret historique, seulement plateforme ouverte. Test : le
+        secret test dédié, ou le secret historique si la clé principale est une
+        clé de test (environnement de test). Un événement de test signé avec le
+        secret réel, ou l'inverse, est refusé par le contrôle de mode."""
+        candidates = []
+        main_secret = self._webhook_secret(scope)
+        test_secret = self._test_webhook_secret(scope)
+        if self.platform_enabled and main_secret:
+            candidates.append((self.expected_livemode, main_secret))
+        if test_secret:
+            candidates.append((False, test_secret))
+        elif main_secret and self.expected_livemode is False and (self.platform_enabled or self.test_configured):
+            candidates.append((False, main_secret))
+        # Dédoublonner en gardant l'ordre.
+        seen = set()
+        unique = []
+        for livemode, secret in candidates:
+            if secret not in seen:
+                seen.add(secret)
+                unique.append((livemode, secret))
+        return unique
+
+    async def _test_event_allowed(self, event: Mapping[str, Any]) -> bool:
+        """Événement de test : seulement pour une boutique pilote ou un compte
+        de test déjà connu de Stockman. Sinon, aucun traitement."""
+        data = event.get("data") if isinstance(event.get("data"), Mapping) else {}
+        obj = data.get("object") if isinstance(data, Mapping) else {}
+        metadata = obj.get("metadata") if isinstance(obj, Mapping) and isinstance(obj.get("metadata"), Mapping) else {}
+        account_id = metadata.get("stockman_account_id")
+        if account_id:
+            account = await self.db.business_accounts.find_one({"account_id": account_id}, {"_id": 0})
+            if account and (self.test_pilot_allowed(account) or account.get("ecommerce_stripe_test_pilot") is True):
+                return True
+        related = event.get("related_object") if isinstance(event.get("related_object"), Mapping) else {}
+        stripe_account_id = event.get("account") or related.get("id")
+        if stripe_account_id:
+            doc = await self.db.stripe_connect_accounts.find_one(
+                {"stripe_account_id": stripe_account_id}, {"_id": 0}
+            )
+            if doc and doc.get("livemode") is False and doc.get("test_pilot") is True:
+                return True
+        attempt_id = metadata.get("stockman_attempt_id")
+        if attempt_id:
+            attempt = await self.db.stripe_connect_payments.find_one({"attempt_id": attempt_id}, {"_id": 0})
+            if attempt and attempt.get("livemode") is False:
+                return True
+        return False
+
     async def handle_webhook(
         self,
         *,
@@ -1454,24 +1693,41 @@ class StripeConnectService:
         confirm_paid_cb: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
         notify_cb: Optional[Callable[[str, str, str, str], Awaitable[None]]] = None,
     ) -> Dict[str, Any]:
-        if not self.platform_enabled:
-            raise StripeConnectError("Le paiement en ligne Stripe n'est pas encore ouvert.", 503, "platform_disabled")
-        if not self.configured:
-            raise StripeConnectError("Stripe Connect n'est pas encore configuré sur le serveur.", 503, "not_configured")
-        secret = self._webhook_secret(scope)
-        if not secret:
+        candidates = self._webhook_candidates(scope)
+        if not candidates:
+            if not self.platform_enabled:
+                raise StripeConnectError("Le paiement en ligne Stripe n'est pas encore ouvert.", 503, "platform_disabled")
+            if not self.configured:
+                raise StripeConnectError("Stripe Connect n'est pas encore configuré sur le serveur.", 503, "not_configured")
             # Fermé par défaut : un webhook non signé ne confirme jamais un paiement.
             raise StripeConnectError("Secret webhook Stripe Connect absent.", 503, "webhook_secret_missing")
         if not signature:
             raise StripeConnectError("Signature webhook Stripe absente.", 400, "webhook_signature_missing")
-        gateway = self._gateway()
-        event = _as_dict(gateway.construct_event(payload, signature, secret))
+        # La construction d'événement ne dépend pas de la clé API, seulement du secret.
+        gateway = self.gateway_factory(self.test_secret_key or self.secret_key)
+        event = None
+        event_livemode = None
+        last_error = None
+        for livemode, secret in candidates:
+            try:
+                event = _as_dict(gateway.construct_event(payload, signature, secret))
+                event_livemode = livemode
+                break
+            except StripeConnectError as exc:
+                last_error = exc
+        if event is None:
+            raise last_error or StripeConnectError("Signature webhook Stripe invalide.", 400, "webhook_signature_invalid")
         event_id = str(event.get("id") or "")
         event_type = str(event.get("type") or "")
         if not event_id or not event_type:
             raise StripeConnectError("Événement Stripe invalide.", 400, "webhook_event_invalid")
-        if isinstance(event.get("livemode"), bool) and event.get("livemode") != self.expected_livemode:
+        if isinstance(event.get("livemode"), bool) and event_livemode is not None and event.get("livemode") != event_livemode:
             raise StripeConnectError("Mode Stripe incohérent pour cet événement.", 400, "livemode_mismatch")
+        if event.get("livemode") is False and self.expected_livemode is not False:
+            if not await self._test_event_allowed(event):
+                raise StripeConnectError(
+                    "Événement Stripe de test hors boutique pilote.", 403, "test_event_not_allowed"
+                )
 
         claim = await self._claim_event(event, scope)
         if claim == "processed":
@@ -1670,7 +1926,7 @@ class StripeConnectService:
             metadata.get("stockman_account_id") == attempt.get("account_id"),
             metadata.get("stockman_attempt_id") == attempt.get("attempt_id"),
             not event.get("account") or event.get("account") == attempt.get("stripe_account_id"),
-            not isinstance(session.get("livemode"), bool) or session.get("livemode") == self.expected_livemode,
+            not isinstance(session.get("livemode"), bool) or not isinstance(attempt.get("livemode"), bool) or session.get("livemode") == attempt.get("livemode"),
         ]
         if not all(checks):
             raise StripeConnectError("Paiement Stripe incohérent avec la commande.", 400, "stripe_payment_mismatch")
@@ -1785,7 +2041,8 @@ class StripeConnectService:
             == int(attempt.get("amount_minor") or -2),
             not event.get("account") or event.get("account") == attempt.get("stripe_account_id"),
             not isinstance(payment_intent.get("livemode"), bool)
-            or payment_intent.get("livemode") == self.expected_livemode,
+            or not isinstance(attempt.get("livemode"), bool)
+            or payment_intent.get("livemode") == attempt.get("livemode"),
         ]
         if not all(checks):
             raise StripeConnectError("Paiement Stripe incohérent avec la commande.", 400, "stripe_payment_mismatch")
@@ -1877,7 +2134,7 @@ class StripeConnectService:
     ) -> Dict[str, Any]:
         if attempt.get("status") in {"duplicate_refunded", "cancelled_refunded"}:
             return {"order_id": attempt.get("order_id"), "unexpected_payment_refunded": True, "idempotent": True}
-        gateway = self._gateway()
+        gateway = self._gateway_for_attempt(attempt)
         idempotency_key = f"unexpected-{attempt.get('attempt_id')}"
         refund = _as_dict(
             await _maybe_await(

@@ -206,9 +206,9 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
         </View>
       ) : status ? (
         <>
-          {status.livemode === false ? (
+          {status.test_pilot || status.livemode === false ? (
             <View style={{ borderLeftWidth: 4, borderLeftColor: colors.warning, backgroundColor: colors.warning + '14', borderRadius: BorderRadius.md, padding: Spacing.md }}>
-              <Text style={[text, { fontWeight: '600' }]}>{t('stripe_connect.test_mode')}</Text>
+              <Text style={[text, { fontWeight: '600' }]}>{t(status.test_pilot ? 'stripe_connect.test_pilot_note' : 'stripe_connect.test_mode')}</Text>
             </View>
           ) : null}
 

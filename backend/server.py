@@ -10227,6 +10227,35 @@ class AdminBulkPlanRequest(BaseModel):
     user_ids: List[str]
     plan: str
 
+@admin_router.put("/users/{user_id}/stripe-test-pilot")
+async def admin_set_stripe_test_pilot(user_id: str, data: AdminStripeTestPilotRequest, admin: User = Depends(require_admin_access)):
+    """Autoriser (ou retirer) le pilote Stripe test pour une boutique.
+
+    Réservé au superadmin par les règles d'accès admin, tracé dans le journal
+    admin. Interrupteur global fermé, cette boutique peut connecter Stripe
+    Connect en mode test uniquement (clé test serveur dédiée) : aucun vrai
+    paiement n'est possible, les autres commerçants ne voient rien changer.
+    """
+    account = await db.business_accounts.find_one({"account_id": user_id}, {"_id": 0, "account_id": 1})
+    if not account:
+        account = await db.business_accounts.find_one({"owner_user_id": user_id}, {"_id": 0, "account_id": 1})
+    if not account:
+        raise HTTPException(status_code=404, detail="Compte commercial introuvable")
+    await db.business_accounts.update_one(
+        {"account_id": account["account_id"]},
+        {"$set": {
+            "ecommerce_stripe_test_pilot_allowed": bool(data.enabled),
+            "ecommerce_stripe_test_pilot_changed_at": datetime.now(timezone.utc).isoformat(),
+            "ecommerce_stripe_test_pilot_changed_by": admin.user_id,
+        }},
+    )
+    return {"status": "ok", "user_id": user_id, "account_id": account["account_id"],
+            "stripe_test_pilot_allowed": bool(data.enabled)}
+
+
+class AdminBulkPlanRequest(BaseModel):
+    user_ids: List[str]
+    plan: str
 @admin_router.post("/users/bulk-plan")
 async def admin_bulk_set_plan(data: AdminBulkPlanRequest, admin: User = Depends(require_admin_access)):
     """Changer le plan de plusieurs utilisateurs en une fois (superadmin)."""

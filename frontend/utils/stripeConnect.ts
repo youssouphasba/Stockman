@@ -24,6 +24,9 @@ export type StripeConnectView = {
 const STATE_BY_REASON: Record<string, { stateKey: string; tone: StripeConnectTone }> = {
   country_currency_not_eligible: { stateKey: 'not_eligible', tone: 'neutral' },
   platform_disabled: { stateKey: 'platform_disabled', tone: 'neutral' },
+  test_pilot_not_configured: { stateKey: 'test_pilot_not_configured', tone: 'warning' },
+  test_pilot_account: { stateKey: 'test_pilot_account', tone: 'warning' },
+  live_account_exists: { stateKey: 'live_account_exists', tone: 'warning' },
   not_configured: { stateKey: 'not_configured', tone: 'neutral' },
   not_connected: { stateKey: 'not_connected', tone: 'neutral' },
   disconnected: { stateKey: 'disconnected', tone: 'warning' },
