@@ -1271,7 +1271,7 @@ export default function SettingsScreen() {
 
           <EcommerceStep
             title={t('settings_screen.produits_affiches')}
-            summary={`${ecommerceStoreName ? `${ecommerceStoreName} · ` : ''}${ecommerceDraft.show_out_of_stock_products ? t('settings_screen.ruptures_affichees') : t('settings_screen.ruptures_masquees')}`}
+            summary={`${ecommerceStoreName ? `${ecommerceStoreName} · ` : ''}${ecommerceDraft.show_out_of_stock_products ? t('settings_screen.ruptures_affichees') : t('settings_screen.ruptures_masquees')} · ${ecommerceDraft.show_stock_quantity !== false ? t('settings_screen.stock_affiche') : t('settings_screen.stock_masque')}`}
             icon="pricetags-outline"
             open={ecommerceStep === 'products'}
             onToggle={() => toggleEcommerceStep('products')}
@@ -1311,6 +1311,20 @@ export default function SettingsScreen() {
                 accessibilityLabel={t('settings_screen.afficher_les_produits_en_rupture')}
                 trackColor={{ false: colors.divider, true: colors.primary + '66' }}
                 thumbColor={ecommerceDraft.show_out_of_stock_products ? colors.primary : colors.textMuted}
+              />
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingLabel}>{t('settings_screen.afficher_nombre_pieces_stock')}</Text>
+                <Text style={styles.settingDesc}>{t('settings_screen.nombre_pieces_stock_description')}</Text>
+              </View>
+              <Switch
+                value={ecommerceDraft.show_stock_quantity !== false}
+                onValueChange={(value) => setEcommerceDraft((draft: any) => ({ ...draft, show_stock_quantity: value }))}
+                disabled={ecommerceSaving}
+                accessibilityLabel={t('settings_screen.afficher_nombre_pieces_stock')}
+                trackColor={{ false: colors.divider, true: colors.primary + '66' }}
+                thumbColor={ecommerceDraft.show_stock_quantity !== false ? colors.primary : colors.textMuted}
               />
             </View>
           </EcommerceStep>

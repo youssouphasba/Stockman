@@ -208,6 +208,7 @@ Sur mobile, pour un commerce, le bouton **Ajouter un produit** de l'écran **Auc
 - Chaque demande de contact E-com crée une trace dédiée, notifie le commerçant en in-app et en push, envoie un e-mail aux destinataires configurés, et peut enrichir le CRM si le visiteur laisse un e-mail ou un téléphone.
 - Les notifications E-com embarquent désormais une destination directe pour ouvrir la bonne section dans l'application, par exemple les commandes ou le CRM.
 - Le commerçant peut choisir d'afficher ou non les produits en rupture sur le site. S'ils sont affichés, ils restent visibles mais ne peuvent pas être commandés.
+- Dans « Produits affichés » (mobile et web), le commerçant peut afficher ou masquer le nombre exact de pièces en stock. Activé par défaut, comme avant ; désactivé, les clients voient seulement « Disponible » et le badge « Plus que X » disparaît sur les modèles à sections.
 - Le bouton E-com du web et du mobile ouvre maintenant un menu avec trois actions : voir le site, consulter les statistiques E-com et ouvrir les paramètres E-com.
 - Les statistiques E-com suivent les visites publiques hors aperçu commerçant, les ajouts au panier, les commandes, le chiffre d'affaires, la conversion, les produits visibles, les ruptures et les produits les plus ajoutés ou commandés.
 - Les commandes créées depuis le site sont enregistrées avec la source `ecommerce`, le statut `pending`, le compte, la boutique, les lignes, le total et la devise.

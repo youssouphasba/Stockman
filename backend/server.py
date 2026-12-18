@@ -1757,6 +1757,8 @@ class EcommerceSiteInfo(BaseModel):
     stripe_available: bool = False
     stripe_card_available: bool = False
     show_out_of_stock_products: bool = False
+    # Activé par défaut : les boutiques existantes gardent le nombre affiché tant que le commerçant ne le masque pas.
+    show_stock_quantity: bool = True
 
 
 class EcommerceSiteUpdate(BaseModel):
@@ -1784,6 +1786,7 @@ class EcommerceSiteUpdate(BaseModel):
     orange_money_merchant_code: Optional[str] = Field(default=None, max_length=16)
     pay_on_delivery: Optional[bool] = None
     show_out_of_stock_products: Optional[bool] = None
+    show_stock_quantity: Optional[bool] = None
 
 
 class EcommerceDomainRequest(BaseModel):
@@ -5058,6 +5061,7 @@ async def ensure_ecommerce_site_for_owner(owner_id: str, store_id: Optional[str]
         "payment_instructions": account_doc.get("ecommerce_payment_instructions"),
         **ecommerce_payment.settings_view(account_doc),
         "show_out_of_stock_products": bool(account_doc.get("ecommerce_show_out_of_stock_products") is True),
+        "show_stock_quantity": account_doc.get("ecommerce_show_stock_quantity") is not False,
     }
 
 
@@ -5161,6 +5165,7 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
             # Comptes Wave et Orange Money du commerçant, paiement à la livraison ; None : seules les consignes écrites s'affichent.
             "payment": ecommerce_payment.public_options(account_doc),
             "show_out_of_stock_products": bool(account_doc.get("ecommerce_show_out_of_stock_products") is True),
+            "show_stock_quantity": account_doc.get("ecommerce_show_stock_quantity") is not False,
             # Le client choisit alors sa position ou un point relais Denkma au lieu d'écrire une adresse.
             "denkma_delivery": ecommerce_denkma_service.offered(account_doc),
             # Vrai seulement si Boxtal est ouvert, connecté, activé et entièrement configuré.
@@ -21481,6 +21486,8 @@ async def update_ecommerce_site(data: EcommerceSiteUpdate, request: Request, use
         raise HTTPException(status_code=exc.status, detail=exc.message)
     if data.show_out_of_stock_products is not None:
         updates["ecommerce_show_out_of_stock_products"] = bool(data.show_out_of_stock_products)
+    if data.show_stock_quantity is not None:
+        updates["ecommerce_show_stock_quantity"] = bool(data.show_stock_quantity)
     if len(updates) > 1 and account_doc:
         presentation = {field: updates[field] for field in LEGACY_SETTINGS_TO_THEME if field in updates}
         if presentation:

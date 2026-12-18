@@ -221,6 +221,7 @@ function buildEcommerceDraft(next: any) {
         orange_money_merchant_code: next?.orange_money_merchant_code || '',
         pay_on_delivery: next?.pay_on_delivery !== false,
         show_out_of_stock_products: Boolean(next?.show_out_of_stock_products),
+        show_stock_quantity: next?.show_stock_quantity !== false,
     };
 }
 
@@ -879,7 +880,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 <EcommerceStep
                                     icon={<Package size={18} />}
                                     title="Produits affichés"
-                                    summary={`${ecommerceStoreName ? `${ecommerceStoreName} · ` : ''}${ecommerceDraft.show_out_of_stock_products ? 'ruptures affichées' : 'ruptures masquées'}`}
+                                    summary={`${ecommerceStoreName ? `${ecommerceStoreName} · ` : ''}${ecommerceDraft.show_out_of_stock_products ? 'ruptures affichées' : 'ruptures masquées'} · ${ecommerceDraft.show_stock_quantity !== false ? 'stock affiché' : 'stock masqué'}`}
                                     open={ecommerceStep === 'products'}
                                     onToggle={() => toggleEcommerceStep('products')}
                                 >
@@ -902,6 +903,18 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         <span>
                                             <span className="block text-sm font-black text-white">Afficher les produits en rupture</span>
                                             <span className="mt-1 block text-sm leading-6 text-slate-400">Ils restent visibles, mais ne peuvent pas être commandés. Décochez pour les masquer.</span>
+                                        </span>
+                                    </label>
+                                    <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                                        <input
+                                            type="checkbox"
+                                            checked={ecommerceDraft.show_stock_quantity !== false}
+                                            onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, show_stock_quantity: event.target.checked }))}
+                                            className="mt-1 h-4 w-4 rounded border-white/20 bg-white/10"
+                                        />
+                                        <span>
+                                            <span className="block text-sm font-black text-white">Afficher le nombre de pièces en stock</span>
+                                            <span className="mt-1 block text-sm leading-6 text-slate-400">Décochez pour afficher seulement « Disponible », sans le nombre exact.</span>
                                         </span>
                                     </label>
                                 </EcommerceStep>

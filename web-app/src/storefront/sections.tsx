@@ -352,7 +352,7 @@ function ProductList({ products, columns, cardStyle, context, reveal = true, car
                     style={reveal ? delay(carousel ? (index < 3 ? index : 0) : index % columns) : undefined}
                     className={carousel ? 'w-[64%] shrink-0 snap-start sm:w-auto' : undefined}
                 >
-                    <ProductCard product={product} cardStyle={cardStyle} currency={context.site.currency} outline={context.outline} onOpen={context.openProduct} onAdd={context.commerce.addToCart} />
+                    <ProductCard product={product} cardStyle={cardStyle} currency={context.site.currency} outline={context.outline} showStockQuantity={context.site.show_stock_quantity !== false} onOpen={context.openProduct} onAdd={context.commerce.addToCart} />
                 </div>
             ))}
         </div>

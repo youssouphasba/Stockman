@@ -42,6 +42,7 @@ type PublicSite = {
   // boutique carte seule), paiement à la livraison ; absent : consignes écrites seulement.
   payment?: PaymentOptions | null;
   show_out_of_stock_products?: boolean;
+  show_stock_quantity?: boolean;
   denkma_delivery?: boolean;
   boxtal_delivery?: boolean;
 };
@@ -751,7 +752,7 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
                         <div>
                           <div className="text-base font-black text-slate-950 sm:text-lg">{formatAmount(product.selling_price, currency)}</div>
                           <div className={`mt-1 text-xs font-semibold ${product.available ? 'text-slate-500' : 'text-rose-600'}`}>
-                            {product.quantity > 0 ? `${product.quantity} ${product.unit || ''} disponible(s)` : 'Rupture'}
+                            {product.quantity <= 0 ? 'Rupture' : payload?.site.show_stock_quantity === false ? 'Disponible' : `${product.quantity} ${product.unit || ''} disponible(s)`}
                           </div>
                         </div>
                         <button
@@ -1025,7 +1026,7 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
               </div>
               <div className="mt-5 text-3xl font-black">{formatAmount(selectedProduct.selling_price, currency)}</div>
               <p className={`mt-2 text-sm font-bold ${selectedProduct.available ? 'text-emerald-700' : 'text-rose-600'}`}>
-                {selectedProduct.quantity > 0 ? `${selectedProduct.quantity} ${selectedProduct.unit || ''} disponible(s)` : 'Rupture'}
+                {selectedProduct.quantity <= 0 ? 'Rupture' : payload?.site.show_stock_quantity === false ? 'Disponible' : `${selectedProduct.quantity} ${selectedProduct.unit || ''} disponible(s)`}
               </p>
               {selectedProduct.description ? (
                 <p className="mt-6 whitespace-pre-line text-sm leading-7 text-slate-600">{selectedProduct.description}</p>
