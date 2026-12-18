@@ -2291,6 +2291,8 @@ export type EcommerceSite = {
     orange_money_name?: string | null;
     orange_money_merchant_code?: string | null;
     pay_on_delivery?: boolean;
+    reservation_enabled?: boolean;
+    unpaid_expiry_hours?: number;
     // Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
     mobile_money_available?: boolean;
     // Paiement par carte Stripe Connect : boutique éligible (France, EUR), carte proposée aux clients.
@@ -2347,7 +2349,7 @@ export type {
 } from '../lib/boxtalShipping';
 
 export type EcommerceSiteUpdate = Partial<Pick<EcommerceSite,
-    'slug_prefix' | 'enabled' | 'store_id' | 'custom_domain' | 'domain_mode' | 'domain_requested_name' | 'domain_request_notes' | 'hero_title' | 'site_name' | 'welcome_message' | 'seo_title' | 'seo_description' | 'brand_color' | 'contact_email' | 'contact_phone' | 'contact_address' | 'delivery_info' | 'whatsapp_phone' | 'payment_instructions' | 'wave_phone' | 'wave_name' | 'wave_link' | 'orange_money_phone' | 'orange_money_name' | 'orange_money_merchant_code' | 'pay_on_delivery' | 'show_out_of_stock_products' | 'show_stock_quantity'
+    'slug_prefix' | 'enabled' | 'store_id' | 'custom_domain' | 'domain_mode' | 'domain_requested_name' | 'domain_request_notes' | 'hero_title' | 'site_name' | 'welcome_message' | 'seo_title' | 'seo_description' | 'brand_color' | 'contact_email' | 'contact_phone' | 'contact_address' | 'delivery_info' | 'whatsapp_phone' | 'payment_instructions' | 'wave_phone' | 'wave_name' | 'wave_link' | 'orange_money_phone' | 'orange_money_name' | 'orange_money_merchant_code' | 'pay_on_delivery' | 'reservation_enabled' | 'unpaid_expiry_hours' | 'show_out_of_stock_products' | 'show_stock_quantity'
 >>;
 
 export type EcommerceStats = {

@@ -15,6 +15,8 @@ export type PaymentDraft = {
     orange_money_name?: string | null;
     orange_money_merchant_code?: string | null;
     pay_on_delivery?: boolean;
+    reservation_enabled?: boolean;
+    unpaid_expiry_hours?: number;
     payment_instructions?: string | null;
 };
 
@@ -110,6 +112,25 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
                 </span>
             </label>
             </>}
+
+            <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                <label className="flex items-start gap-3">
+                    <input type="checkbox" checked={draft.reservation_enabled !== false} disabled={disabled} onChange={(event) => onChange({ reservation_enabled: event.target.checked })} className="mt-1 h-4 w-4 rounded border-white/20 bg-white/10" />
+                    <span>
+                        <span className="block text-sm font-black text-white">Réserver le stock dès la commande</span>
+                        <span className="mt-1 block text-sm leading-6 text-slate-400">Les articles sont mis de côté pour le client dès sa commande : ils ne sont plus vendables en caisse ni sur la boutique, et deux clients ne peuvent pas prendre le même dernier article.</span>
+                    </span>
+                </label>
+                {draft.reservation_enabled !== false && (
+                    <label className="flex flex-col gap-1.5">
+                        <span className="text-xs font-semibold text-slate-300">Délai de paiement avant annulation (heures)</span>
+                        <input type="number" min={1} max={168} step={1} value={draft.unpaid_expiry_hours ?? 24} disabled={disabled}
+                            onChange={(event) => onChange({ unpaid_expiry_hours: Math.max(1, Math.min(168, parseInt(event.target.value, 10) || 24)) })}
+                            className={inputClass} />
+                        <span className="text-xs leading-5 text-slate-500">Passé ce délai sans paiement confirmé, la commande est annulée et le stock remis en vente. Le paiement à la livraison, un paiement annoncé par le client et une commande que vous avez confirmée n’expirent pas. En ligne par Stripe, le délai est de 2 heures maximum.</span>
+                    </label>
+                )}
+            </div>
 
             <label className="flex flex-col gap-1.5">
                 <span className="text-sm font-semibold text-white">{mobileMoney ? 'Autres consignes de paiement (facultatif)' : 'Consignes de paiement'}</span>

@@ -3543,7 +3543,15 @@
     "stripe_dispute_review_hint": "Le client conteste ce paiement auprès de sa banque. Stripe examine le dossier : suivez son évolution dans votre tableau de bord Stripe.",
     "unpaid_ready_stripe": "Le client n’a pas encore payé en ligne. Marquer quand même la commande comme prête ?",
     "unpaid_ready_stripe_denkma": "Le client n’a pas encore payé en ligne. Demander quand même le livreur Denkma ?",
-    "step_confirm_stripe_hint": "Le client n’a pas encore payé en ligne : la confirmation de Stripe arrivera automatiquement. Confirmez seulement si vous acceptez de préparer avant le paiement."
+    "step_confirm_stripe_hint": "Le client n’a pas encore payé en ligne : la confirmation de Stripe arrivera automatiquement. Confirmez seulement si vous acceptez de préparer avant le paiement.",
+    "reservation_expired": "Expirée sans paiement",
+    "reservation_expired_hint": "Le paiement n’est pas arrivé dans le délai : la commande a été annulée automatiquement et son stock est de nouveau disponible.",
+    "reservation_none": "Stock non réservé",
+    "reservation_none_hint": "Les articles de cette commande sont encore vendables en caisse et sur la boutique. Activez la réservation dans les réglages de paiement pour les mettre de côté dès la commande.",
+    "reservation_until": "Stock réservé jusqu’au {{when}}",
+    "reservation_until_hint": "Sans paiement confirmé avant cette échéance, la commande sera annulée et le stock remis en vente. Confirmez la commande pour la garder plus longtemps.",
+    "reservation_held": "Stock réservé",
+    "reservation_held_hint": "Les articles sont mis de côté pour ce client : ils ne sont plus vendables en caisse ni sur la boutique, et sortiront définitivement à la livraison."
   },
   "denkma_shipping": {
     "relay_point": "Point relais : {{name}}",
