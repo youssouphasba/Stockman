@@ -170,6 +170,8 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                     method: data.payment?.method || 'other',
                     status: 'awaiting',
                     orderStatus: data.status || 'pending',
+                    stockReserved: true,
+                    reservationExpiresAt: data.reservation_expires_at || null,
                 });
                 setOrder(IDLE);
                 return true;

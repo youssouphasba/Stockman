@@ -344,11 +344,13 @@ def action_required_query() -> Dict[str, Any]:
 
 
 def merchant_view(order: Mapping[str, Any]) -> Dict[str, Any]:
-    """Commande telle que le commerçant la reçoit : sans le condensat du jeton du client."""
-    payment = order.get("payment")
-    if not isinstance(payment, dict) or "token_hash" not in payment:
-        return dict(order)
-    return {**order, "payment": {key: value for key, value in payment.items() if key != "token_hash"}}
+    """Commande telle que le commerçant la reçoit : sans le condensat du jeton du client
+    ni les compteurs internes de promotion."""
+    view = {key: value for key, value in order.items() if key != "promo_usage_counter_ids"}
+    payment = view.get("payment")
+    if isinstance(payment, dict) and "token_hash" in payment:
+        view["payment"] = {key: value for key, value in payment.items() if key != "token_hash"}
+    return view
 
 
 def public_state(order: Mapping[str, Any]) -> Dict[str, Any]:
@@ -369,6 +371,14 @@ def public_state(order: Mapping[str, Any]) -> Dict[str, Any]:
         "refunded_amount_minor": int(payment.get("refunded_amount_minor") or 0),
         "amount_minor": payment.get("amount_minor"),
         "dispute_status": payment.get("dispute_status"),
+        # Stock réservé pour ce client et échéance de paiement (None : pas d'expiration).
+        "stock_reserved": bool(order.get("stock_reserved_at")),
+        "reservation_expires_at": (
+            order["stock_reservation_expires_at"].isoformat()
+            if isinstance(order.get("stock_reservation_expires_at"), datetime)
+            else order.get("stock_reservation_expires_at")
+        ),
+        "cancellation_reason": order.get("cancellation_reason"),
     }
 
 

@@ -25,6 +25,7 @@ import {
     orderStatusLabel,
     parseEuroToMinor,
     paymentState,
+    reservationState,
     stripeCancelBlocked,
     stripePaidMinor,
     stripeRefundRemainingMinor,
@@ -211,7 +212,7 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
             title: t('guide.orders.online_steps_title', "Traiter une commande"),
             content: t('guide.orders.online_steps_content', "Chaque carte met en avant une seule prochaine étape, dans l'ordre : confirmer le paiement, confirmer la commande, mettre en préparation, marquer prête, puis livrer."),
             details: [
-                { label: t('guide.orders.online_payment', "Paiement reçu"), description: t('guide.orders.online_payment_desc', "À utiliser quand le client vous a payé. Le stock de la commande est alors réservé."), type: 'button' },
+                { label: t('guide.orders.online_payment', "Paiement reçu"), description: t('guide.orders.online_payment_desc', "À utiliser quand le client vous a payé. Le stock, réservé dès la commande, reste alors mis de côté sans échéance."), type: 'button' },
                 { label: t('guide.orders.online_deliver', "Livrer et créer la vente"), description: t('guide.orders.online_deliver_desc', "Enregistre la vente. Si le paiement n'est pas confirmé, vous indiquez si le client a payé à la réception ; sinon, la vente est enregistrée à crédit."), type: 'button' },
                 { label: t('guide.orders.online_cancel', "Annuler la commande"), description: t('guide.orders.online_cancel_desc', "Libère le stock réservé pour cette commande. Une commande payée en ligne ne s'annule qu'après remboursement intégral par Stripe."), type: 'button' },
                 { label: t('guide.orders.online_refund', "Rembourser par Stripe"), description: t('guide.orders.online_refund_desc', "Pour une commande payée en ligne, remboursez tout ou partie du montant : l'argent repart sur le moyen de paiement du client. La confirmation d'un paiement en ligne vient de Stripe, jamais d'un geste manuel."), type: 'button' },
@@ -259,6 +260,7 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
                                     <h3 className="text-lg font-black text-white">{order.order_number}</h3>
                                     <span className="rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-bold text-slate-300">{orderStatusLabel(order.status)}</span>
                                     <span className={`rounded-full px-3 py-1 text-xs font-bold ${PAYMENT_TONES[paymentState(order).tone]}`}>{paymentState(order).label}</span>
+                                    {reservationState(order) && <span className={`rounded-full px-3 py-1 text-xs font-bold ${PAYMENT_TONES[reservationState(order)!.tone]}`}>{reservationState(order)!.label}</span>}
                                 </div>
                                 <p className="mt-2 text-sm text-slate-400">{order.customer_name} · {order.customer_phone || order.customer_email || 'Contact non renseigné'}</p>
                                 {order.customer_address && <p className="mt-1 text-sm text-slate-500">{order.customer_address}</p>}
@@ -374,6 +376,7 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
                                         </div>
                                     )}
                                     <p className="text-xs leading-5 text-slate-500">Paiement : {payment.hint}</p>
+                                    {reservationState(order) && <p className="text-xs leading-5 text-slate-500">{reservationState(order)!.label} — {reservationState(order)!.hint}</p>}
                                     {/* Une seule action d'avancement à la fois (l'étape ci-dessus). Restent les corrections et l'annulation. */}
                                     <div className="flex flex-wrap gap-2">
                                         {!step?.action && canShipWithDenkma(order) && <button onClick={() => setDenkmaShipOrder(order)} className={secondary}>Livrer avec Denkma en joignant une photo</button>}

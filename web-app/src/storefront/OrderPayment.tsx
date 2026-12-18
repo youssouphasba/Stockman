@@ -52,6 +52,10 @@ export type PlacedOrder = {
     refundedAmountMinor?: number | null;
     amountMinor?: number | null;
     disputeStatus?: string | null;
+    // Stock réservé pour ce client et échéance de paiement, tels que le serveur les rapporte.
+    stockReserved?: boolean;
+    reservationExpiresAt?: string | null;
+    cancellationReason?: string | null;
 };
 
 const POLL_MS = 6000;
@@ -181,6 +185,9 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
         refunded_amount_minor?: number | null;
         amount_minor?: number | null;
         dispute_status?: string | null;
+        stock_reserved?: boolean;
+        reservation_expires_at?: string | null;
+        cancellation_reason?: string | null;
     }) => {
         setPlaced((current) => {
             if (!current) return current;
@@ -194,6 +201,9 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
                 refundedAmountMinor: state.refunded_amount_minor ?? current.refundedAmountMinor,
                 amountMinor: state.amount_minor ?? current.amountMinor,
                 disputeStatus: state.dispute_status ?? current.disputeStatus,
+                stockReserved: state.stock_reserved ?? current.stockReserved,
+                reservationExpiresAt: state.reservation_expires_at ?? current.reservationExpiresAt,
+                cancellationReason: state.cancellation_reason ?? current.cancellationReason,
             };
             writeStored(slug, next);
             return next;
@@ -697,7 +707,9 @@ export function OrderPaymentPanel({ state, options, variant, format, preview }: 
             </div>
 
             {cancelled ? (
-                <p role="status" className={s.error}>La boutique a annulé cette commande. Ne payez pas ; contactez-la si vous avez déjà payé.</p>
+                <p role="status" className={s.error}>{placed.cancellationReason === 'unpaid_expired'
+                    ? 'Cette commande a été annulée car le paiement n’est pas arrivé dans le délai : les articles réservés ont été remis en vente. Vous pouvez commander à nouveau.'
+                    : 'La boutique a annulé cette commande. Ne payez pas ; contactez-la si vous avez déjà payé.'}</p>
             ) : placed.status === 'paid' ? (
                 <div role="status" className={s.good}>
                     <p><Check className="mr-2 inline h-4 w-4" aria-hidden="true" />{isCard ? 'Paiement en ligne confirmé. Votre commande est en préparation.' : 'Paiement confirmé par la boutique. Votre commande est en préparation.'}</p>
@@ -774,6 +786,12 @@ export function OrderPaymentPanel({ state, options, variant, format, preview }: 
                 </div>
             )}
 
+            {!cancelled && placed.status === 'awaiting' && placed.reservationExpiresAt && (
+                <p role="status" className={s.box}>
+                    Vos articles sont réservés jusqu’au {new Date(placed.reservationExpiresAt).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.
+                    Sans paiement avant cette échéance, la commande sera annulée et les articles remis en vente.
+                </p>
+            )}
             {state.error && <p role="alert" className={s.error}>{state.error}</p>}
             {/* Tant qu'un paiement est attendu, la page reste : le client doit pouvoir y revenir. */}
             {(placed.status === 'paid' || cancelled || (!isCard && !chosen)) && <button type="button" onClick={state.dismiss} className={s.link}>Fermer</button>}

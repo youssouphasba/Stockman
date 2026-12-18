@@ -12,6 +12,9 @@ import { boxtalOrderSuccessMessage } from '../../../lib/boxtalShipping';
 import ShareProduct from '../../../storefront/ShareProduct';
 import StorefrontMarketing, { AbandonedConsent, orderAttribution, trackCommerce } from '../../../storefront/marketing';
 import { categoryCounts, filterCatalogProducts } from '../../../storefront/catalogSearch';
+import { useServerCatalogPage } from '../../../storefront/catalogPage';
+import { useModalDialog } from '../../../storefront/dialog';
+import { contrastRatio, readableTextOn } from '../../../storefront/tokens';
 import { checkoutFingerprint, checkoutKeyFor, type CheckoutKeyState } from '../../../storefront/checkout';
 import { ProductGallery, VariantPicker } from '../../../storefront/VariantPicker';
 import { cartKey, defaultVariant, hasVariants, priceRange, withVariant } from '../../../storefront/variantSelection';
@@ -115,12 +118,15 @@ function normalizeHexColor(hex: string) {
 }
 
 function getBrandOnColor(hex: string) {
-  const normalized = normalizeHexColor(hex);
-  const red = Number.parseInt(normalized.slice(0, 2), 16);
-  const green = Number.parseInt(normalized.slice(2, 4), 16);
-  const blue = Number.parseInt(normalized.slice(4, 6), 16);
-  const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
-  return luminance > 0.6 ? '#0f172a' : '#ffffff';
+  // Texte lisible sur la couleur de marque, au sens WCAG (au moins 4,5:1).
+  return readableTextOn(`#${normalizeHexColor(hex)}`);
+}
+
+// Couleur de marque utilisable en texte sur fond clair (au moins 4,5:1),
+// sinon le texte foncé de la boutique : la marque reste en fond, pas en texte illisible.
+function getBrandTextColor(hex: string) {
+  const normalized = `#${normalizeHexColor(hex)}`;
+  return contrastRatio(normalized, '#FFFFFF') >= 4.5 ? normalized : '#0f172a';
 }
 
 
@@ -145,15 +151,16 @@ function BasicProductDialog({ product, slug, currency, showStockQuantity, isPrev
   const selected = variant ? withVariant(product, variant) : product;
   const shownImage = galleryImage || selected.image || product.image || null;
   const canAdd = selected.available && selected.quantity > 0 && (!hasVariants(product) || Boolean(variant));
+  const dialogRef = useModalDialog<HTMLDivElement>(onClose);
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/50 px-4 py-6" onClick={onClose}>
-      <div className="mx-auto grid max-w-4xl gap-6 rounded-3xl bg-white p-4 shadow-2xl md:grid-cols-[1fr_1fr] md:p-6" onClick={(event) => event.stopPropagation()}>
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="basic-product-title" className="mx-auto grid max-w-4xl gap-6 rounded-3xl bg-white p-4 shadow-2xl md:grid-cols-[1fr_1fr] md:p-6" onClick={(event) => event.stopPropagation()}>
         <div>
           <div className="aspect-square overflow-hidden rounded-2xl bg-slate-100">
             {shownImage ? (
-              <img src={shownImage} alt={product.name} className="h-full w-full object-cover" />
+              <img src={shownImage} srcSet={shownImage === product.image ? (product.image_srcset || undefined) : undefined} sizes="(min-width: 768px) 50vw, 100vw" alt={product.name} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
             ) : (
-              <div className="flex h-full items-center justify-center text-slate-400">
+              <div className="flex h-full items-center justify-center text-slate-600">
                 <ShoppingBag className="h-14 w-14" />
               </div>
             )}
@@ -163,14 +170,14 @@ function BasicProductDialog({ product, slug, currency, showStockQuantity, isPrev
         <div className="flex flex-col">
           <div className="flex items-start justify-between gap-4">
             <div>
-              {product.category && <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">{product.category}</p>}
-              <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">{product.name}</h2>
+              {product.category && <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-600">{product.category}</p>}
+              <h2 id="basic-product-title" className="mt-2 text-2xl font-black tracking-tight text-slate-950">{product.name}</h2>
             </div>
             <button type="button" onClick={onClose} className="rounded-full border border-slate-200 p-2 text-slate-600" aria-label="Fermer la fiche produit">
               <X className="h-5 w-5" />
             </button>
           </div>
-          <div className="mt-5 text-3xl font-black">{formatAmount(selected.selling_price, currency)}{selected.compare_at_price != null && selected.compare_at_price > selected.selling_price && <span className="ml-2 text-lg font-semibold text-slate-400 line-through">{formatAmount(selected.compare_at_price, currency)}</span>}</div>
+          <div className="mt-5 text-3xl font-black">{formatAmount(selected.selling_price, currency)}{selected.compare_at_price != null && selected.compare_at_price > selected.selling_price && <span className="ml-2 text-lg font-semibold text-slate-600 line-through">{formatAmount(selected.compare_at_price, currency)}</span>}</div>
           <p className={`mt-2 text-sm font-bold ${selected.available ? 'text-emerald-700' : 'text-rose-600'}`}>
             {selected.quantity <= 0
               ? variant ? `Rupture en ${variant.name}` : 'Rupture'
@@ -197,7 +204,7 @@ function BasicProductDialog({ product, slug, currency, showStockQuantity, isPrev
               onClick={onToggleFavorite}
               className="flex h-14 w-14 items-center justify-center rounded-xl border border-slate-200 text-slate-950"
               style={isFavorite ? { backgroundColor: brandSurface, borderColor: brandBorder } : undefined}
-              aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+              aria-pressed={isFavorite} aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
             >
               <Heart className={`h-5 w-5 ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
             </button>
@@ -241,6 +248,18 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   const [orderSuccess, setOrderSuccess] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useModalDialog<HTMLElement>(() => setMenuOpen(false), { enabled: menuOpen });
+  // Panier Basic : dialogue modal sur téléphone, colonne fixe sur ordinateur.
+  const [cartIsModal, setCartIsModal] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 1023px)');
+    const update = () => setCartIsModal(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  const cartRef = useModalDialog<HTMLElement>(() => setCartOpen(false),
+    { enabled: cartOpen && cartIsModal });
   const [favorites, setFavorites] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [viewTracked, setViewTracked] = useState(false);
@@ -255,6 +274,9 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   const [contactError, setContactError] = useState<string | null>(null);
 
   useEffect(() => {
+    // Données du rendu serveur : elles font foi, sans re-télécharger tout le
+    // catalogue (cache serveur de 60 secondes ; commande revérifiée serveur).
+    if (initialPayload && !previewToken) return undefined;
     let cancelled = false;
     if (!initialPayload) setLoading(true);
     // L'aperçu privé lit une révision grâce au jeton transmis dans le corps ; le site public garde sa lecture par adresse.
@@ -314,8 +336,17 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   const hasActiveFilters = Boolean(query.trim() || category !== 'all' || maxPrice.trim() || inStockOnly);
   const clearFilters = () => { setQuery(''); setCategory('all'); setMaxPrice(''); setInStockOnly(false); };
 
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE));
-  const visibleProducts = filteredProducts.slice((currentPage - 1) * PRODUCTS_PER_PAGE, currentPage * PRODUCTS_PER_PAGE);
+  const serverMode = !previewToken && searchParams.get('preview') !== '1' && Boolean(payload?.catalog?.truncated);
+  const serverPage = useServerCatalogPage({
+    enabled: serverMode, slug, query,
+    category: category === 'all' ? null : category,
+    maxPrice: parsedMaxPrice !== null && Number.isFinite(parsedMaxPrice) && parsedMaxPrice >= 0 ? parsedMaxPrice : null,
+    inStockOnly, sort: 'name', page: currentPage, perPage: PRODUCTS_PER_PAGE,
+  });
+  const resultCount = serverMode ? serverPage.total : filteredProducts.length;
+  const totalPages = Math.max(1, Math.ceil(resultCount / PRODUCTS_PER_PAGE));
+  const visibleProducts = serverMode ? serverPage.products
+    : filteredProducts.slice((currentPage - 1) * PRODUCTS_PER_PAGE, currentPage * PRODUCTS_PER_PAGE);
   const cartLines = Object.values(cart);
   const cartTotal = cartLines.reduce((sum, line) => sum + line.product.selling_price * line.quantity, 0);
   const cartCount = cartLines.reduce((sum, line) => sum + line.quantity, 0);
@@ -325,6 +356,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   const brandSurface = withAlpha(brandColor, 0.14);
   const brandBorder = withAlpha(brandColor, 0.24);
   const brandOnColor = getBrandOnColor(brandColor);
+  const brandTextColor = getBrandTextColor(brandColor);
   const privatePreview = Boolean(previewToken);
   const isPreview = privatePreview || searchParams.get('preview') === '1';
   // Fiche produit ouverte : elle a sa propre adresse sur le site public (partage, référencement).
@@ -618,10 +650,10 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   };
 
   const cartPanel = (
-    <aside className={`${cartOpen ? 'fixed inset-y-0 right-0 z-50 block w-full max-w-md overflow-y-auto' : 'hidden'} border-l border-slate-200 bg-white p-5 shadow-2xl lg:sticky lg:top-24 lg:z-auto lg:block lg:h-fit lg:w-auto lg:max-w-none lg:overflow-visible lg:rounded-2xl lg:border lg:shadow-sm`}>
+    <aside ref={cartRef} tabIndex={-1} role={cartOpen && cartIsModal ? 'dialog' : undefined} aria-modal={cartOpen && cartIsModal ? true : undefined} aria-label="Votre panier" className={`${cartOpen ? 'fixed inset-y-0 right-0 z-50 block w-full max-w-md overflow-y-auto' : 'hidden'} border-l border-slate-200 bg-white p-5 shadow-2xl lg:sticky lg:top-24 lg:z-auto lg:block lg:h-fit lg:w-auto lg:max-w-none lg:overflow-visible lg:rounded-2xl lg:border lg:shadow-sm`}>
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Panier</p>
+          <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-600">Panier</p>
           <h2 className="text-xl font-black">Votre commande</h2>
         </div>
         <div className="flex items-center gap-2">
@@ -644,17 +676,17 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                   {line.product.variant_name && <p className="text-sm text-slate-600">{line.product.variant_name}</p>}
                   <p className="text-sm text-slate-600">{formatAmount(line.product.selling_price, currency)}</p>
                 </div>
-                <button type="button" onClick={() => updateQuantity(line.key, 0)} className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Retirer du panier">
+                <button type="button" onClick={() => updateQuantity(line.key, 0)} className="rounded-lg p-2 text-slate-600 hover:bg-rose-50 hover:text-rose-600" aria-label={`Retirer ${line.product.name} du panier`}>
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
               <div className="mt-3 flex items-center justify-between">
                 <div className="inline-flex items-center rounded-xl border border-slate-200">
-                  <button type="button" onClick={() => updateQuantity(line.key, line.quantity - 1)} className="p-2" aria-label="Diminuer la quantité">
+                  <button type="button" onClick={() => updateQuantity(line.key, line.quantity - 1)} className="p-2" aria-label={`Diminuer la quantité de ${line.product.name}`}>
                     <Minus className="h-4 w-4" />
                   </button>
-                  <span className="min-w-10 px-2 text-center text-sm font-black">{line.quantity}</span>
-                  <button type="button" onClick={() => updateQuantity(line.key, line.quantity + 1)} className="p-2" aria-label="Augmenter la quantité">
+                  <span className="min-w-10 px-2 text-center text-sm font-black" aria-live="polite">{line.quantity}</span>
+                  <button type="button" onClick={() => updateQuantity(line.key, line.quantity + 1)} className="p-2" aria-label={`Augmenter la quantité de ${line.product.name}`}>
                     <Plus className="h-4 w-4" />
                   </button>
                 </div>
@@ -802,7 +834,8 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
     <CustomerAccountProvider slug={slug} settings={payload?.site.customer_accounts}
       preview={isPreview} products={payload?.products || []} currency={currency}
       onOpenProduct={(product) => productRoute.open(product)}>
-    <main className="min-h-screen bg-[#f8f8f5] text-slate-950">
+    <main id="basic-main" className="stockman-basic min-h-screen bg-[#f8f8f5] text-slate-950">
+      <a href="#basic-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-bold">Aller au contenu</a>
       <StorefrontMarketing payload={payload as any} preview={isPreview} />
       {privatePreview && (
         <div role="status" className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-center text-sm font-semibold leading-6 text-amber-950">
@@ -812,7 +845,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
       )}
       <header className="sticky top-0 z-30 border-b bg-white/95 backdrop-blur" style={{ borderColor: brandBorder }}>
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <button type="button" onClick={() => setMenuOpen(true)} className="rounded-full border border-slate-200 p-3 text-slate-950 lg:hidden" aria-label="Ouvrir le menu">
+          <button type="button" onClick={() => setMenuOpen(true)} className="rounded-full border border-slate-200 p-3 text-slate-950 lg:hidden" aria-label="Ouvrir le menu" aria-expanded={menuOpen}>
             <Menu className="h-6 w-6" />
           </button>
           <div className="min-w-0 flex flex-1 items-center gap-3 px-4 lg:px-0">
@@ -827,12 +860,12 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
               <p className="truncate text-xl font-black tracking-tight text-slate-950">{payload?.site.name}</p>
               <div className="mt-1 hidden items-center gap-3 text-xs font-medium text-slate-500 lg:flex">
                 <a href="#contact" className="transition hover:text-slate-950">Contactez-nous</a>
-                {whatsappLink ? <a href={whatsappLink} target="_blank" rel="noreferrer" style={{ color: brandColor }}>WhatsApp</a> : null}
+                {whatsappLink ? <a href={whatsappLink} target="_blank" rel="noreferrer" style={{ color: brandTextColor }}>WhatsApp</a> : null}
               </div>
             </div>
             {whatsappLink && (
               <div className="mt-1 flex items-center gap-3 text-xs font-medium text-slate-500 lg:hidden">
-                <a href={whatsappLink} target="_blank" rel="noreferrer" style={{ color: brandColor }}>WhatsApp</a>
+                <a href={whatsappLink} target="_blank" rel="noreferrer" style={{ color: brandTextColor }}>WhatsApp</a>
               </div>
             )}
           </div>
@@ -846,7 +879,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                 </span>
               )}
             </button>
-            <button type="button" onClick={() => setMenuOpen(true)} className="hidden rounded-full border border-slate-200 p-3 text-slate-950 lg:inline-flex" aria-label="Ouvrir le menu">
+            <button type="button" onClick={() => setMenuOpen(true)} className="hidden rounded-full border border-slate-200 p-3 text-slate-950 lg:inline-flex" aria-label="Ouvrir le menu" aria-expanded={menuOpen}>
               <Menu className="h-6 w-6" />
             </button>
           </div>
@@ -856,7 +889,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
           <div>
-            <p className="text-xs font-black uppercase tracking-[0.24em]" style={{ color: brandColor }}>Boutique officielle</p>
+            <p className="text-xs font-black uppercase tracking-[0.24em]" style={{ color: brandTextColor }}>Boutique officielle</p>
             <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">
               {payload?.site.hero_title || payload?.site.name}
             </h1>
@@ -875,11 +908,11 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
           <div className="rounded-2xl border bg-white p-4 shadow-sm" style={{ borderColor: brandBorder, boxShadow: `0 18px 40px ${withAlpha(brandColor, 0.08)}` }}>
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
-                <p className="text-xs font-bold uppercase text-slate-400">Catalogue</p>
+                <p className="text-xs font-bold uppercase text-slate-600">Catalogue</p>
                 <p className="mt-1 text-xl font-black">{payload?.products.length || 0} produit{(payload?.products.length || 0) > 1 ? 's' : ''}</p>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase text-slate-400">Panier</p>
+                <p className="text-xs font-bold uppercase text-slate-600">Panier</p>
                 <p className="mt-1 text-xl font-black">{cartCount} article{cartCount > 1 ? 's' : ''}</p>
               </div>
             </div>
@@ -888,12 +921,14 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
 
         <div className="mt-8 grid gap-3 lg:grid-cols-[1fr_auto_auto]">
           <label className="flex h-14 items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 shadow-sm">
-            <Search className="h-5 w-5 text-slate-400" />
+            <Search className="h-5 w-5 text-slate-600" aria-hidden="true" />
+            <span className="sr-only">Rechercher un produit</span>
             <input
+              type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Rechercher un produit"
-              className="min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-slate-400"
+              className="min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-slate-500"
             />
           </label>
           <button type="button" className="hidden h-14 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-black text-slate-700 shadow-sm lg:flex">
@@ -909,9 +944,12 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                 aria-label="Filtrer par catégorie"
                 className="bg-transparent font-black outline-none"
               >
-                <option value="all">Toutes les catégories ({payload?.products.length || 0})</option>
-                {categories.map((value) => (
-                  <option key={value} value={value}>{value} ({countsByCategory.get(value) || 0})</option>
+                <option value="all">Toutes les catégories ({payload?.catalog?.total ?? payload?.products.length ?? 0})</option>
+                {(serverMode && serverPage.categories.length > 0
+                  ? serverPage.categories.map((item) => [item.name, item.count] as const)
+                  : categories.map((value) => [value, countsByCategory.get(value) || 0] as const)
+                ).map(([value, count]) => (
+                  <option key={value} value={value}>{value} ({count})</option>
                 ))}
               </select>
             </label>
@@ -933,9 +971,9 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
               onChange={(event) => setMaxPrice(event.target.value)}
               placeholder="Sans limite"
               aria-label="Prix maximum"
-              className="w-24 bg-transparent font-medium outline-none placeholder:text-slate-400"
+              className="w-24 bg-transparent font-medium outline-none placeholder:text-slate-500"
             />
-            <span className="text-xs text-slate-400">{currency}</span>
+            <span className="text-xs text-slate-600">{currency}</span>
           </label>
           <button
             type="button"
@@ -958,17 +996,17 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         <section>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-bold text-slate-500">
-              {filteredProducts.length} produit{filteredProducts.length > 1 ? 's' : ''} affiché{filteredProducts.length > 1 ? 's' : ''}
+              {serverMode && serverPage.loading ? 'Recherche…' : `${resultCount} produit${resultCount > 1 ? 's' : ''} affiché${resultCount > 1 ? 's' : ''}`}
               {category !== 'all' ? ` dans ${category}` : ''}
             </p>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">50 produits par page</p>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-600">50 produits par page</p>
           </div>
           {payload?.catalog?.truncated && (
             <p role="note" className="mb-4 rounded-xl border border-slate-200 bg-white p-3 text-sm font-medium text-slate-700">
-              Catalogue très large : seuls {payload.products.length} produits sur {payload.catalog.total} sont affichés ici, et la recherche porte sur ces produits affichés. Contactez la boutique pour le reste du catalogue.
+              Catalogue très large ({payload.catalog.total} produits) : la recherche et les filtres portent sur tout le catalogue, page par page.
             </p>
           )}
-          {filteredProducts.length === 0 ? (
+          {resultCount === 0 && !serverPage.loading ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-600">
               Aucun produit disponible pour cette recherche.
             </div>
@@ -980,22 +1018,18 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                   return (
                     <article
                       key={product.product_id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => productRoute.open(product)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') productRoute.open(product);
-                      }}
-                      className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-2 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                      className="group rounded-2xl border border-slate-200 bg-white p-2 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                     >
                       <div className="relative aspect-square overflow-hidden rounded-xl bg-slate-100">
+                        <button type="button" onClick={() => productRoute.open(product)} aria-label={`Voir ${product.name}`} className="block h-full w-full">
                         {product.image ? (
-                          <img src={product.image} alt={product.name} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                          <img src={product.image} srcSet={product.image_srcset || undefined} sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                         ) : (
-                          <div className="flex h-full items-center justify-center text-slate-400">
+                          <span className="flex h-full items-center justify-center text-slate-600" aria-hidden="true">
                             <ShoppingBag className="h-9 w-9" />
-                          </div>
+                          </span>
                         )}
+                        </button>
                         <button
                           type="button"
                           onClick={(event) => {
@@ -1004,19 +1038,19 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                           }}
                           className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-900 shadow-sm"
                           style={isFavorite ? { backgroundColor: brandSoft, border: `1px solid ${brandBorder}` } : undefined}
-                          aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                          aria-pressed={isFavorite} aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
                         >
                           <Heart className={`h-5 w-5 ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
                         </button>
                       </div>
                       <div className="space-y-3 px-1 pb-2 pt-3">
                         <div>
-                          <h2 className="line-clamp-2 min-h-11 text-sm font-black tracking-tight text-slate-950 sm:text-base">{product.name}</h2>
-                          {product.category && <p className="mt-1 text-xs font-bold uppercase text-slate-400">{product.category}</p>}
+                          <h2 className="min-h-11 text-sm font-black tracking-tight text-slate-950 sm:text-base"><button type="button" onClick={() => productRoute.open(product)} className="line-clamp-2 text-left">{product.name}</button></h2>
+                          {product.category && <p className="mt-1 text-xs font-bold uppercase text-slate-600">{product.category}</p>}
                           <RatingSummary product={product} />
                         </div>
                         <div>
-                          <div className="text-base font-black text-slate-950 sm:text-lg">{(() => { const range = priceRange(product); return range && range.max > range.min ? `À partir de ${formatAmount(range.min, currency)}` : formatAmount(product.selling_price, currency); })()}{product.compare_at_price != null && product.compare_at_price > product.selling_price && <span className="ml-2 text-sm font-semibold text-slate-400 line-through">{formatAmount(product.compare_at_price, currency)}</span>}</div>
+                          <div className="text-base font-black text-slate-950 sm:text-lg">{(() => { const range = priceRange(product); return range && range.max > range.min ? `À partir de ${formatAmount(range.min, currency)}` : formatAmount(product.selling_price, currency); })()}{product.compare_at_price != null && product.compare_at_price > product.selling_price && <span className="ml-2 text-sm font-semibold text-slate-600 line-through">{formatAmount(product.compare_at_price, currency)}</span>}</div>
                           <div className={`mt-1 text-xs font-semibold ${product.available ? 'text-slate-500' : 'text-rose-600'}`}>
                             {product.quantity <= 0 ? 'Rupture' : payload?.site.show_stock_quantity === false ? 'Disponible' : `${product.quantity} ${product.unit || ''} disponible(s)`}
                           </div>
@@ -1029,7 +1063,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                             else { addToCart(product); setCartOpen(true); }
                           }}
                           disabled={!product.available}
-                          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border px-3 text-sm font-black transition disabled:bg-slate-200 disabled:text-slate-400"
+                          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border px-3 text-sm font-black transition disabled:bg-slate-200 disabled:text-slate-600"
                           style={product.available ? { backgroundColor: brandColor, borderColor: brandColor, color: brandOnColor, boxShadow: `0 10px 24px ${withAlpha(brandColor, 0.22)}` } : undefined}
                           aria-label={hasVariants(product) ? `Choisir une variante de ${product.name}` : `Ajouter ${product.name}`}
                         >
@@ -1079,7 +1113,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         <div className="rounded-[28px] border bg-white p-6 shadow-sm sm:p-8" style={{ borderColor: brandBorder, boxShadow: `0 18px 40px ${withAlpha(brandColor, 0.08)}` }}>
           <div className="mb-8 grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.24em]" style={{ color: brandColor }}>Contact</p>
+              <p className="text-xs font-black uppercase tracking-[0.24em]" style={{ color: brandTextColor }}>Contact</p>
               <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950">Contactez-nous</h2>
               <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600">
                 Une question sur un produit, une disponibilité, une livraison ou une commande en préparation ? Envoyez votre message et la boutique vous répondra dans les meilleurs délais.
@@ -1089,7 +1123,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
               {payload?.site.address ? (
                 <div className="rounded-2xl border bg-slate-50 p-4" style={{ borderColor: brandBorder }}>
                   <div className="flex items-start gap-3">
-                    <MapPin className="mt-0.5 h-5 w-5 shrink-0" style={{ color: brandColor }} />
+                    <MapPin className="mt-0.5 h-5 w-5 shrink-0" style={{ color: brandTextColor }} />
                     <div>
                       <p className="text-sm font-black text-slate-950">Adresse</p>
                       <p className="mt-1 text-sm leading-6 text-slate-600">{payload.site.address}</p>
@@ -1100,7 +1134,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
               {payload?.site.email ? (
                 <div className="rounded-2xl border bg-slate-50 p-4" style={{ borderColor: brandBorder }}>
                   <div className="flex items-start gap-3">
-                    <Mail className="mt-0.5 h-5 w-5 shrink-0" style={{ color: brandColor }} />
+                    <Mail className="mt-0.5 h-5 w-5 shrink-0" style={{ color: brandTextColor }} />
                     <div>
                       <p className="text-sm font-black text-slate-950">E-mail</p>
                       <a href={`mailto:${payload.site.email}`} className="mt-1 block text-sm leading-6 text-slate-600 hover:text-slate-950">{payload.site.email}</a>
@@ -1111,7 +1145,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
               {payload?.site.phone ? (
                 <div className="rounded-2xl border bg-slate-50 p-4" style={{ borderColor: brandBorder }}>
                   <div className="flex items-start gap-3">
-                    <Phone className="mt-0.5 h-5 w-5 shrink-0" style={{ color: brandColor }} />
+                    <Phone className="mt-0.5 h-5 w-5 shrink-0" style={{ color: brandTextColor }} />
                     <div>
                       <p className="text-sm font-black text-slate-950">Téléphone</p>
                       <a href={`tel:${payload.site.phone}`} className="mt-1 block text-sm leading-6 text-slate-600 hover:text-slate-950">{payload.site.phone}</a>
@@ -1122,10 +1156,10 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
               {whatsappLink ? (
                 <div className="rounded-2xl border bg-slate-50 p-4" style={{ borderColor: brandBorder }}>
                   <div className="flex items-start gap-3">
-                    <MessageSquare className="mt-0.5 h-5 w-5 shrink-0" style={{ color: brandColor }} />
+                    <MessageSquare className="mt-0.5 h-5 w-5 shrink-0" style={{ color: brandTextColor }} />
                     <div>
                       <p className="text-sm font-black text-slate-950">WhatsApp</p>
-                      <a href={whatsappLink} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-sm leading-6 hover:text-slate-950" style={{ color: brandColor }}>Discuter avec la boutique</a>
+                      <a href={whatsappLink} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-sm leading-6 hover:text-slate-950" style={{ color: brandTextColor }}>Discuter avec la boutique</a>
                     </div>
                   </div>
                 </div>
@@ -1179,7 +1213,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                   )}
                 </div>
                 <div>
-                  <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Boutique</p>
+                  <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-600">Boutique</p>
                   <h3 className="mt-1 text-2xl font-black text-slate-950">{payload?.site.name}</h3>
                 </div>
               </div>
@@ -1187,7 +1221,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
               <div className="mt-6 space-y-4">
                 <div className="rounded-2xl bg-white p-4">
                   <div className="flex items-start gap-3">
-                    <Building2 className="mt-0.5 h-5 w-5 shrink-0" style={{ color: brandColor }} />
+                    <Building2 className="mt-0.5 h-5 w-5 shrink-0" style={{ color: brandTextColor }} />
                     <div>
                       <p className="text-sm font-black text-slate-950">Service client</p>
                       <p className="mt-1 text-sm leading-6 text-slate-600">Nous répondons aux questions sur les produits, la disponibilité, la livraison et les commandes envoyées via le site.</p>
@@ -1214,10 +1248,10 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
 
       {menuOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/40" onClick={() => setMenuOpen(false)}>
-          <aside className="ml-auto flex h-full w-full max-w-sm flex-col overflow-y-auto bg-white p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <aside ref={menuRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Menu" className="ml-auto flex h-full w-full max-w-sm flex-col overflow-y-auto bg-white p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="mb-6 flex items-center justify-between gap-4">
               <div>
-                <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Menu</p>
+                <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-600">Menu</p>
                 <h2 className="text-xl font-black">{payload?.site.name}</h2>
               </div>
               <button type="button" onClick={() => setMenuOpen(false)} className="rounded-full border border-slate-200 p-2 text-slate-600" aria-label="Fermer le menu">

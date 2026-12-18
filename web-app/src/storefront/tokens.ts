@@ -93,6 +93,8 @@ export function buildTokens(settings: ThemeSettings, brandColor: string | null |
         '--sf-border': palette.border,
         '--sf-overlay': palette.overlay,
         '--sf-accent': accent,
+        // Anneau de focus toujours visible (WCAG 1.4.11, 3:1) : accent si lisible, sinon texte.
+        '--sf-focus': accentContrastOk ? accent : palette.text,
         '--sf-on-accent': readableTextOn(accent),
         '--sf-secondary': rawSecondary,
         '--sf-on-secondary': readableTextOn(rawSecondary),
