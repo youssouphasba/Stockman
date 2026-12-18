@@ -8,6 +8,7 @@ import { usePlacedOrder } from './OrderPayment';
 import type { BoxtalDeliveryChoice } from './BoxtalDelivery';
 import { boxtalOrderSuccessMessage, validateBoxtalAddress } from '../lib/boxtalShipping';
 import { usePersistentCart } from './productLinks';
+import { checkoutFingerprint, checkoutKeyFor, type CheckoutKeyState } from './checkout';
 
 export type CartLine = { product: StorefrontProduct; quantity: number };
 export type OrderForm = { name: string; phone: string; email: string; address: string; notes: string };
@@ -30,8 +31,8 @@ export function formatAmount(value: number, currency: string) {
     }
 }
 
-function postJson(url: string, body: unknown) {
-    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+function postJson(url: string, body: unknown, headers?: Record<string, string>) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
 }
 
 async function readError(response: Response, fallback: string) {
@@ -45,6 +46,9 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
     const [order, setOrder] = useState<SubmitState>(IDLE);
     const [contact, setContact] = useState<SubmitState>(IDLE);
     const tracked = useRef(false);
+    // Clé d'idempotence de la commande en cours : gardée pour réessayer le même envoi exact,
+    // renouvelée dès que le contenu change et après chaque commande réussie.
+    const checkoutKey = useRef<CheckoutKeyState>(null);
     // Dernière commande passée sur cet appareil : sa page de paiement reste accessible dans le panier.
     const placedOrder = usePlacedOrder(slug, !preview);
     const placeOrder = placedOrder.place;
@@ -116,7 +120,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
         }
         setOrder({ ...IDLE, submitting: true });
         try {
-            const response = await postJson(`/api/public/ecommerce/${slug}/orders`, {
+            const body = {
                 customer_name: form.name.trim(),
                 customer_phone: form.phone.trim() || null,
                 customer_email: form.email.trim() || null,
@@ -127,9 +131,13 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                 items: lines.map((line) => ({ product_id: line.product.product_id, quantity: line.quantity })),
                 ...(delivery ? { delivery: 'boxtal' in delivery ? delivery.boxtal : { provider: 'denkma', destination_session_id: delivery.destination_session_id } } : {}),
                 ...(paymentMethod ? { payment_method: paymentMethod } : {}),
-            });
+            };
+            const attempt = checkoutKeyFor(checkoutKey.current, checkoutFingerprint(body));
+            checkoutKey.current = attempt.state;
+            const response = await postJson(`/api/public/ecommerce/${slug}/orders`, body, { 'X-Idempotency-Key': attempt.key });
             if (!response.ok) throw new Error(await readError(response, "Impossible d'envoyer la commande."));
             const data = await response.json();
+            checkoutKey.current = null;
             setCart({});
             if (payload?.site.payment && data.payment_token) {
                 // La boutique propose un paiement structuré (carte Stripe, Wave, Orange Money ou

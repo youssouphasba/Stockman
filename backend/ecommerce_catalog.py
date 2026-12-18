@@ -19,6 +19,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 # Au-delà, le catalogue public est tronqué et le signale (« catalog.truncated »).
 PUBLIC_CATALOG_LIMIT = 5000
+# Quand le commerçant masque le nombre de pièces en stock, la quantité publique devient ce plafond
+# d'achat constant : le panier reste borné sans révéler le stock réel, petit ou grand. Le serveur
+# refuse toujours une commande au-delà du stock réel, sans en donner le nombre.
+PUBLIC_PURCHASE_CAP = 20
 PRODUCT_ID_PATTERN = "^[A-Za-z0-9_-]{3,80}$"
 _PRODUCT_ID_RE = re.compile(PRODUCT_ID_PATTERN)
 _DATA_IMAGE_RE = re.compile(r"^data:(image/(?:jpeg|jpg|png|webp|gif));base64,", re.IGNORECASE)
@@ -118,25 +122,42 @@ def _iso_dt(value: Any) -> Optional[str]:
     return None
 
 
+def sales_rank_scores(counts: Dict[str, int]) -> Dict[str, int]:
+    """Rang de ventes public, à la place du nombre exact vendu.
+
+    Les produits sont classés par ventes décroissantes ; le score ne garde que l'ordre
+    (les ex æquo partagent le même score, 0 vente reste 0), jamais l'écart entre produits.
+    Les tris « Meilleures ventes » et « Recommandés » gardent donc le même résultat.
+    """
+    distinct = sorted({count for count in counts.values() if count > 0}, reverse=True)
+    score_by_count = {count: len(distinct) - index for index, count in enumerate(distinct)}
+    return {product_id: score_by_count.get(count, 0) for product_id, count in counts.items()}
+
+
 def shape_product(
     doc: Dict[str, Any],
     category_name: Optional[str],
     image: Optional[str],
     sales_count: int = 0,
+    show_stock_quantity: bool = True,
 ) -> Dict[str, Any]:
     quantity = _number(doc.get("quantity"))
+    available = quantity > 0
+    # Stock masqué : plafond d'achat constant, identique quel que soit le stock réel.
+    public_quantity = quantity if show_stock_quantity else (float(PUBLIC_PURCHASE_CAP) if available else 0.0)
     return {
         "product_id": doc.get("product_id"),
         "name": doc.get("name"),
         "description": doc.get("description"),
         "selling_price": _number(doc.get("selling_price")),
-        "quantity": quantity,
+        "quantity": public_quantity,
         "unit": doc.get("unit") or "piece",
         "image": image,
         "category": category_name,
-        "available": quantity > 0,
+        "available": available,
         "created_at": _iso_dt(doc.get("created_at")),
         "updated_at": _iso_dt(doc.get("updated_at")),
+        # Rang de ventes (voir sales_rank_scores), jamais le nombre exact vendu.
         "sales_count": max(0, int(round(float(sales_count or 0)))),
     }
 
@@ -201,6 +222,7 @@ class PublicCatalog:
         show_out_of_stock: bool,
         slug: str,
         inline_images: bool = False,
+        show_stock_quantity: bool = True,
     ) -> Dict[str, Any]:
         """Catalogue public trié par nom. inline_images : photos recopiées telles quelles (aperçu privé,
         dont le site peut ne pas être en ligne et donc ne pas servir les photos par adresse)."""
@@ -235,13 +257,14 @@ class PublicCatalog:
 
         categories = await self._category_names(owner_id, docs)
         product_ids = [doc.get("product_id") for doc in docs if doc.get("product_id")]
-        sales_counts = await self._sales_counts(owner_id, store_id, product_ids)
+        sales_counts = sales_rank_scores(await self._sales_counts(owner_id, store_id, product_ids))
         products = [
             shape_product(
                 doc,
                 categories.get(doc.get("category_id")),
                 images.get(doc.get("product_id")),
                 sales_count=sales_counts.get(str(doc.get("product_id") or ""), 0),
+                show_stock_quantity=show_stock_quantity,
             )
             for doc in docs
         ]
@@ -254,6 +277,7 @@ class PublicCatalog:
         show_out_of_stock: bool,
         slug: str,
         product_id: str,
+        show_stock_quantity: bool = True,
     ) -> Optional[Dict[str, Any]]:
         if not is_valid_product_id(product_id):
             return None
@@ -268,7 +292,7 @@ class PublicCatalog:
         elif kind == "external":
             image = doc.get("image")
         categories = await self._category_names(owner_id, [doc])
-        return shape_product(doc, categories.get(doc.get("category_id")), image)
+        return shape_product(doc, categories.get(doc.get("category_id")), image, show_stock_quantity=show_stock_quantity)
 
     async def read_image(
         self,

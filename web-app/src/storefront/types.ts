@@ -13,12 +13,12 @@ export type StorefrontProduct = {
     available: boolean;
     created_at?: string | null;
     updated_at?: string | null;
+    // Rang de ventes relatif (ordre seulement), jamais le nombre exact vendu.
     sales_count?: number;
 };
 
 export type StorefrontSite = {
     slug: string;
-    store_id: string;
     name: string;
     model_id?: string;
     logo_url?: string | null;

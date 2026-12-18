@@ -500,7 +500,7 @@ async def idempotency_middleware(request: Request, call_next):
     if not idem_key or request.method in ("GET", "HEAD", "OPTIONS"):
         return await call_next(request)
 
-    cache_key = f"idem:{idem_key}"
+    cache_key = f"idem:{request.method}:{request.url.path}:{idem_key}"
     existing = await db.idempotency_cache.find_one({"_id": cache_key})
     if existing:
         return JSONResponse(
@@ -2563,6 +2563,7 @@ async def get_public_ecommerce_media(
 
 
 @app.post("/api/public/ecommerce/{slug}/events")
+@limiter.limit("60/minute")
 async def record_public_ecommerce_event(
     payload: PublicEcommerceEventCreate,
     request: Request,
@@ -2786,7 +2787,9 @@ async def upsert_ecommerce_contact_customer(
 
 
 @app.post("/api/public/ecommerce/{slug}/orders", response_model=PublicEcommerceOrderResponse)
+@limiter.limit("10/minute")
 async def create_public_ecommerce_order(
+    request: Request,
     payload: PublicEcommerceOrderCreate,
     slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
 ):
@@ -3048,7 +3051,9 @@ async def create_public_ecommerce_order(
 
 
 @app.post("/api/public/ecommerce/{slug}/contact", response_model=PublicEcommerceContactResponse)
+@limiter.limit("5/minute")
 async def create_public_ecommerce_contact_request(
+    request: Request,
     payload: PublicEcommerceContactCreate,
     slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
 ):
@@ -5915,6 +5920,9 @@ async def ensure_ecommerce_site_for_owner(owner_id: str, store_id: Optional[str]
     domain_mode = account_doc.get("ecommerce_domain_mode")
     if domain_mode not in {"stockman", "connect", "help"}:
         domain_mode = "connect" if custom_domain else ("help" if account_doc.get("ecommerce_domain_requested_name") else "stockman")
+    # Réglages du commerçant connecté seulement : ses coordonnées connues préremplissent le
+    # formulaire, et l'enregistrement les rend explicites. Le site public ne les reprend jamais
+    # sans ce champ ecommerce renseigné (voir build_public_ecommerce_payload).
     contact_email = (account_doc.get("ecommerce_contact_email") or owner_doc.get("email") or "").strip().lower() or None
     contact_phone = (account_doc.get("ecommerce_contact_phone") or owner_doc.get("phone") or "").strip() or None
     contact_address = (account_doc.get("ecommerce_contact_address") or (store_doc or {}).get("address") or "").strip() or None
@@ -5989,6 +5997,7 @@ async def build_public_product_payload(account_doc: Dict[str, Any], product_id: 
         bool(account_doc.get("ecommerce_show_out_of_stock_products")),
         account_doc.get("ecommerce_slug") or "",
         product_id,
+        show_stock_quantity=account_doc.get("ecommerce_show_stock_quantity") is not False,
     )
     if not product:
         raise HTTPException(status_code=404, detail="Produit introuvable")
@@ -5999,9 +6008,11 @@ async def build_public_product_payload(account_doc: Dict[str, Any], product_id: 
             "name": account_doc.get("ecommerce_site_name") or store_doc.get("receipt_business_name") or store_doc.get("name") or owner_doc.get("name"),
             "currency": store_doc.get("currency") or owner_doc.get("currency") or account_doc.get("currency") or "XOF",
             "logo_url": account_doc.get("ecommerce_logo_url"),
-            "address": account_doc.get("ecommerce_contact_address") or store_doc.get("address"),
-            "phone": account_doc.get("ecommerce_contact_phone") or owner_doc.get("phone"),
-            "email": account_doc.get("ecommerce_contact_email") or owner_doc.get("email"),
+            # Coordonnées publiques : seulement celles saisies dans les réglages du site,
+            # jamais l'adresse, le téléphone ou l'e-mail personnels du propriétaire.
+            "address": account_doc.get("ecommerce_contact_address"),
+            "phone": account_doc.get("ecommerce_contact_phone"),
+            "email": account_doc.get("ecommerce_contact_email"),
             "seo_title": account_doc.get("ecommerce_seo_title"),
             "seo_description": account_doc.get("ecommerce_seo_description"),
             "model_id": theme["model_id"] if theme else legacy_theme_identity().get("model_id"),
@@ -6035,18 +6046,20 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
         bool(account_doc.get("ecommerce_show_out_of_stock_products")),
         account_doc.get("ecommerce_slug") or "",
         inline_images=theme is not _PUBLISHED_THEME,
+        show_stock_quantity=account_doc.get("ecommerce_show_stock_quantity") is not False,
     )
 
     payload = {
         "site": {
             "slug": account_doc.get("ecommerce_slug"),
-            "store_id": store_id,
             "name": account_doc.get("ecommerce_site_name") or store_doc.get("receipt_business_name") or store_doc.get("name") or owner_doc.get("name"),
             **legacy_theme_identity(),
             "logo_url": account_doc.get("ecommerce_logo_url"),
-            "address": account_doc.get("ecommerce_contact_address") or store_doc.get("address"),
-            "phone": account_doc.get("ecommerce_contact_phone") or owner_doc.get("phone"),
-            "email": account_doc.get("ecommerce_contact_email") or owner_doc.get("email"),
+            # Coordonnées publiques : seulement celles saisies dans les réglages du site,
+            # jamais l'adresse, le téléphone ou l'e-mail personnels du propriétaire.
+            "address": account_doc.get("ecommerce_contact_address"),
+            "phone": account_doc.get("ecommerce_contact_phone"),
+            "email": account_doc.get("ecommerce_contact_email"),
             "currency": store_doc.get("currency") or owner_doc.get("currency") or account_doc.get("currency") or "XOF",
             "hero_title": account_doc.get("ecommerce_hero_title"),
             "site_name": account_doc.get("ecommerce_site_name"),

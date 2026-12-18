@@ -10,6 +10,7 @@ import { accentButtonClass, ProductCard, ProductImage, unitLabel, type CardStyle
 import { EditableText, type InlineEdit } from './editable';
 import { EmptySectionFrame } from './layout';
 import { formatAmount, type ContactForm, type StorefrontCommerce } from './useStorefrontCommerce';
+import { filterCatalogProducts } from './catalogSearch';
 import {
     booleanSetting, enumSetting, numberSetting, textSetting,
     type StorefrontMedia, type StorefrontPageKind, type StorefrontProduct, type StorefrontSite, type ThemeBlockData, type ThemeSectionData,
@@ -32,6 +33,8 @@ export type SectionContext = {
     openProduct: (product: StorefrontProduct) => void;
     catalogQuery: string;
     catalogCategory: string | null;
+    // Catalogue public tronqué au plafond serveur : le client doit le savoir.
+    catalog?: { total: number; truncated: boolean };
 };
 
 type TextSpec = { label?: string; max_length?: number; multiline?: boolean };
@@ -726,19 +729,25 @@ function CatalogSection({ section, context, first }: { section: ThemeSectionData
     const categories = useCategories(context.products);
     const [query, setQuery] = useState(context.catalogQuery);
     const [category, setCategory] = useState<string | null>(context.catalogCategory);
+    const [maxPrice, setMaxPrice] = useState('');
+    const [inStockOnly, setInStockOnly] = useState(false);
     const defaultSort = enumSetting(settings, 'default_sort', PRODUCT_SORTS, 'featured');
     const [sort, setSort] = useState<ProductSort>(defaultSort);
     const [page, setPage] = useState(1);
-    const filtered = useMemo(() => {
-        const normalized = query.trim().toLowerCase();
-        return sortProducts(context.products.filter((product) => (
-            (!category || product.category === category)
-            && (!normalized || [product.name, product.description, product.category].filter(Boolean).some((value) => String(value).toLowerCase().includes(normalized)))
-        )), sort);
-    }, [category, context.products, query, sort]);
+    const showFilters = booleanSetting(settings, 'show_filters', true);
+    const parsedMaxPrice = maxPrice.trim() === '' ? null : Number(maxPrice.replace(',', '.'));
+    const filtered = useMemo(() => sortProducts(filterCatalogProducts(context.products, {
+        query,
+        category,
+        maxPrice: parsedMaxPrice !== null && Number.isFinite(parsedMaxPrice) && parsedMaxPrice >= 0 ? parsedMaxPrice : null,
+        inStockOnly,
+    }), sort), [category, context.products, inStockOnly, parsedMaxPrice, query, sort]);
+    const hasActiveFilters = Boolean(query.trim() || category || maxPrice.trim() || inStockOnly);
+    const clearFilters = () => { setQuery(''); setCategory(null); setMaxPrice(''); setInStockOnly(false); setPage(1); };
     const pages = Math.max(1, Math.ceil(filtered.length / PRODUCTS_PER_PAGE));
     const current = Math.min(page, pages);
     const visible = filtered.slice((current - 1) * PRODUCTS_PER_PAGE, current * PRODUCTS_PER_PAGE);
+    const truncated = context.catalog?.truncated ? context.catalog : null;
     return (
         <section className="py-12">
             <Container>
@@ -759,16 +768,48 @@ function CatalogSection({ section, context, first }: { section: ThemeSectionData
                         <option value="name">Ordre alphabétique</option>
                     </select>
                 </div>
-                {booleanSetting(settings, 'show_filters', true) && categories.length > 0 && (
+                {showFilters && (
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                        <label className="inline-flex h-11 items-center gap-2 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] px-4 text-sm text-[var(--sf-text)]">
+                            Prix max.
+                            <input
+                                type="number"
+                                inputMode="decimal"
+                                min="0"
+                                value={maxPrice}
+                                onChange={(event) => { setMaxPrice(event.target.value); setPage(1); }}
+                                placeholder="Sans limite"
+                                aria-label="Prix maximum"
+                                className="w-24 bg-transparent text-sm outline-none placeholder:text-[var(--sf-muted)]"
+                            />
+                            <span className="text-xs text-[var(--sf-muted)]">{context.site.currency}</span>
+                        </label>
+                        <button type="button" aria-pressed={inStockOnly} onClick={() => { setInStockOnly((value) => !value); setPage(1); }} className={`inline-flex min-h-11 items-center rounded-[var(--sf-radius-pill)] border px-4 text-sm font-medium transition ${inStockOnly ? 'border-[var(--sf-accent)] bg-[var(--sf-accent)] text-[var(--sf-on-accent)]' : 'border-[var(--sf-border)] text-[var(--sf-text)] hover:border-[var(--sf-text)]'}`}>
+                            En stock seulement
+                        </button>
+                        {hasActiveFilters && (
+                            <button type="button" onClick={clearFilters} className="inline-flex min-h-11 items-center rounded-[var(--sf-radius-pill)] px-3 text-sm font-semibold text-[var(--sf-text)] underline underline-offset-4">
+                                Tout effacer
+                            </button>
+                        )}
+                    </div>
+                )}
+                {showFilters && categories.length > 0 && (
                     <div className="mt-4 flex gap-2 overflow-x-auto pb-2" role="group" aria-label="Filtrer par catégorie">
-                        {[{ name: null as string | null, label: 'Tout' }, ...categories.map((item) => ({ name: item.name as string | null, label: item.name }))].map((item) => (
-                            <button key={item.label} type="button" aria-pressed={category === item.name} onClick={() => { setCategory(item.name); setPage(1); }} className={`inline-flex min-h-10 shrink-0 items-center rounded-[var(--sf-radius-pill)] border px-4 text-sm font-medium transition ${category === item.name ? 'border-[var(--sf-accent)] bg-[var(--sf-accent)] text-[var(--sf-on-accent)]' : 'border-[var(--sf-border)] text-[var(--sf-text)] hover:border-[var(--sf-text)]'}`}>
+                        {[{ name: null as string | null, label: 'Tout', count: context.products.length }, ...categories.map((item) => ({ name: item.name as string | null, label: item.name, count: item.count }))].map((item) => (
+                            <button key={item.label} type="button" aria-pressed={category === item.name} onClick={() => { setCategory(item.name); setPage(1); }} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-[var(--sf-radius-pill)] border px-4 text-sm font-medium transition ${category === item.name ? 'border-[var(--sf-accent)] bg-[var(--sf-accent)] text-[var(--sf-on-accent)]' : 'border-[var(--sf-border)] text-[var(--sf-text)] hover:border-[var(--sf-text)]'}`}>
                                 {item.label}
+                                <span className={`text-xs ${category === item.name ? 'opacity-80' : 'text-[var(--sf-muted)]'}`}>{item.count}</span>
                             </button>
                         ))}
                     </div>
                 )}
                 <p className="mt-6 text-sm text-[var(--sf-muted)]" aria-live="polite">{filtered.length} produit{filtered.length > 1 ? 's' : ''}</p>
+                {truncated && (
+                    <p role="note" className="mt-3 rounded-[var(--sf-radius)] border border-[var(--sf-border)] bg-[var(--sf-surface)] p-3 text-sm text-[var(--sf-text)]">
+                        Catalogue très large : seuls {context.products.length} produits sur {truncated.total} sont affichés ici, et la recherche porte sur ces produits affichés. Contactez la boutique pour le reste du catalogue.
+                    </p>
+                )}
                 {visible.length === 0 ? (
                     <p className="mt-10 text-center text-sm text-[var(--sf-muted)]">Aucun produit ne correspond à votre recherche.</p>
                 ) : (

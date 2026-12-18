@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { resolveEcommerceModel } from '../../../lib/ecommerceThemes';
 import ThemeStorefront from '../../../storefront/ThemeStorefront';
@@ -10,6 +10,8 @@ import { OrderPaymentPanel, PaymentChoice, offeredPaymentMethod, paymentOptionsF
 import { usePersistentCart, useProductRoute } from '../../../storefront/productLinks';
 import { boxtalOrderSuccessMessage } from '../../../lib/boxtalShipping';
 import ShareProduct from '../../../storefront/ShareProduct';
+import { categoryCounts, filterCatalogProducts } from '../../../storefront/catalogSearch';
+import { checkoutFingerprint, checkoutKeyFor, type CheckoutKeyState } from '../../../storefront/checkout';
 import { Building2, Grid2X2, Heart, Mail, MapPin, Menu, MessageSquare, Minus, Phone, Plus, Search, Send, ShoppingBag, SlidersHorizontal, Trash2, X } from 'lucide-react';
 
 type PublicProduct = {
@@ -26,7 +28,6 @@ type PublicProduct = {
 
 type PublicSite = {
   slug: string;
-  store_id: string;
   name: string;
   logo_url?: string | null;
   address?: string | null;
@@ -51,6 +52,7 @@ type PublicSite = {
 type SitePayload = {
   site: PublicSite;
   products: PublicProduct[];
+  catalog?: { total: number; truncated: boolean };
   preview?: { expires_at?: string | null; source?: string; site_enabled?: boolean };
 };
 
@@ -123,6 +125,10 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [inStockOnly, setInStockOnly] = useState(false);
+  // Clé d'idempotence de la commande en cours : réessayer le même envoi exact ne crée pas de doublon.
+  const checkoutKey = useRef<CheckoutKeyState>(null);
   const [cart, setCart] = useState<Record<string, CartLine>>({});
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -188,26 +194,23 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [category, query]);
+  }, [category, query, maxPrice, inStockOnly]);
 
   const categories = useMemo(() => {
-    const values = new Set<string>();
-    for (const product of payload?.products || []) {
-      if (product.category) values.add(product.category);
-    }
-    return Array.from(values).sort((a, b) => a.localeCompare(b));
+    const counts = categoryCounts(payload?.products || []);
+    return Array.from(counts.keys()).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
   }, [payload?.products]);
+  const countsByCategory = useMemo(() => categoryCounts(payload?.products || []), [payload?.products]);
 
-  const filteredProducts = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return (payload?.products || []).filter((product) => {
-      const matchesCategory = category === 'all' || product.category === category;
-      const matchesQuery = !normalizedQuery || [product.name, product.description, product.category]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(normalizedQuery));
-      return matchesCategory && matchesQuery;
-    });
-  }, [category, payload?.products, query]);
+  const parsedMaxPrice = maxPrice.trim() === '' ? null : Number(maxPrice.replace(',', '.'));
+  const filteredProducts = useMemo(() => filterCatalogProducts(payload?.products || [], {
+    query,
+    category: category === 'all' ? null : category,
+    maxPrice: parsedMaxPrice !== null && Number.isFinite(parsedMaxPrice) && parsedMaxPrice >= 0 ? parsedMaxPrice : null,
+    inStockOnly,
+  }), [category, inStockOnly, parsedMaxPrice, payload?.products, query]);
+  const hasActiveFilters = Boolean(query.trim() || category !== 'all' || maxPrice.trim() || inStockOnly);
+  const clearFilters = () => { setQuery(''); setCategory('all'); setMaxPrice(''); setInStockOnly(false); };
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE));
   const visibleProducts = filteredProducts.slice((currentPage - 1) * PRODUCTS_PER_PAGE, currentPage * PRODUCTS_PER_PAGE);
@@ -353,24 +356,28 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
     }
     setSubmitting(true);
     try {
+      const body = {
+        customer_name: customerName.trim(),
+        customer_phone: customerPhone.trim() || null,
+        customer_email: customerEmail.trim() || null,
+        customer_address: customerAddress.trim() || (boxtalChoice ? [boxtalChoice.address.number, boxtalChoice.address.street, boxtalChoice.address.postal_code, boxtalChoice.address.city, boxtalChoice.address.country].filter(Boolean).join(' ') : null),
+        notes: notes.trim() || null,
+        items: cartLines.map((line) => ({ product_id: line.product.product_id, quantity: line.quantity })),
+        ...(provider === 'denkma' && denkma.choice ? { delivery: { provider: 'denkma', destination_session_id: denkma.choice.sessionId } } : boxtalChoice ? { delivery: boxtalChoice } : {}),
+        ...(paymentMethod ? { payment_method: paymentMethod } : {}),
+      };
+      const attempt = checkoutKeyFor(checkoutKey.current, checkoutFingerprint(body));
+      checkoutKey.current = attempt.state;
       const response = await fetch(`/api/public/ecommerce/${slug}/orders`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customer_name: customerName.trim(),
-          customer_phone: customerPhone.trim() || null,
-          customer_email: customerEmail.trim() || null,
-          customer_address: customerAddress.trim() || (boxtalChoice ? [boxtalChoice.address.number, boxtalChoice.address.street, boxtalChoice.address.postal_code, boxtalChoice.address.city, boxtalChoice.address.country].filter(Boolean).join(' ') : null),
-          notes: notes.trim() || null,
-          items: cartLines.map((line) => ({ product_id: line.product.product_id, quantity: line.quantity })),
-          ...(provider === 'denkma' && denkma.choice ? { delivery: { provider: 'denkma', destination_session_id: denkma.choice.sessionId } } : boxtalChoice ? { delivery: boxtalChoice } : {}),
-          ...(paymentMethod ? { payment_method: paymentMethod } : {}),
-        }),
+        headers: { 'Content-Type': 'application/json', 'X-Idempotency-Key': attempt.key },
+        body: JSON.stringify(body),
       });
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data?.detail || "Impossible d'envoyer la commande.");
       }
+      checkoutKey.current = null;
       if (paymentOptions && data.payment_token) {
         placedOrder.place({
           orderId: data.order_id,
@@ -698,9 +705,9 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                 aria-label="Filtrer par catégorie"
                 className="bg-transparent font-black outline-none"
               >
-                <option value="all">Toutes les catégories</option>
+                <option value="all">Toutes les catégories ({payload?.products.length || 0})</option>
                 {categories.map((value) => (
-                  <option key={value} value={value}>{value}</option>
+                  <option key={value} value={value}>{value} ({countsByCategory.get(value) || 0})</option>
                 ))}
               </select>
             </label>
@@ -708,6 +715,36 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
             <button type="button" className="flex h-14 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-black text-slate-700 shadow-sm">
               <SlidersHorizontal className="h-5 w-5" />
               Filtres
+            </button>
+          )}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <label className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 shadow-sm">
+            Prix max.
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              value={maxPrice}
+              onChange={(event) => setMaxPrice(event.target.value)}
+              placeholder="Sans limite"
+              aria-label="Prix maximum"
+              className="w-24 bg-transparent font-medium outline-none placeholder:text-slate-400"
+            />
+            <span className="text-xs text-slate-400">{currency}</span>
+          </label>
+          <button
+            type="button"
+            aria-pressed={inStockOnly}
+            onClick={() => setInStockOnly((value) => !value)}
+            className={`inline-flex h-11 items-center rounded-xl border px-4 text-sm font-black shadow-sm ${inStockOnly ? 'text-white' : 'border-slate-200 bg-white text-slate-700'}`}
+            style={inStockOnly ? { borderColor: brandColor, backgroundColor: brandColor, color: brandOnColor } : undefined}
+          >
+            En stock seulement
+          </button>
+          {hasActiveFilters && (
+            <button type="button" onClick={clearFilters} className="inline-flex h-11 items-center px-2 text-sm font-black text-slate-700 underline underline-offset-4">
+              Tout effacer
             </button>
           )}
         </div>
@@ -722,6 +759,11 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
             </p>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">50 produits par page</p>
           </div>
+          {payload?.catalog?.truncated && (
+            <p role="note" className="mb-4 rounded-xl border border-slate-200 bg-white p-3 text-sm font-medium text-slate-700">
+              Catalogue très large : seuls {payload.products.length} produits sur {payload.catalog.total} sont affichés ici, et la recherche porte sur ces produits affichés. Contactez la boutique pour le reste du catalogue.
+            </p>
+          )}
           {filteredProducts.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-600">
               Aucun produit disponible pour cette recherche.
@@ -994,7 +1036,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                 className={`w-full rounded-xl border px-4 py-3 text-left text-sm font-black ${category === 'all' ? '' : 'border-slate-200 text-slate-700'}`}
                 style={category === 'all' ? { borderColor: brandColor, backgroundColor: brandColor, color: brandOnColor } : undefined}
               >
-                Tous les produits
+                Tous les produits ({payload?.products.length || 0})
               </button>
               {categories.map((value) => (
                 <button
@@ -1007,7 +1049,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                   className={`w-full rounded-xl border px-4 py-3 text-left text-sm font-black ${category === value ? '' : 'border-slate-200 text-slate-700'}`}
                   style={category === value ? { borderColor: brandColor, backgroundColor: brandColor, color: brandOnColor } : undefined}
                 >
-                  {value}
+                  {value} ({countsByCategory.get(value) || 0})
                 </button>
               ))}
             </div>

@@ -14,11 +14,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import ecommerce_catalog  # noqa: E402
 from ecommerce_catalog import (  # noqa: E402
+    PUBLIC_PURCHASE_CAP,
     PublicCatalog,
     decode_embedded_image,
     image_kind,
     is_valid_product_id,
     product_image_path,
+    sales_rank_scores,
 )
 from fake_mongo import FakeDatabase  # noqa: E402
 
@@ -146,9 +148,31 @@ class CatalogTests(unittest.TestCase):
         ]))
         result = run(self.catalog.list_products("owner", "store", False, "ma-boutique"))
         by_id = {item["product_id"]: item for item in result["products"]}
-        self.assertEqual(by_id["prod_c"]["sales_count"], 4)
+        # Rang de ventes, jamais le nombre exact vendu (4 vendus ne donnent pas 4).
+        self.assertEqual(by_id["prod_c"]["sales_count"], 1)
         self.assertEqual(by_id["prod_a"]["sales_count"], 0)
         self.assertIn("created_at", by_id["prod_c"])
+
+    def test_hidden_stock_quantity_becomes_a_constant_purchase_cap(self):
+        # Stock réel 3 pour tous : le plafond public est le même, sans révéler le 3.
+        result = run(self.catalog.list_products("owner", "store", True, "ma-boutique", show_stock_quantity=False))
+        by_id = {item["product_id"]: item for item in result["products"]}
+        self.assertEqual(by_id["prod_a"]["quantity"], PUBLIC_PURCHASE_CAP)
+        self.assertTrue(by_id["prod_a"]["available"])
+        # Rupture affichée : quantité 0, toujours indisponible.
+        self.assertEqual(by_id["prod_d"]["quantity"], 0)
+        self.assertFalse(by_id["prod_d"]["available"])
+        single = run(self.catalog.get_product("owner", "store", False, "ma-boutique", "prod_b", show_stock_quantity=False))
+        self.assertEqual(single["quantity"], PUBLIC_PURCHASE_CAP)
+        # Réglage activé : quantité exacte inchangée.
+        shown = run(self.catalog.list_products("owner", "store", False, "ma-boutique"))
+        self.assertEqual({item["product_id"]: item for item in shown["products"]}["prod_a"]["quantity"], 3)
+
+
+class SalesRankTests(unittest.TestCase):
+    def test_rank_keeps_order_and_ties_without_the_exact_counts(self):
+        scores = sales_rank_scores({"a": 100, "b": 4, "c": 4, "d": 1, "e": 0})
+        self.assertEqual(scores, {"a": 3, "b": 2, "c": 2, "d": 1, "e": 0})
 
 
 class HelperTests(unittest.TestCase):
