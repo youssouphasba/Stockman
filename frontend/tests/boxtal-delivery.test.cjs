@@ -449,13 +449,14 @@ test('Reference rates warn, without blocking, when customer fees are below the e
   assert.equal(s.boxtalReferenceRateAt(pricedCatalog[0], 3), null);
   assert.equal(s.boxtalReferenceRateAt(pricedCatalog[3], 1), null);
 
-  // Les deux écrans affichent coût par offre, avertissement et note HT/datée.
+  // Les deux écrans affichent avertissement et note HT/datée ; les coûts vivent
+  // dans la grille séparée, plus sous chaque offre (écran court).
   for (const file of ['frontend/components/BoxtalSettingsCard.tsx', 'web-app/src/components/BoxtalSettingsPanel.tsx']) {
     const source = read(file);
     assert.match(source, /boxtalGridWarnings\(draft, catalog\)/, file);
     assert.match(source, /boxtalGridBeyondNotes\(draft, catalog\)/, file);
-    assert.match(source, /referenceCostText\(offer\)/, file);
-    for (const key of ['reference_cost', 'reference_not_public', 'reference_partial', 'reference_beyond', 'reference_note', 'grid_warning', 'grid_warning_partial', 'grid_beyond_note']) {
+    assert.doesNotMatch(source, /referenceCostText/, file);
+    for (const key of ['reference_note', 'grid_warning', 'grid_warning_partial', 'grid_beyond_note']) {
       assert.ok(source.includes(`boxtal_settings.${key}`), `${file} ${key}`);
     }
   }
@@ -551,4 +552,35 @@ test('No delivery price in an empty cart, on either storefront', () => {
   assert.match(theme, /const deliveryFee = commerce\.lines\.length === 0 \? 0 : provider === 'denkma' \? \(denkma\.choice \? denkma\.fee : 0\) : provider === 'boxtal' \? \(boxtal\.selected \? boxtal\.fee : 0\) : 0;/);
   // Le formulaire thème, total compris, ne s'affiche qu'avec au moins un produit.
   assert.match(theme, /\{commerce\.lines\.length > 0 && \(\s*<form/);
+});
+
+test('Boxtal settings stay short: searchable categories, grouped offers, folded sections', () => {
+  const s = loadShipping();
+  const categories = [
+    { code: 'vetements', label: 'Vêtements et accessoires' },
+    { code: 'livres', label: 'Livres' },
+    { code: 'jouets', label: 'Jouets' },
+  ];
+  // Recherche insensible aux accents, choix en tête, liste bornée.
+  assert.equal(s.filterBoxtalCategories(categories, 'vetement', '').visible.map((c) => c.code).join(','), 'vetements');
+  assert.equal(s.filterBoxtalCategories(categories, '', 'jouets', 2).visible[0].code, 'jouets');
+  assert.equal(s.filterBoxtalCategories(categories, '', '', 2).hiddenCount, 1);
+  const groups = s.groupBoxtalOffersForSettings([
+    { code: 'r2', label: 'Relais B', mode: 'relay' },
+    { code: 'r1', label: 'Relais A', mode: 'relay', platform_enabled: false },
+    { code: 'h1', label: 'Domicile A', mode: 'home' },
+  ], ['r2']);
+  assert.equal(groups.map((g) => [g.mode, g.available.map((o) => o.code).join('+'), g.locked.map((o) => o.code).join('+'), g.selectedCount].join(':')).join('|'),
+    'relay:r2:r1:1|home:h1::0');
+  // Mobile et web : résumé, sections repliées, recherche, verrouillées repliées,
+  // coûts seulement dans la grille séparée (plus sous chaque offre).
+  for (const file of ['frontend/components/BoxtalSettingsCard.tsx', 'web-app/src/components/BoxtalSettingsPanel.tsx']) {
+    const src = read(file);
+    assert.match(src, /summary_title/);
+    assert.match(src, /filterBoxtalCategories\(categories/);
+    assert.match(src, /groupBoxtalOffersForSettings\(catalog, draft\.offers\)/);
+    assert.match(src, /offers_locked_show/);
+    assert.match(src, /costs_show_all/);
+    assert.doesNotMatch(src, /referenceCostText/);
+  }
 });
