@@ -345,7 +345,7 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
     if (provider === 'boxtal' && !boxtalChoice) {
       setError(boxtal.selected?.mode === 'relay' && !boxtal.parcelPoint && boxtal.addressMissing.length === 0
         ? 'Choisissez votre point relais Boxtal dans la liste.'
-        : 'Complétez votre adresse de livraison Boxtal : prénom, nom, numéro, rue, code postal, ville, pays, téléphone et e-mail.');
+        : 'Complétez vos coordonnées et votre adresse de livraison Boxtal : prénom et nom, téléphone, e-mail, numéro, rue, code postal, ville et pays.');
       return;
     }
     setSubmitting(true);
@@ -508,9 +508,9 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
       )}
 
       <div className="space-y-3">
-        <input value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Nom complet" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
-        <input value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder={provider === 'denkma' ? 'Téléphone (obligatoire pour le livreur)' : 'Téléphone'} type="tel" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
-        <input value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} placeholder="Email" type="email" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
+        <input value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder={provider === 'boxtal' ? 'Prénom et nom' : 'Nom complet'} autoComplete="name" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
+        <input value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder={provider === 'denkma' ? 'Téléphone (obligatoire pour le livreur)' : provider === 'boxtal' ? 'Téléphone (obligatoire pour la livraison)' : 'Téléphone'} type="tel" autoComplete="tel" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
+        <input value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} placeholder={provider === 'boxtal' ? 'E-mail (obligatoire pour le suivi)' : 'Email'} type="email" autoComplete="email" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
         {denkma.available || denkma.loading || boxtal.available || boxtal.loading ? (
           <div className="space-y-3">
             {bothProviders && (
@@ -521,7 +521,7 @@ function StockmanBasicStorefront({ slug, previewToken }: { slug: string; preview
               </div>
             )}
             {provider === 'boxtal' ? (
-              <BoxtalDeliveryPicker delivery={boxtal} variant="basic" format={(amount) => formatAmount(amount, currency)} itemsTotal={cartTotal} contact={{ name: customerName, phone: customerPhone, email: customerEmail }} onContactChange={(contact) => { setCustomerName(contact.name); setCustomerPhone(contact.phone); setCustomerEmail(contact.email); }} />
+              <BoxtalDeliveryPicker delivery={boxtal} variant="basic" format={(amount) => formatAmount(amount, currency)} itemsTotal={cartTotal} contact={{ name: customerName, phone: customerPhone, email: customerEmail }} />
             ) : (
               <DenkmaDeliveryPicker delivery={denkma} variant="basic" format={(amount) => formatAmount(amount, currency)} />
             )}
