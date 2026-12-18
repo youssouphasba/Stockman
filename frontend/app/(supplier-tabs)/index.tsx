@@ -13,7 +13,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import { supplierDashboard, SupplierDashboardData } from '../../services/api';
+import { supplierDashboard, supplierRelation, SupplierDashboardData, SupplierLinkRequest, SupplierNotification } from '../../services/api';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTheme } from '../../contexts/ThemeContext';
 import { formatNumber } from '../../utils/format';
@@ -35,17 +35,24 @@ export default function SupplierDashboard() {
   const { t } = useTranslation();
   const [data, setData] = useState<SupplierDashboardData | null>(null);
   const [ratings, setRatings] = useState<RatingRecord[]>([]);
+  const [linkRequests, setLinkRequests] = useState<SupplierLinkRequest[]>([]);
+  const [notifications, setNotifications] = useState<SupplierNotification[]>([]);
+  const [linkBusy, setLinkBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
-      const [dashboardResult, ratingsResult] = await Promise.all([
+      const [dashboardResult, ratingsResult, linkResult, notifResult] = await Promise.all([
         supplierDashboard.get(),
         supplierDashboard.getRatings(),
+        supplierRelation.linkRequests().catch(() => ({ items: [], total: 0 })),
+        supplierRelation.notifications().catch(() => ({ items: [], unread: 0 })),
       ]);
       setData(dashboardResult);
       setRatings(ratingsResult);
+      setLinkRequests(linkResult.items);
+      setNotifications(notifResult.items.slice(0, 5));
     } catch {
       // ignore
     } finally {
@@ -98,6 +105,73 @@ export default function SupplierDashboard() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.secondary} />}
       >
         <Text style={styles.pageTitle}>{t('supplier.dashboard_title')}</Text>
+
+        {/* Demandes de rattachement : rien n'est lié sans l'accord du fournisseur */}
+        {linkRequests.length > 0 && (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t('suppliers.link_requests_title')}</Text>
+            <Text style={styles.emptyText}>{t('suppliers.link_requests_desc')}</Text>
+            {linkRequests.map((request) => (
+              <View key={request.supplier_id} style={styles.orderRow}>
+                <View style={styles.orderInfo}>
+                  <Text style={styles.orderId}>{request.store_name || request.merchant_name}</Text>
+                  <Text style={styles.orderDate}>{request.merchant_name}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
+                  <TouchableOpacity
+                    disabled={linkBusy === request.supplier_id}
+                    onPress={async () => {
+                      setLinkBusy(request.supplier_id);
+                      try {
+                        await supplierRelation.acceptLinkRequest(request.supplier_id);
+                        setLinkRequests((prev) => prev.filter((r) => r.supplier_id !== request.supplier_id));
+                        loadData();
+                      } catch { /* demande déjà traitée */ } finally { setLinkBusy(null); }
+                    }}
+                    style={{ backgroundColor: colors.success, borderRadius: BorderRadius.md, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm }}
+                  >
+                    <Text style={{ color: '#fff', fontWeight: '700', fontSize: FontSize.sm }}>
+                      {t('suppliers.link_request_accept')}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    disabled={linkBusy === request.supplier_id}
+                    onPress={async () => {
+                      setLinkBusy(request.supplier_id);
+                      try {
+                        await supplierRelation.declineLinkRequest(request.supplier_id);
+                        setLinkRequests((prev) => prev.filter((r) => r.supplier_id !== request.supplier_id));
+                      } catch { /* demande déjà traitée */ } finally { setLinkBusy(null); }
+                    }}
+                    style={{ borderColor: colors.danger, borderWidth: 1, borderRadius: BorderRadius.md, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm }}
+                  >
+                    <Text style={{ color: colors.danger, fontWeight: '700', fontSize: FontSize.sm }}>
+                      {t('suppliers.link_request_decline')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* Notifications de la relation : commandes, messages, factures */}
+        {notifications.length > 0 && (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t('suppliers.notifications_title')}</Text>
+            {notifications.map((notification) => (
+              <View key={notification.notification_id} style={styles.orderRow}>
+                <View style={styles.orderInfo}>
+                  <Text style={styles.orderId}>{notification.title}</Text>
+                  <Text style={styles.orderDate}>{notification.body}</Text>
+                </View>
+                {!notification.is_read && (
+                  <Ionicons name="ellipse" size={10} color={colors.primary} />
+                )}
+              </View>
+            ))}
+          </View>
+        )}
 
         {/* KPIs */}
         <View style={styles.kpiRow}>

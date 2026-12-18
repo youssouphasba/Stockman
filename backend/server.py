@@ -118,6 +118,7 @@ from ecommerce_catalog import PRODUCT_ID_PATTERN, PublicCatalog
 import finance_report
 import invoice_legal
 import supplier_reliability
+import supplier_relation
 from ecommerce_payment import EcommercePaymentService, PaymentError
 from services.pricing import (
     DEFAULT_COUNTRY_CODE,
@@ -3432,11 +3433,14 @@ async def get_supplier_invite_info(token: str):
     # Get the merchant info
     merchant = await db.users.find_one({"user_id": supplier["user_id"]}, {"_id": 0, "name": 1, "email": 1})
     store = await db.stores.find_one({"user_id": supplier["user_id"]}, {"_id": 0, "name": 1})
+    state = supplier_relation.invitation_state(supplier)
     return {
         "supplier_name": supplier.get("contact_name") or supplier.get("name"),
         "merchant_name": (merchant or {}).get("name", "Un commerçant"),
         "store_name": (store or {}).get("name"),
         "already_linked": bool(supplier.get("linked_user_id")),
+        "invitation_state": state,
+        "invitation_expires_at": supplier.get("invitation_expires_at"),
     }
 
 app.include_router(public_router)
@@ -4850,6 +4854,367 @@ class SecurityEvent(BaseModel):
 
 # ... (Previous code)
 
+
+# ===================== RELATION FOURNISSEUR (BLOC 2) =====================
+# Une seule invitation par fiche, un rattachement seulement après
+# vérification de l'identifiant et consentement du fournisseur, et des
+# notifications des deux côtés. La fiche manuelle et le compte connecté
+# ne font qu'un : la commande du commerçant arrive chez le fournisseur.
+
+class SupplierLinkConsent(BaseModel):
+    consent: bool = False
+
+class SupplierInvitationAccept(BaseModel):
+    token: str
+    consent: bool = False
+
+
+def _supplier_invitation_payload(fiche: Dict[str, Any]) -> Dict[str, Any]:
+    state = supplier_relation.invitation_state(fiche)
+    payload: Dict[str, Any] = {
+        "invitation_state": state,
+        "linked": bool(fiche.get("linked_user_id")),
+        "invitation_sent_at": fiche.get("invitation_sent_at"),
+        "invitation_expires_at": fiche.get("invitation_expires_at"),
+        "invitation_accepted_at": fiche.get("invitation_accepted_at"),
+    }
+    if state == supplier_relation.INVITATION_SENT and fiche.get("invitation_token"):
+        payload["link"] = f"https://stockman.pro/invite/supplier?token={fiche['invitation_token']}"
+    return payload
+
+
+async def _notify_supplier_event(
+    recipient_user_id: Optional[str],
+    event: str,
+    *,
+    actor_name: str = "",
+    order_id: str = "",
+    invoice_number: str = "",
+    data: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Notification durable (lisible dans l'app) + push, pour un événement
+    de la relation fournisseur. L'appelant a déjà vérifié la relation :
+    aucun contrôle « même organisation » ici, commerçant et fournisseur
+    sont deux comptes distincts par construction."""
+    if not recipient_user_id:
+        return
+    title, body = supplier_relation.notification_copy(
+        event, order_id=order_id, actor_name=actor_name, invoice_number=invoice_number)
+    payload = {"type": f"supplier_{event}", "order_id": order_id or None, **(data or {})}
+    try:
+        await db.supplier_notifications.insert_one({
+            "notification_id": f"snot_{uuid.uuid4().hex[:12]}",
+            "user_id": recipient_user_id,
+            "event": event,
+            "title": title,
+            "body": body,
+            "data": payload,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc),
+        })
+    except Exception as exc:
+        logger.warning(f"Notification fournisseur non enregistrée ({event}): {exc}")
+    try:
+        await notification_service.notify_user(db, recipient_user_id, title, body, payload)
+    except Exception as exc:
+        logger.warning(f"Push fournisseur non envoyé ({event}): {exc}")
+
+
+async def _send_supplier_invitation_email(fiche: Dict[str, Any], merchant: User, link: str) -> bool:
+    email = supplier_relation.normalize_email(fiche.get("email"))
+    if not email:
+        return False
+    store = await db.stores.find_one({"store_id": merchant.active_store_id}, {"_id": 0, "name": 1})
+    store_name = (store or {}).get("name") or merchant.name
+    supplier_name = fiche.get("contact_name") or fiche.get("name") or ""
+    subject = f"{merchant.name} vous invite sur Stockman"
+    html_body = f"""
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="background: linear-gradient(135deg, #0F172A, #1E293B); padding: 30px; border-radius: 12px; text-align: center; margin-bottom: 24px;">
+            <h1 style="color: #3B82F6; margin: 0; font-size: 28px;">Stockman</h1>
+        </div>
+        <h2 style="color: #1E293B;">Bonjour {supplier_name},</h2>
+        <p style="color: #475569; font-size: 16px; line-height: 1.6;">
+            <strong>{merchant.name}</strong> ({store_name}) vous a ajouté comme fournisseur sur <strong>Stockman</strong>.
+            En acceptant cette invitation, vous recevrez ses bons de commande directement dans votre compte fournisseur,
+            vous pourrez les accepter, les expédier et discuter avec lui.
+        </p>
+        <div style="text-align: center; margin: 30px 0;">
+            <a href="{link}" style="background-color: #3B82F6; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px; display: inline-block;">
+                Accepter l'invitation
+            </a>
+        </div>
+        <p style="color: #94A3B8; font-size: 13px; text-align: center;">
+            Ce lien est personnel et valable {supplier_relation.INVITATION_TTL_DAYS} jours.
+            Si vous n'attendiez pas cette invitation, ignorez ce message.
+        </p>
+    </div>
+    """
+    text_body = (
+        f"Bonjour {supplier_name},\n\n"
+        f"{merchant.name} ({store_name}) vous a ajouté comme fournisseur sur Stockman.\n"
+        f"Acceptez l'invitation pour recevoir ses commandes dans votre compte fournisseur :\n{link}\n\n"
+        f"Ce lien est personnel et valable {supplier_relation.INVITATION_TTL_DAYS} jours."
+    )
+    result = await notification_service.send_email_notification(
+        [email], subject, html_body, text_body=text_body)
+    return result is not None
+
+
+async def _issue_supplier_invitation(
+    fiche: Dict[str, Any], merchant: User, *, send_email: bool = True, rotate: bool = True,
+) -> Dict[str, Any]:
+    """Émet l'invitation unique de la fiche (ou renvoie celle en cours).
+
+    Un renvoi remplace le jeton : l'ancien lien cesse de fonctionner.
+    Une fiche déjà rattachée n'a plus d'invitation à émettre.
+    """
+    if fiche.get("linked_user_id"):
+        return {**_supplier_invitation_payload(fiche), "email_sent": False}
+    if fiche.get("invitation_status") == supplier_relation.INVITATION_PENDING_VERIFICATION:
+        # Déjà acceptée : émettre un nouveau lien annulerait le
+        # rattachement en cours de vérification.
+        return {**_supplier_invitation_payload(fiche), "email_sent": False}
+    if not rotate and supplier_relation.invitation_is_usable(fiche):
+        return {**_supplier_invitation_payload(fiche), "email_sent": False}
+    now = datetime.now(timezone.utc)
+    token = uuid.uuid4().hex
+    expires_at = now + timedelta(days=supplier_relation.INVITATION_TTL_DAYS)
+    await db.suppliers.update_one(
+        {"supplier_id": fiche["supplier_id"]},
+        {"$set": {
+            "invitation_token": token,
+            "invitation_sent": True,
+            "invitation_status": supplier_relation.INVITATION_SENT,
+            "invitation_sent_at": now,
+            "invitation_expires_at": expires_at,
+            "invitation_pending_user_id": None,
+            "updated_at": now,
+        }},
+    )
+    # L'ancien système d'invitations séparées est éteint pour cette fiche :
+    # un seul lien vivant à la fois.
+    await db.supplier_invitations.update_many(
+        {"manual_supplier_id": fiche["supplier_id"], "status": "pending"},
+        {"$set": {"status": "expired"}},
+    )
+    fiche = {**fiche, "invitation_token": token, "invitation_sent": True,
+             "invitation_status": supplier_relation.INVITATION_SENT,
+             "invitation_sent_at": now, "invitation_expires_at": expires_at,
+             "invitation_pending_user_id": None}
+    payload = _supplier_invitation_payload(fiche)
+    payload["email_sent"] = False
+    if send_email and fiche.get("email"):
+        try:
+            payload["email_sent"] = await _send_supplier_invitation_email(
+                fiche, merchant, payload["link"])
+        except Exception as exc:
+            logger.warning(f"Email d'invitation fournisseur non envoyé: {exc}")
+    return payload
+
+
+async def _link_supplier_fiche(
+    fiche: Dict[str, Any], supplier_user_id: str, via: str,
+) -> Optional[Dict[str, Any]]:
+    """Rattache la fiche au compte fournisseur, une seule fois.
+
+    La revendication atomique sur « pas encore rattachée » empêche deux
+    comptes de prendre la même fiche ; le commerçant est prévenu.
+    """
+    now = datetime.now(timezone.utc)
+    linked = await db.suppliers.find_one_and_update(
+        {"supplier_id": fiche["supplier_id"],
+         "$or": [{"linked_user_id": {"$exists": False}},
+                 {"linked_user_id": None}, {"linked_user_id": ""}]},
+        {"$set": {
+            "linked_user_id": supplier_user_id,
+            "is_connected": True,
+            "invitation_status": supplier_relation.INVITATION_ACCEPTED,
+            "invitation_accepted_at": now,
+            "invitation_pending_user_id": None,
+            "link_via": via,
+            "updated_at": now,
+        }},
+        return_document=True,
+    )
+    if not linked:
+        return None
+    profile = await db.supplier_profiles.find_one(
+        {"user_id": supplier_user_id}, {"_id": 0, "company_name": 1})
+    supplier_user = await db.users.find_one(
+        {"user_id": supplier_user_id}, {"_id": 0, "name": 1})
+    await _notify_supplier_event(
+        fiche.get("user_id"), "supplier_linked",
+        actor_name=(profile or {}).get("company_name") or (supplier_user or {}).get("name") or fiche.get("name") or "",
+        data={"supplier_id": fiche["supplier_id"]},
+    )
+    linked.pop("_id", None)
+    return linked
+
+
+async def _complete_pending_invitation_for_supplier(user_doc: Dict[str, Any]) -> int:
+    """Termine un rattachement consenti par invitation dès que le compte
+    fournisseur est vérifié. Avant vérification, rien n'est rattaché."""
+    if not user_doc or user_doc.get("role") != "supplier" \
+            or not supplier_relation.account_is_verified(user_doc):
+        return 0
+    pending = await db.suppliers.find(
+        {"invitation_pending_user_id": user_doc["user_id"],
+         "invitation_status": supplier_relation.INVITATION_PENDING_VERIFICATION},
+        {"_id": 0},
+    ).to_list(20)
+    completed = 0
+    for fiche in pending:
+        if await _link_supplier_fiche(fiche, user_doc["user_id"], "invitation"):
+            completed += 1
+    if completed:
+        await db.users.update_one(
+            {"user_id": user_doc["user_id"]},
+            {"$set": {"pending_supplier_invitation_id": None}})
+    return completed
+
+
+def _phone_variants(phone: Any) -> List[str]:
+    normalized = supplier_relation.normalize_phone(phone)
+    if not normalized:
+        return []
+    variants = {str(phone or "").strip(), normalized}
+    if len(normalized) == 9:
+        variants.update({f"+221{normalized}", f"221{normalized}", f"00221{normalized}",
+                         f"+221 {normalized[:2]} {normalized[2:5]} {normalized[5:7]} {normalized[7:]}"})
+    return [v for v in variants if v]
+
+
+async def _link_request_fiches(user_doc: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Fiches manuelles qui désignent ce fournisseur par un identifiant
+    vérifié, pas encore rattachées et non refusées par lui."""
+    if not user_doc or user_doc.get("role") != "supplier":
+        return []
+    conditions: List[Dict[str, Any]] = []
+    email = supplier_relation.normalize_email(user_doc.get("email"))
+    if email and user_doc.get("is_email_verified"):
+        conditions.append({"email_normalized": email})
+        conditions.append({"email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}})
+    phone = supplier_relation.normalize_phone(user_doc.get("phone"))
+    if phone and user_doc.get("is_phone_verified"):
+        conditions.append({"phone_normalized": phone})
+        conditions.append({"phone": {"$in": _phone_variants(user_doc.get("phone"))}})
+    if not conditions:
+        return []
+    candidates = await db.suppliers.find(
+        {"is_active": True,
+         "$and": [{"$or": conditions},
+                  {"$or": [{"linked_user_id": {"$exists": False}},
+                           {"linked_user_id": None}, {"linked_user_id": ""}]}]},
+        {"_id": 0},
+    ).to_list(100)
+    # Refiltre en mémoire sur la correspondance vérifiée exacte : la
+    # requête ne sert qu'à ramener les candidates.
+    requests = []
+    for fiche in candidates:
+        if fiche.get("linked_user_id") or fiche.get("is_active") is False:
+            continue
+        if user_doc["user_id"] in (fiche.get("link_declined_user_ids") or []):
+            continue
+        if supplier_relation.verified_identity_matches(fiche, user_doc):
+            requests.append(fiche)
+    return requests
+
+
+async def _fiche_pending_consent(fiche: Dict[str, Any]) -> bool:
+    """Un compte fournisseur vérifié correspond-il à cette fiche, en
+    attente de son accord ? Le commerçant voit l'état, pas les données
+    du compte tant que le fournisseur n'a pas accepté."""
+    if fiche.get("linked_user_id"):
+        return False
+    conditions: List[Dict[str, Any]] = []
+    email = supplier_relation.normalize_email(fiche.get("email"))
+    if email:
+        conditions.append({"email": email, "is_email_verified": True})
+    phone_variants = _phone_variants(fiche.get("phone"))
+    if phone_variants:
+        conditions.append({"phone": {"$in": phone_variants}, "is_phone_verified": True})
+    if not conditions:
+        return False
+    candidates = await db.users.find(
+        {"role": "supplier", "$or": conditions}, {"_id": 0}).to_list(10)
+    return any(
+        supplier_relation.verified_identity_matches(fiche, candidate)
+        and candidate["user_id"] not in (fiche.get("link_declined_user_ids") or [])
+        for candidate in candidates
+    )
+
+
+async def _enrich_supplier_fiche(fiche: Dict[str, Any]) -> Dict[str, Any]:
+    """Fiche telle que le commerçant la voit : état d'invitation, accord
+    en attente, profil public du fournisseur rattaché."""
+    enriched = Supplier(**{k: v for k, v in fiche.items() if k != "_id"}).model_dump()
+    enriched.update(_supplier_invitation_payload(fiche))
+    enriched.pop("link", None)
+    enriched["pending_consent"] = await _fiche_pending_consent(fiche)
+    linked_id = fiche.get("linked_user_id")
+    if linked_id:
+        profile = await db.supplier_profiles.find_one({"user_id": linked_id}, {"_id": 0})
+        enriched["marketplace_profile"] = supplier_reliability.public_supplier_profile(profile)
+    else:
+        enriched["marketplace_profile"] = None
+    return enriched
+
+
+
+async def _find_or_link_marketplace_fiche(
+    owner_id: str, supplier_user_id: str, profile: Dict[str, Any], user: User,
+) -> Dict[str, Any]:
+    """Fiche unique du commerçant pour ce fournisseur connecté.
+
+    Si le commerçant avait déjà une fiche manuelle pour ce fournisseur
+    (même email ou même téléphone que son profil publié), c'est cette
+    fiche qui est rattachée : pas de doublon, l'historique reste dessus.
+    Sinon une fiche rattachée est créée depuis le profil.
+    """
+    existing = await db.suppliers.find_one(
+        {"user_id": owner_id, "linked_user_id": supplier_user_id}, {"_id": 0})
+    if existing:
+        return existing
+    conditions: List[Dict[str, Any]] = []
+    email = supplier_relation.normalize_email(profile.get("email"))
+    phone = supplier_relation.normalize_phone(profile.get("phone"))
+    if email:
+        conditions.append({"email_normalized": email})
+        conditions.append({"email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}})
+    if phone:
+        conditions.append({"phone_normalized": phone})
+        conditions.append({"phone": {"$in": _phone_variants(profile.get("phone"))}})
+    if conditions:
+        manual = await db.suppliers.find_one(
+            {"user_id": owner_id, "is_active": True, "$or": conditions}, {"_id": 0})
+        if manual and not manual.get("linked_user_id"):
+            linked = await _link_supplier_fiche(manual, supplier_user_id, "marketplace")
+            if linked:
+                return linked
+    supplier = Supplier(
+        user_id=owner_id,
+        store_id=user.active_store_id,
+        name=profile.get("company_name") or "Fournisseur marketplace",
+        contact_name=profile.get("company_name") or None,
+        email=profile.get("email") or None,
+        phone=profile.get("phone") or None,
+        address=profile.get("address") or None,
+        notes=profile.get("description") or "Ajouté automatiquement depuis le marketplace",
+        products_supplied=", ".join([c for c in (profile.get("categories") or []) if c]),
+        delivery_delay=f"{profile.get('average_delivery_days')} jours" if profile.get("average_delivery_days") else "",
+        linked_user_id=supplier_user_id,
+        is_connected=True,
+        source="marketplace",
+        invitation_status=supplier_relation.INVITATION_ACCEPTED,
+        invitation_accepted_at=datetime.now(timezone.utc),
+        link_via="marketplace",
+        email_normalized=email or None,
+        phone_normalized=phone or None,
+    )
+    doc = supplier.model_dump()
+    await db.suppliers.insert_one(doc)
+    return doc
 
 # ===================== AUTH HELPERS =====================
 
@@ -20358,6 +20723,19 @@ class Supplier(BaseModel):
     payment_conditions: str = ""  # ex: "À la livraison"
     invitation_token: Optional[str] = Field(default_factory=lambda: uuid.uuid4().hex)
     invitation_sent: bool = False
+    # Relation avec un compte fournisseur connecté (bloc 2) : la fiche
+    # manuelle et le compte ne font qu'un après vérification et consentement.
+    linked_user_id: Optional[str] = None
+    is_connected: bool = False
+    source: Optional[str] = None
+    invitation_status: str = "none"  # none, sent, pending_verification, accepted, expired
+    invitation_sent_at: Optional[datetime] = None
+    invitation_expires_at: Optional[datetime] = None
+    invitation_accepted_at: Optional[datetime] = None
+    invitation_pending_user_id: Optional[str] = None
+    link_via: Optional[str] = None  # invitation, consentement, marketplace
+    email_normalized: Optional[str] = None
+    phone_normalized: Optional[str] = None
     is_active: bool = True
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -20425,6 +20803,7 @@ class OrderItem(BaseModel):
     quantity: int
     unit_price: float
     total_price: float
+    source: str = "catalog"  # "catalog" (catalogue fournisseur) ou "merchant" (inventaire commerçant)
 
 class OrderCreate(BaseModel):
     supplier_id: str
@@ -20984,23 +21363,11 @@ async def register(request: Request, user_data: UserCreate, response: Response):
             )
             await db.supplier_profiles.insert_one(profile.model_dump())
 
-            # 2) Auto-link with existing manual suppliers by email OR phone
-            match_conditions = [
-                {"email": user_data.email, "linked_user_id": {"$exists": False}}
-            ]
-            if supplier_phone:
-                match_conditions.append(
-                    {"phone": supplier_phone, "linked_user_id": {"$exists": False}}
-                )
-            manual_suppliers = await db.suppliers.find(
-                {"$or": match_conditions},
-                {"_id": 0}
-            ).to_list(100)
-            for ms in manual_suppliers:
-                await db.suppliers.update_one(
-                    {"supplier_id": ms["supplier_id"]},
-                    {"$set": {"linked_user_id": user_id}}
-                )
+            # Aucun rattachement automatique : un email ou un téléphone
+            # saisi à l'inscription ne prouve rien. Une fois le compte
+            # vérifié, les fiches qui le désignent lui seront proposées
+            # comme demandes de rattachement, à accepter ou refuser
+            # (voir /supplier/link-requests).
 
         await log_verification_event("signup_completed", user_doc, channel=required_verification, success=True)
         try:
@@ -21384,6 +21751,10 @@ async def verify_phone(request: Request, data: VerifyPhoneRequest, current_user:
         detail="verify_phone",
     )
     updated_user = await db.users.find_one({"user_id": current_user.user_id}, {"_id": 0})
+    if updated_user:
+        # Rattachement fournisseur consenti par invitation : il ne prend
+        # effet qu'ici, une fois l'identifiant vérifié.
+        await _complete_pending_invitation_for_supplier(updated_user)
     if user_doc.get("required_verification") == "phone":
         schedule_welcome_email(updated_user)
     return {"message": "Téléphone vérifié avec succès", "user": await build_user_from_doc(updated_user)}
@@ -21470,6 +21841,7 @@ async def verify_email(request: Request, response: Response, data: VerifyEmailRe
         )
         updated_user = await db.users.find_one({"user_id": current_user.user_id}, {"_id": 0})
         if updated_user:
+            await _complete_pending_invitation_for_supplier(updated_user)
             try:
                 await create_authenticated_session(updated_user, request, response, session_label="email_verification")
             except Exception as session_err:
@@ -32940,21 +33312,20 @@ async def get_suppliers(user: User = Depends(require_permission("suppliers", "re
     total = await db.suppliers.count_documents(query)
     suppliers = await db.suppliers.find(query, {"_id": 0}).skip(skip).limit(limit).to_list(limit)
     results = []
-    for s in suppliers:
-        sup = Supplier(**s).model_dump()
-        # Enrich with linked profile info if supplier has a linked account
-        linked_id = s.get("linked_user_id")
-        if linked_id:
-            profile = await db.supplier_profiles.find_one({"user_id": linked_id}, {"_id": 0})
-            sup["linked"] = True
-            sup["marketplace_profile"] = supplier_reliability.public_supplier_profile(profile)
-        else:
-            sup["linked"] = False
-            sup["marketplace_profile"] = None
-        results.append(sup)
+    for fiche in suppliers:
+        # Rattachement consenti par invitation, compte vérifié depuis :
+        # il prend effet à la lecture si le hook de vérification a été manqué.
+        if fiche.get("invitation_status") == supplier_relation.INVITATION_PENDING_VERIFICATION \
+                and fiche.get("invitation_pending_user_id"):
+            pending_user = await db.users.find_one(
+                {"user_id": fiche["invitation_pending_user_id"]}, {"_id": 0})
+            if pending_user and await _complete_pending_invitation_for_supplier(pending_user):
+                fiche = await db.suppliers.find_one(
+                    {"supplier_id": fiche["supplier_id"]}, {"_id": 0}) or fiche
+        results.append(await _enrich_supplier_fiche(fiche))
     return {"items": results, "total": total}
 
-@api_router.get("/suppliers/{supplier_id}", response_model=Supplier, dependencies=[Depends(require_suppliers_module)])
+@api_router.get("/suppliers/{supplier_id}", dependencies=[Depends(require_suppliers_module)])
 async def get_supplier(supplier_id: str, user: User = Depends(require_permission("suppliers", "read"))):
     owner_id = get_owner_id(user)
     supplier = await db.suppliers.find_one({"supplier_id": supplier_id, "user_id": owner_id}, {"_id": 0})
@@ -32969,70 +33340,29 @@ async def get_supplier(supplier_id: str, user: User = Depends(require_permission
     if not supplier:
         raise HTTPException(status_code=404, detail="Fournisseur non trouvé")
     ensure_scoped_document_access(user, supplier, detail="Acces refuse pour ce fournisseur")
-    return Supplier(**supplier)
+    return await _enrich_supplier_fiche(supplier)
 
-@api_router.post("/suppliers", response_model=Supplier, dependencies=[Depends(require_suppliers_module)])
+@api_router.post("/suppliers", dependencies=[Depends(require_suppliers_module)])
 async def create_supplier(sup_data: SupplierCreate, user: User = Depends(require_permission("suppliers", "write"))):
     owner_id = get_owner_id(user)
-    supplier = Supplier(**sup_data.model_dump(), user_id=owner_id, store_id=user.active_store_id)
+    supplier = Supplier(
+        **sup_data.model_dump(), user_id=owner_id, store_id=user.active_store_id,
+        email_normalized=supplier_relation.normalize_email(sup_data.email) or None,
+        phone_normalized=supplier_relation.normalize_phone(sup_data.phone) or None,
+    )
     supplier_doc = supplier.model_dump()
     await db.suppliers.insert_one(supplier_doc)
 
-    # Auto-send invitation email if supplier has an email
+    # Invitation unique : émise dès la création si un email est connu.
+    # Sans email, le commerçant copiera le lien (même invitation, même état).
+    invitation = {"invitation_state": supplier_relation.INVITATION_NONE, "email_sent": False}
     if supplier.email:
-        try:
-            store = await db.stores.find_one({"store_id": user.active_store_id}, {"_id": 0})
-            store_name = (store or {}).get("name", user.name)
-            invite_link = f"https://stockman.pro/invite/supplier?token={supplier.invitation_token}"
-            subject = f"{user.name} vous invite sur Stockman"
-            html_body = f"""
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-                <div style="background: linear-gradient(135deg, #0F172A, #1E293B); padding: 30px; border-radius: 12px; text-align: center; margin-bottom: 24px;">
-                    <h1 style="color: #3B82F6; margin: 0; font-size: 28px;">Stockman</h1>
-                </div>
-                <h2 style="color: #1E293B;">Bonjour{(' ' + supplier.contact_name) if supplier.contact_name else (' ' + supplier.name)},</h2>
-                <p style="color: #475569; font-size: 16px; line-height: 1.6;">
-                    <strong>{user.name}</strong> ({store_name}) vous a ajouté comme fournisseur sur <strong>Stockman</strong>,
-                    une application de gestion commerciale utilisée par des commerçants pour gérer leur stock, leurs ventes et leurs commandes fournisseurs.
-                </p>
-                <p style="color: #475569; font-size: 16px; line-height: 1.6;">
-                    En rejoignant Stockman en tant que fournisseur, vous pourrez :
-                </p>
-                <ul style="color: #475569; font-size: 15px; line-height: 1.8;">
-                    <li>Recevoir des bons de commande directement dans l'application</li>
-                    <li>Gérer et confirmer vos commandes en temps réel</li>
-                    <li>Communiquer avec vos clients via la messagerie intégrée</li>
-                    <li>Proposer votre catalogue sur la marketplace Stockman</li>
-                </ul>
-                <div style="text-align: center; margin: 30px 0;">
-                    <a href="{invite_link}" style="background-color: #3B82F6; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px; display: inline-block;">
-                        Rejoindre Stockman
-                    </a>
-                </div>
-                <p style="color: #94A3B8; font-size: 13px; text-align: center;">
-                    Stockman est gratuit à télécharger. Vous pouvez aussi télécharger l'application directement sur
-                    <a href="https://play.google.com/store/apps/details?id=com.youssouphasba.stockman" style="color: #3B82F6;">Google Play</a>.
-                </p>
-            </div>
-            """
-            text_body = (
-                f"Bonjour {supplier.contact_name or supplier.name},\n\n"
-                f"{user.name} ({store_name}) vous a ajouté comme fournisseur sur Stockman.\n\n"
-                f"Rejoignez Stockman pour recevoir des commandes, gérer votre catalogue "
-                f"et communiquer avec vos clients.\n\n"
-                f"Lien d'inscription : {invite_link}\n\n"
-                f"Ou téléchargez l'application : https://play.google.com/store/apps/details?id=com.youssouphasba.stockman"
-            )
-            await notification_service.send_email_notification([supplier.email], subject, html_body, text_body=text_body)
-            await db.suppliers.update_one(
-                {"supplier_id": supplier.supplier_id},
-                {"$set": {"invitation_sent": True}},
-            )
-            supplier_doc["invitation_sent"] = True
-        except Exception as e:
-            logger.warning(f"Failed to send supplier invitation email: {e}")
-
-    return Supplier(**{k: v for k, v in supplier_doc.items() if k != "_id"})
+        invitation = await _issue_supplier_invitation(supplier_doc, user, send_email=True)
+        supplier_doc = await db.suppliers.find_one(
+            {"supplier_id": supplier.supplier_id}, {"_id": 0}) or supplier_doc
+    enriched = await _enrich_supplier_fiche(supplier_doc)
+    enriched["invitation_email_sent"] = bool(invitation.get("email_sent"))
+    return enriched
 
 @api_router.get("/suppliers/{supplier_id}/invitation-link", dependencies=[Depends(require_suppliers_module)])
 async def get_supplier_invitation_link(supplier_id: str, user: User = Depends(require_permission("suppliers", "read"))):
@@ -33040,11 +33370,13 @@ async def get_supplier_invitation_link(supplier_id: str, user: User = Depends(re
     supplier = await db.suppliers.find_one({"supplier_id": supplier_id, "user_id": owner_id}, {"_id": 0})
     if not supplier:
         raise HTTPException(status_code=404, detail="Fournisseur non trouve")
-    token = supplier.get("invitation_token")
-    if not token:
-        token = uuid.uuid4().hex
-        await db.suppliers.update_one({"supplier_id": supplier_id}, {"$set": {"invitation_token": token}})
-    return {"link": f"https://stockman.pro/invite/supplier?token={token}"}
+    ensure_scoped_document_access(user, supplier, detail="Acces refuse pour ce fournisseur")
+    if supplier.get("linked_user_id"):
+        return {**_supplier_invitation_payload(supplier), "message": "Ce fournisseur est déjà connecté"}
+    # Le lien copié est l'invitation en cours ; s'il n'y en a pas ou si
+    # elle a expiré, on en émet une (sans email : le commerçant la partage).
+    payload = await _issue_supplier_invitation(supplier, user, send_email=False, rotate=False)
+    return payload
 
 @api_router.post("/suppliers/{supplier_id}/resend-invitation", dependencies=[Depends(require_suppliers_module)])
 async def resend_supplier_invitation(supplier_id: str, user: User = Depends(require_permission("suppliers", "write"))):
@@ -33052,46 +33384,16 @@ async def resend_supplier_invitation(supplier_id: str, user: User = Depends(requ
     supplier = await db.suppliers.find_one({"supplier_id": supplier_id, "user_id": owner_id}, {"_id": 0})
     if not supplier:
         raise HTTPException(status_code=404, detail="Fournisseur non trouve")
+    ensure_scoped_document_access(user, supplier, detail="Acces refuse pour ce fournisseur")
+    if supplier.get("linked_user_id"):
+        raise HTTPException(status_code=400, detail="Ce fournisseur est déjà connecté à Stockman")
+    if supplier.get("invitation_status") == supplier_relation.INVITATION_PENDING_VERIFICATION:
+        raise HTTPException(status_code=400, detail="Invitation déjà acceptée : le compte du fournisseur est en cours de vérification")
     if not supplier.get("email"):
         raise HTTPException(status_code=400, detail="Ce fournisseur n'a pas d'adresse email")
-    token = supplier.get("invitation_token") or uuid.uuid4().hex
-    store = await db.stores.find_one({"store_id": user.active_store_id}, {"_id": 0})
-    store_name = (store or {}).get("name", user.name)
-    invite_link = f"https://stockman.pro/invite/supplier?token={token}"
-    subject = f"{user.name} vous invite sur Stockman"
-    html_body = f"""
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-        <div style="background: linear-gradient(135deg, #0F172A, #1E293B); padding: 30px; border-radius: 12px; text-align: center; margin-bottom: 24px;">
-            <h1 style="color: #3B82F6; margin: 0; font-size: 28px;">Stockman</h1>
-        </div>
-        <h2 style="color: #1E293B;">Bonjour {supplier.get('contact_name') or supplier.get('name')},</h2>
-        <p style="color: #475569; font-size: 16px; line-height: 1.6;">
-            <strong>{user.name}</strong> ({store_name}) vous a ajouté comme fournisseur sur <strong>Stockman</strong>,
-            une application de gestion commerciale utilisée par des commerçants pour gérer leur stock, leurs ventes et leurs commandes fournisseurs.
-        </p>
-        <p style="color: #475569; font-size: 16px; line-height: 1.6;">
-            En rejoignant Stockman en tant que fournisseur, vous pourrez :
-        </p>
-        <ul style="color: #475569; font-size: 15px; line-height: 1.8;">
-            <li>Recevoir des bons de commande directement dans l'application</li>
-            <li>Gérer et confirmer vos commandes en temps réel</li>
-            <li>Communiquer avec vos clients via la messagerie intégrée</li>
-            <li>Proposer votre catalogue sur la marketplace Stockman</li>
-        </ul>
-        <div style="text-align: center; margin: 30px 0;">
-            <a href="{invite_link}" style="background-color: #3B82F6; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px; display: inline-block;">
-                Rejoindre Stockman
-            </a>
-        </div>
-        <p style="color: #94A3B8; font-size: 13px; text-align: center;">
-            Stockman est gratuit à télécharger. Vous pouvez aussi télécharger l'application directement sur
-            <a href="https://play.google.com/store/apps/details?id=com.youssouphasba.stockman" style="color: #3B82F6;">Google Play</a>.
-        </p>
-    </div>
-    """
-    await notification_service.send_email_notification([supplier["email"]], subject, html_body)
-    await db.suppliers.update_one({"supplier_id": supplier_id}, {"$set": {"invitation_sent": True, "invitation_token": token}})
-    return {"message": "Invitation renvoyee"}
+    # Renvoi = nouvelle invitation : l'ancien lien cesse de fonctionner.
+    payload = await _issue_supplier_invitation(supplier, user, send_email=True, rotate=True)
+    return {"message": "Invitation renvoyée", **payload}
 
 @api_router.put("/suppliers/{supplier_id}", response_model=Supplier, dependencies=[Depends(require_suppliers_module)])
 async def update_supplier(supplier_id: str, sup_data: SupplierCreate, user: User = Depends(require_permission("suppliers", "write"))):
@@ -33105,6 +33407,8 @@ async def update_supplier(supplier_id: str, sup_data: SupplierCreate, user: User
     )
     ensure_scoped_document_access(user, existing, detail="Acces refuse pour ce fournisseur")
     update_dict = sup_data.model_dump()
+    update_dict["email_normalized"] = supplier_relation.normalize_email(sup_data.email) or None
+    update_dict["phone_normalized"] = supplier_relation.normalize_phone(sup_data.phone) or None
     update_dict["updated_at"] = datetime.now(timezone.utc)
     supplier_query = {"supplier_id": supplier_id, "user_id": owner_id}
     if existing and existing.get("store_id"):
@@ -33618,6 +33922,12 @@ async def create_supplier_invoice(supplier_id: str, inv_data: dict, user: User =
     ensure_scoped_document_access(user, supplier, detail="Acces refuse pour ce fournisseur")
     invoice = SupplierInvoice(**inv_data, supplier_id=supplier_id, user_id=owner_id)
     await db.supplier_invoices.insert_one(invoice.model_dump())
+    if supplier.get("linked_user_id"):
+        await _notify_supplier_event(
+            supplier["linked_user_id"], "invoice_created",
+            actor_name=user.name, order_id=invoice.order_id or "",
+            invoice_number=invoice.invoice_number,
+            data={"invoice_id": invoice.invoice_id, "supplier_id": supplier_id})
     return invoice
 
 @api_router.get("/suppliers/{supplier_id}/logs", response_model=List[SupplierCommunicationLog], dependencies=[Depends(require_suppliers_module)])
@@ -33967,9 +34277,16 @@ async def get_order(order_id: str, user: User = Depends(require_procurement_acce
         # Also check for mappings to local products
         mappings = await db.catalog_product_mappings.find({"user_id": owner_id, "catalog_id": {"$in": product_ids}}, {"_id": 0}).to_list(100)
         mappings_map = {m["catalog_id"]: m["product_id"] for m in mappings}
+        local_ids = [i["product_id"] for i in items if i["product_id"] not in products_map]
+        local_products = await db.products.find(
+            {"product_id": {"$in": local_ids}, "user_id": owner_id}, {"_id": 0}).to_list(100) if local_ids else []
+        local_map = {prod["product_id"]: prod for prod in local_products}
         for item in items:
-            item["product"] = products_map.get(item["product_id"])
-            item["mapped_product_id"] = mappings_map.get(item["product_id"])
+            # Ligne directe sur fiche rattachée : le produit est celui de
+            # l'inventaire du commerçant, pas du catalogue fournisseur.
+            item["product"] = products_map.get(item["product_id"]) or local_map.get(item["product_id"])
+            item["mapped_product_id"] = mappings_map.get(item["product_id"]) or (
+                item["product_id"] if item["product_id"] in local_map else None)
     else:
         # Manual order: product_id references local products
         products = await db.products.find({"product_id": {"$in": product_ids}, "user_id": owner_id}, {"_id": 0}).to_list(100)
@@ -34001,83 +34318,108 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
         requested.append({"product_id": product_id, "quantity": quantity,
                           "client_unit_price": item.get("unit_price")})
 
-    is_connected = order_data.supplier_user_id is not None
+    # Fiche manuelle et compte fournisseur ne font qu'un : commander sur
+    # une fiche rattachée envoie la commande au fournisseur connecté,
+    # même si le téléphone n'a pas fourni son identifiant de compte.
+    fiche = None
+    if order_data.supplier_id:
+        fiche = await db.suppliers.find_one(
+            {"supplier_id": order_data.supplier_id, "user_id": owner_id}, {"_id": 0})
+    if fiche and fiche.get("is_active") is False:
+        raise HTTPException(status_code=400, detail="Cette fiche fournisseur a été supprimée : elle n'est plus commandable")
+    linked_user_id = (fiche or {}).get("linked_user_id")
+    if linked_user_id and order_data.supplier_user_id \
+            and linked_user_id != order_data.supplier_user_id:
+        raise HTTPException(status_code=400, detail="Cette fiche est rattachée à un autre fournisseur connecté")
+    supplier_user_id = order_data.supplier_user_id or linked_user_id
+    is_connected = supplier_user_id is not None
     validated_items = []
+
     if is_connected:
-        profile = await db.supplier_profiles.find_one({"user_id": order_data.supplier_user_id}, {"_id": 0})
+        profile = await db.supplier_profiles.find_one({"user_id": supplier_user_id}, {"_id": 0})
         if not profile:
             raise HTTPException(status_code=404, detail="Fournisseur marketplace non trouvé")
         supplier_user = await db.users.find_one(
-            {"user_id": order_data.supplier_user_id, "role": "supplier"}, {"_id": 0, "user_id": 1})
+            {"user_id": supplier_user_id, "role": "supplier"}, {"_id": 0, "user_id": 1})
         if not supplier_user:
             raise HTTPException(status_code=404, detail="Fournisseur marketplace non trouvé")
 
-        # Prix, nom et disponibilité viennent du catalogue du fournisseur,
-        # jamais du téléphone : autre fournisseur, brouillon, produit masqué
-        # ou supprimé, minimum de commande et stock sont rejetés ici.
+        # Deux sortes de lignes, jamais mélangées :
+        # - catalogue du fournisseur : prix, nom et disponibilité relus
+        #   côté serveur, jamais ceux du téléphone (bloc 1) ;
+        # - directe sur fiche rattachée : produits de l'inventaire du
+        #   commerçant au prix négocié saisi, que le fournisseur accepte
+        #   ou refuse en confirmant la commande.
         totals = supplier_reliability.aggregate_quantities(requested)
-        catalog_map = {}
-        for product_id, total_quantity in totals.items():
-            prod = await db.catalog_products.find_one({"catalog_id": product_id}, {"_id": 0})
-            if not supplier_reliability.catalog_product_orderable(prod, order_data.supplier_user_id):
-                raise HTTPException(status_code=400, detail="Un produit de la commande n'est plus commandable chez ce fournisseur")
-            price = supplier_reliability.valid_price(prod.get("price"))
-            if price is None:
-                raise HTTPException(status_code=400, detail="Prix catalogue invalide pour un produit de la commande")
-            min_quantity = prod.get("min_order_quantity") or 1
-            if total_quantity < min_quantity:
-                raise HTTPException(status_code=400, detail=f"Quantité minimum de commande non atteinte pour {prod.get('name') or 'un produit'}")
-            stock_available = prod.get("stock_available")
-            if not isinstance(stock_available, (int, float)) or isinstance(stock_available, bool) or stock_available < total_quantity:
-                raise HTTPException(status_code=400, detail=f"Stock fournisseur insuffisant pour {prod.get('name') or 'un produit'}")
-            catalog_map[product_id] = (prod, price)
-        for line in requested:
-            prod, price = catalog_map[line["product_id"]]
-            validated_items.append({
-                "product_id": line["product_id"],
-                "product_name": prod.get("name") or "Produit",
-                "quantity": line["quantity"],
-                "unit_price": price,
-            })
+        catalog_docs = {}
+        for product_id in totals:
+            catalog_docs[product_id] = await db.catalog_products.find_one(
+                {"catalog_id": product_id}, {"_id": 0})
+        all_catalog = all(
+            supplier_reliability.catalog_product_orderable(doc, supplier_user_id)
+            for doc in catalog_docs.values())
+        merchant_docs = {}
+        if not all_catalog and linked_user_id == supplier_user_id:
+            for product_id in totals:
+                merchant_docs[product_id] = await db.products.find_one(
+                    {"product_id": product_id, "user_id": owner_id}, {"_id": 0, "name": 1})
+        direct = bool(merchant_docs) and any(merchant_docs.values())
 
-        min_order_amount = supplier_reliability.valid_price(profile.get("min_order_amount") or 0) or 0
-        if min_order_amount and sum(l["quantity"] * l["unit_price"] for l in validated_items) < min_order_amount:
-            raise HTTPException(status_code=400, detail="Montant minimum de commande du fournisseur non atteint")
-
-        existing_local_supplier = await db.suppliers.find_one(
-            {"user_id": owner_id, "linked_user_id": order_data.supplier_user_id},
-            {"_id": 0},
-        )
-        if existing_local_supplier and existing_local_supplier.get("is_active") is False:
-            raise HTTPException(status_code=400, detail="Cette fiche fournisseur a été supprimée : elle n'est plus commandable")
-        if not existing_local_supplier:
-            local_supplier = Supplier(
-                user_id=owner_id,
-                store_id=user.active_store_id,
-                name=profile.get("company_name") or "Fournisseur marketplace",
-                contact_name=profile.get("company_name") or None,
-                phone=profile.get("phone") or None,
-                address=profile.get("address") or None,
-                notes="Ajouté automatiquement depuis le marketplace",
-                products_supplied=", ".join([c for c in (profile.get("categories") or []) if c]),
-                delivery_delay=f"{profile.get('average_delivery_days', 0)} jours" if profile.get("average_delivery_days") else "",
-            )
-            local_supplier_doc = local_supplier.model_dump()
-            local_supplier_doc["linked_user_id"] = order_data.supplier_user_id
-            local_supplier_doc["source"] = "marketplace"
-            local_supplier_doc["is_connected"] = True
-            await db.suppliers.insert_one(local_supplier_doc)
-            resolved_supplier_id = local_supplier.supplier_id
+        if direct:
+            for line in requested:
+                prod = merchant_docs.get(line["product_id"])
+                if not prod:
+                    raise HTTPException(status_code=400, detail="Un produit de la commande est introuvable dans votre inventaire")
+                price = supplier_reliability.valid_price(line["client_unit_price"])
+                if price is None:
+                    raise HTTPException(status_code=400, detail="Prix invalide dans la commande")
+                validated_items.append({
+                    "product_id": line["product_id"],
+                    "product_name": prod.get("name") or "Produit",
+                    "quantity": line["quantity"],
+                    "unit_price": price,
+                    "source": "merchant",
+                })
         else:
-            resolved_supplier_id = existing_local_supplier.get("supplier_id") or order_data.supplier_id
+            catalog_map = {}
+            for product_id, total_quantity in totals.items():
+                prod = catalog_docs.get(product_id)
+                if not supplier_reliability.catalog_product_orderable(prod, supplier_user_id):
+                    raise HTTPException(status_code=400, detail="Un produit de la commande n'est plus commandable chez ce fournisseur")
+                price = supplier_reliability.valid_price(prod.get("price"))
+                if price is None:
+                    raise HTTPException(status_code=400, detail="Prix catalogue invalide pour un produit de la commande")
+                min_quantity = prod.get("min_order_quantity") or 1
+                if total_quantity < min_quantity:
+                    raise HTTPException(status_code=400, detail=f"Quantité minimum de commande non atteinte pour {prod.get('name') or 'un produit'}")
+                stock_available = prod.get("stock_available")
+                if not isinstance(stock_available, (int, float)) or isinstance(stock_available, bool) or stock_available < total_quantity:
+                    raise HTTPException(status_code=400, detail=f"Stock fournisseur insuffisant pour {prod.get('name') or 'un produit'}")
+                catalog_map[product_id] = (prod, price)
+            for line in requested:
+                prod, price = catalog_map[line["product_id"]]
+                validated_items.append({
+                    "product_id": line["product_id"],
+                    "product_name": prod.get("name") or "Produit",
+                    "quantity": line["quantity"],
+                    "unit_price": price,
+                    "source": "catalog",
+                })
+            min_order_amount = supplier_reliability.valid_price(profile.get("min_order_amount") or 0) or 0
+            if min_order_amount and sum(l["quantity"] * l["unit_price"] for l in validated_items) < min_order_amount:
+                raise HTTPException(status_code=400, detail="Montant minimum de commande du fournisseur non atteint")
+
+        if fiche and linked_user_id == supplier_user_id:
+            resolved_supplier_id = fiche["supplier_id"]
+        else:
+            local_fiche = await _find_or_link_marketplace_fiche(
+                owner_id, supplier_user_id, profile, user)
+            if local_fiche.get("is_active") is False:
+                raise HTTPException(status_code=400, detail="Cette fiche fournisseur a été supprimée : elle n'est plus commandable")
+            resolved_supplier_id = local_fiche["supplier_id"]
     else:
-        supplier = await db.suppliers.find_one({"supplier_id": order_data.supplier_id, "user_id": owner_id}, {"_id": 0})
-        if not supplier:
+        if not fiche:
             raise HTTPException(status_code=404, detail="Fournisseur non trouvé")
-        if supplier.get("is_active") is False:
-            raise HTTPException(status_code=400, detail="Cette fiche fournisseur a été supprimée : elle n'est plus commandable")
-        if supplier.get("linked_user_id"):
-            raise HTTPException(status_code=400, detail="Ce fournisseur est connecté : passez la commande depuis son catalogue")
         # Commande manuelle : le prix est celui négocié et saisi par le
         # commerçant, mais le produit doit exister dans son inventaire.
         for line in requested:
@@ -34093,6 +34435,7 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
                 "product_name": prod.get("name") or "Produit",
                 "quantity": line["quantity"],
                 "unit_price": price,
+                "source": "merchant",
             })
 
     total_amount = round(sum(line["quantity"] * line["unit_price"] for line in validated_items), 2)
@@ -34101,7 +34444,7 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
         user_id=owner_id,
         store_id=user.active_store_id,
         supplier_id=resolved_supplier_id,
-        supplier_user_id=order_data.supplier_user_id,
+        supplier_user_id=supplier_user_id,
         is_connected=is_connected,
         total_amount=total_amount,
         notes=order_data.notes,
@@ -34117,9 +34460,21 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
             product_name=line["product_name"],
             quantity=line["quantity"],
             unit_price=line["unit_price"],
-            total_price=round(line["quantity"] * line["unit_price"], 2)
+            total_price=round(line["quantity"] * line["unit_price"], 2),
+            source=line.get("source") or "catalog",
         )
         await db.order_items.insert_one(order_item.model_dump())
+
+    if is_connected:
+        # Le fournisseur connecté sait immédiatement qu'il a une commande.
+        store = await db.stores.find_one(
+            {"store_id": user.active_store_id}, {"_id": 0, "name": 1})
+        await _notify_supplier_event(
+            supplier_user_id, "order_created",
+            actor_name=(store or {}).get("name") or user.name,
+            order_id=order.order_id,
+            data={"supplier_id": resolved_supplier_id},
+        )
 
     # Send order email to manual supplier (not connected to marketplace)
     if not is_connected:
@@ -34179,7 +34534,7 @@ async def create_order(order_data: OrderCreate, user: User = Depends(require_pro
             except Exception as e:
                 logger.warning(f"Failed to send order email to supplier: {e}")
 
-    return {"message": "Commande créée", "order_id": order.order_id}
+    return {"message": "Commande créée", "order_id": order.order_id, "is_connected": is_connected, "supplier_user_id": supplier_user_id, "supplier_id": resolved_supplier_id}
 
 @api_router.put("/orders/{order_id}/status", dependencies=[Depends(require_suppliers_module)])
 async def update_order_status(order_id: str, status_data: OrderStatusUpdate, user: User = Depends(require_procurement_access("write"))):
@@ -34254,6 +34609,13 @@ async def update_order_status(order_id: str, status_data: OrderStatusUpdate, use
             await db.stock_movements.insert_one(movement.model_dump())
             await check_and_create_alerts(Product(**{k: v for k, v in product.items() if k != "_id"}), user.user_id, store_id=result.get("store_id") or user.active_store_id)
 
+    if status_data.status == "cancelled" and current_order.get("supplier_user_id"):
+        store = await db.stores.find_one(
+            {"store_id": current_order.get("store_id") or user.active_store_id}, {"_id": 0, "name": 1})
+        await _notify_supplier_event(
+            current_order["supplier_user_id"], "order_cancelled_by_merchant",
+            actor_name=(store or {}).get("name") or user.name,
+            order_id=order_id, data={"supplier_id": current_order.get("supplier_id")})
     return {"message": f"Statut mis à jour : {status_data.status}"}
 
 class PartialDeliveryItem(BaseModel):
@@ -34437,6 +34799,11 @@ async def receive_partial_delivery(
             Product(**{k: v for k, v in updated.items() if k != "_id"}),
             owner_id, store_id=order.get("store_id") or user.active_store_id)
 
+    if all_fully_received and order.get("supplier_user_id"):
+        await _notify_supplier_event(
+            order["supplier_user_id"], "order_delivered",
+            actor_name=user.name, order_id=order_id,
+            data={"supplier_id": order.get("supplier_id")})
     await log_activity(user, "partial_delivery", "orders", f"Réception {'complète' if all_fully_received else 'partielle'} - Commande {order_id}")
     response_data = {
         "message": f"Réception {'complète' if all_fully_received else 'partielle'} enregistrée",
@@ -34971,6 +35338,136 @@ async def get_grand_livre(
 
 # ===================== SUPPLIER PROFILE ROUTES (CAS 1) =====================
 
+# ===================== RATTACHEMENT ET NOTIFICATIONS (BLOC 2) =====================
+
+@api_router.get("/supplier/link-requests")
+async def get_supplier_link_requests(user: User = Depends(require_supplier)):
+    """Demandes de rattachement en attente de l'accord du fournisseur.
+
+    Seules les fiches qui le désignent par un identifiant vérifié sont
+    proposées ; rien n'est rattaché sans son consentement explicite.
+    """
+    user_doc = await db.users.find_one({"user_id": user.user_id}, {"_id": 0}) or {}
+    await _complete_pending_invitation_for_supplier(user_doc)
+    fiches = await _link_request_fiches(user_doc)
+    requests = []
+    for fiche in fiches:
+        merchant = await db.users.find_one(
+            {"user_id": fiche["user_id"]}, {"_id": 0, "name": 1})
+        store = await db.stores.find_one(
+            {"user_id": fiche["user_id"]}, {"_id": 0, "name": 1})
+        requests.append({
+            "supplier_id": fiche["supplier_id"],
+            "fiche_name": fiche.get("name"),
+            "merchant_name": (merchant or {}).get("name") or "Un commerçant",
+            "store_name": (store or {}).get("name"),
+            "invitation_state": supplier_relation.invitation_state(fiche),
+            "created_at": fiche.get("created_at"),
+        })
+    return {"items": requests, "total": len(requests)}
+
+@api_router.post("/supplier/link-requests/{supplier_id}/accept")
+async def accept_supplier_link_request(
+    supplier_id: str, data: SupplierLinkConsent, user: User = Depends(require_supplier),
+):
+    if not data.consent:
+        raise HTTPException(status_code=400, detail="Votre accord explicite est nécessaire pour rattacher cette fiche à votre compte")
+    user_doc = await db.users.find_one({"user_id": user.user_id}, {"_id": 0}) or {}
+    fiche = await db.suppliers.find_one({"supplier_id": supplier_id}, {"_id": 0})
+    if not fiche or fiche.get("is_active") is False:
+        raise HTTPException(status_code=404, detail="Demande de rattachement introuvable")
+    if fiche.get("linked_user_id"):
+        if fiche["linked_user_id"] == user.user_id:
+            return {"message": "Cette fiche est déjà rattachée à votre compte",
+                    "invitation_state": supplier_relation.INVITATION_ACCEPTED}
+        raise HTTPException(status_code=409, detail="Cette fiche est déjà rattachée à un autre compte")
+    if not supplier_relation.verified_identity_matches(fiche, user_doc):
+        raise HTTPException(
+            status_code=403,
+            detail="Cette fiche ne désigne pas un identifiant vérifié de votre compte : vérifiez votre email ou votre téléphone, puis réessayez")
+    linked = await _link_supplier_fiche(fiche, user.user_id, "consentement")
+    if not linked:
+        raise HTTPException(status_code=409, detail="Cette fiche vient d'être rattachée, rechargez vos demandes")
+    return {"message": "Fiche rattachée : vous recevrez les commandes de ce commerçant dans votre compte",
+            "invitation_state": supplier_relation.INVITATION_ACCEPTED,
+            "supplier_id": supplier_id}
+
+@api_router.post("/supplier/link-requests/{supplier_id}/decline")
+async def decline_supplier_link_request(
+    supplier_id: str, user: User = Depends(require_supplier),
+):
+    user_doc = await db.users.find_one({"user_id": user.user_id}, {"_id": 0}) or {}
+    fiche = await db.suppliers.find_one({"supplier_id": supplier_id}, {"_id": 0})
+    if not fiche or not supplier_relation.verified_identity_matches(fiche, user_doc):
+        raise HTTPException(status_code=404, detail="Demande de rattachement introuvable")
+    await db.suppliers.update_one(
+        {"supplier_id": supplier_id},
+        {"$addToSet": {"link_declined_user_ids": user.user_id}},
+    )
+    return {"message": "Demande refusée : cette fiche ne vous sera plus proposée"}
+
+@api_router.post("/supplier/invitations/accept")
+async def accept_supplier_invitation(
+    data: SupplierInvitationAccept, user: User = Depends(require_supplier),
+):
+    """Un fournisseur déjà inscrit accepte l'invitation reçue par lien."""
+    if not data.consent:
+        raise HTTPException(status_code=400, detail="Votre accord explicite est nécessaire pour accepter cette invitation")
+    user_doc = await db.users.find_one({"user_id": user.user_id}, {"_id": 0}) or {}
+    if not supplier_relation.account_is_verified(user_doc):
+        raise HTTPException(status_code=403, detail="Vérifiez d'abord votre email ou votre téléphone pour accepter une invitation")
+    fiche = await db.suppliers.find_one({"invitation_token": data.token}, {"_id": 0})
+    if not fiche:
+        raise HTTPException(status_code=404, detail="Invitation introuvable ou remplacée par un renvoi")
+    if fiche.get("linked_user_id"):
+        if fiche["linked_user_id"] == user.user_id:
+            return {"message": "Cette fiche est déjà rattachée à votre compte",
+                    "invitation_state": supplier_relation.INVITATION_ACCEPTED}
+        raise HTTPException(status_code=409, detail="Cette invitation a déjà été acceptée par un autre compte")
+    if not supplier_relation.invitation_is_usable(fiche):
+        raise HTTPException(status_code=400, detail="Cette invitation a expiré : demandez au commerçant de la renvoyer")
+    linked = await _link_supplier_fiche(fiche, user.user_id, "invitation")
+    if not linked:
+        raise HTTPException(status_code=409, detail="Cette invitation vient d'être acceptée, rechargez la page")
+    return {"message": "Invitation acceptée : vous recevrez les commandes de ce commerçant dans votre compte",
+            "invitation_state": supplier_relation.INVITATION_ACCEPTED,
+            "supplier_id": fiche["supplier_id"]}
+
+@api_router.get("/supplier-notifications")
+async def get_supplier_notifications(
+    user: User = Depends(require_auth), limit: int = 50, unread_only: bool = False,
+):
+    """Notifications de la relation fournisseur, des deux côtés."""
+    owner_id = get_owner_id(user) if user.role != "supplier" else user.user_id
+    query: Dict[str, Any] = {"user_id": owner_id}
+    if unread_only:
+        query["is_read"] = False
+    items = await db.supplier_notifications.find(query, {"_id": 0}) \
+        .sort("created_at", -1).limit(max(1, min(limit, 100))).to_list(100)
+    unread = await db.supplier_notifications.count_documents(
+        {"user_id": owner_id, "is_read": False})
+    return {"items": items, "unread": unread}
+
+@api_router.post("/supplier-notifications/{notification_id}/read")
+async def mark_supplier_notification_read(
+    notification_id: str, user: User = Depends(require_auth),
+):
+    owner_id = get_owner_id(user) if user.role != "supplier" else user.user_id
+    result = await db.supplier_notifications.update_one(
+        {"notification_id": notification_id, "user_id": owner_id},
+        {"$set": {"is_read": True}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Notification introuvable")
+    return {"message": "Notification marquée comme lue"}
+
+@api_router.post("/supplier-notifications/read-all")
+async def mark_all_supplier_notifications_read(user: User = Depends(require_auth)):
+    owner_id = get_owner_id(user) if user.role != "supplier" else user.user_id
+    await db.supplier_notifications.update_many(
+        {"user_id": owner_id, "is_read": False}, {"$set": {"is_read": True}})
+    return {"message": "Notifications marquées comme lues"}
+
 @api_router.get("/supplier/profile")
 async def get_supplier_profile(user: User = Depends(require_supplier)):
     profile = await db.supplier_profiles.find_one({"user_id": user.user_id}, {"_id": 0})
@@ -35460,9 +35957,12 @@ async def supplier_update_order_status(order_id: str, status_data: OrderStatusUp
 
     items = []
     if status_data.status == "shipped":
-        items = await db.order_items.find({"order_id": order_id}, {"_id": 0}).to_list(100)
-        if not items:
+        all_items = await db.order_items.find({"order_id": order_id}, {"_id": 0}).to_list(100)
+        if not all_items:
             raise HTTPException(status_code=400, detail="Commande sans ligne : expédition impossible")
+        # Seules les lignes du catalogue fournisseur décrémentent son stock ;
+        # une ligne directe (produit du commerçant) n'y touche pas.
+        items = [i for i in all_items if i.get("source") != "merchant"]
 
     # Revendication atomique : l'expédition (et donc le décrément du stock
     # fournisseur) ne peut être appliquée qu'une seule fois.
@@ -35502,10 +36002,18 @@ async def supplier_update_order_status(order_id: str, status_data: OrderStatusUp
                     detail="Stock fournisseur insuffisant pour expédier cette commande : ajustez votre catalogue")
             decremented.append((catalog_id, quantity))
 
-    await notification_service.notify_user(
-        db, order["user_id"], "Commande mise à jour",
-        f"Votre commande {order_id} est maintenant : {status_data.status}",
-        caller_owner_id=get_owner_id(user))
+    profile = await db.supplier_profiles.find_one(
+        {"user_id": user.user_id}, {"_id": 0, "company_name": 1})
+    event = {
+        "confirmed": "order_confirmed",
+        "shipped": "order_shipped",
+        "cancelled": "order_cancelled_by_supplier",
+    }.get(status_data.status)
+    if event:
+        await _notify_supplier_event(
+            order["user_id"], event,
+            actor_name=(profile or {}).get("company_name") or user.name,
+            order_id=order_id, data={"supplier_id": order.get("supplier_id")})
     return {"message": f"Statut mis à jour par le fournisseur : {status_data.status}"}
 
 # ── Supplier Invoices ──────────────────────────────────────────────
@@ -35669,6 +36177,12 @@ async def create_supplier_invoice_from_order(data: SupplierInvoiceCreate, user: 
     }
     await db.supplier_generated_invoices.insert_one(invoice)
     invoice.pop("_id", None)
+    if shopkeeper_user_id:
+        await _notify_supplier_event(
+            shopkeeper_user_id, "invoice_created",
+            actor_name=invoice.get("invoice_business_name") or user.name,
+            order_id=data.order_id or "", invoice_number=inv_number,
+            data={"invoice_id": invoice["invoice_id"]})
     return invoice
 
 @api_router.put("/supplier/invoices/{invoice_id}/status")
@@ -35677,12 +36191,20 @@ async def update_supplier_invoice_status(invoice_id: str, status_data: dict, use
     new_status = status_data.get("status", "")
     if new_status not in ("paid", "unpaid", "partial"):
         raise HTTPException(status_code=400, detail="Invalid status")
-    result = await db.supplier_generated_invoices.update_one(
+    invoice = await db.supplier_generated_invoices.find_one(
+        {"invoice_id": invoice_id, "supplier_user_id": user.user_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    await db.supplier_generated_invoices.update_one(
         {"invoice_id": invoice_id, "supplier_user_id": user.user_id},
         {"$set": {"status": new_status}}
     )
-    if result.matched_count == 0:
-        raise HTTPException(status_code=404, detail="Invoice not found")
+    if invoice.get("shopkeeper_user_id"):
+        await _notify_supplier_event(
+            invoice["shopkeeper_user_id"], "invoice_status",
+            actor_name=user.name, order_id=invoice.get("order_id") or "",
+            invoice_number=invoice.get("invoice_number") or "",
+            data={"invoice_id": invoice_id, "status": new_status})
     return {"message": "Status updated"}
 
 # ===================== MARKETPLACE ROUTES (CAS 1) =====================
@@ -35816,42 +36338,23 @@ async def get_marketplace_supplier(supplier_user_id: str, user: User = Depends(r
         "ratings": ratings
     }
 
-@api_router.post("/marketplace/suppliers/{supplier_user_id}/connect", response_model=Supplier, dependencies=[Depends(require_suppliers_module)])
+@api_router.post("/marketplace/suppliers/{supplier_user_id}/connect", dependencies=[Depends(require_suppliers_module)])
 async def connect_marketplace_supplier(
     supplier_user_id: str,
     user: User = Depends(require_permission("suppliers", "write")),
 ):
     owner_id = get_owner_id(user)
-    existing_supplier = await db.suppliers.find_one(
-        {"user_id": owner_id, "linked_user_id": supplier_user_id},
-        {"_id": 0},
-    )
-    if existing_supplier:
-        return Supplier(**existing_supplier)
-
     profile = await db.supplier_profiles.find_one({"user_id": supplier_user_id}, {"_id": 0})
     if not profile:
         raise HTTPException(status_code=404, detail="Fournisseur marketplace non trouvé")
-
-    supplier = Supplier(
-        user_id=owner_id,
-        store_id=user.active_store_id,
-        name=profile.get("company_name") or "Fournisseur marketplace",
-        contact_name=profile.get("company_name") or None,
-        email=profile.get("email") or None,
-        phone=profile.get("phone") or None,
-        address=profile.get("address") or None,
-        notes=profile.get("description") or None,
-        products_supplied=", ".join(profile.get("categories") or []),
-        delivery_delay=f"{int(profile.get('average_delivery_days') or 0)} jour(s)" if profile.get("average_delivery_days") is not None else "",
-        payment_conditions="À confirmer avec le fournisseur",
-    )
-    supplier_doc = supplier.model_dump()
-    supplier_doc["linked_user_id"] = supplier_user_id
-    supplier_doc["source"] = "marketplace"
-    supplier_doc["is_connected"] = True
-    await db.suppliers.insert_one(supplier_doc)
-    return supplier
+    supplier_user = await db.users.find_one(
+        {"user_id": supplier_user_id, "role": "supplier"}, {"_id": 0, "user_id": 1})
+    if not supplier_user:
+        raise HTTPException(status_code=404, detail="Fournisseur marketplace non trouvé")
+    # Fiche unique : une fiche manuelle existante pour ce fournisseur est
+    # rattachée au lieu de créer un doublon.
+    fiche = await _find_or_link_marketplace_fiche(owner_id, supplier_user_id, profile, user)
+    return await _enrich_supplier_fiche(fiche)
 
 @api_router.get("/marketplace/search-products", dependencies=[Depends(require_suppliers_module)])
 async def search_marketplace_products(
@@ -35903,92 +36406,132 @@ async def search_marketplace_products(
 
 @api_router.post("/suppliers/{supplier_id}/invite", dependencies=[Depends(require_suppliers_module)])
 async def invite_supplier(supplier_id: str, data: SupplierInvitationCreate, user: User = Depends(require_auth)):
-    # Verify manual supplier exists
-    supplier = await db.suppliers.find_one({"supplier_id": supplier_id, "user_id": user.user_id}, {"_id": 0})
+    """Invitation unique de la fiche : même lien, même état partout.
+
+    L'ancien système d'invitations séparées (sans email envoyé, état
+    invisible) est remplacé par celui de la fiche.
+    """
+    owner_id = get_owner_id(user)
+    supplier = await db.suppliers.find_one(
+        {"supplier_id": supplier_id, "user_id": owner_id}, {"_id": 0})
     if not supplier:
         raise HTTPException(status_code=404, detail="Fournisseur non trouvé")
-
-    # Check for existing pending invitation
-    existing = await db.supplier_invitations.find_one({
-        "manual_supplier_id": supplier_id,
-        "status": "pending"
-    })
-    if existing:
-        raise HTTPException(status_code=400, detail="Une invitation est déjà en attente pour ce fournisseur")
-
-    invitation = SupplierInvitation(
-        shopkeeper_user_id=user.user_id,
-        manual_supplier_id=supplier_id,
-        email=data.email
-    )
-    await db.supplier_invitations.insert_one(invitation.model_dump())
-
-    return {"message": "Invitation envoyée", "invitation_id": invitation.invitation_id, "token": invitation.token}
+    if supplier.get("linked_user_id"):
+        raise HTTPException(status_code=400, detail="Ce fournisseur est déjà connecté à Stockman")
+    email = supplier_relation.normalize_email(data.email)
+    if email and email != supplier_relation.normalize_email(supplier.get("email")):
+        await db.suppliers.update_one(
+            {"supplier_id": supplier_id},
+            {"$set": {"email": email, "email_normalized": email,
+                      "updated_at": datetime.now(timezone.utc)}},
+        )
+        supplier = {**supplier, "email": email, "email_normalized": email}
+    payload = await _issue_supplier_invitation(supplier, user, send_email=True, rotate=True)
+    return {"message": "Invitation envoyée", "supplier_id": supplier_id, **payload}
 
 @api_router.post("/auth/register-from-invitation")
 async def register_from_invitation(request: Request, response: Response, user_data: UserCreate, token: str):
-    """Register a supplier from an invitation token"""
+    """Inscription fournisseur depuis une invitation.
+
+    Le consentement est donné par l'acceptation du lien, mais le
+    rattachement ne prend effet qu'après vérification du compte :
+    avant cela, la fiche reste « acceptée, en attente de vérification »
+    et aucune commande n'arrive sur un compte non vérifié.
+    """
     await require_supplier_registration_enabled()
-    invitation = await db.supplier_invitations.find_one({"token": token, "status": "pending"}, {"_id": 0})
-    if not invitation:
-        raise HTTPException(status_code=404, detail="Invitation invalide ou expirée")
+    fiche = await db.suppliers.find_one({"invitation_token": token}, {"_id": 0})
+    legacy_invitation = None
+    if not fiche:
+        legacy_invitation = await db.supplier_invitations.find_one(
+            {"token": token, "status": "pending"}, {"_id": 0})
+        if legacy_invitation:
+            fiche = await db.suppliers.find_one(
+                {"supplier_id": legacy_invitation["manual_supplier_id"]}, {"_id": 0})
+    if not fiche:
+        raise HTTPException(status_code=404, detail="Invitation invalide ou remplacée par un renvoi")
+    if fiche.get("linked_user_id"):
+        raise HTTPException(status_code=409, detail="Cette invitation a déjà été acceptée")
+    if legacy_invitation:
+        expires_at = legacy_invitation.get("expires_at")
+        if expires_at and expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+        if expires_at and datetime.now(timezone.utc) > expires_at:
+            await db.supplier_invitations.update_one(
+                {"token": token}, {"$set": {"status": "expired"}})
+            raise HTTPException(status_code=400, detail="Invitation expirée : demandez au commerçant de la renvoyer")
+    elif not supplier_relation.invitation_is_usable(fiche):
+        raise HTTPException(status_code=400, detail="Invitation expirée : demandez au commerçant de la renvoyer")
 
-    if datetime.now(timezone.utc) > invitation["expires_at"]:
-        await db.supplier_invitations.update_one({"token": token}, {"$set": {"status": "expired"}})
-        raise HTTPException(status_code=400, detail="Invitation expirée")
-
-    # Check email not taken
-    existing = await db.users.find_one({"email": user_data.email}, {"_id": 0})
+    email = supplier_relation.normalize_email(user_data.email)
+    existing = await db.users.find_one({"email": email}, {"_id": 0})
     if existing:
-        raise HTTPException(status_code=400, detail="Cet email est déjà utilisé")
+        raise HTTPException(
+            status_code=400,
+            detail="Cet email est déjà utilisé : connectez-vous puis acceptez l'invitation depuis votre compte fournisseur")
 
-    # Create supplier user
     user_id = f"user_{uuid.uuid4().hex[:12]}"
-    hashed_password = get_password_hash(user_data.password)
+    hashed_password = pwd_context.hash(user_data.password)
+    otp = generate_otp_code()
     user_doc = {
         "user_id": user_id,
-        "email": user_data.email,
+        "email": email,
         "name": user_data.name,
+        "phone": user_data.phone or fiche.get("phone") or "",
         "password_hash": hashed_password,
         "password_set": True,
         "picture": None,
         "auth_type": "email",
         "role": "supplier",
+        "account_id": None,
+        "account_roles": [],
+        "active_store_id": None,
+        "store_ids": [],
+        "plan": "starter",
+        "subscription_status": "active",
+        "currency": user_data.currency or "XOF",
+        "country_code": user_data.country_code or "SN",
+        "is_email_verified": False,
+        "is_phone_verified": False,
+        "required_verification": "email",
+        "verification_channel": "email",
+        "verification_completed_at": None,
+        "email_otp_digest": hash_otp_code(otp),
+        "email_otp_expiry": datetime.now(timezone.utc) + timedelta(minutes=10),
+        "email_otp_attempts": 0,
+        "pending_supplier_invitation_id": fiche["supplier_id"],
         "auth_version": 1,
-        "created_at": datetime.now(timezone.utc)
+        "created_at": datetime.now(timezone.utc),
     }
     await db.users.insert_one(user_doc)
-
-    # Create default settings
     settings = UserSettings(user_id=user_id)
     await db.user_settings.insert_one(settings.model_dump())
-
-    # Mark invitation as accepted
-    await db.supplier_invitations.update_one({"token": token}, {"$set": {"status": "accepted"}})
-
-    # Link the manual supplier to this user
-    await db.suppliers.update_one(
-        {"supplier_id": invitation["manual_supplier_id"]},
-        {"$set": {"linked_user_id": user_id}}
-    )
-
-    # Auto-create supplier profile for marketplace visibility
     profile = SupplierProfile(
         user_id=user_id,
         company_name=user_data.name,
-        phone="",
+        phone=user_doc["phone"],
     )
     await db.supplier_profiles.insert_one(profile.model_dump())
 
-    session_tokens = await create_authenticated_session(
-        user_doc,
-        request,
-        response,
-        session_label="invitation_flow",
+    # Consentement enregistré, rattachement en attente de vérification.
+    await db.suppliers.update_one(
+        {"supplier_id": fiche["supplier_id"]},
+        {"$set": {
+            "invitation_status": supplier_relation.INVITATION_PENDING_VERIFICATION,
+            "invitation_pending_user_id": user_id,
+            "updated_at": datetime.now(timezone.utc),
+        }},
     )
+    if legacy_invitation:
+        await db.supplier_invitations.update_one(
+            {"token": token}, {"$set": {"status": "accepted"}})
+    try:
+        await dispatch_signup_verification_otp(user_doc, otp)
+    except Exception as otp_err:
+        logger.warning(f"Failed to send invitation signup OTP: {otp_err}")
 
+    session_tokens = await create_authenticated_session(
+        user_doc, request, response, session_label="invitation_flow")
     user_obj = await build_user_from_doc(user_doc)
-
     return TokenResponse(
         access_token=session_tokens["access_token"],
         refresh_token=session_tokens["refresh_token"],
@@ -38820,7 +39363,23 @@ async def get_catalog_suggestions(order_id: str, user: User = Depends(require_pe
         cid = item["product_id"]
         cat_prod = catalog_map.get(cid, {})
 
-        if cid in mapped:
+        if item.get("source") == "merchant":
+            # Ligne directe : le produit reçu est déjà celui de l'inventaire.
+            local_prod = next((prod for prod in inventory if prod["product_id"] == cid), None)
+            suggestions.append({
+                "catalog_id": cid,
+                "catalog_name": item.get("product_name", "Produit"),
+                "catalog_category": "",
+                "catalog_subcategory": "",
+                "quantity": item["quantity"],
+                "unit_price": item["unit_price"],
+                "matched_product_id": cid if local_prod else None,
+                "matched_product_name": local_prod["name"] if local_prod else None,
+                "confidence": 1.0,
+                "reason": "Produit de votre inventaire (commande directe)",
+                "source": "mapping"
+            })
+        elif cid in mapped:
             # Already mapped from a previous order
             mapped_prod = next((p for p in inventory if p["product_id"] == mapped[cid]), None)
             suggestions.append({
@@ -39130,6 +39689,13 @@ async def confirm_delivery(order_id: str, data: ConfirmDeliveryRequest, user: Us
                 upsert=True,
             )
 
+    if order.get("supplier_user_id"):
+        store = await db.stores.find_one(
+            {"store_id": order.get("store_id") or user.active_store_id}, {"_id": 0, "name": 1})
+        await _notify_supplier_event(
+            order["supplier_user_id"], "order_delivered",
+            actor_name=(store or {}).get("name") or user.name,
+            order_id=order_id, data={"supplier_id": order.get("supplier_id")})
     return {"message": "Livraison confirmée", "results": results}
 
 
@@ -39921,6 +40487,10 @@ async def send_message(conversation_id: str, msg: ChatMessageCreate, user: User 
             "$inc": {unread_field: 1}
         }
     )
+    recipient_id = convo.get("shopkeeper_id") if is_supplier else convo.get("supplier_id")
+    await _notify_supplier_event(
+        recipient_id, "message_received", actor_name=user.name,
+        data={"conversation_id": conversation_id})
 
     return message.model_dump()
 

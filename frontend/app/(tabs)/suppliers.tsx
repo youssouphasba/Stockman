@@ -1660,11 +1660,32 @@ export default function SuppliersScreen() {
                           <DetailRow icon="document-text-outline" label={t('suppliers.form_notes')} value={detailSupplier.notes} colors={colors} styles={styles} />
                         ) : null}
 
-                        {detailSupplier.user_id && (
+                        {/* État de la relation : invitation envoyée, acceptée,
+                            expirée ou accord du fournisseur en attente. */}
+                        <DetailRow
+                          icon={detailSupplier.linked ? 'checkmark-circle-outline' : 'mail-outline'}
+                          label={t('suppliers.invitation_state', 'Invitation Stockman')}
+                          value={t(`suppliers.invitation_state_${detailSupplier.invitation_state || 'none'}`)}
+                          colors={colors} styles={styles}
+                        />
+                        {detailSupplier.pending_consent && !detailSupplier.linked ? (
+                          <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 4 }}>
+                            {t('suppliers.invitation_pending_consent')}
+                          </Text>
+                        ) : null}
+                        {detailSupplier.invitation_state === 'sent' && detailSupplier.invitation_expires_at ? (
+                          <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 4 }}>
+                            {t('suppliers.invitation_expires', {
+                              date: new Date(detailSupplier.invitation_expires_at).toLocaleDateString(),
+                            })}
+                          </Text>
+                        ) : null}
+
+                        {detailSupplier.linked_user_id && (
                           <TouchableOpacity
                             style={[styles.inviteBtn, { borderColor: colors.primary, marginTop: Spacing.md }]}
                             onPress={() => {
-                              setChatPartnerId(detailSupplier.user_id);
+                              setChatPartnerId(detailSupplier.linked_user_id || '');
                               setChatPartnerName(detailSupplier.name);
                               setShowChat(true);
                             }}
@@ -1674,10 +1695,12 @@ export default function SuppliersScreen() {
                           </TouchableOpacity>
                         )}
 
-                        <TouchableOpacity style={styles.inviteBtn} onPress={openInvite}>
-                          <Ionicons name="mail-outline" size={18} color={colors.secondary} />
-                          <Text style={styles.inviteBtnText}>{t('suppliers.invite')}</Text>
-                        </TouchableOpacity>
+                        {!detailSupplier.linked && (
+                          <TouchableOpacity style={styles.inviteBtn} onPress={openInvite}>
+                            <Ionicons name="mail-outline" size={18} color={colors.secondary} />
+                            <Text style={styles.inviteBtnText}>{t('suppliers.invite')}</Text>
+                          </TouchableOpacity>
+                        )}
                       </View>
                     )}
 

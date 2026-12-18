@@ -8,6 +8,8 @@ interface InviteInfo {
   merchant_name: string;
   store_name: string | null;
   already_linked: boolean;
+  invitation_state?: 'none' | 'sent' | 'pending_verification' | 'accepted' | 'expired';
+  invitation_expires_at?: string | null;
 }
 
 export default function SupplierInvite() {
@@ -83,10 +85,22 @@ export default function SupplierInvite() {
           <strong>Stockman</strong>.
         </p>
 
-        {info.already_linked ? (
+        {info.already_linked || info.invitation_state === 'accepted' ? (
           <div style={styles.successBox}>
             <p style={styles.successText}>
-              Votre compte est d&eacute;j&agrave; connect&eacute;. Ouvrez l'application pour g&eacute;rer vos commandes.
+              Invitation accept&eacute;e : votre compte est connect&eacute;. Ouvrez l'application pour g&eacute;rer vos commandes.
+            </p>
+          </div>
+        ) : info.invitation_state === 'expired' ? (
+          <div style={styles.successBox}>
+            <p style={styles.successText}>
+              Cette invitation a expir&eacute;. Demandez &agrave; {info.merchant_name} de vous la renvoyer pour recevoir un nouveau lien.
+            </p>
+          </div>
+        ) : info.invitation_state === 'pending_verification' ? (
+          <div style={styles.successBox}>
+            <p style={styles.successText}>
+              Invitation accept&eacute;e. V&eacute;rifiez votre compte dans l'application : le rattachement prendra effet d&egrave;s la v&eacute;rification termin&eacute;e.
             </p>
           </div>
         ) : (
@@ -126,8 +140,8 @@ export default function SupplierInvite() {
           <h3 style={styles.stepsTitle}>Comment commencer ?</h3>
           <ol style={styles.steps}>
             <li>T&eacute;l&eacute;chargez l'application Stockman</li>
-            <li>Cr&eacute;ez votre compte avec le r&ocirc;le <strong>Fournisseur</strong></li>
-            <li>Votre profil sera automatiquement connect&eacute; &agrave; vos clients</li>
+            <li>Cr&eacute;ez votre compte avec le r&ocirc;le <strong>Fournisseur</strong> et v&eacute;rifiez votre email ou votre t&eacute;l&eacute;phone</li>
+            <li>Acceptez la demande de rattachement de {info.merchant_name} dans votre tableau de bord : rien n'est li&eacute; sans votre accord</li>
           </ol>
         </div>
 
