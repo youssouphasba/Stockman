@@ -1,10 +1,11 @@
 # Stockman Pro
 
-> Stockman Pro est une application de gestion de commerce pour les commerçants, boutiques, restaurants et boulangeries : stock, caisse, ventes, clients, dettes, fournisseurs, comptabilité simplifiée et boutique en ligne. Elle fonctionne sur mobile, même hors ligne, avec synchronisation au retour de la connexion, et sur le web pour la gestion avancée. Entreprise basée en France. Essai gratuit sans carte bancaire, durée indiquée à l'inscription.
+> Stockman Pro est une application de gestion de commerce pour les commerçants, boutiques, restaurants et boulangeries : stock, caisse, ventes, clients, dettes, fournisseurs, comptabilité simplifiée et boutique en ligne. Elle fonctionne sur mobile, même hors ligne, avec synchronisation au retour de la connexion, et sur le web pour la gestion avancée. Stockman Pro est le nom commercial de l’entreprise individuelle Youssoupha Saer Ba, immatriculée au RCS de Compiègne (SIREN 102 141 876), 19 Rue de Vez, 60800 Crépy-en-Valois, France. Essai gratuit sans carte bancaire, durée indiquée à l'inscription.
 
 ## Faits vérifiables
 
-- Nom : Stockman Pro (application « Stockman » sur les stores).
+- Nom : Stockman Pro (application « Stockman » sur les stores), nom commercial de l’entreprise individuelle Youssoupha Saer Ba.
+- Immatriculation : RCS Compiègne, SIREN 102 141 876, SIRET 102 141 876 00015, 19 Rue de Vez, 60800 Crépy-en-Valois, France.
 - Site public : https://stockman.pro
 - Application web : https://app.stockman.pro (page publique visible ; les écrans de gestion du commerçant demandent une connexion et ne sont pas publics).
 - Android : https://play.google.com/store/apps/details?id=com.youssouphasba.stockman
