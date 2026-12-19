@@ -184,11 +184,12 @@ type EcommerceStepId = 'products' | 'collections-policies' | 'appearance' | 'seo
 
 // Rubrique repliable des réglages du site : le résumé indique l'état actuel sans avoir à l'ouvrir.
 // Le contenu n'est monté qu'à la première ouverture, puis reste monté pour ne perdre aucune saisie.
-function EcommerceStep({ icon, title, summary, incomplete = false, open, onToggle, children }: {
+function EcommerceStep({ icon, title, summary, incomplete = false, guide, open, onToggle, children }: {
     icon: React.ReactNode;
     title: string;
     summary: string;
     incomplete?: boolean;
+    guide?: { todo: string; where: string; impact: string };
     open: boolean;
     onToggle: () => void;
     children: React.ReactNode;
@@ -205,7 +206,17 @@ function EcommerceStep({ icon, title, summary, incomplete = false, open, onToggl
                 </span>
                 <ChevronDown size={18} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
-            {mounted ? <div className={open ? 'space-y-5 border-t border-white/10 p-5' : 'hidden'}>{children}</div> : null}
+            {mounted ? <div className={open ? 'space-y-5 border-t border-white/10 p-5' : 'hidden'}>
+                {guide ? <div className="grid gap-2 sm:grid-cols-3">
+                    {([['À faire', guide.todo], ['Visible où', guide.where], ['Impact', guide.impact]] as const).map(([label, text]) => (
+                        <div key={label} className="rounded-xl border border-white/10 bg-primary/5 p-3">
+                            <p className="text-[11px] font-black uppercase tracking-wide text-primary">{label}</p>
+                            <p className="mt-1 text-sm leading-5 text-slate-300">{text}</p>
+                        </div>
+                    ))}
+                </div> : null}
+                {children}
+            </div> : null}
         </div>
     );
 }
@@ -364,7 +375,6 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
         },
     ] as const;
     const activeStore = storeList.find((store) => store.store_id === user?.active_store_id) || null;
-    const ecommerceStoreName = storeList.find((store) => store.store_id === ecommerceDraft.store_id)?.name || '';
     const ecommerceDirty = Boolean(ecommerceSite) && JSON.stringify(ecommerceDraft) !== JSON.stringify(buildEcommerceDraft(ecommerceSite));
     const ecommerceContactCount = [ecommerceDraft.contact_email, ecommerceDraft.contact_phone, ecommerceDraft.whatsapp_phone, ecommerceDraft.contact_address]
         .filter((value) => (value || '').trim()).length;
@@ -891,7 +901,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 <EcommerceStep
                                     icon={<Package size={18} />}
                                     title="Produits affichés"
-                                    summary={`${ecommerceStoreName ? `${ecommerceStoreName} · ` : ''}${ecommerceDraft.show_out_of_stock_products ? 'ruptures affichées' : 'ruptures masquées'} · ${ecommerceDraft.show_stock_quantity !== false ? 'stock affiché' : 'stock masqué'}`}
+                                    summary={`${ecommerceDraft.show_out_of_stock_products ? 'ruptures affichées' : 'ruptures masquées'} · ${ecommerceDraft.show_stock_quantity !== false ? 'stock affiché' : 'stock masqué'}`}
+                                    guide={{ todo: "Choisissez ce que vos clients voient.", where: "Page boutique et fiches produits.", impact: "Évite les commandes de produits indisponibles." }}
                                     open={ecommerceStep === 'products'}
                                     onToggle={() => toggleEcommerceStep('products')}
                                 >
@@ -930,24 +941,11 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     </label>
                                 </EcommerceStep>
 
-                                <EcommerceStep
-                                    icon={<Package size={18} />}
-                                    title={t('collections_policies.step_title')}
-                                    summary={t('collections_policies.step_summary')}
-                                    open={ecommerceStep === 'collections-policies'}
-                                    onToggle={() => toggleEcommerceStep('collections-policies')}
-                                >
-                                    <CollectionsPoliciesPanel
-                                        canEdit={canManageOrgSettings && !webConsultationOnly}
-                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent les collections et les politiques depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier les collections et les politiques."}
-                                        onNotice={(tone, message) => setBanner({ tone, message })}
-                                    />
-                                </EcommerceStep>
-
-                                <EcommerceStep
+<EcommerceStep
                                     icon={<Palette size={18} />}
                                     title="Apparence"
                                     summary={ecommerceSite.model_name ? `Modèle ${ecommerceSite.model_name}` : 'Modèle, couleurs, textes et images'}
+                                    guide={{ todo: "Personnalisez modèle, couleurs et textes.", where: "Page d'accueil de votre boutique.", impact: "Une boutique claire inspire confiance." }}
                                     open={ecommerceStep === 'appearance'}
                                     onToggle={() => toggleEcommerceStep('appearance')}
                                 >
@@ -965,33 +963,12 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     />
                                 </EcommerceStep>
 
-                                <EcommerceStep
-                                    icon={<Search size={18} />}
-                                    title="Référencement Google"
-                                    summary={(ecommerceDraft.seo_title || '').trim() ? ecommerceDraft.seo_title : 'Titre et description automatiques depuis votre boutique'}
-                                    open={ecommerceStep === 'seo'}
-                                    onToggle={() => toggleEcommerceStep('seo')}
-                                >
-                                    <p className="text-sm leading-6 text-slate-400">Ce titre et cette description s'affichent dans Google et dans les aperçus WhatsApp/Facebook de votre boutique. Laissez vide pour utiliser automatiquement le nom et le texte d'accueil de votre boutique. Chaque produit publié a aussi sa propre page référencée, avec son prix et sa disponibilité.</p>
-                                    <Field label="Titre Google" hint={`Nom de la boutique et ce que vous vendez, ville si utile. ${(ecommerceDraft.seo_title || '').length}/120 caractères, idéalement 60 maximum.`}>
-                                        <input value={ecommerceDraft.seo_title || ''} maxLength={120} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, seo_title: event.target.value }))} placeholder={ecommerceSite.site_name || ecommerceSite.store_name || 'Nom de ma boutique'} className={inputClass} />
-                                    </Field>
-                                    <Field label="Description Google" hint={`Ce que le client trouve chez vous, en une ou deux phrases. ${(ecommerceDraft.seo_description || '').length}/320 caractères, idéalement 160 maximum.`}>
-                                        <textarea value={ecommerceDraft.seo_description || ''} maxLength={320} rows={3} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, seo_description: event.target.value }))} placeholder="Produits, prix à jour et commande en ligne." className={textareaClass} />
-                                    </Field>
-                                    <div className="rounded-2xl border border-white/10 bg-white p-4">
-                                        <p className="truncate text-xs text-slate-500">{ecommerceSite.site_url}</p>
-                                        <p className="mt-1 truncate text-base font-medium text-[#1a0dab]">{(ecommerceDraft.seo_title || '').trim() || ecommerceSite.site_name || ecommerceSite.store_name || 'Nom de ma boutique'}</p>
-                                        <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-600">{(ecommerceDraft.seo_description || '').trim() || ecommerceSite.welcome_message || 'Catalogue en ligne, prix et disponibilité à jour, commande en ligne.'}</p>
-                                    </div>
-                                    <p className="text-xs leading-5 text-slate-500">Plan du site transmis aux moteurs de recherche : <a href={`${(ecommerceSite.site_url || '').replace(/\/$/, '')}/sitemap.xml`} target="_blank" rel="noreferrer" className="text-primary hover:underline">{`${(ecommerceSite.site_url || '').replace(/\/$/, '')}/sitemap.xml`}</a></p>
-                                </EcommerceStep>
-
-                                <EcommerceStep
+<EcommerceStep
                                     icon={<Phone size={18} />}
                                     title="Coordonnées"
                                     summary={ecommerceContactSummary}
                                     incomplete={ecommerceContactCount === 0}
+                                    guide={{ todo: "Ajoutez e-mail, téléphone et adresse.", where: "Pied de page et page contact.", impact: "Vos clients peuvent vous joindre." }}
                                     open={ecommerceStep === 'contact'}
                                     onToggle={() => toggleEcommerceStep('contact')}
                                 >
@@ -1011,11 +988,12 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     </div>
                                 </EcommerceStep>
 
-                                <EcommerceStep
+<EcommerceStep
                                     icon={<Truck size={18} />}
                                     title="Livraison"
                                     summary={boxtalReady || ecommerceSite?.boxtal_delivery ? 'Livraison Boxtal proposée à vos clients' : (ecommerceDraft.delivery_info || '').trim() ? 'Consignes renseignées' : 'Consignes à compléter'}
                                     incomplete={!boxtalReady && !ecommerceSite?.boxtal_delivery && !(ecommerceDraft.delivery_info || '').trim()}
+                                    guide={{ todo: "Indiquez zones, délais et frais.", where: "Panier et commande.", impact: "Moins de questions et d'abandons." }}
                                     open={ecommerceStep === 'delivery'}
                                     onToggle={() => toggleEcommerceStep('delivery')}
                                 >
@@ -1040,11 +1018,12 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     />
                                 </EcommerceStep>
 
-                                <EcommerceStep
+<EcommerceStep
                                     icon={<CreditCard size={18} />}
                                     title="Paiement"
                                     summary={ecommercePaymentSummary || 'À compléter'}
                                     incomplete={!ecommercePaymentSummary || (stripeEligible && !stripeCardAvailable && ecommerceWallets.length === 0 && !(ecommerceDraft.payment_instructions || '').trim())}
+                                    guide={{ todo: "Activez les moyens que vous acceptez.", where: "Étape de paiement de la commande.", impact: "Vos clients paient sans vous appeler." }}
                                     open={ecommerceStep === 'payment'}
                                     onToggle={() => toggleEcommerceStep('payment')}
                                 >
@@ -1052,10 +1031,11 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     <StripeConnectPanel onStatusChange={setStripeStatus} onNotice={(tone, message) => setBanner({ tone, message })} />
                                 </EcommerceStep>
 
-                                <EcommerceStep
+<EcommerceStep
                                     icon={<Link2 size={18} />}
                                     title="Nom de domaine"
                                     summary={ecommerceSite.custom_domain || 'Adresse Stockman'}
+                                    guide={{ todo: "Gardez l'adresse Stockman ou connectez votre domaine.", where: "Adresse que vous partagez à vos clients.", impact: "Votre marque, facile à retenir." }}
                                     open={ecommerceStep === 'domain'}
                                     onToggle={() => toggleEcommerceStep('domain')}
                                 >
@@ -1072,10 +1052,27 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         onNotice={(tone, message) => setBanner({ tone, message })}
                                     />
                                 </EcommerceStep>
-                                <EcommerceStep
+
+<EcommerceStep
+                                    icon={<Package size={18} />}
+                                    title={t('collections_policies.step_title')}
+                                    summary="Optionnel · à créer si utile"
+                                    guide={{ todo: "Regroupez vos produits ; écrivez vos conditions.", where: "Menu, pages collections, pied de page.", impact: "Navigation claire, règles visibles avant la commande." }}
+                                    open={ecommerceStep === 'collections-policies'}
+                                    onToggle={() => toggleEcommerceStep('collections-policies')}
+                                >
+                                    <CollectionsPoliciesPanel
+                                        canEdit={canManageOrgSettings && !webConsultationOnly}
+                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent les collections et les politiques depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier les collections et les politiques."}
+                                        onNotice={(tone, message) => setBanner({ tone, message })}
+                                    />
+                                </EcommerceStep>
+
+<EcommerceStep
                                     icon={<Link2 size={18} />}
                                     title="Comptes clients et avis"
-                                    summary="Connexion par code e-mail, commandes, adresses, avis modérés"
+                                    summary="Comptes et avis à régler"
+                                    guide={{ todo: "Activez les comptes ; modérez les avis.", where: "Compte client et fiches produits.", impact: "Fidélité et confiance, avis sous votre contrôle." }}
                                     open={ecommerceStep === 'customer-accounts'}
                                     onToggle={() => toggleEcommerceStep('customer-accounts')}
                                 >
@@ -1085,10 +1082,36 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         onNotice={(tone, message) => setBanner({ tone, message })}
                                     />
                                 </EcommerceStep>
-                                <EcommerceStep
+
+<EcommerceStep
+                                    icon={<Search size={18} />}
+                                    title="Référencement Google"
+                                    summary={(ecommerceDraft.seo_title || '').trim() || (ecommerceDraft.seo_description || '').trim() ? 'Personnalisé' : 'Automatique · rien à faire'}
+                                    guide={{ todo: "Laissez en automatique ou personnalisez.", where: "Google et aperçus WhatsApp/Facebook.", impact: "Votre boutique est plus facile à trouver." }}
+                                    open={ecommerceStep === 'seo'}
+                                    onToggle={() => toggleEcommerceStep('seo')}
+                                >
+                                    <p className="text-sm leading-6 text-slate-400">Vide = automatique depuis votre boutique. Remplissez seulement pour personnaliser.</p>
+                                    <Field label="Titre Google" hint={(ecommerceDraft.seo_title || '').trim() ? `${(ecommerceDraft.seo_title || '').length}/120 caractères, idéalement 60 maximum.` : 'Automatique : nom de votre boutique.'}>
+                                        <input value={ecommerceDraft.seo_title || ''} maxLength={120} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, seo_title: event.target.value }))} placeholder={ecommerceSite.site_name || ecommerceSite.store_name || 'Nom de ma boutique'} className={inputClass} />
+                                    </Field>
+                                    <Field label="Description Google" hint={(ecommerceDraft.seo_description || '').trim() ? `${(ecommerceDraft.seo_description || '').length}/320 caractères, idéalement 160 maximum.` : 'Automatique : texte d’accueil de votre boutique.'}>
+                                        <textarea value={ecommerceDraft.seo_description || ''} maxLength={320} rows={3} onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, seo_description: event.target.value }))} placeholder="Produits, prix à jour et commande en ligne." className={textareaClass} />
+                                    </Field>
+                                    <p className="text-sm font-black text-white">Aperçu dans Google</p>
+                                    <div className="rounded-2xl border border-white/10 bg-white p-4">
+                                        <p className="truncate text-xs text-slate-500">{ecommerceSite.site_url}</p>
+                                        <p className="mt-1 truncate text-base font-medium text-[#1a0dab]">{(ecommerceDraft.seo_title || '').trim() || ecommerceSite.site_name || ecommerceSite.store_name || 'Nom de ma boutique'}</p>
+                                        <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-600">{(ecommerceDraft.seo_description || '').trim() || ecommerceSite.welcome_message || 'Catalogue en ligne, prix et disponibilité à jour, commande en ligne.'}</p>
+                                    </div>
+                                    <details className="text-xs leading-5 text-slate-500"><summary className="cursor-pointer font-bold text-slate-400">En savoir plus</summary><p className="mt-2">Chaque produit publié a sa propre page référencée, avec prix et disponibilité. Plan du site : <a href={`${(ecommerceSite.site_url || '').replace(/\/$/, '')}/sitemap.xml`} target="_blank" rel="noreferrer" className="text-primary hover:underline">{`${(ecommerceSite.site_url || '').replace(/\/$/, '')}/sitemap.xml`}</a></p></details>
+                                </EcommerceStep>
+
+<EcommerceStep
                                     icon={<Link2 size={18} />}
                                     title="Marketing & suivi"
-                                    summary="Pixels, flux catalogue, paniers abandonnés, conversion"
+                                    summary="Optionnel · vos comptes publicitaires"
+                                    guide={{ todo: "Connectez vos comptes, ou laissez fermé.", where: "Votre boutique, après consentement du visiteur.", impact: "Mesurer visites et commandes ; le budget reste chez vous." }}
                                     open={ecommerceStep === 'marketing'}
                                     onToggle={() => toggleEcommerceStep('marketing')}
                                 >

@@ -6,7 +6,7 @@ La vue simplifiée concerne les propriétaires commerçants dont le plan souscri
 
 La navigation mobile Starter comporte cinq onglets : Produits, Caisse, Compta, E-com, Paramètres. E-com sert au suivi quotidien des commandes et des statistiques. Dans les Paramètres, « Boutique en ligne » est la première rubrique et reste distincte de « Ma boutique ». Sur mobile Pro et Enterprise, l'entrée équivalente « Site e-commerce » précède aussi les réglages de la boutique active.
 
-- Boutique en ligne : mise en ligne, aperçu et commandes reçues, puis six rubriques repliables (Produits affichés, Apparence, Coordonnées, Livraison, Paiement et Nom de domaine). Chaque rubrique affiche son état actuel ; « Enregistrer » n'apparaît que lorsqu'une modification est en attente.
+- Boutique en ligne : mise en ligne, aperçu et commandes reçues, puis les rubriques repliables dans l'ordre stable : Produits affichés, Apparence, Coordonnées, Livraison, Paiement, Nom de domaine, puis Collections et politiques, Comptes clients et avis, Référencement Google, Marketing & suivi. Chaque rubrique affiche son état actuel et, ouverte, les cartes « À faire / Visible où / Impact » ; « Enregistrer les modifications » n'apparaît que lorsqu'une modification est en attente.
 - Ma boutique : identité, adresse, reçus, factures et TVA. Les personnalisations des documents sont dans Plus d'options.
 - Mon compte : identité, mot de passe, PIN, biométrie, langue, thème, comptes enregistrés, accès autorisé à l'équipe et déconnexion.
 - Notifications : interrupteur existant et préférences de réception secondaires. Les destinataires et seuils avancés sont conservés sans être exposés dans la vue initiale.
@@ -19,7 +19,7 @@ Le chargement de la boutique en ligne utilise `ecommerceApi.getSite`, qui prépa
 
 Les employés existants restent gérables via l'écran Équipe déjà autorisé. Cet écran conserve son contrôle interdisant la création d'employés sur Starter.
 
-Les paramètres `section=storeEcommerce`, `storeDocuments`, `billing`, `security`, `support` et l'événement `settings:open-ecommerce` ouvrent les rubriques correspondantes. Le retour arrière Android revient d'abord à la liste des six rubriques.
+Les paramètres `section=storeEcommerce`, `storeDocuments`, `billing`, `security`, `support` et l'événement `settings:open-ecommerce` ouvrent les rubriques correspondantes. Le retour arrière Android revient d'abord à la liste des rubriques.
 
 ## Sauvegardes
 

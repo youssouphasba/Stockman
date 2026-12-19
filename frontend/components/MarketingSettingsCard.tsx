@@ -24,6 +24,7 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
   const [days, setDays] = useState(30);
   const [busy, setBusy] = useState(false);
   const [assetDraft, setAssetDraft] = useState<Record<string, Record<string, string>>>({});
+  const [showDetails, setShowDetails] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -85,13 +86,14 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
 
   return (
     <View style={{ gap: Spacing.md }}>
-      <Text style={muted}>{report.settings.priority_fr}</Text>
-      <Text style={muted}>{report.settings.cost_fr}</Text>
-      <Text style={muted}>
-        Disponibilités par pays vérifiées le 18 décembre 2026. Les pixels ne se chargent
-        qu&apos;après le consentement du visiteur, par finalité. Aucun script libre : seuls
-        les identifiants de vos comptes.
-      </Text>
+      <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: showDetails }} onPress={() => setShowDetails(!showDetails)}>
+        <Text style={{ color: colors.primary, fontWeight: '700' }}>{showDetails ? 'Masquer les détails' : 'En savoir plus'}</Text>
+      </TouchableOpacity>
+      {showDetails ? <>
+        <Text style={muted}>{report.settings.priority_fr}</Text>
+        <Text style={muted}>{report.settings.cost_fr}</Text>
+        <Text style={muted}>Pixels chargés seulement après consentement du visiteur. Aucun script libre : seuls les identifiants de vos comptes.</Text>
+      </> : null}
 
       <Text style={[label, { fontSize: FontSize.md }]}>Suivi de la boutique</Text>
       <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
@@ -103,38 +105,34 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
         ))}
       </View>
       {report.data_quality?.note_fr ? <Text style={muted}>{report.data_quality.note_fr}</Text> : null}
-      <Text style={muted}>
-        Visites : {show(report.funnel?.visits)} · Fiches vues : {show(report.funnel?.product_views)} ·
-        Paniers : {show(report.funnel?.add_to_cart)} · Commandes commencées : {show(report.funnel?.checkout_started)} ·
-        Commandes reçues : {show(report.funnel?.purchases)}
-      </Text>
-      <Text style={muted}>
-        Chiffre des commandes : {show(report.sales?.revenue, ` ${report.currency || ''}`)} ·
-        Panier moyen : {show(report.sales?.average_order, ` ${report.currency || ''}`)} ·
-        Conversion : {show(report.sales?.conversion_rate, ' %')}
-      </Text>
-      <Text style={muted}>
-        Clients nouveaux : {show(report.customers?.new)} · récurrents : {show(report.customers?.recurring)}
-      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
+        {([
+          ['Visites', show(report.funnel?.visits)],
+          ['Fiches vues', show(report.funnel?.product_views)],
+          ['Paniers', show(report.funnel?.add_to_cart)],
+          ['Commandes reçues', show(report.funnel?.purchases)],
+          ['Chiffre des commandes', show(report.sales?.revenue, ` ${report.currency || ''}`)],
+          ['Panier moyen', show(report.sales?.average_order, ` ${report.currency || ''}`)],
+          ['Conversion', show(report.sales?.conversion_rate, ' %')],
+          ['Paniers abandonnés', `${report.abandoned?.open ?? 0} en attente`],
+        ] as const).map(([title, value]) => (
+          <View key={title} style={{ flexGrow: 1, flexBasis: '45%', borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.md, padding: Spacing.md, gap: 2 }}>
+            <Text style={{ color: colors.text, fontSize: FontSize.lg, fontWeight: '800' }}>{value}</Text>
+            <Text style={muted}>{title}</Text>
+          </View>
+        ))}
+      </View>
+      {(report.top_products || []).length ? <Text style={label}>Produits les plus commandés</Text> : null}
       {(report.top_products || []).map((item: any) => (
-        <Text key={item.product_id || item.name} style={muted}>
-          {item.name} · {item.quantity} · {item.revenue} {report.currency || ''}
-        </Text>
+        <Text key={item.product_id || item.name} style={muted}>{item.name} · {item.quantity} · {item.revenue} {report.currency || ''}</Text>
       ))}
       {(report.sources || []).map((item: any) => (
         <Text key={item.source} style={muted}>Provenance {item.source} · {item.orders} commande(s)</Text>
       ))}
-      <Text style={muted}>
-        Paniers abandonnés : {report.abandoned?.open ?? 0} en attente · {report.abandoned?.recovered ?? 0} récupéré(s)
-      </Text>
-
+      <Text style={muted}>Clients nouveaux : {show(report.customers?.new)} · récurrents : {show(report.customers?.recurring)} · paniers récupérés : {report.abandoned?.recovered ?? 0}</Text>
 
       <Text style={[label, { fontSize: FontSize.md }]}>Connecter vos comptes publicitaires</Text>
-      <Text style={muted}>
-        Connexion en un clic à votre propre compte Meta, Google ou TikTok, quand Stockman
-        l&apos;a ouverte après validation de la plateforme. Vous choisissez ensuite le compte,
-        le pixel ou le catalogue. La saisie manuelle reste possible.
-      </Text>
+      <Text style={muted}>Votre compte, votre budget. Saisie manuelle possible plus bas.</Text>
       {(report.settings.connections || []).map((connection: any) => {
         const types = Array.from(new Set((connection.candidates || []).map((item: any) => item.type))) as string[];
         const chosen = assetDraft[connection.provider] || connection.selected || {};
@@ -258,11 +256,7 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
       </TouchableOpacity>
 
       <Text style={[label, { fontSize: FontSize.md }]}>Relances de paniers abandonnés</Text>
-      <Text style={muted}>
-        Seulement pour les clients qui ont coché la relance au panier. E-mail automatique avec
-        désinscription en un clic ; WhatsApp depuis votre numéro, réponse STOP respectée.
-        Les relances s&apos;arrêtent dès la commande.
-      </Text>
+      <Text style={muted}>Clients consentants seulement. Arrêt dès la commande, STOP respecté.</Text>
       {([
         ['enabled', 'Activer les relances consenties'],
         ['email', 'Par e-mail'],
@@ -306,11 +300,13 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
         </View>
       ))}
 
-      <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy}
-        style={[button, { backgroundColor: colors.primary, borderColor: colors.primary }]}
-        onPress={() => void save()}>
-        <Text style={{ color: '#fff', fontWeight: '800' }}>Enregistrer le marketing</Text>
-      </TouchableOpacity>
+      {JSON.stringify(draft) !== JSON.stringify(report.settings) ? (
+        <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy}
+          style={[button, { backgroundColor: colors.primary, borderColor: colors.primary }]}
+          onPress={() => void save()}>
+          <Text style={{ color: '#fff', fontWeight: '800' }}>Enregistrer les modifications</Text>
+        </TouchableOpacity>
+      ) : <Text style={muted}>Aucune modification à enregistrer.</Text>}
     </View>
   );
 }

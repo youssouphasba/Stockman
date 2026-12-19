@@ -82,16 +82,13 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
     const currency = report.currency || '';
     return (
         <div className="space-y-6">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-300">
-                <p>{report.settings.priority_fr}</p>
+            <details className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-300">
+                <summary className="cursor-pointer font-bold text-primary">En savoir plus</summary>
+                <p className="mt-2">{report.settings.priority_fr}</p>
                 <p className="mt-2">{report.settings.cost_fr}</p>
-                <p className="mt-2">
-                    Disponibilités par pays vérifiées le 18 décembre 2026. Les pixels ne se chargent
-                    qu&apos;après le consentement du visiteur, par finalité (mesure ou publicité).
-                    Aucun script libre n&apos;est accepté : seuls les identifiants de vos comptes.
-                </p>
+                <p className="mt-2">Pixels chargés seulement après consentement du visiteur. Aucun script libre : seuls les identifiants de vos comptes.</p>
                 {!canEdit && readOnlyMessage && <p className="mt-2 font-semibold text-amber-200">{readOnlyMessage}</p>}
-            </div>
+            </details>
 
             <section aria-label="Suivi de la boutique" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -143,11 +140,7 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
 
             <section aria-label="Connexions publicitaires en un clic" className="space-y-3">
                 <h4 className="text-sm font-black uppercase tracking-widest text-white">Connecter vos comptes publicitaires</h4>
-                <p className="text-sm leading-6 text-slate-300">
-                    Connexion en un clic à votre propre compte Meta, Google ou TikTok, quand Stockman
-                    l&apos;a ouverte après validation de la plateforme. Vous choisissez ensuite le compte,
-                    le pixel ou le catalogue à utiliser. La saisie manuelle ci-dessous reste possible.
-                </p>
+                <p className="text-sm leading-6 text-slate-300">Votre compte, votre budget. Saisie manuelle possible plus bas.</p>
                 {(report.settings.connections || []).map((connection: any) => {
                     const types = Array.from(new Set((connection.candidates || []).map((item: any) => item.type))) as string[];
                     const chosen = assetDraft[connection.provider] || connection.selected || {};
@@ -302,7 +295,7 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
             <section aria-label="Relances paniers abandonnés" className="space-y-3">
                 <h4 className="text-sm font-black uppercase tracking-widest text-white">Relances de paniers abandonnés</h4>
                 <p className="text-sm leading-6 text-slate-300">
-                    Seulement pour les clients qui ont coché la relance au panier. L&apos;e-mail part
+                    Clients consentants seulement. L&apos;e-mail part
                     automatiquement avec désinscription en un clic ; WhatsApp part de votre numéro
                     (lien préparé ci-dessous, réponse STOP respectée). Les relances s&apos;arrêtent dès la commande.
                 </p>
@@ -361,10 +354,12 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
                 ))}
             </section>
 
-            <button type="button" disabled={!canEdit || busy} onClick={() => void save()}
-                className="btn-primary rounded-2xl px-6 py-3 font-black disabled:opacity-50">
-                Enregistrer le marketing
-            </button>
+            {JSON.stringify(draft) !== JSON.stringify(report.settings) ? (
+                <button type="button" disabled={!canEdit || busy} onClick={() => void save()}
+                    className="btn-primary rounded-2xl px-6 py-3 font-black disabled:opacity-50">
+                    Enregistrer les modifications
+                </button>
+            ) : <p className="text-sm text-slate-400">Aucune modification à enregistrer.</p>}
         </div>
     );
 }

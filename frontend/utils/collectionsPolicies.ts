@@ -92,7 +92,7 @@ export function newCollection(sortOrder: number): ShopCollection {
         product_ids: [],
         category_ids: [],
         sort_order: sortOrder,
-        enabled: true,
+        enabled: false,
         template: 'default',
     };
 }

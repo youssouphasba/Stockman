@@ -12,15 +12,7 @@ Pour les comptes autorisés, les réglages du site constituent la première rubr
 
 En haut, une ligne indique si le site est en ligne ou hors ligne, avec son adresse. Sur mobile, un interrupteur met le site en ligne ou hors ligne, et les boutons « Voir mon site » et « Commandes » ouvrent le site et les commandes en ligne. Sur le web, le bouton s'appelle « Mettre en ligne » ou « Mettre hors ligne ». Ce changement s'applique immédiatement.
 
-Les réglages sont ensuite rangés en six rubriques repliables, ouvertes une à la fois. Chaque rubrique affiche son état actuel sans avoir à l'ouvrir et signale ce qui reste à compléter :
-
-- « Produits affichés » : boutique liée (proposée seulement lorsqu'il y a plusieurs boutiques), affichage des produits en rupture et interrupteur « Afficher le nombre de pièces en stock » (activé par défaut ; désactivé, « Disponible » sans nombre exact et sans badge « Plus que X ») ;
-- « Collections et politiques » : collections de produits (produits choisis dans l'ordre, catégories entières, adresse, image, référencement, gabarit de page, affichage et ordre) et pages de politiques (conditions générales de vente, confidentialité, retours et remboursements, livraison, mentions légales), chacune avec son titre, son texte et son interrupteur d'affichage ;
-- « Apparence » : modèle, couleurs, textes et images, avec brouillon, aperçu et publication ;
-- « Coordonnées » : e-mail, téléphone, WhatsApp et adresse ;
-- « Livraison » : consignes de livraison et carte « Livraison Denkma » ;
-- « Paiement » : Wave, Orange Money, paiement à la livraison et autres consignes ;
-- « Nom de domaine » : adresse Stockman et connexion d'un domaine personnalisé.
+Les réglages sont ensuite rangés en rubriques repliables, ouvertes une à la fois, dans cet ordre stable (mobile et web) : le socle d'abord — « Produits affichés », « Apparence », « Coordonnées », « Livraison », « Paiement », « Nom de domaine » — puis les rubriques ajoutées ensuite : « Collections et politiques », « Comptes clients et avis », « Référencement Google », « Marketing & suivi ». Chaque rubrique fermée affiche son état en une ligne ; ouverte, elle commence par trois cartes courtes « À faire », « Visible où » et « Impact », les explications longues étant repliées sous « En savoir plus ». Les chiffres de suivi et d'avis sont en cartes lisibles, et un bouton « Enregistrer les modifications » n'apparaît que si un réglage a réellement changé. Dans « Référencement Google », un champ vide affiche « Automatique » (pas de compteur 0) et l'aperçu Google montre le résultat réel.
 
 Dès qu'un réglage des rubriques « Produits affichés », « Coordonnées », « Livraison » (consignes) ou « Paiement » est modifié, un bandeau « Vous avez des modifications non enregistrées. » apparaît avec les boutons « Annuler » et « Enregistrer ». Sans modification en attente, aucun bouton d'enregistrement n'est affiché. L'apparence, le domaine et Denkma gardent leurs propres boutons.
 
