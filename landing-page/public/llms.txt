@@ -1,0 +1,46 @@
+# Stockman Pro
+
+> Stockman Pro est une application de gestion de commerce pour les commerçants, boutiques, restaurants et boulangeries : stock, caisse, ventes, clients, dettes, fournisseurs, comptabilité simplifiée et boutique en ligne. Elle fonctionne sur mobile, même hors ligne, avec synchronisation au retour de la connexion, et sur le web pour la gestion avancée. Stockman Pro est le nom commercial de l’entreprise individuelle Youssoupha Saer Ba, immatriculée au RCS de Compiègne (SIREN 102 141 876), 19 Rue de Vez, 60800 Crépy-en-Valois, France. Essai gratuit sans carte bancaire, durée indiquée à l'inscription.
+
+## Faits vérifiables
+
+- Nom : Stockman Pro (application « Stockman » sur les stores), nom commercial de l’entreprise individuelle Youssoupha Saer Ba.
+- Immatriculation : RCS Compiègne, SIREN 102 141 876, SIRET 102 141 876 00015, 19 Rue de Vez, 60800 Crépy-en-Valois, France.
+- Site public : https://stockman.pro
+- Application web : https://app.stockman.pro (page publique visible ; les écrans de gestion du commerçant demandent une connexion et ne sont pas publics).
+- Android : https://play.google.com/store/apps/details?id=com.youssouphasba.stockman
+- iOS : https://apps.apple.com/app/stockman/id6760587628
+- Contact : contact@stockman.pro
+- Instagram : https://www.instagram.com/stockmanpro
+
+## Fonctions réelles
+
+- Stock : produits, variantes, codes-barres, alertes de stock bas et de rupture, inventaire.
+- Caisse : ventes, reçus, dettes clients, fonctionnement hors ligne.
+- Clients et fournisseurs : fiches, historique, commandes et dettes.
+- Comptabilité simplifiée : recettes, dépenses et rapports, sans remplacer un expert-comptable.
+- Boutique en ligne : vitrine publique sur sous-domaine, catalogue, commandes.
+- Restaurant et boulangerie : parcours adaptés (tables, comptoir, carte, fournées).
+- Paiements des clients du commerçant : Stockman ne tient pas les fonds ; le commerçant encaisse sur ses propres comptes (carte via son compte Stripe en zone euro, Wave et Orange Money au Sénégal s'il les a configurés).
+
+## Tarifs mensuels affichés
+
+- Sénégal et zone FCFA : Starter 2 500 FCFA, Pro 4 900 FCFA, Enterprise 9 900 FCFA.
+- Europe : Starter 6,99 €, Pro 9,99 €, Enterprise 14,99 €.
+- Essai gratuit sans carte bancaire ; la durée exacte est indiquée à l'inscription.
+
+## Pages
+
+- [Présentation](https://stockman.pro/) : fonctions, plans et questions fréquentes.
+- [Types de commerce](https://stockman.pro/business-types) : commerce, restauration, boulangerie, production légère.
+- [Enterprise web](https://stockman.pro/enterprise) : gestion web avancée, multi-boutiques et équipe.
+- [Application mobile](https://stockman.pro/app) : liens App Store et Google Play.
+- [Aide](https://stockman.pro/help) : questions fréquentes et support.
+- [Blog](https://stockman.pro/blog) : conseils de gestion pour commerçants.
+- [Confidentialité](https://stockman.pro/privacy) et [Conditions](https://stockman.pro/terms).
+
+## Limites à ne pas confondre
+
+- Stockman n'est pas une caisse enregistreuse certifiée NF525.
+- Les paiements des clients ne transitent pas par Stockman.
+- Au Sénégal, la publicité TikTok est limitée à Promote et Google Shopping n'est pas disponible ; Stockman ne promet pas ces canaux.

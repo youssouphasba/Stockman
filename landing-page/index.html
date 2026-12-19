@@ -30,9 +30,76 @@
     <meta name="twitter:title" content="Stockman - Logiciel de gestion de stock, caisse POS et app web Enterprise" />
     <meta name="twitter:description" content="Stockman relie application mobile terrain, caisse POS et back-office web Enterprise pour piloter stock, ventes, fournisseurs, clients et finances." />
     <meta name="twitter:image" content="https://stockman.pro/stockman_landing_hero.png" />
+    <meta name="apple-itunes-app" content="app-id=6760587628" />
+    <meta name="google-play-app" content="app-id=com.youssouphasba.stockman" />
+    <link rel="alternate" type="text/plain" href="https://stockman.pro/llms.txt" title="Stockman Pro, résumé pour moteurs de réponse" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://stockman.pro/#organization",
+            "name": "Stockman Pro",
+            "legalName": "Youssoupha Saer Ba",
+            "taxID": "102 141 876",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "19 Rue de Vez",
+              "postalCode": "60800",
+              "addressLocality": "Crépy-en-Valois",
+              "addressCountry": "FR"
+            },
+            "url": "https://stockman.pro/",
+            "logo": "https://stockman.pro/stockman_icon.png",
+            "email": "contact@stockman.pro",
+            "sameAs": [
+              "https://www.instagram.com/stockmanpro",
+              "https://apps.apple.com/app/stockman/id6760587628",
+              "https://play.google.com/store/apps/details?id=com.youssouphasba.stockman"
+            ]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "Stockman",
+            "alternateName": "Stockman Pro",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "iOS, Android, Web",
+            "url": "https://stockman.pro/",
+            "description": "Application de gestion de commerce : stock, caisse, ventes, clients, dettes, fournisseurs, comptabilité simplifiée et boutique en ligne, sur mobile même hors ligne et sur le web.",
+            "publisher": { "@id": "https://stockman.pro/#organization" },
+            "downloadUrl": [
+              "https://apps.apple.com/app/stockman/id6760587628",
+              "https://play.google.com/store/apps/details?id=com.youssouphasba.stockman"
+            ],
+            "offers": {
+              "@type": "AggregateOffer",
+              "priceCurrency": "EUR",
+              "lowPrice": "6.99",
+              "highPrice": "14.99",
+              "description": "Plans mensuels Europe de 6,99 € à 14,99 € ; Sénégal et zone FCFA de 2 500 à 9 900 FCFA. Essai gratuit sans carte bancaire, durée indiquée à l'inscription."
+            }
+          },
+          {
+            "@type": "WebSite",
+            "name": "Stockman Pro",
+            "url": "https://stockman.pro/",
+            "inLanguage": "fr",
+            "publisher": { "@id": "https://stockman.pro/#organization" }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <noscript>
+        <h1>Stockman Pro, gestion de commerce sur mobile et web</h1>
+        <p>Stock, caisse, ventes, clients, dettes, fournisseurs, comptabilité simplifiée et boutique en ligne, pour boutiques, restaurants et boulangeries. Fonctionne hors ligne sur mobile. Essai gratuit sans carte bancaire.</p>
+        <p><a href="https://stockman.pro/business-types">Types de commerce</a> · <a href="https://stockman.pro/enterprise">Gestion web Enterprise</a> · <a href="https://stockman.pro/app">Application mobile</a> · <a href="https://stockman.pro/help">Aide</a></p>
+        <p><a href="https://apps.apple.com/app/stockman/id6760587628">Télécharger sur l'App Store</a> · <a href="https://play.google.com/store/apps/details?id=com.youssouphasba.stockman">Télécharger sur Google Play</a></p>
+      </noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
