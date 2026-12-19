@@ -13,10 +13,23 @@ const REGISTRY = contract as unknown as {
     global_groups: Record<string, string>;
     global_settings: Record<string, Spec>;
     sections: Record<string, SectionSpec>;
-    models: Record<string, { structure_editable?: boolean; custom_pages?: boolean; pages: Array<{ kind: string; sections: Array<{ type: string; required?: boolean }> }> }>;
+    page_templates?: string[];
+    models: Record<string, { structure_editable?: boolean; custom_pages?: boolean; pages: Array<{ id: string; kind: string; template?: string; sections: Array<{ id: string; type: string; required?: boolean; settings?: Record<string, unknown>; blocks?: Array<{ id: string; type: string; settings?: Record<string, unknown> }> }> }> }>;
 };
 
-export const PAGE_LABELS: Record<string, string> = { home: 'Accueil', catalog: 'Catalogue', contact: 'Contact' };
+export const PAGE_LABELS: Record<string, string> = { home: 'Accueil', catalog: 'Catalogue', contact: 'Contact', product: 'Produit', collection: 'Collection' };
+// Gabarits nommés des fiches produit et des collections : chaque gabarit est une page
+// du document (kind + template), composée des sections existantes du registre.
+export const TEMPLATE_PAGE_KINDS = ['product', 'collection'] as const;
+export type TemplatePageKind = (typeof TEMPLATE_PAGE_KINDS)[number];
+export type PageTemplateName = 'default' | 'alternate';
+export const PAGE_TEMPLATES: PageTemplateName[] = ['default', 'alternate'];
+export const PAGE_TEMPLATE_LABELS: Record<PageTemplateName, string> = { default: 'par défaut', alternate: 'alternatif' };
+
+export function pageTemplateName(page: ThemePageDocument): PageTemplateName | null {
+    if (!(TEMPLATE_PAGE_KINDS as readonly string[]).includes(page.kind)) return null;
+    return page.template === 'alternate' ? 'alternate' : 'default';
+}
 // Même borne que le serveur pour le titre d'une page.
 export const PAGE_TITLE_MAX_LENGTH = 120;
 export const MAX_PATH_LENGTH = REGISTRY.limits.max_path_length;
@@ -102,7 +115,62 @@ function findPage(document: ThemeDocument, pageId: string): ThemePageDocument {
 // --- Pages personnalisées ---------------------------------------------------
 
 export function pageLabel(page: ThemePageDocument) {
+    const template = pageTemplateName(page);
+    if (template) return `${PAGE_LABELS[page.kind]} · gabarit ${PAGE_TEMPLATE_LABELS[template]}`;
     return PAGE_LABELS[page.kind] || page.title?.trim() || 'Page sans titre';
+}
+
+// Gabarits produit/collection absents du document : un site publié avant les gabarits
+// nommés n'a pas ces pages. L'éditeur les propose et les ajoute à la demande, depuis
+// les pages par défaut du modèle (migration douce, rien n'est ajouté sans geste).
+export function missingTemplatePages(document: ThemeDocument): Array<{ kind: TemplatePageKind; template: PageTemplateName; label: string }> {
+    const model = REGISTRY.models[document.model_id];
+    if (!model?.structure_editable) return [];
+    const missing: Array<{ kind: TemplatePageKind; template: PageTemplateName; label: string }> = [];
+    for (const kind of TEMPLATE_PAGE_KINDS) {
+        for (const template of PAGE_TEMPLATES) {
+            const inModel = model.pages.some((page) => page.kind === kind && (page.template || 'default') === template);
+            const inDocument = document.pages.some((page) => page.kind === kind && pageTemplateName(page) === template);
+            if (inModel && !inDocument) {
+                missing.push({ kind, template, label: `${PAGE_LABELS[kind]} · gabarit ${PAGE_TEMPLATE_LABELS[template]}` });
+            }
+        }
+    }
+    return missing;
+}
+
+// Ajoute le gabarit demandé depuis la page par défaut du modèle, ou renvoie le
+// document inchangé s'il existe déjà. Les identifiants sont rendus uniques.
+export function ensureTemplatePage(document: ThemeDocument, kind: TemplatePageKind, template: PageTemplateName): { document: ThemeDocument; id: string } {
+    const existing = document.pages.find((page) => page.kind === kind && pageTemplateName(page) === template);
+    if (existing) return { document, id: existing.id };
+    const modelPage = REGISTRY.models[document.model_id]?.pages.find(
+        (page) => page.kind === kind && (page.template || 'default') === template,
+    );
+    if (!modelPage) throw new Error(`Gabarit inconnu pour ce modèle : ${kind}/${template}`);
+    const next = clone(document);
+    const page: ThemePageDocument = { id: uniqueId(next, modelPage.id), kind, template, sections: [] };
+    // Insérée avant les pages personnalisées, avec les autres pages du modèle.
+    const customIndex = next.pages.findIndex((item) => item.kind === 'custom');
+    if (customIndex >= 0) next.pages.splice(customIndex, 0, page); else next.pages.push(page);
+    for (const section of modelPage.sections) {
+        const spec = REGISTRY.sections[section.type];
+        if (!spec) continue;
+        const built: ThemeSectionDocument = {
+            id: uniqueId(next, section.id), type: section.type, type_version: spec.type_version,
+            settings: clone(section.settings || {}), blocks: [],
+        };
+        page.sections.push(built);
+        for (const block of section.blocks || []) {
+            const blockSpec = spec.blocks[block.type];
+            if (!blockSpec) continue;
+            (built.blocks as BlockDocument[]).push({
+                id: uniqueId(next, block.id), type: block.type, type_version: blockSpec.type_version,
+                settings: clone(block.settings || {}),
+            });
+        }
+    }
+    return { document: next, id: page.id };
 }
 
 export function pageMenu(page: ThemePageDocument): PageMenu {
@@ -211,7 +279,9 @@ export function isRequiredSection(document: ThemeDocument, pageId: string, secti
     const page = findPage(document, pageId);
     const section = page.sections.find((item) => item.id === sectionId);
     if (!section) return false;
-    const template = REGISTRY.models[document.model_id]?.pages.find((item) => item.kind === page.kind);
+    const template = REGISTRY.models[document.model_id]?.pages.find(
+        (item) => item.kind === page.kind && (item.template || 'default') === (pageTemplateName(page) || 'default'),
+    );
     const required = template?.sections.some((item) => item.type === section.type && item.required);
     if (!required) return false;
     const sameType = page.sections.filter((item) => item.type === section.type);
