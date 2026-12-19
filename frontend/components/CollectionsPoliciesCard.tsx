@@ -30,6 +30,7 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
   const [search, setSearch] = useState<Record<string, string>>({});
   const [results, setResults] = useState<Record<string, CatalogProduct[]>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [savedCollections, setSavedCollections] = useState('[]');
@@ -37,6 +38,8 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
   const searchTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
     try {
       const [collectionsResult, policiesResult, categoriesResult] = await Promise.all([
         ecommerce.getCollections(),
@@ -57,6 +60,9 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
         setProductNames(Object.fromEntries(found));
       }
     } catch {
+      // Échec de chargement : on ne montre pas des listes vides enregistrables
+      // par-dessus les données du serveur.
+      setLoadError(true);
       onFeedback(t('collections_policies.load_error'), 'error');
     } finally {
       setLoading(false);
@@ -225,6 +231,17 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
     );
   }
 
+  if (loadError) {
+    return (
+      <View style={{ gap: 8, paddingVertical: 12 }}>
+        <Text style={styles.settingDesc}>{t('collections_policies.load_error')}</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => void load()} style={{ paddingVertical: 8 }}>
+          <Text style={{ color: colors.primary, fontWeight: '800' }}>Réessayer</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   const enabledCollections = collections.filter((item) => item.enabled).length;
   const enabledPolicies = POLICY_KEYS.filter((key) => policies[key].enabled).length;
   const patchCollection = (index: number, changes: Partial<ShopCollection>) =>
@@ -366,7 +383,7 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
                 {section(
                   `policy:${key}`,
                   t(`collections_policies.policy_${key}`),
-                  policy.enabled ? 'Affichée dans le pied de page' : (policy.body.trim() ? 'Masquée · touchez pour afficher' : 'À écrire · touchez pour commencer'),
+                  policy.enabled && policy.body.trim() ? 'Affichée dans le pied de page' : policy.enabled ? 'Activée mais sans texte · pas encore visible' : (policy.body.trim() ? 'Masquée · touchez pour afficher' : 'À écrire · touchez pour commencer'),
                   <>
                     {toggle(t('collections_policies.policy_enabled'), policy.enabled,
                       (enabled) => patch({ enabled }))}

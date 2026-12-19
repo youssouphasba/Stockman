@@ -3,7 +3,7 @@
 // Marketing & suivi du commerçant : ses pixels, son flux catalogue, ses
 // paniers abandonnés et son entonnoir de conversion. Stockman ne met aucun
 // pixel plateforme dans la boutique et ne facture pas la publicité.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ecommerce as ecommerceApi } from '../services/api';
 import AdsCampaignsPanel from './AdsCampaignsPanel';
 
@@ -26,16 +26,27 @@ function show(value: any, suffix = '') {
 export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNotice }: Props) {
     const [report, setReport] = useState<any>(null);
     const [draft, setDraft] = useState<any>(null);
-    const [days, setDays] = useState(30);
+    const days = 30;
     const [busy, setBusy] = useState(false);
     const [assetDraft, setAssetDraft] = useState<Record<string, Record<string, string>>>({});
+    const [loadError, setLoadError] = useState(false);
+    const savedDraftRef = useRef('');
 
     const load = useCallback(async () => {
         try {
             const data = await ecommerceApi.getMarketingAnalytics(days);
             setReport(data);
-            setDraft(JSON.parse(JSON.stringify(data.settings)));
+            setLoadError(false);
+            // Ne jamais écraser une saisie non enregistrée lors d'un rechargement.
+            setDraft((current: any) => {
+                if (!current || JSON.stringify(current) === savedDraftRef.current) {
+                    savedDraftRef.current = JSON.stringify(data.settings);
+                    return JSON.parse(JSON.stringify(data.settings));
+                }
+                return current;
+            });
         } catch (error: any) {
+            setLoadError(true);
             onNotice('error', error?.message || 'Marketing & suivi indisponible.');
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -43,7 +54,12 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
 
     useEffect(() => { void load(); }, [load]);
 
-    if (!report || !draft) return <p className="text-sm text-slate-300">Chargement du marketing et du suivi…</p>;
+    if (!report || !draft) return loadError ? (
+        <div className="space-y-3">
+            <p className="text-sm text-slate-300">Marketing et suivi indisponibles.</p>
+            <button type="button" onClick={() => void load()} className="rounded-xl bg-primary px-4 py-2.5 font-black text-white">Réessayer</button>
+        </div>
+    ) : <p className="text-sm text-slate-300">Chargement du marketing et du suivi…</p>;
 
     const channelDraft = (channel: string) =>
         draft.channels.find((item: any) => item.channel === channel) || {};
@@ -90,53 +106,13 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
                 {!canEdit && readOnlyMessage && <p className="mt-2 font-semibold text-amber-200">{readOnlyMessage}</p>}
             </details>
 
-            <section aria-label="Suivi de la boutique" className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h4 className="text-sm font-black uppercase tracking-widest text-white">Suivi de la boutique</h4>
-                    <select value={days} onChange={(event) => setDays(Number(event.target.value))} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-white">
-                        <option value={7}>7 jours</option><option value={30}>30 jours</option><option value={90}>90 jours</option>
-                    </select>
-                </div>
-                {report.data_quality?.note_fr && <p className="text-sm text-amber-200">{report.data_quality.note_fr}</p>}
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                    {FUNNEL.map(([key, label]) => (
-                        <div key={key} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                            <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{label}</p>
-                            <p className="mt-1 text-2xl font-black text-white">{show(report.funnel?.[key])}</p>
-                        </div>
-                    ))}
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-2xl border border-white/10 p-4"><p className="text-xs text-slate-400">Chiffre des commandes</p><p className="mt-1 font-black text-white">{show(report.sales?.revenue, ` ${currency}`)}</p></div>
-                    <div className="rounded-2xl border border-white/10 p-4"><p className="text-xs text-slate-400">Panier moyen</p><p className="mt-1 font-black text-white">{show(report.sales?.average_order, ` ${currency}`)}</p></div>
-                    <div className="rounded-2xl border border-white/10 p-4"><p className="text-xs text-slate-400">Conversion visite → commande</p><p className="mt-1 font-black text-white">{show(report.sales?.conversion_rate, ' %')}</p></div>
-                    <div className="rounded-2xl border border-white/10 p-4"><p className="text-xs text-slate-400">Clients nouveaux / récurrents</p><p className="mt-1 font-black text-white">{show(report.customers?.new)} / {show(report.customers?.recurring)}</p></div>
-                </div>
-                <div className="grid gap-4 lg:grid-cols-3">
-                    <div>
-                        <h5 className="text-sm font-bold text-white">Produits les plus commandés</h5>
-                        {report.top_products?.length ? report.top_products.map((item: any) => (
-                            <p key={item.product_id || item.name} className="mt-1 text-sm text-slate-300">{item.name} · {item.quantity} · {item.revenue} {currency}</p>
-                        )) : <p className="mt-1 text-sm text-slate-400">Aucune commande sur la période.</p>}
-                    </div>
-                    <div>
-                        <h5 className="text-sm font-bold text-white">Provenance des commandes (UTM)</h5>
-                        {report.sources?.length ? report.sources.map((item: any) => (
-                            <p key={item.source} className="mt-1 text-sm text-slate-300">{item.source} · {item.orders} commande(s)</p>
-                        )) : <p className="mt-1 text-sm text-slate-400">Aucune commande sur la période.</p>}
-                        {report.campaigns?.map((item: any) => (
-                            <p key={item.campaign} className="mt-1 text-sm text-slate-400">Campagne {item.campaign} · {item.orders}</p>
-                        ))}
-                    </div>
-                    <div>
-                        <h5 className="text-sm font-bold text-white">Paniers abandonnés</h5>
-                        <p className="mt-1 text-sm text-slate-300">
-                            {report.abandoned?.open ?? 0} en attente · {report.abandoned?.recovered ?? 0} récupéré(s) · {report.abandoned?.reminders_sent ?? 0} relance(s) envoyée(s)
-                        </p>
-                    </div>
-                </div>
-            </section>
-
+            <div className="flex flex-wrap items-center gap-3">
+                <button type="button" onClick={() => window.dispatchEvent(new Event('ecommerce:open-stats'))}
+                    className="rounded-xl bg-primary px-4 py-3 text-sm font-black text-white">
+                    Voir mes statistiques
+                </button>
+                <p className="text-sm text-slate-400">Visites, commandes, produits et clients sont dans Statistiques E-com. Ici, vous réglez seulement vos comptes et vos pixels.</p>
+            </div>
 
             <section aria-label="Connexions publicitaires en un clic" className="space-y-3">
                 <h4 className="text-sm font-black uppercase tracking-widest text-white">Connecter vos comptes publicitaires</h4>
@@ -255,9 +231,13 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
                                             className={`${inputClass} mt-1`} />
                                     </label>
                                     <label className="flex items-center gap-2 text-sm font-semibold text-white">
-                                        <input type="checkbox" checked={Boolean(channelDraft(item.channel).enabled)} disabled={!canEdit}
+                                        <input type="checkbox"
+                                            checked={Boolean(channelDraft(item.channel).enabled) && Boolean(channelDraft(item.channel).id)}
+                                            disabled={!canEdit || !channelDraft(item.channel).id}
                                             onChange={(event) => patchChannel(item.channel, { enabled: event.target.checked })} />
-                                        Activer ce pixel sur ma boutique (après consentement du visiteur)
+                                        {channelDraft(item.channel).id
+                                            ? 'Activer ce pixel sur ma boutique (après consentement du visiteur)'
+                                            : 'Renseignez d’abord l’identifiant pour activer'}
                                     </label>
                                 </div>
                             )}
@@ -306,29 +286,29 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
                         Activer les relances consenties
                     </label>
                     <label className="flex items-center gap-2 text-sm text-white">
-                        <input type="checkbox" checked={Boolean(draft.abandoned.email)} disabled={!canEdit}
+                        <input type="checkbox" checked={Boolean(draft.abandoned.email) && Boolean(draft.abandoned.enabled)} disabled={!canEdit || !draft.abandoned.enabled}
                             onChange={(event) => setDraft({ ...draft, abandoned: { ...draft.abandoned, email: event.target.checked } })} />
                         Par e-mail
                     </label>
                     <label className="flex items-center gap-2 text-sm text-white">
-                        <input type="checkbox" checked={Boolean(draft.abandoned.whatsapp)} disabled={!canEdit}
+                        <input type="checkbox" checked={Boolean(draft.abandoned.whatsapp) && Boolean(draft.abandoned.enabled)} disabled={!canEdit || !draft.abandoned.enabled}
                             onChange={(event) => setDraft({ ...draft, abandoned: { ...draft.abandoned, whatsapp: event.target.checked } })} />
                         Par WhatsApp (depuis mon numéro)
                     </label>
                     <label className="text-sm text-slate-300">
                         Délai avant relance (heures)
-                        <input type="number" min={1} max={168} value={draft.abandoned.delay_hours} disabled={!canEdit}
+                        <input type="number" min={1} max={168} value={draft.abandoned.delay_hours} disabled={!canEdit || !draft.abandoned.enabled}
                             onChange={(event) => setDraft({ ...draft, abandoned: { ...draft.abandoned, delay_hours: Number(event.target.value) } })}
                             className={`${inputClass} mt-1`} />
                     </label>
                     <label className="text-sm text-slate-300">
                         Relances maximum par panier
-                        <input type="number" min={1} max={3} value={draft.abandoned.max_reminders} disabled={!canEdit}
+                        <input type="number" min={1} max={3} value={draft.abandoned.max_reminders} disabled={!canEdit || !draft.abandoned.enabled}
                             onChange={(event) => setDraft({ ...draft, abandoned: { ...draft.abandoned, max_reminders: Number(event.target.value) } })}
                             className={`${inputClass} mt-1`} />
                     </label>
                 </div>
-                <button type="button" disabled={!canEdit || busy}
+                <button type="button" disabled={!canEdit || busy || !draft.abandoned.enabled}
                     onClick={() => void act(() => ecommerceApi.dispatchAbandonedCarts(), 'Relances dues traitées.')}
                     className="rounded-2xl border border-white/15 px-5 py-3 font-black text-white disabled:opacity-50">
                     Envoyer les relances dues maintenant

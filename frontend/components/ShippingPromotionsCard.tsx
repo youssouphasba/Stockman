@@ -24,20 +24,30 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback }: 
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [stats, setStats] = useState<PromotionStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [savedSettings, setSavedSettings] = useState('');
+  const [savedPromotions, setSavedPromotions] = useState('');
   const [saving, setSaving] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
     try {
       const [shipping, promos, promoStats] = await Promise.all([
         ecommerce.getShippingSettings(),
         ecommerce.getPromotions(),
         ecommerce.getPromotionStats().catch(() => null),
       ]);
-      setSettings({ ...emptyShippingSettings(), ...(shipping.settings || {}) });
+      const loadedSettings = { ...emptyShippingSettings(), ...(shipping.settings || {}) };
+      setSettings(loadedSettings);
+      setSavedSettings(JSON.stringify(loadedSettings));
       setPromotions(promos.promotions || []);
+      setSavedPromotions(JSON.stringify(promos.promotions || []));
       setStats(promoStats);
     } catch {
+      // Échec de chargement : jamais de formulaire vide enregistrable par-dessus le serveur.
+      setLoadError(true);
       onFeedback(t('shipping_promos.load_error'), 'error');
     } finally {
       setLoading(false);
@@ -50,7 +60,9 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback }: 
     setSaving('shipping');
     try {
       const result = await ecommerce.updateShippingSettings(settings);
-      setSettings({ ...emptyShippingSettings(), ...(result.settings || {}) });
+      const saved = { ...emptyShippingSettings(), ...(result.settings || {}) };
+      setSettings(saved);
+      setSavedSettings(JSON.stringify(saved));
       onFeedback(t('shipping_promos.shipping_saved'), 'success');
     } catch (error: any) {
       onFeedback(error?.message || t('shipping_promos.save_error'), 'error');
@@ -64,6 +76,7 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback }: 
     try {
       const result = await ecommerce.updatePromotions(promotions);
       setPromotions(result.promotions || []);
+      setSavedPromotions(JSON.stringify(result.promotions || []));
       onFeedback(t('shipping_promos.promotions_saved'), 'success');
       void load();
     } catch (error: any) {
@@ -166,6 +179,17 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback }: 
     );
   }
 
+  if (loadError) {
+    return (
+      <View style={{ gap: 8, paddingVertical: 12 }}>
+        <Text style={styles.settingDesc}>{t('shipping_promos.load_error')}</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => void load()} style={{ paddingVertical: 8 }}>
+          <Text style={{ color: colors.primary, fontWeight: '800' }}>Réessayer</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   return (
     <View>
       {section(
@@ -258,7 +282,7 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback }: 
               </>
             )}
           </View>
-          {saveButton(t('shipping_promos.save_shipping'), saving === 'shipping', () => void saveShipping())}
+          {JSON.stringify(settings) !== savedSettings ? saveButton(t('shipping_promos.save_shipping'), saving === 'shipping', () => void saveShipping()) : <Text style={styles.settingDesc}>Aucune modification à enregistrer.</Text>}
         </>,
       )}
 
@@ -304,7 +328,7 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback }: 
             );
           })}
           {addButton(t('shipping_promos.add_promotion'), () => setPromotions([...promotions, newPromotion()]))}
-          {saveButton(t('shipping_promos.save_promotions'), saving === 'promotions', () => void savePromotions())}
+          {JSON.stringify(promotions) !== savedPromotions ? saveButton(t('shipping_promos.save_promotions'), saving === 'promotions', () => void savePromotions()) : <Text style={styles.settingDesc}>Aucune modification à enregistrer.</Text>}
           {stats && (
             <View style={{ marginTop: 12 }}>
               <Text style={styles.settingLabel}>{t('shipping_promos.stats_title')}</Text>

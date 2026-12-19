@@ -64,12 +64,18 @@ compté quand il le marque envoyé. Le lien de reprise du panier est signé.
 
 ## Suivi commerçant
 
-Entonnoir visites → fiches → panier → commande commencée → commandes,
-chiffre des commandes, panier moyen, conversion, produits les plus commandés,
-clients nouveaux et récurrents, provenance UTM et campagnes, paniers
-abandonnés et récupérés, état des pixels et du flux. Données réelles
-seulement : sans événement enregistré, les visites et la conversion sont
-affichées « Inconnu », jamais zéro inventé.
+Les chiffres vivent dans **E-com → Statistiques** (mobile et web), pas dans
+les réglages : la rubrique Marketing & suivi ne garde que la configuration
+(comptes, pixels, flux, relances) et un bouton « Voir mes statistiques ».
+Sections : Vue d’ensemble, À traiter, Trafic, Produits, Clients et sources,
+période 7/30/90 jours. Entonnoir visites → fiches → panier → commande
+commencée → commandes, chiffre des commandes (total reçu, hors annulées et
+refusées), panier moyen sur la même base, CA livré séparé (à 0 tant que rien
+n'est livré), encaissé, conversion, produits les plus commandés, clients
+nouveaux et récurrents, provenance UTM et campagnes, paniers abandonnés et
+récupérés, avis en attente. Données réelles seulement : sans événement
+enregistré, les visites et la conversion sont affichées « Inconnu », jamais
+zéro inventé.
 
 ## Admin Stockman
 

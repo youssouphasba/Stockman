@@ -235,6 +235,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
     delivery_catalog_id: deliveryCatalogIdParam,
     delivery_product_id: deliveryProductIdParam,
     delivery_link_token: deliveryLinkTokenParam,
+    view: viewParam,
   } = useLocalSearchParams<{
     order_id?: string;
     tab?: string;
@@ -245,8 +246,11 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
     delivery_catalog_id?: string;
     delivery_product_id?: string;
     delivery_link_token?: string;
+    view?: string;
   }>();
 
+  // Lien direct « Voir mes statistiques » depuis les réglages marketing.
+  useEffect(() => { if (viewParam === 'stats') setEcommerceView('stats'); }, [viewParam]);
   const ecommerceOnly = ecommerceWorkspace || !supplierOrders;
   const activeTab = ecommerceOnly ? 'web' : (selectedTab === 'web' ? 'orders' : selectedTab);
   const ordersGuide = ecommerceWorkspace ? GUIDES.ecommerce : supplierOrders ? GUIDES.orders : GUIDES.onlineOrders;
@@ -1322,7 +1326,7 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                 <Text style={[styles.filterText, { flexShrink: 1 }, ecommerceView === view && styles.filterTextActive]}>{label}</Text>
               </TouchableOpacity>)}
             </View>
-            {ecommerceView === 'stats' && <EcommerceOverview refreshKey={ecommerceRefreshKey} />}
+            {ecommerceView === 'stats' && <EcommerceOverview refreshKey={ecommerceRefreshKey} onOpenOrders={() => setEcommerceView('orders')} />}
           </>}
 
           {ecommerceWorkspace && ecommerceView === 'orders' && <>

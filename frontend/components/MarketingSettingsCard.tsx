@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Share, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import * as WebBrowser from 'expo-web-browser';
+import { useRouter } from 'expo-router';
 import { ecommerce } from '../services/api';
 import AdsCampaignsCard from './AdsCampaignsCard';
 
@@ -19,19 +20,31 @@ function show(value: any, suffix = '') {
 // conversion. Aucun pixel Stockman, aucune publicité facturée par Stockman.
 export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
   const { colors } = useTheme();
+  const router = useRouter();
   const [report, setReport] = useState<any>(null);
   const [draft, setDraft] = useState<any>(null);
-  const [days, setDays] = useState(30);
+  const days = 30;
   const [busy, setBusy] = useState(false);
   const [assetDraft, setAssetDraft] = useState<Record<string, Record<string, string>>>({});
   const [showDetails, setShowDetails] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const savedDraftRef = useRef('');
 
   const load = useCallback(async () => {
     try {
       const data = await ecommerce.getMarketingAnalytics(days);
       setReport(data);
-      setDraft(JSON.parse(JSON.stringify(data.settings)));
+      setLoadError(false);
+      // Ne jamais écraser une saisie non enregistrée lors d'un rechargement.
+      setDraft((current: any) => {
+        if (!current || JSON.stringify(current) === savedDraftRef.current) {
+          savedDraftRef.current = JSON.stringify(data.settings);
+          return JSON.parse(JSON.stringify(data.settings));
+        }
+        return current;
+      });
     } catch (error: any) {
+      setLoadError(true);
       onFeedback(error?.message || 'Marketing & suivi indisponible.', 'error');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -41,9 +54,16 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
 
   if (!report || !draft) {
     return (
-      <View style={{ padding: Spacing.md, alignItems: 'center' }}>
-        <ActivityIndicator color={colors.primary} />
-        <Text style={{ color: colors.textMuted, marginTop: Spacing.sm }}>Chargement du marketing et du suivi…</Text>
+      <View style={{ padding: Spacing.md, alignItems: 'center', gap: Spacing.sm }}>
+        {loadError ? <>
+          <Text style={{ color: colors.textMuted }}>Marketing et suivi indisponibles.</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => void load()} style={{ paddingVertical: 8 }}>
+            <Text style={{ color: colors.primary, fontWeight: '800' }}>Réessayer</Text>
+          </TouchableOpacity>
+        </> : <>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={{ color: colors.textMuted }}>Chargement du marketing et du suivi…</Text>
+        </>}
       </View>
     );
   }
@@ -95,41 +115,11 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
         <Text style={muted}>Pixels chargés seulement après consentement du visiteur. Aucun script libre : seuls les identifiants de vos comptes.</Text>
       </> : null}
 
-      <Text style={[label, { fontSize: FontSize.md }]}>Suivi de la boutique</Text>
-      <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
-        {[7, 30, 90].map((value) => (
-          <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setDays(value)}
-            style={[button, days === value && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
-            <Text style={{ color: days === value ? '#fff' : colors.text, fontWeight: '700' }}>{value} jours</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-      {report.data_quality?.note_fr ? <Text style={muted}>{report.data_quality.note_fr}</Text> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
-        {([
-          ['Visites', show(report.funnel?.visits)],
-          ['Fiches vues', show(report.funnel?.product_views)],
-          ['Paniers', show(report.funnel?.add_to_cart)],
-          ['Commandes reçues', show(report.funnel?.purchases)],
-          ['Chiffre des commandes', show(report.sales?.revenue, ` ${report.currency || ''}`)],
-          ['Panier moyen', show(report.sales?.average_order, ` ${report.currency || ''}`)],
-          ['Conversion', show(report.sales?.conversion_rate, ' %')],
-          ['Paniers abandonnés', `${report.abandoned?.open ?? 0} en attente`],
-        ] as const).map(([title, value]) => (
-          <View key={title} style={{ flexGrow: 1, flexBasis: '45%', borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.md, padding: Spacing.md, gap: 2 }}>
-            <Text style={{ color: colors.text, fontSize: FontSize.lg, fontWeight: '800' }}>{value}</Text>
-            <Text style={muted}>{title}</Text>
-          </View>
-        ))}
-      </View>
-      {(report.top_products || []).length ? <Text style={label}>Produits les plus commandés</Text> : null}
-      {(report.top_products || []).map((item: any) => (
-        <Text key={item.product_id || item.name} style={muted}>{item.name} · {item.quantity} · {item.revenue} {report.currency || ''}</Text>
-      ))}
-      {(report.sources || []).map((item: any) => (
-        <Text key={item.source} style={muted}>Provenance {item.source} · {item.orders} commande(s)</Text>
-      ))}
-      <Text style={muted}>Clients nouveaux : {show(report.customers?.new)} · récurrents : {show(report.customers?.recurring)} · paniers récupérés : {report.abandoned?.recovered ?? 0}</Text>
+      <TouchableOpacity accessibilityRole="button" style={[button, { backgroundColor: colors.primary, borderColor: colors.primary }]}
+        onPress={() => router.push({ pathname: '/(tabs)/orders', params: { view: 'stats' } })}>
+        <Text style={{ color: '#fff', fontWeight: '800' }}>Voir mes statistiques</Text>
+      </TouchableOpacity>
+      <Text style={muted}>Visites, commandes, produits et clients sont dans E-com → Statistiques. Ici, vous réglez seulement vos comptes et vos pixels.</Text>
 
       <Text style={[label, { fontSize: FontSize.md }]}>Connecter vos comptes publicitaires</Text>
       <Text style={muted}>Votre compte, votre budget. Saisie manuelle possible plus bas.</Text>
@@ -227,8 +217,10 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
                   onChangeText={(value) => patchChannel(item.channel, { target_countries_text: value })}
                   placeholderTextColor={colors.textMuted} style={input} />
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <Text style={[muted, { flex: 1 }]}>Activer sur ma boutique (après consentement)</Text>
-                  <Switch value={Boolean(item.enabled)} disabled={!canEdit}
+                  <Text style={[muted, { flex: 1 }]}>
+                    {item.id ? 'Activer sur ma boutique (après consentement)' : 'Renseignez d’abord l’identifiant pour activer'}
+                  </Text>
+                  <Switch value={Boolean(item.enabled) && Boolean(item.id)} disabled={!canEdit || !item.id}
                     onValueChange={(value) => patchChannel(item.channel, { enabled: value })} />
                 </View>
               </>
@@ -262,21 +254,23 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
         ['email', 'Par e-mail'],
         ['whatsapp', 'Par WhatsApp (depuis mon numéro)'],
       ] as const).map(([key, text]) => (
-        <View key={key} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View key={key} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: key !== 'enabled' && !draft.abandoned.enabled ? 0.5 : 1 }}>
           <Text style={[muted, { flex: 1 }]}>{text}</Text>
-          <Switch value={Boolean(draft.abandoned[key])} disabled={!canEdit}
+          <Switch value={Boolean(draft.abandoned[key]) && (key === 'enabled' || Boolean(draft.abandoned.enabled))}
+            disabled={!canEdit || (key !== 'enabled' && !draft.abandoned.enabled)}
             onValueChange={(value) => setDraft({ ...draft, abandoned: { ...draft.abandoned, [key]: value } })} />
         </View>
       ))}
       <Text style={muted}>Délai avant relance (heures)</Text>
       <TextInput value={String(draft.abandoned.delay_hours)} editable={canEdit} keyboardType="numeric"
-        onChangeText={(value) => setDraft({ ...draft, abandoned: { ...draft.abandoned, delay_hours: Number(value) || 4 } })}
+        onChangeText={(value) => setDraft({ ...draft, abandoned: { ...draft.abandoned, delay_hours: Math.min(168, Math.max(1, Number(value) || 1)) } })}
         style={input} />
       <Text style={muted}>Relances maximum par panier (1 à 3)</Text>
       <TextInput value={String(draft.abandoned.max_reminders)} editable={canEdit} keyboardType="numeric"
-        onChangeText={(value) => setDraft({ ...draft, abandoned: { ...draft.abandoned, max_reminders: Number(value) || 2 } })}
+        onChangeText={(value) => setDraft({ ...draft, abandoned: { ...draft.abandoned, max_reminders: Math.min(3, Math.max(1, Number(value) || 1)) } })}
         style={input} />
-      <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy} style={button}
+      <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy || !draft.abandoned.enabled}
+        style={[button, { opacity: !canEdit || busy || !draft.abandoned.enabled ? 0.5 : 1 }]}
         onPress={() => void act(() => ecommerce.dispatchAbandonedCarts(), 'Relances dues traitées.')}>
         <Text style={{ color: colors.text, fontWeight: '700' }}>Envoyer les relances dues maintenant</Text>
       </TouchableOpacity>

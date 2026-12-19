@@ -3,7 +3,7 @@
 // Comptes clients et avis produits : réglages de la boutique et modération.
 // Le client se connecte par code e-mail, sans mot de passe ; un avis n'est
 // publié qu'après approbation, sauf achat vérifié si le commerçant l'autorise.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ecommerce as ecommerceApi } from '../services/api';
 
 type Props = {
@@ -28,13 +28,24 @@ export default function CustomerAccountsPanel({ canEdit, readOnlyMessage, onNoti
     const [filter, setFilter] = useState<string>('pending');
     const [replies, setReplies] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
+    const [loadError, setLoadError] = useState(false);
+    const savedSettingsRef = useRef('');
 
     const load = useCallback(async () => {
         try {
             const data = await ecommerceApi.getCustomerAccounts(filter === 'all' ? undefined : filter);
             setReport(data);
-            setSettings(data.settings);
+            setLoadError(false);
+            // Ne jamais écraser des cases modifiées non enregistrées (filtre, modération).
+            setSettings((current: any) => {
+                if (!current || JSON.stringify(current) === savedSettingsRef.current) {
+                    savedSettingsRef.current = JSON.stringify(data.settings);
+                    return data.settings;
+                }
+                return current;
+            });
         } catch (error: any) {
+            setLoadError(true);
             onNotice('error', error?.message || 'Comptes clients et avis indisponibles.');
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -43,7 +54,12 @@ export default function CustomerAccountsPanel({ canEdit, readOnlyMessage, onNoti
     useEffect(() => { void load(); }, [load]);
 
     if (!report || !settings) {
-        return <p className="text-sm text-slate-300">Chargement des comptes clients et des avis…</p>;
+        return loadError ? (
+            <div className="space-y-3">
+                <p className="text-sm text-slate-300">Comptes clients et avis indisponibles.</p>
+                <button type="button" onClick={() => void load()} className="rounded-xl bg-primary px-4 py-2.5 font-black text-white">Réessayer</button>
+            </div>
+        ) : <p className="text-sm text-slate-300">Chargement des comptes clients et des avis…</p>;
     }
 
     const act = async (run: () => Promise<any>, message: string) => {
@@ -75,18 +91,23 @@ export default function CustomerAccountsPanel({ canEdit, readOnlyMessage, onNoti
             </details>
 
             <section aria-label="Réglages des comptes clients et des avis" className="space-y-3">
-                {TOGGLES.map(([key, label, hint]) => (
-                    <label key={key} className="flex items-start justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                {TOGGLES.map(([key, label, hint]) => {
+                    const parentOff = (key === 'reviews_enabled' && !settings.enabled)
+                        || ((key === 'reviews_require_verified' || key === 'reviews_auto_approve_verified')
+                            && (!settings.enabled || !settings.reviews_enabled));
+                    return (
+                    <label key={key} className={`flex items-start justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 ${parentOff ? 'opacity-50' : ''}`}>
                         <span>
                             <span className="block text-sm font-black text-white">{label}</span>
-                            <span className="mt-1 block text-sm leading-6 text-slate-300">{hint}</span>
+                            <span className="mt-1 block text-sm leading-6 text-slate-300">{parentOff ? 'Activez d’abord les comptes clients et les avis.' : hint}</span>
                         </span>
-                        <input type="checkbox" checked={Boolean(settings[key])} disabled={!canEdit || busy}
+                        <input type="checkbox" checked={Boolean(settings[key]) && !parentOff} disabled={!canEdit || busy || parentOff}
                             aria-label={label}
                             onChange={(event) => setSettings((current: any) => ({ ...current, [key]: event.target.checked }))}
                             className="mt-1 h-6 w-6 shrink-0 accent-emerald-500" />
                     </label>
-                ))}
+                    );
+                })}
                 {JSON.stringify(settings) !== JSON.stringify(report.settings) ? (
                     <button type="button" disabled={!canEdit || busy}
                         onClick={() => void act(() => ecommerceApi.updateCustomerAccountsSettings(settings),
@@ -168,14 +189,16 @@ export default function CustomerAccountsPanel({ canEdit, readOnlyMessage, onNoti
                         </div>
                         <div className="mt-4">
                             <label className="text-sm font-bold text-white" htmlFor={`reply-${review.review_id}`}>
-                                Répondre publiquement à cet avis
+                                Répondre publiquement à cet avis{review.status !== 'approved' ? ' (visible après publication de l’avis)' : ''}
                             </label>
                             <textarea id={`reply-${review.review_id}`} rows={2} maxLength={1000}
                                 value={replies[review.review_id] ?? review.merchant_reply ?? ''}
                                 onChange={(event) => setReplies((current) => ({ ...current, [review.review_id]: event.target.value }))}
                                 placeholder="Merci pour votre avis…"
                                 className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none focus:border-primary" />
-                            <button type="button" disabled={!canEdit || busy}
+                            <button type="button"
+                                disabled={!canEdit || busy
+                                    || (replies[review.review_id] ?? review.merchant_reply ?? '') === (review.merchant_reply ?? '')}
                                 onClick={() => void act(
                                     () => ecommerceApi.moderateReview(review.review_id,
                                         { reply: replies[review.review_id] ?? review.merchant_reply ?? '' }),
