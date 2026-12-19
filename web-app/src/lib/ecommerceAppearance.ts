@@ -56,7 +56,7 @@ export type ThemeMediaItem = {
 
 // hidden : section masquée sur le site public, gardée avec ses réglages (éditeur visuel web).
 export type ThemeSectionDocument = { id: string; type: string; type_version: number; hidden?: true; settings: Record<string, unknown>; blocks: unknown[] };
-export type ThemePageDocument = { id: string; kind: string; path?: string; title?: string | null; menu?: string; sections: ThemeSectionDocument[] };
+export type ThemePageDocument = { id: string; kind: string; path?: string; title?: string | null; menu?: string; template?: string; sections: ThemeSectionDocument[] };
 export type ThemeDocument = {
   schema_version: number;
   model_id: string;
