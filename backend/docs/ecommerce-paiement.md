@@ -68,3 +68,5 @@ N'expirent jamais automatiquement : le paiement à la livraison (le client paie 
 - Dans Finances, la vue E-com affiche ces commandes dans « À encaisser » ; la vue Trésorerie les compte dans les créances clients.
 
 - **Le commerçant ouvre sa boutique depuis Stockman (`preview=1`)** : cette visite est exclue des statistiques, mais la boutique reste réelle. Une commande passée depuis ce lien est une vraie commande, et « Commander et payer » ouvre automatiquement la page Stripe. Seul l’aperçu privé de l’éditeur d’apparence désactive commandes et paiements.
+
+Retours Orange Money : le client boutique revient sur le site de la boutique, sur sa commande, avec le statut affiché ; le commerçant revient dans Stockman web sur l'écran d'origine (abonnement ou caisse) avec le statut. Le retour seul ne prouve pas le paiement : seul le webhook Orange Money confirme.
