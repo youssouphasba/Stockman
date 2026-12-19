@@ -1301,9 +1301,9 @@ export const ecommerce = {
   createStripeConnectAccount: () =>
     request<StripeConnectStatus>('/ecommerce/stripe-connect/account', { method: 'POST' }),
   createStripeOnboardingLink: () =>
-    request<StripeConnectLink>('/ecommerce/stripe-connect/onboarding-link', { method: 'POST' }),
+    request<StripeConnectLink>('/ecommerce/stripe-connect/onboarding-link', { method: 'POST', body: { origin: 'mobile' } }),
   createStripeDashboardLink: () =>
-    request<StripeConnectLink>('/ecommerce/stripe-connect/dashboard-link', { method: 'POST' }),
+    request<StripeConnectLink>('/ecommerce/stripe-connect/dashboard-link', { method: 'POST', body: { origin: 'mobile' } }),
   setStripeConnectEnabled: (enabled: boolean) =>
     request<StripeConnectStatus>('/ecommerce/stripe-connect/enabled', { method: 'PUT', body: { enabled } }),
   disconnectStripeConnect: () =>

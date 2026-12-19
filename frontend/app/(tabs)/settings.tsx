@@ -320,7 +320,7 @@ function UpdatesDiagnostic({ colors, styles }: { colors: any; styles: any }) {
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
-  const params = useLocalSearchParams<{ section?: string }>();
+  const params = useLocalSearchParams<{ section?: string; stripe_connect?: string }>();
   const { colors, glassStyle, isDark, setTheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -498,6 +498,12 @@ export default function SettingsScreen() {
       [section]: true,
     }));
   }, [params.section, usesGroupedSettings, usesManagedSettings]);
+
+  // Retour Stripe depuis le navigateur du téléphone : rouvrir directement
+  // Boutique en ligne → Paiement, où la carte resynchronise le statut.
+  useEffect(() => {
+    if (params.stripe_connect) setEcommerceStep('payment');
+  }, [params.stripe_connect]);
 
   const changeStarterSection = useCallback((section: StarterSettingsGroup | null) => {
     setStarterSection(section);

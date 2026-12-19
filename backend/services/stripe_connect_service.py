@@ -292,11 +292,13 @@ class StripeConnectService:
         gateway_factory: Optional[Callable[[str], Any]] = None,
         clock: Callable[[], datetime] = _now,
         admin_alert: Optional[Callable[[str, str, str], Any]] = None,
+        signed_link_builder: Optional[Callable[[str, str], str]] = None,
     ):
         self.db = db
         self.gateway_factory = gateway_factory or (lambda secret: StripeGateway(secret))
         self.clock = clock
         self.admin_alert = admin_alert
+        self.signed_link_builder = signed_link_builder
 
     async def _alert_admin(self, event_type: str, detail: str, dedupe: str) -> None:
         if not self.admin_alert:
@@ -442,6 +444,21 @@ class StripeConnectService:
             or os.environ.get("FRONTEND_URL")
             or "https://app.stockman.pro"
         ).rstrip("/")
+
+    def _stripe_return_url(self, origin: str, action: str) -> str:
+        # Origine fermée, jamais une URL libre fournie par le client. Le web
+        # connecté vit à la racine (aucune route /settings) ; le mobile repart
+        # dans l'application par le lien profond signé existant (30 jours par
+        # défaut, largement assez pour une inscription Stripe).
+        if origin not in {"mobile", "web"} or action not in {"return", "refresh", "dashboard_refresh"}:
+            raise StripeConnectError("Origine de retour Stripe invalide.", 422, "invalid_return_origin")
+        if origin == "mobile" and self.signed_link_builder:
+            deeplink = (
+                "stockman:///settings?section=storeEcommerce"
+                f"&stripe_connect={action}"
+            )
+            return self.signed_link_builder(deeplink, f"stripe_connect_{action}")
+        return f"{self._web_base_url()}/?stripe_connect={action}"
 
     @staticmethod
     def _account_country(account_doc: Mapping[str, Any]) -> str:
@@ -907,24 +924,23 @@ class StripeConnectService:
             raise StripeConnectError("Stripe a renvoyé un autre compte.", 502, "stripe_account_mismatch")
         return await self._store_stripe_account(account_doc, connect_doc, stripe_account)
 
-    async def onboarding_link(self, account_doc: Mapping[str, Any], owner_doc: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    async def onboarding_link(self, account_doc: Mapping[str, Any], owner_doc: Optional[Mapping[str, Any]] = None, origin: str = "web") -> Dict[str, Any]:
         doc = await self.create_or_resume_account(account_doc, owner_doc)
-        base = self._web_base_url()
         params = {
             "account": doc["stripe_account_id"],
             "use_case": {
                 "type": "account_onboarding",
                 "account_onboarding": {
                     "collection_options": {"fields": "eventually_due", "future_requirements": "include"},
-                    "return_url": f"{base}/settings?stripe_connect=return",
-                    "refresh_url": f"{base}/settings?stripe_connect=refresh",
+                    "return_url": self._stripe_return_url(origin, "return"),
+                    "refresh_url": self._stripe_return_url(origin, "refresh"),
                 },
             },
         }
         link = _as_dict(await _maybe_await(self._gateway_for(account_doc, doc).create_account_link(params)))
         return self._link_view(link, doc, account_doc)
 
-    async def dashboard_link(self, account_doc: Mapping[str, Any]) -> Dict[str, Any]:
+    async def dashboard_link(self, account_doc: Mapping[str, Any], origin: str = "web") -> Dict[str, Any]:
         doc = await self.get_connect_doc(account_doc)
         if not doc or not doc.get("stripe_account_id"):
             raise StripeConnectError("Aucun compte Stripe n'est encore connecté.", 409, "not_connected")
@@ -932,7 +948,7 @@ class StripeConnectService:
             "account": doc["stripe_account_id"],
             "use_case": {
                 "type": "account_dashboard",
-                "account_dashboard": {"refresh_url": f"{self._web_base_url()}/settings?stripe_connect=dashboard_refresh"},
+                "account_dashboard": {"refresh_url": self._stripe_return_url(origin, "dashboard_refresh")},
             },
         }
         link = _as_dict(await _maybe_await(self._gateway_for(account_doc, doc).create_account_link(params)))

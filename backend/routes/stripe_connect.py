@@ -14,7 +14,7 @@ périmètre d'équipe ne couvre /admin/stripe-connect, donc superadmin uniquemen
 from __future__ import annotations
 
 import logging
-from typing import Any, Awaitable, Callable, Dict, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, Literal, Optional, Tuple
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request, Response
 from pydantic import BaseModel, Field
@@ -28,6 +28,12 @@ NO_STORE = {"Cache-Control": "no-store, max-age=0", "Pragma": "no-cache"}
 
 class StripeEnabledRequest(BaseModel):
     enabled: bool
+
+
+class StripeLinkRequest(BaseModel):
+    # Origine fermée : le serveur construit seul l'URL de retour, le client
+    # ne fournit jamais d'URL libre. Absent = ancien client, retour web.
+    origin: Literal["mobile", "web"] = "web"
 
 
 class StripeRefundRequest(BaseModel):
@@ -110,20 +116,32 @@ def create_stripe_connect_router(
             _raise(exc)
 
     @router.post("/api/ecommerce/stripe-connect/onboarding-link")
-    async def stripe_connect_onboarding_link(response: Response, user: Any = Depends(require_auth)):
+    async def stripe_connect_onboarding_link(
+        response: Response,
+        payload: Optional[StripeLinkRequest] = None,
+        user: Any = Depends(require_auth),
+    ):
         response.headers.update(NO_STORE)
         account_doc, owner_doc = await context(user)
         try:
-            return await stripe_service.onboarding_link(account_doc, owner_doc)
+            return await stripe_service.onboarding_link(
+                account_doc, owner_doc, origin=payload.origin if payload else "web"
+            )
         except StripeConnectError as exc:
             _raise(exc)
 
     @router.post("/api/ecommerce/stripe-connect/dashboard-link")
-    async def stripe_connect_dashboard_link(response: Response, user: Any = Depends(require_auth)):
+    async def stripe_connect_dashboard_link(
+        response: Response,
+        payload: Optional[StripeLinkRequest] = None,
+        user: Any = Depends(require_auth),
+    ):
         response.headers.update(NO_STORE)
         account_doc, _owner_doc = await context(user, money_access=True)
         try:
-            return await stripe_service.dashboard_link(account_doc)
+            return await stripe_service.dashboard_link(
+                account_doc, origin=payload.origin if payload else "web"
+            )
         except StripeConnectError as exc:
             _raise(exc)
 

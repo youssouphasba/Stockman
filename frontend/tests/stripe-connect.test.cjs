@@ -112,8 +112,10 @@ test('The API calls the Stripe Connect routes, with the refund idempotency key',
   const api = read('frontend/services/api.ts');
   assert.match(api, /\/ecommerce\/stripe-connect\/status\?refresh=/);
   assert.match(api, /'\/ecommerce\/stripe-connect\/account', \{ method: 'POST' \}/);
-  assert.match(api, /'\/ecommerce\/stripe-connect\/onboarding-link', \{ method: 'POST' \}/);
-  assert.match(api, /'\/ecommerce\/stripe-connect\/dashboard-link', \{ method: 'POST' \}/);
+  // Origine mobile transmise au serveur : le retour Stripe ramène dans
+  // l'application, pas sur le web (404 constaté le 19 déc. 2026).
+  assert.match(api, /'\/ecommerce\/stripe-connect\/onboarding-link', \{ method: 'POST', body: \{ origin: 'mobile' \} \}/);
+  assert.match(api, /'\/ecommerce\/stripe-connect\/dashboard-link', \{ method: 'POST', body: \{ origin: 'mobile' \} \}/);
   assert.match(api, /'\/ecommerce\/stripe-connect\/enabled', \{ method: 'PUT', body: \{ enabled \} \}/);
   assert.match(api, /'\/ecommerce\/stripe-connect', \{ method: 'DELETE' \}/);
   assert.match(api, /'\/ecommerce\/stripe-connect\/payment-methods'/);
@@ -148,9 +150,30 @@ test('The settings card opens Stripe by link, refreshes on return and respects c
 
   // Dans les réglages : toujours dans la rubrique Paiement, sans condition mobile money ni formule.
   const settings = read('frontend/app/(tabs)/settings.tsx');
+  // Retour Stripe par lien profond : l'étape Paiement se rouvre et la carte
+  // resynchronise tout de suite, même à froid.
+  assert.match(settings, /stripe_connect\?: string/);
+  assert.match(settings, /if \(params\.stripe_connect\) setEcommerceStep\('payment'\)/);
+  assert.match(card, /useLocalSearchParams<\{ stripe_connect\?: string \}>/);
+  assert.match(card, /void load\(Boolean\(params\.stripe_connect\)\)/);
   const line = settings.split('\n').find((entry) => entry.includes('<StripeConnectCard'));
   assert.ok(line, 'StripeConnectCard is rendered in settings');
   assert.doesNotMatch(line, /mobileMoney|mobile_money|plan|premium|enterprise/i);
+
+  // Départ web : origine web transmise, retour racine qui rouvre Réglages
+  // sans perdre le paramètre stripe_connect avant le panneau Paiement.
+  const webApi = read('web-app/src/services/api.ts');
+  assert.match(webApi, /stripe-connect\/onboarding-link', \{ method: 'POST', body: \{ origin: 'web' \} \}/);
+  assert.match(webApi, /stripe-connect\/dashboard-link', \{ method: 'POST', body: \{ origin: 'web' \} \}/);
+  const home = read('web-app/src/app/HomeClient.tsx');
+  assert.match(home, /has\('stripe_connect'\)\) \{\s+return 'settings';/);
+  assert.match(home, /window\.location\.search\}#\$\{currentTab\}/);
+  const workspace = read('web-app/src/components/SettingsWorkspace.tsx');
+  assert.match(workspace, /has\('stripe_connect'\)/);
+  assert.match(workspace, /setEcommerceStep\('payment'\)/);
+  const panel = read('web-app/src/components/StripeConnectPanel.tsx');
+  assert.match(panel, /const returned = params\.has\('stripe_connect'\)/);
+  assert.match(panel, /void load\(returned, true\)/);
 });
 
 test('Orders refund through Stripe with a capped amount and a reused attempt key', () => {

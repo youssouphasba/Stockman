@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Linking, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import { ecommerce, type StripeConnectStatus, type StripePaymentMethod } from '../services/api';
@@ -27,6 +28,7 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
   const [methods, setMethods] = useState<StripePaymentMethod[] | null>(null);
   const [methodsError, setMethodsError] = useState(false);
   const mountedRef = useRef(true);
+  const params = useLocalSearchParams<{ stripe_connect?: string }>();
 
   useEffect(() => {
     mountedRef.current = true;
@@ -53,7 +55,9 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
 
   // Au retour du navigateur (inscription ou tableau de bord Stripe), l'état est relu chez Stripe.
   useEffect(() => {
-    void load(false);
+    // Retour Stripe à froid (application rouverte par le lien profond) :
+    // relire l'état chez Stripe tout de suite, sans attendre un focus.
+    void load(Boolean(params.stripe_connect));
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'active') void load(true);
     });

@@ -46066,7 +46066,9 @@ async def _stripe_admin_incident(event_type, detail, dedupe):
 
 
 from services.stripe_connect_service import StripeConnectService as _StripeConnectService
-_stripe_connect_service = _StripeConnectService(db, admin_alert=_stripe_admin_incident)
+_stripe_connect_service = _StripeConnectService(
+    db, admin_alert=_stripe_admin_incident, signed_link_builder=build_signed_app_open_link
+)
 _stripe_connect_router = _create_stripe_connect_router(
     db=db,
     service=_stripe_connect_service,
