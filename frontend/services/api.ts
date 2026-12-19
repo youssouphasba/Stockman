@@ -1069,6 +1069,7 @@ export type StripeConnectStatus = {
   livemode?: boolean | null;
   country_code?: string;
   country?: string;
+  shop_name?: string | null;
   currency: string;
   commission_percent: number;
   fees_collector?: string | null;
@@ -1102,6 +1103,9 @@ export type StripePaymentMethod = {
   preference?: string | null;
   warning?: string | null;
   warning_code?: string | null;
+  // Regroupement commerçant calculé par le serveur selon le pays de la boutique.
+  group?: string;
+  country?: string | null;
 };
 
 export type StripePaymentMethods = {

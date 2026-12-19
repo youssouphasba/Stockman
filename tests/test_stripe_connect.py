@@ -24,6 +24,7 @@ from services.stripe_connect_service import (  # noqa: E402
     StripeConnectError,
     StripeConnectService,
     amount_to_minor,
+    payment_method_group,
 )
 
 NOW = datetime(2026, 12, 17, 20, 0, tzinfo=timezone.utc)
@@ -376,6 +377,9 @@ class StripeConnectTest(unittest.TestCase):
         )
         dashboard = run(self.service.dashboard_link(self.account, origin="web"))
         self.assertTrue(dashboard["url"].startswith("https://"))
+        # Lien demandé pour le compte connecté de la boutique, jamais la plateforme.
+        self.assertEqual(self.gateway.account_link_calls[-1]["account"], "acct_test_stockman")
+        self.assertEqual(dashboard["status"]["shop_name"], "Boutique Test")
         self.assertEqual(self.gateway.account_link_calls[-1]["use_case"]["type"], "account_dashboard")
         self.assertEqual(
             self.gateway.account_link_calls[-1]["use_case"]["account_dashboard"]["refresh_url"],
@@ -743,8 +747,23 @@ class StripeConnectTest(unittest.TestCase):
              "bancontact", "ideal", "sepa_debit", "klarna", "xyz_pay"],
         )
         by_id = {method["id"]: method for method in view["methods"]}
-        self.assertEqual(by_id["card"]["label"], "Carte bancaire")
+        self.assertEqual(by_id["card"]["label"], "Carte bancaire (Visa, Mastercard…)")
+        self.assertEqual(by_id["cartes_bancaires"]["label"], "Cartes Bancaires (réseau CB français)")
         self.assertEqual(by_id["ideal"]["label"], "iDEAL | Wero")
+        # Regroupement commerçant, boutique en France : essentiels visibles,
+        # moyens locaux des autres pays repliés avec leur pays.
+        self.assertEqual(by_id["card"]["group"], "essentials")
+        self.assertEqual(by_id["cartes_bancaires"]["group"], "essentials")
+        self.assertEqual(by_id["cartes_bancaires"]["country"], "FR")
+        self.assertEqual(by_id["apple_pay"]["group"], "essentials")
+        self.assertEqual(by_id["klarna"]["group"], "deferred")
+        self.assertEqual(by_id["sepa_debit"]["group"], "bank")
+        self.assertEqual((by_id["bancontact"]["group"], by_id["bancontact"]["country"]), ("local", "BE"))
+        self.assertEqual((by_id["ideal"]["group"], by_id["ideal"]["country"]), ("local", "NL"))
+        self.assertEqual(by_id["xyz_pay"]["group"], "other")
+        # Le moyen local du pays de la boutique rejoint les essentiels.
+        self.assertEqual(payment_method_group("bancontact", "BE"), "essentials")
+        self.assertEqual(payment_method_group("cartes_bancaires", "BE"), "local")
         self.assertEqual(by_id["xyz_pay"]["label"], "xyz_pay")
         self.assertTrue(by_id["bancontact"]["enabled"])
         self.assertTrue(by_id["bancontact"]["available"])
@@ -826,7 +845,7 @@ class StripeConnectTest(unittest.TestCase):
         self.assertIsNone(view["updated_at"])
         self.assertIsNone(view["updated_by"])
         by_id = {method["id"]: method for method in view["methods"]}
-        self.assertEqual(by_id["card"]["label"], "Carte bancaire")
+        self.assertEqual(by_id["card"]["label"], "Carte bancaire (Visa, Mastercard…)")
         self.assertIn("différée", by_id["sepa_debit"]["warning"])
         # La lecture ne crée aucun réglage : le défaut vaut « tout activé ».
         self.assertIsNone(run(self.db.app_settings.find_one({"key": "global"}, {"_id": 0})))

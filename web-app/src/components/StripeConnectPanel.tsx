@@ -179,6 +179,59 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
         if (mountedRef.current) setBusy(null);
     };
 
+    // Liste raccourcie : résumé, essentiels visibles, autres groupes repliés.
+    // Le regroupement et le pays viennent du serveur, selon le pays de la boutique.
+    const methodLabel = (method: StripePaymentMethod) =>
+        t(`stripe_connect.method_label_${method.id}`, { defaultValue: method.label });
+    const methodGroups = ['essentials', 'deferred', 'bank', 'local', 'other']
+        .map((group) => ({ group, items: (methods || []).filter((method) => (method.group || 'other') === group) }))
+        .filter((entry) => entry.items.length > 0);
+    const enabledMethodLabels = (methods || [])
+        .filter((method) => method.enabled && method.platform_enabled !== false)
+        .map(methodLabel);
+    const renderMethod = (method: StripePaymentMethod) => {
+        const platformDisabled = method.platform_enabled === false;
+        const methodOn = !platformDisabled && method.enabled;
+        const help = method.id === 'card' || method.id === 'cartes_bancaires'
+            ? t(`stripe_connect.method_help_${method.id}`)
+            : null;
+        return (
+            <li key={method.id} className={`flex items-start justify-between gap-4 py-3 ${platformDisabled || !method.overridable ? 'opacity-55' : ''}`}>
+                <div>
+                    <p className="flex items-center gap-1.5 text-sm font-bold text-slate-100">
+                        {methodLabel(method)}
+                        {platformDisabled && <Lock className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />}
+                    </p>
+                    {help && <p className="mt-0.5 text-xs leading-5 text-slate-500">{help}</p>}
+                    {method.country && <p className="mt-0.5 text-xs leading-5 text-slate-500">{t('stripe_connect.method_country', { country: method.country })}</p>}
+                    {platformDisabled ? (
+                        <p className="mt-0.5 text-xs leading-5 text-slate-500">{t('stripe_connect.method_platform_disabled', 'Désactivé par Stockman.')}</p>
+                    ) : method.warning ? (
+                        <p className="mt-0.5 flex items-start gap-1.5 text-xs leading-5 text-amber-200">
+                            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            {t(`stripe_connect.method_warning_${method.warning_code || method.id}`, method.warning)}
+                        </p>
+                    ) : !method.overridable ? (
+                        <p className="mt-0.5 text-xs leading-5 text-slate-500">{t('stripe_connect.method_locked', 'Réglé au niveau de la plateforme, non modifiable ici.')}</p>
+                    ) : method.enabled && !method.available ? (
+                        <p className="mt-0.5 text-xs leading-5 text-slate-500">{t('stripe_connect.method_pending', 'Activé, en attente d’activation par Stripe : vos clients ne le voient pas encore.')}</p>
+                    ) : null}
+                </div>
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={methodOn}
+                    aria-label={methodLabel(method)}
+                    disabled={busy !== null || !method.overridable || platformDisabled}
+                    onClick={() => void toggleMethod(method, !method.enabled)}
+                    className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ${methodOn ? 'bg-primary' : 'bg-white/15'}`}
+                >
+                    <span aria-hidden="true" className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${methodOn ? 'left-6' : 'left-1'}`} />
+                </button>
+            </li>
+        );
+    };
+
     const reason = status?.reason_code || '';
     const requirements = status?.requirements_summary || status?.requirements || {};
     const requirementsCount = typeof requirements.entries_count === 'number' ? requirements.entries_count : null;
@@ -392,48 +445,24 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                             ) : methodsError ? (
                                 <p role="alert" className="mt-3 text-sm leading-6 text-amber-200">{methodsError}</p>
                             ) : (
-                                <ul className="mt-2 divide-y divide-white/5">
-                                    {(methods || []).map((method) => {
-                                        // Moyen coupé au niveau plateforme par Stockman : verrouillé, et ce
-                                        // libellé passe avant l'avertissement SEPA/Klarna, qui ne concerne
-                                        // qu'un moyen actif.
-                                        const platformDisabled = method.platform_enabled === false;
-                                        const methodOn = !platformDisabled && method.enabled;
-                                        return (
-                                        <li key={method.id} className={`flex items-start justify-between gap-4 py-3 ${platformDisabled || !method.overridable ? 'opacity-55' : ''}`}>
-                                            <div>
-                                                <p className="flex items-center gap-1.5 text-sm font-bold text-slate-100">
-                                                    {method.label}
-                                                    {platformDisabled && <Lock className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />}
-                                                </p>
-                                                {platformDisabled ? (
-                                                    <p className="mt-0.5 text-xs leading-5 text-slate-500">{t('stripe_connect.method_platform_disabled', 'Désactivé par Stockman.')}</p>
-                                                ) : method.warning ? (
-                                                    <p className="mt-0.5 flex items-start gap-1.5 text-xs leading-5 text-amber-200">
-                                                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                                        {t(`stripe_connect.method_warning_${method.warning_code || method.id}`, method.warning)}
-                                                    </p>
-                                                ) : !method.overridable ? (
-                                                    <p className="mt-0.5 text-xs leading-5 text-slate-500">{t('stripe_connect.method_locked', 'Réglé au niveau de la plateforme, non modifiable ici.')}</p>
-                                                ) : method.enabled && !method.available ? (
-                                                    <p className="mt-0.5 text-xs leading-5 text-slate-500">{t('stripe_connect.method_pending', 'Activé, en attente d’activation par Stripe : vos clients ne le voient pas encore.')}</p>
-                                                ) : null}
-                                            </div>
-                                            <button
-                                                type="button"
-                                                role="switch"
-                                                aria-checked={methodOn}
-                                                aria-label={method.label}
-                                                disabled={busy !== null || !method.overridable || platformDisabled}
-                                                onClick={() => void toggleMethod(method, !method.enabled)}
-                                                className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ${methodOn ? 'bg-primary' : 'bg-white/15'}`}
-                                            >
-                                                <span aria-hidden="true" className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${methodOn ? 'left-6' : 'left-1'}`} />
-                                            </button>
-                                        </li>
-                                        );
-                                    })}
-                                </ul>
+                                <div className="mt-2">
+                                    {enabledMethodLabels.length > 0 && (
+                                        <p className="text-sm leading-6 text-slate-400">{t('stripe_connect.methods_summary', { methods: enabledMethodLabels.join(', ') })}</p>
+                                    )}
+                                    {methodGroups.map(({ group, items }) => group === 'essentials' ? (
+                                        <div key={group}>
+                                            <p className="mt-3 text-sm font-black text-white">{t(`stripe_connect.group_${group}`)}</p>
+                                            <ul className="divide-y divide-white/5">{items.map(renderMethod)}</ul>
+                                        </div>
+                                    ) : (
+                                        <details key={group} className="mt-2">
+                                            <summary className="min-h-11 cursor-pointer py-2 text-sm font-black text-white">
+                                                {t(`stripe_connect.group_${group}`)} ({items.length})
+                                            </summary>
+                                            <ul className="divide-y divide-white/5">{items.map(renderMethod)}</ul>
+                                        </details>
+                                    ))}
+                                </div>
                             )}
                         </div>
                     )}
@@ -448,7 +477,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                             )}
                             {showDashboard && (
                                 <Button type="button" variant="secondary" size="md" loading={busy === 'dashboard'} disabled={busy !== null} onClick={() => void openStripeLink('dashboard')}>
-                                    {t('stripe_connect.dashboard', 'Ouvrir mon espace Stripe')}
+                                    {status?.shop_name ? t('stripe_connect.open_dashboard_shop', { shop: status.shop_name }) : t('stripe_connect.dashboard', 'Ouvrir mon espace Stripe')}
                                     <ExternalLink className="h-4 w-4" aria-hidden="true" />
                                 </Button>
                             )}
@@ -458,6 +487,9 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                                 </Button>
                             )}
                         </div>
+                    )}
+                    {showDashboard && (
+                        <p className="text-sm leading-6 text-slate-400">{t('stripe_connect.dashboard_choose_hint', 'Si Stripe demande de choisir un compte, choisissez votre boutique, pas Stockman.')}</p>
                     )}
 
                     {actionError && <p role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm font-semibold leading-6 text-rose-100">{actionError}</p>}

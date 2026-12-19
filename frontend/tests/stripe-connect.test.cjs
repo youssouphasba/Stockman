@@ -131,7 +131,12 @@ test('The API calls the Stripe Connect routes, with the refund idempotency key',
 
 test('The settings card opens Stripe by link, refreshes on return and respects canEdit', () => {
   const card = read('frontend/components/StripeConnectCard.tsx');
-  assert.match(card, /Linking\.openURL\(link\.url\)/);
+  // Navigateur intégré : l'application Stripe du téléphone ne doit pas
+  // intercepter le lien et afficher un autre compte déjà connecté.
+  assert.match(card, /WebBrowser\.openBrowserAsync\(link\.url\)/);
+  assert.doesNotMatch(card, /Linking\.openURL/);
+  assert.match(card, /open_dashboard_shop', \{ shop: status\.shop_name \}/);
+  assert.match(card, /dashboard_choose_hint/);
   assert.match(card, /AppState\.addEventListener\('change'/);
   assert.match(card, /load\(true\)/);
   assert.match(card, /createStripeConnectAccount\(\)/);
@@ -172,6 +177,8 @@ test('The settings card opens Stripe by link, refreshes on return and respects c
   assert.match(workspace, /has\('stripe_connect'\)/);
   assert.match(workspace, /setEcommerceStep\('payment'\)/);
   const panel = read('web-app/src/components/StripeConnectPanel.tsx');
+  assert.match(panel, /open_dashboard_shop', \{ shop: status\.shop_name \}/);
+  assert.match(panel, /dashboard_choose_hint/);
   assert.match(panel, /const returned = params\.has\('stripe_connect'\)/);
   assert.match(panel, /void load\(returned, true\)/);
 });
@@ -230,6 +237,34 @@ test('Stripe texts exist in French and English, with the same keys', () => {
   assert.match(read('frontend/constants/helpContent.ts'), /stripe_title.*ecommerce_stripe_connect_eligible/);
   assert.match(read('frontend/constants/helpContent.ts'), /help\.faq\.q24\.q/);
   assert.match(read('frontend/utils/ecommerceGuideFeatures.ts'), /ecommerce_stripe_connect_eligible/);
+});
+
+test('Payment methods are grouped with clear card and CB labels on mobile and web', () => {
+  const card = read('frontend/components/StripeConnectCard.tsx');
+  const panel = read('web-app/src/components/StripeConnectPanel.tsx');
+  for (const source of [card, panel]) {
+    assert.match(source, /methodGroups/);
+    assert.match(source, /'essentials', 'deferred', 'bank', 'local', 'other'/);
+    assert.match(source, /methods_summary/);
+    assert.match(source, /method_label_\$\{method\.id\}/);
+    assert.match(source, /method_help_\$\{method\.id\}/);
+    assert.match(source, /method_country/);
+    assert.doesNotMatch(source, /\(methods \|\| \[\]\)\.map\(\(method\)/);
+  }
+  assert.match(card, /openMethodGroups/);
+  assert.match(panel, /<details key=\{group\}/);
+  for (const directory of ['frontend/locales', 'web-app/src/locales', 'web-app/public/locales']) {
+    const fr = JSON.parse(read(`${directory}/fr.json`));
+    const en = JSON.parse(read(`${directory}/en.json`));
+    assert.equal(fr.stripe_connect.method_label_card, 'Carte bancaire (Visa, Mastercard…)', directory);
+    assert.equal(fr.stripe_connect.method_label_cartes_bancaires, 'Cartes Bancaires (réseau CB français)', directory);
+    assert.match(fr.stripe_connect.method_help_cartes_bancaires, /client choisit le réseau/);
+    assert.match(fr.stripe_connect.method_help_cartes_bancaires, /ne promet pas de frais réduits/);
+    for (const key of ['methods_summary', 'group_essentials', 'group_deferred', 'group_bank', 'group_local', 'group_other', 'method_label_card', 'method_label_cartes_bancaires', 'method_help_card', 'method_help_cartes_bancaires', 'method_country']) {
+      assert.ok(fr.stripe_connect[key]?.trim(), `${directory} fr ${key}`);
+      assert.ok(en.stripe_connect[key]?.trim(), `${directory} en ${key}`);
+    }
+  }
 });
 
 test('A method cut by the Stockman platform switch is locked on mobile and web', () => {

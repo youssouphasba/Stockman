@@ -2410,6 +2410,7 @@ export type StripeConnectStatus = {
     platform_configured?: boolean;
     livemode: boolean | null;
     country: string;
+    shop_name?: string | null;
     country_code?: string;
     currency: string;
     // Commission Stockman : 0 %. Les frais Stripe restent à la charge du commerçant.
@@ -2446,6 +2447,9 @@ export type StripePaymentMethod = {
     preference?: string | null;
     warning?: string | null;
     warning_code?: string | null;
+    // Regroupement commerçant calculé par le serveur selon le pays de la boutique.
+    group?: string;
+    country?: string | null;
 };
 
 export type StripePaymentMethods = {

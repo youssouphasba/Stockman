@@ -49,8 +49,8 @@ COUNTRY_LOCALES: Dict[str, str] = {
 # Tout autre moyen présent dans la configuration Stripe du commerçant est aussi renvoyé,
 # pour qu'il puisse le couper : seuls les libellés connus sont traduits.
 PAYMENT_METHOD_LABELS: Dict[str, str] = {
-    "card": "Carte bancaire",
-    "cartes_bancaires": "Cartes Bancaires",
+    "card": "Carte bancaire (Visa, Mastercard…)",
+    "cartes_bancaires": "Cartes Bancaires (réseau CB français)",
     "apple_pay": "Apple Pay",
     "google_pay": "Google Pay",
     "link": "Link",
@@ -72,6 +72,40 @@ PAYMENT_METHOD_LABELS: Dict[str, str] = {
     "klarna": "Klarna",
 }
 PAYMENT_METHOD_ORDER = list(PAYMENT_METHOD_LABELS)
+# Regroupement commerçant : les essentiels visibles, le reste replié. Un moyen
+# local du pays de la boutique rejoint les essentiels ; les moyens locaux des
+# autres pays restent accessibles dans leur groupe, pays indiqué. L'admin
+# garde la matrice complète, sans regroupement.
+PAYMENT_METHOD_COUNTRIES: Dict[str, str] = {
+    "cartes_bancaires": "FR",
+    "bancontact": "BE",
+    "ideal": "NL",
+    "eps": "AT",
+    "giropay": "DE",
+    "bizum": "ES",
+    "blik": "PL",
+    "mb_way": "PT",
+    "multibanco": "PT",
+    "p24": "PL",
+    "satispay": "IT",
+}
+PAYMENT_METHOD_GROUPS: Dict[str, str] = {
+    "card": "essentials",
+    "apple_pay": "essentials",
+    "google_pay": "essentials",
+    "link": "essentials",
+    "paypal": "essentials",
+    "klarna": "deferred",
+    "alma": "deferred",
+    "sepa_debit": "bank",
+}
+
+
+def payment_method_group(method: str, country_code: str = "") -> str:
+    country = PAYMENT_METHOD_COUNTRIES.get(method)
+    if country:
+        return "essentials" if country == str(country_code or "").strip().upper() else "local"
+    return PAYMENT_METHOD_GROUPS.get(method, "other")
 # Moyens que Stripe refuse dans ``excluded_payment_method_types`` d'une session Checkout :
 # Apple Pay et Google Pay suivent la carte en Checkout hébergé, Link se masque via
 # ``wallet_options``. Les couper au niveau plateforme verrouille donc l'écran commerçant,
@@ -558,6 +592,11 @@ class StripeConnectService:
             "configured": configured,
             "livemode": doc_livemode if connected else mode,
             "country": country,
+            # Nom réel de la boutique, pour libeller l'espace Stripe du commerçant
+            # sans ambiguïté avec le compte plateforme Stockman.
+            "shop_name": _clean_text(
+                account_doc.get("ecommerce_site_name") or account_doc.get("business_name"), 80
+            ) or None,
             "currency": "EUR",
             "commission_percent": 0,
             "fees_collector": "stripe",
@@ -1023,6 +1062,8 @@ class StripeConnectService:
                 {
                     "id": method,
                     "label": PAYMENT_METHOD_LABELS[method],
+                    "group": payment_method_group(method),
+                    "country": PAYMENT_METHOD_COUNTRIES.get(method),
                     "enabled": policy[method],
                     "warning": PAYMENT_METHOD_WARNINGS.get(method),
                     "warning_code": method if method in PAYMENT_METHOD_WARNINGS else None,
@@ -1102,6 +1143,7 @@ class StripeConnectService:
         cls,
         configuration: Mapping[str, Any],
         platform_policy: Optional[Mapping[str, bool]] = None,
+        country_code: str = "",
     ) -> Dict[str, Any]:
         policy = platform_policy or {}
         entries = cls._method_entries(configuration)
@@ -1120,6 +1162,8 @@ class StripeConnectService:
                 {
                     "id": method,
                     "label": PAYMENT_METHOD_LABELS.get(method, method),
+                    "group": payment_method_group(method, country_code),
+                    "country": PAYMENT_METHOD_COUNTRIES.get(method),
                     # Coupé par l'admin Stockman pour toutes les boutiques : verrouillé ici,
                     # même si la préférence Stripe du commerçant reste activée.
                     "platform_enabled": platform_enabled,
@@ -1169,7 +1213,9 @@ class StripeConnectService:
         configuration = await self._default_payment_method_configuration(
             gateway, str(doc["stripe_account_id"])
         )
-        return self._payment_methods_view(configuration, await self.platform_methods_policy())
+        return self._payment_methods_view(
+            configuration, await self.platform_methods_policy(), self._account_country(account_doc)
+        )
 
     async def set_payment_method(
         self, account_doc: Mapping[str, Any], method: str, enabled: bool
@@ -1181,7 +1227,7 @@ class StripeConnectService:
         stripe_account_id = str(doc["stripe_account_id"])
         configuration = await self._default_payment_method_configuration(gateway, stripe_account_id)
         policy = await self.platform_methods_policy()
-        view = self._payment_methods_view(configuration, policy)
+        view = self._payment_methods_view(configuration, policy, self._account_country(account_doc))
         current = next((item for item in view["methods"] if item["id"] == method_id), None)
         if current is None:
             raise StripeConnectError(
@@ -1234,7 +1280,7 @@ class StripeConnectService:
         )
         if not updated.get("id") or not self._method_entries(updated):
             updated = await self._default_payment_method_configuration(gateway, stripe_account_id)
-        return self._payment_methods_view(updated, policy)
+        return self._payment_methods_view(updated, policy, self._account_country(account_doc))
 
     # ------------------------------------------------------------------ checkout
     @staticmethod
