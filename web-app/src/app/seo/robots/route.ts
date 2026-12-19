@@ -1,12 +1,19 @@
 import { isCustomStorefrontHost, requestHost, requestOrigin, shopSlugFromSubdomain } from '../../../storefront/server';
 
-// Deux régimes, selon l'hôte :
+// Frontière exacte, selon l'hôte :
 // - boutique publique (sous-domaine <boutique>.stockman.pro ou domaine connecté) :
 //   indexable, plan du site annoncé, zones privées fermées ;
-// - app.stockman.pro, l'outil de gestion du commerçant : jamais sur Google,
-//   interdiction explicite et aucun plan du site.
+// - app.stockman.pro : seule la page publique de présentation et les pages
+//   publiques (tarifs, fonctionnalités, academy, CGU, confidentialité) sont
+//   visibles sur Google. Les onglets du commerçant vivent dans des fragments
+//   (#inventory, #pos...) de la même adresse, jamais dans le HTML public, et
+//   tout ce qui demande une session, l'API, l'admin et l'authentification
+//   interne est fermé ci-dessous.
+const APP_PUBLIC_PATHS = ['/', '/pricing', '/features', '/academy', '/privacy', '/terms'];
+
 export async function GET() {
     const host = await requestHost();
+    const origin = await requestOrigin();
     const isShop = !!shopSlugFromSubdomain(host) || isCustomStorefrontHost(host);
     const lines = isShop
         ? [
@@ -18,10 +25,24 @@ export async function GET() {
             'Disallow: /pay',
             'Disallow: /oauth',
             'Disallow: /seo/',
-            `Sitemap: ${await requestOrigin()}/sitemap.xml`,
+            `Sitemap: ${origin}/sitemap.xml`,
             '',
         ]
-        : ['User-agent: *', 'Disallow: /', ''];
+        : [
+            'User-agent: *',
+            ...APP_PUBLIC_PATHS.map((path) => `Allow: ${path === '/' ? '/$' : path}`),
+            'Disallow: /api/',
+            'Disallow: /oauth',
+            'Disallow: /preview',
+            'Disallow: /pay',
+            'Disallow: /seo/',
+            'Disallow: /shop/',
+            'Disallow: /certificat/',
+            'Disallow: /*?',
+            'Disallow: /',
+            `Sitemap: ${origin}/sitemap.xml`,
+            '',
+        ];
     return new Response(lines.join('\n'), {
         headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, s-maxage=86400' },
     });

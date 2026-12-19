@@ -129,20 +129,24 @@ test('robots et sitemap servis hors des chemins statiques Vercel, réécrits par
   assert.match(middleware, /matcher: \['\/robots\.txt', '\/sitemap\.xml', '\/shop\/:path\*'\]/);
 });
 
-test('app.stockman.pro jamais indexé, boutique publique indexable', () => {
+test('app.stockman.pro page publique visible, onglets commerçant fermés, boutique indexable', () => {
   const robots = read('web-app/src/app/seo/robots/route.ts');
   // Boutique : autorisée, zones privées fermées, plan annoncé.
   assert.match(robots, /shopSlugFromSubdomain\(host\)/);
   assert.match(robots, /'Allow: \/api\/public\/ecommerce\/'/);
   assert.match(robots, /'Disallow: \/api\/'/);
   assert.match(robots, /'Disallow: \/pay'/);
-  assert.match(robots, /Sitemap: \$\{await requestOrigin\(\)\}\/sitemap\.xml/);
-  // Gestion : interdiction totale, aucun plan annoncé.
-  assert.match(robots, /\['User-agent: \*', 'Disallow: \/', ''\]/);
-  // Pas de plan public sur l'outil de gestion.
+  assert.match(robots, /Sitemap: \$\{origin\}\/sitemap\.xml/);
+  // App : page publique visible, onglets et session du commerçant fermés.
+  assert.match(robots, /APP_PUBLIC_PATHS = \['\/', '\/pricing', '\/features', '\/academy', '\/privacy', '\/terms'\]/);
+  assert.match(robots, /'Disallow: \/api\/'/);
+  assert.match(robots, /'Disallow: \/oauth'/);
+  assert.match(robots, /'Disallow: \/'/);
   const sitemap = read('web-app/src/app/seo/sitemap/route.ts');
-  assert.match(sitemap, /return notFoundXml\(\);/);
+  assert.match(sitemap, /APP_PUBLIC_PATHS/);
   assert.doesNotMatch(sitemap, /sitemapIndexResponse/);
+  // Accueil public indexable, défaut de gestion en noindex.
+  assert.match(read('web-app/src/app/page.tsx'), /robots: \{ index: true, follow: true \}/);
   // Pages de gestion en noindex par défaut ; la boutique écrase avec index.
   assert.match(read('web-app/src/app/layout.tsx'), /robots: \{ index: false, follow: false \}/);
   assert.match(read('web-app/src/storefront/server.ts'), /robots: \{ index: true, follow: true/);

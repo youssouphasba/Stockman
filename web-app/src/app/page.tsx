@@ -36,7 +36,7 @@ const metadata: Metadata = {
     description: "Starter et Pro consultent le web. Enterprise ajoute les actions web completes, le CRM, la comptabilite et le multi-boutiques.",
     images: ["https://app.stockman.pro/og-image.png"],
   },
-  robots: { index: false, follow: false },
+  robots: { index: true, follow: true },
   keywords: [
     "gestion de stock", "logiciel caisse", "back-office business",
     "comptabilite business", "CRM boutique", "Stockman Enterprise",
