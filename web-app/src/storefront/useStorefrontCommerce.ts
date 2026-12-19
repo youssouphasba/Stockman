@@ -56,6 +56,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
     // Dernière commande passée sur cet appareil : sa page de paiement reste accessible dans le panier.
     const placedOrder = usePlacedOrder(slug, !preview);
     const placeOrder = placedOrder.place;
+    const startStripeCheckout = placedOrder.startStripeCheckout;
     // Le panier du site public est gardé sur l'appareil ; celui de l'aperçu privé reste en mémoire.
     usePersistentCart(slug, payload?.products, !preview, cart, setCart);
 
@@ -174,6 +175,9 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                     reservationExpiresAt: data.reservation_expires_at || null,
                 });
                 setOrder(IDLE);
+                if ((data.payment?.method || paymentMethod) === 'stripe') {
+                    void startStripeCheckout({ orderId: data.order_id, token: data.payment_token });
+                }
                 return true;
             }
             if (delivery && 'boxtal' in delivery) {
@@ -188,7 +192,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
             setOrder({ ...IDLE, error: error instanceof Error && error.message ? error.message : "Impossible d'envoyer la commande." });
             return false;
         }
-    }, [count, lines, payload?.site.currency, payload?.site.payment, placeOrder, preview, slug, total]);
+    }, [count, lines, payload?.site.currency, payload?.site.payment, placeOrder, preview, slug, startStripeCheckout, total]);
 
     const submitContact = useCallback(async (form: ContactForm) => {
         if (preview) {

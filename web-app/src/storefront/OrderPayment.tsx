@@ -280,18 +280,20 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
     // Ouvre la page de paiement Stripe de cette commande. Le serveur crée (ou réutilise) la
     // session et renvoie son adresse ; le jeton de la commande voyage en en-tête, jamais dans
     // une adresse. Dans l'aperçu privé, aucune session n'est créée.
-    const startStripeCheckout = useCallback(async () => {
+    const startStripeCheckout = useCallback(async (override?: { orderId: string; token: string }) => {
         if (!enabled) {
             setCheckoutError('Aperçu privé : le paiement en ligne est désactivé.');
             return;
         }
-        if (!orderId || !token || !slug || startingCheckout) return;
+        const checkoutOrderId = override?.orderId || orderId;
+        const checkoutToken = override?.token || token;
+        if (!checkoutOrderId || !checkoutToken || !slug || startingCheckout) return;
         setStartingCheckout(true);
         setCheckoutError(null);
         try {
             const response = await fetch(
-                `/api/public/ecommerce/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/stripe-checkout`,
-                { method: 'POST', headers: { 'X-Order-Token': token } },
+                `/api/public/ecommerce/${encodeURIComponent(slug)}/orders/${encodeURIComponent(checkoutOrderId)}/stripe-checkout`,
+                { method: 'POST', headers: { 'X-Order-Token': checkoutToken } },
             );
             const data = await response.json().catch(() => null);
             if (!response.ok) {
