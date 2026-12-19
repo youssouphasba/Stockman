@@ -78,7 +78,7 @@ test('storefront pages render server payload and sitemap uses canonical base', (
   assert.match(read('web-app/src/app/page.tsx'), /initialPayload=\{payload\}/);
   assert.match(read('web-app/src/storefront/ProductPageView.tsx'), /initialPayload=\{mergedShopPayload/);
   assert.match(read('web-app/src/storefront/sitemap.ts'), /payload\.site\.base_url \|\| base/);
-  assert.match(read('web-app/src/app/robots.txt/route.ts'), /Allow: \/api\/public\/ecommerce\//);
+  assert.match(read('web-app/src/app/seo/robots/route.ts'), /Allow: \/api\/public\/ecommerce\//);
   assert.doesNotMatch(read('web-app/src/app/layout.tsx'), /SoftwareApplication/);
 });
 
@@ -98,7 +98,52 @@ test('shop subdomain hostname resolves slug, reserved names refused', () => {
   // Routage par sous-domaine sur vitrine, produit et sitemap ; redirection ancienne adresse gardée par interrupteur.
   assert.match(read('web-app/src/app/page.tsx'), /shopSlugFromSubdomain/);
   assert.match(read('web-app/src/app/produit/[productId]/page.tsx'), /fetchProductBySlug\(subdomainSlug/);
-  assert.match(read('web-app/src/app/sitemap.xml/route.ts'), /slug=\$\{encodeURIComponent\(subdomainSlug\)\}/);
+  assert.match(read('web-app/src/app/seo/sitemap/route.ts'), /slug=\$\{encodeURIComponent\(subdomainSlug\)\}/);
   assert.match(read('web-app/src/middleware.ts'), /STOCKMAN_SHOP_SUBDOMAINS_ENABLED/);
   assert.match(read('web-app/src/middleware.ts'), /308/);
+});
+
+test('robots et sitemap servis hors des chemins statiques Vercel, réécrits par le middleware', () => {
+  // Le constructeur Vercel sert tout chemin finissant par /robots.txt ou
+  // /sitemap.xml comme un fichier statique : un gestionnaire dynamique placé
+  // directement à cette adresse répond 404 en production malgré sa présence
+  // dans le build. Les gestionnaires vivent donc sous /seo/... et le
+  // middleware réécrit les adresses publiques dessus.
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const appDir = path.join(__dirname, '..', '..', 'web-app', 'src', 'app');
+  const offenders = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (entry.name === 'robots.txt' || entry.name === 'sitemap.xml') offenders.push(path.join(dir, entry.name));
+      walk(path.join(dir, entry.name));
+    }
+  };
+  walk(appDir);
+  assert.deepEqual(offenders, []);
+  const middleware = read('web-app/src/middleware.ts');
+  assert.match(middleware, /'\/robots\.txt': '\/seo\/robots'/);
+  assert.match(middleware, /'\/sitemap\.xml': '\/seo\/sitemap'/);
+  assert.match(middleware, /seo-sitemap/);
+  assert.match(middleware, /matcher: \['\/robots\.txt', '\/sitemap\.xml', '\/shop\/:path\*'\]/);
+});
+
+test('app.stockman.pro jamais indexé, boutique publique indexable', () => {
+  const robots = read('web-app/src/app/seo/robots/route.ts');
+  // Boutique : autorisée, zones privées fermées, plan annoncé.
+  assert.match(robots, /shopSlugFromSubdomain\(host\)/);
+  assert.match(robots, /'Allow: \/api\/public\/ecommerce\/'/);
+  assert.match(robots, /'Disallow: \/api\/'/);
+  assert.match(robots, /'Disallow: \/pay'/);
+  assert.match(robots, /Sitemap: \$\{await requestOrigin\(\)\}\/sitemap\.xml/);
+  // Gestion : interdiction totale, aucun plan annoncé.
+  assert.match(robots, /\['User-agent: \*', 'Disallow: \/', ''\]/);
+  // Pas de plan public sur l'outil de gestion.
+  const sitemap = read('web-app/src/app/seo/sitemap/route.ts');
+  assert.match(sitemap, /return notFoundXml\(\);/);
+  assert.doesNotMatch(sitemap, /sitemapIndexResponse/);
+  // Pages de gestion en noindex par défaut ; la boutique écrase avec index.
+  assert.match(read('web-app/src/app/layout.tsx'), /robots: \{ index: false, follow: false \}/);
+  assert.match(read('web-app/src/storefront/server.ts'), /robots: \{ index: true, follow: true/);
 });

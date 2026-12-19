@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     locale: "fr_FR",
     type: "website",
   },
-  robots: { index: true, follow: true },
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
