@@ -489,7 +489,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                         </div>
                     )}
                     {showDashboard && (
-                        <p className="text-sm leading-6 text-slate-400">{t('stripe_connect.dashboard_choose_hint', 'Si Stripe demande de choisir un compte, choisissez votre boutique, pas Stockman.')}</p>
+                        <p className="text-sm leading-6 text-slate-400">{t('stripe_connect.dashboard_choose_hint', 'L’en-tête Stripe affiche Stockman, la plateforme : c’est bien l’espace de votre boutique. Si Stripe demande de choisir un compte, choisissez votre boutique, pas Stockman.')}</p>
                     )}
 
                     {actionError && <p role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm font-semibold leading-6 text-rose-100">{actionError}</p>}
