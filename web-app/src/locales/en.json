@@ -3772,7 +3772,7 @@
     "method_help_cartes_bancaires": "French network: most French cards carry both CB and Visa or Mastercard, and the customer chooses the network at checkout. Stripe does not promise lower CB fees.",
     "method_country": "Country: {{country}}",
     "open_dashboard_shop": "Open my Stripe space — {{shop}}",
-    "dashboard_choose_hint": "If Stripe asks you to choose an account, choose your store, not Stockman.",
+    "dashboard_choose_hint": "The Stripe header shows Stockman, the platform: this is still your store’s space. If Stripe asks you to choose an account, choose your store, not Stockman.",
     "methods_loading": "Loading your payment methods…",
     "methods_error": "Could not load your payment methods right now.",
     "methods_save_error": "Could not change this payment method right now.",

@@ -3816,7 +3816,7 @@
     "method_help_cartes_bancaires": "Réseau français : la plupart des cartes françaises portent CB et Visa ou Mastercard, et le client choisit le réseau au paiement. Stripe ne promet pas de frais réduits pour CB.",
     "method_country": "Pays : {{country}}",
     "open_dashboard_shop": "Ouvrir mon espace Stripe — {{shop}}",
-    "dashboard_choose_hint": "Si Stripe demande de choisir un compte, choisissez votre boutique, pas Stockman.",
+    "dashboard_choose_hint": "L’en-tête Stripe affiche Stockman, la plateforme : c’est bien l’espace de votre boutique. Si Stripe demande de choisir un compte, choisissez votre boutique, pas Stockman.",
     "methods_loading": "Lecture de vos moyens de paiement…",
     "methods_error": "Impossible de lire vos moyens de paiement pour le moment.",
     "methods_save_error": "Impossible de changer ce moyen de paiement pour le moment.",
