@@ -39,14 +39,9 @@ export default function EcommerceSettingsStep({ title, summary, icon, incomplete
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
       </TouchableOpacity>
       {mounted ? <View style={open ? { gap: Spacing.sm, paddingBottom: Spacing.md } : { display: 'none' }}>
-        {guide ? <View style={{ flexDirection: 'row', gap: Spacing.xs }}>
-          {([['À faire', guide.todo], ['Visible où', guide.where], ['Impact', guide.impact]] as const).map(([label, text]) => (
-            <View key={label} style={{ flex: 1, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.primary + '0d', padding: 8, gap: 2 }}>
-              <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' }}>{label}</Text>
-              <Text style={[styles.settingDesc, { fontSize: 12, lineHeight: 16 }]}>{text}</Text>
-            </View>
-          ))}
-        </View> : null}
+        {guide ? <Text style={[styles.settingDesc, { fontSize: 12, lineHeight: 16 }]}>
+          {guide.todo} Visible : {guide.where}
+        </Text> : null}
         {children}
       </View> : null}
     </View>

@@ -3,6 +3,10 @@
 Rubrique **Marketing & suivi** des réglages du site (mobile et web ; écriture
 web réservée à Enterprise, comme les autres réglages du site).
 
+## Écran Marketing
+
+Choix de canaux : une carte par canal (Meta, Google, TikTok, Snapchat, WhatsApp), état Connecté / Non connecté / Indisponible dans votre pays, une phrase d'usage, un seul bouton Connecter ou Gérer. Aucun champ visible par défaut : identifiant pixel manuel, pays ciblés, activation et lien du catalogue sont dans « Réglages avancés » du canal. Paniers abandonnés et campagnes guidées sont des cartes séparées repliées. Les statistiques sont dans E-com → Statistiques ; Marketing ne garde qu'un lien « Voir mes statistiques ».
+
 ## Principes
 
 - Les pixels, catalogues, audiences et relances appartiennent au commerçant.

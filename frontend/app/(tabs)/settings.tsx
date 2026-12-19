@@ -1564,7 +1564,6 @@ export default function SettingsScreen() {
             title="Marketing & suivi"
             summary="Optionnel · vos comptes publicitaires"
             icon="megaphone-outline"
-            guide={{ todo: "Connectez vos comptes, ou laissez fermé.", where: "Votre boutique, après consentement du visiteur.", impact: "Mesurer visites et commandes ; le budget reste chez vous." }}
             open={ecommerceStep === 'marketing'}
             onToggle={() => toggleEcommerceStep('marketing')}
             styles={styles}

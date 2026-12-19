@@ -84,3 +84,23 @@ test('Closed summaries do not claim Stripe or a domain that is not active', () =
 test('Web collection editor stays open while typing', () => {
   assert.match(read('web-app/src/components/CollectionsPoliciesPanel.tsx'), /onToggle=/);
 });
+
+test('Marketing is a channel choice: one state, one action, technique folded', () => {
+  for (const file of [
+    'frontend/components/MarketingSettingsCard.tsx',
+    'web-app/src/components/MarketingSettingsPanel.tsx',
+  ]) {
+    const source = read(file);
+    assert.match(source, /CHANNEL_USE/, file);
+    assert.match(source, /Indisponible dans votre pays/, file);
+    assert.match(source, /Réglages avancés/, file);
+    assert.match(source, /Voir mes statistiques/, file);
+    assert.doesNotMatch(source, /En savoir plus|Vos pixels et canaux|Connecter vos comptes publicitaires/, file);
+  }
+  for (const file of [
+    'frontend/components/EcommerceSettingsStep.tsx',
+    'web-app/src/components/SettingsWorkspace.tsx',
+  ]) {
+    assert.doesNotMatch(read(file), /À faire/, file);
+  }
+});

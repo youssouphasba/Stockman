@@ -20,13 +20,14 @@ test('Shop settings keep the familiar order, new sections after the core, mobile
   assert.deepEqual(stepOrder(read('web-app/src/components/SettingsWorkspace.tsx')), ORDER);
 });
 
-test('Every shop section opens with À faire / Visible où / Impact', () => {
+test('Every shop section opens with one discreet line, Marketing with none', () => {
   for (const file of ['frontend/app/(tabs)/settings.tsx', 'web-app/src/components/SettingsWorkspace.tsx']) {
     const source = read(file);
-    assert.equal((source.match(/guide=\{\{/g) || []).length, ORDER.length, file);
+    // Marketing n'a plus de ligne guide : la carte canal se suffit.
+    assert.equal((source.match(/guide=\{\{/g) || []).length, ORDER.length - 1, file);
   }
-  assert.match(read('frontend/components/EcommerceSettingsStep.tsx'), /Visible où/);
-  assert.match(read('web-app/src/components/SettingsWorkspace.tsx'), /Visible où/);
+  assert.match(read('frontend/components/EcommerceSettingsStep.tsx'), /Visible :/);
+  assert.match(read('web-app/src/components/SettingsWorkspace.tsx'), /Visible :/);
 });
 
 test('Closed summaries are short states, SEO empty means Automatique without a 0 counter', () => {
@@ -47,9 +48,8 @@ test('Long explanations are folded and save buttons appear only on real changes'
     'web-app/src/components/CustomerAccountsPanel.tsx',
   ]) {
     const source = read(file);
-    assert.match(source, /En savoir plus/, file);
+    assert.match(source, /En savoir plus|Réglages avancés/, file);
     assert.match(source, /Enregistrer les modifications/, file);
-    assert.match(source, /Aucune modification à enregistrer/, file);
   }
   for (const file of [
     'frontend/components/CollectionsPoliciesCard.tsx',

@@ -207,14 +207,7 @@ function EcommerceStep({ icon, title, summary, incomplete = false, guide, open, 
                 <ChevronDown size={18} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
             {mounted ? <div className={open ? 'space-y-5 border-t border-white/10 p-5' : 'hidden'}>
-                {guide ? <div className="grid gap-2 sm:grid-cols-3">
-                    {([['À faire', guide.todo], ['Visible où', guide.where], ['Impact', guide.impact]] as const).map(([label, text]) => (
-                        <div key={label} className="rounded-xl border border-white/10 bg-primary/5 p-3">
-                            <p className="text-[11px] font-black uppercase tracking-wide text-primary">{label}</p>
-                            <p className="mt-1 text-sm leading-5 text-slate-300">{text}</p>
-                        </div>
-                    ))}
-                </div> : null}
+                {guide ? <p className="text-sm text-slate-400">{guide.todo} Visible : {guide.where}</p> : null}
                 {children}
             </div> : null}
         </div>
@@ -1117,7 +1110,6 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     icon={<Link2 size={18} />}
                                     title="Marketing & suivi"
                                     summary="Optionnel · vos comptes publicitaires"
-                                    guide={{ todo: "Connectez vos comptes, ou laissez fermé.", where: "Votre boutique, après consentement du visiteur.", impact: "Mesurer visites et commandes ; le budget reste chez vous." }}
                                     open={ecommerceStep === 'marketing'}
                                     onToggle={() => toggleEcommerceStep('marketing')}
                                 >
