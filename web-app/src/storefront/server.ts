@@ -3,7 +3,7 @@
 // tout ce qu'ils doivent voir est produit ici.
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { shopSlugFromSubdomain } from './subdomain';
+import { RESERVED_SHOP_SUBDOMAINS, shopSlugFromSubdomain } from './subdomain';
 import { findPolicy, isCollectionSlug, publicCollections } from './collections';
 import type { StorefrontCollection, StorefrontPolicy, StorefrontProduct } from './types';
 
@@ -61,13 +61,21 @@ export function shopSubdomainUrl(slug: string) {
 
 export async function requestHost() {
     const store = await headers();
+    // Le Worker Cloudflare des sous-domaines boutique relaie vers app.stockman.pro.
+    // Vercel remplace x-forwarded-host par l'hôte de destination : l'identifiant de
+    // boutique transmis par le Worker est donc la seule trace fiable de l'adresse
+    // d'origine. Il ne sert qu'à afficher une boutique publique, jamais à authentifier.
+    const relayedSlug = (store.get('x-stockman-shop-slug') || '').trim().toLowerCase();
+    if (/^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/.test(relayedSlug) && !RESERVED_SHOP_SUBDOMAINS.has(relayedSlug)) {
+        return `${relayedSlug}.stockman.pro`;
+    }
     return normalizeHost(store.get('x-forwarded-host') || store.get('host'));
 }
 
 // Origine de la requête, pour rendre absolues les adresses des photos.
 export async function requestOrigin() {
     const store = await headers();
-    const host = (store.get('x-forwarded-host') || store.get('host') || 'app.stockman.pro').split(',')[0].trim();
+    const host = (await requestHost()) || 'app.stockman.pro';
     const proto = (store.get('x-forwarded-proto') || (host.startsWith('localhost') ? 'http' : 'https')).split(',')[0].trim();
     return `${proto}://${host}`;
 }

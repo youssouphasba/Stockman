@@ -7,10 +7,12 @@ Workers Paid (5 $/mois minimum) prend le relais au-delà des quotas gratuits.
 
 ## État
 
-Préparé et testé, **non basculé en production** : aucun DNS de production touché.
-Tant que `STOCKMAN_SHOP_SUBDOMAINS_ENABLED` n'est pas à `true` côté application web
-(Vercel) et backend (Railway), l'adresse de référence des boutiques reste
-`app.stockman.pro/shop/<boutique>`, sans redirection.
+Activé en production le 19 décembre 2026 après validation de Youssoupha : zone
+Cloudflare déjà active, route wildcard `*.stockman.pro/*`, adresses existantes
+`app`, `www` et `api` laissées passer sans changement, et
+`STOCKMAN_SHOP_SUBDOMAINS_ENABLED=true` côté application web (Vercel) et backend
+(Railway). L'adresse de référence des boutiques est `<boutique>.stockman.pro` ;
+l'ancienne adresse redirige en 308.
 
 ## Test sans DNS de production
 

@@ -12,6 +12,6 @@ workers_dev = true
 [vars]
 STOCKMAN_WEB_ORIGIN = "https://app.stockman.pro"
 
-# [[routes]]
-# pattern = "*.stockman.pro/*"
-# zone_name = "stockman.pro"
+[[routes]]
+pattern = "*.stockman.pro/*"
+zone_name = "stockman.pro"
