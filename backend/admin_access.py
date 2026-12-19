@@ -56,6 +56,8 @@ _RULES: List[Tuple[re.Pattern, Optional[str]]] = [(re.compile(pattern), scope) f
     (r"^/admin/stripe-connect(/|$)", None),
     # Offres Boxtal de la plateforme : réglage global, superadmin uniquement.
     (r"^/admin/boxtal(/|$)", None),
+    # Connecteur IA : interrupteur plateforme, superadmin uniquement.
+    (r"^/admin/ai-connector(/|$)", None),
     # WhatsApp Stockman : réglage global superadmin, conversations pour le support.
     (r"^/admin/whatsapp/settings$", None),
     (r"^/admin/whatsapp(/|$)", "support"),

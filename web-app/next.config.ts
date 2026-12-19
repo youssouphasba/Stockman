@@ -30,6 +30,24 @@ const nextConfig: NextConfig = {
         source: '/api/:path*',
         destination: `${apiOrigin}/api/:path*`,
       },
+      // Découverte OAuth du connecteur IA : les clients MCP lisent ces adresses
+      // à la racine du domaine, elles sont servies par le backend.
+      {
+        source: '/.well-known/oauth-protected-resource/:path*',
+        destination: `${apiOrigin}/.well-known/oauth-protected-resource/:path*`,
+      },
+      {
+        source: '/.well-known/oauth-protected-resource',
+        destination: `${apiOrigin}/.well-known/oauth-protected-resource`,
+      },
+      {
+        source: '/.well-known/oauth-authorization-server/:path*',
+        destination: `${apiOrigin}/.well-known/oauth-authorization-server/:path*`,
+      },
+      {
+        source: '/.well-known/oauth-authorization-server',
+        destination: `${apiOrigin}/.well-known/oauth-authorization-server`,
+      },
       {
         source: '/__/auth/:path*',
         destination: 'https://stockman-8a6aa.firebaseapp.com/__/auth/:path*',

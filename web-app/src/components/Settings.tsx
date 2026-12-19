@@ -24,7 +24,7 @@ const settingsSteps: GuideStep[] = [
             { label: 'Notifications', description: "Préférences personnelles et destinataires de notifications.", type: 'filter' },
             { label: 'Documents', description: "Tickets, factures, taxes et terminaux.", type: 'filter' },
             { label: 'Boutiques', description: "Fiche des boutiques et informations associées.", type: 'filter' },
-            { label: 'Sécurité', description: "Mot de passe, déconnexion et suppression du compte.", type: 'filter' },
+            { label: 'Sécurité', description: "Connexions IA, mot de passe, déconnexion et suppression du compte.", type: 'filter' },
         ],
     },
     {
@@ -45,7 +45,7 @@ const settingsSteps: GuideStep[] = [
     },
     {
         title: 'Sécurité et zone sensible',
-        content: "L'onglet Sécurité regroupe les actions sensibles comme le changement de mot de passe, la déconnexion ou la suppression du compte. Prenez le temps de relire les avertissements avant toute action irréversible.",
+        content: "L'onglet Sécurité regroupe les connexions IA accordées à une boutique, leur journal et leur révocation immédiate, ainsi que le changement de mot de passe, la déconnexion et la suppression du compte. Un client IA ne reçoit ni votre mot de passe ni vos clés de paiement.",
     },
 ];
 
