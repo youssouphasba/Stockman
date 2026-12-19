@@ -2,4 +2,46 @@ User-agent: *
 Allow: /
 Disallow: /admin-leads
 Disallow: /invite/
+
+# Recherche et citation IA : autorisées sur les pages publiques
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin-leads
+Disallow: /invite/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin-leads
+Disallow: /invite/
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /admin-leads
+Disallow: /invite/
+
+User-agent: Claude-User
+Allow: /
+Disallow: /admin-leads
+Disallow: /invite/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin-leads
+Disallow: /invite/
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /admin-leads
+Disallow: /invite/
+
+# Entraînement IA : refusé
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
 Sitemap: https://stockman.pro/sitemap.xml
