@@ -7254,6 +7254,10 @@
       "f14": {
         "t": "Stockman Academy (formation certifiante)",
         "d": "Suivez les 5 modules pratiques de gestion de commerce (catalogue et marges, caisse, stock et CMP, clients et crédit, rentabilité et trésorerie), validez les missions réelles sur votre boutique, puis passez l'examen chronométré pour obtenir votre certificat PDF avec QR code vérifiable en ligne. Accessible dès Starter, Pro et Enterprise."
+      },
+      "f15": {
+        "t": "Comptes clients et avis produits",
+        "d": "Dans les réglages de la boutique en ligne, étape « Comptes clients et avis » : vos clients se connectent à votre boutique par code e-mail, sans mot de passe, et retrouvent leurs commandes, leurs adresses et leurs favoris. Ils peuvent laisser un avis (1 à 5 étoiles) sur vos produits ; aucun avis n'est publié sans votre approbation, sauf les achats vérifiés (commande livrée) si vous activez leur publication automatique. Vous pouvez aussi réserver les avis aux achats vérifiés, répondre publiquement à un avis, retirer un avis publié ou couper les comptes clients et les avis. L'e-mail de vos clients ne s'affiche jamais dans les avis."
       }
     },
     "subscription": {
@@ -7705,5 +7709,26 @@
     "promotions_saved": "Promotions enregistrées.",
     "stats_title": "Suivi",
     "stats_line": "{{orders}} commande(s), {{promoOrders}} avec promotion, remises totales {{discount}}, panier moyen {{average}}, panier moyen avec promotion {{averagePromo}}."
+  },
+  "customer_accounts": {
+    "title": "Comptes clients et avis",
+    "summary": "Connexion par code e-mail, commandes, adresses, avis modérés",
+    "enabled": "Comptes clients",
+    "reviews_enabled": "Avis produits",
+    "reviews_require_verified": "Avis réservés aux achats vérifiés",
+    "reviews_auto_approve_verified": "Publier automatiquement les achats vérifiés",
+    "save_settings": "Enregistrer les réglages",
+    "settings_saved": "Réglages des comptes clients et des avis enregistrés.",
+    "pending": "En attente",
+    "approved": "Publiés",
+    "rejected": "Refusés",
+    "all": "Tous",
+    "verified_purchase": "Achat vérifié",
+    "approve": "Approuver et publier",
+    "reject": "Refuser",
+    "unpublish": "Retirer de la boutique",
+    "reply": "Répondre publiquement à cet avis",
+    "save_reply": "Enregistrer la réponse",
+    "no_reviews": "Aucun avis dans cette liste."
   }
 }

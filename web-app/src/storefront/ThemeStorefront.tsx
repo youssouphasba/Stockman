@@ -19,6 +19,7 @@ import StorefrontMarketing, { trackCommerce } from './marketing';
 import { relatedProducts } from './catalogSearch';
 import { LIVE_PREVIEW_EDIT, LIVE_PREVIEW_INSERT, LIVE_PREVIEW_READY, LIVE_PREVIEW_SELECT, readLivePreviewMessage } from './livePreview';
 import { documentTitle, hashForRoute, resolvePage, routeFromHash, siteNavigation } from './routes';
+import { AccountButton, CustomerAccountProvider, ProductReviews } from './CustomerAccount';
 
 const PREVIEW_UNAVAILABLE = "Cet aperçu a expiré ou n'existe pas. Créez-en un nouveau depuis Stockman.";
 const HEADING_SECTIONS = ['hero', 'catalog', 'contact'];
@@ -289,6 +290,9 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
     const customTitle = currentPage?.kind === 'custom' && typeof currentPage.title === 'string' ? currentPage.title.trim() : '';
 
     return (
+        <CustomerAccountProvider slug={payload.site.slug || slug} settings={payload.site.customer_accounts}
+            preview={preview} products={payload.products} currency={payload.site.currency}
+            onOpenProduct={productRoute.open}>
         <div
             ref={setRoot}
             data-motion={motion}
@@ -299,7 +303,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
             <a href="#sf-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-[var(--sf-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold">Aller au contenu</a>
             {preview && !embedded && <PreviewBanner expiresAt={payload.preview?.expires_at} siteEnabled={payload.preview?.site_enabled} />}
             <AnnouncementBar settings={settings} onNavigate={navigate} />
-            <Header settings={settings} site={payload.site} logoUrl={logoUrl} items={navigation.header} currentPageId={currentPage?.id ?? null} cartCount={commerce.count} onNavigate={navigate} onSearch={search} onOpenCart={() => setCartOpen(true)} isHome={currentPage?.kind === 'home'} />
+            <Header settings={settings} site={payload.site} logoUrl={logoUrl} items={navigation.header} currentPageId={currentPage?.id ?? null} cartCount={commerce.count} onNavigate={navigate} onSearch={search} onOpenCart={() => setCartOpen(true)} isHome={currentPage?.kind === 'home'} account={<AccountButton />} />
             <main id="sf-main">
                 <div key={currentPage?.id || 'page'} className="sf-page">
                     {!currentPage && (
@@ -352,6 +356,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
                     onClose={productRoute.close}
                     onAdd={(item, quantity, variant) => { addToCart(item, quantity, variant); productRoute.close(); setAdded(null); setCartOpen(true); }}
                     share={<ShareProduct slug={slug} productId={product.product_id} name={product.name} disabled={preview} className="inline-flex min-h-11 items-center gap-2 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] px-4 text-sm font-medium text-[var(--sf-text)] transition hover:border-[var(--sf-text)]" />}
+                    reviews={<ProductReviews slug={payload.site.slug || slug} product={product} />}
                 />
             )}
             {cartOpen && <CartDrawer commerce={commerce} site={payload.site} preview={preview} outline={tokens.accentNeedsOutline} onClose={() => setCartOpen(false)} />}
@@ -368,6 +373,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
                 />
             )}
         </div>
+        </CustomerAccountProvider>
     );
 }
 
