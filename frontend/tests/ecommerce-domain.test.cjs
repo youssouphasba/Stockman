@@ -103,3 +103,15 @@ test('Both settings screens use the dedicated domain flow and never resend the d
     for (const call of ['connectDomain(', 'checkDomain(']) assert.ok(file.includes('utils/') || source.includes(call), `${file} ${call}`);
   }
 });
+
+test('Public shop address uses the subdomain and can be copied', () => {
+  const h = loadHelper();
+  assert.equal(h.publicShopUrl({ site_url: 'https://app.stockman.pro/shop/magasin-de-bitik-bi' }), 'https://magasin-de-bitik-bi.stockman.pro');
+  assert.equal(h.publicShopUrl({ stockman_site_url: 'https://magasin-de-bitik-bi.stockman.pro' }), 'https://magasin-de-bitik-bi.stockman.pro');
+  assert.equal(h.publicShopUrl({ custom_domain: 'boutique.example.com', domain_status: 'verified', site_url: 'https://app.stockman.pro/shop/x' }), 'https://boutique.example.com');
+  const mobile = read('frontend/app/(tabs)/settings.tsx');
+  assert.match(mobile, /Clipboard\.setStringAsync\(ecommercePublicUrl\)/);
+  assert.match(mobile, />Copier<\/Text>/);
+  const web = read('web-app/src/components/SettingsWorkspace.tsx');
+  assert.match(web, /navigator\.clipboard\.writeText\(ecommercePublicUrl\)/);
+});

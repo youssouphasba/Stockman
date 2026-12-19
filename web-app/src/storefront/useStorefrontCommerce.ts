@@ -56,6 +56,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
     // Dernière commande passée sur cet appareil : sa page de paiement reste accessible dans le panier.
     const placedOrder = usePlacedOrder(slug, !preview);
     const placeOrder = placedOrder.place;
+    const startStripeCheckout = placedOrder.startStripeCheckout;
     // Le panier du site public est gardé sur l'appareil ; celui de l'aperçu privé reste en mémoire.
     usePersistentCart(slug, payload?.products, !preview, cart, setCart);
 
@@ -95,6 +96,22 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
             }
             return { ...current, [key]: { ...line, quantity: Math.min(quantity, Math.max(0, line.product.quantity)) } };
         });
+    }, []);
+
+    const clearCart = useCallback(() => setCart({}), []);
+    const restoreCart = useCallback((items: { key: string; product: unknown; quantity: number }[]) => {
+        setCart((current) => {
+            const next = { ...current };
+            for (const item of items) {
+                const product = item.product as StorefrontProduct;
+                if (!product?.product_id) continue;
+                const previous = next[item.key]?.quantity || 0;
+                const quantity = Math.min(previous + item.quantity, Math.max(0, product.quantity));
+                if (quantity > 0) next[item.key] = { key: item.key, product, quantity };
+            }
+            return next;
+        });
+        setOrder(IDLE);
     }, []);
 
     const lines = useMemo(() => Object.values(cart), [cart]);
@@ -170,10 +187,14 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                     method: data.payment?.method || 'other',
                     status: 'awaiting',
                     orderStatus: data.status || 'pending',
+                    cartItems: lines.map((line) => ({ key: line.key, product: line.product, quantity: line.quantity })),
                     stockReserved: true,
                     reservationExpiresAt: data.reservation_expires_at || null,
                 });
                 setOrder(IDLE);
+                if ((data.payment?.method || paymentMethod) === 'stripe') {
+                    void startStripeCheckout({ orderId: data.order_id, token: data.payment_token });
+                }
                 return true;
             }
             if (delivery && 'boxtal' in delivery) {
@@ -188,7 +209,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
             setOrder({ ...IDLE, error: error instanceof Error && error.message ? error.message : "Impossible d'envoyer la commande." });
             return false;
         }
-    }, [count, lines, payload?.site.currency, payload?.site.payment, placeOrder, preview, slug, total]);
+    }, [count, lines, payload?.site.currency, payload?.site.payment, placeOrder, preview, slug, startStripeCheckout, total]);
 
     const submitContact = useCallback(async (form: ContactForm) => {
         if (preview) {
@@ -215,7 +236,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
         }
     }, [preview, slug]);
 
-    return { cart, lines, total, count, addToCart, updateQuantity, order, submitOrder, contact, submitContact, placedOrder };
+    return { cart, lines, total, count, addToCart, updateQuantity, clearCart, restoreCart, order, submitOrder, contact, submitContact, placedOrder };
 }
 
 export type StorefrontCommerce = ReturnType<typeof useStorefrontCommerce>;

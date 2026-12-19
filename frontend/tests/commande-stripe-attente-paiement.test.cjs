@@ -1,0 +1,11 @@
+const assert=require('assert');const fs=require('fs');
+const server=fs.readFileSync('backend/server.py','utf8').replace(/\r/g,'');
+const reservation=fs.readFileSync('backend/ecommerce_reservation.py','utf8');
+const client=fs.readFileSync('web-app/src/storefront/OrderPayment.tsx','utf8');
+assert(server.includes('awaiting_payment'));
+assert(server.includes('if awaiting_stripe_payment:\n        # Aucune notification'));
+assert(server.includes('query["status"] = {"$ne": "awaiting_payment"}'));
+assert(server.includes('{"$in": ["pending", "awaiting_payment"]}'));
+assert(reservation.includes('{"pending", "awaiting_payment"}'));
+assert(client.includes('en attente de paiement'));
+console.log('commande-stripe-attente-paiement: 6/6');

@@ -9,6 +9,7 @@ import {
     Bot,
     ChevronDown,
     ChevronRight,
+    Copy,
     CreditCard,
     ExternalLink,
     Eye,
@@ -41,6 +42,7 @@ import { getAccessContext, hasPlatformModule } from '../utils/access';
 import EcommerceSetupInvitation, { canOfferEcommerceSetupOnWeb } from './EcommerceSetupInvitation';
 import EcommerceAppearancePanel from './EcommerceAppearancePanel';
 import EcommerceDomainPanel from './EcommerceDomainPanel';
+import { publicShopUrl } from '../lib/ecommerceDomain';
 import EcommercePaymentSettings from './EcommercePaymentSettings';
 import StripeConnectPanel from './StripeConnectPanel';
 import type { StripeConnectStatus } from '../services/api';
@@ -263,6 +265,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const [editingStore, setEditingStore] = useState<any>(null);
     const [omMerchantCode, setOmMerchantCode] = useState('');
     const [ecommerceSite, setEcommerceSite] = useState<any>(null);
+    const ecommercePublicUrl = publicShopUrl(ecommerceSite);
+    const [siteUrlCopied, setSiteUrlCopied] = useState(false);
     const [ecommerceDraft, setEcommerceDraft] = useState<any>({});
     const [ecommerceStep, setEcommerceStep] = useState<EcommerceStepId | null>(null);
     // État Stripe Connect relu par le panneau carte ; il nourrit le résumé de l'étape Paiement.
@@ -865,10 +869,15 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                             <span className={`h-2.5 w-2.5 rounded-full ${ecommerceSite.enabled ? 'bg-emerald-400' : 'bg-slate-500'}`} aria-hidden="true" />
                                             {ecommerceSite.enabled ? 'Votre site est en ligne' : 'Votre site est hors ligne'}
                                         </p>
-                                        <a href={ecommerceSite.site_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-2 break-all text-sm text-primary hover:underline">
-                                            {ecommerceSite.site_url}
-                                            <ExternalLink size={14} className="shrink-0" aria-hidden="true" />
-                                        </a>
+                                        <span className="mt-2 flex flex-wrap items-center gap-2">
+                                            <a href={`${ecommercePublicUrl}?preview=1`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 break-all text-sm text-primary hover:underline">
+                                                {ecommercePublicUrl}
+                                                <ExternalLink size={14} className="shrink-0" aria-hidden="true" />
+                                            </a>
+                                            <button type="button" onClick={() => { void navigator.clipboard.writeText(ecommercePublicUrl).then(() => setSiteUrlCopied(true)); }} className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2 py-1 text-xs font-bold text-slate-200 hover:bg-white/10">
+                                                <Copy size={13} aria-hidden="true" /> {siteUrlCopied ? 'Copié' : 'Copier'}
+                                            </button>
+                                        </span>
                                         <p className="mt-2 text-xs leading-5 text-slate-500">
                                             {ecommerceSite.enabled
                                                 ? 'Vos clients peuvent consulter le catalogue et passer commande.'
@@ -1099,11 +1108,11 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     </Field>
                                     <p className="text-sm font-black text-white">Aperçu dans Google</p>
                                     <div className="rounded-2xl border border-white/10 bg-white p-4">
-                                        <p className="truncate text-xs text-slate-500">{ecommerceSite.site_url}</p>
+                                        <p className="truncate text-xs text-slate-500">{ecommercePublicUrl}</p>
                                         <p className="mt-1 truncate text-base font-medium text-[#1a0dab]">{(ecommerceDraft.seo_title || '').trim() || ecommerceSite.site_name || ecommerceSite.store_name || 'Nom de ma boutique'}</p>
                                         <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-600">{(ecommerceDraft.seo_description || '').trim() || ecommerceSite.welcome_message || 'Catalogue en ligne, prix et disponibilité à jour, commande en ligne.'}</p>
                                     </div>
-                                    <details className="text-xs leading-5 text-slate-500"><summary className="cursor-pointer font-bold text-slate-400">En savoir plus</summary><p className="mt-2">Chaque produit publié a sa propre page référencée, avec prix et disponibilité. Plan du site : <a href={`${(ecommerceSite.site_url || '').replace(/\/$/, '')}/sitemap.xml`} target="_blank" rel="noreferrer" className="text-primary hover:underline">{`${(ecommerceSite.site_url || '').replace(/\/$/, '')}/sitemap.xml`}</a></p></details>
+                                    <details className="text-xs leading-5 text-slate-500"><summary className="cursor-pointer font-bold text-slate-400">En savoir plus</summary><p className="mt-2">Chaque produit publié a sa propre page référencée, avec prix et disponibilité. Plan du site : <a href={`${ecommercePublicUrl}/sitemap.xml`} target="_blank" rel="noreferrer" className="text-primary hover:underline">{`${ecommercePublicUrl}/sitemap.xml`}</a></p></details>
                                 </EcommerceStep>
 
 <EcommerceStep

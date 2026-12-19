@@ -2656,6 +2656,35 @@ async def public_ecommerce_order_payment_declared(
     return result["state"]
 
 
+@app.post("/api/public/ecommerce/{slug}/orders/{order_id}/cancel")
+@limiter.limit("10/minute")
+async def public_ecommerce_order_cancel(
+    request: Request,
+    data: PublicEcommercePaymentToken,
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    order_id: str = Path(..., pattern="^eord_[a-f0-9]{12}$"),
+):
+    # Modifier le panier après commande : annulation par le client, seulement
+    # impayée et non déclarée. Stock réservé et promotion sont libérés, la
+    # livraison externe est annulée ; aucun commerçant n'est prévenu pour une
+    # commande Stripe jamais envoyée.
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    result = await run_payment_operation(ecommerce_payment_service.cancel_unpaid(account_doc.get("ecommerce_slug"), order_id, data.token))
+    order = result["order"]
+    await release_ecommerce_order_stock(order, None, "annulée par le client pour modifier son panier")
+    await _release_order_promotion_usage(order)
+    provider = (order.get("delivery") or {}).get("provider")
+    if provider in {"denkma", "boxtal"}:
+        try:
+            if provider == "denkma":
+                await ecommerce_denkma_service.cancel_order(account_doc, order)
+            else:
+                await ecommerce_boxtal_service.cancel_order(account_doc, order)
+        except Exception as delivery_err:
+            logger.warning(f"Customer-cancelled order {order_id} delivery cancellation deferred: {delivery_err}")
+    return result["state"]
+
+
 @app.get("/api/public/ecommerce/_domain-check")
 async def ecommerce_domain_check_marker():
     # Réponse fixe : la vérification d'un domaine connecté prouve qu'il ouvre bien le site Stockman.
@@ -3646,7 +3675,8 @@ async def create_public_ecommerce_order(
         "order_id": order_id,
         "order_number": order_number,
         "source": "ecommerce",
-        "status": "pending",
+        # Stripe : commande non envoyée au commerçant avant paiement confirmé par webhook.
+        "status": "awaiting_payment" if payment_method == ecommerce_payment.STRIPE else "pending",
         "user_id": owner_id,
         "account_id": account_doc.get("account_id"),
         "store_id": store_id,
@@ -3714,7 +3744,10 @@ async def create_public_ecommerce_order(
                 detail=f"{exc.message}. Il vient peut-être d'être réservé par une autre commande : rechargez la boutique pour voir le stock restant.",
             )
     # Achat compté une fois dans le suivi, et relances du panier arrêtées dès la commande.
+    awaiting_stripe_payment = payment_method == ecommerce_payment.STRIPE
     try:
+        if awaiting_stripe_payment:
+            raise RuntimeError("awaiting_stripe_payment")
         await db.ecommerce_events.insert_one({
             "event_id": f"eevt_{uuid.uuid4().hex[:12]}",
             "client_event_id": f"purchase_{order_id}",
@@ -3747,11 +3780,25 @@ async def create_public_ecommerce_order(
                 cart_match,
                 {"$set": {"status": "recovered", "recovered_order_id": order_id, "updated_at": now}},
             )
+    except RuntimeError:
+        pass
     except Exception as marketing_err:
         logger.warning(f"Marketing purchase tracking deferred for order {order_id}: {marketing_err}")
-    if delivery and delivery.get("provider") == "denkma":
+    if delivery and delivery.get("provider") == "denkma" and not awaiting_stripe_payment:
         # Un échec reste visible sur la commande : « Livrer avec Denkma » le reprendra.
         order_doc["delivery"] = await ecommerce_denkma_service.register_order(account_doc, order_doc)
+    if awaiting_stripe_payment:
+        # Aucune notification commerçant/client avant le webhook Stripe payé,
+        # qui prévient ensuite (push, messagerie, e-mails de confirmation).
+        return PublicEcommerceOrderResponse(
+            order_id=order_id, order_number=order_number, status="awaiting_payment",
+            total_amount=total_amount, delivery_fee=delivery_fee,
+            discount_amount=ecommerce_shipping.from_cents(discount_cents),
+            shipping_discount_amount=ecommerce_shipping.from_cents(shipping_discount_cents),
+            discounts=promo["discounts"], amount_due=amount_due,
+            payment={"method": payment_method, "status": ecommerce_payment.AWAITING},
+            reservation_expires_at=reservation_expires_at, payment_token=order_payment["token"],
+        )
     title = "Nouvelle commande E-com"
     delivery_label = (
         "Boxtal" if delivery and delivery.get("provider") == "boxtal"
@@ -26771,6 +26818,9 @@ async def list_ecommerce_orders(
         query["store_id"] = user.active_store_id
     if status and status != "all":
         query["status"] = status
+    else:
+        # Commandes Stripe impayées : pas encore envoyées au commerçant.
+        query["status"] = {"$ne": "awaiting_payment"}
     total = await db.ecommerce_orders.count_documents(query)
     items = await db.ecommerce_orders.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
     return {"items": [ecommerce_payment.merchant_view(item) for item in items], "total": total}
@@ -26926,12 +26976,13 @@ async def expire_unpaid_ecommerce_orders(owner_id: Optional[str] = None, limit: 
             except Exception as delivery_err:
                 logger.warning(f"Expired order {claimed.get('order_id')} delivery cancellation deferred: {delivery_err}")
         reference = claimed.get("order_number") or claimed.get("order_id")
-        await notify_ecommerce_owner(
-            claimed.get("user_id"),
-            "Commande expirée sans paiement",
-            f"La commande {reference} n'a pas été payée dans le délai : elle est annulée et son stock est de nouveau disponible.",
-            claimed.get("order_id"),
-        )
+        if candidate.get("status") != "awaiting_payment":
+            await notify_ecommerce_owner(
+                claimed.get("user_id"),
+                "Commande expirée sans paiement",
+                f"La commande {reference} n'a pas été payée dans le délai : elle est annulée et son stock est de nouveau disponible.",
+                claimed.get("order_id"),
+            )
         customer_email = str(claimed.get("customer_email") or "").strip().lower()
         if customer_email:
             try:
@@ -27087,9 +27138,9 @@ async def confirm_paid_ecommerce_order(
     stock_warning: Optional[str] = None
     if updated.get("status") == "delivered":
         await settle_ecommerce_credit(updated, user)
-    if updated.get("status") == "pending":
+    if updated.get("status") in {"pending", "awaiting_payment"}:
         confirmed = await db.ecommerce_orders.find_one_and_update(
-            {"order_id": order_id, "user_id": owner_id, "status": "pending"},
+            {"order_id": order_id, "user_id": owner_id, "status": {"$in": ["pending", "awaiting_payment"]}},
             {"$set": {"status": "confirmed", "updated_at": datetime.now(timezone.utc)}},
             projection={"_id": 0},
             return_document=ReturnDocument.AFTER,

@@ -417,6 +417,24 @@ class EcommercePaymentService:
         fresh = await self.orders.find_one({"order_id": order_id, "site_slug": slug}, {"_id": 0}) or order
         return {"state": public_state(fresh), "changed": False, "order": fresh}
 
+    async def cancel_unpaid(self, slug: str, order_id: str, token: str) -> Dict[str, Any]:
+        """Le client modifie son panier : annule sa commande encore impayée.
+
+        Seulement avant paiement ou déclaration, et avant prise en charge par
+        le commerçant. Renvoie la commande annulée pour libérer stock et
+        promotion côté serveur ; un paiement confirmé entre-temps gagne."""
+        order = await self._customer_order(slug, order_id, token)
+        if order.get("status") not in {"awaiting_payment", "pending"} or (order.get("payment") or {}).get("status") != AWAITING:
+            raise PaymentError(409, "order_not_cancellable", "Cette commande ne peut plus être modifiée : elle est déjà payée ou prise en charge par la boutique.")
+        updated = await self.orders.find_one_and_update(
+            {"order_id": order_id, "site_slug": slug, "status": {"$in": ["awaiting_payment", "pending"]}, "payment.status": AWAITING},
+            {"$set": {"status": "cancelled", "cancelled_at": self.clock(), "cancellation_reason": "customer_modified_cart", "updated_at": self.clock()}},
+            projection={"_id": 0}, return_document=ReturnDocument.AFTER,
+        )
+        if not updated:
+            raise PaymentError(409, "order_not_cancellable", "Cette commande ne peut plus être modifiée : elle est déjà payée ou prise en charge par la boutique.")
+        return {"state": public_state(updated), "order": updated}
+
     async def mark(self, order: Mapping[str, Any], *, paid: bool, actor_id: str, confirmed_by: str = "merchant") -> Dict[str, Any]:
         """Le commerçant confirme avoir reçu le paiement, ou corrige une confirmation faite par erreur.
         Renvoie la commande à jour et « changed » (faux si elle était déjà dans cet état)."""

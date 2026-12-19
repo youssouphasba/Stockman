@@ -372,8 +372,8 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   // Le panier du site public est gardé sur l'appareil ; celui d'un aperçu reste en mémoire.
   usePersistentCart(slug, payload?.products, !isPreview, cart, setCart);
   const previewExpiry = formatPreviewExpiry(payload?.preview?.expires_at);
-  const denkma = useDenkmaDelivery(slug, Boolean(payload?.site.denkma_delivery), isPreview);
-  const boxtal = useBoxtalDelivery(slug, Boolean(payload?.site.boxtal_delivery), isPreview, cartTotal);
+  const denkma = useDenkmaDelivery(slug, Boolean(payload?.site.denkma_delivery), privatePreview);
+  const boxtal = useBoxtalDelivery(slug, Boolean(payload?.site.boxtal_delivery), privatePreview, cartTotal);
   // Denkma et Boxtal peuvent coexister : le client choisit son mode de livraison. Le paiement
   // à la livraison reste possible avec Boxtal ; seul Denkma le retire (le livreur n'encaisse pas).
   const merchantAvailable = Boolean(payload?.site.merchant_delivery?.enabled);
@@ -389,7 +389,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   const [promoCode, setPromoCode] = useState<string | null>(null);
   const externalFee = provider === 'denkma' ? (denkma.choice ? denkma.fee : 0) : provider === 'boxtal' ? (boxtal.selected ? boxtal.fee : 0) : 0;
   const quoteState = useCheckoutQuote({
-    slug, preview: isPreview,
+    slug, preview: privatePreview,
     enabled: merchantAvailable || Boolean(payload?.site.promotions),
     items: cartLines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity })),
     destination,
@@ -407,7 +407,9 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   const paymentOptions = paymentOptionsFor(payload?.site.payment, provider === 'denkma');
   const [chosenPayment, setChosenPayment] = useState<string | null>(null);
   const paymentMethod = offeredPaymentMethod(paymentOptions, chosenPayment);
-  const placedOrder = usePlacedOrder(slug, !isPreview);
+  // ?preview=1 marque la visite du commerçant (statistiques exclues) : la boutique reste
+  // réelle, la commande et le paiement fonctionnent. Seul l'aperçu privé désactive.
+  const placedOrder = usePlacedOrder(slug, !privatePreview);
   const placed = placedOrder.placed;
   const paymentExpected = Boolean(placed && (placedOrder.stripeReturn || (placed.status !== 'paid' && !['on_delivery', 'other'].includes(placed.method))));
   useEffect(() => {
@@ -596,7 +598,11 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
           method: data.payment?.method || 'other',
           status: 'awaiting',
           orderStatus: data.status || 'pending',
+          cartItems: cartLines.map((line) => ({ key: line.key, product: line.product, quantity: line.quantity })),
         });
+        if ((data.payment?.method || paymentMethod) === 'stripe') {
+          void placedOrder.startStripeCheckout({ orderId: data.order_id, token: data.payment_token });
+        }
       } else if (boxtalChoice) {
         const amountDue = typeof data.amount_due === 'number' ? data.amount_due : data.total_amount;
         setOrderSuccess(boxtalOrderSuccessMessage(data.order_number, paymentMethod, typeof amountDue === 'number' ? formatAmount(amountDue, currency) : null));
@@ -697,7 +703,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                     <Minus className="h-4 w-4" />
                   </button>
                   <span className="min-w-10 px-2 text-center text-sm font-black" aria-live="polite">{line.quantity}</span>
-                  <button type="button" onClick={() => updateQuantity(line.key, line.quantity + 1)} className="p-2" aria-label={`Augmenter la quantité de ${line.product.name}`}>
+                  <button type="button" onClick={() => updateQuantity(line.key, line.quantity + 1)} disabled={line.quantity >= line.product.quantity} className="p-2 disabled:opacity-40" aria-label={`Augmenter la quantité de ${line.product.name}`}>
                     <Plus className="h-4 w-4" />
                   </button>
                 </div>
@@ -708,6 +714,9 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         )}
       </div>
 
+      {cartLines.length > 0 && (
+        <button type="button" onClick={() => setCart({})} className="mt-4 text-sm font-bold text-slate-500 underline underline-offset-4">Vider le panier</button>
+      )}
       {cartLines.length > 0 && quote && quote.discounts.length > 0 && (
         <div className="mt-5 space-y-1">
           <QuoteDiscountLines variant="basic" quote={quote} format={(amount) => formatAmount(amount, currency)} />
@@ -727,7 +736,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         </div>
       )}
       {placed && (
-        <div className="mb-4"><OrderPaymentPanel state={placedOrder} options={paymentOptions} variant="basic" format={formatAmount} preview={isPreview} /></div>
+        <div className="mb-4"><OrderPaymentPanel state={placedOrder} options={paymentOptions} variant="basic" format={formatAmount} preview={privatePreview} onRestoreCart={(items) => { setCart((current) => { const next = { ...current }; for (const item of items) { const product = item.product as PublicProduct; if (!product?.product_id) continue; const quantity = Math.min((next[item.key]?.quantity || 0) + item.quantity, Math.max(0, product.quantity)); if (quantity > 0) next[item.key] = { key: item.key, product, quantity }; } return next; }); setOrderSuccess(null); }} /></div>
       )}
       {error && payload && (
         <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-700">

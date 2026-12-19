@@ -56,6 +56,8 @@ export type PlacedOrder = {
     stockReserved?: boolean;
     reservationExpiresAt?: string | null;
     cancellationReason?: string | null;
+    // Articles de la commande, pour restaurer le panier si le client modifie avant paiement.
+    cartItems?: { key: string; product: unknown; quantity: number }[];
 };
 
 const POLL_MS = 6000;
@@ -152,6 +154,7 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
     // ne prouve rien : seul l'état relu auprès du serveur dit si la commande est payée.
     const [stripeReturn, setStripeReturn] = useState<StripeCheckoutReturn>(null);
     const [startingCheckout, setStartingCheckout] = useState(false);
+    const [cancelling, setCancelling] = useState(false);
     const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
     useEffect(() => {
@@ -280,18 +283,20 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
     // Ouvre la page de paiement Stripe de cette commande. Le serveur crée (ou réutilise) la
     // session et renvoie son adresse ; le jeton de la commande voyage en en-tête, jamais dans
     // une adresse. Dans l'aperçu privé, aucune session n'est créée.
-    const startStripeCheckout = useCallback(async () => {
+    const startStripeCheckout = useCallback(async (override?: { orderId: string; token: string }) => {
         if (!enabled) {
             setCheckoutError('Aperçu privé : le paiement en ligne est désactivé.');
             return;
         }
-        if (!orderId || !token || !slug || startingCheckout) return;
+        const checkoutOrderId = override?.orderId || orderId;
+        const checkoutToken = override?.token || token;
+        if (!checkoutOrderId || !checkoutToken || !slug || startingCheckout) return;
         setStartingCheckout(true);
         setCheckoutError(null);
         try {
             const response = await fetch(
-                `/api/public/ecommerce/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/stripe-checkout`,
-                { method: 'POST', headers: { 'X-Order-Token': token } },
+                `/api/public/ecommerce/${encodeURIComponent(slug)}/orders/${encodeURIComponent(checkoutOrderId)}/stripe-checkout`,
+                { method: 'POST', headers: { 'X-Order-Token': checkoutToken } },
             );
             const data = await response.json().catch(() => null);
             if (!response.ok) {
@@ -312,8 +317,34 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
         }
     }, [enabled, orderId, refresh, slug, startingCheckout, token]);
 
+    // Modifier le panier : annule la commande impayée côté serveur (stock libéré)
+    // puis rend les articles à restaurer. Échec : la commande reste affichée.
+    const cancelToModify = useCallback(async () => {
+        if (!orderId || !token || cancelling) return null;
+        setCancelling(true);
+        setError(null);
+        try {
+            const response = await fetch(`/api/public/ecommerce/${slug}/orders/${orderId}/cancel`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+            });
+            const data = await response.json().catch(() => null);
+            if (!response.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'Impossible de modifier le panier pour le moment.');
+            const items = placed?.cartItems || [];
+            save(null);
+            return items;
+        } catch (err) {
+            setError(err instanceof Error && err.message ? err.message : 'Impossible de modifier le panier pour le moment.');
+            void refresh();
+            return null;
+        } finally {
+            setCancelling(false);
+        }
+    }, [cancelling, orderId, placed?.cartItems, refresh, save, slug, token]);
+
     return {
         placed,
+        cancelToModify,
+        cancelling,
         place: save,
         dismiss: () => save(null),
         declare,
@@ -644,17 +675,20 @@ function WalletDetails({ wallet, amount, variant }: { wallet: PaymentWallet; amo
     );
 }
 
-export function OrderPaymentPanel({ state, options, variant, format, preview }: {
+export function OrderPaymentPanel({ state, options, variant, format, preview, onRestoreCart }: {
     state: PlacedOrderState;
     options: PaymentOptions | null | undefined;
     variant: Variant;
     format: (amount: number, currency: string) => string;
     // Aperçu privé : aucun paiement ne démarre, même si une commande est gardée sur l'appareil.
     preview?: boolean;
+    // Restaure les articles dans le panier après annulation de la commande impayée.
+    onRestoreCart?: (items: { key: string; product: unknown; quantity: number }[]) => void;
 }) {
     const s = STYLES[variant];
     const { placed } = state;
     const [payNow, setPayNow] = useState<string | null>(null);
+    const [confirmModify, setConfirmModify] = useState(false);
     if (!placed) return null;
     const amount = format(placed.amountDue, placed.currency);
     const wallets = options?.wallets || [];
@@ -701,7 +735,7 @@ export function OrderPaymentPanel({ state, options, variant, format, preview }: 
     return (
         <section className={s.panel} aria-labelledby="sf-placed-title">
             <div>
-                <p id="sf-placed-title" className="font-semibold">Commande {placed.orderNumber} envoyée</p>
+                <p id="sf-placed-title" className="font-semibold">{isCard && placed.status !== 'paid' && !cancelled ? `Commande ${placed.orderNumber} en attente de paiement` : `Commande ${placed.orderNumber} envoyée`}</p>
                 <p className={s.muted}>Total, livraison comprise</p>
                 <p className={s.amount}>{amount}</p>
             </div>
@@ -791,6 +825,21 @@ export function OrderPaymentPanel({ state, options, variant, format, preview }: 
                     Vos articles sont réservés jusqu’au {new Date(placed.reservationExpiresAt).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.
                     Sans paiement avant cette échéance, la commande sera annulée et les articles remis en vente.
                 </p>
+            )}
+            {!cancelled && placed.status === 'awaiting' && !inPreview && onRestoreCart && (
+                confirmModify ? (
+                    <div className={s.box}>
+                        <p>Modifier le panier annule cette commande impayée et remet ses articles dans votre panier. Rien n’a été débité.</p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                            <button type="button" disabled={state.cancelling} onClick={() => { void state.cancelToModify().then((items) => { if (items) onRestoreCart(items); }); }} className={s.ghost}>
+                                {state.cancelling ? 'Annulation…' : 'Oui, modifier mon panier'}
+                            </button>
+                            <button type="button" onClick={() => setConfirmModify(false)} className={s.link}>Garder ma commande</button>
+                        </div>
+                    </div>
+                ) : (
+                    <button type="button" onClick={() => setConfirmModify(true)} className={s.link}>Modifier mon panier</button>
+                )
             )}
             {state.error && <p role="alert" className={s.error}>{state.error}</p>}
             {/* Tant qu'un paiement est attendu, la page reste : le client doit pouvoir y revenir. */}

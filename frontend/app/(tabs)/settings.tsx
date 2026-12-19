@@ -58,6 +58,8 @@ import InvoiceLegalFields from '../../components/InvoiceLegalFields';
 import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../../utils/invoiceLegal';
 import EcommerceStep from '../../components/EcommerceSettingsStep';
 import Constants from 'expo-constants';
+import * as Clipboard from 'expo-clipboard';
+import { publicShopUrl } from '../../utils/ecommerceDomain';
 import * as Updates from 'expo-updates';
 import StarterSettingsLayout, { SettingsSlot } from '../../components/StarterSettingsLayout';
 import SubscriptionPlans from '../../components/SubscriptionPlans';
@@ -983,11 +985,11 @@ export default function SettingsScreen() {
   const ecommerceFieldLabel = { color: colors.text, fontSize: FontSize.sm, fontWeight: '600' as const, marginTop: Spacing.xs };
   const toggleEcommerceStep = (step: EcommerceStepId) => setEcommerceStep((current) => (current === step ? null : step));
 
+  const ecommercePublicUrl = publicShopUrl(ecommerceSite);
   async function openEcommercePreview() {
-    if (!ecommerceSite?.site_url) return;
+    if (!ecommercePublicUrl) return;
     try {
-      const separator = ecommerceSite.site_url.includes('?') ? '&' : '?';
-      await Linking.openURL(`${ecommerceSite.site_url}${separator}preview=1`);
+      await Linking.openURL(`${ecommercePublicUrl}?preview=1`);
     } catch {
       showFeedback(t('settings_screen.impossible_d_ouvrir_le_site_pour'), 'error');
     }
@@ -1254,7 +1256,7 @@ export default function SettingsScreen() {
               <Text style={[styles.settingLabel, { fontWeight: '700' }]}>
                 {ecommerceSite.enabled ? t('settings_screen.votre_site_est_en_ligne') : t('settings_screen.votre_site_est_hors_ligne')}
               </Text>
-              <Text selectable style={styles.settingDesc}>{ecommerceSite.site_url}</Text>
+              <Text selectable style={styles.settingDesc}>{ecommercePublicUrl}</Text>
             </View>
             <Switch
               value={!!ecommerceSite.enabled}
@@ -1266,13 +1268,22 @@ export default function SettingsScreen() {
             />
           </View>
           <View style={{ flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.md, marginBottom: Spacing.md }}>
-            {!!ecommerceSite.site_url && <TouchableOpacity
+            {!!ecommercePublicUrl && <TouchableOpacity
               accessibilityRole="button"
               style={[styles.outlineButton, { flex: 1, minHeight: 44 }]}
               onPress={() => { void openEcommercePreview(); }}
             >
               <Ionicons name="open-outline" size={18} color={colors.primary} />
               <Text style={styles.outlineButtonText}>{t('settings_screen.voir_mon_site')}</Text>
+            </TouchableOpacity>}
+            {!!ecommercePublicUrl && <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Copier l'adresse du site"
+              style={[styles.outlineButton, { flex: 1, minHeight: 44 }]}
+              onPress={() => { void Clipboard.setStringAsync(ecommercePublicUrl).then(() => showFeedback('Adresse copiée')); }}
+            >
+              <Ionicons name="copy-outline" size={18} color={colors.primary} />
+              <Text style={styles.outlineButtonText}>Copier</Text>
             </TouchableOpacity>}
             <TouchableOpacity
               accessibilityRole="button"
@@ -1554,7 +1565,7 @@ export default function SettingsScreen() {
             />
             <Text style={ecommerceFieldLabel}>Aperçu dans Google</Text>
             <View style={{ borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: '#ffffff', padding: 14, gap: 4 }}>
-              <Text numberOfLines={1} style={{ color: '#64748b', fontSize: 12 }}>{ecommerceSite.site_url}</Text>
+              <Text numberOfLines={1} style={{ color: '#64748b', fontSize: 12 }}>{ecommercePublicUrl}</Text>
               <Text numberOfLines={1} style={{ color: '#1a0dab', fontSize: 16, fontWeight: '500' }}>{(ecommerceDraft.seo_title || '').trim() || ecommerceSite.site_name || ecommerceSite.store_name || t('settings_screen.seo_titre_placeholder')}</Text>
               <Text numberOfLines={2} style={{ color: '#475569', fontSize: 13, lineHeight: 18 }}>{(ecommerceDraft.seo_description || '').trim() || ecommerceSite.welcome_message || t('settings_screen.seo_description_placeholder')}</Text>
             </View>
