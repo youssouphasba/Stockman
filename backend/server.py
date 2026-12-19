@@ -100,6 +100,7 @@ import trial_extension
 import deleted_accounts
 import admin_store_analytics
 import admin_activation_stats
+import ai_connector
 import admin_product_insights
 import ai_health
 import fiscal_ledger
@@ -1256,6 +1257,7 @@ async def create_indexes_and_init():
                 await db.whatsapp_deliveries.create_index([("status", 1), ("created_at", -1)])
                 await db.activation_link_clicks.create_index([("user_id", 1), ("created_at", -1)])
                 await db.admin_activation_followups.create_index([("user_id", 1), ("created_at", -1)])
+                await ai_connector.ensure_indexes()
                 await db.ecommerce_orders.create_index([("delivery.status", 1)])
                 await db.whatsapp_media.create_index("storage_id", unique=True)
                 await db.whatsapp_media.create_index("message_id", sparse=True)
@@ -14404,6 +14406,7 @@ async def admin_activation_stats(
     report["marketing"]["ads_connection_configured"] = {
         provider: ecommerce_ads_connections.provider_configured(provider)
         for provider in ecommerce_ads_connections.PROVIDERS}
+    report["ai_connector"] = await ai_connector.aggregates()
     report["supervision"] = admin_activation_stats.build_supervision_report(
         accounts=accounts,
         users=list(users_by_id.values()),
@@ -45930,6 +45933,109 @@ app.include_router(
     _admin_stripe_connect_router,
     dependencies=[Depends(require_admin_access), Depends(audit_admin_request)],
 )
+
+
+# Connecteur IA (MCP/API) : OAuth du commerçant, outils fermés, interrupteur
+# plateforme fermé par défaut. Les écritures réutilisent les fonctions métier
+# existantes, avec l'utilisateur consentant reconstruit pour la boutique du jeton.
+async def _ai_rebuild_user(user_id: str, store_id: Optional[str], owner_id: str) -> User:
+    doc = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=401, detail="Compte commerçant introuvable.")
+    user = await build_user_from_doc(doc)
+    if get_owner_id(user) != owner_id or user.is_demo or not is_org_admin_user(user):
+        raise HTTPException(status_code=403, detail="Cette connexion IA n'est plus autorisée pour ce compte.")
+    user = user.model_copy(update={"active_store_id": store_id})
+    if store_id:
+        ensure_user_store_access(user, store_id, detail="Cette connexion IA vise une boutique inaccessible.")
+    return user
+
+
+async def _ai_create_product(user: User, payload: Dict[str, Any]):
+    ensure_subscription_write_allowed(user)
+    return await create_product(ProductCreate(**payload), user)
+
+
+async def _ai_update_product(user: User, product_id: str, payload: Dict[str, Any]):
+    ensure_subscription_write_allowed(user)
+    return await update_product(product_id, ProductUpdate(**payload), user)
+
+
+async def _ai_adjust_inventory(user: User, product_id: str, payload: Dict[str, Any]):
+    ensure_subscription_write_allowed(user)
+    return await adjust_product_stock(product_id, StockAdjustmentRequest(**payload), user)
+
+
+async def _ai_create_customer(user: User, payload: Dict[str, Any]):
+    ensure_subscription_write_allowed(user)
+    return await create_customer(CustomerCreate(**payload), user)
+
+
+async def _ai_update_customer(user: User, customer_id: str, payload: Dict[str, Any]):
+    ensure_subscription_write_allowed(user)
+    return await update_customer(customer_id, CustomerCreate(**payload), user)
+
+
+async def _ai_update_order_status(user: User, order_id: str, status: str, paid: Optional[bool]):
+    return await update_ecommerce_order_status(
+        order_id, EcommerceOrderStatusUpdate(status=status, paid=paid), user,
+    )
+
+
+async def _ai_update_storefront(user: User, payload: Dict[str, Any]):
+    internal_request = Request({"type": "http", "method": "PUT", "path": "/api/ecommerce/site", "headers": []})
+    return await update_ecommerce_site(EcommerceSiteUpdate(**payload), internal_request, user)
+
+
+async def _ai_refresh_denkma(user: User, order_id: str):
+    ensure_subscription_write_allowed(user)
+    owner_id = get_owner_id(user)
+    query: Dict[str, Any] = {"order_id": order_id, "user_id": owner_id}
+    if user.active_store_id:
+        query["store_id"] = user.active_store_id
+    order = await db.ecommerce_orders.find_one(query, {"_id": 0})
+    if not order:
+        raise HTTPException(status_code=404, detail="Commande E-com introuvable")
+    account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
+    await run_denkma_operation(ecommerce_denkma_service.refresh(account_doc, order))
+    return await db.ecommerce_orders.find_one(query, {"_id": 0})
+
+
+async def _ai_admin_audit(admin: User, action: str, payload: Dict[str, Any]):
+    await admin_ops.record_admin_action(
+        db,
+        admin={"user_id": admin.user_id, "name": admin.name, "email": admin.email},
+        method="PUT",
+        route_path="/api/admin/ai-connector",
+        path_params={},
+        query_params={},
+        payload={"action": action, **payload},
+        outcome="success",
+        status_code=200,
+        now=datetime.now(timezone.utc),
+    )
+
+
+ai_connector.configure(
+    db,
+    require_auth=require_auth,
+    require_superadmin=require_superadmin,
+    is_org_admin=is_org_admin_user,
+    get_owner_id=get_owner_id,
+    rebuild_user=_ai_rebuild_user,
+    create_product=_ai_create_product,
+    update_product=_ai_update_product,
+    adjust_inventory=_ai_adjust_inventory,
+    create_customer=_ai_create_customer,
+    update_customer=_ai_update_customer,
+    update_order_status=_ai_update_order_status,
+    update_storefront=_ai_update_storefront,
+    refresh_denkma=_ai_refresh_denkma,
+    denkma_is_connected=ecommerce_denkma_service.is_connected,
+    admin_audit=_ai_admin_audit,
+)
+app.include_router(ai_connector.router)
+
 app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 
 _is_production = os.environ.get("ENV", os.environ.get("ENVIRONMENT", "development")) == "production"

@@ -46,6 +46,7 @@ import StoreSelector from '../../components/StoreSelector';
 import EcommerceAppearanceEditor from '../../components/EcommerceAppearanceEditor';
 import EcommerceDomainCard from '../../components/EcommerceDomainCard';
 import MarketingSettingsCard from '../../components/MarketingSettingsCard';
+import AiConnectionsCard from '../../components/AiConnectionsCard';
 import CustomerAccountsCard from '../../components/CustomerAccountsCard';
 import EcommercePaymentCard from '../../components/EcommercePaymentCard';
 import DenkmaSettingsCard from '../../components/DenkmaSettingsCard';
@@ -118,6 +119,7 @@ type SettingsSectionKey =
   | 'support'
   | 'incident'
   | 'security'
+  | 'aiConnections'
   | 'legal'
   | 'data';
 
@@ -128,7 +130,7 @@ const SETTINGS_SECTION_GROUPS: SettingsSectionKey[][] = [
   ['storeIdentity', 'orangeMoneyPos', 'storeDocuments', 'storeEmpty'],
   ['accountAlerts', 'storeAlerts', 'tax', 'reminders', 'sync'],
   ['support', 'incident'],
-  ['security', 'legal', 'data'],
+  ['security', 'aiConnections', 'legal', 'data'],
 ];
 
 const SETTINGS_SECTION_PARENT: Partial<Record<SettingsSectionKey, SettingsSectionKey>> = {
@@ -150,6 +152,7 @@ const SETTINGS_SECTION_PARENT: Partial<Record<SettingsSectionKey, SettingsSectio
   support: 'supportGroup',
   incident: 'supportGroup',
   security: 'securityGroup',
+  aiConnections: 'securityGroup',
   legal: 'securityGroup',
   data: 'securityGroup',
 };
@@ -179,6 +182,7 @@ const SETTINGS_SECTION_KEYS = new Set<SettingsSectionKey>([
   'support',
   'incident',
   'security',
+  'aiConnections',
   'legal',
   'data',
 ]);
@@ -432,6 +436,7 @@ export default function SettingsScreen() {
     support: isStarterSettings,
     incident: false,
     security: false,
+    aiConnections: false,
     legal: false,
     data: false,
   }));
@@ -2480,6 +2485,23 @@ export default function SettingsScreen() {
           </TouchableOpacity>
           {!isPinSet && <Text style={[styles.settingDesc, { marginTop: 4, color: colors.warning }]}>{t('settings.pin_required')}</Text>}
         </SettingsAccordionSection>
+
+        {canManageStoreSettings ? (
+        <SettingsAccordionSection
+          title={t('ai_connections.title', 'Connexions IA')}
+          description={t('ai_connections.description', 'Autorisez Claude ou un autre client IA à travailler sur une seule boutique, avec des droits séparés en lecture et en écriture.')}
+          icon="hardware-chip-outline"
+          accentColor={colors.primary}
+          expanded={expandedSections.aiConnections}
+          onToggle={() => toggleSection('aiConnections')}
+          sectionKey="aiConnections"
+          styles={styles}
+          colors={colors}
+          variant="nested"
+        >
+          <AiConnectionsCard canEdit={canManageStoreSettings} onFeedback={showFeedback} />
+        </SettingsAccordionSection>
+        ) : null}
 
         {/* About */}
         <SettingsAccordionSection
