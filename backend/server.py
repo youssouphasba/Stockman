@@ -124,6 +124,7 @@ import ecommerce_sale
 import ecommerce_reservation
 import ecommerce_shipping
 import ecommerce_promotions
+import ecommerce_collections
 import ecommerce_customer_accounts
 from ecommerce_customer_accounts import CustomerAccountError, CustomerAccountsService
 import product_variants
@@ -2684,6 +2685,75 @@ async def build_public_catalog_page(account_doc: Dict[str, Any], **filters) -> D
     return {"site": {"slug": public_shop_slug(account_doc)}, **page}
 
 
+async def build_public_collection_payload(
+    account_doc: Dict[str, Any], collection_slug: str, **filters
+) -> Dict[str, Any]:
+    """Page publique d'une collection : la collection et ses produits publiés, paginés.
+
+    Collection inconnue ou désactivée : 404, comme si elle n'existait pas.
+    """
+    collection = ecommerce_collections.find_public_collection(
+        ecommerce_collections.collections_of(account_doc), collection_slug)
+    if collection is None:
+        raise HTTPException(status_code=404, detail="Collection introuvable")
+    owner_doc, store_doc, store_id = await resolve_public_storefront(account_doc)
+    page = await ecommerce_public_catalog.list_selection_page(
+        account_doc.get("owner_user_id"),
+        store_id,
+        bool(account_doc.get("ecommerce_show_out_of_stock_products")),
+        public_shop_slug(account_doc) or "",
+        product_ids=list(collection.get("product_ids") or []),
+        category_ids=list(collection.get("category_ids") or []),
+        show_stock_quantity=account_doc.get("ecommerce_show_stock_quantity") is not False,
+        **filters,
+    )
+    summaries = await ecommerce_customer_accounts_service.rating_summaries(account_doc)
+    return {
+        "site": {
+            "slug": public_shop_slug(account_doc),
+            "name": account_doc.get("ecommerce_site_name") or store_doc.get("receipt_business_name") or store_doc.get("name") or owner_doc.get("name"),
+            "currency": store_doc.get("currency") or owner_doc.get("currency") or account_doc.get("currency") or "XOF",
+            "base_url": public_site_base_url(account_doc),
+        },
+        "collection": ecommerce_collections.public_collection_view(collection, page["total"]),
+        "products": [
+            {**product, "reviews": summaries.get(product.get("product_id"), {"count": 0, "average": None})}
+            for product in page["products"]
+        ],
+        "total": page["total"],
+        "offset": page["offset"],
+        "limit": page["limit"],
+        "has_more": page["has_more"],
+    }
+
+
+@app.get("/api/public/ecommerce/_by-domain/collections/{collection_slug}")
+async def get_public_ecommerce_collection_by_domain(
+    request: Request,
+    collection_slug: str = Path(..., pattern="^[a-z0-9-]{1,80}$"),
+    domain: Optional[str] = Query(None, max_length=255),
+    sort: str = Query("manual", pattern="^(manual|name|price_asc|price_desc|newest)$"),
+    offset: int = Query(0, ge=0, le=100000),
+    limit: int = Query(48, ge=1, le=60),
+):
+    account_doc = await get_public_ecommerce_account_by_domain(domain or get_normalized_request_host(request))
+    return await build_public_collection_payload(
+        account_doc, collection_slug, sort=sort, offset=offset, limit=limit)
+
+
+@app.get("/api/public/ecommerce/{slug}/collections/{collection_slug}")
+async def get_public_ecommerce_collection(
+    slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+    collection_slug: str = Path(..., pattern="^[a-z0-9-]{1,80}$"),
+    sort: str = Query("manual", pattern="^(manual|name|price_asc|price_desc|newest)$"),
+    offset: int = Query(0, ge=0, le=100000),
+    limit: int = Query(48, ge=1, le=60),
+):
+    account_doc = await get_public_ecommerce_account_by_slug(slug)
+    return await build_public_collection_payload(
+        account_doc, collection_slug, sort=sort, offset=offset, limit=limit)
+
+
 @app.get("/api/public/ecommerce/_by-domain/products")
 async def get_public_ecommerce_products_page_by_domain(
     request: Request,
@@ -4863,6 +4933,8 @@ class Product(BaseModel):
     purchase_price: float = 0.0
     selling_price: float = 0.0
     compare_at_price: Optional[float] = None
+    # Gabarit de fiche produit de la boutique en ligne : default ou alternate.
+    template: Literal["default", "alternate"] = "default"
     weight_kg: Optional[float] = None
     min_stock: float = 0
     max_stock: float = 100
@@ -4912,6 +4984,8 @@ class ProductCreate(BaseModel):
     purchase_price: float = 0.0
     selling_price: float = 0.0
     compare_at_price: Optional[float] = None
+    # Gabarit de fiche produit de la boutique en ligne : default ou alternate.
+    template: Literal["default", "alternate"] = "default"
     weight_kg: Optional[float] = None
     min_stock: float = 0
     max_stock: float = 100
@@ -4952,6 +5026,8 @@ class ProductUpdate(BaseModel):
     purchase_price: Optional[float] = None
     selling_price: Optional[float] = None
     compare_at_price: Optional[float] = None
+    # Gabarit de fiche produit de la boutique en ligne : default ou alternate.
+    template: Optional[Literal["default", "alternate"]] = None
     weight_kg: Optional[float] = None
     min_stock: Optional[float] = None
     max_stock: Optional[float] = None
@@ -7151,6 +7227,8 @@ async def build_public_sitemap_payload(account_doc: Dict[str, Any]) -> Dict[str,
     return {
         "site": {"slug": public_shop_slug(account_doc), "base_url": public_site_base_url(account_doc), "updated_at": account_doc.get("updated_at").isoformat() if isinstance(account_doc.get("updated_at"), datetime) else account_doc.get("updated_at")},
         "products": products,
+        # Pages collection et politiques activées, pour le plan du site de la vitrine.
+        **ecommerce_collections.sitemap_entries(account_doc),
     }
 
 
@@ -7169,6 +7247,20 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
     )
 
     summaries = await ecommerce_customer_accounts_service.rating_summaries(account_doc)
+    enabled_collections = [
+        collection for collection in ecommerce_collections.collections_of(account_doc)
+        if collection.get("enabled") is not False
+    ]
+    collection_counts = await asyncio.gather(*(
+        ecommerce_public_catalog.count_selection(
+            owner_id,
+            store_id,
+            bool(account_doc.get("ecommerce_show_out_of_stock_products")),
+            list(collection.get("product_ids") or []),
+            list(collection.get("category_ids") or []),
+        )
+        for collection in enabled_collections
+    )) if enabled_collections else []
     payload = {
         "site": {
             "slug": public_shop_slug(account_doc),
@@ -7216,6 +7308,15 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
             for product in catalog["products"]
         ],
         "catalog": {"total": catalog["total"], "truncated": catalog["truncated"]},
+        # Collections activées (compte de produits publiés, sans listes brutes)
+        # et pages politiques activées avec leur texte, pour le pied de page.
+        "collections": ecommerce_collections.public_collections_view(
+            enabled_collections,
+            {str(collection.get("id")): count
+             for collection, count in zip(enabled_collections, collection_counts)},
+        ),
+        "policies": ecommerce_collections.public_policies_view(
+            ecommerce_collections.policies_of(account_doc)),
     }
     # Un aperçu fournit son propre thème ; sinon le thème publié d'un modèle à sections est servi.
     if theme is _PUBLISHED_THEME:
@@ -24945,6 +25046,14 @@ class EcommercePromotionsRequest(BaseModel):
     promotions: List[Dict[str, Any]] = Field(default_factory=list)
 
 
+class EcommerceCollectionsRequest(BaseModel):
+    collections: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class EcommercePoliciesRequest(BaseModel):
+    policies: Dict[str, Any] = Field(default_factory=dict)
+
+
 @api_router.get("/ecommerce/shipping/settings")
 async def get_ecommerce_shipping_settings(request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=False, label="la livraison de la boutique")
@@ -24986,6 +25095,48 @@ async def update_ecommerce_promotions(data: EcommercePromotionsRequest, request:
     )
     totals, _per_customer = await _promotion_usage(account_doc, promotions, None)
     return {"promotions": [{**promo, "usage_count": totals.get(str(promo.get("id")), 0)} for promo in promotions]}
+
+
+@api_router.get("/ecommerce/collections")
+async def get_ecommerce_collections(request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_boxtal_account(user, request, write=False, label="les collections de la boutique")
+    return {"collections": ecommerce_collections.collections_of(account_doc)}
+
+
+@api_router.put("/ecommerce/collections")
+async def update_ecommerce_collections(data: EcommerceCollectionsRequest, request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_boxtal_account(user, request, write=True, label="les collections de la boutique", restrict_web_write=True)
+    try:
+        collections = ecommerce_collections.normalize_collections(
+            data.collections, previous=ecommerce_collections.collections_of(account_doc))
+    except ecommerce_collections.CollectionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    await db.business_accounts.update_one(
+        {"account_id": account_doc["account_id"]},
+        {"$set": {"ecommerce_collections": collections, "updated_at": datetime.now(timezone.utc)}},
+    )
+    return {"collections": collections}
+
+
+@api_router.get("/ecommerce/policies")
+async def get_ecommerce_policies(request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_boxtal_account(user, request, write=False, label="les pages politiques de la boutique")
+    return {"policies": ecommerce_collections.policies_of(account_doc)}
+
+
+@api_router.put("/ecommerce/policies")
+async def update_ecommerce_policies(data: EcommercePoliciesRequest, request: Request, user: User = Depends(require_auth)):
+    account_doc = await get_boxtal_account(user, request, write=True, label="les pages politiques de la boutique", restrict_web_write=True)
+    try:
+        policies = ecommerce_collections.normalize_policies(
+            data.policies, previous=ecommerce_collections.policies_of(account_doc))
+    except ecommerce_collections.CollectionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    await db.business_accounts.update_one(
+        {"account_id": account_doc["account_id"]},
+        {"$set": {"ecommerce_policies": policies, "updated_at": datetime.now(timezone.utc)}},
+    )
+    return {"policies": policies}
 
 
 @api_router.get("/ecommerce/promotions/stats")
@@ -27793,6 +27944,9 @@ async def update_product(product_id: str, prod_data: ProductUpdate, user: User =
 
     update_dict = prod_data.model_dump(exclude_unset=True)
     force_override = bool(update_dict.pop("force_override", False))
+    if update_dict.get("template") is None:
+        # Un ancien client qui renvoie null ne réinitialise pas le gabarit choisi.
+        update_dict.pop("template", None)
     if "sku" in update_dict:
         update_dict["sku"] = normalize_product_sku(update_dict.get("sku"))
     if "location_id" in update_dict:

@@ -18,8 +18,8 @@ export type ThemeFieldSpec = {
 
 export type ThemeBlock = { id: string; type: string; type_version: number; settings: Record<string, unknown> };
 export type ThemeSection = { id: string; type: string; type_version: number; settings: Record<string, unknown>; blocks: ThemeBlock[] };
-export type ThemePageKind = 'home' | 'catalog' | 'contact' | 'custom';
-export type ThemePage = { id: string; kind: ThemePageKind; path?: string; title?: string | null; sections: ThemeSection[] };
+export type ThemePageKind = 'home' | 'catalog' | 'contact' | 'product' | 'collection' | 'custom';
+export type ThemePage = { id: string; kind: ThemePageKind; path?: string; title?: string | null; menu?: string; template?: 'default' | 'alternate'; sections: ThemeSection[] };
 export type ThemeDocument = {
   schema_version: number;
   model_id: string;

@@ -1,5 +1,5 @@
 {
-  "contract_version": 4,
+  "contract_version": 5,
   "schema_version": 1,
   "limits": {
     "max_document_bytes": 262144,
@@ -46,7 +46,13 @@
     "home",
     "catalog",
     "contact",
+    "product",
+    "collection",
     "custom"
+  ],
+  "page_templates": [
+    "default",
+    "alternate"
   ],
   "page_menus": [
     "header",
@@ -1545,6 +1551,80 @@
               }
             }
           ]
+        },
+        {
+          "id": "product-default",
+          "kind": "product",
+          "template": "default",
+          "sections": [
+            {
+              "id": "product-default-trust",
+              "type": "trust-bar"
+            },
+            {
+              "id": "product-default-related",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "product-alternate",
+          "kind": "product",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "product-alternate-story",
+              "type": "rich-text"
+            },
+            {
+              "id": "product-alternate-questions",
+              "type": "faq"
+            },
+            {
+              "id": "product-alternate-related",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 8
+              }
+            }
+          ]
+        },
+        {
+          "id": "collection-default",
+          "kind": "collection",
+          "template": "default",
+          "sections": [
+            {
+              "id": "collection-default-catalog",
+              "type": "catalog",
+              "required": true
+            },
+            {
+              "id": "collection-default-intro",
+              "type": "rich-text"
+            }
+          ]
+        },
+        {
+          "id": "collection-alternate",
+          "kind": "collection",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "collection-alternate-grid",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 24
+              }
+            },
+            {
+              "id": "collection-alternate-intro",
+              "type": "rich-text"
+            }
+          ]
         }
       ],
       "guided_settings": {
@@ -1920,6 +2000,80 @@
               }
             }
           ]
+        },
+        {
+          "id": "product-default",
+          "kind": "product",
+          "template": "default",
+          "sections": [
+            {
+              "id": "product-default-trust",
+              "type": "trust-bar"
+            },
+            {
+              "id": "product-default-related",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "product-alternate",
+          "kind": "product",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "product-alternate-story",
+              "type": "rich-text"
+            },
+            {
+              "id": "product-alternate-questions",
+              "type": "faq"
+            },
+            {
+              "id": "product-alternate-related",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 8
+              }
+            }
+          ]
+        },
+        {
+          "id": "collection-default",
+          "kind": "collection",
+          "template": "default",
+          "sections": [
+            {
+              "id": "collection-default-catalog",
+              "type": "catalog",
+              "required": true
+            },
+            {
+              "id": "collection-default-intro",
+              "type": "rich-text"
+            }
+          ]
+        },
+        {
+          "id": "collection-alternate",
+          "kind": "collection",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "collection-alternate-grid",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 24
+              }
+            },
+            {
+              "id": "collection-alternate-intro",
+              "type": "rich-text"
+            }
+          ]
         }
       ],
       "guided_settings": {
@@ -2270,6 +2424,80 @@
                 "show_form": true,
                 "show_whatsapp": true
               }
+            }
+          ]
+        },
+        {
+          "id": "product-default",
+          "kind": "product",
+          "template": "default",
+          "sections": [
+            {
+              "id": "product-default-trust",
+              "type": "trust-bar"
+            },
+            {
+              "id": "product-default-related",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "product-alternate",
+          "kind": "product",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "product-alternate-story",
+              "type": "rich-text"
+            },
+            {
+              "id": "product-alternate-questions",
+              "type": "faq"
+            },
+            {
+              "id": "product-alternate-related",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 8
+              }
+            }
+          ]
+        },
+        {
+          "id": "collection-default",
+          "kind": "collection",
+          "template": "default",
+          "sections": [
+            {
+              "id": "collection-default-catalog",
+              "type": "catalog",
+              "required": true
+            },
+            {
+              "id": "collection-default-intro",
+              "type": "rich-text"
+            }
+          ]
+        },
+        {
+          "id": "collection-alternate",
+          "kind": "collection",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "collection-alternate-grid",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 24
+              }
+            },
+            {
+              "id": "collection-alternate-intro",
+              "type": "rich-text"
             }
           ]
         }
@@ -2669,6 +2897,80 @@
               }
             }
           ]
+        },
+        {
+          "id": "product-default",
+          "kind": "product",
+          "template": "default",
+          "sections": [
+            {
+              "id": "product-default-trust",
+              "type": "trust-bar"
+            },
+            {
+              "id": "product-default-related",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "product-alternate",
+          "kind": "product",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "product-alternate-story",
+              "type": "rich-text"
+            },
+            {
+              "id": "product-alternate-questions",
+              "type": "faq"
+            },
+            {
+              "id": "product-alternate-related",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 8
+              }
+            }
+          ]
+        },
+        {
+          "id": "collection-default",
+          "kind": "collection",
+          "template": "default",
+          "sections": [
+            {
+              "id": "collection-default-catalog",
+              "type": "catalog",
+              "required": true
+            },
+            {
+              "id": "collection-default-intro",
+              "type": "rich-text"
+            }
+          ]
+        },
+        {
+          "id": "collection-alternate",
+          "kind": "collection",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "collection-alternate-grid",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 24
+              }
+            },
+            {
+              "id": "collection-alternate-intro",
+              "type": "rich-text"
+            }
+          ]
         }
       ],
       "guided_settings": {
@@ -3021,6 +3323,80 @@
               }
             }
           ]
+        },
+        {
+          "id": "product-default",
+          "kind": "product",
+          "template": "default",
+          "sections": [
+            {
+              "id": "product-default-trust",
+              "type": "trust-bar"
+            },
+            {
+              "id": "product-default-related",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "product-alternate",
+          "kind": "product",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "product-alternate-story",
+              "type": "rich-text"
+            },
+            {
+              "id": "product-alternate-questions",
+              "type": "faq"
+            },
+            {
+              "id": "product-alternate-related",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 8
+              }
+            }
+          ]
+        },
+        {
+          "id": "collection-default",
+          "kind": "collection",
+          "template": "default",
+          "sections": [
+            {
+              "id": "collection-default-catalog",
+              "type": "catalog",
+              "required": true
+            },
+            {
+              "id": "collection-default-intro",
+              "type": "rich-text"
+            }
+          ]
+        },
+        {
+          "id": "collection-alternate",
+          "kind": "collection",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "collection-alternate-grid",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 24
+              }
+            },
+            {
+              "id": "collection-alternate-intro",
+              "type": "rich-text"
+            }
+          ]
         }
       ],
       "guided_settings": {
@@ -3361,6 +3737,80 @@
                 "show_form": true,
                 "show_whatsapp": true
               }
+            }
+          ]
+        },
+        {
+          "id": "product-default",
+          "kind": "product",
+          "template": "default",
+          "sections": [
+            {
+              "id": "product-default-trust",
+              "type": "trust-bar"
+            },
+            {
+              "id": "product-default-related",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "product-alternate",
+          "kind": "product",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "product-alternate-story",
+              "type": "rich-text"
+            },
+            {
+              "id": "product-alternate-questions",
+              "type": "faq"
+            },
+            {
+              "id": "product-alternate-related",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 8
+              }
+            }
+          ]
+        },
+        {
+          "id": "collection-default",
+          "kind": "collection",
+          "template": "default",
+          "sections": [
+            {
+              "id": "collection-default-catalog",
+              "type": "catalog",
+              "required": true
+            },
+            {
+              "id": "collection-default-intro",
+              "type": "rich-text"
+            }
+          ]
+        },
+        {
+          "id": "collection-alternate",
+          "kind": "collection",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "collection-alternate-grid",
+              "type": "product-grid",
+              "settings": {
+                "max_items": 24
+              }
+            },
+            {
+              "id": "collection-alternate-intro",
+              "type": "rich-text"
             }
           ]
         }

@@ -37,14 +37,17 @@ import {
     canAddSection,
     canUseHeaderMenu,
     customPageProblem,
+    ensureTemplatePage,
     globalFields,
     isRequiredSection,
+    missingTemplatePages,
     moveBlock,
     moveBlockTo,
     moveSection,
     moveSectionTo,
     pageLabel,
     pageMenu,
+    pageTemplateName,
     pathProblem,
     proposedPath,
     removeBlock,
@@ -56,6 +59,8 @@ import {
     slugifyPath,
     updateCustomPage,
     type PageMenu,
+    type PageTemplateName,
+    type TemplatePageKind,
 } from '../lib/themeStructure';
 import { LIVE_PREVIEW_READY, LIVE_PREVIEW_SELECT, LIVE_PREVIEW_SOURCE, cleanInlineText, readLivePreviewEdit, readLivePreviewInsert } from '../storefront/livePreview';
 
@@ -429,6 +434,25 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
     }, [allGroups, editorMode, section]);
     const deviceWidth = DEVICES.find((item) => item.id === device)?.width || '100%';
     const canManagePages = !!server.capabilities?.custom_pages;
+    // Gabarits produit/collection absents (site publié avant les gabarits nommés) :
+    // proposés dans le sélecteur, ajoutés au document seulement si le commerçant les ouvre.
+    const missingTemplates = missingTemplatePages(document);
+    function choosePage(value: string) {
+        setSelected(null);
+        if (!value.startsWith('template:')) {
+            setPageId(value);
+            return;
+        }
+        const [, kind, template] = value.split(':') as [string, TemplatePageKind, PageTemplateName];
+        try {
+            const result = ensureTemplatePage(document, kind, template);
+            apply(result.document);
+            setPageId(result.id);
+            setNotice("Gabarit ajouté au brouillon depuis le modèle. Enregistrez puis publiez pour l'appliquer à la boutique.");
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Impossible d'ajouter ce gabarit.");
+        }
+    }
     const pathError = page?.kind === 'custom' ? pathProblem(document, page.id, page.path || '') : null;
     const headerAvailable = page?.kind === 'custom' ? canUseHeaderMenu(document, page.id) : false;
     const status = dirty ? 'Modifications non enregistrées' : server.draft ? 'Brouillon enregistré, pas encore publié' : 'Identique au site publié';
@@ -447,10 +471,13 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                 <select
                     id="editor-page"
                     value={page?.id || ''}
-                    onChange={(event) => { setPageId(event.target.value); setSelected(null); }}
+                    onChange={(event) => choosePage(event.target.value)}
                     className="h-10 min-w-0 max-w-[14rem] rounded-xl border border-white/10 bg-background px-3 text-sm font-bold text-white"
                 >
                     {document.pages.map((item) => <option key={item.id} value={item.id}>{pageLabel(item)}</option>)}
+                    {missingTemplates.map((item) => (
+                        <option key={`${item.kind}:${item.template}`} value={`template:${item.kind}:${item.template}`}>{item.label} (à ajouter)</option>
+                    ))}
                 </select>
                 {canManagePages && canAddCustomPage(document) && (
                     <button type="button" className={iconButton} aria-expanded={newPageTitle !== null} aria-label="Ajouter une page personnalisée" title="Ajouter une page personnalisée" onClick={() => setNewPageTitle((value) => (value === null ? '' : null))}>
@@ -571,6 +598,13 @@ export default function EcommerceThemeEditor({ initialState, onClose }: { initia
                             )}
                             <button type="button" className={`${button} w-full`} onClick={deletePage}><Trash2 size={16} />Supprimer la page</button>
                         </fieldset>
+                    )}
+                    {page && pageTemplateName(page) && (
+                        <p className="mb-4 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs leading-5 text-slate-400">
+                            {page.kind === 'product'
+                                ? "Gabarit de fiche produit : ses sections s'affichent sur les fiches des produits affectés à ce gabarit (fiche produit, champ « Gabarit de fiche produit »)."
+                                : "Gabarit de collection : ses sections s'affichent sur les pages des collections affectées à ce gabarit (réglages boutique, Collections)."}
+                        </p>
                     )}
                     <button type="button" onClick={() => setSelected(null)} aria-pressed={!section} className={`mb-4 flex w-full items-center gap-2 rounded-xl border p-3 text-left text-sm font-bold ${!section ? 'border-primary bg-primary/10' : 'border-white/10 bg-white/5 hover:bg-white/10'}`}>
                         <Paintbrush size={16} aria-hidden="true" />Réglages du site

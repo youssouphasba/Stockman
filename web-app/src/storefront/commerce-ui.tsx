@@ -121,7 +121,7 @@ export function ProductCard({ product, cardStyle, currency, outline, showStockQu
     );
 }
 
-export function ProductDialog({ product, currency, outline, cartQuantities = {}, onClose, onAdd, share, related = [], onOpenRelated, reviews }: {
+export function ProductDialog({ product, currency, outline, cartQuantities = {}, onClose, onAdd, share, related = [], onOpenRelated, reviews, templateSections }: {
     product: StorefrontProduct;
     currency: string;
     outline: boolean;
@@ -135,6 +135,8 @@ export function ProductDialog({ product, currency, outline, cartQuantities = {},
     onOpenRelated?: (product: StorefrontProduct) => void;
     // Avis clients du produit, sous la description.
     reviews?: React.ReactNode;
+    // Sections du gabarit produit du thème, sous la fiche ; absent : fiche habituelle.
+    templateSections?: React.ReactNode;
 }) {
     const dialogRef = useModalDialog<HTMLDivElement>(onClose);
     const [quantity, setQuantity] = useState(1);
@@ -215,6 +217,11 @@ export function ProductDialog({ product, currency, outline, cartQuantities = {},
                         </button>
                     </div>
                 </div>
+                {templateSections && (
+                    <div className="border-t border-[var(--sf-border)] sm:col-span-2">
+                        {templateSections}
+                    </div>
+                )}
             </div>
         </div>
     );

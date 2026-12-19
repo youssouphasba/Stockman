@@ -4,6 +4,8 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { shopSlugFromSubdomain } from './subdomain';
+import { findPolicy, isCollectionSlug, publicCollections } from './collections';
+import type { StorefrontCollection, StorefrontPolicy, StorefrontProduct } from './types';
 
 export { RESERVED_SHOP_SUBDOMAINS, shopSlugFromSubdomain } from './subdomain';
 
@@ -24,9 +26,21 @@ export type PublicProductPayload = {
         image?: string | null;
         category?: string | null;
         available: boolean;
+        template?: string | null;
         updated_at?: string | null;
         reviews?: { count: number; average: number | null };
     };
+};
+
+// Page d'une collection : la boutique, la collection et ses produits, page par page.
+export type PublicCollectionPayload = {
+    site: PublicProductPayload['site'] & { brand_color?: string | null; collections?: unknown; policies?: unknown };
+    collection: StorefrontCollection;
+    products: StorefrontProduct[];
+    total: number;
+    offset: number;
+    limit: number;
+    has_more?: boolean;
 };
 
 export function normalizeHost(value: string | null | undefined) {
@@ -82,6 +96,24 @@ export function fetchProductBySlug(slug: string, productId: string) {
 
 export function fetchProductByDomain(host: string, productId: string) {
     return getJson<PublicProductPayload>(`/api/public/ecommerce/_by-domain/products/${encodeURIComponent(productId)}?domain=${encodeURIComponent(host)}`);
+}
+
+// Produits d'une collection par page ; une adresse de collection mal formée ne part même pas
+// vers l'API, la page répond introuvable.
+export const COLLECTION_PAGE_SIZE = 48;
+
+function collectionQuery(offset: number) {
+    return `offset=${Math.max(0, Math.trunc(offset) || 0)}&limit=${COLLECTION_PAGE_SIZE}`;
+}
+
+export function fetchCollectionBySlug(slug: string, collectionSlug: string, offset = 0) {
+    if (!isCollectionSlug(collectionSlug)) return Promise.resolve(null);
+    return getJson<PublicCollectionPayload>(`/api/public/ecommerce/${encodeURIComponent(slug)}/collections/${encodeURIComponent(collectionSlug)}?${collectionQuery(offset)}`);
+}
+
+export function fetchCollectionByDomain(host: string, collectionSlug: string, offset = 0) {
+    if (!isCollectionSlug(collectionSlug)) return Promise.resolve(null);
+    return getJson<PublicCollectionPayload>(`/api/public/ecommerce/_by-domain/collections/${encodeURIComponent(collectionSlug)}?domain=${encodeURIComponent(host)}&${collectionQuery(offset)}`);
 }
 
 export function absoluteUrl(value: string | null | undefined, origin: string): string | undefined {
@@ -228,3 +260,144 @@ export function productJsonLd(payload: PublicProductPayload, origin: string) {
     // « < » échappé : le texte d'un produit ne peut pas fermer la balise de script.
     return JSON.stringify(data).replace(/</g, '\\u003c');
 }
+
+// Réponse collection relue défensivement : sans boutique ni collection valide, la page est
+// introuvable ; les compteurs absents ou incohérents retombent sur les produits reçus.
+export function normalizeCollectionPayload(payload: PublicCollectionPayload | null): PublicCollectionPayload | null {
+    if (!payload?.site?.slug || !payload.site.name) return null;
+    const collection = publicCollections({ collections: [payload.collection] })[0];
+    if (!collection) return null;
+    const products = Array.isArray(payload.products)
+        ? payload.products.filter((product) => product && product.product_id && product.name)
+        : [];
+    const total = typeof payload.total === 'number' && Number.isFinite(payload.total)
+        ? Math.max(products.length, Math.trunc(payload.total))
+        : products.length;
+    const offset = typeof payload.offset === 'number' && Number.isFinite(payload.offset)
+        ? Math.max(0, Math.trunc(payload.offset))
+        : 0;
+    const limit = typeof payload.limit === 'number' && Number.isFinite(payload.limit) && payload.limit > 0
+        ? Math.trunc(payload.limit)
+        : Math.max(products.length, 1);
+    const has_more = typeof payload.has_more === 'boolean' ? payload.has_more : offset + products.length < total;
+    return { ...payload, collection, products, total, offset, limit, has_more };
+}
+
+export function collectionCanonical(payload: PublicCollectionPayload, origin: string) {
+    const base = shopCanonical(payload, origin);
+    return base ? `${base}/collections/${encodeURIComponent(payload.collection.slug)}` : undefined;
+}
+
+function collectionTitle(payload: PublicCollectionPayload) {
+    return shortText(payload.collection.seo_title, 120)
+        || `${payload.collection.title} · ${payload.site.name}`;
+}
+
+function collectionDescription(payload: PublicCollectionPayload) {
+    return shortText(payload.collection.seo_description, 180)
+        || shortText(payload.collection.description, 180)
+        || `${payload.collection.title} chez ${payload.site.name} : ${payload.total} produit${payload.total > 1 ? 's' : ''}, prix et disponibilité à jour, commande en ligne.`;
+}
+
+// Métadonnées d'une collection : titre et description du commerçant (réglages SEO de la
+// collection) ou, à défaut, son texte de présentation ; sa photo ou celle du premier produit
+// sert d'aperçu. Une page suivante garde sa propre adresse de référence (?page=n).
+export function collectionMetadata(payload: PublicCollectionPayload, origin: string, page = 1): Metadata {
+    const { site, collection } = payload;
+    const title = collectionTitle(payload);
+    const description = collectionDescription(payload);
+    const root = collectionCanonical(payload, origin);
+    const canonical = root && page > 1 ? `${root}?page=${page}` : root;
+    const image = absoluteUrl(collection.image_url, origin)
+        || payload.products.map((product) => absoluteUrl(product.image, origin)).find(Boolean)
+        || absoluteUrl(site.logo_url, origin);
+    return {
+        title: { absolute: title },
+        description,
+        alternates: canonical ? { canonical } : undefined,
+        robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 } },
+        openGraph: { title, description, type: 'website', url: canonical, siteName: site.name, locale: 'fr_FR', images: image ? [{ url: image, alt: collection.title }] : undefined },
+        twitter: { card: image ? 'summary_large_image' : 'summary', title, description, images: image ? [image] : undefined },
+    };
+}
+
+// Données structurées d'une collection : la page (CollectionPage) et la liste de ses produits
+// (ItemList) avec prix et disponibilité, lus par Google.
+export function collectionJsonLd(payload: PublicCollectionPayload, origin: string) {
+    const { site, collection } = payload;
+    const canonical = collectionCanonical(payload, origin);
+    const shopUrl = shopCanonical(payload, origin);
+    const image = absoluteUrl(collection.image_url, origin);
+    const data: Record<string, unknown> = {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: collection.title,
+        description: collectionDescription(payload),
+        ...(canonical ? { url: canonical } : {}),
+        ...(image ? { image } : {}),
+        isPartOf: { '@type': 'Store', name: site.name, ...(shopUrl ? { url: shopUrl } : {}) },
+        mainEntity: {
+            '@type': 'ItemList',
+            numberOfItems: payload.total,
+            itemListElement: payload.products.map((product, index) => ({
+                '@type': 'ListItem',
+                position: payload.offset + index + 1,
+                item: {
+                    '@type': 'Product',
+                    name: product.name,
+                    ...(shopUrl ? { url: `${shopUrl}/produit/${encodeURIComponent(product.product_id)}` } : {}),
+                    ...(absoluteUrl(product.image, origin) ? { image: absoluteUrl(product.image, origin) } : {}),
+                    offers: {
+                        '@type': 'Offer',
+                        price: product.selling_price,
+                        priceCurrency: site.currency || 'XOF',
+                        availability: product.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+                    },
+                },
+            })),
+        },
+    };
+    return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
+export function policyCanonical(shopPayload: any, policy: StorefrontPolicy, origin: string) {
+    const base = shopCanonical(shopPayload, origin);
+    return base ? `${base}/politiques/${encodeURIComponent(policy.slug || policy.key)}` : undefined;
+}
+
+// Métadonnées d'une page de politique : son titre, le début de son texte en description.
+export function policyMetadata(shopPayload: any, policy: StorefrontPolicy, origin: string): Metadata {
+    const site = shopPayload?.site;
+    const title = `${policy.title} · ${site?.name || 'Boutique en ligne'}`;
+    const description = shortText(policy.body.replace(/^#+\s+/gm, ''), 180)
+        || `${policy.title} : les informations de ${site?.name || 'la boutique'}.`;
+    const canonical = policyCanonical(shopPayload, policy, origin);
+    const image = absoluteUrl(site?.logo_url, origin);
+    return {
+        title: { absolute: title },
+        description,
+        alternates: canonical ? { canonical } : undefined,
+        robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-snippet': -1 } },
+        openGraph: { title, description, type: 'website', url: canonical, siteName: site?.name || title, locale: 'fr_FR', images: image ? [{ url: image, alt: site?.name || title }] : undefined },
+        twitter: { card: image ? 'summary_large_image' : 'summary', title, description, images: image ? [image] : undefined },
+    };
+}
+
+export function policyJsonLd(shopPayload: any, policy: StorefrontPolicy, origin: string) {
+    const site = shopPayload?.site;
+    const canonical = policyCanonical(shopPayload, policy, origin);
+    const shopUrl = shopCanonical(shopPayload, origin);
+    const updated = policy.updated_at && !Number.isNaN(Date.parse(policy.updated_at)) ? policy.updated_at : undefined;
+    const data: Record<string, unknown> = {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: policy.title,
+        description: shortText(policy.body.replace(/^#+\s+/gm, ''), 500),
+        ...(canonical ? { url: canonical } : {}),
+        ...(updated ? { dateModified: updated } : {}),
+        isPartOf: { '@type': 'Store', name: site?.name || 'Boutique en ligne', ...(shopUrl ? { url: shopUrl } : {}) },
+    };
+    return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
+export { findPolicy };

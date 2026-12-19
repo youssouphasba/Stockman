@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronRight, Mail, MapPin, Menu, Phone, Search, ShoppingBag, X } from 'lucide-react';
 import type { NavigationItem } from './routes';
+import type { StorefrontLink } from './collections';
 import { useModalDialog } from './dialog';
 import { booleanSetting, enumSetting, textSetting, type StorefrontPageKind, type StorefrontRoute, type StorefrontSite, type ThemeSettings } from './types';
 
@@ -64,12 +65,14 @@ function useHeaderScroll() {
     return state;
 }
 
-export function Header({ settings, site, logoUrl, items, currentPageId, cartCount, onNavigate, onSearch, onOpenCart, isHome, account }: {
+export function Header({ settings, site, logoUrl, items, collections = [], currentPageId, cartCount, onNavigate, onSearch, onOpenCart, isHome, account }: {
     settings: ThemeSettings;
     site: StorefrontSite;
     logoUrl?: string | null;
     // Pages du modèle puis pages personnalisées placées dans le menu principal.
     items: NavigationItem[];
+    // Collections publiées : vraies pages, liens directs (absents dans l'aperçu privé).
+    collections?: StorefrontLink[];
     currentPageId: string | null;
     cartCount: number;
     onNavigate: (route: StorefrontRoute) => void;
@@ -103,6 +106,16 @@ export function Header({ settings, site, logoUrl, items, currentPageId, cartCoun
                 >
                     {item.label}
                 </button>
+            ))}
+            {collections.slice(0, 6).map((link) => (
+                <a
+                    key={link.href}
+                    href={link.href}
+                    title={link.label}
+                    className="max-w-[11rem] truncate rounded-[var(--sf-radius-pill)] px-4 py-2 text-sm font-medium text-[var(--sf-muted)] transition hover:text-[var(--sf-text)]"
+                >
+                    {link.label}
+                </a>
             ))}
         </nav>
     );
@@ -169,6 +182,12 @@ export function Header({ settings, site, logoUrl, items, currentPageId, cartCoun
                                     <ChevronRight className="h-5 w-5 shrink-0 text-[var(--sf-muted)]" aria-hidden="true" />
                                 </button>
                             ))}
+                            {collections.map((link) => (
+                                <a key={link.href} href={link.href} className="flex min-h-14 items-center justify-between gap-3 rounded-[var(--sf-radius)] px-3 text-left text-xl font-semibold [font-family:var(--sf-font-heading)] hover:bg-[var(--sf-surface)]">
+                                    <span className="min-w-0 break-words">{link.label}</span>
+                                    <ChevronRight className="h-5 w-5 shrink-0 text-[var(--sf-muted)]" aria-hidden="true" />
+                                </a>
+                            ))}
                         </nav>
                         {(site.phone || site.email || site.address) && (
                             <div className="mt-auto space-y-3 border-t border-[var(--sf-border)] px-5 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm text-[var(--sf-muted)]">
@@ -190,7 +209,7 @@ function safeExternalUrl(raw: string): string | null {
     return trimmed.startsWith('https://') ? trimmed : null;
 }
 
-export function Footer({ settings, site, items, onNavigate }: { settings: ThemeSettings; site: StorefrontSite; items: NavigationItem[]; onNavigate: (route: StorefrontRoute) => void }) {
+export function Footer({ settings, site, items, collections = [], policies = [], onNavigate }: { settings: ThemeSettings; site: StorefrontSite; items: NavigationItem[]; collections?: StorefrontLink[]; policies?: StorefrontLink[]; onNavigate: (route: StorefrontRoute) => void }) {
     const text = textSetting(settings, 'footer_text');
     const name = siteDisplayName(settings, site);
     const socials = [
@@ -208,7 +227,7 @@ export function Footer({ settings, site, items, onNavigate }: { settings: ThemeS
     ] : [];
     return (
         <footer className="mt-20 border-t border-[var(--sf-border)] bg-[var(--sf-surface)] text-[var(--sf-text)]">
-            <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-3 lg:px-8">
+            <div className={`mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 ${collections.length > 0 || policies.length > 0 ? 'md:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3'} lg:px-8`}>
                 <div>
                     <p className="text-lg font-semibold [font-family:var(--sf-font-heading)]">{name}</p>
                     {text && <p className="mt-3 max-w-sm whitespace-pre-line text-sm leading-6 text-[var(--sf-muted)]">{text}</p>}
@@ -230,6 +249,30 @@ export function Footer({ settings, site, items, onNavigate }: { settings: ThemeS
                         ))}
                     </ul>
                 </nav>
+                {(collections.length > 0 || policies.length > 0) && (
+                    <div className="grid gap-10 sm:grid-cols-2">
+                        {collections.length > 0 && (
+                            <nav aria-label="Collections">
+                                <p className="text-sm font-semibold">Collections</p>
+                                <ul className="mt-3 space-y-2">
+                                    {collections.map((link) => (
+                                        <li key={link.href}><a href={link.href} className="break-words text-sm text-[var(--sf-muted)] hover:text-[var(--sf-text)]">{link.label}</a></li>
+                                    ))}
+                                </ul>
+                            </nav>
+                        )}
+                        {policies.length > 0 && (
+                            <nav aria-label="Informations">
+                                <p className="text-sm font-semibold">Informations</p>
+                                <ul className="mt-3 space-y-2">
+                                    {policies.map((link) => (
+                                        <li key={link.href}><a href={link.href} className="break-words text-sm text-[var(--sf-muted)] hover:text-[var(--sf-text)]">{link.label}</a></li>
+                                    ))}
+                                </ul>
+                            </nav>
+                        )}
+                    </div>
+                )}
                 <div>
                     <p className="text-sm font-semibold">Nous joindre</p>
                     <ul className="mt-3 space-y-2 text-sm text-[var(--sf-muted)]">

@@ -124,6 +124,7 @@ export default function Inventory() {
         purchase_price: 0,
         selling_price: 0,
         compare_at_price: '' as string,
+        template: 'default' as 'default' | 'alternate',
         weight_kg: '' as string,
         min_stock: 0,
         max_stock: 100,
@@ -872,6 +873,7 @@ export default function Inventory() {
             purchase_price: 0,
             selling_price: 0,
             compare_at_price: '',
+            template: 'default',
             weight_kg: '',
             min_stock: 0,
             max_stock: 100,
@@ -934,6 +936,7 @@ export default function Inventory() {
             purchase_price: product.purchase_price,
             selling_price: product.selling_price,
             compare_at_price: product.compare_at_price != null ? String(product.compare_at_price) : '',
+            template: product.template === 'alternate' ? 'alternate' : 'default',
             weight_kg: product.weight_kg != null ? String(product.weight_kg) : '',
             min_stock: product.min_stock || 0,
             max_stock: product.max_stock || 100,
@@ -3747,6 +3750,18 @@ export default function Inventory() {
                                         onChange={(e) => setForm({ ...form, weight_kg: e.target.value })}
                                         className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white outline-none focus:border-primary/50"
                                     />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-300">{t('collections_policies.product_template')}</label>
+                                    <select
+                                        value={form.template || 'default'}
+                                        onChange={(e) => setForm({ ...form, template: e.target.value as 'default' | 'alternate' })}
+                                        className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white outline-none focus:border-primary/50"
+                                    >
+                                        <option value="default">{t('collections_policies.template_default')}</option>
+                                        <option value="alternate">{t('collections_policies.template_alternate')}</option>
+                                    </select>
+                                    <p className="mt-1 text-xs leading-5 text-slate-500">{t('collections_policies.product_template_help')}</p>
                                 </div>
                             </div>
                         </div>

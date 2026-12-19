@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { resolveEcommerceModel } from '../../../lib/ecommerceThemes';
 import ThemeStorefront from '../../../storefront/ThemeStorefront';
 import DenkmaDeliveryPicker, { useDenkmaDelivery } from '../../../storefront/DenkmaDelivery';
 import BoxtalDeliveryPicker, { useBoxtalDelivery } from '../../../storefront/BoxtalDelivery';
 import { OrderPaymentPanel, PaymentChoice, offeredPaymentMethod, paymentOptionsFor, usePlacedOrder, type PaymentOptions } from '../../../storefront/OrderPayment';
 import { usePersistentCart, useProductRoute } from '../../../storefront/productLinks';
+import { collectionLinks, policyLinks } from '../../../storefront/collections';
 import { boxtalOrderSuccessMessage } from '../../../lib/boxtalShipping';
 import ShareProduct from '../../../storefront/ShareProduct';
 import StorefrontMarketing, { AbandonedConsent, orderAttribution, trackCommerce } from '../../../storefront/marketing';
@@ -18,7 +19,7 @@ import { contrastRatio, readableTextOn } from '../../../storefront/tokens';
 import { checkoutFingerprint, checkoutKeyFor, type CheckoutKeyState } from '../../../storefront/checkout';
 import { ProductGallery, VariantPicker } from '../../../storefront/VariantPicker';
 import { cartKey, defaultVariant, hasVariants, priceRange, withVariant } from '../../../storefront/variantSelection';
-import type { StorefrontProduct, StorefrontSite, StorefrontVariant } from '../../../storefront/types';
+import type { StorefrontCollection, StorefrontPolicy, StorefrontProduct, StorefrontSite, StorefrontVariant } from '../../../storefront/types';
 import {
   EMPTY_DESTINATION, MerchantDeliveryPicker, PromoCodeField, QuoteDiscountLines, useCheckoutQuote,
   type MerchantDestination,
@@ -55,11 +56,16 @@ type PublicSite = {
   merchant_delivery?: StorefrontSite['merchant_delivery'];
   promotions?: StorefrontSite['promotions'];
   customer_accounts?: StorefrontSite['customer_accounts'];
+  collections?: StorefrontCollection[];
+  policies?: StorefrontSite['policies'];
   marketing?: { pixels: { channel: 'meta' | 'google' | 'tiktok' | 'snap'; id: string }[]; consent_required: boolean; abandoned_capture: boolean; country_code?: string | null };
 };
 
 type SitePayload = {
   site: PublicSite;
+  // Collections et politiques publiées, au premier niveau ; absentes sur les anciennes boutiques.
+  collections?: StorefrontCollection[];
+  policies?: StorefrontSite['policies'];
   products: PublicProduct[];
   catalog?: { total: number; truncated: boolean };
   preview?: { expires_at?: string | null; source?: string; site_enabled?: boolean };
@@ -227,6 +233,7 @@ function BasicProductDialog({ product, slug, currency, showStockQuantity, isPrev
 
 function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug: string; previewToken?: string | null; initialPayload?: SitePayload | null }) {
   const searchParams = useSearchParams();
+  const pathname = usePathname() || '/';
   // Données déjà lues par le serveur : la page contient la boutique et ses produits dès le
   // premier HTML (Google, aperçu sans script), puis le navigateur relit le catalogue à jour.
   const [payload, setPayload] = useState<SitePayload | null>(initialPayload || null);
@@ -414,6 +421,10 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
     .slice(0, 2)
     .map((chunk) => chunk.charAt(0).toUpperCase())
     .join('');
+  // Collections et politiques : vraies pages liées depuis la navigation et le pied de page,
+  // sauf dans l'aperçu où elles peuvent ne pas être encore publiques.
+  const collections = collectionLinks(pathname, slug, payload, isPreview);
+  const policies = policyLinks(pathname, slug, payload, isPreview);
   const whatsappLink = payload?.site.whatsapp_phone
     ? `https://wa.me/${payload.site.whatsapp_phone.replace(/[^\d]/g, '')}`
     : null;
@@ -858,10 +869,13 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
             </div>
             <div className="min-w-0">
               <p className="truncate text-xl font-black tracking-tight text-slate-950">{payload?.site.name}</p>
-              <div className="mt-1 hidden items-center gap-3 text-xs font-medium text-slate-500 lg:flex">
+              <nav aria-label="Collections" className="mt-1 hidden flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500 lg:flex">
                 <a href="#contact" className="transition hover:text-slate-950">Contactez-nous</a>
+                {collections.slice(0, 6).map((link) => (
+                  <a key={link.href} href={link.href} className="transition hover:text-slate-950">{link.label}</a>
+                ))}
                 {whatsappLink ? <a href={whatsappLink} target="_blank" rel="noreferrer" style={{ color: brandTextColor }}>WhatsApp</a> : null}
-              </div>
+              </nav>
             </div>
             {whatsappLink && (
               <div className="mt-1 flex items-center gap-3 text-xs font-medium text-slate-500 lg:hidden">
@@ -1246,6 +1260,40 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         </div>
       </section>
 
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3 lg:px-8">
+          <div>
+            <p className="text-base font-black text-slate-950">{payload?.site.name}</p>
+            {payload?.site.address && <p className="mt-2 text-sm leading-6 text-slate-600">{payload.site.address}</p>}
+            {payload?.site.phone && <p className="mt-1 text-sm text-slate-600"><a href={`tel:${payload.site.phone.replace(/\s+/g, '')}`} className="hover:text-slate-950">{payload.site.phone}</a></p>}
+            {payload?.site.email && <p className="mt-1 text-sm text-slate-600"><a href={`mailto:${payload.site.email}`} className="break-all hover:text-slate-950">{payload.site.email}</a></p>}
+          </div>
+          {collections.length > 0 && (
+            <nav aria-label="Collections du pied de page">
+              <p className="text-sm font-black text-slate-950">Collections</p>
+              <ul className="mt-3 space-y-2">
+                {collections.map((link) => (
+                  <li key={link.href}><a href={link.href} className="text-sm text-slate-600 hover:text-slate-950">{link.label}</a></li>
+                ))}
+              </ul>
+            </nav>
+          )}
+          {policies.length > 0 && (
+            <nav aria-label="Informations">
+              <p className="text-sm font-black text-slate-950">Informations</p>
+              <ul className="mt-3 space-y-2">
+                {policies.map((link) => (
+                  <li key={link.href}><a href={link.href} className="text-sm text-slate-600 hover:text-slate-950">{link.label}</a></li>
+                ))}
+              </ul>
+            </nav>
+          )}
+        </div>
+        <div className="border-t border-slate-100 px-4 py-4 text-center text-xs text-slate-500">
+          © {new Date().getFullYear()} {payload?.site.name}
+        </div>
+      </footer>
+
       {menuOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/40" onClick={() => setMenuOpen(false)}>
           <aside ref={menuRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Menu" className="ml-auto flex h-full w-full max-w-sm flex-col overflow-y-auto bg-white p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
@@ -1290,6 +1338,24 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                 >
                   {value} ({countsByCategory.get(value) || 0})
                 </button>
+              ))}
+              {collections.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className="block w-full rounded-xl border border-slate-200 px-4 py-3 text-left text-sm font-black text-slate-700"
+                >
+                  {link.label}
+                </a>
+              ))}
+              {policies.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className="block w-full rounded-xl border border-slate-200 px-4 py-3 text-left text-sm font-black text-slate-700"
+                >
+                  {link.label}
+                </a>
               ))}
             </div>
             <div className="mt-8 space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">

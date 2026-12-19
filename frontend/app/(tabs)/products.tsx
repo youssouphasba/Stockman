@@ -758,6 +758,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   const [formSellingPrice, setFormSellingPrice] = useState('0');
   const [formCompareAtPrice, setFormCompareAtPrice] = useState('');
   const [formWeightKg, setFormWeightKg] = useState('');
+  const [formTemplate, setFormTemplate] = useState<'default' | 'alternate'>('default');
   const [formMinStock, setFormMinStock] = useState('0');
   const [formMaxStock, setFormMaxStock] = useState('100');
   const [formCategory, setFormCategory] = useState<string | undefined>(undefined);
@@ -2180,6 +2181,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setFormSellingPrice('0');
     setFormCompareAtPrice('');
     setFormWeightKg('');
+    setFormTemplate('default');
     setFormMinStock('0');
     setFormMaxStock('100');
     setFormProductType('standard');
@@ -2249,6 +2251,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setFormSellingPrice(String(product.selling_price));
     setFormCompareAtPrice(product.compare_at_price != null ? String(product.compare_at_price) : '');
     setFormWeightKg(product.weight_kg != null ? String(product.weight_kg) : '');
+    setFormTemplate(product.template === 'alternate' ? 'alternate' : 'default');
     setFormMinStock(String(product.min_stock));
     setFormMaxStock(String(product.max_stock));
     setFormCategory(product.category_id);
@@ -2438,6 +2441,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
         selling_price: parseFloat(formSellingPrice) || 0,
         compare_at_price: formCompareAtPrice.trim() ? parseFloat(formCompareAtPrice.replace(',', '.')) : null,
         weight_kg: formWeightKg.trim() ? parseFloat(formWeightKg.replace(',', '.')) : null,
+        template: formTemplate,
         min_stock: parseFloat(formMinStock) || 0,
         max_stock: parseFloat(formMaxStock) || 100,
         category_id: isRestaurant
@@ -5636,6 +5640,26 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                     <FormField label="Poids (kg)" value={formWeightKg} onChangeText={setFormWeightKg} keyboardType="numeric" colors={colors} styles={styles} />
                   </View>
                 </View>
+                {!isRestaurant && (
+                  <View style={styles.formGroup}>
+                    <Text style={styles.formLabel}>{t('collections_policies.product_template')}</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      {(['default', 'alternate'] as const).map((template) => (
+                        <TouchableOpacity
+                          key={template}
+                          onPress={() => setFormTemplate(template)}
+                          accessibilityState={{ selected: formTemplate === template }}
+                          style={[styles.filterChip, { minHeight: 44, justifyContent: 'center' }, formTemplate === template && { borderColor: colors.primary, backgroundColor: colors.primary + '20' }]}
+                        >
+                          <Text style={[styles.filterChipText, formTemplate === template && { color: colors.primary }]}>
+                            {t(`collections_policies.template_${template}`)}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    <Text style={styles.supplySectionHelp}>{t('collections_policies.product_template_help')}</Text>
+                  </View>
+                )}
                 {editingProduct && !canEditFormPurchasePrice && (
                   <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: -8, marginBottom: 10, lineHeight: 16 }}>
                     {t('products.wac_auto_hint', "Le CMP se recalcule automatiquement lors d'une entrée de stock : augmentez la quantité ci-dessus ou utilisez le bouton +.")}
