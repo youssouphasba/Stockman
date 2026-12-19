@@ -2547,6 +2547,15 @@ export const ecommerce = {
         request<{ promotions: any[] }>('/ecommerce/promotions', { method: 'PUT', body: { promotions } }),
     getPromotionStats: () =>
         request<any>('/ecommerce/promotions/stats'),
+    // Collections de produits et pages de politiques de la boutique.
+    getCollections: () =>
+        request<{ collections: import('../lib/collectionsPolicies').ShopCollection[] }>('/ecommerce/collections'),
+    updateCollections: (collections: import('../lib/collectionsPolicies').ShopCollection[]) =>
+        request<{ collections: import('../lib/collectionsPolicies').ShopCollection[] }>('/ecommerce/collections', { method: 'PUT', body: { collections } }),
+    getPolicies: () =>
+        request<{ policies: import('../lib/collectionsPolicies').ShopPolicies }>('/ecommerce/policies'),
+    updatePolicies: (policies: Record<string, { title: string; body: string; enabled: boolean }>) =>
+        request<{ policies: import('../lib/collectionsPolicies').ShopPolicies }>('/ecommerce/policies', { method: 'PUT', body: { policies } }),
     getBoxtalStatus: () =>
         request<BoxtalState>('/ecommerce/boxtal/status'),
     connectBoxtal: (data: { access_key: string; secret_key: string; environment: BoxtalEnv }) =>
