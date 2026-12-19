@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   description:
     "Stockman Enterprise : 12 modules web pour supermarchés, business, restaurants, boulangeries et activités de production.",
   alternates: { canonical: "https://app.stockman.pro/features" },
+  robots: { index: true, follow: true },
   openGraph: {
     type: "website",
     url: "https://app.stockman.pro/features",

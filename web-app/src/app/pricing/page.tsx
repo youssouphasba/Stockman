@@ -21,6 +21,7 @@ export const metadata: Metadata = {
   description:
     'Choisissez le bon parcours Stockman: Starter et Pro sur mobile, Enterprise avec back-office web et mobile terrain. Essai gratuit 1 mois.',
   alternates: { canonical: 'https://app.stockman.pro/pricing' },
+  robots: { index: true, follow: true },
   openGraph: {
     type: 'website',
     url: 'https://app.stockman.pro/pricing',
