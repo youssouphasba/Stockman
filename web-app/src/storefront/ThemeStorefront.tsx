@@ -20,6 +20,9 @@ import { relatedProducts } from './catalogSearch';
 import { LIVE_PREVIEW_EDIT, LIVE_PREVIEW_INSERT, LIVE_PREVIEW_READY, LIVE_PREVIEW_SELECT, readLivePreviewMessage } from './livePreview';
 import { documentTitle, hashForRoute, resolvePage, routeFromHash, siteNavigation } from './routes';
 import { AccountButton, CustomerAccountProvider, ProductReviews } from './CustomerAccount';
+import { collectionLinks, policyLinks, storefrontLinkBase } from './collections';
+import { hasCatalogSection, templatePage, templateSections } from './templates';
+import { usePathname } from 'next/navigation';
 
 const PREVIEW_UNAVAILABLE = "Cet aperçu a expiré ou n'existe pas. Créez-en un nouveau depuis Stockman.";
 const HEADING_SECTIONS = ['hero', 'catalog', 'contact'];
@@ -67,13 +70,28 @@ function useScrollReveal(root: HTMLElement | null, enabled: boolean) {
     return active;
 }
 
-export default function ThemeStorefront({ slug, previewToken, initialPayload, fallback }: {
+export type CollectionTemplate = {
+    // Gabarit choisi pour la collection : default ou alternate.
+    template?: string | null;
+    // Produits de la collection (page courante) : les sections catalogue les montrent.
+    products: StorefrontProduct[];
+    total: number;
+    // Contenu collection rendu par le serveur (titre, produits, pagination).
+    content: React.ReactNode;
+    // Contenu sans grille, quand le gabarit porte déjà une section catalogue.
+    headerContent: React.ReactNode;
+};
+
+export default function ThemeStorefront({ slug, previewToken, initialPayload, fallback, collectionTemplate }: {
     slug: string;
     previewToken?: string | null;
     initialPayload?: StorefrontPayload | null;
     fallback?: React.ReactNode;
+    // Page collection servie dans le thème : sections du gabarit autour du contenu collection.
+    collectionTemplate?: CollectionTemplate | null;
 }) {
     const preview = Boolean(previewToken);
+    const pathname = usePathname() || '/';
     const [payload, setPayload] = useState<StorefrontPayload | null>(initialPayload || null);
     const [error, setError] = useState<string | null>(null);
     const [route, setRoute] = useState<StorefrontRoute>('home');
@@ -87,7 +105,11 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
     const [root, setRoot] = useState<HTMLDivElement | null>(null);
     const commerce = useStorefrontCommerce(payload, preview);
     // Fiche produit ouverte : elle a sa propre adresse sur le site public (partage, référencement).
-    const productRoute = useProductRoute(slug, payload?.products, preview);
+    // Sur une page collection, ses produits s'ajoutent à ceux de la boutique pour ouvrir leur fiche.
+    const routableProducts = collectionTemplate
+        ? [...(payload?.products || []), ...collectionTemplate.products.filter((item) => !(payload?.products || []).some((known) => known.product_id === item.product_id))]
+        : payload?.products;
+    const productRoute = useProductRoute(slug, routableProducts, preview);
     const product = productRoute.product;
     // Le client revient de l'application de son opérateur ou de la page Stripe : la page de
     // paiement de sa commande se rouvre, y compris si Stripe a déjà confirmé le paiement.
@@ -199,14 +221,21 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
     }, [preview]);
 
     const navigate = useCallback((target: StorefrontRoute, category?: string | null) => {
+        if (collectionTemplate) {
+            // Page collection : les pages de la boutique vivent à son adresse, pas ici.
+            const home = storefrontLinkBase(pathname, slug) || '/';
+            window.location.href = `${home}${hashForRoute(target)}`;
+            return;
+        }
         if (target === 'catalog') setCatalogFilter({ query: '', category: category ?? null });
         goTo(target);
-    }, [goTo]);
+    }, [collectionTemplate, goTo, pathname, slug]);
 
     const search = useCallback((query: string) => {
+        if (collectionTemplate) { navigate('catalog'); return; }
         setCatalogFilter({ query, category: null });
         goTo('catalog');
-    }, [goTo]);
+    }, [collectionTemplate, goTo, navigate]);
 
     // Confirmation visible après chaque ajout, avec un accès direct au panier.
     const { addToCart } = commerce;
@@ -262,15 +291,24 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
     const logo = typeof settings.logo_asset_id === 'string' ? media[settings.logo_asset_id] : undefined;
     const logoUrl = logo ? (logo.urls['192'] || Object.values(logo.urls).pop()) : payload.site.logo_url;
     // Une page personnalisée inconnue (lien ancien ou mal saisi) affiche « Page introuvable ».
-    const currentPage = resolvePage(themeDocument, route)
-        || (route.startsWith('/') ? null : themeDocument.pages.find((item) => item.kind === 'home') || themeDocument.pages[0] || null);
+    // Page collection : la page de gabarit collection du thème, si elle existe.
+    const collectionPage = collectionTemplate ? templatePage(themeDocument, 'collection', collectionTemplate.template) : null;
+    const currentPage = collectionTemplate
+        ? collectionPage
+        : resolvePage(themeDocument, route)
+            || (route.startsWith('/') ? null : themeDocument.pages.find((item) => item.kind === 'home') || themeDocument.pages[0] || null);
     const navigation = siteNavigation(themeDocument);
+    // Collections et politiques : vraies pages liées depuis la navigation et le pied de page,
+    // sauf dans l'aperçu privé où elles peuvent ne pas être encore publiques.
+    const collections = collectionLinks(pathname, payload.site.slug || slug, payload, preview);
+    const policies = policyLinks(pathname, payload.site.slug || slug, payload, preview);
     // Une section masquée n'existe pas pour les visiteurs ; l'éditeur la montre, atténuée et signalée.
     const sections = (currentPage?.sections || []).filter((section) => embedded || !section.hidden);
     const firstVisible = sections.find((section) => !section.hidden)?.id;
     const context: SectionContext = {
         site: payload.site,
-        products: payload.products,
+        // Sur une page collection, les sections produits montrent la collection, pas toute la boutique.
+        products: collectionTemplate ? collectionTemplate.products : payload.products,
         media,
         commerce: { ...commerce, addToCart: addWithFeedback },
         preview,
@@ -282,7 +320,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
         openProduct: productRoute.open,
         catalogQuery: catalogFilter.query,
         catalogCategory: catalogFilter.category,
-        catalog: payload.catalog,
+        catalog: collectionTemplate ? { total: collectionTemplate.total, truncated: false } : payload.catalog,
         slug,
     };
     const name = siteDisplayName(settings, payload.site);
@@ -291,7 +329,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
 
     return (
         <CustomerAccountProvider slug={payload.site.slug || slug} settings={payload.site.customer_accounts}
-            preview={preview} products={payload.products} currency={payload.site.currency}
+            preview={preview} products={routableProducts || payload.products} currency={payload.site.currency}
             onOpenProduct={productRoute.open}>
         <div
             ref={setRoot}
@@ -303,7 +341,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
             <a href="#sf-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-[var(--sf-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold">Aller au contenu</a>
             {preview && !embedded && <PreviewBanner expiresAt={payload.preview?.expires_at} siteEnabled={payload.preview?.site_enabled} />}
             <AnnouncementBar settings={settings} onNavigate={navigate} />
-            <Header settings={settings} site={payload.site} logoUrl={logoUrl} items={navigation.header} currentPageId={currentPage?.id ?? null} cartCount={commerce.count} onNavigate={navigate} onSearch={search} onOpenCart={() => setCartOpen(true)} isHome={currentPage?.kind === 'home'} account={<AccountButton />} />
+            <Header settings={settings} site={payload.site} logoUrl={logoUrl} items={navigation.header} collections={collections} currentPageId={currentPage?.id ?? null} cartCount={commerce.count} onNavigate={navigate} onSearch={search} onOpenCart={() => setCartOpen(true)} isHome={currentPage?.kind === 'home'} account={<AccountButton />} />
             <main id="sf-main">
                 <div key={currentPage?.id || 'page'} className="sf-page">
                     {!currentPage && (
@@ -313,7 +351,9 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
                             <button type="button" onClick={() => navigate('home')} className={`mt-8 ${accentButtonClass(tokens.accentNeedsOutline)}`}>Retour à l'accueil</button>
                         </section>
                     )}
-                    {currentPage && !HEADING_SECTIONS.includes(firstType || '') && <h1 className="sr-only">{customTitle || name}</h1>}
+                    {collectionTemplate && !currentPage && collectionTemplate.content}
+                    {collectionTemplate && currentPage && (hasCatalogSection(sections) ? collectionTemplate.headerContent : collectionTemplate.content)}
+                    {currentPage && !collectionTemplate && !HEADING_SECTIONS.includes(firstType || '') && <h1 className="sr-only">{customTitle || name}</h1>}
                     {sections.map((section, index) => embedded ? (
                         <div
                             key={section.id}
@@ -343,7 +383,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
                     )}
                 </div>
             </main>
-            <Footer settings={settings} site={payload.site} items={navigation.footer} onNavigate={navigate} />
+            <Footer settings={settings} site={payload.site} items={navigation.footer} collections={collections} policies={policies} onNavigate={navigate} />
             {product && (
                 <ProductDialog
                     key={product.product_id}
@@ -357,6 +397,18 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
                     onAdd={(item, quantity, variant) => { addToCart(item, quantity, variant); productRoute.close(); setAdded(null); setCartOpen(true); }}
                     share={<ShareProduct slug={slug} productId={product.product_id} name={product.name} disabled={preview} className="inline-flex min-h-11 items-center gap-2 rounded-[var(--sf-radius-pill)] border border-[var(--sf-border)] px-4 text-sm font-medium text-[var(--sf-text)] transition hover:border-[var(--sf-text)]" />}
                     reviews={<ProductReviews slug={payload.site.slug || slug} product={product} />}
+                    templateSections={(() => {
+                        const page = templatePage(themeDocument, 'product', product.template);
+                        const pageSections = templateSections(page);
+                        if (!page || pageSections.length === 0) return undefined;
+                        const sectionContext: SectionContext = {
+                            ...context,
+                            pageId: page.id,
+                            edit: null,
+                            navigate: (target, category) => { productRoute.close(); navigate(target, category); },
+                        };
+                        return pageSections.map((section, index) => renderSection(section, sectionContext, index === 0));
+                    })()}
                 />
             )}
             {cartOpen && <CartDrawer commerce={commerce} site={payload.site} preview={preview} outline={tokens.accentNeedsOutline} onClose={() => setCartOpen(false)} />}

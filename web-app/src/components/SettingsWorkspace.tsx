@@ -49,6 +49,7 @@ import BoxtalSettingsPanel from './BoxtalSettingsPanel';
 import ShippingPromotionsPanel from './ShippingPromotionsPanel';
 import MarketingSettingsPanel from './MarketingSettingsPanel';
 import CustomerAccountsPanel from './CustomerAccountsPanel';
+import CollectionsPoliciesPanel from './CollectionsPoliciesPanel';
 import InvoiceLegalFields from './InvoiceLegalFields';
 import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../utils/invoiceLegal';
 import RestaurantServiceSettingsPanel from './RestaurantServiceSettingsPanel';
@@ -179,7 +180,7 @@ function Notice({ title, text }: { title: string; text: string }) {
     );
 }
 
-type EcommerceStepId = 'products' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain' | 'customer-accounts' | 'marketing';
+type EcommerceStepId = 'products' | 'collections-policies' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain' | 'customer-accounts' | 'marketing';
 
 // Rubrique repliable des réglages du site : le résumé indique l'état actuel sans avoir à l'ouvrir.
 // Le contenu n'est monté qu'à la première ouverture, puis reste monté pour ne perdre aucune saisie.
@@ -927,6 +928,20 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                             <span className="mt-1 block text-sm leading-6 text-slate-400">Décochez pour afficher seulement « Disponible », sans le nombre exact.</span>
                                         </span>
                                     </label>
+                                </EcommerceStep>
+
+                                <EcommerceStep
+                                    icon={<Package size={18} />}
+                                    title={t('collections_policies.step_title')}
+                                    summary={t('collections_policies.step_summary')}
+                                    open={ecommerceStep === 'collections-policies'}
+                                    onToggle={() => toggleEcommerceStep('collections-policies')}
+                                >
+                                    <CollectionsPoliciesPanel
+                                        canEdit={canManageOrgSettings && !webConsultationOnly}
+                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent les collections et les politiques depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier les collections et les politiques."}
+                                        onNotice={(tone, message) => setBanner({ tone, message })}
+                                    />
                                 </EcommerceStep>
 
                                 <EcommerceStep

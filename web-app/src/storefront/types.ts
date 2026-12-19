@@ -42,6 +42,8 @@ export type StorefrontProduct = {
     variant_name?: string | null;
     category?: string | null;
     available: boolean;
+    // Gabarit de fiche choisi par le commerçant : default ou alternate.
+    template?: string | null;
     created_at?: string | null;
     updated_at?: string | null;
     // Rang de ventes relatif (ordre seulement), jamais le nombre exact vendu.
@@ -49,6 +51,36 @@ export type StorefrontProduct = {
     // Note moyenne des avis approuvés ; count 0 : aucun avis publié.
     reviews?: { count: number; average: number | null };
 };
+
+// Collection publiée par le commerçant : page propre (/collections/<slug>), produits rattachés.
+export type StorefrontCollection = {
+    id: string;
+    title: string;
+    slug: string;
+    description?: string | null;
+    image_url?: string | null;
+    seo_title?: string | null;
+    seo_description?: string | null;
+    product_count?: number | null;
+    // Gabarit d'affichage choisi par le commerçant ; inconnu ou absent : grille.
+    template?: string | null;
+    updated_at?: string | null;
+};
+
+// Page de politique du commerçant (livraison, retours, conditions…) : /politiques/<key>.
+export type StorefrontPolicy = {
+    key: string;
+    // Adresse de la page si elle diffère de la clé (slug donné par le serveur).
+    slug?: string;
+    title: string;
+    body: string;
+    updated_at?: string | null;
+};
+
+// Politiques telles que servies : objet par clé (activées seulement) ou liste.
+export type StorefrontPolicies =
+    | Record<string, { title?: string; body?: string; enabled?: boolean; updated_at?: string | null; slug?: string }>
+    | StorefrontPolicy[];
 
 export type StorefrontSite = {
     slug: string;
@@ -102,6 +134,9 @@ export type StorefrontSite = {
         abandoned_capture: boolean;
         country_code?: string | null;
     };
+    // Collections et politiques publiées ; absentes sur les anciennes boutiques.
+    collections?: StorefrontCollection[];
+    policies?: StorefrontPolicies;
 };
 
 export type StorefrontMedia = {
@@ -115,7 +150,17 @@ export type ThemeSettings = Record<string, unknown>;
 export type ThemeBlockData = { id: string; type: string; settings: ThemeSettings };
 // hidden : section masquée, jamais rendue sur le site public (visible et signalée dans l'éditeur).
 export type ThemeSectionData = { id: string; type: string; hidden?: boolean; settings: ThemeSettings; blocks: ThemeBlockData[] };
-export type ThemePageData = { id: string; kind: string; title?: string | null; path?: string; menu?: string; sections: ThemeSectionData[] };
+export type ThemePageData = {
+    id: string;
+    // home, catalog, contact, custom, product ou collection (contrat thème v5).
+    kind: string;
+    // Gabarit de la page pour product/collection : default ou alternate.
+    template?: string | null;
+    title?: string | null;
+    path?: string;
+    menu?: string;
+    sections: ThemeSectionData[];
+};
 export type ThemeDocumentData = {
     model_id: string;
     model_version: string;
@@ -125,6 +170,9 @@ export type ThemeDocumentData = {
 
 export type StorefrontPayload = {
     site: StorefrontSite;
+    // Collections et politiques publiées, au premier niveau du payload public.
+    collections?: StorefrontCollection[];
+    policies?: StorefrontPolicies;
     products: StorefrontProduct[];
     // Nombre de produits publiés ; truncated : le site n'en affiche qu'une partie (plafond du catalogue public).
     catalog?: { total: number; truncated: boolean };

@@ -10,6 +10,18 @@ export default function ProductPageView({ slug, modelId, payload, shopPayload, o
     shopPayload?: any;
     origin: string;
 }) {
+    // Le produit de l'adresse fait foi pour son gabarit, même s'il est hors de la liste
+    // boutique tronquée : sa fiche s'ouvre alors avec les sections de son gabarit.
+    const mergedShopPayload = payload && shopPayload
+        ? {
+            ...shopPayload,
+            products: (shopPayload.products || []).some((item: any) => item.product_id === payload.product.product_id)
+                ? (shopPayload.products || []).map((item: any) => item.product_id === payload.product.product_id
+                    ? { ...item, template: payload.product.template ?? item.template }
+                    : item)
+                : [{ ...payload.product }, ...(shopPayload.products || [])],
+        }
+        : shopPayload;
     return (
         <>
             {payload && (
@@ -25,7 +37,7 @@ export default function ProductPageView({ slug, modelId, payload, shopPayload, o
                     </noscript>
                 </>
             )}
-            <StorefrontClient slug={slug} modelId={modelId} initialPayload={shopPayload || null} />
+            <StorefrontClient slug={slug} modelId={modelId} initialPayload={mergedShopPayload || null} />
         </>
     );
 }
