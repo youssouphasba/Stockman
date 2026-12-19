@@ -22,7 +22,7 @@ function marcheDocument() {
   const model = contract.models.marche;
   return {
     schema_version: 1, model_id: 'marche', model_version: model.version, global_settings: {},
-    pages: model.pages.map((page) => ({ id: page.id, kind: page.kind, sections: page.sections.map((section) => ({ id: section.id, type: section.type, type_version: 1, settings: { ...(section.settings || {}) }, blocks: [] })) })),
+    pages: model.pages.map((page) => ({ id: page.id, kind: page.kind, ...(page.template ? { template: page.template } : {}), sections: page.sections.map((section) => ({ id: section.id, type: section.type, type_version: 1, settings: { ...(section.settings || {}) }, blocks: [] })) })),
   };
 }
 
@@ -55,9 +55,9 @@ test('Blocks get unique ids and every setting of a section is editable', () => {
   doc = s.moveBlock(doc, 'home', 'features-1', 'feature-2', -1);
   assert.equal(doc.pages[0].sections.find((item) => item.id === 'features-1').blocks[0].id, 'feature-2');
   const fields = s.sectionFields(doc, 'home', 'features-1');
-  assert.deepEqual(plain(fields.map((field) => field.key)), ['heading', 'icon', 'title', 'text', 'icon', 'title', 'text']);
-  assert.equal(fields[1].group_label, 'Point fort 1');
-  assert.equal(fields[1].options[0].label, 'Livraison');
+  assert.deepEqual(plain(fields.map((field) => field.key)), ['heading', 'surface_tone', 'icon', 'title', 'text', 'icon', 'title', 'text']);
+  assert.equal(fields[2].group_label, 'Point fort 1');
+  assert.equal(fields[2].options[0].label, 'Livraison');
   const hero = s.sectionFields(marcheDocument(), 'home', 'hero').map((field) => field.key);
   assert.ok(hero.includes('layout') && hero.includes('image_asset_id'));
   doc = s.removeBlock(doc, 'home', 'features-1', 'feature-1');
@@ -260,4 +260,37 @@ test('The preview asks to insert a section only from the embedded frame, at a va
   // Une section masquée n'est jamais rendue pour les visiteurs.
   const storefront = read('web-app/src/storefront/ThemeStorefront.tsx');
   assert.match(storefront, /\.filter\(\(section\) => embedded \|\| !section\.hidden\)/);
+});
+
+test('Product and collection templates are selectable and added on demand to old documents', () => {
+  const s = loadStructure();
+  // Document publié avant les gabarits nommés : ni produit, ni collection.
+  const old = marcheDocument();
+  old.pages = old.pages.filter((page) => !['product', 'collection'].includes(page.kind));
+  assert.deepEqual(
+    plain(s.missingTemplatePages(old).map((item) => `${item.kind}:${item.template}`)),
+    ['product:default', 'product:alternate', 'collection:default', 'collection:alternate'],
+  );
+  const added = s.ensureTemplatePage(old, 'collection', 'alternate');
+  const page = added.document.pages.find((item) => item.id === added.id);
+  assert.equal(page.kind, 'collection');
+  assert.equal(page.template, 'alternate');
+  assert.ok(page.sections.length > 0);
+  assert.equal(s.pageLabel(page), 'Collection · gabarit alternatif');
+  // Déjà présent : le document ne change pas.
+  assert.equal(s.ensureTemplatePage(added.document, 'collection', 'alternate').document, added.document);
+  // Un document neuf du modèle contient les quatre gabarits.
+  assert.deepEqual(plain(s.missingTemplatePages(marcheDocument())), []);
+  assert.equal(s.pageLabel(marcheDocument().pages.find((item) => item.kind === 'product')), 'Produit · gabarit par défaut');
+  // La section catalogue du gabarit collection par défaut est indispensable.
+  const doc = marcheDocument();
+  const collection = doc.pages.find((item) => item.kind === 'collection' && item.template === 'default');
+  const catalog = collection.sections.find((section) => section.type === 'catalog');
+  assert.equal(s.isRequiredSection(doc, collection.id, catalog.id), true);
+  assert.equal(s.removeSection(doc, collection.id, catalog.id), doc);
+  // Stockman Basic n'a pas de gabarits.
+  assert.deepEqual(plain(s.missingTemplatePages({ ...doc, model_id: 'legacy-v1' })), []);
+  const editor = read('web-app/src/components/EcommerceThemeEditor.tsx');
+  assert.match(editor, /missingTemplatePages\(document\)/);
+  assert.match(editor, /ensureTemplatePage\(document, kind, template\)/);
 });

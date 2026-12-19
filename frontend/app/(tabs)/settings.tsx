@@ -52,6 +52,7 @@ import EcommercePaymentCard from '../../components/EcommercePaymentCard';
 import DenkmaSettingsCard from '../../components/DenkmaSettingsCard';
 import BoxtalSettingsCard from '../../components/BoxtalSettingsCard';
 import ShippingPromotionsCard from '../../components/ShippingPromotionsCard';
+import CollectionsPoliciesCard from '../../components/CollectionsPoliciesCard';
 import StripeConnectCard from '../../components/StripeConnectCard';
 import InvoiceLegalFields from '../../components/InvoiceLegalFields';
 import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../../utils/invoiceLegal';
@@ -235,7 +236,7 @@ function SettingsAccordionSection({
   );
 }
 
-type EcommerceStepId = 'products' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain' | 'customer-accounts' | 'marketing';
+type EcommerceStepId = 'products' | 'collections-policies' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain' | 'customer-accounts' | 'marketing';
 
 // Version affichée dans « À propos » : numéro de l'application, puis la mise à jour à distance en cours
 // d'exécution. Cela permet de vérifier d'un coup d'œil qu'une publication OTA est bien appliquée.
@@ -1335,6 +1336,18 @@ export default function SettingsScreen() {
                 thumbColor={ecommerceDraft.show_stock_quantity !== false ? colors.primary : colors.textMuted}
               />
             </View>
+          </EcommerceStep>
+
+          <EcommerceStep
+            title={t('collections_policies.step_title')}
+            summary={t('collections_policies.step_summary')}
+            icon="albums-outline"
+            open={ecommerceStep === 'collections-policies'}
+            onToggle={() => toggleEcommerceStep('collections-policies')}
+            styles={styles}
+            colors={colors}
+          >
+            <CollectionsPoliciesCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} />
           </EcommerceStep>
 
           <EcommerceStep

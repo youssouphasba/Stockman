@@ -1228,6 +1228,15 @@ export const ecommerce = {
       request<{ promotions: any[] }>('/ecommerce/promotions', { method: 'PUT', body: { promotions } }),
   getPromotionStats: () =>
       request<any>('/ecommerce/promotions/stats'),
+  // Collections de produits et pages de politiques de la boutique.
+  getCollections: () =>
+      request<{ collections: import('../utils/collectionsPolicies').ShopCollection[] }>('/ecommerce/collections'),
+  updateCollections: (collections: import('../utils/collectionsPolicies').ShopCollection[]) =>
+      request<{ collections: import('../utils/collectionsPolicies').ShopCollection[] }>('/ecommerce/collections', { method: 'PUT', body: { collections } }),
+  getPolicies: () =>
+      request<{ policies: import('../utils/collectionsPolicies').ShopPolicies }>('/ecommerce/policies'),
+  updatePolicies: (policies: Record<string, { title: string; body: string; enabled: boolean }>) =>
+      request<{ policies: import('../utils/collectionsPolicies').ShopPolicies }>('/ecommerce/policies', { method: 'PUT', body: { policies } }),
   getBoxtalStatus: () =>
     request<BoxtalState>('/ecommerce/boxtal/status'),
   connectBoxtal: (data: { access_key: string; secret_key: string; environment: BoxtalEnv }) =>
@@ -3077,6 +3086,7 @@ export type Product = {
   purchase_price: number;
   selling_price: number;
   compare_at_price?: number | null;
+  template?: 'default' | 'alternate';
   weight_kg?: number | null;
   tax_rate?: number;
   min_stock: number;
@@ -3197,6 +3207,9 @@ export type ProductCreate = {
   quantity_precision?: number;
   purchase_price?: number;
   selling_price?: number;
+  compare_at_price?: number | null;
+  weight_kg?: number | null;
+  template?: 'default' | 'alternate';
   min_stock?: number;
   max_stock?: number;
   lead_time_days?: number;
