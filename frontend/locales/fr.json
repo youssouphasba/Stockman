@@ -30,7 +30,7 @@
       "denkma_title": "Livraison Denkma",
       "denkma_description": "Pour les boutiques du Sénégal en francs CFA (XOF), ouvrez la rubrique « Livraison » des réglages du site pour connecter un compte Denkma Pro ou en créer un si cette option est proposée. Une fois le compte validé, rechargez le solde de transport dans Denkma. Pour une commande livrée par Denkma, confirmez le paiement, marquez le colis comme prêt, puis remettez le code affiché au livreur. Le suivi reste visible dans la commande.",
       "stripe_title": "Paiements en ligne Stripe",
-      "stripe_description": "Pour les boutiques situées dans la zone euro qui vendent en euros, ouvrez les réglages du site, rubrique « Paiement », puis connectez votre compte Stripe Express et choisissez vos moyens de paiement (carte, portefeuilles, moyens locaux ; SEPA et Klarna en option). L’argent des clients arrive directement sur votre compte Stripe, Stockman prend 0 % de commission et Stripe prélève ses frais selon le moyen utilisé. La confirmation du paiement est automatique, parfois différée de plusieurs jours pour le prélèvement SEPA : rien à confirmer à la main, et n’expédiez pas avant la confirmation. Depuis une commande payée en ligne, vous pouvez rembourser tout ou partie du montant ; en cas de litige, répondez dans votre tableau de bord Stripe.",
+      "stripe_description": "Pour les boutiques situées dans la zone euro qui vendent en euros, ouvrez les réglages du site, rubrique « Paiement », puis connectez votre compte Stripe Express et choisissez vos moyens de paiement, regroupés avec les essentiels en avant (carte Visa/Mastercard, réseau CB français en France, portefeuilles ; le reste replié par groupe, SEPA et Klarna en option). L’argent des clients arrive directement sur votre compte Stripe, Stockman prend 0 % de commission et Stripe prélève ses frais selon le moyen utilisé. La confirmation du paiement est automatique, parfois différée de plusieurs jours pour le prélèvement SEPA : rien à confirmer à la main, et n’expédiez pas avant la confirmation. Depuis une commande payée en ligne, vous pouvez rembourser tout ou partie du montant ; en cas de litige, répondez dans votre tableau de bord Stripe.",
       "boxtal_title": "Livraison Boxtal",
       "boxtal_description": "Ouvrez la rubrique « Livraison » des réglages du site, puis suivez les étapes Boxtal : créez votre compte Boxtal gratuit, activez le paiement différé par prélèvement (obligatoire pour l’API), créez une application API v3 dans l’espace développeur et collez vos clés dans Stockman. Renseignez ensuite votre adresse d’expédition, votre colis habituel, les offres en point relais ou à domicile activées par Stockman et vos frais de livraison, puis activez la livraison. Les frais de transport sont prélevés sur votre compte Boxtal. Pour chaque commande, créez l’étiquette depuis la commande, imprimez-la, déposez le colis et suivez sa livraison ; une étiquette retour peut aussi être créée. À côté de chaque offre, le coût Boxtal HT indicatif par tranche de poids est affiché quand il est public (« tarif Boxtal non public » sinon) ; si vos frais client sont inférieurs au coût estimé d’une offre choisie, un avertissement non bloquant signale la différence à votre charge."
     }
@@ -1529,7 +1529,7 @@
       },
       "q24": {
         "q": "Comment fonctionne le paiement en ligne Stripe ?",
-        "a": "Dans les réglages de votre boutique en ligne, rubrique « Paiement », connectez votre compte Stripe Express : l’inscription et la vérification d’identité se font sur le site sécurisé de Stripe. Vous choisissez ensuite vos moyens de paiement (carte, portefeuilles, moyens locaux ; SEPA et Klarna en option), vos clients paient sur la page sécurisée de Stripe et l’argent arrive directement sur votre compte Stripe et Stockman prend 0 % de commission (Stripe prélève ses propres frais). Les remboursements, partiels ou totaux, se font depuis la commande ; les litiges se traitent dans votre tableau de bord Stripe. Déconnecter Stripe de Stockman ne ferme pas votre compte Stripe."
+        "a": "Dans les réglages de votre boutique en ligne, rubrique « Paiement », connectez votre compte Stripe Express : l’inscription et la vérification d’identité se font sur le site sécurisé de Stripe. Vous choisissez ensuite vos moyens de paiement, regroupés avec les essentiels en avant (carte Visa/Mastercard, réseau CB français pour une boutique en France, portefeuilles ; le reste est replié par groupe, SEPA et Klarna en option), vos clients paient sur la page sécurisée de Stripe et l’argent arrive directement sur votre compte Stripe et Stockman prend 0 % de commission (Stripe prélève ses propres frais). Les remboursements, partiels ou totaux, se font depuis la commande ; les litiges se traitent dans votre tableau de bord Stripe. Déconnecter Stripe de Stockman ne ferme pas votre compte Stripe."
       }
     },
     "faq_title": "QUESTIONS FRÉQUENTES",
@@ -7436,6 +7436,19 @@
     "payouts_pending": "Versements vers votre banque : en attente de validation par Stripe.",
     "methods_title": "Moyens de paiement proposés à vos clients",
     "methods_hint": "Choisissez les moyens que vos clients voient sur la page de paiement Stripe. Les frais de chaque moyen sont prélevés par Stripe sur vos encaissements ; Stockman prend 0 %.",
+    "methods_summary": "Activés pour vos clients : {{methods}}",
+    "group_essentials": "Essentiels",
+    "group_deferred": "Paiement en plusieurs fois ou différé",
+    "group_bank": "Virement et prélèvement",
+    "group_local": "Moyens locaux d’autres pays",
+    "group_other": "Autres moyens",
+    "method_label_card": "Carte bancaire (Visa, Mastercard…)",
+    "method_label_cartes_bancaires": "Cartes Bancaires (réseau CB français)",
+    "method_help_card": "Visa, Mastercard et autres cartes internationales.",
+    "method_help_cartes_bancaires": "Réseau français : la plupart des cartes françaises portent CB et Visa ou Mastercard, et le client choisit le réseau au paiement. Stripe ne promet pas de frais réduits pour CB.",
+    "method_country": "Pays : {{country}}",
+    "open_dashboard_shop": "Ouvrir mon espace Stripe — {{shop}}",
+    "dashboard_choose_hint": "Si Stripe demande de choisir un compte, choisissez votre boutique, pas Stockman.",
     "methods_loading": "Lecture de vos moyens de paiement…",
     "methods_error": "Impossible de lire vos moyens de paiement pour le moment.",
     "methods_save_error": "Impossible de changer ce moyen de paiement pour le moment.",
