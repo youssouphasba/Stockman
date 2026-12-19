@@ -598,6 +598,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
           method: data.payment?.method || 'other',
           status: 'awaiting',
           orderStatus: data.status || 'pending',
+          cartItems: cartLines.map((line) => ({ key: line.key, product: line.product, quantity: line.quantity })),
         });
         if ((data.payment?.method || paymentMethod) === 'stripe') {
           void placedOrder.startStripeCheckout({ orderId: data.order_id, token: data.payment_token });
@@ -702,7 +703,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
                     <Minus className="h-4 w-4" />
                   </button>
                   <span className="min-w-10 px-2 text-center text-sm font-black" aria-live="polite">{line.quantity}</span>
-                  <button type="button" onClick={() => updateQuantity(line.key, line.quantity + 1)} className="p-2" aria-label={`Augmenter la quantité de ${line.product.name}`}>
+                  <button type="button" onClick={() => updateQuantity(line.key, line.quantity + 1)} disabled={line.quantity >= line.product.quantity} className="p-2 disabled:opacity-40" aria-label={`Augmenter la quantité de ${line.product.name}`}>
                     <Plus className="h-4 w-4" />
                   </button>
                 </div>
@@ -713,6 +714,9 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         )}
       </div>
 
+      {cartLines.length > 0 && (
+        <button type="button" onClick={() => setCart({})} className="mt-4 text-sm font-bold text-slate-500 underline underline-offset-4">Vider le panier</button>
+      )}
       {cartLines.length > 0 && quote && quote.discounts.length > 0 && (
         <div className="mt-5 space-y-1">
           <QuoteDiscountLines variant="basic" quote={quote} format={(amount) => formatAmount(amount, currency)} />
@@ -732,7 +736,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         </div>
       )}
       {placed && (
-        <div className="mb-4"><OrderPaymentPanel state={placedOrder} options={paymentOptions} variant="basic" format={formatAmount} preview={privatePreview} /></div>
+        <div className="mb-4"><OrderPaymentPanel state={placedOrder} options={paymentOptions} variant="basic" format={formatAmount} preview={privatePreview} onRestoreCart={(items) => { setCart((current) => { const next = { ...current }; for (const item of items) { const product = item.product as PublicProduct; if (!product?.product_id) continue; const quantity = Math.min((next[item.key]?.quantity || 0) + item.quantity, Math.max(0, product.quantity)); if (quantity > 0) next[item.key] = { key: item.key, product, quantity }; } return next; }); setOrderSuccess(null); }} /></div>
       )}
       {error && payload && (
         <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-700">

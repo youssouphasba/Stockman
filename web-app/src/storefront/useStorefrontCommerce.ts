@@ -98,6 +98,22 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
         });
     }, []);
 
+    const clearCart = useCallback(() => setCart({}), []);
+    const restoreCart = useCallback((items: { key: string; product: unknown; quantity: number }[]) => {
+        setCart((current) => {
+            const next = { ...current };
+            for (const item of items) {
+                const product = item.product as StorefrontProduct;
+                if (!product?.product_id) continue;
+                const previous = next[item.key]?.quantity || 0;
+                const quantity = Math.min(previous + item.quantity, Math.max(0, product.quantity));
+                if (quantity > 0) next[item.key] = { key: item.key, product, quantity };
+            }
+            return next;
+        });
+        setOrder(IDLE);
+    }, []);
+
     const lines = useMemo(() => Object.values(cart), [cart]);
     const total = useMemo(() => lines.reduce((sum, line) => sum + line.product.selling_price * line.quantity, 0), [lines]);
     const count = useMemo(() => lines.reduce((sum, line) => sum + line.quantity, 0), [lines]);
@@ -171,6 +187,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                     method: data.payment?.method || 'other',
                     status: 'awaiting',
                     orderStatus: data.status || 'pending',
+                    cartItems: lines.map((line) => ({ key: line.key, product: line.product, quantity: line.quantity })),
                     stockReserved: true,
                     reservationExpiresAt: data.reservation_expires_at || null,
                 });
@@ -219,7 +236,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
         }
     }, [preview, slug]);
 
-    return { cart, lines, total, count, addToCart, updateQuantity, order, submitOrder, contact, submitContact, placedOrder };
+    return { cart, lines, total, count, addToCart, updateQuantity, clearCart, restoreCart, order, submitOrder, contact, submitContact, placedOrder };
 }
 
 export type StorefrontCommerce = ReturnType<typeof useStorefrontCommerce>;

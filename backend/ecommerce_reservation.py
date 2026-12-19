@@ -120,7 +120,7 @@ def is_expired(order: Mapping[str, Any], now: datetime) -> bool:
 
     Les anciennes commandes sans échéance ne sont jamais annulées après coup.
     """
-    if order.get("status") != "pending" or order.get("sale_id"):
+    if order.get("status") not in {"pending", "awaiting_payment"} or order.get("sale_id"):
         return False
     payment = order.get("payment") if isinstance(order.get("payment"), dict) else {}
     if payment.get("status") != ecommerce_payment.AWAITING:
@@ -136,7 +136,7 @@ def is_expired(order: Mapping[str, Any], now: datetime) -> bool:
 def expired_query(now: datetime) -> Dict[str, Any]:
     """Sélection Mongo du balayage, alignée sur ``is_expired``."""
     return {
-        "status": "pending",
+        "status": {"$in": ["pending", "awaiting_payment"]},
         "sale_id": None,
         "payment.status": ecommerce_payment.AWAITING,
         "payment.method": {"$ne": ecommerce_payment.ON_DELIVERY},
