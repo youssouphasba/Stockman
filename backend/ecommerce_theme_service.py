@@ -65,7 +65,8 @@ LOGO_DISPLAY_WIDTH = 192
 PUBLISHED_FIELDS = LEGACY_ACCOUNT_FIELDS + (LEGACY_LOGO_FIELD,)
 PUBLISHED_THEME_FIELD = "ecommerce_theme_published"
 _POINTER_PATH = f"{PUBLISHED_THEME_FIELD}.revision_id"
-PAGE_LABELS = {"home": "Accueil", "catalog": "Catalogue", "contact": "Contact"}
+PAGE_LABELS = {"home": "Accueil", "catalog": "Catalogue", "contact": "Contact", "product": "Produit", "collection": "Collection"}
+PAGE_TEMPLATE_LABELS = {"default": "par défaut", "alternate": "alternatif"}
 # Auteur des versions d'origine enregistrées par Stockman : aucun utilisateur ne porte cet identifiant.
 ORIGIN_AUTHOR = "system:origin"
 # Correspondance des anciens réglages du site vers un modèle du moteur de sections.
@@ -143,6 +144,8 @@ def _public_spec(spec: Mapping[str, Any]) -> Dict[str, Any]:
 
 def _group_label(page: Mapping[str, Any], section_label: str) -> str:
     page_label = PAGE_LABELS.get(page.get("kind"), page.get("title") or "Page")
+    if page.get("kind") in ("product", "collection"):
+        page_label = f"{page_label} · gabarit {PAGE_TEMPLATE_LABELS.get(page.get('template') or 'default', 'par défaut')}"
     return section_label if section_label == page_label else f"{page_label} · {section_label}"
 
 

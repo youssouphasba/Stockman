@@ -48,6 +48,7 @@ _LIST_FIELDS = {
     "description": 1,
     "selling_price": 1,
     "compare_at_price": 1,
+    "template": 1,
     "weight_kg": 1,
     "quantity": 1,
     "unit": 1,
@@ -261,6 +262,8 @@ def shape_product(
             if variants and any(variant.get("compare_at_price") for variant in variants)
             else product_variants.product_compare_at_price(doc)
         ),
+        # Gabarit de fiche choisi par le commerçant ; toute autre valeur retombe sur default.
+        "template": doc.get("template") if doc.get("template") in ("default", "alternate") else "default",
         "weight_kg": product_variants.product_weight_kg(doc),
         "quantity": public_quantity,
         "unit": doc.get("unit") or "piece",
@@ -576,6 +579,103 @@ class PublicCatalog:
             "limit": limit,
             "has_more": offset + len(products) < total,
             "categories": await self._category_facets(owner_id, base_query),
+        }
+
+    def _selection_query(
+        self, owner_id: str, store_id: Optional[str], show_out_of_stock: bool,
+        product_ids: List[str], category_ids: List[str],
+    ) -> Optional[Dict[str, Any]]:
+        """Produits publiés d'une collection : choisis un par un ou par catégorie.
+
+        Sans produit ni catégorie choisis, la collection est vide (None) :
+        elle ne devient jamais « tout le catalogue ».
+        """
+        choices: List[Dict[str, Any]] = []
+        if product_ids:
+            choices.append({"product_id": {"$in": product_ids}})
+        if category_ids:
+            choices.append({"category_id": {"$in": category_ids}})
+        if not choices:
+            return None
+        query = public_products_query(owner_id, store_id, show_out_of_stock)
+        return {**query, "$and": list(query.get("$and") or []) + [{"$or": choices}]}
+
+    async def count_selection(
+        self, owner_id: str, store_id: Optional[str], show_out_of_stock: bool,
+        product_ids: List[str], category_ids: List[str],
+    ) -> int:
+        """Nombre de produits publiés d'une collection, pour la vitrine."""
+        query = self._selection_query(owner_id, store_id, show_out_of_stock, product_ids, category_ids)
+        if query is None:
+            return 0
+        return await self.db.products.count_documents(query)
+
+    async def list_selection_page(
+        self,
+        owner_id: str,
+        store_id: Optional[str],
+        show_out_of_stock: bool,
+        slug: str,
+        *,
+        product_ids: List[str],
+        category_ids: List[str],
+        sort: str = "manual",
+        offset: int = 0,
+        limit: int = PUBLIC_PAGE_DEFAULT,
+        show_stock_quantity: bool = True,
+    ) -> Dict[str, Any]:
+        """Une page des produits publiés d'une collection.
+
+        Tri « manual » (défaut) : les produits choisis un par un dans
+        l'ordre du commerçant, puis ceux des catégories choisies par nom.
+        Les autres tris reprennent ceux du catalogue public.
+        """
+        limit = max(1, min(int(limit or PUBLIC_PAGE_DEFAULT), PUBLIC_PAGE_LIMIT))
+        offset = max(0, min(int(offset or 0), 100000))
+        empty = {"products": [], "total": 0, "offset": offset, "limit": limit, "has_more": False}
+        query = self._selection_query(owner_id, store_id, show_out_of_stock, product_ids, category_ids)
+        if query is None:
+            return empty
+        # Lecture légère des identifiants pour ordonner et paginer sans
+        # charger les fiches ; bornée comme le catalogue public.
+        rows = await self.db.products.find(
+            query,
+            {"_id": 0, "product_id": 1, "name": 1, "category_id": 1,
+             "selling_price": 1, "created_at": 1},
+        ).limit(PUBLIC_CATALOG_LIMIT).to_list(PUBLIC_CATALOG_LIMIT)
+        if sort == "name":
+            rows.sort(key=lambda row: str(row.get("name") or "").lower())
+        elif sort == "price_asc":
+            rows.sort(key=lambda row: (_number(row.get("selling_price")), str(row.get("name") or "").lower()))
+        elif sort == "price_desc":
+            rows.sort(key=lambda row: (-_number(row.get("selling_price")), str(row.get("name") or "").lower()))
+        elif sort == "newest":
+            rows.sort(key=lambda row: _iso_dt(row.get("created_at")) or "", reverse=True)
+        else:
+            manual_rank = {product_id: index for index, product_id in enumerate(product_ids)}
+            rows.sort(key=lambda row: (
+                0 if str(row.get("product_id")) in manual_rank else 1,
+                manual_rank.get(str(row.get("product_id")), 0),
+                str(row.get("name") or "").lower(),
+            ))
+        total = len(rows)
+        page_ids = [row.get("product_id") for row in rows[offset:offset + limit]]
+        if not page_ids:
+            return {**empty, "total": total, "has_more": offset < total}
+        docs = await self.db.products.find(
+            {**query, "product_id": {"$in": page_ids}}, dict(_LIST_FIELDS),
+        ).to_list(len(page_ids))
+        by_id = {doc.get("product_id"): doc for doc in docs}
+        ordered_docs = [by_id[product_id] for product_id in page_ids if product_id in by_id]
+        products = await self._shape_docs(
+            ordered_docs, query, owner_id, store_id, slug,
+            show_stock_quantity=show_stock_quantity)
+        return {
+            "products": products,
+            "total": total,
+            "offset": offset,
+            "limit": limit,
+            "has_more": offset + len(products) < total,
         }
 
     async def get_product(

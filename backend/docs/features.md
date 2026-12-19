@@ -945,6 +945,32 @@ du prix de vente. Le suivi de la section donne l'usage, les remises, le panier
 moyen et les commandes par mode de livraison ; la remise est tracée sur la
 commande et dans la vente comptable.
 
+## Collections et pages politiques de la boutique en ligne
+
+### Comment regrouper des produits dans une collection ?
+
+Dans les réglages de la boutique en ligne, créez une collection (par exemple
+« Nouveautés » ou « Soldes d'été ») : titre, description, image, textes de
+référencement et adresse de la page (déduite du titre, sans accents, par
+exemple `soldes-d-ete`). Choisissez les produits un par un, dans l'ordre
+d'affichage voulu, et/ou des catégories entières : les produits des
+catégories s'ajoutent après les produits choisis, sans doublon. Seuls les
+produits publiés de la boutique apparaissent sur la page. Une collection
+désactivée n'est plus visible par les clients, et son adresse répond comme
+si elle n'existait pas. Les collections activées sont proposées sur la
+boutique avec leur nombre de produits et figurent au plan du site.
+
+### Comment publier mes conditions, retours, livraison et mentions légales ?
+
+Cinq pages politiques sont prévues : conditions générales de vente,
+politique de confidentialité, retours et remboursements, livraison et
+mentions légales. Saisissez votre propre texte pour chaque page que vous
+voulez afficher, puis activez-la : elle apparaît alors sur votre boutique
+(pied de page) et au plan du site. Aucun texte n'est pré-rempli à votre
+place, et une page activée sans texte ne peut pas être publiée. Pensez à
+relire vos textes quand vos conditions changent : la date de mise à jour de
+chaque page est enregistrée automatiquement.
+
 ## Comptes clients et avis produits de la boutique en ligne
 
 ### Comment mes clients se connectent-ils à ma boutique ?
