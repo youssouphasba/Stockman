@@ -34,6 +34,7 @@ import GuideHost from '../../onboarding/GuideHost';
 import { useGuideRunState } from '../../onboarding/guideStore';
 import { getStarterNavigationRedirect, getStarterRoute, isEcommerceWorkspaceAccount, isStarterShopkeeper as usesStarterNavigation } from '../../utils/accountRouting';
 import { hasPlatformModule } from '../../utils/access';
+import { publicShopUrl } from '../../utils/ecommerceDomain';
 
 function TabLayoutInner() {
   const { t, i18n } = useTranslation();
@@ -469,9 +470,9 @@ function TabLayoutInner() {
     setOpeningEcommerceSite(true);
     try {
       const site = await ecommerceApi.getSite();
-      if (site?.enabled && site?.site_url) {
-        const separator = site.site_url.includes('?') ? '&' : '?';
-        await Linking.openURL(`${site.site_url}${separator}preview=1`);
+      const publicUrl = publicShopUrl(site);
+      if (site?.enabled && publicUrl) {
+        await Linking.openURL(`${publicUrl}?preview=1`);
       }
     } catch (error: any) {
       Alert.alert(t('common.error'), error?.message || t('tabs_layout.impossible_d_ouvrir_le_site_e'));

@@ -107,3 +107,11 @@ export function formatCheckedAt(value: string | null | undefined, now = new Date
   const sameDay = date.toDateString() === now.toDateString();
   return sameDay ? tr('checked_today', 'Dernière vérification à {{time}}', { time }) : tr('checked_on', 'Dernière vérification le {{date}} à {{time}}', { date: `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`, time });
 }
+export function publicShopUrl(site: DomainSite | null | undefined): string {
+  if (!site) return '';
+  if (site.custom_domain && site.domain_status === 'verified') return `https://${site.custom_domain}`;
+  const raw = site.stockman_site_url || site.site_url || '';
+  const legacy = raw.match(/^https?:\/\/app\.stockman\.pro\/shop\/([a-z0-9-]+)\/?$/i);
+  if (legacy) return `https://${legacy[1].toLowerCase()}.stockman.pro`;
+  return raw.replace(/\/$/, '');
+}

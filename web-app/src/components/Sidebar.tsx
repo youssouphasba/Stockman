@@ -38,6 +38,7 @@ import {
     GraduationCap,
 } from 'lucide-react';
 import Image from 'next/image';
+import { publicShopUrl } from '../lib/ecommerceDomain';
 import { useTranslation } from 'react-i18next';
 import { getAccessContext, hasPlatformModule } from '../utils/access';
 import { isRestaurantSector } from '../../../shared/restaurant';
@@ -452,8 +453,9 @@ export default function Sidebar({
         setOpeningEcommerceSite(true);
         try {
             const site = await ecommerceApi.getSite();
-            if (site?.enabled && site?.site_url) {
-                const url = new URL(site.site_url);
+            const publicUrl = publicShopUrl(site);
+            if (site?.enabled && publicUrl) {
+                const url = new URL(publicUrl);
                 url.searchParams.set('preview', '1');
                 window.open(url.toString(), '_blank', 'noopener,noreferrer');
             }
