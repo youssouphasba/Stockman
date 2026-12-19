@@ -30,7 +30,7 @@
       "denkma_title": "Denkma delivery",
       "denkma_description": "For stores in Senegal using CFA francs (XOF), open Delivery in the site settings to connect a Denkma Pro account or create one if the option is available. Once the account is approved, top up your transport balance in Denkma. For a Denkma delivery, confirm the payment, mark the parcel as ready, then give the displayed code to the courier. You can track the shipment in the order.",
       "stripe_title": "Stripe online payments",
-      "stripe_description": "For stores located in the euro area that sell in euros, open the site settings under Payment, then connect your Stripe Express account and choose your payment methods (card, wallets, local methods; SEPA and Klarna optional). Customers’ money goes directly to your Stripe account, Stockman takes 0% commission and Stripe charges its fees depending on the method used. Payment confirmation is automatic, sometimes delayed by several days for SEPA Direct Debit: nothing to confirm by hand, and do not ship before confirmation. From an order paid online, you can refund all or part of the amount; if a dispute is opened, respond in your Stripe dashboard.",
+      "stripe_description": "For stores located in the euro area that sell in euros, open the site settings under Payment, then connect your Stripe Express account and choose your payment methods, grouped with the essentials first (Visa/Mastercard card, French CB network in France, wallets; the rest folded by group, SEPA and Klarna optional). Customers’ money goes directly to your Stripe account, Stockman takes 0% commission and Stripe charges its fees depending on the method used. Payment confirmation is automatic, sometimes delayed by several days for SEPA Direct Debit: nothing to confirm by hand, and do not ship before confirmation. From an order paid online, you can refund all or part of the amount; if a dispute is opened, respond in your Stripe dashboard.",
       "boxtal_title": "Boxtal delivery",
       "boxtal_description": "Open the “Delivery” section of the site settings, then follow the Boxtal steps: create your free Boxtal account, turn on deferred payment by direct debit (required for the API), create an API v3 application in the developer area and paste your keys into Stockman. Then enter your sender address, usual parcel, parcel-point or home-delivery offers and your delivery fees, and turn delivery on. Shipping costs are charged to your Boxtal account. For each order, create the label from the order, print it, drop off the parcel and track its delivery; a return label can also be created. Next to each offer, the indicative Boxtal cost excl. tax by weight band is shown when it is public (“Boxtal rate not public” otherwise); if your customer fees are below the estimated cost of a chosen offer, a non-blocking warning shows the difference at your expense."
     }
@@ -1489,7 +1489,7 @@
       },
       "q24": {
         "q": "How do Stripe online payments work?",
-        "a": "In your online store settings, under Payment, connect your Stripe Express account: sign-up and identity verification happen on Stripe’s secure site. You then choose your payment methods (card, wallets, local methods; SEPA and Klarna optional), your customers pay on Stripe’s secure page and the money goes directly to your Stripe account and Stockman takes 0% commission (Stripe charges its own fees). Refunds, partial or full, are made from the order; disputes are handled in your Stripe dashboard. Disconnecting Stripe from Stockman does not close your Stripe account."
+        "a": "In your online store settings, under Payment, connect your Stripe Express account: sign-up and identity verification happen on Stripe’s secure site. You then choose your payment methods, grouped with the essentials first (Visa/Mastercard card, French CB network for a store in France, wallets; the rest is folded by group, SEPA and Klarna optional), your customers pay on Stripe’s secure page and the money goes directly to your Stripe account and Stockman takes 0% commission (Stripe charges its own fees). Refunds, partial or full, are made from the order; disputes are handled in your Stripe dashboard. Disconnecting Stripe from Stockman does not close your Stripe account."
       }
     },
     "faq_title": "FREQUENT QUESTIONS",
@@ -7335,6 +7335,19 @@
     "payouts_pending": "Payouts to your bank: waiting for Stripe’s approval.",
     "methods_title": "Payment methods offered to your customers",
     "methods_hint": "Choose which methods your customers see on the Stripe payment page. Stripe deducts each method's fees from your takings; Stockman takes 0%.",
+    "methods_summary": "Enabled for your customers: {{methods}}",
+    "group_essentials": "Essentials",
+    "group_deferred": "Instalments or deferred payment",
+    "group_bank": "Bank transfer and direct debit",
+    "group_local": "Local methods from other countries",
+    "group_other": "Other methods",
+    "method_label_card": "Bank card (Visa, Mastercard…)",
+    "method_label_cartes_bancaires": "Cartes Bancaires (French CB network)",
+    "method_help_card": "Visa, Mastercard and other international cards.",
+    "method_help_cartes_bancaires": "French network: most French cards carry both CB and Visa or Mastercard, and the customer chooses the network at checkout. Stripe does not promise lower CB fees.",
+    "method_country": "Country: {{country}}",
+    "open_dashboard_shop": "Open my Stripe space — {{shop}}",
+    "dashboard_choose_hint": "The Stripe header shows Stockman, the platform: this is still your store’s space. If Stripe asks you to choose an account, choose your store, not Stockman.",
     "methods_loading": "Loading your payment methods…",
     "methods_error": "Could not load your payment methods right now.",
     "methods_save_error": "Could not change this payment method right now.",

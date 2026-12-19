@@ -103,6 +103,11 @@ export default function Home() {
         window.sessionStorage.setItem('stockman_pending_import_text', '1');
         return 'inventory';
       }
+      // Retour Stripe (inscription ou tableau de bord) : rouvrir Réglages,
+      // où Boutique en ligne → Paiement resynchronise le statut.
+      if (new URLSearchParams(window.location.search).has('stripe_connect')) {
+        return 'settings';
+      }
       const hash = window.location.hash.replace('#', '');
       if (hash.startsWith('web-login=')) return 'dashboard';
       if (hash) return sanitizeTab(hash);
@@ -147,7 +152,9 @@ export default function Home() {
         window.history.replaceState(
           { tab: pendingImport ? 'inventory' : currentTab },
           '',
-          pendingImport ? '?action=import_text#inventory' : `#${currentTab}`,
+          // Garder la requête (retour Stripe, paiement d'abonnement...) :
+          // les écrans concernés la lisent puis la nettoient eux-mêmes.
+          pendingImport ? '?action=import_text#inventory' : `${window.location.search}#${currentTab}`,
         );
       }
     }

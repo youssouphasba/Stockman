@@ -2410,6 +2410,7 @@ export type StripeConnectStatus = {
     platform_configured?: boolean;
     livemode: boolean | null;
     country: string;
+    shop_name?: string | null;
     country_code?: string;
     currency: string;
     // Commission Stockman : 0 %. Les frais Stripe restent à la charge du commerçant.
@@ -2446,6 +2447,9 @@ export type StripePaymentMethod = {
     preference?: string | null;
     warning?: string | null;
     warning_code?: string | null;
+    // Regroupement commerçant calculé par le serveur selon le pays de la boutique.
+    group?: string;
+    country?: string | null;
 };
 
 export type StripePaymentMethods = {
@@ -2628,10 +2632,10 @@ export const ecommerce = {
         request<StripeConnectStatus>('/ecommerce/stripe-connect/account', { method: 'POST' }),
     // Lien d'inscription ou de reprise hébergé par Stripe (crée le compte au besoin).
     createStripeOnboardingLink: () =>
-        request<StripeConnectLink>('/ecommerce/stripe-connect/onboarding-link', { method: 'POST' }),
+        request<StripeConnectLink>('/ecommerce/stripe-connect/onboarding-link', { method: 'POST', body: { origin: 'web' } }),
     // Lien vers l'espace Stripe du commerçant (versements, litiges, documents).
     createStripeDashboardLink: () =>
-        request<StripeConnectLink>('/ecommerce/stripe-connect/dashboard-link', { method: 'POST' }),
+        request<StripeConnectLink>('/ecommerce/stripe-connect/dashboard-link', { method: 'POST', body: { origin: 'web' } }),
     // Proposer ou retirer le paiement en ligne dans la boutique, sans déconnecter le compte Stripe.
     setStripeConnectEnabled: (enabled: boolean) =>
         request<StripeConnectStatus>('/ecommerce/stripe-connect/enabled', { method: 'PUT', body: { enabled } }),

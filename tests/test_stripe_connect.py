@@ -24,6 +24,7 @@ from services.stripe_connect_service import (  # noqa: E402
     StripeConnectError,
     StripeConnectService,
     amount_to_minor,
+    payment_method_group,
 )
 
 NOW = datetime(2026, 12, 17, 20, 0, tzinfo=timezone.utc)
@@ -359,14 +360,59 @@ class StripeConnectTest(unittest.TestCase):
         self.assertNotIn("display_name", params)
 
     def test_onboarding_and_dashboard_links(self):
+        # Départ web : retour à la racine réelle de l'application connectée,
+        # jamais /settings (aucune route web, 404 constaté le 19 déc. 2026).
         onboarding = run(self.service.onboarding_link(self.account, self.owner))
         self.assertTrue(onboarding["url"].startswith("https://connect.stripe.com/"))
         params = self.gateway.account_link_calls[-1]
         self.assertEqual(params["use_case"]["type"], "account_onboarding")
         self.assertEqual(params["use_case"]["account_onboarding"]["collection_options"]["fields"], "eventually_due")
-        dashboard = run(self.service.dashboard_link(self.account))
+        self.assertEqual(
+            params["use_case"]["account_onboarding"]["return_url"],
+            "https://app.stockman.pro/?stripe_connect=return",
+        )
+        self.assertEqual(
+            params["use_case"]["account_onboarding"]["refresh_url"],
+            "https://app.stockman.pro/?stripe_connect=refresh",
+        )
+        dashboard = run(self.service.dashboard_link(self.account, origin="web"))
         self.assertTrue(dashboard["url"].startswith("https://"))
+        # Lien demandé pour le compte connecté de la boutique, jamais la plateforme.
+        self.assertEqual(self.gateway.account_link_calls[-1]["account"], "acct_test_stockman")
+        self.assertEqual(dashboard["status"]["shop_name"], "Boutique Test")
         self.assertEqual(self.gateway.account_link_calls[-1]["use_case"]["type"], "account_dashboard")
+        self.assertEqual(
+            self.gateway.account_link_calls[-1]["use_case"]["account_dashboard"]["refresh_url"],
+            "https://app.stockman.pro/?stripe_connect=dashboard_refresh",
+        )
+
+        # Départ mobile : retour dans l'application par le lien profond signé,
+        # sur Réglages → Boutique en ligne, pour les trois retours Stripe.
+        signed = []
+        self.service.signed_link_builder = lambda deeplink, purpose: (
+            signed.append((deeplink, purpose))
+            or f"https://app.stockman.pro/api/open-app?t=signed-{purpose}"
+        )
+        run(self.service.onboarding_link(self.account, self.owner, origin="mobile"))
+        params = self.gateway.account_link_calls[-1]["use_case"]["account_onboarding"]
+        self.assertEqual(params["return_url"], "https://app.stockman.pro/api/open-app?t=signed-stripe_connect_return")
+        self.assertEqual(params["refresh_url"], "https://app.stockman.pro/api/open-app?t=signed-stripe_connect_refresh")
+        run(self.service.dashboard_link(self.account, origin="mobile"))
+        self.assertEqual(
+            self.gateway.account_link_calls[-1]["use_case"]["account_dashboard"]["refresh_url"],
+            "https://app.stockman.pro/api/open-app?t=signed-stripe_connect_dashboard_refresh",
+        )
+        self.assertEqual(signed, [
+            ("stockman:///settings?section=storeEcommerce&stripe_connect=return", "stripe_connect_return"),
+            ("stockman:///settings?section=storeEcommerce&stripe_connect=refresh", "stripe_connect_refresh"),
+            ("stockman:///settings?section=storeEcommerce&stripe_connect=dashboard_refresh", "stripe_connect_dashboard_refresh"),
+        ])
+        for call in self.gateway.account_link_calls:
+            self.assertNotIn("/settings?", str(call))
+
+        # Origine fermée : jamais d'URL libre fournie par le client.
+        with self.assertRaises(StripeConnectError):
+            run(self.service.dashboard_link(self.account, origin="https://example.com"))
 
     def test_eligibility_and_platform_switch(self):
         senegal = {**self.account, "country_code": "SN", "currency": "XOF"}
@@ -701,8 +747,23 @@ class StripeConnectTest(unittest.TestCase):
              "bancontact", "ideal", "sepa_debit", "klarna", "xyz_pay"],
         )
         by_id = {method["id"]: method for method in view["methods"]}
-        self.assertEqual(by_id["card"]["label"], "Carte bancaire")
+        self.assertEqual(by_id["card"]["label"], "Carte bancaire (Visa, Mastercard…)")
+        self.assertEqual(by_id["cartes_bancaires"]["label"], "Cartes Bancaires (réseau CB français)")
         self.assertEqual(by_id["ideal"]["label"], "iDEAL | Wero")
+        # Regroupement commerçant, boutique en France : essentiels visibles,
+        # moyens locaux des autres pays repliés avec leur pays.
+        self.assertEqual(by_id["card"]["group"], "essentials")
+        self.assertEqual(by_id["cartes_bancaires"]["group"], "essentials")
+        self.assertEqual(by_id["cartes_bancaires"]["country"], "FR")
+        self.assertEqual(by_id["apple_pay"]["group"], "essentials")
+        self.assertEqual(by_id["klarna"]["group"], "deferred")
+        self.assertEqual(by_id["sepa_debit"]["group"], "bank")
+        self.assertEqual((by_id["bancontact"]["group"], by_id["bancontact"]["country"]), ("local", "BE"))
+        self.assertEqual((by_id["ideal"]["group"], by_id["ideal"]["country"]), ("local", "NL"))
+        self.assertEqual(by_id["xyz_pay"]["group"], "other")
+        # Le moyen local du pays de la boutique rejoint les essentiels.
+        self.assertEqual(payment_method_group("bancontact", "BE"), "essentials")
+        self.assertEqual(payment_method_group("cartes_bancaires", "BE"), "local")
         self.assertEqual(by_id["xyz_pay"]["label"], "xyz_pay")
         self.assertTrue(by_id["bancontact"]["enabled"])
         self.assertTrue(by_id["bancontact"]["available"])
@@ -784,7 +845,7 @@ class StripeConnectTest(unittest.TestCase):
         self.assertIsNone(view["updated_at"])
         self.assertIsNone(view["updated_by"])
         by_id = {method["id"]: method for method in view["methods"]}
-        self.assertEqual(by_id["card"]["label"], "Carte bancaire")
+        self.assertEqual(by_id["card"]["label"], "Carte bancaire (Visa, Mastercard…)")
         self.assertIn("différée", by_id["sepa_debit"]["warning"])
         # La lecture ne crée aucun réglage : le défaut vaut « tout activé ».
         self.assertIsNone(run(self.db.app_settings.find_one({"key": "global"}, {"_id": 0})))
@@ -1391,6 +1452,22 @@ class StripeConnectRoutesTest(unittest.TestCase):
         self.assertEqual(response.headers["cache-control"], "no-store, max-age=0")
         response = self.client.post("/api/ecommerce/stripe-connect/onboarding-link", headers=headers)
         self.assertEqual(response.status_code, 200)
+        # Origine mobile acceptée et transmise ; origine libre rejetée (422).
+        self.service.signed_link_builder = lambda deeplink, purpose: f"https://app.stockman.pro/api/open-app?t={purpose}"
+        response = self.client.post(
+            "/api/ecommerce/stripe-connect/onboarding-link",
+            headers=headers, json={"origin": "mobile"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            self.gateway.account_link_calls[-1]["use_case"]["account_onboarding"]["return_url"],
+            "https://app.stockman.pro/api/open-app?t=stripe_connect_return",
+        )
+        response = self.client.post(
+            "/api/ecommerce/stripe-connect/onboarding-link",
+            headers=headers, json={"origin": "https://example.com"},
+        )
+        self.assertEqual(response.status_code, 422)
         response = self.client.post("/api/ecommerce/stripe-connect/dashboard-link", headers=headers)
         self.assertEqual(response.status_code, 403)
         response = self.client.post(

@@ -49,8 +49,8 @@ COUNTRY_LOCALES: Dict[str, str] = {
 # Tout autre moyen présent dans la configuration Stripe du commerçant est aussi renvoyé,
 # pour qu'il puisse le couper : seuls les libellés connus sont traduits.
 PAYMENT_METHOD_LABELS: Dict[str, str] = {
-    "card": "Carte bancaire",
-    "cartes_bancaires": "Cartes Bancaires",
+    "card": "Carte bancaire (Visa, Mastercard…)",
+    "cartes_bancaires": "Cartes Bancaires (réseau CB français)",
     "apple_pay": "Apple Pay",
     "google_pay": "Google Pay",
     "link": "Link",
@@ -72,6 +72,40 @@ PAYMENT_METHOD_LABELS: Dict[str, str] = {
     "klarna": "Klarna",
 }
 PAYMENT_METHOD_ORDER = list(PAYMENT_METHOD_LABELS)
+# Regroupement commerçant : les essentiels visibles, le reste replié. Un moyen
+# local du pays de la boutique rejoint les essentiels ; les moyens locaux des
+# autres pays restent accessibles dans leur groupe, pays indiqué. L'admin
+# garde la matrice complète, sans regroupement.
+PAYMENT_METHOD_COUNTRIES: Dict[str, str] = {
+    "cartes_bancaires": "FR",
+    "bancontact": "BE",
+    "ideal": "NL",
+    "eps": "AT",
+    "giropay": "DE",
+    "bizum": "ES",
+    "blik": "PL",
+    "mb_way": "PT",
+    "multibanco": "PT",
+    "p24": "PL",
+    "satispay": "IT",
+}
+PAYMENT_METHOD_GROUPS: Dict[str, str] = {
+    "card": "essentials",
+    "apple_pay": "essentials",
+    "google_pay": "essentials",
+    "link": "essentials",
+    "paypal": "essentials",
+    "klarna": "deferred",
+    "alma": "deferred",
+    "sepa_debit": "bank",
+}
+
+
+def payment_method_group(method: str, country_code: str = "") -> str:
+    country = PAYMENT_METHOD_COUNTRIES.get(method)
+    if country:
+        return "essentials" if country == str(country_code or "").strip().upper() else "local"
+    return PAYMENT_METHOD_GROUPS.get(method, "other")
 # Moyens que Stripe refuse dans ``excluded_payment_method_types`` d'une session Checkout :
 # Apple Pay et Google Pay suivent la carte en Checkout hébergé, Link se masque via
 # ``wallet_options``. Les couper au niveau plateforme verrouille donc l'écran commerçant,
@@ -292,11 +326,13 @@ class StripeConnectService:
         gateway_factory: Optional[Callable[[str], Any]] = None,
         clock: Callable[[], datetime] = _now,
         admin_alert: Optional[Callable[[str, str, str], Any]] = None,
+        signed_link_builder: Optional[Callable[[str, str], str]] = None,
     ):
         self.db = db
         self.gateway_factory = gateway_factory or (lambda secret: StripeGateway(secret))
         self.clock = clock
         self.admin_alert = admin_alert
+        self.signed_link_builder = signed_link_builder
 
     async def _alert_admin(self, event_type: str, detail: str, dedupe: str) -> None:
         if not self.admin_alert:
@@ -443,6 +479,21 @@ class StripeConnectService:
             or "https://app.stockman.pro"
         ).rstrip("/")
 
+    def _stripe_return_url(self, origin: str, action: str) -> str:
+        # Origine fermée, jamais une URL libre fournie par le client. Le web
+        # connecté vit à la racine (aucune route /settings) ; le mobile repart
+        # dans l'application par le lien profond signé existant (30 jours par
+        # défaut, largement assez pour une inscription Stripe).
+        if origin not in {"mobile", "web"} or action not in {"return", "refresh", "dashboard_refresh"}:
+            raise StripeConnectError("Origine de retour Stripe invalide.", 422, "invalid_return_origin")
+        if origin == "mobile" and self.signed_link_builder:
+            deeplink = (
+                "stockman:///settings?section=storeEcommerce"
+                f"&stripe_connect={action}"
+            )
+            return self.signed_link_builder(deeplink, f"stripe_connect_{action}")
+        return f"{self._web_base_url()}/?stripe_connect={action}"
+
     @staticmethod
     def _account_country(account_doc: Mapping[str, Any]) -> str:
         return str(account_doc.get("country_code") or "").strip().upper()
@@ -541,6 +592,11 @@ class StripeConnectService:
             "configured": configured,
             "livemode": doc_livemode if connected else mode,
             "country": country,
+            # Nom réel de la boutique, pour libeller l'espace Stripe du commerçant
+            # sans ambiguïté avec le compte plateforme Stockman.
+            "shop_name": _clean_text(
+                account_doc.get("ecommerce_site_name") or account_doc.get("business_name"), 80
+            ) or None,
             "currency": "EUR",
             "commission_percent": 0,
             "fees_collector": "stripe",
@@ -907,24 +963,23 @@ class StripeConnectService:
             raise StripeConnectError("Stripe a renvoyé un autre compte.", 502, "stripe_account_mismatch")
         return await self._store_stripe_account(account_doc, connect_doc, stripe_account)
 
-    async def onboarding_link(self, account_doc: Mapping[str, Any], owner_doc: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    async def onboarding_link(self, account_doc: Mapping[str, Any], owner_doc: Optional[Mapping[str, Any]] = None, origin: str = "web") -> Dict[str, Any]:
         doc = await self.create_or_resume_account(account_doc, owner_doc)
-        base = self._web_base_url()
         params = {
             "account": doc["stripe_account_id"],
             "use_case": {
                 "type": "account_onboarding",
                 "account_onboarding": {
                     "collection_options": {"fields": "eventually_due", "future_requirements": "include"},
-                    "return_url": f"{base}/settings?stripe_connect=return",
-                    "refresh_url": f"{base}/settings?stripe_connect=refresh",
+                    "return_url": self._stripe_return_url(origin, "return"),
+                    "refresh_url": self._stripe_return_url(origin, "refresh"),
                 },
             },
         }
         link = _as_dict(await _maybe_await(self._gateway_for(account_doc, doc).create_account_link(params)))
         return self._link_view(link, doc, account_doc)
 
-    async def dashboard_link(self, account_doc: Mapping[str, Any]) -> Dict[str, Any]:
+    async def dashboard_link(self, account_doc: Mapping[str, Any], origin: str = "web") -> Dict[str, Any]:
         doc = await self.get_connect_doc(account_doc)
         if not doc or not doc.get("stripe_account_id"):
             raise StripeConnectError("Aucun compte Stripe n'est encore connecté.", 409, "not_connected")
@@ -932,7 +987,7 @@ class StripeConnectService:
             "account": doc["stripe_account_id"],
             "use_case": {
                 "type": "account_dashboard",
-                "account_dashboard": {"refresh_url": f"{self._web_base_url()}/settings?stripe_connect=dashboard_refresh"},
+                "account_dashboard": {"refresh_url": self._stripe_return_url(origin, "dashboard_refresh")},
             },
         }
         link = _as_dict(await _maybe_await(self._gateway_for(account_doc, doc).create_account_link(params)))
@@ -1007,6 +1062,8 @@ class StripeConnectService:
                 {
                     "id": method,
                     "label": PAYMENT_METHOD_LABELS[method],
+                    "group": payment_method_group(method),
+                    "country": PAYMENT_METHOD_COUNTRIES.get(method),
                     "enabled": policy[method],
                     "warning": PAYMENT_METHOD_WARNINGS.get(method),
                     "warning_code": method if method in PAYMENT_METHOD_WARNINGS else None,
@@ -1086,6 +1143,7 @@ class StripeConnectService:
         cls,
         configuration: Mapping[str, Any],
         platform_policy: Optional[Mapping[str, bool]] = None,
+        country_code: str = "",
     ) -> Dict[str, Any]:
         policy = platform_policy or {}
         entries = cls._method_entries(configuration)
@@ -1104,6 +1162,8 @@ class StripeConnectService:
                 {
                     "id": method,
                     "label": PAYMENT_METHOD_LABELS.get(method, method),
+                    "group": payment_method_group(method, country_code),
+                    "country": PAYMENT_METHOD_COUNTRIES.get(method),
                     # Coupé par l'admin Stockman pour toutes les boutiques : verrouillé ici,
                     # même si la préférence Stripe du commerçant reste activée.
                     "platform_enabled": platform_enabled,
@@ -1153,7 +1213,9 @@ class StripeConnectService:
         configuration = await self._default_payment_method_configuration(
             gateway, str(doc["stripe_account_id"])
         )
-        return self._payment_methods_view(configuration, await self.platform_methods_policy())
+        return self._payment_methods_view(
+            configuration, await self.platform_methods_policy(), self._account_country(account_doc)
+        )
 
     async def set_payment_method(
         self, account_doc: Mapping[str, Any], method: str, enabled: bool
@@ -1165,7 +1227,7 @@ class StripeConnectService:
         stripe_account_id = str(doc["stripe_account_id"])
         configuration = await self._default_payment_method_configuration(gateway, stripe_account_id)
         policy = await self.platform_methods_policy()
-        view = self._payment_methods_view(configuration, policy)
+        view = self._payment_methods_view(configuration, policy, self._account_country(account_doc))
         current = next((item for item in view["methods"] if item["id"] == method_id), None)
         if current is None:
             raise StripeConnectError(
@@ -1218,7 +1280,7 @@ class StripeConnectService:
         )
         if not updated.get("id") or not self._method_entries(updated):
             updated = await self._default_payment_method_configuration(gateway, stripe_account_id)
-        return self._payment_methods_view(updated, policy)
+        return self._payment_methods_view(updated, policy, self._account_country(account_doc))
 
     # ------------------------------------------------------------------ checkout
     @staticmethod

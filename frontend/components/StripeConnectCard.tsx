@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Linking, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Switch, Text, TouchableOpacity, View } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import { ecommerce, type StripeConnectStatus, type StripePaymentMethod } from '../services/api';
@@ -26,7 +28,9 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
   const [busy, setBusy] = useState<string | null>(null);
   const [methods, setMethods] = useState<StripePaymentMethod[] | null>(null);
   const [methodsError, setMethodsError] = useState(false);
+  const [openMethodGroups, setOpenMethodGroups] = useState<Record<string, boolean>>({});
   const mountedRef = useRef(true);
+  const params = useLocalSearchParams<{ stripe_connect?: string }>();
 
   useEffect(() => {
     mountedRef.current = true;
@@ -53,7 +57,9 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
 
   // Au retour du navigateur (inscription ou tableau de bord Stripe), l'état est relu chez Stripe.
   useEffect(() => {
-    void load(false);
+    // Retour Stripe à froid (application rouverte par le lien profond) :
+    // relire l'état chez Stripe tout de suite, sans attendre un focus.
+    void load(Boolean(params.stripe_connect));
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'active') void load(true);
     });
@@ -75,8 +81,15 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
         ? await ecommerce.createStripeDashboardLink()
         : await ecommerce.createStripeOnboardingLink();
       if (link.status && mountedRef.current) setStatus(link.status);
-      if (!link.url || !link.url.startsWith('https://')) throw new Error('invalid_stripe_link');
-      await Linking.openURL(link.url);
+      // Seul un lien hébergé par Stripe s'ouvre, en HTTPS.
+      let stripeHost = '';
+      try { stripeHost = new URL(link.url).hostname; } catch { stripeHost = ''; }
+      if (!link.url.startsWith('https://') || (stripeHost !== 'stripe.com' && !stripeHost.endsWith('.stripe.com'))) {
+        throw new Error('invalid_stripe_link');
+      }
+      // Navigateur intégré : évite que l'application Stripe du téléphone
+      // intercepte le lien et affiche un autre compte déjà connecté.
+      await WebBrowser.openBrowserAsync(link.url);
     } catch (error: any) {
       onFeedback(
         error?.message && error.message !== 'invalid_stripe_link'
@@ -162,6 +175,52 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
   const tone = toneColor(view.tone);
   const text = { color: colors.text, fontSize: FontSize.sm, lineHeight: 20 };
   const muted = styles.settingDesc;
+
+  // Liste raccourcie : résumé, essentiels visibles, autres groupes repliés.
+  // Le regroupement et le pays viennent du serveur, selon le pays de la boutique.
+  const methodLabel = (method: StripePaymentMethod) =>
+    t(`stripe_connect.method_label_${method.id}`, { defaultValue: method.label });
+  const methodGroups = ['essentials', 'deferred', 'bank', 'local', 'other']
+    .map((group) => ({ group, items: (methods || []).filter((method) => (method.group || 'other') === group) }))
+    .filter((entry) => entry.items.length > 0);
+  const enabledMethodLabels = (methods || [])
+    .filter((method) => method.enabled && method.platform_enabled !== false)
+    .map(methodLabel);
+  const renderMethod = (method: StripePaymentMethod) => {
+    const platformDisabled = method.platform_enabled === false;
+    const help = method.id === 'card' || method.id === 'cartes_bancaires'
+      ? t(`stripe_connect.method_help_${method.id}`)
+      : null;
+    return (
+      <View key={method.id} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48, opacity: platformDisabled || !method.overridable ? 0.55 : 1 }}>
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.xs }}>
+            <Text style={styles.settingLabel}>{methodLabel(method)}</Text>
+            {platformDisabled ? <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} /> : null}
+          </View>
+          {help ? <Text style={muted}>{help}</Text> : null}
+          {method.country ? <Text style={muted}>{t('stripe_connect.method_country', { country: method.country })}</Text> : null}
+          {platformDisabled ? (
+            <Text style={muted}>{t('stripe_connect.method_platform_disabled')}</Text>
+          ) : method.warning ? (
+            <Text style={[muted, { color: colors.warning }]}>{t(`stripe_connect.method_warning_${method.warning_code || method.id}`, { defaultValue: method.warning })}</Text>
+          ) : !method.overridable ? (
+            <Text style={muted}>{t('stripe_connect.method_locked')}</Text>
+          ) : method.enabled && !method.available ? (
+            <Text style={muted}>{t('stripe_connect.method_pending')}</Text>
+          ) : null}
+        </View>
+        <Switch
+          value={!platformDisabled && Boolean(method.enabled)}
+          onValueChange={(value) => void toggleMethod(method, value)}
+          disabled={Boolean(busy) || !canEdit || !method.overridable || platformDisabled}
+          accessibilityLabel={methodLabel(method)}
+          trackColor={{ false: colors.divider, true: colors.primary + '66' }}
+          thumbColor={!platformDisabled && method.enabled ? colors.primary : colors.textMuted}
+        />
+      </View>
+    );
+  };
 
   const primaryButton = (label: string, kind: 'connect' | 'onboarding') => (
     <TouchableOpacity
@@ -256,38 +315,34 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
                 </View>
               ) : methodsError ? (
                 <Text style={[muted, { color: colors.warning }]}>{t('stripe_connect.methods_error')}</Text>
-              ) : (methods || []).map((method) => {
-                // Moyen coupé au niveau plateforme par Stockman : verrouillé, et ce libellé
-                // passe avant l'avertissement SEPA/Klarna, qui ne concerne qu'un moyen actif.
-                const platformDisabled = method.platform_enabled === false;
-                return (
-                <View key={method.id} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48, opacity: platformDisabled || !method.overridable ? 0.55 : 1 }}>
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.xs }}>
-                      <Text style={styles.settingLabel}>{method.label}</Text>
-                      {platformDisabled ? <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} /> : null}
-                    </View>
-                    {platformDisabled ? (
-                      <Text style={muted}>{t('stripe_connect.method_platform_disabled')}</Text>
-                    ) : method.warning ? (
-                      <Text style={[muted, { color: colors.warning }]}>{t(`stripe_connect.method_warning_${method.warning_code || method.id}`, { defaultValue: method.warning })}</Text>
-                    ) : !method.overridable ? (
-                      <Text style={muted}>{t('stripe_connect.method_locked')}</Text>
-                    ) : method.enabled && !method.available ? (
-                      <Text style={muted}>{t('stripe_connect.method_pending')}</Text>
-                    ) : null}
-                  </View>
-                  <Switch
-                    value={!platformDisabled && Boolean(method.enabled)}
-                    onValueChange={(value) => void toggleMethod(method, value)}
-                    disabled={Boolean(busy) || !canEdit || !method.overridable || platformDisabled}
-                    accessibilityLabel={method.label}
-                    trackColor={{ false: colors.divider, true: colors.primary + '66' }}
-                    thumbColor={!platformDisabled && method.enabled ? colors.primary : colors.textMuted}
-                  />
-                </View>
-                );
-              })}
+              ) : (
+                <>
+                  {enabledMethodLabels.length > 0 ? (
+                    <Text style={muted}>{t('stripe_connect.methods_summary', { methods: enabledMethodLabels.join(', ') })}</Text>
+                  ) : null}
+                  {methodGroups.map(({ group, items }) => {
+                    const open = group === 'essentials' || Boolean(openMethodGroups[group]);
+                    return (
+                      <View key={group} style={{ gap: Spacing.xs }}>
+                        {group === 'essentials' ? (
+                          <Text style={[styles.settingLabel, { fontWeight: '700' }]}>{t(`stripe_connect.group_${group}`)}</Text>
+                        ) : (
+                          <TouchableOpacity
+                            accessibilityRole="button"
+                            accessibilityState={{ expanded: open }}
+                            onPress={() => setOpenMethodGroups((current) => ({ ...current, [group]: !open }))}
+                            style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                          >
+                            <Text style={[styles.settingLabel, { fontWeight: '700' }]}>{t(`stripe_connect.group_${group}`)} ({items.length})</Text>
+                            <Ionicons name={open ? 'chevron-up-outline' : 'chevron-down-outline'} size={18} color={colors.textMuted} />
+                          </TouchableOpacity>
+                        )}
+                        {open ? items.map(renderMethod) : null}
+                      </View>
+                    );
+                  })}
+                </>
+              )}
             </View>
           ) : null}
 
@@ -303,10 +358,11 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
                   ? <ActivityIndicator color={colors.primary} />
                   : <Ionicons name="open-outline" size={16} color={colors.primary} />}
                 <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>
-                  {busy === 'dashboard' ? t('stripe_connect.opening') : t('stripe_connect.open_dashboard')}
+                  {busy === 'dashboard' ? t('stripe_connect.opening') : status.shop_name ? t('stripe_connect.open_dashboard_shop', { shop: status.shop_name }) : t('stripe_connect.open_dashboard')}
                 </Text>
               </TouchableOpacity>
             ) : null}
+            {view.canOpenDashboard ? <Text style={[muted, { flexBasis: '100%' }]}>{t('stripe_connect.dashboard_choose_hint')}</Text> : null}
             <TouchableOpacity
               accessibilityRole="button"
               disabled={Boolean(busy)}
