@@ -153,6 +153,7 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
     // Retour de la page de paiement Stripe (?stripe_checkout=return|cancelled). Ce paramètre
     // ne prouve rien : seul l'état relu auprès du serveur dit si la commande est payée.
     const [stripeReturn, setStripeReturn] = useState<StripeCheckoutReturn>(null);
+    const [omReturn, setOmReturn] = useState<'success' | 'cancelled' | null>(null);
     const [startingCheckout, setStartingCheckout] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -170,6 +171,17 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
         // Le paramètre a servi : on le retire de l'adresse pour qu'un rechargement ou un
         // partage de lien ne rejoue pas un faux retour de paiement.
         params.delete('stripe_checkout');
+        const query = params.toString();
+        window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+    }, [enabled]);
+
+    useEffect(() => {
+        if (!enabled) return;
+        const params = new URLSearchParams(window.location.search);
+        const value = params.get('om_status');
+        if (value !== 'success' && value !== 'cancelled') return;
+        setOmReturn(value);
+        params.delete('om_status'); params.delete('om_order');
         const query = params.toString();
         window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
     }, [enabled]);
@@ -236,14 +248,14 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
             }
         };
         void refresh();
-        const timer = window.setInterval(refresh, stripeReturn === 'return' ? 3000 : POLL_MS);
+        const timer = window.setInterval(refresh, (stripeReturn === 'return' || omReturn === 'success') ? 3000 : POLL_MS);
         document.addEventListener('visibilitychange', refresh);
         return () => {
             stopped = true;
             window.clearInterval(timer);
             document.removeEventListener('visibilitychange', refresh);
         };
-    }, [merge, orderId, save, settled, slug, stripeReturn, token]);
+    }, [merge, orderId, save, settled, slug, stripeReturn, omReturn, token]);
 
     const declare = useCallback(async () => {
         // Une commande payée en ligne se confirme chez Stripe, jamais par une déclaration du client.
@@ -355,6 +367,7 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
         // Aperçu privé : la commande gardée sur l'appareil n'est ni lue ni payée.
         preview: !enabled,
         stripeReturn,
+        omReturn,
         startStripeCheckout,
         startingCheckout,
         checkoutError,
@@ -740,6 +753,11 @@ export function OrderPaymentPanel({ state, options, variant, format, preview, on
                 <p className={s.amount}>{amount}</p>
             </div>
 
+            {state.omReturn === 'success' && placed.status !== 'paid' ? (
+                <p role="status" className={s.box}>Orange Money vous a ramené ici. Nous confirmons votre paiement : la confirmation s’affichera sur cette page toute seule, ne payez pas une deuxième fois.</p>
+            ) : state.omReturn === 'cancelled' ? (
+                <p role="status" className={s.box}>Paiement Orange Money annulé : cette tentative n’a rien débité. Votre commande est gardée, vous pouvez réessayer.</p>
+            ) : null}
             {cancelled ? (
                 <p role="status" className={s.error}>{placed.cancellationReason === 'unpaid_expired'
                     ? 'Cette commande a été annulée car le paiement n’est pas arrivé dans le délai : les articles réservés ont été remis en vente. Vous pouvez commander à nouveau.'

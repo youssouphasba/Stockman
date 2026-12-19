@@ -108,6 +108,9 @@ export default function Home() {
       if (new URLSearchParams(window.location.search).has('stripe_connect')) {
         return 'settings';
       }
+      // Retour Orange Money commerçant : rouvrir l'écran d'origine (abonnement ou caisse).
+      const omFlow = new URLSearchParams(window.location.search).get('om_flow');
+      if (omFlow === 'subscription' || omFlow === 'pos') return omFlow;
       const hash = window.location.hash.replace('#', '');
       if (hash.startsWith('web-login=')) return 'dashboard';
       if (hash) return sanitizeTab(hash);
@@ -1094,6 +1097,12 @@ export default function Home() {
               </div>
               <div ref={pageScrollRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto overscroll-y-contain">
                 <div className="shrink-0">
+                  {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('om_status') === 'success' && (
+                    <p role="status" className="border-b border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-200">Retour Orange Money : nous confirmons votre paiement, ne payez pas une deuxième fois.</p>
+                  )}
+                  {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('om_status') === 'cancelled' && (
+                    <p role="status" className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">Paiement Orange Money annulé : rien n’a été débité.</p>
+                  )}
                   <TrialBanner onNavigateToSubscription={() => setActiveTab('subscription')} userRole={user?.role} />
                   <p className="flex items-start gap-2 border-b border-white/10 px-4 py-2 text-sm text-slate-200 lg:hidden">
                     <Monitor size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
