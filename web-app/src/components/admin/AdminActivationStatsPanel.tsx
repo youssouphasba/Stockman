@@ -353,6 +353,21 @@ export default function AdminActivationStatsPanel({ showToast, onOpenUser }: Pro
                         </Card>
                     </div>
 
+                    <Card title="Connexions IA (MCP/API)">
+                        <dl className="grid gap-2 text-sm text-slate-300 sm:grid-cols-2 lg:grid-cols-4">
+                            <div className="flex justify-between gap-3"><dt>Interrupteur plateforme</dt><dd className="font-bold text-white">{data.ai_connector?.enabled ? 'Ouvert' : 'Fermé'}</dd></div>
+                            <div className="flex justify-between gap-3"><dt>Connexions actives</dt><dd className="font-bold text-white">{data.ai_connector?.connections_active || 0}</dd></div>
+                            <div className="flex justify-between gap-3"><dt>Appels (30 jours)</dt><dd className="font-bold text-white">{data.ai_connector?.calls_30d || 0}</dd></div>
+                            <div className="flex justify-between gap-3"><dt>Écritures (30 jours)</dt><dd className="font-bold text-white">{data.ai_connector?.writes_30d || 0}</dd></div>
+                            <div className="flex justify-between gap-3"><dt>Refus (30 jours)</dt><dd className="font-bold text-white">{data.ai_connector?.denied_30d || 0}</dd></div>
+                            <div className="flex justify-between gap-3"><dt>Erreurs (30 jours)</dt><dd className="font-bold text-white">{data.ai_connector?.errors_30d || 0}</dd></div>
+                        </dl>
+                        <p className="mt-3 text-xs text-slate-500">
+                            Agrégats seulement, sans donnée de commerçant. L’interrupteur se règle dans Modules,
+                            section Connexions IA.
+                        </p>
+                    </Card>
+
                     <Card title="Marketing des boutiques — segments et actions">
                         <p className="text-sm text-slate-300">{data.marketing?.privacy_fr} Disponibilités par pays vérifiées le 18 décembre 2026.</p>
                         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

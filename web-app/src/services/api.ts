@@ -32,6 +32,8 @@ const NON_CACHEABLE_GET_PREFIXES = [
     '/ecommerce/boxtal',
     '/ecommerce/marketing',
     '/admin/marketing',
+    '/ai-connector',
+    '/admin/ai-connector',
     '/auth/',
     '/demo/session',
     '/demo/session/',
@@ -164,6 +166,8 @@ const ONLINE_ONLY_MUTATION_PREFIXES = [
     '/ecommerce/boxtal',
     '/ecommerce/marketing',
     '/admin/marketing',
+    '/ai-connector',
+    '/admin/ai-connector',
     '/subscription/sync',
     '/ai/',
 ];
@@ -398,6 +402,8 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
     // Boxtal : clés API du commerçant, étiquettes et suivi toujours frais, jamais de cache ni de
     // file hors ligne (une étiquette rejouée plus tard serait facturée deux fois sur son compte).
     if (endpoint.startsWith('/ecommerce/boxtal') || endpoint.includes('/boxtal/')) return performRequest<T>(endpoint, options);
+    // Connexions IA : consentement et révocation toujours frais, jamais rejoués hors ligne.
+    if (endpoint.startsWith('/ai-connector') || endpoint.startsWith('/admin/ai-connector')) return performRequest<T>(endpoint, options);
 
     if (method === 'GET') {
         if (!online) {
@@ -3928,6 +3934,76 @@ export type WhatsAppMessage = {
     created_at: string;
 };
 
+// Connecteur IA : le commerçant autorise un client IA par OAuth, boutique par
+// boutique et droit par droit. Aucun jeton n'est jamais renvoyé à cette interface.
+export type AiConnectorScope = {
+    scope: string;
+    label_fr: string;
+    label_en: string;
+    write: boolean;
+    available: boolean;
+};
+export type AiConnectorStatus = {
+    enabled: boolean;
+    mcp_url: string;
+    authorization_server: string;
+    stores: Array<{ store_id: string | null; name: string; city?: string | null; country?: string | null; currency?: string | null }>;
+    active_store_id?: string | null;
+    denkma_linked: boolean;
+    scopes: AiConnectorScope[];
+    client?: { client_id: string; client_name: string; client_uri?: string | null; logo_uri?: string | null } | null;
+};
+export type AiConnection = {
+    connection_id: string;
+    client_id: string;
+    client_name: string;
+    client_uri?: string | null;
+    store_id?: string | null;
+    store_name?: string | null;
+    scopes: string[];
+    status: string;
+    created_at?: string | null;
+    last_used_at?: string | null;
+    revoked_at?: string | null;
+};
+export type AiConnectorActivity = {
+    call_id: string;
+    connection_id: string;
+    client_name: string;
+    store_id?: string | null;
+    tool: string;
+    write: boolean;
+    status: string;
+    object_ids: string[];
+    created_at?: string | null;
+};
+export type AdminAiConnector = {
+    enabled: boolean;
+    mcp_url: string;
+    authorization_server: string;
+    connections_active: number;
+    connections_revoked: number;
+    connections_30d: number;
+    calls_30d: number;
+    writes_30d: number;
+    errors_30d: number;
+    denied_30d: number;
+    top_tools_30d: Array<{ tool: string; calls: number }>;
+    updated_at?: string | null;
+    updated_by?: string | null;
+};
+
+export const aiConnections = {
+    getStatus: (clientId?: string) =>
+        request<AiConnectorStatus>(`/ai-connector/status${clientId ? `?client_id=${encodeURIComponent(clientId)}` : ''}`),
+    list: () => request<{ connections: AiConnection[] }>('/ai-connector/connections'),
+    activity: (limit = 50) => request<{ activity: AiConnectorActivity[] }>(`/ai-connector/activity?limit=${limit}`),
+    revoke: (connectionId: string) =>
+        request<{ revoked: boolean }>(`/ai-connector/connections/${encodeURIComponent(connectionId)}`, { method: 'DELETE' }),
+    consent: (data: Record<string, unknown>) =>
+        request<{ redirect_url: string }>('/ai-connector/oauth/consent', { method: 'POST', body: data }),
+};
+
 export const admin = {
     getHealth: () => request<any>('/admin/health'),
     getGlobalStats: () => request<any>('/admin/stats'),
@@ -4084,6 +4160,8 @@ export const admin = {
     getAdsConnectionsPolicy: () => request<any>('/admin/marketing/ads-connections'),
     setAdsConnectionsPolicy: (providers: Record<string, boolean>) =>
         request<any>('/admin/marketing/ads-connections', { method: 'PUT', body: { providers } }),
+    getAiConnector: () => request<AdminAiConnector>('/admin/ai-connector'),
+    setAiConnector: (enabled: boolean) => request<AdminAiConnector>('/admin/ai-connector', { method: 'PUT', body: { enabled } }),
     getWhatsAppStatus: () => request<WhatsAppStatus>('/admin/whatsapp/status'),
     setWhatsAppSettings: (data: { enabled?: boolean; daily_cap?: number; per_user_daily_cap?: number; marketing_cap_per_user?: number }) =>
         request<{ settings: any; status: WhatsAppStatus }>('/admin/whatsapp/settings', { method: 'PUT', body: data }),

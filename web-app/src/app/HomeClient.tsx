@@ -259,6 +259,16 @@ export default function Home() {
   const hydrateAuthenticatedUser = useCallback((userData: any) => {
     setUser(userData);
     setIsLogged(true);
+    // Retour après connexion depuis l'écran de consentement IA : les paramètres
+    // OAuth sont conservés dans l'adresse, jamais dans un jeton côté navigateur.
+    if (!userData?.is_demo && typeof window !== 'undefined') {
+      const oauthReturn = sessionStorage.getItem('stockman_oauth_return');
+      if (oauthReturn?.startsWith('/oauth/authorize?')) {
+        sessionStorage.removeItem('stockman_oauth_return');
+        window.location.assign(oauthReturn);
+        return;
+      }
+    }
     const normalizedPlan = userData?.effective_plan || userData?.plan;
     const consultationOnly =
       userData?.role !== 'admin' &&
