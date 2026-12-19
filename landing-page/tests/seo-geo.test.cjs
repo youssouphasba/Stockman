@@ -36,4 +36,12 @@ assert.ok(!sitemap.includes('2026-04-17'), 'lastmod périmé');
 assert.ok(!sitemap.includes('/admin-leads'), 'page admin dans le sitemap');
 assert.ok(!sitemap.includes('/invite/'), 'invitation dans le sitemap');
 
+const fr = fs.readFileSync(path.join(root, 'public', 'locales', 'fr.json'), 'utf8');
+assert.ok(!fr.includes('Stockman SAS'), 'mention SAS interdite');
+assert.ok(fr.includes('entreprise individuelle Youssoupha Saer Ba'), 'entreprise individuelle absente des mentions');
+assert.ok(llms.includes('entreprise individuelle Youssoupha Saer Ba'), 'entreprise individuelle absente du llms.txt');
+const org = graph.find((item) => item['@type'] === 'Organization');
+assert.strictEqual(org.legalName, 'Youssoupha Saer Ba');
+assert.strictEqual(org.taxID, '102 141 876');
+
 console.log('seo-geo: OK');
