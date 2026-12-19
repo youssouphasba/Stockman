@@ -959,7 +959,6 @@ export default function SettingsScreen() {
     }
   }
 
-  const ecommerceStoreName = storeList.find((store) => store.store_id === ecommerceDraft.store_id)?.name || '';
   const ecommerceDirty = !!ecommerceSite && Object.keys(buildEcommerceSettingsUpdate(ecommerceSite, ecommerceDraft)).length > 0;
   const ecommerceContactCount = [ecommerceDraft.contact_email, ecommerceDraft.contact_phone, ecommerceDraft.whatsapp_phone, ecommerceDraft.contact_address]
     .filter((value) => (value || '').trim()).length;
@@ -1286,8 +1285,9 @@ export default function SettingsScreen() {
 
           <EcommerceStep
             title={t('settings_screen.produits_affiches')}
-            summary={`${ecommerceStoreName ? `${ecommerceStoreName} · ` : ''}${ecommerceDraft.show_out_of_stock_products ? t('settings_screen.ruptures_affichees') : t('settings_screen.ruptures_masquees')} · ${ecommerceDraft.show_stock_quantity !== false ? t('settings_screen.stock_affiche') : t('settings_screen.stock_masque')}`}
+            summary={`${ecommerceDraft.show_out_of_stock_products ? t('settings_screen.ruptures_affichees') : t('settings_screen.ruptures_masquees')} · ${ecommerceDraft.show_stock_quantity !== false ? t('settings_screen.stock_affiche') : t('settings_screen.stock_masque')}`}
             icon="pricetags-outline"
+            guide={{ todo: "Choisissez ce que vos clients voient.", where: "Page boutique et fiches produits.", impact: "Évite les commandes de produits indisponibles." }}
             open={ecommerceStep === 'products'}
             onToggle={() => toggleEcommerceStep('products')}
             styles={styles}
@@ -1344,22 +1344,11 @@ export default function SettingsScreen() {
             </View>
           </EcommerceStep>
 
-          <EcommerceStep
-            title={t('collections_policies.step_title')}
-            summary={t('collections_policies.step_summary')}
-            icon="albums-outline"
-            open={ecommerceStep === 'collections-policies'}
-            onToggle={() => toggleEcommerceStep('collections-policies')}
-            styles={styles}
-            colors={colors}
-          >
-            <CollectionsPoliciesCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} />
-          </EcommerceStep>
-
-          <EcommerceStep
+<EcommerceStep
             title={t('settings_screen.apparence')}
             summary={ecommerceSite.model_name ? t('settings_screen.model_named', { name: ecommerceSite.model_name }) : t('settings_screen.modele_couleurs_textes_et_images')}
             icon="color-palette-outline"
+            guide={{ todo: "Personnalisez modèle, couleurs et textes.", where: "Page d'accueil de votre boutique.", impact: "Une boutique claire inspire confiance." }}
             open={ecommerceStep === 'appearance'}
             onToggle={() => toggleEcommerceStep('appearance')}
             styles={styles}
@@ -1380,49 +1369,12 @@ export default function SettingsScreen() {
             />
           </EcommerceStep>
 
-          <EcommerceStep
-            title={t('settings_screen.referencement_google')}
-            summary={(ecommerceDraft.seo_title || '').trim() ? ecommerceDraft.seo_title : t('settings_screen.seo_automatique')}
-            icon="search-outline"
-            open={ecommerceStep === 'seo'}
-            onToggle={() => toggleEcommerceStep('seo')}
-            styles={styles}
-            colors={colors}
-          >
-            <Text style={styles.settingDesc}>{t('settings_screen.seo_explication')}</Text>
-            <Text style={ecommerceFieldLabel}>{t('settings_screen.seo_titre')} · {(ecommerceDraft.seo_title || '').length}/120</Text>
-            <TextInput
-              style={styles.input}
-              value={ecommerceDraft.seo_title || ''}
-              maxLength={120}
-              onChangeText={(value) => setEcommerceDraft((draft: any) => ({ ...draft, seo_title: value }))}
-              placeholder={ecommerceSite.site_name || ecommerceSite.store_name || t('settings_screen.seo_titre_placeholder')}
-              placeholderTextColor={colors.textMuted}
-              accessibilityLabel={t('settings_screen.seo_titre')}
-            />
-            <Text style={ecommerceFieldLabel}>{t('settings_screen.seo_description')} · {(ecommerceDraft.seo_description || '').length}/320</Text>
-            <TextInput
-              style={[styles.input, { minHeight: 76, textAlignVertical: 'top' }]}
-              value={ecommerceDraft.seo_description || ''}
-              maxLength={320}
-              multiline
-              onChangeText={(value) => setEcommerceDraft((draft: any) => ({ ...draft, seo_description: value }))}
-              placeholder={t('settings_screen.seo_description_placeholder')}
-              placeholderTextColor={colors.textMuted}
-              accessibilityLabel={t('settings_screen.seo_description')}
-            />
-            <View style={{ borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: '#ffffff', padding: 14, gap: 4 }}>
-              <Text numberOfLines={1} style={{ color: '#64748b', fontSize: 12 }}>{ecommerceSite.site_url}</Text>
-              <Text numberOfLines={1} style={{ color: '#1a0dab', fontSize: 16, fontWeight: '500' }}>{(ecommerceDraft.seo_title || '').trim() || ecommerceSite.site_name || ecommerceSite.store_name || t('settings_screen.seo_titre_placeholder')}</Text>
-              <Text numberOfLines={2} style={{ color: '#475569', fontSize: 13, lineHeight: 18 }}>{(ecommerceDraft.seo_description || '').trim() || ecommerceSite.welcome_message || t('settings_screen.seo_description_placeholder')}</Text>
-            </View>
-          </EcommerceStep>
-
-          <EcommerceStep
+<EcommerceStep
             title={t('settings_screen.coordonnees')}
             summary={ecommerceContactSummary}
             incomplete={ecommerceContactCount === 0}
             icon="call-outline"
+            guide={{ todo: "Ajoutez e-mail, téléphone et adresse.", where: "Pied de page et page contact.", impact: "Vos clients peuvent vous joindre." }}
             open={ecommerceStep === 'contact'}
             onToggle={() => toggleEcommerceStep('contact')}
             styles={styles}
@@ -1470,11 +1422,12 @@ export default function SettingsScreen() {
             />
           </EcommerceStep>
 
-          <EcommerceStep
+<EcommerceStep
             title={t('settings_screen.livraison')}
             summary={boxtalReady || ecommerceSite?.boxtal_delivery ? t('boxtal_settings.state_active') : (ecommerceDraft.delivery_info || '').trim() ? t('settings_screen.consignes_renseignees') : t('settings_screen.consignes_a_completer')}
             incomplete={!boxtalReady && !ecommerceSite?.boxtal_delivery && !(ecommerceDraft.delivery_info || '').trim()}
             icon="bicycle-outline"
+            guide={{ todo: "Indiquez zones, délais et frais.", where: "Panier et commande.", impact: "Moins de questions et d'abandons." }}
             open={ecommerceStep === 'delivery'}
             onToggle={() => toggleEcommerceStep('delivery')}
             styles={styles}
@@ -1495,11 +1448,12 @@ export default function SettingsScreen() {
             <ShippingPromotionsCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} />
           </EcommerceStep>
 
-          <EcommerceStep
+<EcommerceStep
             title={t('settings_screen.paiement')}
             summary={ecommercePaymentSummary || t('settings_screen.a_completer')}
             incomplete={!ecommercePaymentSummary}
             icon="wallet-outline"
+            guide={{ todo: "Activez les moyens que vous acceptez.", where: "Étape de paiement de la commande.", impact: "Vos clients paient sans vous appeler." }}
             open={ecommerceStep === 'payment'}
             onToggle={() => toggleEcommerceStep('payment')}
             styles={styles}
@@ -1509,10 +1463,11 @@ export default function SettingsScreen() {
             <StripeConnectCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} />
           </EcommerceStep>
 
-          <EcommerceStep
+<EcommerceStep
             title={t('settings_screen.nom_de_domaine')}
             summary={ecommerceSite.custom_domain || 'Adresse Stockman'}
             icon="link-outline"
+            guide={{ todo: "Gardez l'adresse Stockman ou connectez votre domaine.", where: "Adresse que vous partagez à vos clients.", impact: "Votre marque, facile à retenir." }}
             open={ecommerceStep === 'domain'}
             onToggle={() => toggleEcommerceStep('domain')}
             styles={styles}
@@ -1521,10 +1476,24 @@ export default function SettingsScreen() {
             <EcommerceDomainCard site={ecommerceSite} canEdit={canManageStoreSettings} styles={styles} onSiteChange={handleDomainChange} onFeedback={showFeedback} />
           </EcommerceStep>
 
-          <EcommerceStep
+<EcommerceStep
+            title={t('collections_policies.step_title')}
+            summary="Optionnel · à créer si utile"
+            icon="albums-outline"
+            guide={{ todo: "Regroupez vos produits ; écrivez vos conditions.", where: "Menu, pages collections, pied de page.", impact: "Navigation claire, règles visibles avant la commande." }}
+            open={ecommerceStep === 'collections-policies'}
+            onToggle={() => toggleEcommerceStep('collections-policies')}
+            styles={styles}
+            colors={colors}
+          >
+            <CollectionsPoliciesCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} />
+          </EcommerceStep>
+
+<EcommerceStep
             title="Comptes clients et avis"
-            summary="Connexion par code e-mail, commandes, adresses, avis modérés"
+            summary="Comptes et avis à régler"
             icon="people-outline"
+            guide={{ todo: "Activez les comptes ; modérez les avis.", where: "Compte client et fiches produits.", impact: "Fidélité et confiance, avis sous votre contrôle." }}
             open={ecommerceStep === 'customer-accounts'}
             onToggle={() => toggleEcommerceStep('customer-accounts')}
             styles={styles}
@@ -1533,10 +1502,51 @@ export default function SettingsScreen() {
             <CustomerAccountsCard canEdit={canManageStoreSettings} onFeedback={showFeedback} />
           </EcommerceStep>
 
-          <EcommerceStep
+<EcommerceStep
+            title={t('settings_screen.referencement_google')}
+            summary={(ecommerceDraft.seo_title || '').trim() || (ecommerceDraft.seo_description || '').trim() ? 'Personnalisé' : 'Automatique · rien à faire'}
+            icon="search-outline"
+            guide={{ todo: "Laissez en automatique ou personnalisez.", where: "Google et aperçus WhatsApp/Facebook.", impact: "Votre boutique est plus facile à trouver." }}
+            open={ecommerceStep === 'seo'}
+            onToggle={() => toggleEcommerceStep('seo')}
+            styles={styles}
+            colors={colors}
+          >
+            <Text style={styles.settingDesc}>Vide = automatique depuis votre boutique. Remplissez seulement pour personnaliser.</Text>
+            <Text style={ecommerceFieldLabel}>{t('settings_screen.seo_titre')} · {(ecommerceDraft.seo_title || '').trim() ? `${(ecommerceDraft.seo_title || '').length}/120` : 'Automatique'}</Text>
+            <TextInput
+              style={styles.input}
+              value={ecommerceDraft.seo_title || ''}
+              maxLength={120}
+              onChangeText={(value) => setEcommerceDraft((draft: any) => ({ ...draft, seo_title: value }))}
+              placeholder={ecommerceSite.site_name || ecommerceSite.store_name || t('settings_screen.seo_titre_placeholder')}
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel={t('settings_screen.seo_titre')}
+            />
+            <Text style={ecommerceFieldLabel}>{t('settings_screen.seo_description')} · {(ecommerceDraft.seo_description || '').trim() ? `${(ecommerceDraft.seo_description || '').length}/320` : 'Automatique'}</Text>
+            <TextInput
+              style={[styles.input, { minHeight: 76, textAlignVertical: 'top' }]}
+              value={ecommerceDraft.seo_description || ''}
+              maxLength={320}
+              multiline
+              onChangeText={(value) => setEcommerceDraft((draft: any) => ({ ...draft, seo_description: value }))}
+              placeholder={t('settings_screen.seo_description_placeholder')}
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel={t('settings_screen.seo_description')}
+            />
+            <Text style={ecommerceFieldLabel}>Aperçu dans Google</Text>
+            <View style={{ borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: '#ffffff', padding: 14, gap: 4 }}>
+              <Text numberOfLines={1} style={{ color: '#64748b', fontSize: 12 }}>{ecommerceSite.site_url}</Text>
+              <Text numberOfLines={1} style={{ color: '#1a0dab', fontSize: 16, fontWeight: '500' }}>{(ecommerceDraft.seo_title || '').trim() || ecommerceSite.site_name || ecommerceSite.store_name || t('settings_screen.seo_titre_placeholder')}</Text>
+              <Text numberOfLines={2} style={{ color: '#475569', fontSize: 13, lineHeight: 18 }}>{(ecommerceDraft.seo_description || '').trim() || ecommerceSite.welcome_message || t('settings_screen.seo_description_placeholder')}</Text>
+            </View>
+          </EcommerceStep>
+
+<EcommerceStep
             title="Marketing & suivi"
-            summary="Pixels, flux catalogue, paniers abandonnés, conversion"
+            summary="Optionnel · vos comptes publicitaires"
             icon="megaphone-outline"
+            guide={{ todo: "Connectez vos comptes, ou laissez fermé.", where: "Votre boutique, après consentement du visiteur.", impact: "Mesurer visites et commandes ; le budget reste chez vous." }}
             open={ecommerceStep === 'marketing'}
             onToggle={() => toggleEcommerceStep('marketing')}
             styles={styles}

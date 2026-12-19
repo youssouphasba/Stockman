@@ -55,19 +55,24 @@ export default function CustomerAccountsPanel({ canEdit, readOnlyMessage, onNoti
 
     return (
         <div className="space-y-6">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-300">
-                <p>
-                    {report.customer_accounts} compte(s) client créé(s) sur votre boutique ·{' '}
-                    {report.counts.pending} avis en attente · {report.counts.approved} publié(s)
-                    {report.summary.average != null ? ` · note moyenne ${report.summary.average}/5` : ''}.
-                </p>
-                <p className="mt-2">
-                    Aucun avis n&apos;est publié sans votre accord, sauf les achats vérifiés si vous
-                    activez la publication automatique ci-dessous. L&apos;e-mail de vos clients ne
-                    s&apos;affiche jamais dans les avis.
-                </p>
-                {!canEdit && readOnlyMessage && <p className="mt-2 font-semibold text-amber-200">{readOnlyMessage}</p>}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {([
+                    ['Comptes clients', String(report.customer_accounts)],
+                    ['Avis en attente', String(report.counts.pending)],
+                    ['Avis publiés', String(report.counts.approved)],
+                    ...(report.summary.average != null ? [['Note moyenne', `${report.summary.average}/5`] as const] : []),
+                ] as const).map(([title, value]) => (
+                    <div key={title} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                        <p className="text-2xl font-black text-white">{value}</p>
+                        <p className="mt-1 text-sm text-slate-400">{title}</p>
+                    </div>
+                ))}
             </div>
+            <details className="text-sm leading-6 text-slate-300">
+                <summary className="cursor-pointer font-bold text-primary">En savoir plus</summary>
+                <p className="mt-2">Aucun avis publié sans votre accord, sauf achats vérifiés si vous activez la publication automatique. L&apos;e-mail des clients ne s&apos;affiche jamais.</p>
+                {!canEdit && readOnlyMessage && <p className="mt-2 font-semibold text-amber-200">{readOnlyMessage}</p>}
+            </details>
 
             <section aria-label="Réglages des comptes clients et des avis" className="space-y-3">
                 {TOGGLES.map(([key, label, hint]) => (
@@ -82,12 +87,14 @@ export default function CustomerAccountsPanel({ canEdit, readOnlyMessage, onNoti
                             className="mt-1 h-6 w-6 shrink-0 accent-emerald-500" />
                     </label>
                 ))}
-                <button type="button" disabled={!canEdit || busy}
-                    onClick={() => void act(() => ecommerceApi.updateCustomerAccountsSettings(settings),
-                        'Réglages des comptes clients et des avis enregistrés.')}
-                    className="rounded-xl bg-primary px-4 py-2.5 font-black text-white disabled:opacity-50">
-                    Enregistrer les réglages
-                </button>
+                {JSON.stringify(settings) !== JSON.stringify(report.settings) ? (
+                    <button type="button" disabled={!canEdit || busy}
+                        onClick={() => void act(() => ecommerceApi.updateCustomerAccountsSettings(settings),
+                            'Réglages des comptes clients et des avis enregistrés.')}
+                        className="rounded-xl bg-primary px-4 py-2.5 font-black text-white disabled:opacity-50">
+                        Enregistrer les modifications
+                    </button>
+                ) : <p className="text-sm text-slate-400">Aucune modification à enregistrer.</p>}
             </section>
 
             <section aria-label="Modération des avis" className="space-y-3">

@@ -42,13 +42,13 @@ function TextField({ label, value, onChange, disabled, hint, placeholder }: {
     );
 }
 
-function AreaField({ label, value, onChange, disabled, rows = 3 }: {
-    label: string; value: string; onChange: (next: string) => void; disabled?: boolean; rows?: number;
+function AreaField({ label, value, onChange, disabled, rows = 3, placeholder }: {
+    label: string; value: string; onChange: (next: string) => void; disabled?: boolean; rows?: number; placeholder?: string;
 }) {
     return (
         <label className="block text-xs font-semibold text-slate-600">
             {label}
-            <textarea value={value} rows={rows} disabled={disabled}
+            <textarea value={value} rows={rows} disabled={disabled} placeholder={placeholder}
                 onChange={(event) => onChange(event.target.value)} className={`${textareaClass} mt-1`} />
         </label>
     );
@@ -68,6 +68,9 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
     const [results, setResults] = useState<Record<string, CatalogProduct[]>>({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState<string | null>(null);
+    const [savedCollections, setSavedCollections] = useState('[]');
+    const [savedPolicies, setSavedPolicies] = useState('');
+    const [openCollectionId, setOpenCollectionId] = useState<string | null>(null);
     const searchTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
     const load = useCallback(async () => {
@@ -79,7 +82,10 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
             ]);
             const loaded = normalizeCollections(collectionsResult.collections);
             setCollections(loaded);
-            setPolicies(normalizePolicies(policiesResult.policies));
+            setSavedCollections(JSON.stringify(loaded));
+            const loadedPolicies = normalizePolicies(policiesResult.policies);
+            setPolicies(loadedPolicies);
+            setSavedPolicies(JSON.stringify(loadedPolicies));
             setCatalogCategories((categoriesResult || []).filter((item: any) => item?.category_id && item?.name));
             // Noms des produits déjà choisis, pour les afficher sans recherche.
             const wanted = [...new Set(loaded.flatMap((item) => item.product_ids))];
@@ -131,7 +137,9 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
         setSaving('collections');
         try {
             const result = await ecommerceApi.updateCollections(collectionsPayload(collections));
-            setCollections(normalizeCollections(result.collections));
+            const saved = normalizeCollections(result.collections);
+            setCollections(saved);
+            setSavedCollections(JSON.stringify(saved));
             onNotice('success', t('collections_policies.collections_saved'));
         } catch (error: any) {
             onNotice('error', error?.message || t('collections_policies.save_error'));
@@ -144,7 +152,9 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
         setSaving('policies');
         try {
             const result = await ecommerceApi.updatePolicies(policiesPayload(policies));
-            setPolicies(normalizePolicies(result.policies));
+            const saved = normalizePolicies(result.policies);
+            setPolicies(saved);
+            setSavedPolicies(JSON.stringify(saved));
             onNotice('success', t('collections_policies.policies_saved'));
         } catch (error: any) {
             onNotice('error', error?.message || t('collections_policies.save_error'));
@@ -174,20 +184,21 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
             >
                 <p className="text-xs leading-5 text-slate-500">{t('collections_policies.collections_help')}</p>
                 {collections.map((collection, index) => (
-                    <details key={collection.id} className="rounded-xl border border-slate-200">
+                    <details key={collection.id} open={openCollectionId === collection.id} className="rounded-xl border border-slate-200">
                         <summary className="flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2.5">
                             <span className="min-w-0 truncate text-sm font-bold text-slate-900">
-                                {collection.title.trim() || t('collections_policies.collection_untitled')}
+                                {collection.title.trim() || 'Brouillon sans titre'}
                                 <span className={`ml-2 text-xs font-semibold ${collection.enabled ? 'text-emerald-700' : 'text-slate-400'}`}>
                                     {collection.enabled ? t('collections_policies.collection_enabled') : t('collections_policies.collection_disabled')}
                                 </span>
                             </span>
-                            <span className="shrink-0 text-xs text-slate-500">
-                                {t('collections_policies.collection_summary', {
-                                    products: collection.product_ids.length,
-                                    categories: collection.category_ids.length,
-                                    template: t(`collections_policies.template_${collection.template}`).toLowerCase(),
-                                })}
+                            <span className="flex shrink-0 items-center gap-2">
+                                <span className="text-xs text-slate-500">
+                                    {!collection.title.trim() && !collection.product_ids.length && !collection.category_ids.length
+                                        ? 'Vide · à nommer ou supprimer'
+                                        : `${collection.product_ids.length} produit(s) · ${collection.category_ids.length} catégorie(s)`}
+                                </span>
+                                <span className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">{collection.title.trim() ? 'Modifier' : 'Nommer'}</span>
                             </span>
                         </summary>
                         <div className="space-y-3 border-t border-slate-100 px-3 py-3">
@@ -334,16 +345,18 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                     </details>
                 ))}
                 <button type="button" disabled={disabled}
-                    onClick={() => setCollections([...collections, newCollection(collections.length)])}
+                    onClick={() => { const created = newCollection(collections.length); setCollections([...collections, created]); setOpenCollectionId(created.id); }}
                     className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 disabled:opacity-40">
                     <Plus className="h-4 w-4" />{t('collections_policies.add_collection')}
                 </button>
-                <div>
-                    <button type="button" disabled={disabled || saving === 'collections'} onClick={() => void saveCollections()}
-                        className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">
-                        {saving === 'collections' ? t('collections_policies.saving') : t('collections_policies.save_collections')}
-                    </button>
-                </div>
+                {JSON.stringify(collections) !== savedCollections ? (
+                    <div>
+                        <button type="button" disabled={disabled || saving === 'collections'} onClick={() => void saveCollections()}
+                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">
+                            {saving === 'collections' ? t('collections_policies.saving') : 'Enregistrer les modifications'}
+                        </button>
+                    </div>
+                ) : <p className="text-xs text-slate-500">Aucune modification à enregistrer.</p>}
             </Section>
 
             <Section
@@ -361,8 +374,11 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                         <details key={key} className="rounded-xl border border-slate-200">
                             <summary className="flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2.5">
                                 <span className="text-sm font-bold text-slate-900">{t(`collections_policies.policy_${key}`)}</span>
-                                <span className={`text-xs font-semibold ${policy.enabled ? 'text-emerald-700' : 'text-slate-400'}`}>
-                                    {policy.enabled ? t('collections_policies.collection_enabled') : t('collections_policies.collection_disabled')}
+                                <span className="flex items-center gap-2">
+                                    <span className={`text-xs font-semibold ${policy.enabled ? 'text-emerald-700' : 'text-slate-400'}`}>
+                                        {policy.enabled ? 'Affichée dans le pied de page' : (policy.body.trim() ? 'Masquée' : 'À écrire')}
+                                    </span>
+                                    <span className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">{policy.body.trim() ? 'Modifier' : 'Écrire'}</span>
                                 </span>
                             </summary>
                             <div className="space-y-3 border-t border-slate-100 px-3 py-3">
@@ -375,7 +391,13 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                                     placeholder={t(`collections_policies.policy_${key}`)}
                                     onChange={(title) => patch({ title })} />
                                 <AreaField label={t('collections_policies.policy_body')} value={policy.body} disabled={disabled} rows={6}
+                                    placeholder="Collez ou écrivez votre texte ici…"
                                     onChange={(body) => patch({ body })} />
+                                <p className="text-xs text-slate-500">
+                                    {policy.enabled && policy.body.trim()
+                                        ? 'Aperçu : visible dans le pied de page de votre boutique.'
+                                        : 'Aperçu : pas encore visible. Écrivez le texte, activez, puis enregistrez.'}
+                                </p>
                                 {policy.updated_at && (
                                     <p className="text-xs text-slate-500">
                                         {t('collections_policies.policy_updated', {
@@ -387,12 +409,14 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                         </details>
                     );
                 })}
-                <div>
-                    <button type="button" disabled={disabled || saving === 'policies'} onClick={() => void savePolicies()}
-                        className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">
-                        {saving === 'policies' ? t('collections_policies.saving') : t('collections_policies.save_policies')}
-                    </button>
-                </div>
+                {JSON.stringify(policies) !== savedPolicies ? (
+                    <div>
+                        <button type="button" disabled={disabled || saving === 'policies'} onClick={() => void savePolicies()}
+                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">
+                            {saving === 'policies' ? t('collections_policies.saving') : 'Enregistrer les modifications'}
+                        </button>
+                    </div>
+                ) : <p className="text-xs text-slate-500">Aucune modification à enregistrer.</p>}
             </Section>
         </div>
     );

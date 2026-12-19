@@ -27,6 +27,7 @@ export default function CustomerAccountsCard({ canEdit, onFeedback }: Props) {
   const [filter, setFilter] = useState('pending');
   const [replies, setReplies] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -70,13 +71,23 @@ export default function CustomerAccountsCard({ canEdit, onFeedback }: Props) {
 
   return (
     <View style={{ gap: Spacing.md }}>
-      <Text style={muted}>
-        {report.customer_accounts} compte(s) client · {report.counts.pending} avis en attente ·{' '}
-        {report.counts.approved} publié(s)
-        {report.summary.average != null ? ` · note moyenne ${report.summary.average}/5` : ''}.
-        Aucun avis n&apos;est publié sans votre accord, sauf les achats vérifiés si vous activez
-        la publication automatique. L&apos;e-mail de vos clients ne s&apos;affiche jamais.
-      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
+        {([
+          ['Comptes clients', String(report.customer_accounts)],
+          ['Avis en attente', String(report.counts.pending)],
+          ['Avis publiés', String(report.counts.approved)],
+          ...(report.summary.average != null ? [['Note moyenne', `${report.summary.average}/5`] as const] : []),
+        ] as const).map(([title, value]) => (
+          <View key={title} style={{ flexGrow: 1, flexBasis: '45%', borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.md, padding: Spacing.md, gap: 2 }}>
+            <Text style={{ color: colors.text, fontSize: FontSize.lg, fontWeight: '800' }}>{value}</Text>
+            <Text style={muted}>{title}</Text>
+          </View>
+        ))}
+      </View>
+      <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: showDetails }} onPress={() => setShowDetails(!showDetails)}>
+        <Text style={{ color: colors.primary, fontWeight: '700' }}>{showDetails ? 'Masquer les détails' : 'En savoir plus'}</Text>
+      </TouchableOpacity>
+      {showDetails ? <Text style={muted}>Aucun avis publié sans votre accord, sauf achats vérifiés si vous activez la publication automatique. L&apos;e-mail des clients ne s&apos;affiche jamais.</Text> : null}
 
       {TOGGLES.map(([key, title, hint]) => (
         <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}>
@@ -92,12 +103,14 @@ export default function CustomerAccountsCard({ canEdit, onFeedback }: Props) {
           />
         </View>
       ))}
-      <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy}
-        style={[button, { backgroundColor: colors.primary, borderColor: colors.primary, opacity: !canEdit || busy ? 0.5 : 1 }]}
-        onPress={() => void act(() => ecommerce.updateCustomerAccountsSettings(settings),
-          'Réglages des comptes clients et des avis enregistrés.')}>
-        <Text style={{ color: '#fff', fontWeight: '800' }}>Enregistrer les réglages</Text>
-      </TouchableOpacity>
+      {JSON.stringify(settings) !== JSON.stringify(report.settings) ? (
+        <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy}
+          style={[button, { backgroundColor: colors.primary, borderColor: colors.primary, opacity: !canEdit || busy ? 0.5 : 1 }]}
+          onPress={() => void act(() => ecommerce.updateCustomerAccountsSettings(settings),
+            'Réglages des comptes clients et des avis enregistrés.')}>
+          <Text style={{ color: '#fff', fontWeight: '800' }}>Enregistrer les modifications</Text>
+        </TouchableOpacity>
+      ) : <Text style={muted}>Aucune modification à enregistrer.</Text>}
 
       <Text style={[label, { fontSize: FontSize.md }]}>Avis produits</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
