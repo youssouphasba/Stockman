@@ -81,7 +81,12 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
         ? await ecommerce.createStripeDashboardLink()
         : await ecommerce.createStripeOnboardingLink();
       if (link.status && mountedRef.current) setStatus(link.status);
-      if (!link.url || !link.url.startsWith('https://')) throw new Error('invalid_stripe_link');
+      // Seul un lien hébergé par Stripe s'ouvre, en HTTPS.
+      let stripeHost = '';
+      try { stripeHost = new URL(link.url).hostname; } catch { stripeHost = ''; }
+      if (!link.url.startsWith('https://') || (stripeHost !== 'stripe.com' && !stripeHost.endsWith('.stripe.com'))) {
+        throw new Error('invalid_stripe_link');
+      }
       // Navigateur intégré : évite que l'application Stripe du téléphone
       // intercepte le lien et affiche un autre compte déjà connecté.
       await WebBrowser.openBrowserAsync(link.url);

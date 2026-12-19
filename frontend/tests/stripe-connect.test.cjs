@@ -135,6 +135,7 @@ test('The settings card opens Stripe by link, refreshes on return and respects c
   // intercepter le lien et afficher un autre compte déjà connecté.
   assert.match(card, /WebBrowser\.openBrowserAsync\(link\.url\)/);
   assert.doesNotMatch(card, /Linking\.openURL/);
+  assert.match(card, /stripeHost !== 'stripe\.com' && !stripeHost\.endsWith\('\.stripe\.com'\)/);
   assert.match(card, /open_dashboard_shop', \{ shop: status\.shop_name \}/);
   assert.match(card, /dashboard_choose_hint/);
   assert.match(card, /AppState\.addEventListener\('change'/);
