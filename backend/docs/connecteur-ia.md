@@ -1,10 +1,39 @@
 # Connecteur IA de Stockman (MCP/API)
 
 Le commerçant peut autoriser un client IA, par exemple Claude, à travailler sur
-**une seule boutique**. L'adresse à donner au client IA est affichée dans
-**Réglages → Sécurité → Connexions IA** sur le web et dans **Réglages →
-Sécurité → Connexions IA** sur mobile. En production, le serveur MCP distant est
-`https://app.stockman.pro/api/mcp`.
+**une seule boutique**. L'écran **Réglages → Sécurité → Connexions IA**, sur le
+web comme sur mobile, présente trois cartes simples : **Claude**, **ChatGPT**
+et **Autre IA**, chacune avec son état (Connecté / Non connecté), les
+autorisations accordées et un bouton Déconnecter. Aucune adresse technique
+n'est affichée au commerçant ordinaire : elle ne se trouve que dans la carte
+« Autre IA », pour les utilisateurs avancés. En production, le serveur MCP
+distant est `https://app.stockman.pro/api/mcp`.
+
+## Parcours guidé Claude et ChatGPT
+
+Le bouton **Connecter** d'une carte ouvre un parcours en trois étapes. Stockman
+copie automatiquement l'adresse du connecteur et ouvre la bonne page ; le
+commerçant colle l'adresse, puis Stockman s'ouvre pour choisir la boutique et
+les droits. Ni Claude ni ChatGPT ne permettent une installation en un clic
+depuis Stockman : chacun exige son collage et sa propre confirmation, et
+l'écran le dit clairement.
+
+- **Claude** (parcours officiel vérifié le 19 décembre 2026) : connecteur
+  personnalisé par adresse, disponible sur les comptes Free, Pro, Max, Ultra,
+  Team et Enterprise ; un seul connecteur personnalisé en compte gratuit. Sur
+  Team et Enterprise, un responsable de l'organisation ajoute d'abord
+  Stockman, les membres se connectent ensuite. Si Claude demande comment il
+  s'identifie, choisir « Register automatically » : Stockman utilise
+  l'enregistrement dynamique OAuth.
+- **ChatGPT** (parcours officiel vérifié le 19 décembre 2026) : ajout depuis
+  **Plugins** sur le web uniquement, jamais depuis l'application mobile
+  ChatGPT. Selon le compte, la connexion peut être limitée à la lecture (Pro)
+  ou réservée aux administrateurs de l'espace de travail (Business,
+  Enterprise, Edu) ; si « Add custom MCP server » n'apparaît pas, le compte du
+  commerçant ne permet pas les connecteurs MCP personnalisés, et l'écran le
+  dit au lieu de promettre une connexion impossible.
+- **Autre IA** : l'adresse MCP et l'API équivalente, pour un autre assistant
+  ou pour la personne qui aide le commerçant.
 
 ## Ouverture
 
