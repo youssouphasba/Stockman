@@ -43,3 +43,25 @@ test('nom réservé : 404 sans relais', async () => {
   const response = await worker.fetch(new Request('https://admin.stockman.pro/'), {});
   assert.equal(response.status, 404);
 });
+
+test('adresses existantes : passage sans changement', async () => {
+  const originalFetch = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (request) => {
+    seen.push(request.url);
+    return new Response('ok', { status: 200 });
+  };
+  try {
+    for (const host of ['app.stockman.pro', 'www.stockman.pro', 'api.stockman.pro']) {
+      const response = await worker.fetch(new Request(`https://${host}/chemin`), {});
+      assert.equal(response.status, 200, host);
+    }
+    assert.deepEqual(seen, [
+      'https://app.stockman.pro/chemin',
+      'https://www.stockman.pro/chemin',
+      'https://api.stockman.pro/chemin',
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

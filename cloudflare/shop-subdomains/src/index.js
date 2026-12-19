@@ -38,7 +38,14 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const shop = resolveShop(url);
-    if (!shop) return new Response('Boutique introuvable', { status: 404 });
+    if (!shop) {
+      // La route wildcard *.stockman.pro/* voit aussi les adresses existantes :
+      // application, site et API passent sans changement vers leur origine.
+      if (['app.stockman.pro', 'www.stockman.pro', 'api.stockman.pro'].includes(url.hostname)) {
+        return fetch(request);
+      }
+      return new Response('Boutique introuvable', { status: 404 });
+    }
 
     const origin = (env.STOCKMAN_WEB_ORIGIN || 'https://app.stockman.pro').replace(/\/$/, '');
     const target = new URL(`${origin}${shop.path}`);

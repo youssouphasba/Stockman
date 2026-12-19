@@ -20,7 +20,7 @@ function loadServer() {
   const source = read('web-app/src/storefront/server.ts')
     .replace("import type { Metadata } from 'next';", '')
     .replace("import { headers } from 'next/headers';", 'const headers = async () => new Map();')
-    .replace("import { shopSlugFromSubdomain } from './subdomain';", 'const shopSlugFromSubdomain = () => null;')
+    .replace("import { RESERVED_SHOP_SUBDOMAINS, shopSlugFromSubdomain } from './subdomain';", 'const shopSlugFromSubdomain = () => null; const RESERVED_SHOP_SUBDOMAINS = new Set(["app", "www", "api"]);')
     .replace("import { findPolicy, isCollectionSlug, publicCollections } from './collections';", '')
     .replace("import type { StorefrontCollection, StorefrontPolicy, StorefrontProduct } from './types';", '')
     .replace("export { RESERVED_SHOP_SUBDOMAINS, shopSlugFromSubdomain } from './subdomain';", '');
