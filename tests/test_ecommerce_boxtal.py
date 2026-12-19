@@ -584,6 +584,57 @@ class BoxtalServiceTest(unittest.TestCase):
         self.assertEqual(webhook["tracking_code"], "TRK9")
         self.assertEqual(webhook["boxtal_status"], "DELIVERED")
 
+    def test_identifiant_jamais_reference_externe(self):
+        # Régression WEB-20261219-94477 : la référence commerçant présente
+        # dans content ne doit pas être stockée comme numéro Boxtal, sinon
+        # PDF/suivi/annulation renvoient ShippingOrderNotFoundException.
+        parsed = ecommerce_boxtal.parse_shipping_order({
+            "id": "bxt-vrai",
+            "content": {
+                "reference": "WEB-20261219-94477",
+                "shipment": {"id": "shipment-interne", "externalId": "WEB-20261219-94477"},
+            },
+        })
+        self.assertEqual(parsed["boxtal_order_id"], "bxt-vrai")
+        self.assertEqual(parsed["external_id"], "WEB-20261219-94477")
+        sans_id = ecommerce_boxtal.parse_shipping_order({"content": {
+            "reference": "WEB-20261219-94477",
+            "shipment": {"externalId": "WEB-20261219-94477"},
+        }})
+        self.assertIsNone(sans_id["boxtal_order_id"])
+        refusal = ecommerce_boxtal._refusal(
+            422, "ShippingOrderNotFoundException", "ShippingOrderNotFoundException")
+        self.assertEqual((refusal.status, refusal.code), (404, "boxtal_not_found"))
+
+    def test_environnement_fige_et_creation_relu(self):
+        account = self.ready()
+        order = self.make_order(account)
+        delivery = run(self.service.ship(account, order, {}))
+        self.assertEqual(delivery["boxtal_environment"], "sandbox")
+        self.assertEqual(delivery["boxtal_external_id"], "WEB-1")
+        self.assertIn("shipping_order", self.api.calls)
+        # Même si la connexion passe ensuite en production, la relecture de
+        # cette expédition sandbox reste sur la sandbox.
+        access, secret, environment = self.service._credentials_for(
+            account, {"boxtal_environment": "sandbox"})
+        self.assertEqual(environment, "sandbox")
+
+    def test_creation_introuvable_a_la_relecture_non_annoncee_prete(self):
+        account = self.ready()
+        order = self.make_order(account)
+        self.api.fail["shipping_order"] = BoxtalError(
+            404, "boxtal_not_found", "ShippingOrderNotFoundException")
+        delivery = run(self.service.ship(account, order, {}))
+        self.assertEqual(delivery["status"], "label_uncertain")
+        self.assertEqual(delivery["boxtal_order_id"], "bxt-1")
+        self.assertIsNone(delivery["label_url"])
+        # Annulation introuvable : non confirmée, jamais « done ».
+        self.api.fail["cancel_shipping_order"] = BoxtalError(
+            404, "boxtal_not_found", "ShippingOrderNotFoundException")
+        delivery = run(self.service.cancel_shipment(account, self.fresh_order()))
+        self.assertEqual(delivery["cancel_state"], "pending")
+        self.assertNotEqual(delivery["status"], "cancelled")
+
     def test_ship_succes_sans_numero_bloque_toute_recreation(self):
         account = self.ready()
         order = self.make_order(account)
