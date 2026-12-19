@@ -20,3 +20,7 @@ Après le correctif robots et le déploiement regroupé : soumettre `https://sto
 ## Fiches stores
 
 Textes préparés à valider par Youssoupha avant toute modification : nom, sous-titre, mots-clés et description alignés sur le site, sans promesse de canal indisponible selon le pays.
+
+## Identité légale
+
+Stockman Pro est le nom commercial de l’entreprise individuelle Youssoupha Saer Ba, immatriculée au RCS de Compiègne, SIREN 102 141 876, SIRET 102 141 876 00015, 19 Rue de Vez, 60800 Crépy-en-Valois. Ne jamais présenter Stockman comme une SAS.
