@@ -43,8 +43,9 @@ import { getAccessContext, hasPlatformModule } from '../utils/access';
 import { isRestaurantSector } from '../../../shared/restaurant';
 import type { UserPermissions } from '../services/api';
 import StaffPinSwitchModal from './StaffPinSwitchModal';
+import EcommerceStatsPanel from './EcommerceStatsPanel';
 import { KeyRound } from 'lucide-react';
-import { academy as academyApi, ecommerce as ecommerceApi, stores as storesApi, type EcommerceStats, type Store as StoreRecord } from '../services/api';
+import { academy as academyApi, ecommerce as ecommerceApi, stores as storesApi, type Store as StoreRecord } from '../services/api';
 import { useTheme } from '../contexts/ThemeContext';
 
 interface SidebarProps {
@@ -163,9 +164,7 @@ export default function Sidebar({
     const [openingEcommerceSite, setOpeningEcommerceSite] = useState(false);
     const [ecommerceSite, setEcommerceSite] = useState<{ site_url: string; enabled: boolean } | null>(null);
     const [ecommerceMenuOpen, setEcommerceMenuOpen] = useState(false);
-    const [ecommerceStats, setEcommerceStats] = useState<EcommerceStats | null>(null);
     const [ecommerceStatsOpen, setEcommerceStatsOpen] = useState(false);
-    const [ecommerceStatsLoading, setEcommerceStatsLoading] = useState(false);
 
     // Entrées communes (toujours visibles)
     const commonBottom: SidebarEntry[] = [
@@ -465,19 +464,17 @@ export default function Sidebar({
         }
     };
 
-    const openEcommerceStats = async () => {
+    const openEcommerceStats = () => {
         setEcommerceMenuOpen(false);
         setEcommerceStatsOpen(true);
-        setEcommerceStatsLoading(true);
-        try {
-            setEcommerceStats(await ecommerceApi.getStats());
-        } catch (error) {
-            console.error(error);
-            setEcommerceStats(null);
-        } finally {
-            setEcommerceStatsLoading(false);
-        }
     };
+
+    // Bouton « Voir mes statistiques » des réglages marketing.
+    useEffect(() => {
+        const open = () => setEcommerceStatsOpen(true);
+        window.addEventListener('ecommerce:open-stats', open);
+        return () => window.removeEventListener('ecommerce:open-stats', open);
+    }, []);
 
     const openEcommerceSettings = () => {
         setEcommerceMenuOpen(false);
@@ -486,14 +483,6 @@ export default function Sidebar({
         }
         handleTabClick('settings');
         window.setTimeout(() => window.dispatchEvent(new Event('settings:open-ecommerce')), 0);
-    };
-
-    const formatCurrency = (value: number, currency = 'XOF') => {
-        try {
-            return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, maximumFractionDigits: currency === 'XOF' ? 0 : 2 }).format(value || 0);
-        } catch {
-            return `${new Intl.NumberFormat('fr-FR').format(value || 0)} ${currency}`;
-        }
     };
 
     const getDefaultOpenGroups = (): Set<string> => {
@@ -638,94 +627,21 @@ export default function Sidebar({
 
             {ecommerceStatsOpen && (
                 <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-                    <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-white/10 bg-background p-6 shadow-2xl">
+                    <div className="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-white/10 bg-background p-6 shadow-2xl">
                         <div className="mb-5 flex items-start justify-between gap-4">
                             <div>
                                 <p className="text-xs font-black uppercase tracking-[0.2em] text-primary">Statistiques E-com</p>
                                 <h2 className="mt-1 text-2xl font-black text-white">Performance de la boutique</h2>
-                                <p className="mt-1 text-sm text-slate-400">Données des 30 derniers jours, hors ouvertures en mode aperçu depuis Stockman.</p>
+                                <p className="mt-1 text-sm text-slate-400">Choisissez la période : 7, 30 ou 90 jours.</p>
                             </div>
                             <button type="button" onClick={() => setEcommerceStatsOpen(false)} className="rounded-full border border-white/10 p-2 text-slate-400 hover:text-white">
                                 <X size={18} />
                             </button>
                         </div>
-                        {ecommerceStatsLoading ? (
-                            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center text-sm font-bold text-slate-300">Chargement des statistiques...</div>
-                        ) : ecommerceStats ? (
-                            <div className="space-y-5">
-                                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                    {[
-                                        ['Visites', ecommerceStats.visits_30d],
-                                        ['Visiteurs uniques', ecommerceStats.unique_visitors_30d],
-                                        ['Ajouts panier', ecommerceStats.add_to_cart_30d],
-                                        ['Commandes', ecommerceStats.orders_30d],
-                                    ].map(([label, value]) => (
-                                        <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                                            <p className="text-xs font-bold uppercase tracking-widest text-slate-500">{label}</p>
-                                            <p className="mt-2 text-2xl font-black text-white">{Number(value).toLocaleString('fr-FR')}</p>
-                                        </div>
-                                    ))}
-                                </div>
-                                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                                        <p className="text-xs font-bold uppercase tracking-widest text-slate-500">CA E-com</p>
-                                        <p className="mt-2 text-xl font-black text-white">{formatCurrency(ecommerceStats.revenue_30d, ecommerceStats.site?.currency || 'XOF')}</p>
-                                    </div>
-                                    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                                        <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Panier moyen</p>
-                                        <p className="mt-2 text-xl font-black text-white">{formatCurrency(ecommerceStats.average_order_30d, ecommerceStats.site?.currency || 'XOF')}</p>
-                                    </div>
-                                    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                                        <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Conversion</p>
-                                        <p className="mt-2 text-xl font-black text-white">{ecommerceStats.conversion_rate_30d}%</p>
-                                    </div>
-                                    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                                        <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Produits visibles</p>
-                                        <p className="mt-2 text-xl font-black text-white">{ecommerceStats.visible_products.toLocaleString('fr-FR')} / {ecommerceStats.catalog_products.toLocaleString('fr-FR')}</p>
-                                    </div>
-                                </div>
-                                <div className="grid gap-4 lg:grid-cols-2">
-                                    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                                        <h3 className="font-black text-white">Produits ajoutés au panier</h3>
-                                        <div className="mt-3 space-y-2">
-                                            {ecommerceStats.top_cart_products.length ? ecommerceStats.top_cart_products.map((item) => (
-                                                <div key={item.product_id} className="flex items-center justify-between gap-3 rounded-xl bg-black/20 px-3 py-2 text-sm">
-                                                    <span className="truncate text-slate-300">{item.name}</span>
-                                                    <span className="font-black text-white">{Number(item.quantity).toLocaleString('fr-FR')}</span>
-                                                </div>
-                                            )) : <p className="text-sm text-slate-500">Aucun ajout au panier sur la période.</p>}
-                                        </div>
-                                    </div>
-                                    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                                        <h3 className="font-black text-white">Produits commandés</h3>
-                                        <div className="mt-3 space-y-2">
-                                            {ecommerceStats.top_ordered_products.length ? ecommerceStats.top_ordered_products.map((item) => (
-                                                <div key={item.product_id} className="flex items-center justify-between gap-3 rounded-xl bg-black/20 px-3 py-2 text-sm">
-                                                    <span className="truncate text-slate-300">{item.name}</span>
-                                                    <span className="font-black text-white">{Number(item.quantity).toLocaleString('fr-FR')}</span>
-                                                </div>
-                                            )) : <p className="text-sm text-slate-500">Aucune commande sur la période.</p>}
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="grid gap-3 sm:grid-cols-3">
-                                    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                                        <p className="text-xs font-bold uppercase tracking-widest text-slate-500">En attente</p>
-                                        <p className="mt-2 text-xl font-black text-white">{ecommerceStats.pending_orders}</p>
-                                    </div>
-                                    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                                        <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Confirmées</p>
-                                        <p className="mt-2 text-xl font-black text-white">{ecommerceStats.confirmed_orders}</p>
-                                    </div>
-                                    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                                        <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Ruptures catalogue</p>
-                                        <p className="mt-2 text-xl font-black text-white">{ecommerceStats.out_of_stock_products}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="rounded-2xl border border-rose-500/20 bg-rose-500/10 p-5 text-sm font-bold text-rose-200">Impossible de charger les statistiques E-com.</div>
-                        )}
+                        <EcommerceStatsPanel
+                            onOpenOrders={() => { setEcommerceStatsOpen(false); handleTabClick('orders'); }}
+                            onOpenSettings={() => { setEcommerceStatsOpen(false); openEcommerceSettings(); }}
+                        />
                     </div>
                 </div>
             )}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
@@ -27,14 +27,26 @@ export default function CustomerAccountsCard({ canEdit, onFeedback }: Props) {
   const [filter, setFilter] = useState('pending');
   const [replies, setReplies] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const savedSettingsRef = useRef('');
   const [showDetails, setShowDetails] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const data = await ecommerce.getCustomerAccounts(filter === 'all' ? undefined : filter);
       setReport(data);
-      setSettings(data.settings);
+      setLoadError(false);
+      // Ne jamais écraser des interrupteurs modifiés non enregistrés quand on
+      // change de filtre ou qu'on modère un avis.
+      setSettings((current: any) => {
+        if (!current || JSON.stringify(current) === savedSettingsRef.current) {
+          savedSettingsRef.current = JSON.stringify(data.settings);
+          return data.settings;
+        }
+        return current;
+      });
     } catch (error: any) {
+      setLoadError(true);
       onFeedback(error?.message || 'Comptes clients et avis indisponibles.', 'error');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -55,9 +67,16 @@ export default function CustomerAccountsCard({ canEdit, onFeedback }: Props) {
 
   if (!report || !settings) {
     return (
-      <View style={{ padding: Spacing.md, alignItems: 'center' }}>
-        <ActivityIndicator color={colors.primary} />
-        <Text style={{ color: colors.textMuted, marginTop: Spacing.sm }}>Chargement des comptes clients et des avis…</Text>
+      <View style={{ padding: Spacing.md, alignItems: 'center', gap: Spacing.sm }}>
+        {loadError ? <>
+          <Text style={{ color: colors.textMuted }}>Comptes clients et avis indisponibles.</Text>
+          <TouchableOpacity accessibilityRole="button" style={button} onPress={() => void load()}>
+            <Text style={{ color: colors.primary, fontWeight: '800' }}>Réessayer</Text>
+          </TouchableOpacity>
+        </> : <>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={{ color: colors.textMuted }}>Chargement des comptes clients et des avis…</Text>
+        </>}
       </View>
     );
   }
@@ -89,20 +108,26 @@ export default function CustomerAccountsCard({ canEdit, onFeedback }: Props) {
       </TouchableOpacity>
       {showDetails ? <Text style={muted}>Aucun avis publié sans votre accord, sauf achats vérifiés si vous activez la publication automatique. L&apos;e-mail des clients ne s&apos;affiche jamais.</Text> : null}
 
-      {TOGGLES.map(([key, title, hint]) => (
-        <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}>
+      {TOGGLES.map(([key, title, hint]) => {
+        // Réglage dépendant : sans effet tant que le réglage parent est coupé.
+        const parentOff = (key === 'reviews_enabled' && !settings.enabled)
+          || ((key === 'reviews_require_verified' || key === 'reviews_auto_approve_verified')
+            && (!settings.enabled || !settings.reviews_enabled));
+        return (
+        <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, opacity: parentOff ? 0.5 : 1 }}>
           <View style={{ flex: 1 }}>
             <Text style={label}>{title}</Text>
-            <Text style={muted}>{hint}</Text>
+            <Text style={muted}>{parentOff ? 'Activez d’abord les comptes clients et les avis.' : hint}</Text>
           </View>
           <Switch
-            value={Boolean(settings[key])}
-            disabled={!canEdit || busy}
+            value={Boolean(settings[key]) && !parentOff}
+            disabled={!canEdit || busy || parentOff}
             accessibilityLabel={title}
             onValueChange={(value) => setSettings((current: any) => ({ ...current, [key]: value }))}
           />
         </View>
-      ))}
+        );
+      })}
       {JSON.stringify(settings) !== JSON.stringify(report.settings) ? (
         <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy}
           style={[button, { backgroundColor: colors.primary, borderColor: colors.primary, opacity: !canEdit || busy ? 0.5 : 1 }]}
@@ -178,8 +203,11 @@ export default function CustomerAccountsCard({ canEdit, onFeedback }: Props) {
             maxLength={1000}
             accessibilityLabel="Réponse publique à cet avis"
           />
-          <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy}
-            style={[button, { opacity: !canEdit || busy ? 0.5 : 1 }]}
+          <TouchableOpacity accessibilityRole="button"
+            disabled={!canEdit || busy
+              || (replies[review.review_id] ?? review.merchant_reply ?? '') === (review.merchant_reply ?? '')}
+            style={[button, { opacity: !canEdit || busy
+              || (replies[review.review_id] ?? review.merchant_reply ?? '') === (review.merchant_reply ?? '') ? 0.5 : 1 }]}
             onPress={() => void act(
               () => ecommerce.moderateReview(review.review_id,
                 { reply: replies[review.review_id] ?? review.merchant_reply ?? '' }),

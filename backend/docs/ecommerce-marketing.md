@@ -3,6 +3,10 @@
 Rubrique **Marketing & suivi** des réglages du site (mobile et web ; écriture
 web réservée à Enterprise, comme les autres réglages du site).
 
+## Écran Marketing
+
+Choix de canaux : une carte par canal (Meta, Google, TikTok, Snapchat, WhatsApp), état Connecté / Non connecté / Indisponible dans votre pays, une phrase d'usage, un seul bouton Connecter ou Gérer. Aucun champ visible par défaut : identifiant pixel manuel, pays ciblés, activation et lien du catalogue sont dans « Réglages avancés » du canal. Paniers abandonnés et campagnes guidées sont des cartes séparées repliées. Les statistiques sont dans E-com → Statistiques ; Marketing ne garde qu'un lien « Voir mes statistiques ».
+
 ## Principes
 
 - Les pixels, catalogues, audiences et relances appartiennent au commerçant.
@@ -64,12 +68,18 @@ compté quand il le marque envoyé. Le lien de reprise du panier est signé.
 
 ## Suivi commerçant
 
-Entonnoir visites → fiches → panier → commande commencée → commandes,
-chiffre des commandes, panier moyen, conversion, produits les plus commandés,
-clients nouveaux et récurrents, provenance UTM et campagnes, paniers
-abandonnés et récupérés, état des pixels et du flux. Données réelles
-seulement : sans événement enregistré, les visites et la conversion sont
-affichées « Inconnu », jamais zéro inventé.
+Les chiffres vivent dans **E-com → Statistiques** (mobile et web), pas dans
+les réglages : la rubrique Marketing & suivi ne garde que la configuration
+(comptes, pixels, flux, relances) et un bouton « Voir mes statistiques ».
+Sections : Vue d’ensemble, À traiter, Trafic, Produits, Clients et sources,
+période 7/30/90 jours. Entonnoir visites → fiches → panier → commande
+commencée → commandes, chiffre des commandes (total reçu, hors annulées et
+refusées), panier moyen sur la même base, CA livré séparé (à 0 tant que rien
+n'est livré), encaissé, conversion, produits les plus commandés, clients
+nouveaux et récurrents, provenance UTM et campagnes, paniers abandonnés et
+récupérés, avis en attente. Données réelles seulement : sans événement
+enregistré, les visites et la conversion sont affichées « Inconnu », jamais
+zéro inventé.
 
 ## Admin Stockman
 

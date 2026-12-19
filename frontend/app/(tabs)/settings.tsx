@@ -971,13 +971,14 @@ export default function SettingsScreen() {
     (ecommerceDraft.wave_phone || '').trim() ? 'Wave' : '',
     (ecommerceDraft.orange_money_phone || '').trim() || (ecommerceDraft.orange_money_merchant_code || '').trim() ? 'Orange Money' : '',
   ].filter(Boolean);
-  const ecommerceStripeAvailable = Boolean(ecommerceSite?.stripe_available ?? ecommerceSite?.stripe_card_available);
+  // Résumé honnête : Stripe seulement si la carte est réellement proposée aux clients.
+  const ecommerceStripeAvailable = Boolean(ecommerceSite?.stripe_card_available);
   const ecommercePaymentParts = [
     ...(ecommerceStripeAvailable ? ['Stripe'] : []),
     ...ecommerceWallets,
   ];
   const ecommercePaymentSummary = ecommercePaymentParts.length
-    ? `${ecommercePaymentParts.join(', ')}${ecommerceDraft.pay_on_delivery !== false ? t('settings_screen.a_la_livraison') : ''}`
+    ? `${ecommercePaymentParts.join(', ')}${ecommerceWallets.length && ecommerceDraft.pay_on_delivery !== false ? t('settings_screen.a_la_livraison') : ''}`
     : (ecommerceDraft.payment_instructions || '').trim() ? t('settings_screen.consignes_de_paiement_renseignees') : '';
   const ecommerceFieldLabel = { color: colors.text, fontSize: FontSize.sm, fontWeight: '600' as const, marginTop: Spacing.xs };
   const toggleEcommerceStep = (step: EcommerceStepId) => setEcommerceStep((current) => (current === step ? null : step));
@@ -1283,6 +1284,23 @@ export default function SettingsScreen() {
             </TouchableOpacity>
           </View>
 
+          {ecommerceDirty && (
+            <View accessibilityRole="alert" style={{ marginBottom: Spacing.md, padding: Spacing.md, gap: Spacing.sm, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.primary + '40', backgroundColor: colors.primary + '12' }}>
+              <Text style={[styles.settingLabel, { fontWeight: '600' }]}>{t('settings_screen.vous_avez_des_modifications_non_enregistrees')}</Text>
+              <Text style={styles.settingDesc}>Les résumés ci-dessous montrent vos modifications, pas encore l’état en ligne. L’interrupteur en ligne/hors ligne les enregistre aussi.</Text>
+              <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
+                <TouchableOpacity accessibilityRole="button" style={[styles.outlineButton, { flex: 1, minHeight: 44 }]}
+                  onPress={() => setEcommerceDraft(createEcommerceDraft(ecommerceSite))} disabled={ecommerceSaving}>
+                  <Text style={styles.outlineButtonText}>{t('settings_screen.annuler')}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" style={[styles.outlineButton, { flex: 1, minHeight: 44, backgroundColor: colors.primary, borderColor: colors.primary }]}
+                  onPress={() => saveEcommerceSettings()} disabled={ecommerceSaving}>
+                  <Text style={[styles.outlineButtonText, { color: '#fff' }]}>{ecommerceSaving ? 'Enregistrement...' : 'Enregistrer'}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
           <EcommerceStep
             title={t('settings_screen.produits_affiches')}
             summary={`${ecommerceDraft.show_out_of_stock_products ? t('settings_screen.ruptures_affichees') : t('settings_screen.ruptures_masquees')} · ${ecommerceDraft.show_stock_quantity !== false ? t('settings_screen.stock_affiche') : t('settings_screen.stock_masque')}`}
@@ -1465,7 +1483,7 @@ export default function SettingsScreen() {
 
 <EcommerceStep
             title={t('settings_screen.nom_de_domaine')}
-            summary={ecommerceSite.custom_domain || 'Adresse Stockman'}
+            summary={ecommerceSite.custom_domain ? `${ecommerceSite.custom_domain}${ecommerceSite.domain_status === 'verified' ? '' : ' · en attente d’activation'}` : 'Adresse Stockman'}
             icon="link-outline"
             guide={{ todo: "Gardez l'adresse Stockman ou connectez votre domaine.", where: "Adresse que vous partagez à vos clients.", impact: "Votre marque, facile à retenir." }}
             open={ecommerceStep === 'domain'}
@@ -1546,7 +1564,6 @@ export default function SettingsScreen() {
             title="Marketing & suivi"
             summary="Optionnel · vos comptes publicitaires"
             icon="megaphone-outline"
-            guide={{ todo: "Connectez vos comptes, ou laissez fermé.", where: "Votre boutique, après consentement du visiteur.", impact: "Mesurer visites et commandes ; le budget reste chez vous." }}
             open={ecommerceStep === 'marketing'}
             onToggle={() => toggleEcommerceStep('marketing')}
             styles={styles}

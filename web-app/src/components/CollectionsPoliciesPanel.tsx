@@ -67,6 +67,7 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
     const [search, setSearch] = useState<Record<string, string>>({});
     const [results, setResults] = useState<Record<string, CatalogProduct[]>>({});
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
     const [saving, setSaving] = useState<string | null>(null);
     const [savedCollections, setSavedCollections] = useState('[]');
     const [savedPolicies, setSavedPolicies] = useState('');
@@ -74,6 +75,8 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
     const searchTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
     const load = useCallback(async () => {
+        setLoading(true);
+        setLoadError(false);
         try {
             const [collectionsResult, policiesResult, categoriesResult] = await Promise.all([
                 ecommerceApi.getCollections(),
@@ -95,6 +98,8 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                 setProductNames(Object.fromEntries(found));
             }
         } catch {
+            // Échec de chargement : jamais de listes vides enregistrables par-dessus le serveur.
+            setLoadError(true);
             onNotice('error', t('collections_policies.load_error'));
         } finally {
             setLoading(false);
@@ -166,6 +171,14 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
     if (loading) {
         return <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />{t('collections_policies.loading')}</p>;
     }
+    if (loadError) {
+        return (
+            <div className="space-y-3">
+                <p className="text-sm text-slate-500">{t('collections_policies.load_error')}</p>
+                <button type="button" onClick={() => void load()} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-black text-white">Réessayer</button>
+            </div>
+        );
+    }
 
     const disabled = !canEdit;
     const enabledCollections = collections.filter((item) => item.enabled).length;
@@ -184,7 +197,9 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
             >
                 <p className="text-xs leading-5 text-slate-500">{t('collections_policies.collections_help')}</p>
                 {collections.map((collection, index) => (
-                    <details key={collection.id} open={openCollectionId === collection.id} className="rounded-xl border border-slate-200">
+                    <details key={collection.id} open={openCollectionId === collection.id}
+                        onToggle={(event) => setOpenCollectionId(event.currentTarget.open ? collection.id : null)}
+                        className="rounded-xl border border-slate-200">
                         <summary className="flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2.5">
                             <span className="min-w-0 truncate text-sm font-bold text-slate-900">
                                 {collection.title.trim() || 'Brouillon sans titre'}

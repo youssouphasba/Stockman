@@ -207,14 +207,7 @@ function EcommerceStep({ icon, title, summary, incomplete = false, guide, open, 
                 <ChevronDown size={18} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
             {mounted ? <div className={open ? 'space-y-5 border-t border-white/10 p-5' : 'hidden'}>
-                {guide ? <div className="grid gap-2 sm:grid-cols-3">
-                    {([['À faire', guide.todo], ['Visible où', guide.where], ['Impact', guide.impact]] as const).map(([label, text]) => (
-                        <div key={label} className="rounded-xl border border-white/10 bg-primary/5 p-3">
-                            <p className="text-[11px] font-black uppercase tracking-wide text-primary">{label}</p>
-                            <p className="mt-1 text-sm leading-5 text-slate-300">{text}</p>
-                        </div>
-                    ))}
-                </div> : null}
+                {guide ? <p className="text-sm text-slate-400">{guide.todo} Visible : {guide.where}</p> : null}
                 {children}
             </div> : null}
         </div>
@@ -390,7 +383,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     // Le paiement en ligne Stripe compte dans le résumé comme les comptes Wave et Orange Money : une boutique
     // française carte seule n'est pas « à compléter ». Avant l'ouverture du panneau, l'état vient
     // du site chargé ; ensuite, du statut Stripe relu par le panneau.
-    const stripeCardAvailable = stripeStatus ? (stripeStatus.stripe_available ?? stripeStatus.card_available) : Boolean(ecommerceSite?.stripe_available ?? ecommerceSite?.stripe_card_available);
+    const stripeCardAvailable = stripeStatus ? Boolean(stripeStatus.card_available) : Boolean(ecommerceSite?.stripe_card_available);
     // « À connecter » seulement si la plateforme est ouverte ; avant l'ouverture du panneau,
     // on ne le sait pas encore, l'éligibilité du site suffit à annoncer la carte.
     const stripeEligible = stripeStatus
@@ -399,7 +392,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const ecommercePaymentParts = [
         stripeCardAvailable ? 'Paiement en ligne (Stripe)' : stripeEligible ? 'Stripe à connecter' : '',
         ...ecommerceWallets,
-        ecommerceDraft.pay_on_delivery !== false && (stripeCardAvailable || ecommerceWallets.length) ? 'à la livraison' : '',
+        ecommerceDraft.pay_on_delivery !== false && ecommerceWallets.length ? 'à la livraison' : '',
     ].filter(Boolean);
     const ecommercePaymentSummary = ecommercePaymentParts.length
         ? ecommercePaymentParts.join(', ')
@@ -897,6 +890,12 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 </div>
                             </div>
 
+                            {ecommerceDirty && (
+                                <div role="alert" className="mb-3 rounded-2xl border border-primary/30 bg-primary/10 p-4">
+                                    <p className="text-sm font-bold text-white">Modifications non enregistrées</p>
+                                    <p className="mt-1 text-sm text-slate-300">Les résumés ci-dessous montrent vos modifications, pas encore l’état en ligne. « Mettre en ligne / hors ligne » les enregistre aussi.</p>
+                                </div>
+                            )}
                             <div className="space-y-3">
                                 <EcommerceStep
                                     icon={<Package size={18} />}
@@ -1034,7 +1033,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 <EcommerceStep
                                     icon={<Link2 size={18} />}
                                     title="Nom de domaine"
-                                    summary={ecommerceSite.custom_domain || 'Adresse Stockman'}
+                                    summary={ecommerceSite.custom_domain ? `${ecommerceSite.custom_domain}${ecommerceSite.domain_status === 'verified' ? '' : ' · en attente d’activation'}` : 'Adresse Stockman'}
                                     guide={{ todo: "Gardez l'adresse Stockman ou connectez votre domaine.", where: "Adresse que vous partagez à vos clients.", impact: "Votre marque, facile à retenir." }}
                                     open={ecommerceStep === 'domain'}
                                     onToggle={() => toggleEcommerceStep('domain')}
@@ -1111,7 +1110,6 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     icon={<Link2 size={18} />}
                                     title="Marketing & suivi"
                                     summary="Optionnel · vos comptes publicitaires"
-                                    guide={{ todo: "Connectez vos comptes, ou laissez fermé.", where: "Votre boutique, après consentement du visiteur.", impact: "Mesurer visites et commandes ; le budget reste chez vous." }}
                                     open={ecommerceStep === 'marketing'}
                                     onToggle={() => toggleEcommerceStep('marketing')}
                                 >

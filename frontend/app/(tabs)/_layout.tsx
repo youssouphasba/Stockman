@@ -604,7 +604,7 @@ function TabLayoutInner() {
               </View>
               <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glass, borderRadius: 16, padding: 14 }}>
                 <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase' }}>{t('tabs_layout.chiffre_d_affaires_e_com')}</Text>
-                <Text style={{ color: colors.text, fontSize: 22, fontWeight: '800', marginTop: 6 }}>{formatEcommerceAmount(ecommerceStats.revenue_30d, ecommerceStats.site?.currency || 'XOF')}</Text>
+                <Text style={{ color: colors.text, fontSize: 22, fontWeight: '800', marginTop: 6 }}>{formatEcommerceAmount(ecommerceStats.ordered_amount_30d ?? ecommerceStats.revenue_30d, ecommerceStats.site?.currency || 'XOF')}</Text>
                 <Text style={{ color: colors.textMuted, marginTop: 4 }}>{t('tabs_layout.panier_moyen')} {formatEcommerceAmount(ecommerceStats.average_order_30d, ecommerceStats.site?.currency || 'XOF')}</Text>
               </View>
               <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glass, borderRadius: 16, padding: 14 }}>

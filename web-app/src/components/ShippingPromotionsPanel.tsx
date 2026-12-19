@@ -62,19 +62,28 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
     const [promotions, setPromotions] = useState<Promotion[]>([]);
     const [stats, setStats] = useState<PromotionStats | null>(null);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
+    const [savedSettings, setSavedSettings] = useState('');
+    const [savedPromotions, setSavedPromotions] = useState('');
     const [saving, setSaving] = useState<string | null>(null);
 
     const load = useCallback(async () => {
+        setLoading(true);
+        setLoadError(false);
         try {
             const [shipping, promos, promoStats] = await Promise.all([
                 ecommerceApi.getShippingSettings(),
                 ecommerceApi.getPromotions(),
                 ecommerceApi.getPromotionStats().catch(() => null),
             ]);
-            setSettings({ ...emptyShippingSettings(), ...(shipping.settings || {}) });
+            const loadedSettings = { ...emptyShippingSettings(), ...(shipping.settings || {}) };
+            setSettings(loadedSettings);
+            setSavedSettings(JSON.stringify(loadedSettings));
             setPromotions(promos.promotions || []);
+            setSavedPromotions(JSON.stringify(promos.promotions || []));
             setStats(promoStats);
         } catch {
+            setLoadError(true);
             onNotice('error', t('shipping_promos.load_error'));
         } finally {
             setLoading(false);
@@ -87,7 +96,9 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
         setSaving('shipping');
         try {
             const result = await ecommerceApi.updateShippingSettings(settings);
-            setSettings({ ...emptyShippingSettings(), ...(result.settings || {}) });
+            const saved = { ...emptyShippingSettings(), ...(result.settings || {}) };
+            setSettings(saved);
+            setSavedSettings(JSON.stringify(saved));
             onNotice('success', t('shipping_promos.shipping_saved'));
         } catch (error: any) {
             onNotice('error', error?.message || t('shipping_promos.save_error'));
@@ -101,6 +112,7 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
         try {
             const result = await ecommerceApi.updatePromotions(promotions);
             setPromotions(result.promotions || []);
+            setSavedPromotions(JSON.stringify(result.promotions || []));
             onNotice('success', t('shipping_promos.promotions_saved'));
             void load();
         } catch (error: any) {
@@ -112,6 +124,14 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
 
     if (loading) {
         return <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />{t('shipping_promos.loading')}</p>;
+    }
+    if (loadError) {
+        return (
+            <div className="space-y-3">
+                <p className="text-sm text-slate-500">{t('shipping_promos.load_error')}</p>
+                <button type="button" onClick={() => void load()} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-black text-white">Réessayer</button>
+            </div>
+        );
     }
 
     const disabled = !canEdit;
@@ -264,7 +284,7 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
                     )}
                 </div>
 
-                <button type="button" disabled={disabled || saving === 'shipping'} onClick={() => void saveShipping()}
+                <button type="button" disabled={disabled || saving === 'shipping' || JSON.stringify(settings) === savedSettings} onClick={() => void saveShipping()}
                     className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">
                     {saving === 'shipping' ? t('shipping_promos.saving') : t('shipping_promos.save_shipping')}
                 </button>
@@ -352,7 +372,7 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
                     <Plus className="h-4 w-4" />{t('shipping_promos.add_promotion')}
                 </button>
                 <div>
-                    <button type="button" disabled={disabled || saving === 'promotions'} onClick={() => void savePromotions()}
+                    <button type="button" disabled={disabled || saving === 'promotions' || JSON.stringify(promotions) === savedPromotions} onClick={() => void savePromotions()}
                         className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">
                         {saving === 'promotions' ? t('shipping_promos.saving') : t('shipping_promos.save_promotions')}
                     </button>

@@ -1151,6 +1151,16 @@ export type EcommerceStats = {
   confirmed_orders: number;
   cancelled_orders: number;
   revenue_30d: number;
+  ordered_amount_30d?: number;
+  collected_30d?: number;
+  to_collect_amount?: number;
+  to_collect_orders?: number;
+  kept_orders_30d?: number;
+  cancelled_orders_30d?: number;
+  product_views_period?: number;
+  checkout_started_period?: number;
+  abandoned_carts_open_period?: number;
+  reviews_pending?: number;
   average_order_30d: number;
   conversion_rate_30d: number;
   cart_to_order_rate_30d: number;
@@ -1281,8 +1291,8 @@ export const ecommerce = {
   getAdsCampaigns: (q = '') => request<any>(`/ecommerce/marketing/campaigns${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   createAdsCampaignDraft: (data: any) => request<any>('/ecommerce/marketing/campaigns', { method: 'POST', body: data }),
   exportAdsCampaignDraft: (draftId: string, format: string) => request<any>(`/ecommerce/marketing/campaigns/${encodeURIComponent(draftId)}/export?format=${format}`),
-  getStats: () =>
-    request<EcommerceStats>('/ecommerce/stats'),
+  getStats: (days = 30) =>
+    request<EcommerceStats>(`/ecommerce/stats?days=${days}`),
   listOrders: (status?: string, skip = 0, limit = 50) => {
     const qs = new URLSearchParams();
     if (status && status !== 'all') qs.set('status', status);

@@ -26629,13 +26629,16 @@ async def delete_ecommerce_site_media(
 
 
 @api_router.get("/ecommerce/stats")
-async def get_ecommerce_stats(user: User = Depends(require_permission("stock", "read"))):
+async def get_ecommerce_stats(days: int = Query(30, ge=1, le=365),
+                              user: User = Depends(require_permission("stock", "read"))):
+    # Statistiques E-com : période choisie par le commerçant (7/30/90 jours).
+    # Les champs *_30d sont des alias de la période ; period_days la nomme.
     owner_id = get_owner_id(user)
     site = await ensure_ecommerce_site_for_owner(owner_id, user.active_store_id)
     store_id = site.get("store_id")
     slug = site.get("slug")
     now = datetime.now(timezone.utc)
-    start_30d = now - timedelta(days=30)
+    start_30d = now - timedelta(days=days)
     start_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     base_event_query = {"user_id": owner_id, "site_slug": slug}
     if store_id:
@@ -26693,12 +26696,23 @@ async def get_ecommerce_stats(user: User = Depends(require_permission("stock", "
         {"$limit": 5},
     ]).to_list(5)
 
+    product_views_period = await db.ecommerce_events.count_documents(
+        {**base_event_query, "event_type": "product_view", "created_at": {"$gte": start_30d}})
+    checkout_started_period = await db.ecommerce_events.count_documents(
+        {**base_event_query, "event_type": "checkout_started", "created_at": {"$gte": start_30d}})
+    account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0, "account_id": 1}) or {}
+    abandoned_open = await db.ecommerce_abandoned_carts.count_documents(
+        {"account_id": account_doc.get("account_id"), "status": "open",
+         "created_at": {"$gte": start_30d}}) if account_doc.get("account_id") else 0
+    reviews_pending = await db.ecommerce_product_reviews.count_documents(
+        {"account_id": account_doc.get("account_id"), "status": "pending"}) if account_doc.get("account_id") else 0
+
     conversion_rate_30d = round((kept_orders_30d / visits_30d) * 100, 2) if visits_30d else 0
     cart_to_order_rate_30d = round((kept_orders_30d / add_to_cart_30d) * 100, 2) if add_to_cart_30d else 0
 
     return {
         "site": site,
-        "period_days": 30,
+        "period_days": days,
         "visits_total": visits_total,
         "visits_30d": visits_30d,
         "visits_today": visits_today,
@@ -26725,6 +26739,10 @@ async def get_ecommerce_stats(user: User = Depends(require_permission("stock", "
         "catalog_products": catalog_products,
         "visible_products": visible_products,
         "out_of_stock_products": out_of_stock_products,
+        "product_views_period": product_views_period,
+        "checkout_started_period": checkout_started_period,
+        "abandoned_carts_open_period": abandoned_open,
+        "reviews_pending": reviews_pending,
         "top_cart_products": [
             {"product_id": item.get("_id"), "name": item.get("name") or "Produit", "quantity": item.get("quantity") or 0, "events": item.get("events") or 0}
             for item in top_cart_products
