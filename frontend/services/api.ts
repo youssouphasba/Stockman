@@ -713,6 +713,10 @@ export const auth = {
     }),
   verificationStatus: () =>
     request<VerificationStatus>('/auth/verification-status'),
+  requestPasswordReset: (email: string) =>
+    request<{ message: string }>('/auth/password-reset/request', { method: 'POST', body: { email } }),
+  confirmPasswordReset: (token: string, newPassword: string) =>
+    request<{ message: string }>('/auth/password-reset/confirm', { method: 'POST', body: { token, new_password: newPassword } }),
   me: () => request<User>('/auth/me'),
   logout: () => request<{ message: string }>('/auth/logout', { method: 'POST' }),
   changePassword: (oldPassword: string, newPassword: string) =>

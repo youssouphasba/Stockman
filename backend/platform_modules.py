@@ -127,10 +127,12 @@ async def access_for_account(
     account_doc: Optional[Dict[str, Any]],
     role: Optional[str] = None,
 ) -> Dict[str, bool]:
-    """Modules visibles pour un utilisateur ; l'équipe Stockman et les fournisseurs ne sont pas concernés."""
-    if role in {"superadmin", "admin", "supplier"}:
+    """Modules visibles ; un fournisseur suit l'interrupteur global Fournisseurs."""
+    if role in {"superadmin", "admin"}:
         return {module: True for module in MODULES}
     policy = await get_policy(db)
+    if role == "supplier":
+        return {"suppliers": bool(policy["suppliers"]["default"]), "restaurant": False}
     overrides = (account_doc or {}).get(OVERRIDES_FIELD) or {}
     return {module: resolve(policy, module, plan, business_type, overrides)[0] for module in MODULES}
 

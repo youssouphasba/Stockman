@@ -52,6 +52,7 @@ const CompleteSocialProfilePanel = lazyTab(() => import("../components/CompleteS
 const EnterpriseSignupModal = lazyTab(() => import("../components/EnterpriseSignupModal"));
 const GlobalFiltersBar = lazyTab(() => import("../components/analytics/GlobalFiltersBar"));
 
+import { syncService } from '../services/syncService';
 import { auth, userFeatures, chat as chatApi, demo as demoApi, subscription, ApiError, UserFeatures, removeToken, setWebAccessMode, clearWebAccessMode, type AuthResponse, type DemoSessionInfo } from "../services/api";
 import { completeRedirectSignIn, signInWithProvider } from "../services/firebaseAuth";
 import { getAccessContext, hasPlatformModule } from "../utils/access";
@@ -170,6 +171,15 @@ export default function Home() {
   const [modules, setModules] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [resetMode, setResetMode] = useState(false);
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const [resetLoading, setResetLoading] = useState(false);
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get('reset_password') || '';
+    if (token) { setResetToken(token); setResetMode(true); }
+  }, []);
   const [checkoutLoadingPlan, setCheckoutLoadingPlan] = useState<string | null>(null);
   const [socialLoading, setSocialLoading] = useState<null | 'google'>(null);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -267,6 +277,11 @@ export default function Home() {
   };
 
   const hydrateAuthenticatedUser = useCallback((userData: any) => {
+    syncService.setScope(userData?.user_id ? {
+      user_id: userData.user_id,
+      owner_id: userData.parent_user_id || userData.user_id,
+      store_id: userData.active_store_id || null,
+    } : null);
     setUser(userData);
     setIsLogged(true);
     // Retour après connexion depuis l'écran de consentement IA : les paramètres
@@ -510,6 +525,30 @@ export default function Home() {
     }
   };
 
+
+  const handlePasswordResetRequest = async () => {
+    if (!email.trim()) { setError('Saisissez votre adresse e-mail.'); return; }
+    setError(null); setResetLoading(true);
+    try {
+      const result = await auth.requestPasswordReset(email.trim());
+      setResetNotice(result.message);
+    } catch (err: any) {
+      setError(err instanceof ApiError ? err.message : 'Envoi impossible. Réessayez.');
+    } finally { setResetLoading(false); }
+  };
+  const handlePasswordResetConfirm = async () => {
+    if (newPassword.length < 6) { setError('Choisissez un mot de passe de 6 caractères minimum.'); return; }
+    setError(null); setResetLoading(true);
+    try {
+      const result = await auth.confirmPasswordReset(resetToken, newPassword);
+      setResetNotice(result.message);
+      setResetMode(false); setResetToken(''); setNewPassword('');
+      window.history.replaceState({}, '', window.location.pathname);
+    } catch (err: any) {
+      setError(err instanceof ApiError ? err.message : 'Réinitialisation impossible. Demandez un nouveau lien.');
+    } finally { setResetLoading(false); }
+  };
+
   const handleSocialToken = useCallback(async (firebaseIdToken: string) => {
     setError(null);
     try {
@@ -544,6 +583,7 @@ export default function Home() {
 
   const handleLogout = async () => {
     await auth.logout().catch(() => undefined);
+    syncService.setScope(null);
     removeToken();
     clearWebAccessMode();
     localStorage.removeItem('user_currency');
@@ -1409,7 +1449,7 @@ export default function Home() {
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="stockman-login-password" className="text-sm font-semibold text-slate-300">{t('home.login.password_label')}</label>
-                  <a href="#" className="text-xs text-primary hover:underline">{t('home.login.forgot_password')}</a>
+                  <button type="button" onClick={() => { setResetMode(true); setResetNotice(null); }} className="text-xs text-primary hover:underline bg-transparent border-none cursor-pointer p-0">{t('home.login.forgot_password')}</button>
                 </div>
                 <input
                   id="stockman-login-password"
@@ -1424,6 +1464,23 @@ export default function Home() {
               </div>
             </div>
 
+
+            {resetNotice && (
+              <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-4 text-emerald-300 text-sm relative z-10">{resetNotice}</div>
+            )}
+            {resetMode && (
+              <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-white/5 p-4 relative z-10">
+                <p className="text-sm font-semibold text-white">{resetToken ? 'Choisissez un nouveau mot de passe' : 'Mot de passe oublié ?'}</p>
+                <p className="text-sm text-slate-400">{resetToken ? 'Après validation, connectez-vous avec ce nouveau mot de passe.' : 'Nous envoyons un lien valable une heure à votre adresse e-mail.'}</p>
+                {resetToken && (
+                  <input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Nouveau mot de passe" className="bg-white/5 border border-white/10 rounded-xl p-3.5 text-white focus:outline-none focus:border-primary/50" />
+                )}
+                <button type="button" disabled={resetLoading} onClick={resetToken ? handlePasswordResetConfirm : handlePasswordResetRequest} className="btn-primary w-full min-h-11 rounded-xl px-3 py-2.5 font-bold disabled:opacity-60">
+                  {resetLoading ? 'En cours…' : resetToken ? 'Valider le nouveau mot de passe' : 'Recevoir le lien'}
+                </button>
+                <button type="button" onClick={() => setResetMode(false)} className="text-sm text-slate-400 hover:text-white bg-transparent border-none cursor-pointer">Retour à la connexion</button>
+              </div>
+            )}
             <div className="flex flex-col gap-4 relative z-10">
               <button
                 onClick={handleLogin}

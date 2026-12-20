@@ -507,7 +507,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 # ─── Idempotency middleware ───────────────────────────────────────────────────
 # Prevents duplicate mutations when the client retries on network issues.
-IDEMPOTENCY_TTL_SECONDS = 300  # 5 minutes
+IDEMPOTENCY_TTL_SECONDS = 7 * 24 * 3600  # Une vente hors ligne peut revenir plusieurs jours plus tard.
 
 @app.middleware("http")
 async def idempotency_middleware(request: Request, call_next):
@@ -515,7 +515,9 @@ async def idempotency_middleware(request: Request, call_next):
     if not idem_key or request.method in ("GET", "HEAD", "OPTIONS"):
         return await call_next(request)
 
-    cache_key = f"idem:{request.method}:{request.url.path}:{idem_key}"
+    auth_material = request.headers.get("authorization") or request.cookies.get("session_token") or "anonymous"
+    tenant_key = hashlib.sha256(auth_material.encode("utf-8")).hexdigest()[:24]
+    cache_key = f"idem:{tenant_key}:{request.method}:{request.url.path}:{idem_key}"
     existing = await db.idempotency_cache.find_one({"_id": cache_key})
     if existing and existing.get("body") is not None:
         return JSONResponse(
@@ -9276,7 +9278,7 @@ async def require_auth(request: Request, auth: Optional[HTTPAuthorizationCredent
 
 async def require_suppliers_module(user: User = Depends(require_auth)) -> User:
     """Refuse les routes Fournisseurs quand l'admin Stockman a coupé ce module pour le compte."""
-    if user.role in {"superadmin", "admin", "supplier"} or user.platform_modules.get("suppliers"):
+    if user.role in {"superadmin", "admin"} or user.platform_modules.get("suppliers"):
         return user
     raise HTTPException(status_code=403, detail="Le module Fournisseurs n'est pas activé pour ce compte.")
 
@@ -22552,6 +22554,8 @@ async def require_supplier(request: Request) -> User:
     user = await require_auth(request)
     if user.role != "supplier":
         raise HTTPException(status_code=403, detail="Accès réservé aux fournisseurs")
+    if not await platform_modules.is_supplier_registration_enabled(db):
+        raise HTTPException(status_code=403, detail="Le module Fournisseurs n'est pas activé.")
     return user
 
 @api_router.get("/admin/background-tasks")
@@ -24589,6 +24593,68 @@ async def logout(request: Request, response: Response):
     response.delete_cookie(key="session_token", path="/", samesite=cookie_settings["samesite"], secure=cookie_settings["secure"])
     response.delete_cookie(key="refresh_token", path="/", samesite=cookie_settings["samesite"], secure=cookie_settings["secure"])
     return {"message": "Deconnexion reussie"}
+
+
+@api_router.post("/auth/password-reset/request")
+@limiter.limit("3/minute")
+async def request_password_reset(request: Request, data: PasswordResetRequest):
+    """Envoie un lien de réinitialisation sans révéler si le compte existe."""
+    email = data.email.lower().strip()
+    user_doc = await db.users.find_one({"email": email}, {"_id": 0})
+    if user_doc and not user_doc.get("is_demo"):
+        raw_token = secrets.token_urlsafe(32)
+        expiry = datetime.now(timezone.utc) + timedelta(hours=1)
+        await db.users.update_one(
+            {"user_id": user_doc["user_id"]},
+            {"$set": {
+                "password_reset_token_digest": hash_otp_code(raw_token),
+                "password_reset_expiry": expiry,
+            }},
+        )
+        reset_url = f"{get_web_app_base_url()}/?reset_password={raw_token}"
+        html_body = (
+            "<p>Bonjour,</p><p>Vous avez demandé à réinitialiser votre mot de passe Stockman.</p>"
+            f'<p><a href="{html.escape(reset_url)}">Choisir un nouveau mot de passe</a></p>'
+            "<p>Ce lien expire dans une heure. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p>"
+        )
+        text_body = (
+            "Vous avez demandé à réinitialiser votre mot de passe Stockman.\n"
+            f"Choisissez un nouveau mot de passe : {reset_url}\n"
+            "Ce lien expire dans une heure. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message."
+        )
+        try:
+            await notification_service.send_email_notification(
+                [email], "Réinitialiser votre mot de passe Stockman", html_body, text_body=text_body,
+            )
+        except Exception:
+            logger.exception("Password reset email could not be sent")
+        await log_security_event("password_reset_requested", user_id=user_doc.get("user_id"), user_email=email, request=request)
+    return {"message": "Si un compte existe avec cette adresse, un lien de réinitialisation vient d'être envoyé."}
+
+
+@api_router.post("/auth/password-reset/confirm")
+@limiter.limit("5/minute")
+async def confirm_password_reset(request: Request, data: PasswordResetConfirm):
+    digest = hash_otp_code(data.token)
+    user_doc = await db.users.find_one({"password_reset_token_digest": digest}, {"_id": 0})
+    expiry = (user_doc or {}).get("password_reset_expiry")
+    if isinstance(expiry, datetime) and expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    if not user_doc or not expiry or expiry <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Ce lien de réinitialisation est invalide ou expiré.")
+    new_auth_version = normalize_auth_version(user_doc.get("auth_version")) + 1
+    await db.users.update_one(
+        {"user_id": user_doc["user_id"], "password_reset_token_digest": digest},
+        {"$set": {
+            "password_hash": get_password_hash(data.new_password),
+            "password_set": True,
+            "auth_version": new_auth_version,
+        }, "$unset": {"password_reset_token_digest": "", "password_reset_expiry": ""}},
+    )
+    await revoke_all_user_sessions(user_doc["user_id"], "password_reset")
+    await clear_login_lock_state(user_doc["user_id"])
+    await log_security_event("password_reset_completed", user_id=user_doc.get("user_id"), user_email=user_doc.get("email"), request=request)
+    return {"message": "Mot de passe réinitialisé. Vous pouvez vous connecter."}
 
 @api_router.post("/auth/change-password")
 async def change_password(data: PasswordChange, user: User = Depends(require_auth)):
@@ -26681,7 +26747,7 @@ async def delete_ecommerce_site_media(
 
 @api_router.get("/ecommerce/stats")
 async def get_ecommerce_stats(days: int = Query(30, ge=1, le=365),
-                              user: User = Depends(require_permission("stock", "read"))):
+                              user: User = Depends(require_permission("accounting", "read"))):
     # Statistiques E-com : période choisie par le commerçant (7/30/90 jours).
     # Les champs *_30d sont des alias de la période ; period_days la nomme.
     owner_id = get_owner_id(user)
@@ -46351,7 +46417,6 @@ _localhost_origins = [
     "http://localhost:8081", "http://localhost:8082", "http://localhost:8083",
     "http://localhost:19006", "http://localhost:19000",
 ]
-_allowed_origins = list(set(_allowed_origins + _localhost_origins))
 
 if not _is_production:
     # Développement : permissif pour Expo (localhost, LAN, etc.)
