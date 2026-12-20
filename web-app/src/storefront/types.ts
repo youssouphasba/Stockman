@@ -125,6 +125,7 @@ export type StorefrontSite = {
     } | null;
     // Faux : « Disponible » sans nombre exact, et pas de badge « Plus que X ».
     show_stock_quantity?: boolean;
+    terms_published?: boolean;
     // Pixels du commerçant seulement (aucun pixel Stockman), chargés après consentement.
     // Comptes clients (code e-mail) et avis modérés, si le commerçant les laisse ouverts.
     customer_accounts?: { enabled: boolean; reviews_enabled: boolean; reviews_require_verified?: boolean };

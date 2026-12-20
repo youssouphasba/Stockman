@@ -251,6 +251,27 @@ def settings_view(account: Mapping[str, Any]) -> Dict[str, Any]:
     view["stripe_platform_enabled"] = stripe_connect_platform_enabled()
     view["stripe_test_pilot"] = stripe_test_pilot(account)
     view["stripe_available"] = stripe_offered(account)
+    # Frais Stripe chiffrés seulement là où ils sont vérifiés : tarifs publics
+    # Stripe France (stripe.com/fr/payments/pricing, relevés le 20/12/2026).
+    # Ailleurs, aucun chiffre deviné : l'écran renvoie aux tarifs du compte.
+    if str(account.get("country_code") or "").upper() == "FR" and stripe_eligible(account):
+        view["stripe_fees"] = {
+            "country": "FR",
+            "source_url": "https://stripe.com/fr/payments/pricing",
+            "checked_at": "2026-12-20",
+            "lines": [
+                {"label": "Carte standard de l'Espace économique européen", "fee": "1,5 % + 0,25 € par paiement réussi"},
+                {"label": "Carte premium de l'Espace économique européen", "fee": "2,8 % + 0,25 € par paiement réussi"},
+                {"label": "Carte britannique", "fee": "2,5 % + 0,25 € par paiement réussi"},
+                {"label": "Carte internationale", "fee": "3,15 % + 0,25 € par paiement réussi"},
+                {"label": "Prélèvement SEPA", "fee": "0,35 € par prélèvement réussi"},
+                {"label": "Conversion de devise", "fee": "+ 2 % quand Stripe convertit la monnaie"},
+            ],
+            "note": "Tarifs publics Stripe France : votre compte Stripe peut avoir des conditions "
+                    "différentes, vérifiez-les dans votre espace Stripe. Stockman prend 0 %.",
+        }
+    else:
+        view["stripe_fees"] = None
     # Alias historique pour les écrans qui lisent encore l'ancien nom.
     view["stripe_card_available"] = view["stripe_available"]
     return view

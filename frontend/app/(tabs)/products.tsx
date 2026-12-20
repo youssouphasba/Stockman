@@ -759,6 +759,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
   const [formCompareAtPrice, setFormCompareAtPrice] = useState('');
   const [formWeightKg, setFormWeightKg] = useState('');
   const [formTemplate, setFormTemplate] = useState<'default' | 'alternate'>('default');
+  const [formOnlineStatus, setFormOnlineStatus] = useState<'online' | 'draft'>('online');
   const [formMinStock, setFormMinStock] = useState('0');
   const [formMaxStock, setFormMaxStock] = useState('100');
   const [formCategory, setFormCategory] = useState<string | undefined>(undefined);
@@ -2182,6 +2183,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setFormCompareAtPrice('');
     setFormWeightKg('');
     setFormTemplate('default');
+    setFormOnlineStatus('online');
     setFormMinStock('0');
     setFormMaxStock('100');
     setFormProductType('standard');
@@ -2252,6 +2254,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
     setFormCompareAtPrice(product.compare_at_price != null ? String(product.compare_at_price) : '');
     setFormWeightKg(product.weight_kg != null ? String(product.weight_kg) : '');
     setFormTemplate(product.template === 'alternate' ? 'alternate' : 'default');
+    setFormOnlineStatus(product.online_status === 'draft' ? 'draft' : 'online');
     setFormMinStock(String(product.min_stock));
     setFormMaxStock(String(product.max_stock));
     setFormCategory(product.category_id);
@@ -2442,6 +2445,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
         compare_at_price: formCompareAtPrice.trim() ? parseFloat(formCompareAtPrice.replace(',', '.')) : null,
         weight_kg: formWeightKg.trim() ? parseFloat(formWeightKg.replace(',', '.')) : null,
         template: formTemplate,
+        online_status: formOnlineStatus,
         min_stock: parseFloat(formMinStock) || 0,
         max_stock: parseFloat(formMaxStock) || 100,
         category_id: isRestaurant
@@ -5658,6 +5662,24 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                       ))}
                     </View>
                     <Text style={styles.supplySectionHelp}>{t('collections_policies.product_template_help')}</Text>
+                  </View>
+                )}
+                {!isRestaurant && (
+                  <View style={styles.formGroup}>
+                    <Text style={styles.formLabel}>Boutique en ligne</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      {([['online', 'En ligne'], ['draft', 'Brouillon']] as const).map(([value, label]) => (
+                        <TouchableOpacity
+                          key={value}
+                          onPress={() => setFormOnlineStatus(value)}
+                          accessibilityState={{ selected: formOnlineStatus === value }}
+                          style={[styles.filterChip, { minHeight: 44, justifyContent: 'center' }, formOnlineStatus === value && { borderColor: colors.primary, backgroundColor: colors.primary + '20' }]}
+                        >
+                          <Text style={[styles.filterChipText, formOnlineStatus === value && { color: colors.primary }]}>{label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    <Text style={styles.supplySectionHelp}>Brouillon : invisible pour vos clients en ligne, toujours vendable en caisse.</Text>
                   </View>
                 )}
                 {editingProduct && !canEditFormPurchasePrice && (

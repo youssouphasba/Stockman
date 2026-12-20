@@ -194,7 +194,10 @@ def reference_rates_partial(code: str) -> bool:
 SENDER_FIELDS = ("first_name", "last_name", "company", "email", "phone", "street", "number", "postal_code", "city", "country")
 ADDRESS_FIELDS = ("first_name", "last_name", "street", "number", "postal_code", "city", "country", "phone", "email")
 PARCEL_FIELDS = ("weight_kg", "length_cm", "width_cm", "height_cm", "content_category")
-DEFAULT_PARCEL = {"weight_kg": 1.0, "length_cm": 30.0, "width_cm": 20.0, "height_cm": 10.0, "content_category": None}
+# Aucun colis inventé : sans saisie du commerçant, chaque mesure vaut None.
+# Le prix client utilise le poids réel du panier quand les produits sont
+# pesés ; le « colis habituel » saisi ne sert que de repli explicite.
+DEFAULT_PARCEL = {"weight_kg": None, "length_cm": None, "width_cm": None, "height_cm": None, "content_category": None}
 
 NOT_ELIGIBLE = "La livraison Boxtal est proposée aux commerces de France, avec des prix en euros (EUR)."
 
@@ -834,7 +837,7 @@ def clean_parcel(raw: Any) -> Dict[str, Any]:
     parcel: Dict[str, Any] = {}
     for field in ("weight_kg", "length_cm", "width_cm", "height_cm"):
         value = _number(data.get(field))
-        parcel[field] = round(value, 3) if value is not None else DEFAULT_PARCEL[field]
+        parcel[field] = round(value, 3) if value is not None and value > 0 else None
     parcel["content_category"] = _clean_text(data.get("content_category"), 80) or None
     return parcel
 
@@ -872,13 +875,26 @@ def clean_grids(raw: Any) -> Dict[str, List[Dict[str, float]]]:
 
 
 def grid_fee(grid: List[Dict[str, float]], weight_kg: float) -> Optional[float]:
-    """Prix de la première tranche couvrant le poids ; au-delà de la dernière, son prix s'applique."""
-    if not grid:
+    """Prix de la première tranche couvrant le poids. Au-delà de la dernière
+    tranche, aucun prix n'est deviné : None, l'offre n'est pas proposée."""
+    if not grid or weight_kg is None or weight_kg <= 0:
         return None
     for row in grid:
         if weight_kg <= row["max_weight_kg"]:
             return row["price"]
-    return grid[-1]["price"]
+    return None
+
+
+def effective_weight(parcel: Mapping[str, Any], cart_weight_kg: Any) -> tuple:
+    """Poids qui fait foi : panier réel si tous les produits sont pesés,
+    sinon colis habituel saisi par le commerçant, sinon (None, None)."""
+    cart = _number(cart_weight_kg)
+    if cart is not None and 0 < cart <= 200:
+        return round(cart, 3), "panier"
+    usual = _number(parcel.get("weight_kg"))
+    if usual is not None and 0 < usual <= 200:
+        return round(usual, 3), "colis_habituel"
+    return None, None
 
 
 def clean_offers(raw: Any) -> List[str]:
@@ -1263,7 +1279,7 @@ class EcommerceBoxtalService:
         if parcel.get("weight_kg") is not None and not 0 < parcel["weight_kg"] <= 200:
             raise BoxtalError(422, "boxtal_parcel", "Indiquez le poids habituel du colis, entre 0,01 et 200 kg.")
         for field in ("length_cm", "width_cm", "height_cm"):
-            if not 0 < parcel[field] <= 300:
+            if parcel[field] is not None and not 0 < parcel[field] <= 300:
                 raise BoxtalError(422, "boxtal_parcel", "Indiquez les dimensions habituelles du colis, en centimètres.")
         policy = await self.platform_offers_policy()
         previously = set(self._view_settings(account)["offers"])
@@ -1328,11 +1344,15 @@ class EcommerceBoxtalService:
     # --- Vitrine -------------------------------------------------------------------
 
     def public_options(self, account: Mapping[str, Any],
-                       policy: Optional[Mapping[str, bool]] = None) -> Dict[str, Any]:
+                       policy: Optional[Mapping[str, bool]] = None,
+                       weight_kg: Any = None) -> Dict[str, Any]:
         view = self._view_settings(account)
         if not self.offered(account, policy):
             return {"available": False, "options": [], "free_shipping_threshold": view["free_shipping_threshold"]}
-        weight = view["parcel"]["weight_kg"]
+        weight, weight_source = effective_weight(view["parcel"], weight_kg)
+        if weight is None:
+            return {"available": False, "options": [], "weight_kg": None, "weight_source": None,
+                    "free_shipping_threshold": view["free_shipping_threshold"]}
         options = []
         for code in self.effective_offers(account, policy):
             offer = OFFERS_BY_CODE[code]
@@ -1340,7 +1360,9 @@ class EcommerceBoxtalService:
             if fee is None:
                 continue
             options.append({"offer_code": code, "label": offer["label"], "carrier": offer.get("carrier"), "mode": offer["mode"], "speed": offer.get("speed"), "fee": fee})
-        return {"available": bool(options), "options": options, "free_shipping_threshold": view["free_shipping_threshold"]}
+        return {"available": bool(options), "options": options, "weight_kg": weight,
+                "weight_source": weight_source,
+                "free_shipping_threshold": view["free_shipping_threshold"]}
 
     async def parcel_points(self, account: Mapping[str, Any], offer_code: str, postal_code: str,
                             city: str, street: Optional[str] = None) -> Dict[str, Any]:
@@ -1409,7 +1431,8 @@ class EcommerceBoxtalService:
     # --- Commande --------------------------------------------------------------------
 
     def checkout_delivery(self, account: Mapping[str, Any], choice: Mapping[str, Any], items_total: float,
-                          policy: Optional[Mapping[str, bool]] = None) -> Dict[str, Any]:
+                          policy: Optional[Mapping[str, bool]] = None,
+                          weight_kg: Any = None) -> Dict[str, Any]:
         """Choix du client validé côté serveur : offre choisie par le commerçant et
         activée par la plateforme, adresse structurée, frais de grille ou franco."""
         if not self.offered(account, policy):
@@ -1445,9 +1468,16 @@ class EcommerceBoxtalService:
                     or not re.fullmatch(r"\d{5}", re.sub(r"\s+", "", address["postal_code"])):
                 raise BoxtalError(422, "boxtal_address", "Indiquez une adresse de livraison complète en France : nom, numéro et rue, code postal, ville et téléphone.")
             address["postal_code"] = re.sub(r"\s+", "", address["postal_code"])
-        fee = grid_fee(view["grids"][mode], view["parcel"]["weight_kg"])
+        weight, weight_source = effective_weight(view["parcel"], weight_kg)
+        if weight is None:
+            raise BoxtalError(422, "boxtal_weight",
+                              "Le poids de cette commande est inconnu : la boutique doit peser ses "
+                              "produits ou indiquer son colis habituel avant de proposer Boxtal.")
+        fee = grid_fee(view["grids"][mode], weight)
         if fee is None:
-            raise BoxtalError(409, "boxtal_unavailable", "La livraison Boxtal n'est pas disponible pour cette boutique.")
+            raise BoxtalError(422, "boxtal_weight",
+                              "Cette commande est plus lourde que la grille de livraison de la "
+                              "boutique : contactez la boutique pour organiser la livraison.")
         threshold = view["free_shipping_threshold"]
         if threshold is not None and items_total >= threshold:
             fee = 0.0
@@ -1457,6 +1487,8 @@ class EcommerceBoxtalService:
             "offer_code": offer["code"],
             "offer_label": offer["label"],
             "fee": round(fee, 2),
+            "weight_kg": weight,
+            "weight_source": weight_source,
             "address": address,
             "parcel_point": point,
             "status": "pending",
@@ -1534,6 +1566,10 @@ class EcommerceBoxtalService:
             if data.get(field) is not None and (value is None or value <= 0):
                 raise BoxtalError(422, "boxtal_parcel", "Indiquez un poids et des dimensions de colis positifs.")
             values[field] = value if value is not None else parcel[field]
+            if values[field] is None:
+                raise BoxtalError(409, "boxtal_setup",
+                                  "Indiquez le poids et les dimensions du colis dans les réglages "
+                                  "Boxtal avant de créer l'étiquette : aucun colis n'est deviné.")
         if values["weight_kg"] > 200 or any(values[field] > 300 for field in ("length_cm", "width_cm", "height_cm")):
             raise BoxtalError(422, "boxtal_parcel", "Ce colis dépasse les limites acceptées : 200 kg et 300 cm par côté au maximum.")
         category = str(parcel.get("content_category") or "").strip()
@@ -1669,8 +1705,11 @@ class EcommerceBoxtalService:
         view = self._view_settings(account)
         if not sender_complete(view["sender"]) or not parcel_complete(view["parcel"]):
             raise BoxtalError(409, "boxtal_setup", "Complétez l'adresse d'expédition et le colis habituel dans les réglages Boxtal avant d'expédier.")
+        ship_overrides = dict(overrides or {})
+        if ship_overrides.get("weight_kg") is None and _number(delivery.get("weight_kg")):
+            ship_overrides["weight_kg"] = delivery["weight_kg"]
         parcel = self._parcel_payload(
-            account, overrides,
+            account, ship_overrides,
             declared_value=self._declared_value(order),
             content_description=await self._content_description(account),
         )
@@ -1950,8 +1989,11 @@ class EcommerceBoxtalService:
                 (code for code in view["offers"] if OFFERS_BY_CODE[code]["mode"] == "home"),
                 DEFAULT_RETURN_OFFER,
             )
+        ship_overrides = dict(overrides or {})
+        if ship_overrides.get("weight_kg") is None and _number(delivery.get("weight_kg")):
+            ship_overrides["weight_kg"] = delivery["weight_kg"]
         parcel = self._parcel_payload(
-            account, overrides,
+            account, ship_overrides,
             declared_value=self._declared_value(order),
             content_description=await self._content_description(account),
         )

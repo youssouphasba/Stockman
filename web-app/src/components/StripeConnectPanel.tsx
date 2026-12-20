@@ -37,6 +37,7 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
     const [busy, setBusy] = useState<BusyAction>(null);
     const [methods, setMethods] = useState<StripePaymentMethod[] | null>(null);
     const [methodsError, setMethodsError] = useState<string | null>(null);
+    const [stripeFees, setStripeFees] = useState<Awaited<ReturnType<typeof ecommerceApi.getSite>>['stripe_fees']>(null);
     const lastSyncRef = useRef(0);
     const mountedRef = useRef(true);
 
@@ -73,6 +74,8 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
             window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
         }
         void load(returned, true);
+        // Frais chiffrés seulement là où le serveur les a vérifiés (France).
+        ecommerceApi.getSite().then((site) => { if (mountedRef.current) setStripeFees(site.stripe_fees || null); }).catch(() => null);
         const onFocus = () => void load(true);
         const onVisibility = () => {
             if (document.visibilityState === 'visible') void load(true);
@@ -499,6 +502,12 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
                         <ul className="mt-2 list-disc space-y-1 pl-5">
                             <li>{t('stripe_connect.money_direct', 'Chaque paiement en ligne est versé directement sur votre compte Stripe : Stockman ne reçoit, ne garde et ne reverse jamais cet argent.')}</li>
                             <li>{t('stripe_connect.money_commission', 'Commission Stockman : 0 %. Vous ne payez que les frais de Stripe, prélevés par Stripe sur vos encaissements selon ses tarifs en vigueur.')}</li>
+                            {stripeFees ? stripeFees.lines.map((line) => (
+                                <li key={line.label}>{line.label} : <strong>{line.fee}</strong>.</li>
+                            )) : (
+                                <li>Les frais exacts dépendent de votre pays et des moyens activés : ils sont affichés dans votre espace Stripe avant l'activation.</li>
+                            )}
+                            {stripeFees && <li>{stripeFees.note} <a className="underline" href={stripeFees.source_url} target="_blank" rel="noreferrer">Tarifs Stripe</a> (relevés le {stripeFees.checked_at}).</li>}
                             <li>{t('stripe_connect.money_responsibility', 'Vous restez le vendeur : remboursements, litiges clients, TVA et obligations légales de vos ventes vous incombent. Les remboursements se font depuis la commande, dans Stockman.')}</li>
                         </ul>
                     </div>

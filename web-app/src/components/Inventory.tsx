@@ -125,6 +125,7 @@ export default function Inventory() {
         selling_price: 0,
         compare_at_price: '' as string,
         template: 'default' as 'default' | 'alternate',
+        online_status: 'online' as 'online' | 'draft',
         weight_kg: '' as string,
         min_stock: 0,
         max_stock: 100,
@@ -874,6 +875,7 @@ export default function Inventory() {
             selling_price: 0,
             compare_at_price: '',
             template: 'default',
+            online_status: 'online',
             weight_kg: '',
             min_stock: 0,
             max_stock: 100,
@@ -937,6 +939,7 @@ export default function Inventory() {
             selling_price: product.selling_price,
             compare_at_price: product.compare_at_price != null ? String(product.compare_at_price) : '',
             template: product.template === 'alternate' ? 'alternate' : 'default',
+            online_status: product.online_status === 'draft' ? 'draft' : 'online',
             weight_kg: product.weight_kg != null ? String(product.weight_kg) : '',
             min_stock: product.min_stock || 0,
             max_stock: product.max_stock || 100,
@@ -3762,6 +3765,18 @@ export default function Inventory() {
                                         <option value="alternate">{t('collections_policies.template_alternate')}</option>
                                     </select>
                                     <p className="mt-1 text-xs leading-5 text-slate-500">{t('collections_policies.product_template_help')}</p>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-300">Boutique en ligne</label>
+                                    <select
+                                        value={form.online_status || 'online'}
+                                        onChange={(e) => setForm({ ...form, online_status: e.target.value as 'online' | 'draft' })}
+                                        className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white outline-none focus:border-primary/50"
+                                    >
+                                        <option value="online">En ligne : visible et commandable</option>
+                                        <option value="draft">Brouillon : invisible en ligne, vendable en caisse</option>
+                                    </select>
+                                    <p className="mt-1 text-xs leading-5 text-slate-500">Le brouillon ne change rien en caisse : seuls vos clients en ligne ne voient pas ce produit.</p>
                                 </div>
                             </div>
                         </div>

@@ -238,7 +238,7 @@ function SettingsAccordionSection({
   );
 }
 
-type EcommerceStepId = 'products' | 'collections-policies' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain' | 'customer-accounts' | 'marketing';
+type EcommerceStepId = 'products' | 'collections-policies' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'promotions' | 'payment' | 'domain' | 'customer-accounts' | 'marketing';
 
 // Version affichée dans « À propos » : numéro de l'application, puis la mise à jour à distance en cours
 // d'exécution. Cela permet de vérifier d'un coup d'œil qu'une publication OTA est bien appliquée.
@@ -722,13 +722,14 @@ export default function SettingsScreen() {
   );
 
   useEffect(() => {
-    const subscription = DeviceEventEmitter.addListener('settings:open-ecommerce', () => {
+    const subscription = DeviceEventEmitter.addListener('settings:open-ecommerce', (step?: string) => {
       if (!isOrgAdmin) return;
       if (usesGroupedSettings) changeStarterSection('online');
       setExpandedSections((current) => ({
         ...current,
         storeEcommerce: true,
       }));
+      if (step) setEcommerceStep(step as EcommerceStepId);
       scrollRef.current?.scrollTo({ y: 0, animated: true });
     });
     return () => subscription.remove();
@@ -954,8 +955,9 @@ export default function SettingsScreen() {
       DeviceEventEmitter.emit('ecommerce:changed');
       setEcommerceDraft(createEcommerceDraft(updated));
       showFeedback(t('settings_screen.reglages_e_commerce_enregistres'), 'success');
-    } catch {
-      showFeedback(t('settings_screen.impossible_d_enregistrer_les_reglages_e'), 'error');
+    } catch (error: any) {
+      // Le serveur explique en clair ce qui manque pour mettre en ligne.
+      showFeedback(error?.message || t('settings_screen.impossible_d_enregistrer_les_reglages_e'), 'error');
     } finally {
       setEcommerceSaving(false);
     }
@@ -1260,7 +1262,16 @@ export default function SettingsScreen() {
             </View>
             <Switch
               value={!!ecommerceSite.enabled}
-              onValueChange={(value) => saveEcommerceSettings(value)}
+              onValueChange={(value) => {
+                const readiness = ecommerceSite.readiness;
+                if (value && !ecommerceSite.enabled && readiness && !readiness.ready) {
+                  const firstMissing = readiness.items.find((item: any) => !item.done);
+                  if (firstMissing) setEcommerceStep(firstMissing.step as EcommerceStepId);
+                  showFeedback(`Pas encore prête à vendre : il manque ${readiness.missing.join(', ')}. Complétez la liste ci-dessous, puis mettez en ligne.`, 'error');
+                  return;
+                }
+                saveEcommerceSettings(value);
+              }}
               disabled={ecommerceSaving}
               accessibilityLabel={t('settings_screen.mettre_le_site_en_ligne')}
               trackColor={{ false: colors.divider, true: colors.primary + '66' }}
@@ -1294,6 +1305,32 @@ export default function SettingsScreen() {
               <Text style={styles.outlineButtonText}>{t('settings_screen.commandes')}</Text>
             </TouchableOpacity>
           </View>
+
+          {ecommerceSite.readiness && (
+            <View style={{ marginBottom: Spacing.md, padding: Spacing.md, gap: Spacing.sm, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: ecommerceSite.readiness.ready ? colors.success + '55' : colors.primary + '40', backgroundColor: colors.glass }}>
+              <Text style={[styles.settingLabel, { fontWeight: '800' }]}>
+                {ecommerceSite.readiness.ready ? 'Prête à vendre' : 'Boutique prête à vendre'} · {ecommerceSite.readiness.done_count}/{ecommerceSite.readiness.total_count}
+              </Text>
+              {ecommerceSite.readiness.items.map((item: any) => (
+                <View key={item.key} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
+                  <Ionicons name={item.done ? 'checkmark-circle' : 'alert-circle-outline'} size={20} color={item.done ? colors.success : colors.primary} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.settingLabel, { fontWeight: '600' }]}>{item.label}</Text>
+                    <Text style={styles.settingDesc}>{item.detail}</Text>
+                  </View>
+                  {!item.done && (
+                    <TouchableOpacity accessibilityRole="button" style={[styles.outlineButton, { minHeight: 40, paddingHorizontal: 12 }]}
+                      onPress={() => setEcommerceStep(item.step as EcommerceStepId)}>
+                      <Text style={styles.outlineButtonText}>Compléter</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))}
+              {!ecommerceSite.enabled && !ecommerceSite.readiness.ready && (
+                <Text style={styles.settingDesc}>La mise en ligne s'ouvrira quand les {ecommerceSite.readiness.total_count} points seront verts. Enregistrez vos modifications pour mettre la liste à jour.</Text>
+              )}
+            </View>
+          )}
 
           {ecommerceDirty && (
             <View accessibilityRole="alert" style={{ marginBottom: Spacing.md, padding: Spacing.md, gap: Spacing.sm, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.primary + '40', backgroundColor: colors.primary + '12' }}>
@@ -1474,7 +1511,20 @@ export default function SettingsScreen() {
             />
             <DenkmaSettingsCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} />
             <BoxtalSettingsCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} onStatusChange={(status) => setBoxtalReady(Boolean(status?.connected && status.enabled && status.setup_complete))} />
-            <ShippingPromotionsCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} />
+            <ShippingPromotionsCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} section="shipping" />
+          </EcommerceStep>
+
+<EcommerceStep
+            title="Promotions"
+            summary="Codes promo et remises automatiques"
+            icon="pricetag-outline"
+            guide={{ todo: "Créez un code ou une remise.", where: "Panier et commande du client.", impact: "Donne une raison d'acheter maintenant." }}
+            open={ecommerceStep === 'promotions'}
+            onToggle={() => toggleEcommerceStep('promotions')}
+            styles={styles}
+            colors={colors}
+          >
+            <ShippingPromotionsCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} section="promotions" />
           </EcommerceStep>
 
 <EcommerceStep
