@@ -980,7 +980,7 @@ export default function SettingsScreen() {
     ...ecommerceWallets,
   ];
   const ecommercePaymentSummary = ecommercePaymentParts.length
-    ? `${ecommercePaymentParts.join(', ')}${ecommerceWallets.length && ecommerceDraft.pay_on_delivery !== false ? t('settings_screen.a_la_livraison') : ''}`
+    ? `${ecommercePaymentParts.join(', ')}${ecommerceDraft.pay_on_delivery === true ? t('settings_screen.a_la_livraison') : ''}`
     : (ecommerceDraft.payment_instructions || '').trim() ? t('settings_screen.consignes_de_paiement_renseignees') : '';
   const ecommerceFieldLabel = { color: colors.text, fontSize: FontSize.sm, fontWeight: '600' as const, marginTop: Spacing.xs };
   const toggleEcommerceStep = (step: EcommerceStepId) => setEcommerceStep((current) => (current === step ? null : step));

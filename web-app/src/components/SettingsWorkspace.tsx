@@ -234,7 +234,7 @@ function buildEcommerceDraft(next: any) {
         orange_money_phone: next?.orange_money_phone || '',
         orange_money_name: next?.orange_money_name || '',
         orange_money_merchant_code: next?.orange_money_merchant_code || '',
-        pay_on_delivery: next?.pay_on_delivery !== false,
+        pay_on_delivery: next?.pay_on_delivery === true,
         reservation_enabled: next?.reservation_enabled !== false,
         unpaid_expiry_hours: next?.unpaid_expiry_hours ?? 24,
         show_out_of_stock_products: Boolean(next?.show_out_of_stock_products),
@@ -396,7 +396,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const ecommercePaymentParts = [
         stripeCardAvailable ? 'Paiement en ligne (Stripe)' : stripeEligible ? 'Stripe à connecter' : '',
         ...ecommerceWallets,
-        ecommerceDraft.pay_on_delivery !== false && ecommerceWallets.length ? 'à la livraison' : '',
+        ecommerceDraft.pay_on_delivery === true ? 'à la livraison' : '',
     ].filter(Boolean);
     const ecommercePaymentSummary = ecommercePaymentParts.length
         ? ecommercePaymentParts.join(', ')

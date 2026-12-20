@@ -21,7 +21,7 @@ def run(coro):
 
 NOW = datetime(2026, 11, 9, 12, 0, tzinfo=timezone.utc)
 # Comptes techniques de test : valeurs neutres, jamais affichées par l'application.
-WAVE_ACCOUNT = {"ecommerce_wave_phone": "+221770000003", "ecommerce_wave_name": "Boutique Test"}
+WAVE_ACCOUNT = {"ecommerce_wave_phone": "+221770000003", "ecommerce_wave_name": "Boutique Test", "ecommerce_pay_on_delivery": True}
 
 
 class SettingsTest(unittest.TestCase):
@@ -59,7 +59,8 @@ class SettingsTest(unittest.TestCase):
         self.assertIsNone(payment.public_options({}))
         self.assertEqual(payment.choose_method({}, None), "other")
         self.assertEqual(payment.choose_method({}, "wave"), "other")
-        self.assertTrue(payment.settings_view({})["pay_on_delivery"])
+        # Aucun moyen n'est proposé à la place du commerçant : désactivé tant qu'il ne l'active pas.
+        self.assertFalse(payment.settings_view({})["pay_on_delivery"])
 
     def test_a_shop_with_wave_offers_wave_and_delivery_unless_refused(self):
         options = payment.public_options(WAVE_ACCOUNT)
@@ -88,11 +89,30 @@ class SettingsTest(unittest.TestCase):
         self.assertIn("avant son départ", refused.exception.message)
         self.assertEqual(payment.choose_method({}, None, denkma_delivery=True), "other")
 
+    def test_a_relay_delivery_is_paid_before_it_leaves(self):
+        # Personne n'encaisse pour le commerçant dans un point relais.
+        options = payment.public_options(WAVE_ACCOUNT, relay_delivery=True)
+        self.assertEqual(([wallet["id"] for wallet in options["wallets"]], options["on_delivery"]), (["wave"], False))
+        self.assertEqual(payment.choose_method(WAVE_ACCOUNT, None, relay_delivery=True), "wave")
+        with self.assertRaises(PaymentError) as refused:
+            payment.choose_method(WAVE_ACCOUNT, "on_delivery", relay_delivery=True)
+        self.assertEqual(refused.exception.code, "payment_method_unavailable")
+        self.assertIn("point relais", refused.exception.message)
+        # Activé seul, sans Wave, Orange Money ni Stripe, il reste proposé à domicile.
+        only = {"ecommerce_pay_on_delivery": True}
+        self.assertTrue(payment.public_options(only)["on_delivery"])
+        self.assertEqual(payment.choose_method(only, None), "on_delivery")
+        self.assertIsNone(payment.public_options(only, relay_delivery=True))
+
     def test_wave_and_orange_money_are_offered_to_senegalese_shops_only(self):
         for foreign in ({"country_code": "CI"}, {"country_code": "FR", "currency": "EUR"}, {"currency": "XAF"}):
             account = {**WAVE_ACCOUNT, **foreign}
-            self.assertIsNone(payment.public_options(account))
-            self.assertEqual(payment.choose_method(account, "wave"), "other")
+            # Wave et Orange Money disparaissent ; le paiement à la livraison activé par
+            # le commerçant reste proposé, c'est son moyen, pas un moyen mobile money.
+            options = payment.public_options(account)
+            self.assertEqual((options["wallets"], options["on_delivery"]), ([], True))
+            with self.assertRaises(PaymentError):
+                payment.choose_method(account, "wave")
             self.assertFalse(payment.settings_view(account)["mobile_money_available"])
             with self.assertRaises(PaymentError) as refused:
                 payment.settings_updates({"wave_phone": "+2250700000000"}, account)
@@ -136,10 +156,15 @@ class SettingsTest(unittest.TestCase):
     def test_online_payment_is_offered_first_only_to_a_configured_eurozone_shop(self):
         account = {"country_code": "FR", "currency": "EUR", "ecommerce_stripe_enabled": True, "ecommerce_stripe_charges_enabled": True}
         with patch.dict(os.environ, {"STRIPE_CONNECT_ENABLED": "true"}):
-            self.assertEqual(payment.public_options(account), {"wallets": [], "stripe": {"available": True}, "card": {"available": True}, "on_delivery": True})
+            self.assertEqual(payment.public_options(account), {"wallets": [], "stripe": {"available": True}, "card": {"available": True}, "on_delivery": False})
             self.assertEqual(payment.choose_method(account, None), "stripe")
             self.assertEqual(payment.choose_method(account, "stripe"), "stripe")
-            self.assertEqual(payment.choose_method(account, "on_delivery"), "on_delivery")
+            with self.assertRaises(PaymentError):
+                payment.choose_method(account, "on_delivery")
+            activated = {**account, "ecommerce_pay_on_delivery": True}
+            self.assertEqual(payment.choose_method(activated, "on_delivery"), "on_delivery")
+            with self.assertRaises(PaymentError):
+                payment.choose_method(activated, "on_delivery", relay_delivery=True)
             view = payment.settings_view(account)
             self.assertTrue(view["stripe_available"])
             self.assertEqual(view["stripe_card_available"], view["stripe_available"])

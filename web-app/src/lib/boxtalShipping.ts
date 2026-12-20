@@ -748,7 +748,8 @@ export function canShipWithBoxtal(order: OrderLike | null | undefined): boolean 
   const delivery = boxtalDelivery(order);
   if (!delivery || !OPEN_ORDER_STATUSES.includes(order?.status || '')) return false;
   if (boxtalLabelCreationBlocked(delivery)) return false;
-  return !delivery.status || delivery.status === 'pending';
+  // Expédition annulée : l'ancienne étiquette ne sert plus, une nouvelle peut être créée.
+  return !delivery.status || delivery.status === 'pending' || delivery.status === 'cancelled';
 }
 
 // L'annulation n'est proposée que tant que le colis n'est pas parti.

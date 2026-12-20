@@ -136,7 +136,7 @@ test('Merchant screens confirm a payment through the payment route, on web and m
   }
   const draft = read('frontend/utils/starterSettings.ts');
   assert.match(draft, /orange_money_phone: site\?\.orange_money_phone \?\? ''/);
-  assert.match(draft, /pay_on_delivery: site\?\.pay_on_delivery !== false/);
+  assert.match(draft, /pay_on_delivery: site\?\.pay_on_delivery === true/);
 });
 
 test('An online payment is expected, then confirmed by Stripe, never by hand', () => {

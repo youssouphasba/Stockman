@@ -375,7 +375,8 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   const denkma = useDenkmaDelivery(slug, Boolean(payload?.site.denkma_delivery), privatePreview);
   const boxtal = useBoxtalDelivery(slug, Boolean(payload?.site.boxtal_delivery), privatePreview, cartTotal);
   // Denkma et Boxtal peuvent coexister : le client choisit son mode de livraison. Le paiement
-  // à la livraison reste possible avec Boxtal ; seul Denkma le retire (le livreur n'encaisse pas).
+  // à la livraison est retiré quand personne ne peut encaisser à la réception : Denkma et
+  // point relais Boxtal ; il reste possible à domicile si le commerçant l'a activé.
   const merchantAvailable = Boolean(payload?.site.merchant_delivery?.enabled);
   const [chosenProvider, setChosenProvider] = useState<'denkma' | 'boxtal' | 'merchant' | null>(null);
   const availableProviders = [
@@ -404,7 +405,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   const shippingDiscount = quote ? quote.shipping_discount_cents / 100 : 0;
   const amountDue = quote && (provider === 'merchant' || promoCode || quote.discounts.length > 0) ? quote.amount_due : cartTotal + deliveryFee;
   // Paiement : choix du client avant la commande, puis page de paiement de la commande passée.
-  const paymentOptions = paymentOptionsFor(payload?.site.payment, provider === 'denkma');
+  const paymentOptions = paymentOptionsFor(payload?.site.payment, provider === 'denkma' || (provider === 'boxtal' && boxtal.selected?.mode === 'relay'));
   const [chosenPayment, setChosenPayment] = useState<string | null>(null);
   const paymentMethod = offeredPaymentMethod(paymentOptions, chosenPayment);
   // ?preview=1 marque la visite du commerçant (statistiques exclues) : la boutique reste

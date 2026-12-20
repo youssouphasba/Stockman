@@ -289,7 +289,8 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
     const denkma = useDenkmaDelivery(site.slug, Boolean(site.denkma_delivery), preview);
     const boxtal = useBoxtalDelivery(site.slug, Boolean(site.boxtal_delivery), preview, commerce.total);
     // Denkma et Boxtal peuvent coexister : le client choisit son mode de livraison. Le paiement
-    // à la livraison reste possible avec Boxtal ; seul Denkma le retire (le livreur n'encaisse pas).
+    // à la livraison est retiré quand personne ne peut encaisser à la réception : Denkma et
+    // point relais Boxtal ; il reste possible à domicile si le commerçant l'a activé.
     const merchantAvailable = Boolean(site.merchant_delivery?.enabled);
     const [chosenProvider, setChosenProvider] = useState<'denkma' | 'boxtal' | 'merchant' | null>(null);
     const availableProviders = [
@@ -323,7 +324,7 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
     const amountDue = quote && (provider === 'merchant' || promoCode || quote.discounts.length > 0)
         ? quote.amount_due
         : commerce.total + deliveryFee;
-    const paymentOptions = paymentOptionsFor(site.payment, provider === 'denkma');
+    const paymentOptions = paymentOptionsFor(site.payment, provider === 'denkma' || (provider === 'boxtal' && boxtal.selected?.mode === 'relay'));
     const [chosenPayment, setPaymentMethod] = useState<string | null>(null);
     const paymentMethod = offeredPaymentMethod(paymentOptions, chosenPayment);
     // Avec Denkma, le lieu de livraison et un téléphone joignable par le livreur sont indispensables.

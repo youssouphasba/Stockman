@@ -4687,7 +4687,7 @@
     "autres_consignes_de_paiement_facultatif": "Other payment instructions, optional",
     "autres_consignes_de_paiement_facultatif_virement": "Other payment instructions (optional): bank transfer, cash on pickup in store…",
     "consignes_de_paiement_virement_especes_au": "Payment instructions: bank transfer, cash on pickup in store…",
-    "le_client_peut_choisir_de_vous": "The customer can choose to pay you on receipt. Turn this off to require payment before preparation.",
+    "le_client_peut_choisir_de_vous": "Only if you turn it on: the customer pays you on receipt, at home or on shop pickup. Never at a relay point or with Denkma.",
     "le_client_verifie_le_nom_avant": "The customer checks the name before paying. If Wave Business gave you a payment link, paste it: the customer will open it in one tap.",
     "lien_de_paiement_wave_facultatif": "Wave payment link (optional)",
     "lien_de_paiement_wave_facultatif_2": "Wave payment link, optional",

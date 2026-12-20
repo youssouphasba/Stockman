@@ -489,13 +489,15 @@ class BoxtalServiceTest(unittest.TestCase):
 
     def test_paiement_a_la_livraison_conserve_avec_boxtal(self):
         account = {**self.account, "ecommerce_pay_on_delivery": True}
-        # Sans moyen structuré, la boutique garde ses consignes ; avec Stripe actif,
-        # le paiement à la livraison reste proposé pour Boxtal, retiré pour Denkma.
+        # Activé par le commerçant, le paiement à la livraison reste proposé à domicile
+        # avec Boxtal ; retiré en point relais et pour Denkma, où personne n'encaisse.
         account.update({"ecommerce_stripe_enabled": True, "ecommerce_stripe_charges_enabled": True})
         with unittest.mock.patch.dict(os.environ, {"STRIPE_CONNECT_ENABLED": "1"}):
             boxtal_options = ecommerce_payment.public_options(account, denkma_delivery=False)
+            relay_options = ecommerce_payment.public_options(account, relay_delivery=True)
             denkma_options = ecommerce_payment.public_options(account, denkma_delivery=True)
         self.assertTrue(boxtal_options["on_delivery"])
+        self.assertFalse(relay_options["on_delivery"])
         self.assertFalse(denkma_options["on_delivery"])
 
     # --- Expédition ------------------------------------------------------------------------

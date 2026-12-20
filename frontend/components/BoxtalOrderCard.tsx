@@ -160,10 +160,10 @@ export default function BoxtalOrderCard({ order, styles, formatAmount, onUpdated
         {canShipWithBoxtal(order) ? (
           <OrderActionButton color={colors.primary} variant="primary" icon="cube-outline" label={t('boxtal_ship.create_label')} onPress={() => openModal('ship')} />
         ) : null}
-        {delivery.label_url || delivery.status === 'label_created' || delivery.boxtal_order_id ? (
+        {delivery.status !== 'cancelled' && (delivery.label_url || delivery.status === 'label_created' || delivery.boxtal_order_id) ? (
           <OrderActionButton color={colors.primary} icon="document-text-outline" label={t('boxtal_ship.open_label')} onPress={openLabel} />
         ) : null}
-        {delivery.tracking_url ? (
+        {delivery.status !== 'cancelled' && delivery.tracking_url ? (
           <OrderActionButton
             color={colors.primary}
             icon="open-outline"
@@ -173,7 +173,9 @@ export default function BoxtalOrderCard({ order, styles, formatAmount, onUpdated
             }}
           />
         ) : null}
-        <OrderActionButton color={colors.primary} icon="refresh-outline" label={t('boxtal_ship.refresh')} onPress={refresh} />
+        {delivery.status !== 'cancelled' ? (
+          <OrderActionButton color={colors.primary} icon="refresh-outline" label={t('boxtal_ship.refresh')} onPress={refresh} />
+        ) : null}
         {canCreateBoxtalReturn(order) ? (
           <OrderActionButton color={colors.primary} icon="arrow-undo-outline" label={t('boxtal_ship.create_return')} onPress={() => openModal('return')} />
         ) : null}
