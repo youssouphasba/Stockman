@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useFeedback } from './ui/Feedback';
 import Button from './ui/Button';
@@ -6,7 +6,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDateFormatter } from '../hooks/useDateFormatter';
 import { Loader2, RefreshCw, Zap } from 'lucide-react';
-import { ecommerce as ecommerceApi, type StripeRefundReason } from '../services/api';
+import { accounting as accountingApi, ecommerce as ecommerceApi, type CustomerInvoice, type StripeRefundReason } from '../services/api';
+import InvoiceModal from './InvoiceModal';
 import Modal from './Modal';
 import DenkmaShipDialog from './DenkmaShipDialog';
 import BoxtalOrderCard from './BoxtalOrderCard';
@@ -75,6 +76,23 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
     // Une clé d'idempotence par geste exact (commande + montant + motif) : réessayer le même
     // remboursement après une coupure réseau ne rembourse jamais deux fois.
     const refundKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
+    const [orderInvoice, setOrderInvoice] = useState<CustomerInvoice | null>(null);
+    const [invoiceBusyOrderId, setInvoiceBusyOrderId] = useState<string | null>(null);
+
+    // Facture de la commande : montant payé, livraison comprise. Réappuyer rouvre la même.
+    const openOrderInvoice = async (order: any) => {
+        setInvoiceBusyOrderId(order.order_id);
+        try {
+            const invoice = await accountingApi.createInvoiceFromOrder(order.order_id);
+            setOrderInvoice(invoice);
+            setWebOrders((current) => current.map((item) => (item.order_id === order.order_id
+                ? { ...item, invoice_id: invoice.invoice_id, invoice_number: invoice.invoice_number } : item)));
+        } catch (err: any) {
+            notify(err?.message || "Impossible d'émettre la facture de cette commande.", 'error');
+        } finally {
+            setInvoiceBusyOrderId(null);
+        }
+    };
 
     useEffect(() => {
         window.sessionStorage.removeItem('stockman_orders_open_tab');
@@ -379,6 +397,11 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
                                     {reservationState(order) && <p className="text-xs leading-5 text-slate-500">{reservationState(order)!.label} — {reservationState(order)!.hint}</p>}
                                     {/* Une seule action d'avancement à la fois (l'étape ci-dessus). Restent les corrections et l'annulation. */}
                                     <div className="flex flex-wrap gap-2">
+                                        {!['cancelled', 'rejected', 'awaiting_payment'].includes(order.status) && (
+                                            <button onClick={() => void openOrderInvoice(order)} disabled={invoiceBusyOrderId === order.order_id} className={secondary}>
+                                                {invoiceBusyOrderId === order.order_id ? 'Facture…' : order.invoice_number ? `Facture ${order.invoice_number}` : 'Facture'}
+                                            </button>
+                                        )}
                                         {!step?.action && canShipWithDenkma(order) && <button onClick={() => setDenkmaShipOrder(order)} className={secondary}>Livrer avec Denkma en joignant une photo</button>}
                                         {step?.action === 'payment' && order.status === 'pending' && <button onClick={() => updateWebOrderStatus(order.order_id, 'confirmed')} className={secondary}>Confirmer sans attendre le paiement</button>}
                                         {canUndoPayment(order) && <button onClick={async () => { if ((await confirmDialog('Annuler la confirmation du paiement de cette commande ?'))) void updateWebOrderPayment(order.order_id, false); }} className={secondary}>Paiement confirmé par erreur</button>}
@@ -394,6 +417,7 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
                 })}
             </div>
 
+            <InvoiceModal isOpen={!!orderInvoice} onClose={() => setOrderInvoice(null)} invoice={orderInvoice} />
             {deliverWebOrder && (
                 <Modal isOpen onClose={() => setDeliverWebOrder(null)} title="Livrer la commande" maxWidth="md">
                     <div className="space-y-5">

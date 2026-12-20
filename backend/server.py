@@ -132,6 +132,7 @@ import product_variants
 from ecommerce_catalog import PRODUCT_ID_PATTERN, PublicCatalog
 import finance_report
 import invoice_legal
+import customer_invoice as customer_invoice_calc
 import supplier_reliability
 import supplier_relation
 import supplier_debt
@@ -1269,7 +1270,31 @@ async def create_indexes_and_init():
                 await db.subscription_events.create_index([("provider", 1), ("created_at", -1)])
                 await db.customer_invoices.create_index("invoice_id", unique=True)
                 await db.customer_invoices.create_index([("user_id", 1), ("store_id", 1), ("issued_at", -1)])
-                await db.customer_invoices.create_index([("user_id", 1), ("sale_id", 1)], unique=True)
+                # Factures libres : sale_id absent, plusieurs par commerçant. L'ancien index
+                # unique non partiel n'en autorisait qu'une (sale_id=None) : on le retire,
+                # puis index partiel = une seule facture par vente, et par commande en ligne.
+                try:
+                    for _idx_name, _idx in (await db.customer_invoices.index_information()).items():
+                        _keys = [key for key, _direction in _idx.get("key") or []]
+                        if _idx.get("unique") and _keys in (["user_id", "sale_id"], ["user_id", "ecommerce_order_id"]) and not _idx.get("partialFilterExpression"):
+                            await db.customer_invoices.drop_index(_idx_name)
+                    await db.customer_invoices.create_index(
+                        [("user_id", 1), ("sale_id", 1)], unique=True,
+                        partialFilterExpression={"sale_id": {"$type": "string", "$gt": ""}},
+                        name="user_sale_invoice_unique",
+                    )
+                    await db.customer_invoices.create_index(
+                        [("user_id", 1), ("ecommerce_order_id", 1)], unique=True,
+                        partialFilterExpression={"ecommerce_order_id": {"$type": "string", "$gt": ""}},
+                        name="user_order_invoice_unique",
+                    )
+                    await db.customer_invoices.create_index(
+                        [("user_id", 1), ("original_invoice_id", 1)],
+                        partialFilterExpression={"original_invoice_id": {"$type": "string", "$gt": ""}},
+                        name="user_original_invoice",
+                    )
+                except Exception as _invoice_index_err:
+                    logger.warning(f"Customer invoice indexes deferred: {_invoice_index_err}")
                 await db.duplicate_resolutions.create_index([("user_id", 1), ("target", 1), ("store_id", 1), ("pair_key", 1)], unique=True)
                 await db.duplicate_resolutions.create_index([("user_id", 1), ("target", 1), ("updated_at", -1)])
                 await db.products.create_index([("user_id", 1), ("store_id", 1)])
@@ -2077,6 +2102,15 @@ class PublicEcommerceOrderCreate(BaseModel):
     customer_phone: Optional[str] = Field(default=None, max_length=40)
     customer_email: Optional[EmailStr] = None
     customer_address: Optional[str] = Field(default=None, max_length=500)
+    # Facturation, facultative : sans elle, la facture reprend l'adresse de livraison.
+    billing_name: Optional[str] = Field(default=None, max_length=160)
+    billing_address: Optional[str] = Field(default=None, max_length=500)
+    customer_company: Optional[str] = Field(default=None, max_length=160)
+    customer_siren: Optional[str] = Field(default=None, max_length=20)
+    customer_vat_number: Optional[str] = Field(default=None, max_length=30)
+    customer_ninea: Optional[str] = Field(default=None, max_length=30)
+    # Identifiant unique saisi au paiement (SIREN, NINEA ou TVA selon le pays).
+    customer_legal_id: Optional[str] = Field(default=None, max_length=40)
     notes: Optional[str] = Field(default=None, max_length=1000)
     items: List[PublicEcommerceOrderItem]
     # Livraison Denkma : position ou point relais confirmé sur la page Denkma, sans adresse écrite.
@@ -3370,6 +3404,12 @@ async def _checkout_lines(owner_id: str, store_id: str, items: List[PublicEcomme
         {"_id": 0},
     ).to_list(len(requested_product_ids))
     products_by_id = {product.get("product_id"): product for product in products}
+    _settings_doc = await db.user_settings.find_one({"user_id": owner_id}, {"_id": 0})
+    _store_doc = await db.stores.find_one({"store_id": store_id, "user_id": owner_id}, {"_id": 0})
+    _merged_tax = merge_effective_settings(
+        user_id=owner_id, account_id=None, user_settings=_settings_doc, active_store_doc=_store_doc)
+    _tax_enabled = bool(_merged_tax.get("tax_enabled"))
+    _store_tax_rate = float(_merged_tax.get("tax_rate") or 0)
     order_items = []
     promo_lines = []
     subtotal_cents = 0
@@ -3419,6 +3459,10 @@ async def _checkout_lines(owner_id: str, store_id: str, items: List[PublicEcomme
             "weight_kg": weight,
             "total": ecommerce_shipping.from_cents(line_cents),
             "unit": product.get("unit") or "pièce",
+            # Taux figé à la commande : la facture garde la TVA du jour de l'achat.
+            "tax_rate": (
+                float(product.get("tax_rate") or 0) if product.get("tax_rate") is not None else _store_tax_rate
+            ) if _tax_enabled else 0.0,
         })
         promo_lines.append({
             "product_id": product_id,
@@ -3691,6 +3735,13 @@ async def create_public_ecommerce_order(
         "customer_account_id": (storefront_customer or {}).get("customer_account_id"),
         "customer_phone": (payload.customer_phone or "").strip() or None,
         "customer_email": str(payload.customer_email).strip().lower() if payload.customer_email else None,
+        "billing_name": (payload.billing_name or payload.customer_company or "").strip() or None,
+        "billing_address": (payload.billing_address or "").strip() or None,
+        "customer_company": (payload.customer_company or "").strip() or None,
+        "customer_siren": (payload.customer_siren or "").strip() or None,
+        "customer_vat_number": (payload.customer_vat_number or "").strip() or None,
+        "customer_ninea": (payload.customer_ninea or "").strip() or None,
+        "customer_legal_id": (payload.customer_legal_id or "").strip() or None,
         "customer_address": (
             boxtal_address_label(delivery) if delivery and delivery.get("provider") == "boxtal"
             else denkma_address_label(delivery) if delivery and delivery.get("provider") == "denkma"
@@ -23200,6 +23251,8 @@ class SupplierInvoice(BaseModel):
 
 
 class CustomerInvoiceItem(BaseModel):
+    # Ligne d'avoir : rang de la ligne annulée dans la facture d'origine.
+    original_line_index: Optional[int] = None
     product_id: Optional[str] = None
     product_name: Optional[str] = None
     description: str
@@ -23248,7 +23301,19 @@ class CustomerInvoice(BaseModel):
     customer_is_professional: Optional[bool] = None
     purchase_order_number: Optional[str] = None
     payment_due_date: Optional[datetime] = None
+    # "invoice" ou "credit_note" (avoir relié à la facture d'origine ci-dessous).
+    document_type: str = "invoice"
+    original_invoice_id: Optional[str] = None
     original_invoice_number: Optional[str] = None
+    original_invoice_issued_at: Optional[datetime] = None
+    credit_reason: Optional[str] = None
+    # Sur la facture d'origine : montant déjà annulé par des avoirs (positif).
+    credited_amount: float = 0.0
+    # Facture d'une commande en ligne : total = montant dû/payé, livraison comprise.
+    ecommerce_order_id: Optional[str] = None
+    ecommerce_order_number: Optional[str] = None
+    delivery_fee: float = 0.0
+    amount_paid: float = 0.0
     sale_created_at: Optional[datetime] = None
     issued_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -26896,7 +26961,20 @@ async def list_ecommerce_orders(
         query["status"] = {"$ne": "awaiting_payment"}
     total = await db.ecommerce_orders.count_documents(query)
     items = await db.ecommerce_orders.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
-    return {"items": [ecommerce_payment.merchant_view(item) for item in items], "total": total}
+    order_ids = [item.get("order_id") for item in items if item.get("order_id")]
+    invoice_docs = await db.customer_invoices.find(
+        {"user_id": owner_id, "ecommerce_order_id": {"$in": order_ids}},
+        {"_id": 0, "ecommerce_order_id": 1, "invoice_id": 1, "invoice_number": 1, "status": 1},
+    ).to_list(len(order_ids) or 1) if order_ids else []
+    invoice_by_order = {doc["ecommerce_order_id"]: doc for doc in invoice_docs}
+    views = []
+    for item in items:
+        view = ecommerce_payment.merchant_view(item)
+        linked = invoice_by_order.get(item.get("order_id")) or {}
+        view["invoice_id"] = linked.get("invoice_id")
+        view["invoice_number"] = linked.get("invoice_number")
+        views.append(view)
+    return {"items": views, "total": total}
 
 
 @api_router.get("/ecommerce/orders/action-count")
@@ -27126,6 +27204,8 @@ async def convert_ecommerce_order_to_sale(order: Dict[str, Any], user: User) -> 
             item, product, quantity = line["item"], line["product"], line["quantity"]
             variant = line.get("variant")
             unit_price = float(item.get("unit_price") or product.get("selling_price") or 0)
+            _line_total = round(unit_price * quantity, 2)
+            _tax_rate = float(item.get("tax_rate") or 0)
             sale_items.append(SaleItem(
                 product_id=product["product_id"],
                 product_name=product.get("name") or item.get("product_name") or "Produit",
@@ -27138,7 +27218,9 @@ async def convert_ecommerce_order_to_sale(order: Dict[str, Any], user: User) -> 
                     if variant else float(product.get("purchase_price") or 0)
                 ),
                 selling_price=unit_price,
-                total=round(unit_price * quantity, 2),
+                total=_line_total,
+                tax_rate=_tax_rate,
+                tax_amount=round(_line_total * _tax_rate / (100 + _tax_rate), 2) if _tax_rate else 0.0,
                 sold_quantity_input=quantity,
                 sold_unit=product.get("unit") or item.get("unit"),
             ))
@@ -27146,6 +27228,11 @@ async def convert_ecommerce_order_to_sale(order: Dict[str, Any], user: User) -> 
         # Remise articles tracée en comptabilité ; la livraison offerte ne réduit pas la vente.
         discount_amount = min(gross_amount, round(float(current.get("discount_amount") or 0), 2))
         total_amount = round(gross_amount - discount_amount, 2)
+        # HT/TVA après remise, comme la facture de la commande (livraison en plus sur la facture).
+        _invoice_calc = customer_invoice_calc.compute_ecommerce_invoice(
+            [item.model_dump() | {"unit_price": item.selling_price} for item in sale_items],
+            discount_amount=discount_amount,
+        )
         on_credit = not ecommerce_payment.settled(current)
         # Wave et Orange Money sont des paiements mobiles : la vente ne doit pas être classée en espèces.
         payment_method = "credit" if on_credit else ecommerce_payment.sale_payment_method(current)
@@ -27156,6 +27243,8 @@ async def convert_ecommerce_order_to_sale(order: Dict[str, Any], user: User) -> 
             store_id=store_id,
             items=sale_items,
             total_amount=total_amount,
+            subtotal_ht=_invoice_calc["subtotal_ht"],
+            tax_total=_invoice_calc["tax_total"],
             discount_amount=discount_amount,
             payment_method=payment_method,
             customer_id=current.get("customer_id"),
@@ -34047,6 +34136,8 @@ async def _load_document_profile_for_store(user: User, store_id: Optional[str]) 
         "invoice_prefix": merged.get("invoice_prefix") or "FAC",
         "invoice_footer": merged.get("invoice_footer") or merged.get("receipt_footer") or "Merci pour votre confiance.",
         "invoice_payment_terms": merged.get("invoice_payment_terms"),
+        "tax_enabled": bool(merged.get("tax_enabled")),
+        "tax_rate": float(merged.get("tax_rate") or 0),
         **{field: merged.get(field) for field in invoice_legal.INVOICE_LEGAL_FIELDS},
         "country_code": invoice_legal.normalize_country(
             merged.get("invoice_country_code"),
@@ -34056,14 +34147,26 @@ async def _load_document_profile_for_store(user: User, store_id: Optional[str]) 
 
 
 async def _next_invoice_number(owner_id: str, store_id: Optional[str], prefix: Optional[str]) -> str:
-    """Numéro unique, chronologique et continu, par boutique et préfixe."""
+    """Numéro unique, chronologique et continu, par entité (le commerçant).
+
+    Boutique et préfixe ne créent plus de suites parallèles : deux boutiques
+    du même commerçant ne peuvent plus émettre chacune un « FAC-00001 ».
+    La suite repart après le plus grand numéro déjà émis, jamais en arrière.
+    """
     clean_prefix = "".join(ch for ch in (prefix or "FAC").upper() if ch.isalnum()) or "FAC"
-    counter_id = f"{owner_id}:{store_id or ''}:{clean_prefix}"
+    counter_id = f"{owner_id}:entity"
     existing_counter = await db.invoice_counters.find_one({"_id": counter_id}, {"_id": 1})
     if not existing_counter:
-        already = await db.customer_invoices.count_documents({"user_id": owner_id, "store_id": store_id})
+        already = await db.customer_invoices.count_documents({"user_id": owner_id})
+        highest = 0
+        async for doc in db.customer_invoices.find(
+            {"user_id": owner_id}, {"_id": 0, "invoice_number": 1}
+        ):
+            suffix = str(doc.get("invoice_number") or "").rsplit("-", 1)[-1]
+            if suffix.isdigit():
+                highest = max(highest, int(suffix))
         try:
-            await db.invoice_counters.insert_one({"_id": counter_id, "seq": already})
+            await db.invoice_counters.insert_one({"_id": counter_id, "seq": max(already, highest)})
         except DuplicateKeyError:
             pass
     doc = await db.invoice_counters.find_one_and_update(
@@ -34074,7 +34177,14 @@ async def _next_invoice_number(owner_id: str, store_id: Optional[str], prefix: O
 
 def _invoice_legal_snapshot(profile: dict, customer: Optional[dict] = None) -> dict:
     country = profile.get("country_code") or invoice_legal.normalize_country(profile.get("invoice_country_code"))
-    cust = customer or {}
+    cust = dict(customer or {})
+    if cust.get("legal_id") and not (cust.get("siren") or cust.get("vat_number") or cust.get("ninea")):
+        if country == "SN":
+            cust["ninea"] = cust["legal_id"]
+        elif country == "FR":
+            cust["siren"] = cust["legal_id"]
+        else:
+            cust["vat_number"] = cust["legal_id"]
     return {
         "country_code": country,
         "business_legal_lines": invoice_legal.legal_identity_lines(profile, country),
@@ -34113,6 +34223,143 @@ def _build_invoice_number(prefix: Optional[str], sale_id: str, issued_at: dateti
     return f"{clean_prefix}-{issued_at.strftime('%Y%m%d')}-{sale_id[-6:].upper()}"
 
 
+def _order_customer_snapshot(order: dict, customer_doc: Optional[dict] = None) -> dict:
+    """Client facturé d'une commande : adresse de facturation si le client l'a
+    donnée, sinon adresse de livraison ; identifiants pro tels que saisis."""
+    cust = dict(customer_doc or {})
+    delivery_address = order.get("customer_address") or cust.get("delivery_address") or cust.get("address")
+    billing_address = order.get("billing_address") or cust.get("billing_address") or delivery_address
+    is_professional = bool(
+        order.get("customer_company") or order.get("customer_siren")
+        or order.get("customer_vat_number") or order.get("customer_ninea")
+        or cust.get("is_professional")
+    )
+    return {
+        "name": order.get("billing_name") or order.get("customer_company") or order.get("customer_name") or cust.get("name"),
+        "address": billing_address,
+        "billing_address": billing_address,
+        "delivery_address": delivery_address,
+        "siren": order.get("customer_siren") or cust.get("siren"),
+        "vat_number": order.get("customer_vat_number") or cust.get("vat_number"),
+        "ninea": order.get("customer_ninea") or cust.get("ninea"),
+        "legal_id": order.get("customer_legal_id"),
+        "is_professional": is_professional or None,
+    }
+
+
+async def _create_or_get_invoice_from_order_doc(order_doc: dict, user: User) -> CustomerInvoice:
+    """Facture d'une commande en ligne = montant dû/payé, livraison comprise.
+
+    Un seul document par commande : réappuyer sur « Facture » rouvre la même.
+    """
+    owner_id = get_owner_id(user)
+    ensure_scoped_document_access(user, order_doc, detail="Acces refuse pour cette commande")
+    existing = await db.customer_invoices.find_one(
+        {"ecommerce_order_id": order_doc["order_id"], "user_id": owner_id}, {"_id": 0})
+    if existing:
+        return CustomerInvoice(**existing)
+    if order_doc.get("sale_id"):
+        existing = await db.customer_invoices.find_one(
+            {"sale_id": order_doc["sale_id"], "user_id": owner_id}, {"_id": 0})
+        if existing:
+            return CustomerInvoice(**existing)
+    status = order_doc.get("status")
+    if status in {"cancelled", "rejected"}:
+        raise HTTPException(status_code=400, detail="Commande annulée : aucune facture à émettre.")
+    if status == "awaiting_payment" and not ecommerce_payment.settled(order_doc):
+        raise HTTPException(status_code=400, detail="Le paiement de cette commande n'est pas encore confirmé : la facture sera possible dès qu'il le sera.")
+
+    store_id = order_doc.get("store_id") or user.active_store_id
+    document_profile = await _load_document_profile_for_store(user, store_id)
+    customer_doc = None
+    if order_doc.get("customer_id"):
+        customer_doc = await db.customers.find_one(
+            {"customer_id": order_doc["customer_id"], "user_id": owner_id}, {"_id": 0})
+    customer = _order_customer_snapshot(order_doc, customer_doc)
+
+    # Anciennes commandes sans taux figé : taux actuel du produit ou de la boutique.
+    items = []
+    for item in order_doc.get("items") or []:
+        entry = dict(item)
+        if entry.get("tax_rate") is None:
+            rate = 0.0
+            if document_profile.get("tax_enabled"):
+                product = await db.products.find_one(
+                    {"product_id": entry.get("product_id"), "user_id": owner_id},
+                    {"_id": 0, "tax_rate": 1})
+                rate = (
+                    float(product.get("tax_rate") or 0)
+                    if product and product.get("tax_rate") is not None
+                    else float(document_profile.get("tax_rate") or 0)
+                )
+            entry["tax_rate"] = rate
+        items.append(entry)
+
+    delivery = order_doc.get("delivery") or {}
+    delivery_label = (
+        f"Livraison {delivery.get('name')}" if delivery.get("provider") == "merchant" and delivery.get("name")
+        else "Livraison"
+    )
+    try:
+        calc = customer_invoice_calc.compute_ecommerce_invoice(
+            items,
+            discount_amount=float(order_doc.get("discount_amount") or 0),
+            delivery_fee=float(order_doc.get("delivery_fee") or 0),
+            delivery_label=delivery_label,
+        )
+    except customer_invoice_calc.InvoiceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    paid = ecommerce_payment.settled(order_doc)
+    issued_at = datetime.now(timezone.utc)
+    invoice = CustomerInvoice(
+        invoice_number=await _next_invoice_number(owner_id, store_id, document_profile.get("invoice_prefix")),
+        invoice_label=document_profile.get("invoice_label") or "Facture",
+        invoice_prefix=document_profile.get("invoice_prefix") or "FAC",
+        user_id=owner_id,
+        store_id=store_id or "",
+        sale_id=order_doc.get("sale_id"),
+        customer_id=order_doc.get("customer_id"),
+        customer_name=customer.get("name") or "Client divers",
+        status="paid" if paid else "issued",
+        currency=order_doc.get("currency") or document_profile.get("currency"),
+        items=[CustomerInvoiceItem(**line) for line in calc["items"]],
+        discount_amount=calc["discount_amount"],
+        subtotal_ht=calc["subtotal_ht"],
+        tax_total=calc["tax_total"],
+        total_amount=calc["total_amount"],
+        payment_method=ecommerce_payment.sale_payment_method(order_doc) if paid else None,
+        business_name=document_profile.get("invoice_business_name"),
+        business_address=document_profile.get("invoice_business_address"),
+        footer=document_profile.get("invoice_footer"),
+        payment_terms=document_profile.get("invoice_payment_terms"),
+        tax_breakdown=invoice_legal.tax_breakdown(calc["items"]),
+        purchase_order_number=order_doc.get("order_number"),
+        payment_due_date=None if paid else _payment_due_date(document_profile, issued_at),
+        ecommerce_order_id=order_doc["order_id"],
+        ecommerce_order_number=order_doc.get("order_number"),
+        delivery_fee=calc["delivery_fee"],
+        amount_paid=calc["total_amount"] if paid else 0.0,
+        **_invoice_legal_snapshot(document_profile, customer),
+        sale_created_at=order_doc.get("created_at"),
+        issued_at=issued_at,
+    )
+    try:
+        await db.customer_invoices.insert_one(invoice.model_dump())
+    except DuplicateKeyError:
+        existing = await db.customer_invoices.find_one(
+            {"ecommerce_order_id": order_doc["order_id"], "user_id": owner_id}, {"_id": 0})
+        if existing:
+            return CustomerInvoice(**existing)
+        raise
+    await log_activity(
+        user=user, action="invoice_created", module="accounting",
+        description=f"Facture {invoice.invoice_number} creee depuis la commande {order_doc.get('order_number')}",
+        details={"invoice_id": invoice.invoice_id, "ecommerce_order_id": order_doc["order_id"]},
+    )
+    return invoice
+
+
 async def _create_or_get_invoice_from_sale_doc(sale_doc: dict, user: User) -> CustomerInvoice:
     owner_id = get_owner_id(user)
     ensure_scoped_document_access(user, sale_doc, detail="Acces refuse pour cette vente")
@@ -34126,6 +34373,12 @@ async def _create_or_get_invoice_from_sale_doc(sale_doc: dict, user: User) -> Cu
 
     if sale_doc.get("status") == "open":
         raise HTTPException(status_code=400, detail="Impossible de generer une facture pour une commande ouverte")
+
+    if sale_doc.get("ecommerce_order_id"):
+        order_doc = await db.ecommerce_orders.find_one(
+            {"order_id": sale_doc["ecommerce_order_id"], "user_id": owner_id}, {"_id": 0})
+        if order_doc:
+            return await _create_or_get_invoice_from_order_doc(order_doc, user)
 
     document_profile = await _load_document_profile_for_store(user, sale_doc.get("store_id"))
     customer_name = sale_doc.get("customer_name")
@@ -34178,6 +34431,8 @@ async def _create_or_get_invoice_from_sale_doc(sale_doc: dict, user: User) -> Cu
         sale_id=sale_doc["sale_id"],
         customer_id=sale_doc.get("customer_id"),
         customer_name=customer_name or "Client divers",
+        status="issued" if sale_doc.get("payment_method") == "credit" else "paid",
+        amount_paid=0.0 if sale_doc.get("payment_method") == "credit" else float(sale_doc.get("total_amount", 0.0) or 0.0),
         currency=document_profile.get("currency"),
         items=invoice_items,
         discount_amount=float(sale_doc.get("discount_amount", 0.0) or 0.0),
@@ -34198,7 +34453,14 @@ async def _create_or_get_invoice_from_sale_doc(sale_doc: dict, user: User) -> Cu
         sale_created_at=sale_doc.get("created_at"),
         issued_at=issued_at,
     )
-    await db.customer_invoices.insert_one(invoice.model_dump())
+    try:
+        await db.customer_invoices.insert_one(invoice.model_dump())
+    except DuplicateKeyError:
+        existing = await db.customer_invoices.find_one(
+            {"sale_id": sale_doc["sale_id"], "user_id": owner_id}, {"_id": 0})
+        if existing:
+            return CustomerInvoice(**existing)
+        raise
     await log_activity(
         user=user,
         action="invoice_created",
@@ -34320,11 +34582,149 @@ async def create_customer_invoice_from_sale(
     return await _create_or_get_invoice_from_sale_doc(sale_doc, user)
 
 
+@api_router.post("/invoices/from-order/{order_id}", response_model=CustomerInvoice)
+async def create_customer_invoice_from_order(
+    order_id: str,
+    user: User = Depends(require_permission("accounting", "write")),
+):
+    """Facture d'une commande en ligne, depuis la commande : montant payé,
+    livraison et TVA comprises, adresse de facturation du client."""
+    ensure_subscription_advanced_allowed(user, detail="La creation de facture est indisponible tant que le compte n'est pas regularise.")
+    owner_id = get_owner_id(user)
+    order_query = apply_store_scope({"order_id": order_id, "user_id": owner_id}, user)
+    order_doc = await db.ecommerce_orders.find_one(order_query, {"_id": 0})
+    if not order_doc:
+        raise HTTPException(status_code=404, detail="Commande introuvable")
+    ensure_scoped_document_access(user, order_doc, detail="Acces refuse pour cette commande")
+    return await _create_or_get_invoice_from_order_doc(order_doc, user)
+
+
+class CreditNoteItemCreate(BaseModel):
+    line_index: int = Field(..., ge=0)
+    quantity: float = Field(..., gt=0)
+
+
+class CreditNoteCreate(BaseModel):
+    # Motif choisi par le commerçant, en mots simples.
+    reason: Optional[str] = Field(default=None, max_length=200)
+    # Absent = avoir total sur ce qui reste à annuler.
+    items: Optional[List[CreditNoteItemCreate]] = None
+
+
+@api_router.post("/invoices/{invoice_id}/credit-note", response_model=CustomerInvoice)
+async def create_credit_note(
+    invoice_id: str,
+    data: CreditNoteCreate,
+    user: User = Depends(require_permission("accounting", "write")),
+):
+    """Avoir relié à la facture d'origine : mêmes lignes et TVA, en négatif,
+    jamais plus que ce qui reste à annuler. La facture d'origine n'est pas
+    modifiée dans ses montants, seul son état devient « annulée/partielle »."""
+    ensure_subscription_advanced_allowed(user, detail="La creation d'avoir necessite un abonnement actif.")
+    owner_id = get_owner_id(user)
+    original = await db.customer_invoices.find_one(
+        {"invoice_id": invoice_id, "user_id": owner_id}, {"_id": 0})
+    if not original:
+        raise HTTPException(status_code=404, detail="Facture introuvable")
+    ensure_scoped_document_access(user, original, detail="Acces refuse pour cette facture")
+    previous = await db.customer_invoices.find(
+        {"user_id": owner_id, "original_invoice_id": invoice_id}, {"_id": 0}).to_list(200)
+    already_credited = round(sum(abs(float(note.get("total_amount") or 0)) for note in previous), 2)
+    try:
+        calc = customer_invoice_calc.compute_credit_note(
+            original,
+            [item.model_dump() for item in data.items] if data.items is not None else None,
+            already_credited_total=already_credited,
+            previous_credit_notes=previous,
+        )
+    except customer_invoice_calc.InvoiceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    # Verrou : deux appuis simultanés ne créent pas deux avoirs sur le même reste.
+    new_credited = round(already_credited + abs(calc["total_amount"]), 2)
+    original_total = round(float(original.get("total_amount") or 0), 2)
+    _credited_before = original.get("credited_amount") or 0
+    _claim_filter = {"invoice_id": invoice_id, "user_id": owner_id, "credited_amount": _credited_before}
+    if not _credited_before:
+        # Anciennes factures sans le champ : elles valent zéro annulé.
+        _claim_filter = {"invoice_id": invoice_id, "user_id": owner_id,
+                         "$or": [{"credited_amount": 0}, {"credited_amount": {"$exists": False}}]}
+    claimed = await db.customer_invoices.find_one_and_update(
+        _claim_filter,
+        {"$set": {
+            "credited_amount": new_credited,
+            "status": "credited" if new_credited >= original_total - 0.01 else "partially_credited",
+        }},
+        projection={"_id": 0},
+    )
+    if not claimed:
+        raise HTTPException(status_code=409, detail="Cette facture vient de changer, rechargez-la puis réessayez.")
+
+    issued_at = datetime.now(timezone.utc)
+    reason = (data.reason or "").strip() or None
+    note = CustomerInvoice(
+        invoice_number=await _next_invoice_number(owner_id, original.get("store_id"), "AV"),
+        invoice_label="Avoir",
+        invoice_prefix="AV",
+        user_id=owner_id,
+        store_id=original.get("store_id") or "",
+        sale_id=None,
+        customer_id=original.get("customer_id"),
+        customer_name=original.get("customer_name"),
+        status="issued",
+        currency=original.get("currency"),
+        items=[CustomerInvoiceItem(**line) for line in calc["items"]],
+        discount_amount=calc["discount_amount"],
+        subtotal_ht=calc["subtotal_ht"],
+        tax_total=calc["tax_total"],
+        total_amount=calc["total_amount"],
+        business_name=original.get("business_name"),
+        business_address=original.get("business_address"),
+        footer=original.get("footer"),
+        payment_terms=original.get("payment_terms"),
+        notes=reason,
+        country_code=original.get("country_code"),
+        business_legal_lines=original.get("business_legal_lines") or [],
+        legal_mentions=original.get("legal_mentions") or [],
+        tax_breakdown=invoice_legal.tax_breakdown(calc["items"]),
+        customer_address=original.get("customer_address"),
+        customer_billing_address=original.get("customer_billing_address"),
+        customer_delivery_address=original.get("customer_delivery_address"),
+        customer_legal_lines=original.get("customer_legal_lines") or [],
+        customer_is_professional=original.get("customer_is_professional"),
+        purchase_order_number=original.get("purchase_order_number"),
+        document_type="credit_note",
+        original_invoice_id=invoice_id,
+        original_invoice_number=original.get("invoice_number"),
+        original_invoice_issued_at=original.get("issued_at"),
+        credit_reason=reason,
+        ecommerce_order_number=original.get("ecommerce_order_number"),
+        delivery_fee=-round(abs(float(original.get("delivery_fee") or 0)), 2) if calc["is_full"] else 0.0,
+        sale_created_at=original.get("sale_created_at"),
+        issued_at=issued_at,
+    )
+    try:
+        await db.customer_invoices.insert_one(note.model_dump())
+    except Exception:
+        await db.customer_invoices.update_one(
+            {"invoice_id": invoice_id, "user_id": owner_id},
+            {"$set": {"credited_amount": original.get("credited_amount") or 0,
+                      "status": original.get("status") or "issued"}},
+        )
+        raise
+    await log_activity(
+        user=user, action="credit_note_created", module="accounting",
+        description=f"Avoir {note.invoice_number} sur la facture {original.get('invoice_number')}",
+        details={"invoice_id": note.invoice_id, "original_invoice_id": invoice_id},
+    )
+    return note
+
+
 class FreeInvoiceItemCreate(BaseModel):
-    description: str
-    quantity: float = 1
-    unit_price: float = 0
-    tax_rate: float = 0.0
+    description: str = Field(..., min_length=1, max_length=300)
+    quantity: float = Field(default=1, gt=0)
+    unit_price: float = Field(default=0, ge=0)
+    tax_rate: float = Field(default=0.0, ge=0, le=100)
 
 class FreeInvoiceCreate(BaseModel):
     customer_name: Optional[str] = None
@@ -34341,8 +34741,10 @@ class FreeInvoiceCreate(BaseModel):
     sale_created_at: Optional[datetime] = None
     original_invoice_number: Optional[str] = None
     items: List[FreeInvoiceItemCreate]
-    discount_amount: float = 0.0
+    discount_amount: float = Field(default=0.0, ge=0)
     payment_method: Optional[str] = None
+    # Le commerçant coche « déjà payée » ; sinon la facture est à payer.
+    paid: bool = False
     payment_terms: Optional[str] = None
     notes: Optional[str] = None
 
@@ -34351,12 +34753,21 @@ async def create_free_invoice(
     data: FreeInvoiceCreate,
     user: User = Depends(require_permission("accounting", "write")),
 ):
-    """Create a free invoice not tied to any sale"""
+    """Facture libre, sans vente : montants positifs, remise avant TVA,
+    client de la boutique active seulement. Corriger une facture émise
+    passe par un avoir depuis cette facture, jamais par une ligne négative."""
     ensure_subscription_advanced_allowed(user, detail="La creation de facture necessite un abonnement actif.")
     owner_id = get_owner_id(user)
-
-    if not data.items:
-        raise HTTPException(status_code=400, detail="At least one item is required")
+    if data.original_invoice_number:
+        raise HTTPException(
+            status_code=400,
+            detail="Pour corriger une facture déjà émise, ouvrez-la et choisissez « Créer un avoir » : l'avoir sera relié à la facture d'origine.",
+        )
+    try:
+        calc = customer_invoice_calc.compute_free_invoice(
+            [item.model_dump() for item in data.items], data.discount_amount)
+    except customer_invoice_calc.InvoiceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
     store_id = getattr(user, "active_store_id", None) or ""
     profile = await _load_document_profile_for_store(user, store_id or None)
@@ -34365,8 +34776,14 @@ async def create_free_invoice(
     customer_doc = None
     if data.customer_id:
         customer_doc = await db.customers.find_one(
-            {"customer_id": data.customer_id, "user_id": owner_id}, {"_id": 0}
+            apply_store_scope_with_legacy(
+                {"customer_id": data.customer_id, "user_id": owner_id}, user,
+                requested_store_id=store_id or None,
+            ),
+            {"_id": 0},
         )
+        if not customer_doc:
+            raise HTTPException(status_code=404, detail="Client introuvable dans cette boutique.")
     customer = dict(customer_doc or {})
     for key, value in {
         "address": data.customer_address,
@@ -34380,26 +34797,6 @@ async def create_free_invoice(
         if value is not None:
             customer[key] = value
 
-    invoice_items = []
-    subtotal_ht = 0.0
-    tax_total = 0.0
-    for item in data.items:
-        line_total_ht = round(item.quantity * item.unit_price, 2)
-        tax_amount = round(line_total_ht * item.tax_rate / 100, 2)
-        subtotal_ht += line_total_ht
-        tax_total += tax_amount
-        invoice_items.append(CustomerInvoiceItem(
-            description=item.description,
-            quantity=item.quantity,
-            unit_price=item.unit_price,
-            line_total=round(line_total_ht + tax_amount, 2),
-            unit_price_ht=item.unit_price,
-            line_total_ht=line_total_ht,
-            tax_rate=item.tax_rate,
-            tax_amount=tax_amount,
-        ))
-
-    total_amount = round(subtotal_ht + tax_total - data.discount_amount, 2)
     issued_at = datetime.now(timezone.utc)
     invoice = CustomerInvoice(
         invoice_number=await _next_invoice_number(owner_id, store_id or None, prefix),
@@ -34410,22 +34807,23 @@ async def create_free_invoice(
         sale_id=None,
         customer_id=data.customer_id,
         customer_name=data.customer_name or customer.get("name"),
+        status="paid" if data.paid else "issued",
+        amount_paid=calc["total_amount"] if data.paid else 0.0,
         currency=profile.get("currency") or getattr(user, "currency", None) or "XOF",
-        items=invoice_items,
-        discount_amount=data.discount_amount,
-        subtotal_ht=round(subtotal_ht, 2),
-        tax_total=round(tax_total, 2),
-        total_amount=total_amount,
+        items=[CustomerInvoiceItem(**line) for line in calc["items"]],
+        discount_amount=calc["discount_amount"],
+        subtotal_ht=calc["subtotal_ht"],
+        tax_total=calc["tax_total"],
+        total_amount=calc["total_amount"],
         payment_method=data.payment_method,
         payment_terms=data.payment_terms or profile.get("invoice_payment_terms"),
         notes=data.notes,
         business_name=profile.get("invoice_business_name"),
         business_address=profile.get("invoice_business_address"),
         footer=profile.get("invoice_footer"),
-        tax_breakdown=invoice_legal.tax_breakdown([item.model_dump() for item in invoice_items]),
+        tax_breakdown=invoice_legal.tax_breakdown(calc["items"]),
         purchase_order_number=data.purchase_order_number,
-        payment_due_date=data.payment_due_date or _payment_due_date(profile, issued_at),
-        original_invoice_number=data.original_invoice_number,
+        payment_due_date=None if data.paid else (data.payment_due_date or _payment_due_date(profile, issued_at)),
         sale_created_at=data.sale_created_at,
         issued_at=issued_at,
         **_invoice_legal_snapshot(profile, customer),

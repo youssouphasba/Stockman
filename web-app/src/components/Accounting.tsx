@@ -319,6 +319,12 @@ export default function Accounting() {
     const [salesHistory, setSalesHistory] = useState<AccountingSaleHistoryItem[]>([]);
     const [invoiceHistory, setInvoiceHistory] = useState<CustomerInvoice[]>([]);
     const [invoiceBusyId, setInvoiceBusyId] = useState<string | null>(null);
+    // Avoir depuis une facture : motif + quantités à annuler, préremplies au reste.
+    const [creditNoteInvoice, setCreditNoteInvoice] = useState<CustomerInvoice | null>(null);
+    const [creditNoteReason, setCreditNoteReason] = useState('Retour client');
+    const [creditNoteQuantities, setCreditNoteQuantities] = useState<string[]>([]);
+    const [creditNoteSaving, setCreditNoteSaving] = useState(false);
+    const [creditNoteError, setCreditNoteError] = useState<string | null>(null);
     const [cancellingSaleId, setCancellingSaleId] = useState<string | null>(null);
     const [pendingSummary, setPendingSummary] = useState({ pendingInvoices: 0, pendingExpenses: 0, pendingSaleCancellations: 0, pendingTotal: 0 });
     const rightPanelRef = useRef<HTMLDivElement>(null);
@@ -337,6 +343,7 @@ export default function Accounting() {
     const [freeInvDiscount, setFreeInvDiscount] = useState('');
     const [freeInvPaymentTerms, setFreeInvPaymentTerms] = useState('');
     const [freeInvNotes, setFreeInvNotes] = useState('');
+    const [freeInvPaid, setFreeInvPaid] = useState(false);
     const [freeInvSaving, setFreeInvSaving] = useState(false);
     const freeInvoiceBaselineRef = useRef('');
     const [detailOpen, setDetailOpen] = useState(false);
@@ -666,6 +673,39 @@ export default function Accounting() {
         }
     };
 
+    const openCreditNote = (invoice: CustomerInvoice) => {
+        setCreditNoteInvoice(invoice);
+        setCreditNoteReason('Retour client');
+        setCreditNoteQuantities(invoice.items.map((item) => String(Math.abs(item.quantity))));
+        setCreditNoteError(null);
+    };
+
+    const handleCreateCreditNote = async () => {
+        if (!creditNoteInvoice || creditNoteSaving) return;
+        const items = creditNoteQuantities
+            .map((value, line_index) => ({ line_index, quantity: parseFloat(value.replace(',', '.')) || 0 }))
+            .filter((item) => item.quantity > 0);
+        if (!items.length) {
+            setCreditNoteError('Indiquez au moins une quantité à annuler.');
+            return;
+        }
+        setCreditNoteSaving(true);
+        setCreditNoteError(null);
+        try {
+            const note = await accountingApi.createCreditNote(creditNoteInvoice.invoice_id, {
+                reason: creditNoteReason, items,
+            });
+            setCreditNoteInvoice(null);
+            setSelectedInvoice(note);
+            notify(`Avoir ${note.invoice_number} créé, relié à la facture ${creditNoteInvoice.invoice_number}.`, 'success');
+            await loadData();
+        } catch (err: any) {
+            setCreditNoteError(err?.message || "Impossible de créer l'avoir pour le moment.");
+        } finally {
+            setCreditNoteSaving(false);
+        }
+    };
+
     const handleApplyRecurring = async (recurringIds?: string[]) => {
         setApplyingRecurring(true);
         try {
@@ -754,13 +794,15 @@ export default function Accounting() {
         setFreeInvItems(prev => prev.map((item, i) => i === idx ? { ...item, [field]: value } : item));
     };
 
+    // Remise avant TVA, comme le serveur : la TVA ne porte que sur le net payé.
+    const freeInvGrossHt = freeInvItems.reduce((sum, item) => sum + (parseFloat(item.quantity) || 0) * (parseFloat(item.unit_price) || 0), 0);
+    const freeInvDiscountValue = Math.min(Math.max(parseFloat(freeInvDiscount) || 0, 0), freeInvGrossHt);
     const freeInvTotal = freeInvItems.reduce((sum, item) => {
-        const qty = parseFloat(item.quantity) || 0;
-        const price = parseFloat(item.unit_price) || 0;
-        const tax = parseFloat(item.tax_rate) || 0;
-        const line = qty * price;
-        return sum + line + (line * tax / 100);
-    }, 0) - (parseFloat(freeInvDiscount) || 0);
+        const line = (parseFloat(item.quantity) || 0) * (parseFloat(item.unit_price) || 0);
+        const allocated = freeInvGrossHt > 0 ? freeInvDiscountValue * line / freeInvGrossHt : 0;
+        const net = line - allocated;
+        return sum + net + (net * (parseFloat(item.tax_rate) || 0) / 100);
+    }, 0);
 
     const handleCreateFreeInvoice = async () => {
         const validItems = freeInvItems.filter(i => i.description.trim() && parseFloat(i.unit_price) > 0);
@@ -787,6 +829,7 @@ export default function Accounting() {
                 discount_amount: parseFloat(freeInvDiscount) || 0,
                 payment_terms: freeInvPaymentTerms.trim() || undefined,
                 notes: freeInvNotes.trim() || undefined,
+                paid: freeInvPaid,
             });
             if (!(invoice as any)?.offline_pending) {
                 setSelectedInvoice(invoice);
@@ -2357,7 +2400,7 @@ export default function Accounting() {
                                                     <div className="text-right shrink-0">
                                                         <p className="text-white font-black">{formatCurrency(invoice.total_amount)}</p>
                                                         <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black mt-1">
-                                                            {(invoice as any).offline_pending ? 'EN ATTENTE' : invoice.status}
+                                                            {(invoice as any).offline_pending ? 'EN ATTENTE' : invoice.document_type === 'credit_note' ? 'AVOIR' : invoice.status === 'paid' ? 'PAYÉE' : invoice.status === 'credited' ? 'ANNULÉE' : invoice.status === 'partially_credited' ? 'PARTIELLEMENT ANNULÉE' : 'À PAYER'}
                                                         </p>
                                                     </div>
                                                 </div>
@@ -2368,6 +2411,14 @@ export default function Accounting() {
                                                     >
                                                         Ouvrir
                                                     </button>
+                                                    {invoice.document_type !== 'credit_note' && invoice.status !== 'credited' && !(invoice as any).offline_pending && (
+                                                        <button
+                                                            onClick={() => openCreditNote(invoice)}
+                                                            className="flex-1 bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 py-2 rounded-xl text-xs font-bold transition-all"
+                                                        >
+                                                            Créer un avoir
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </div>
                                         ))
@@ -2383,6 +2434,40 @@ export default function Accounting() {
 
             {/* Modals */}
             <AccountingReportModal isOpen={showReportModal} onClose={() => setShowReportModal(false)} stats={stats} expenses={expenses} period={activeRange.daysCount} startDate={activeRange.startDate} endDate={activeRange.endDate} />
+            {creditNoteInvoice && (
+                <Modal isOpen onClose={() => setCreditNoteInvoice(null)} title={`Avoir sur la facture ${creditNoteInvoice.invoice_number}`} maxWidth="lg">
+                    <div className="space-y-4 py-2">
+                        <p className="text-sm text-slate-400">L'avoir annule tout ou partie de cette facture, avec la même TVA. La facture d'origine reste dans l'historique.</p>
+                        <div className="flex flex-wrap gap-2">
+                            {['Retour client', 'Erreur de prix', 'Remise accordée', 'Annulation'].map((reason) => (
+                                <button key={reason} type="button" onClick={() => setCreditNoteReason(reason)}
+                                    className={`rounded-full px-3 py-1.5 text-xs font-bold border ${creditNoteReason === reason ? 'bg-primary text-white border-primary' : 'bg-white/5 text-slate-300 border-white/10'}`}>
+                                    {reason}
+                                </button>
+                            ))}
+                        </div>
+                        <div className="space-y-2">
+                            {creditNoteInvoice.items.map((item, index) => (
+                                <label key={index} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                                    <span className="text-sm text-slate-200">{item.description} <span className="text-slate-500">({formatCurrency(item.line_total)})</span></span>
+                                    <span className="flex items-center gap-2 text-xs text-slate-400">Quantité à annuler
+                                        <input type="number" min="0" step="any" value={creditNoteQuantities[index] ?? ''}
+                                            onChange={(event) => setCreditNoteQuantities((current) => current.map((value, i) => (i === index ? event.target.value : value)))}
+                                            className="w-20 rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-right text-sm font-bold text-white" />
+                                    </span>
+                                </label>
+                            ))}
+                        </div>
+                        {creditNoteError && <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-sm font-semibold text-rose-200">{creditNoteError}</p>}
+                        <div className="flex gap-3">
+                            <button type="button" onClick={() => setCreditNoteInvoice(null)} className="flex-1 rounded-xl border border-white/10 py-3 text-sm font-bold text-slate-300">Annuler</button>
+                            <button type="button" disabled={creditNoteSaving} onClick={() => void handleCreateCreditNote()} className="flex-1 rounded-xl bg-primary py-3 text-sm font-bold text-white disabled:opacity-50">
+                                {creditNoteSaving ? 'Création…' : "Créer l'avoir"}
+                            </button>
+                        </div>
+                    </div>
+                </Modal>
+            )}
             <InvoiceModal isOpen={!!selectedInvoice} onClose={() => setSelectedInvoice(null)} invoice={selectedInvoice} />
             <SaleDetailModal
                 sale={selectedSaleDetail}
@@ -2561,6 +2646,11 @@ export default function Accounting() {
                                     className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:border-primary focus:outline-none resize-none"
                                 />
                             </div>
+
+                            <label className="flex items-center gap-2 text-sm font-bold text-slate-200">
+                                <input type="checkbox" checked={freeInvPaid} onChange={(event) => setFreeInvPaid(event.target.checked)} className="h-4 w-4" />
+                                Déjà payée
+                            </label>
 
                             {/* Total preview */}
                             <div className="flex justify-between items-center bg-primary/10 rounded-xl p-4 border border-primary/20">

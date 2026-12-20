@@ -62,7 +62,9 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
         const metaLines = [
             invoice.sale_created_at ? `Date de vente/prestation : ${new Date(invoice.sale_created_at).toLocaleDateString('fr-FR')}` : null,
             invoice.purchase_order_number ? `Bon de commande : ${invoice.purchase_order_number}` : null,
-            invoice.original_invoice_number ? `Facture d'origine : ${invoice.original_invoice_number}` : null,
+            invoice.original_invoice_number ? `Facture d'origine : ${invoice.original_invoice_number}${invoice.original_invoice_issued_at ? ` du ${new Date(invoice.original_invoice_issued_at).toLocaleDateString('fr-FR')}` : ''}` : null,
+            invoice.credit_reason ? `Motif : ${invoice.credit_reason}` : null,
+            invoice.ecommerce_order_number ? `Commande : ${invoice.ecommerce_order_number}` : null,
             invoice.payment_due_date ? `Échéance de paiement : ${new Date(invoice.payment_due_date).toLocaleDateString('fr-FR')}` : null,
             invoice.customer_address || null,
             invoice.customer_billing_address && invoice.customer_billing_address !== invoice.customer_address
@@ -99,8 +101,8 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
             .forEach((row, index) => {
                 doc.text(`TVA ${row.tax_rate} % (base ${formatMoney(row.base_ht, invoice.currency)}): ${formatMoney(row.tax_amount, invoice.currency)}`, 196, finalY + 16 + index * 6, { align: 'right' });
             });
-        if ((invoice.discount_amount || 0) > 0) {
-            doc.text(`${t('invoice.discount', { defaultValue: 'Remise' })}: -${formatMoney(invoice.discount_amount || 0, invoice.currency)}`, 196, finalY + 22, { align: 'right' });
+        if ((invoice.discount_amount || 0) !== 0) {
+            doc.text(`Remise déjà déduite : ${formatMoney(Math.abs(invoice.discount_amount || 0), invoice.currency)}`, 196, finalY + 22, { align: 'right' });
         }
         doc.setFont('helvetica', 'bold');
         doc.text(`${t('invoice.total', { defaultValue: 'Total' })}: ${formatMoney(invoice.total_amount, invoice.currency)}`, 196, finalY + 32, { align: 'right' });
@@ -147,7 +149,10 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                             <p className="text-sm text-slate-500 mt-2">Date d&apos;émission : {new Date(invoice.issued_at).toLocaleString('fr-FR')}</p>
                             {invoice.sale_created_at && <p className="text-sm text-slate-500">Date de vente/prestation : {new Date(invoice.sale_created_at).toLocaleDateString('fr-FR')}</p>}
                             {invoice.purchase_order_number && <p className="text-sm text-slate-500">Bon de commande : {invoice.purchase_order_number}</p>}
-                            {invoice.original_invoice_number && <p className="text-sm text-slate-500">Facture d&apos;origine : {invoice.original_invoice_number}</p>}
+                            {invoice.original_invoice_number && <p className="text-sm text-slate-500">Facture d&apos;origine : {invoice.original_invoice_number}{invoice.original_invoice_issued_at ? ` du ${new Date(invoice.original_invoice_issued_at).toLocaleDateString('fr-FR')}` : ''}</p>}
+                            {invoice.credit_reason && <p className="text-sm text-slate-500">Motif : {invoice.credit_reason}</p>}
+                            {invoice.ecommerce_order_number && <p className="text-sm text-slate-500">Commande : {invoice.ecommerce_order_number}</p>}
+                            <p className="text-sm font-bold text-slate-700">{invoice.document_type === 'credit_note' ? 'Avoir' : invoice.status === 'paid' ? 'Payée' : invoice.status === 'credited' ? 'Annulée par un avoir' : invoice.status === 'partially_credited' ? 'Partiellement annulée par un avoir' : 'À payer'}</p>
                             {invoice.payment_due_date && <p className="text-sm text-slate-500">Échéance de paiement : {new Date(invoice.payment_due_date).toLocaleDateString('fr-FR')}</p>}
                         </div>
                     </div>
@@ -190,10 +195,10 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                                 <span>{formatMoney(row.tax_amount, invoice.currency)}</span>
                             </div>
                         ))}
-                        {(invoice.discount_amount || 0) > 0 && (
+                        {(invoice.discount_amount || 0) !== 0 && (
                             <div className="flex justify-between text-sm text-rose-500">
-                                <span>{t('invoice.discount', { defaultValue: 'Remise' })}</span>
-                                <span>-{formatMoney(invoice.discount_amount || 0, invoice.currency)}</span>
+                                <span>Remise déjà déduite</span>
+                                <span>{formatMoney(Math.abs(invoice.discount_amount || 0), invoice.currency)}</span>
                             </div>
                         )}
                         <div className="flex justify-between text-lg font-black pt-2">

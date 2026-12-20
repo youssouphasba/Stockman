@@ -463,6 +463,8 @@ La Marketplace connecte les commerçants à un réseau de fournisseurs vérifié
 - Dans **Comptabilité** → **Factures** → **Nouvelle facture**
 - Sélectionner un client, ajouter les produits, appliquer la TVA si nécessaire
 - Générer et envoyer le PDF directement au client
+- Commande en ligne : bouton **Facture** sur la commande, le total est le montant payé, livraison comprise
+- Corriger une facture : **Créer un avoir** depuis la facture, choisir le motif et les quantités à annuler
 
 ### Graphiques disponibles :
 - **Modes de paiement** : camembert montrant la répartition Espèces/Mobile Money/Carte/Crédit
@@ -1041,3 +1043,11 @@ account.
 - Orange Money par QR boutique : refusé côté serveur hors Sénégal en XOF, même si un code marchand existe.
 - Statistiques e-commerce financières : droit comptabilité requis, le droit stock seul ne suffit pas.
 - CORS de production : localhost n'est plus autorisé avec les cookies de session.
+
+## Facture et avoir (bloc 3, 20 décembre 2026)
+
+- Plusieurs factures libres par commerçant ; une seule facture par vente et par commande en ligne (réappuyer sur « Facture » rouvre la même).
+- Numérotation unique et continue par entité : boutiques et préfixes ne créent plus de suites parallèles, factures et avoirs partagent la même suite.
+- Facture d'une commande en ligne, depuis la commande (mobile et web) : montant dû/payé, articles, remise, livraison, HT / TVA / TTC détaillés, adresse de facturation et identifiant professionnel si le client les a donnés au paiement (« Facture pour une entreprise ? », facultatif), sinon adresse de livraison.
+- Avoir depuis la facture d'origine (Comptabilité → Factures → Créer un avoir) : motif en un toucher, quantités à annuler préremplies, total ou partiel, mêmes taux de TVA, montants négatifs, référence et date de la facture d'origine. Un avoir ne dépasse jamais ce qui reste à annuler ; la facture d'origine devient « annulée » ou « partiellement annulée ».
+- Facture libre : montants positifs seulement, remise appliquée avant la TVA, client de la boutique active seulement, case « Déjà payée » sinon « À payer ». Corriger une facture émise passe par un avoir, jamais par une ligne négative.

@@ -15,7 +15,7 @@ import { orderAttribution, trackCommerce } from './marketing';
 import { customerToken } from './CustomerAccount';
 
 export type CartLine = { key: string; product: StorefrontProduct; quantity: number };
-export type OrderForm = { name: string; phone: string; email: string; address: string; notes: string };
+export type OrderForm = { name: string; phone: string; email: string; address: string; notes: string; company: string; billingAddress: string; legalId: string };
 export type ContactForm = { name: string; phone: string; email: string; company: string; subject: string; message: string };
 type SubmitState = { submitting: boolean; error: string | null; success: string | null };
 
@@ -154,6 +154,10 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                 customer_address: form.address.trim() || (delivery && 'boxtal' in delivery
                     ? [delivery.boxtal.address.number, delivery.boxtal.address.street, delivery.boxtal.address.postal_code, delivery.boxtal.address.city, delivery.boxtal.address.country].filter(Boolean).join(' ')
                     : null),
+                billing_name: form.company.trim() || null,
+                customer_company: form.company.trim() || null,
+                billing_address: form.billingAddress.trim() || null,
+                customer_legal_id: form.legalId.trim() || null,
                 notes: form.notes.trim() || null,
                 items: lines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity })),
                 ...(delivery ? { delivery: 'boxtal' in delivery ? delivery.boxtal : 'merchant' in delivery ? { provider: 'merchant', option_id: delivery.merchant.option_id, destination: delivery.merchant.destination } : { provider: 'denkma', destination_session_id: delivery.destination_session_id } } : {}),

@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTabReselect } from '../../hooks/useTabReselect';
 import { useTranslation } from 'react-i18next';
 import {
@@ -24,6 +24,7 @@ import * as ImagePicker from 'expo-image-picker';
 import {
   orders as ordersApi,
   ecommerce as ecommerceApi,
+  accounting as accountingApi,
   ratings as ratingsApi,
   suppliers as suppliersApi,
   products as productsApi,
@@ -2084,6 +2085,23 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                   );
                 })()}
                 <View style={[styles.orderActions, { marginTop: Spacing.lg }]}>
+                  {!['cancelled', 'rejected', 'awaiting_payment'].includes(selectedWebOrder.status) && (
+                    <OrderActionButton
+                      variant="subtle"
+                      icon="document-text-outline"
+                      label={selectedWebOrder.invoice_number ? `Facture ${selectedWebOrder.invoice_number}` : 'Facture'}
+                      onPress={async () => {
+                        try {
+                          const invoice = await accountingApi.createInvoiceFromOrder(selectedWebOrder.order_id);
+                          setSelectedWebOrder({ ...selectedWebOrder, invoice_id: invoice.invoice_id, invoice_number: invoice.invoice_number });
+                          setShowWebOrderDetailModal(false);
+                          router.push({ pathname: '/(tabs)/accounting', params: { invoice_id: invoice.invoice_id } } as any);
+                        } catch (error: any) {
+                          Alert.alert(t('common.error', { defaultValue: 'Erreur' }), error?.message || "Impossible d'émettre la facture de cette commande.");
+                        }
+                      }}
+                    />
+                  )}
                   {!nextStep(selectedWebOrder)?.action && canShipWithDenkma(selectedWebOrder) && <OrderActionButton color="#2563EB" icon="bicycle-outline" label={t('orders_screen.livrer_avec_denkma')} onPress={() => setDenkmaShipOrder(selectedWebOrder)} />}
                   {['pending', 'confirmed'].includes(selectedWebOrder.status) && <OrderActionButton color={colors.danger} icon="close-outline" label={t('orders_screen.annuler')} onPress={() => requestCancelWebOrder(selectedWebOrder, () => setShowWebOrderDetailModal(false))} />}
                 </View>
