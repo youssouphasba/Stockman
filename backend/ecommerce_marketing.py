@@ -28,6 +28,28 @@ CHANNELS = ("meta", "google", "tiktok", "snap", "whatsapp")
 PIXEL_CHANNELS = ("meta", "google", "tiktok", "snap")
 FEED_CHANNELS = ("meta", "google", "tiktok", "snap")
 
+# Parcours commerçant, comme Shopify : connecter le compte, laisser la mesure
+# s'installer, puis créer la publicité. La saisie manuelle n'est qu'un repli
+# guidé, jamais le parcours principal, et jamais un pseudo ou un script.
+MANUAL_GUIDE = {
+    "meta": {"format_fr": "Un numéro, chiffres uniquement. Ce n'est ni votre pseudo Instagram ni le nom de votre Page.",
+             "where_fr": "Meta Business Suite → Gestionnaire d'événements → votre source de données : le numéro affiché sous son nom.",
+             "format_en": "A number, digits only. It is neither your Instagram handle nor your Page name.",
+             "where_en": "Meta Business Suite → Events Manager → your data source: the number shown under its name."},
+    "google": {"format_fr": "G-… pour mesurer les visites (GA4), ou AW-… pour Google Ads. Ce n'est pas votre adresse Gmail.",
+               "where_fr": "Google Analytics → Administration → Flux de données (G-…) ; Google Ads → Outils → Conversions (AW-…).",
+               "format_en": "G-… to measure visits (GA4), or AW-… for Google Ads. It is not your Gmail address.",
+               "where_en": "Google Analytics → Admin → Data streams (G-…); Google Ads → Tools → Conversions (AW-…)."},
+    "tiktok": {"format_fr": "Le code du pixel TikTok, lettres et chiffres. Ce n'est pas votre pseudo TikTok.",
+               "where_fr": "TikTok Ads Manager → Outils → Gestionnaire d'événements → votre pixel : son code est affiché à côté de son nom.",
+               "format_en": "The TikTok pixel code, letters and digits. It is not your TikTok handle.",
+               "where_en": "TikTok Ads Manager → Tools → Events Manager → your pixel: its code is shown next to its name."},
+    "snap": {"format_fr": "Le code du pixel Snapchat, lettres, chiffres et tirets. Ce n'est pas votre pseudo Snapchat.",
+             "where_fr": "Snapchat Ads Manager → Gestionnaire d'événements → votre pixel : son code est affiché à côté de son nom.",
+             "format_en": "The Snapchat pixel code, letters, digits and dashes. It is not your Snapchat handle.",
+             "where_en": "Snapchat Ads Manager → Events Manager → your pixel: its code is shown next to its name."},
+}
+
 CHANNEL_LABELS = {
     "meta": {"fr": "Meta (Facebook et Instagram)", "en": "Meta (Facebook and Instagram)"},
     "google": {"fr": "Google (GA4 et Google Ads)", "en": "Google (GA4 and Google Ads)"},
@@ -250,6 +272,9 @@ def merchant_view(account: Mapping[str, Any], platform_policy: Mapping[str, bool
             "availability": worst, "availability_by_target": availability,
             "feed_available": bool(worst.get("feed_available")) and channel in FEED_CHANNELS,
             "feed_url": (feed_urls or {}).get(channel) if worst.get("feed_available") and channel in FEED_CHANNELS else None,
+            "manual_guide": MANUAL_GUIDE.get(channel),
+            "journey_fr": ["1. Connecter  ·  2. Mesure automatique  ·  3. Publicité"],
+            "journey_en": ["1. Connect  ·  2. Automatic measurement  ·  3. Ads"],
         })
     return {
         "country_code": country or None, "verified_at": VERIFIED_AT,

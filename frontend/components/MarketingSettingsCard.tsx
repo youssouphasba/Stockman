@@ -20,6 +20,17 @@ const CHANNEL_USE: Record<string, string> = {
   snap: 'Publicités Snapchat vers votre boutique.',
   whatsapp: 'Vendre et relancer depuis votre numéro WhatsApp.',
 };
+// Même validation que le serveur : un pseudo n'est jamais un pixel.
+export const validPixelId = (channel: string, value: any) => {
+  const text = String(value || '').trim();
+  if (!text) return false;
+  if (channel === 'google') return /^G-[A-Z0-9]{4,20}$/i.test(text) || /^AW-\d{6,15}$/i.test(text);
+  if (channel === 'meta') return /^\d{5,25}$/.test(text);
+  if (channel === 'tiktok') return /^[A-Za-z0-9]{10,40}$/.test(text);
+  if (channel === 'snap') return /^[A-Za-z0-9][A-Za-z0-9-]{7,63}$/.test(text);
+  return false;
+};
+const TARGET_COUNTRIES = [{ code: 'SN', label: 'Sénégal' }, { code: 'FR', label: 'France' }];
 const ASSET_LABELS: Record<string, string> = {
   ad_account: 'Compte publicitaire', pixel: 'Pixel', catalog: 'Catalogue',
   business: 'Portefeuille business', ga4_property: 'Propriété GA4',
@@ -105,7 +116,10 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
     finally { setBusy(false); }
   };
 
-  const save = () => act(async () => {
+  const save = () => {
+    const invalid = draft.channels.find((item: any) => item.channel !== 'whatsapp' && item.id && !validPixelId(item.channel, item.id));
+    if (invalid) { onFeedback(`Code ${invalid.label_fr} invalide : ${invalid.manual_guide?.format_fr || 'vérifiez le code, ce n’est pas un pseudo.'}`, 'error'); return; }
+    void act(async () => {
     const channels: Record<string, any> = {};
     draft.channels.forEach((item: any) => {
       if (item.channel === 'whatsapp') return;
@@ -116,7 +130,8 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
       };
     });
     await ecommerce.updateMarketing({ channels, abandoned: draft.abandoned });
-  }, 'Réglages marketing enregistrés.');
+    }, 'Réglages marketing enregistrés.');
+  };
 
   const connections = report.settings.connections || [];
   const openCarts = (report.abandoned_carts || []).filter((cart: any) => cart.status === 'open');
@@ -124,7 +139,7 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
   const channelState = (item: any, connection: any) => {
     if (!item.platform_enabled) return { text: 'Indisponible', tone: colors.textMuted };
     if (item.availability?.status === 'unavailable') return { text: 'Indisponible dans votre pays', tone: colors.textMuted };
-    if (connection?.status === 'connected' || (item.enabled && item.id)) return { text: 'Connecté', tone: colors.success || colors.primary };
+    if (connection?.status === 'connected' || (item.enabled && validPixelId(item.channel, item.id))) return { text: 'Connecté', tone: colors.success || colors.primary };
     if (connection?.status === 'needs_selection') return { text: 'Choix du compte à terminer', tone: colors.warning };
     if (connection?.status === 'needs_reconnect') return { text: 'À reconnecter', tone: colors.warning };
     if (item.availability?.status === 'limited') return { text: 'Non connecté', tone: colors.textMuted };
@@ -141,7 +156,16 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
         const types = connection
           ? Array.from(new Set((connection.candidates || []).map((entry: any) => entry.type))) as string[]
           : [];
-        const chosen = connection ? (assetDraft[connection.provider] || connection.selected || {}) : {};
+        const chosen = (() => {
+          if (!connection) return {};
+          const base = { ...(connection.selected || {}), ...(assetDraft[connection.provider] || {}) };
+          // Défaut intelligent : un seul compte de ce type = déjà choisi.
+          types.forEach((type) => {
+            const candidates = (connection.candidates || []).filter((entry: any) => entry.type === type);
+            if (!base[type] && candidates.length === 1) base[type] = candidates[0].id;
+          });
+          return base;
+        })();
         return (
           <View key={item.channel} style={{ borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.lg || BorderRadius.md, padding: Spacing.md, gap: Spacing.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm }}>
@@ -163,15 +187,16 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
             ) : null}
             {open ? (
               <View style={{ gap: Spacing.sm }}>
+                {(item.journey_fr || []).map((step: string) => <Text key={step} style={muted}>{step}</Text>)}
                 <Text style={muted}>{item.availability?.note_fr}</Text>
                 {connection ? <>
                   <Text style={muted}>Vous payez la plateforme directement. Stockman ne facture pas la publicité.</Text>
                   {connection.blocked_reason_fr && connection.status === 'not_connected' ? (
                     <Text style={muted}>{connection.blocked_reason_fr}</Text>
                   ) : null}
-                  <TouchableOpacity accessibilityRole="button"
-                    disabled={!canEdit || busy || !connection.can_connect}
-                    style={[primary, { opacity: !canEdit || busy || !connection.can_connect ? 0.5 : 1 }]}
+                  {connection.can_connect ? <TouchableOpacity accessibilityRole="button"
+                    disabled={!canEdit || busy}
+                    style={[primary, { opacity: !canEdit || busy ? 0.5 : 1 }]}
                     onPress={() => void act(async () => {
                       const result = await ecommerce.startAdsConnection(connection.provider, 'mobile');
                       await WebBrowser.openAuthSessionAsync(result.authorization_url, 'stockman://ads-connection');
@@ -179,7 +204,15 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
                     <Text style={{ color: '#fff', fontWeight: '800' }}>
                       {connection.status === 'not_connected' ? `Connecter mon compte ${item.label_fr.split(' ')[0]}` : 'Reconnecter'}
                     </Text>
-                  </TouchableOpacity>
+                  </TouchableOpacity> : (
+                    <Text style={muted}>Connexion en un clic pas encore ouverte par Stockman pour cette plateforme. En attendant, vous pouvez saisir le code de mesure vous-même, guidé ci-dessous, ou vendre par WhatsApp et le partage.</Text>
+                  )}
+                  {connection.status === 'connected' ? <>
+                    <Text style={muted}>Compte connecté : la mesure de vos visites, paniers et achats est branchée automatiquement, après consentement du visiteur.</Text>
+                    <TouchableOpacity accessibilityRole="button" style={primary} onPress={() => setOpenSection('campaigns')}>
+                      <Text style={{ color: '#fff', fontWeight: '800' }}>Préparer une publicité</Text>
+                    </TouchableOpacity>
+                  </> : null}
                   {types.map((type) => (
                     <View key={type} style={{ gap: Spacing.xs }}>
                       <Text style={muted}>{ASSET_LABELS[type] || type}</Text>
@@ -221,29 +254,47 @@ export default function MarketingSettingsCard({ canEdit, onFeedback }: Props) {
                       style={{ minHeight: 48, justifyContent: 'center' }}
                       onPress={() => setAdvanced(advanced === item.channel ? null : item.channel)}>
                       <Text style={{ color: colors.primary, fontWeight: '800' }}>
-                        {advanced === item.channel ? 'Masquer les réglages avancés' : 'Réglages avancés'}
+                        {advanced === item.channel ? 'Masquer la saisie manuelle' : 'Je préfère saisir le code moi-même'}
                       </Text>
                     </TouchableOpacity>
                     {advanced === item.channel ? (
                       <View style={{ gap: Spacing.sm }}>
-                        <Text style={muted}>Saisie manuelle, si vous ne connectez pas le compte. Le suivi démarre après le consentement du visiteur.</Text>
-                        <Text style={muted}>Identifiant de votre pixel</Text>
+                        <Text style={muted}>Repli seulement : la connexion du compte installe la mesure toute seule. Ici, collez le code de mesure de votre compte. {item.manual_guide?.format_fr}</Text>
+                        <Text style={muted}>Où le trouver : {item.manual_guide?.where_fr}</Text>
+                        <Text style={muted}>Code de mesure (pixel)</Text>
                         <TextInput value={item.id || ''} editable={canEdit} autoCapitalize="none"
                           accessibilityLabel={`Identifiant du pixel ${item.label_fr}`}
                           onChangeText={(value) => patchChannel(item.channel, { id: value })}
                           placeholder={item.channel === 'google' ? 'G-… ou AW-…' : 'Identifiant du compte'}
                           placeholderTextColor={colors.textMuted} style={input} />
-                        <Text style={muted}>Pays ciblés (codes, ex. SN, FR)</Text>
-                        <TextInput value={item.target_countries_text ?? (item.target_countries || []).join(', ')}
-                          editable={canEdit} autoCapitalize="characters"
-                          accessibilityLabel={`Pays ciblés ${item.label_fr}`}
-                          onChangeText={(value) => patchChannel(item.channel, { target_countries_text: value })}
-                          placeholderTextColor={colors.textMuted} style={input} />
+{item.id && !validPixelId(item.channel, item.id) ? (
+                          <Text style={{ color: colors.danger || '#c0392b', fontSize: FontSize.sm, fontWeight: '700' }}>
+                            Ce code n’est pas valide. {item.manual_guide?.format_fr}
+                          </Text>
+                        ) : null}
+                        <Text style={muted}>Pays où montrer vos publicités</Text>
+                        <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
+                          {TARGET_COUNTRIES.map((country) => {
+                            const selected = (item.target_countries?.length ? item.target_countries : [item.availability?.shop_country]).includes(country.code);
+                            return (
+                              <TouchableOpacity key={country.code} accessibilityRole="button" accessibilityState={{ selected }}
+                                disabled={!canEdit} style={[button, selected && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                                onPress={() => patchChannel(item.channel, {
+                                  target_countries: selected
+                                    ? (item.target_countries?.length ? item.target_countries : [item.availability?.shop_country]).filter((code: string) => code !== country.code)
+                                    : [...(item.target_countries?.length ? item.target_countries : [item.availability?.shop_country].filter(Boolean)), country.code],
+                                  target_countries_text: undefined,
+                                })}>
+                                <Text style={{ color: selected ? '#fff' : colors.text, fontWeight: '700' }}>{country.label}</Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
                         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                           <Text style={[muted, { flex: 1 }]}>
-                            {item.id ? 'Activer sur ma boutique' : 'Renseignez d’abord l’identifiant pour activer'}
+                            {validPixelId(item.channel, item.id) ? 'Activer la mesure sur ma boutique' : 'Collez un code valide pour activer'}
                           </Text>
-                          <Switch value={Boolean(item.enabled) && Boolean(item.id)} disabled={!canEdit || !item.id}
+                          <Switch value={Boolean(item.enabled) && validPixelId(item.channel, item.id)} disabled={!canEdit || !validPixelId(item.channel, item.id)}
                             accessibilityLabel={`Activer ${item.label_fr} sur ma boutique`}
                             onValueChange={(value) => patchChannel(item.channel, { enabled: value })} />
                         </View>
