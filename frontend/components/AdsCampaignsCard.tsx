@@ -137,9 +137,17 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
       <TextInput value={form.duration_days} editable={canEdit} keyboardType="numeric"
         placeholder="Nombre de jours saisi par vous" placeholderTextColor={colors.textMuted}
         onChangeText={(value) => patch({ duration_days: value })} style={input} />
-      <Text style={muted}>Zone visée (codes pays, ex. SN, FR) *</Text>
-      <TextInput value={form.target_countries} editable={canEdit} autoCapitalize="characters"
-        onChangeText={(value) => patch({ target_countries: value })} style={input} />
+      <Text style={muted}>Pays où montrer la publicité *</Text>
+      <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
+        {[{ code: 'SN', label: 'Sénégal' }, { code: 'FR', label: 'France' }].map((country) => {
+          const selected = form.target_countries.split(/[,\s]+/).includes(country.code);
+          return choice(selected, country.label, () => patch({
+            target_countries: selected
+              ? form.target_countries.split(/[,\s]+/).filter((code) => code && code !== country.code).join(',')
+              : [form.target_countries, country.code].filter(Boolean).join(','),
+          }));
+        })}
+      </View>
       <Text style={muted}>Ville (facultative)</Text>
       <TextInput value={form.target_city} editable={canEdit}
         onChangeText={(value) => patch({ target_city: value })} style={input} />

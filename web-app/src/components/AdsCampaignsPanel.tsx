@@ -168,12 +168,25 @@ export default function AdsCampaignsPanel({ canEdit, onNotice }: Props) {
                         className={`${inputClass} mt-1`}
                         onChange={(event) => patch({ start_date: event.target.value })} />
                 </label>
-                <label className="text-sm text-slate-300">
-                    Zone visée (codes pays, ex. SN, FR) *
-                    <input value={form.target_countries} disabled={!canEdit}
-                        className={`${inputClass} mt-1`}
-                        onChange={(event) => patch({ target_countries: event.target.value })} />
-                </label>
+                <div className="text-sm text-slate-300">
+                    Pays où montrer la publicité *
+                    <div className="mt-1 flex flex-wrap gap-2">
+                        {[{ code: 'SN', label: 'Sénégal' }, { code: 'FR', label: 'France' }].map((country) => {
+                            const selected = form.target_countries.split(/[,\s]+/).includes(country.code);
+                            return (
+                                <button key={country.code} type="button" aria-pressed={selected} disabled={!canEdit}
+                                    onClick={() => patch({
+                                        target_countries: selected
+                                            ? form.target_countries.split(/[,\s]+/).filter((code) => code && code !== country.code).join(',')
+                                            : [form.target_countries, country.code].filter(Boolean).join(','),
+                                    })}
+                                    className={selected ? 'min-h-11 rounded-xl bg-primary px-4 py-2.5 text-sm font-black text-white disabled:opacity-50' : 'min-h-11 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50'}>
+                                    {country.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
                 <label className="text-sm text-slate-300">
                     Ville (facultative)
                     <input value={form.target_city} disabled={!canEdit}

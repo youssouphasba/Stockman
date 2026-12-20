@@ -21,6 +21,17 @@ const CHANNEL_USE: Record<string, string> = {
     snap: 'Publicités Snapchat vers votre boutique.',
     whatsapp: 'Vendre et relancer depuis votre numéro WhatsApp.',
 };
+// Même validation que le serveur : un pseudo n'est jamais un pixel.
+const validPixelId = (channel: string, value: any) => {
+    const text = String(value || '').trim();
+    if (!text) return false;
+    if (channel === 'google') return /^G-[A-Z0-9]{4,20}$/i.test(text) || /^AW-\d{6,15}$/i.test(text);
+    if (channel === 'meta') return /^\d{5,25}$/.test(text);
+    if (channel === 'tiktok') return /^[A-Za-z0-9]{10,40}$/.test(text);
+    if (channel === 'snap') return /^[A-Za-z0-9][A-Za-z0-9-]{7,63}$/.test(text);
+    return false;
+};
+const TARGET_COUNTRIES = [{ code: 'SN', label: 'Sénégal' }, { code: 'FR', label: 'France' }];
 const ASSET_LABELS: Record<string, string> = {
     ad_account: 'Compte publicitaire', pixel: 'Pixel', catalog: 'Catalogue',
     business: 'Portefeuille business', ga4_property: 'Propriété GA4',
@@ -82,6 +93,8 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
     };
 
     const save = async () => {
+        const invalid = draft.channels.find((item: any) => item.channel !== 'whatsapp' && item.id && !validPixelId(item.channel, item.id));
+        if (invalid) { onNotice('error', `Code ${invalid.label_fr} invalide : ${invalid.manual_guide?.format_fr || 'vérifiez le code, ce n’est pas un pseudo.'}`); return; }
         setBusy(true);
         try {
             const channels: Record<string, any> = {};
@@ -107,7 +120,7 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
     const channelState = (item: any, connection: any) => {
         if (!item.platform_enabled) return { text: 'Indisponible', className: 'text-slate-400' };
         if (item.availability?.status === 'unavailable') return { text: 'Indisponible dans votre pays', className: 'text-slate-400' };
-        if (connection?.status === 'connected' || (item.enabled && item.id)) return { text: 'Connecté', className: 'text-emerald-300' };
+        if (connection?.status === 'connected' || (item.enabled && validPixelId(item.channel, item.id))) return { text: 'Connecté', className: 'text-emerald-300' };
         if (connection?.status === 'needs_selection') return { text: 'Choix du compte à terminer', className: 'text-amber-300' };
         if (connection?.status === 'needs_reconnect') return { text: 'À reconnecter', className: 'text-amber-300' };
         if (item.availability?.status === 'limited') return { text: 'Non connecté', className: 'text-slate-400' };
@@ -131,7 +144,16 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
                     const types = connection
                         ? Array.from(new Set((connection.candidates || []).map((entry: any) => entry.type))) as string[]
                         : [];
-                    const chosen = connection ? (assetDraft[connection.provider] || connection.selected || {}) : {};
+                    const chosen = (() => {
+          if (!connection) return {};
+          const base = { ...(connection.selected || {}), ...(assetDraft[connection.provider] || {}) };
+          // Défaut intelligent : un seul compte de ce type = déjà choisi.
+          types.forEach((type) => {
+            const candidates = (connection.candidates || []).filter((entry: any) => entry.type === type);
+            if (!base[type] && candidates.length === 1) base[type] = candidates[0].id;
+          });
+          return base;
+        })();
                     const manual = channelDraft(item.channel);
                     return (
                         <section key={item.channel} aria-label={item.label_fr} className={`${cardClass} ${open ? 'lg:col-span-2' : ''}`}>
@@ -152,6 +174,7 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
                             )}
                             {open && (
                                 <div className="mt-4 space-y-4">
+                                    {(item.journey_fr || []).map((step: string) => <p key={step} className="text-sm leading-6 text-slate-300">{step}</p>)}
                                     <p className="text-sm leading-6 text-slate-300">{item.availability?.note_fr}</p>
                                     {connection && (
                                         <div className="space-y-3">
@@ -160,14 +183,21 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
                                                 <p className="text-sm text-amber-200">{connection.blocked_reason_fr}</p>
                                             )}
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <button type="button" disabled={!canEdit || busy || !connection.can_connect}
+                                                {connection.can_connect ? <button type="button" disabled={!canEdit || busy}
                                                     onClick={() => void act(async () => {
                                                         const result = await ecommerceApi.startAdsConnection(connection.provider, 'web');
                                                         window.location.assign(result.authorization_url);
                                                     }, 'Redirection vers la plateforme…')}
                                                     className={primaryClass}>
                                                     {connection.status === 'not_connected' ? `Connecter mon compte ${item.label_fr.split(' ')[0]}` : 'Reconnecter'}
-                                                </button>
+                                                </button> : (
+                                                    <p className="text-sm text-amber-200">Connexion en un clic pas encore ouverte par Stockman pour cette plateforme. En attendant, vous pouvez saisir le code de mesure vous-même, guidé ci-dessous, ou vendre par WhatsApp et le partage.</p>
+                                                )}
+                                                {connection.status === 'connected' && (
+                                                    <button type="button" onClick={() => setOpenSection('campaigns')} className={primaryClass}>
+                                                        Préparer une publicité
+                                                    </button>
+                                                )}
                                                 {connection.status !== 'not_connected' && (
                                                     <button type="button" disabled={!canEdit || busy}
                                                         onClick={() => void act(
@@ -212,31 +242,48 @@ export default function MarketingSettingsPanel({ canEdit, readOnlyMessage, onNot
                                         <p className="text-sm text-slate-300">Vos liens WhatsApp utilisent le numéro de vos coordonnées. Les relances se règlent plus bas.</p>
                                     ) : (
                                         <details className="rounded-xl border border-white/10 p-3">
-                                            <summary className="min-h-11 cursor-pointer py-2 font-bold text-primary">Réglages avancés</summary>
+                                            <summary className="min-h-11 cursor-pointer py-2 font-bold text-primary">Je préfère saisir le code moi-même</summary>
                                             <div className="mt-2 space-y-3">
-                                                <p className="text-sm text-slate-300">Saisie manuelle, si vous ne connectez pas le compte. Le suivi démarre après le consentement du visiteur.</p>
+                                                <p className="text-sm text-slate-300">Repli seulement : la connexion du compte installe la mesure toute seule. Ici, collez le code de mesure de votre compte. {item.manual_guide?.format_fr}</p>
+                                                <p className="text-sm text-slate-300">Où le trouver : {item.manual_guide?.where_fr}</p>
                                                 <div className="grid gap-3 sm:grid-cols-2">
                                                     <label className="text-sm text-slate-300">
-                                                        Identifiant de votre pixel
+                                                        Code de mesure (pixel)
                                                         <input value={manual.id || ''} disabled={!canEdit}
                                                             onChange={(event) => patchChannel(item.channel, { id: event.target.value })}
                                                             placeholder={item.channel === 'google' ? 'G-… ou AW-…' : 'Identifiant du compte'}
                                                             className={`${inputClass} mt-1`} />
                                                     </label>
-                                                    <label className="text-sm text-slate-300">
-                                                        Pays ciblés (codes, ex. SN, FR)
-                                                        <input value={manual.target_countries_text ?? (item.target_countries || []).join(', ')}
-                                                            disabled={!canEdit}
-                                                            onChange={(event) => patchChannel(item.channel, { target_countries_text: event.target.value })}
-                                                            className={`${inputClass} mt-1`} />
-                                                    </label>
+                                                    <div className="text-sm text-slate-300">
+                                                        Pays où montrer vos publicités
+                                                        <div className="mt-1 flex flex-wrap gap-2">
+                                                            {TARGET_COUNTRIES.map((country) => {
+                                                                const selected = (manual.target_countries?.length ? manual.target_countries : [item.availability?.shop_country]).includes(country.code);
+                                                                return (
+                                                                    <button key={country.code} type="button" aria-pressed={selected} disabled={!canEdit}
+                                                                        onClick={() => patchChannel(item.channel, {
+                                                                            target_countries: selected
+                                                                                ? (manual.target_countries?.length ? manual.target_countries : [item.availability?.shop_country]).filter((code: string) => code !== country.code)
+                                                                                : [...(manual.target_countries?.length ? manual.target_countries : [item.availability?.shop_country].filter(Boolean)), country.code],
+                                                                            target_countries_text: undefined,
+                                                                        })}
+                                                                        className={selected ? primaryClass : secondaryClass}>
+                                                                        {country.label}
+                                                                    </button>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </div>
                                                 </div>
+{manual.id && !validPixelId(item.channel, manual.id) && (
+                                                    <p className="text-sm font-bold text-red-300">Ce code n’est pas valide. {item.manual_guide?.format_fr}</p>
+                                                )}
                                                 <label className="flex min-h-11 items-center gap-2 text-sm font-semibold text-white">
                                                     <input type="checkbox"
-                                                        checked={Boolean(manual.enabled) && Boolean(manual.id)}
-                                                        disabled={!canEdit || !manual.id}
+                                                        checked={Boolean(manual.enabled) && validPixelId(item.channel, manual.id)}
+                                                        disabled={!canEdit || !validPixelId(item.channel, manual.id)}
                                                         onChange={(event) => patchChannel(item.channel, { enabled: event.target.checked })} />
-                                                    {manual.id ? 'Activer sur ma boutique' : 'Renseignez d’abord l’identifiant pour activer'}
+                                                    {validPixelId(item.channel, manual.id) ? 'Activer la mesure sur ma boutique' : 'Collez un code valide pour activer'}
                                                 </label>
                                                 {item.feed_url && (
                                                     <div className="text-sm text-slate-300">
