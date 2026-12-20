@@ -12,9 +12,14 @@ Google exige un accès API de production approuvé en plus du compte choisi.
 L'état fermé est explicite, avec ses raisons en français et en anglais, plutôt
 qu'un bouton qui échouerait chez la plateforme.
 
-Disponibilités : au Sénégal, Meta vers WhatsApp et Google Ads / YouTube sont
-possibles, sans Google Shopping ni TikTok complet ; Snapchat n'est pas proposé
-dans cette phase. En France, Meta, Google et TikTok sont possibles.
+Plateformes distinctes pour le commerçant, comme les emplacements réels :
+Facebook, Instagram et WhatsApp sont trois choix séparés (même si un seul
+compte Meta les connecte), Google et YouTube aussi. Le compte de connexion
+reste technique et caché derrière le choix « où vos clients vous voient ».
+
+Disponibilités : au Sénégal, Facebook/Instagram vers WhatsApp, Google et
+YouTube sont possibles, sans Google Shopping ni TikTok complet ; Snapchat
+n'est pas proposé dans cette phase. En France, toutes sont possibles.
 """
 
 from __future__ import annotations
@@ -29,51 +34,84 @@ from urllib.parse import quote, urlencode
 
 import ecommerce_marketing
 
-PROVIDERS = ("meta", "google", "tiktok", "whatsapp")
+# Plateforme = là où le client voit la publicité. Facebook, Instagram et
+# WhatsApp sont distincts pour le commerçant ; le compte qui les connecte
+# (Meta, Google) est un détail technique, jamais le choix affiché.
+PROVIDERS = ("facebook", "instagram", "whatsapp", "google", "youtube", "tiktok")
+CONNECTION_PROVIDER = {
+    "facebook": "meta", "instagram": "meta", "whatsapp": "meta",
+    "google": "google", "youtube": "google", "tiktok": "tiktok",
+}
+# Anciens brouillons « meta » : lus comme Facebook, jamais perdus.
+LEGACY_PROVIDERS = {"meta": "facebook"}
 VERIFIED_AT = "2026-12-18"
 
 PROVIDER_LABELS = {
-    "meta": {"fr": "Meta (Facebook et Instagram)", "en": "Meta (Facebook and Instagram)"},
-    "google": {"fr": "Google Ads et YouTube", "en": "Google Ads and YouTube"},
+    "facebook": {"fr": "Facebook", "en": "Facebook"},
+    "instagram": {"fr": "Instagram", "en": "Instagram"},
+    "whatsapp": {"fr": "WhatsApp", "en": "WhatsApp"},
+    "google": {"fr": "Google", "en": "Google"},
+    "youtube": {"fr": "YouTube", "en": "YouTube"},
     "tiktok": {"fr": "TikTok", "en": "TikTok"},
-    "whatsapp": {"fr": "WhatsApp (partage du produit)", "en": "WhatsApp (product sharing)"},
 }
 
-# Objectifs proposés par plateforme. Aucun objectif Shopping : le flux Google
-# n'existe pas au Sénégal et la phase ne promet pas ce qu'elle ne branche pas.
+# Conséquence du choix, en une phrase : le commerçant ne doit pas réfléchir.
+PROVIDER_CONSEQUENCE = {
+    "facebook": {"fr": "Vos clients voient la publicité sur Facebook, puis vous écrivent ou visitent la boutique.",
+                 "en": "Customers see the ad on Facebook, then message you or visit the store."},
+    "instagram": {"fr": "Vos clients voient la publicité sur Instagram (fil, stories, reels), puis vous écrivent ou visitent la boutique.",
+                  "en": "Customers see the ad on Instagram (feed, stories, reels), then message you or visit the store."},
+    "whatsapp": {"fr": "Vous partagez le produit sur WhatsApp : le client vous écrit directement, sans compte publicitaire.",
+                 "en": "You share the product on WhatsApp: the customer messages you directly, no ad account needed."},
+    "google": {"fr": "Vos clients vous trouvent sur Google quand ils cherchent, puis visitent la boutique.",
+               "en": "Customers find you on Google when they search, then visit the store."},
+    "youtube": {"fr": "Vos clients voient votre vidéo sur YouTube, puis visitent la boutique.",
+                "en": "Customers watch your video on YouTube, then visit the store."},
+    "tiktok": {"fr": "Vos clients voient votre vidéo sur TikTok, puis visitent la boutique.",
+               "en": "Customers watch your video on TikTok, then visit the store."},
+}
+
 OBJECTIVES: Dict[str, List[Dict[str, str]]] = {
-    "meta": [
-        {"id": "whatsapp_messages", "fr": "Messages WhatsApp", "en": "WhatsApp messages"},
-        {"id": "website_traffic", "fr": "Visites de la boutique", "en": "Store visits"},
-        {"id": "sales", "fr": "Ventes sur la boutique", "en": "Store sales"},
+    "facebook": [
+        {"id": "whatsapp_messages", "fr": "Recevoir des messages WhatsApp", "en": "Receive WhatsApp messages"},
+        {"id": "website_traffic", "fr": "Faire visiter la boutique", "en": "Bring store visits"},
+        {"id": "sales", "fr": "Vendre sur la boutique", "en": "Sell on the store"},
     ],
-    "google": [
-        {"id": "video_views", "fr": "Vues de vidéo YouTube", "en": "YouTube video views"},
-        {"id": "website_traffic", "fr": "Visites de la boutique", "en": "Store visits"},
-        {"id": "sales", "fr": "Ventes sur la boutique", "en": "Store sales"},
-    ],
-    "tiktok": [
-        {"id": "video_views", "fr": "Vues de vidéo", "en": "Video views"},
-        {"id": "website_traffic", "fr": "Visites de la boutique", "en": "Store visits"},
-        {"id": "sales", "fr": "Ventes sur la boutique", "en": "Store sales"},
+    "instagram": [
+        {"id": "whatsapp_messages", "fr": "Recevoir des messages WhatsApp", "en": "Receive WhatsApp messages"},
+        {"id": "website_traffic", "fr": "Faire visiter la boutique", "en": "Bring store visits"},
+        {"id": "sales", "fr": "Vendre sur la boutique", "en": "Sell on the store"},
     ],
     "whatsapp": [
-        {"id": "whatsapp_messages", "fr": "Messages WhatsApp", "en": "WhatsApp messages"},
+        {"id": "whatsapp_messages", "fr": "Recevoir des messages WhatsApp", "en": "Receive WhatsApp messages"},
+    ],
+    "google": [
+        {"id": "website_traffic", "fr": "Faire visiter la boutique", "en": "Bring store visits"},
+        {"id": "sales", "fr": "Vendre sur la boutique", "en": "Sell on the store"},
+    ],
+    "youtube": [
+        {"id": "video_views", "fr": "Faire regarder la vidéo", "en": "Get video views"},
+        {"id": "website_traffic", "fr": "Faire visiter la boutique", "en": "Bring store visits"},
+    ],
+    "tiktok": [
+        {"id": "video_views", "fr": "Faire regarder la vidéo", "en": "Get video views"},
+        {"id": "website_traffic", "fr": "Faire visiter la boutique", "en": "Bring store visits"},
+        {"id": "sales", "fr": "Vendre sur la boutique", "en": "Sell on the store"},
     ],
 }
 
-# Permission d'écriture exigée par chaque plateforme pour créer une campagne
-# par API. None : pas de création API dans cette phase (partage seulement).
 WRITE_PERMISSION = {
-    "meta": "ads_management",
+    "facebook": "ads_management", "instagram": "ads_management",
     "google": "https://www.googleapis.com/auth/adwords",
-    "tiktok": "Ads Management",
-    "whatsapp": None,
+    "youtube": "https://www.googleapis.com/auth/adwords",
+    "tiktok": "Ads Management", "whatsapp": None,
 }
 
 PLATFORM_OPEN_URLS = {
-    "meta": "https://business.facebook.com/adsmanager/manage/campaigns",
+    "facebook": "https://business.facebook.com/adsmanager/manage/campaigns",
+    "instagram": "https://business.facebook.com/adsmanager/manage/campaigns",
     "google": "https://ads.google.com/aw/campaigns/new",
+    "youtube": "https://ads.google.com/aw/campaigns/new",
     "tiktok": "https://ads.tiktok.com/i18n/campaigns",
 }
 
@@ -105,13 +143,13 @@ def provider_availability(provider: str, shop_country: Any,
     rank = {"unavailable": 0, "limited": 1, "available": 2}
     for target in targets:
         availability = ecommerce_marketing.channel_availability(
-            provider, shop_country, target)
+            CONNECTION_PROVIDER[provider], shop_country, target)
         if provider == "tiktok" and _country(shop_country) == "SN":
             # Promote seulement au Sénégal : pas de campagne Ads Manager complète.
             availability = {**availability, "status": "unavailable",
                             "note_fr": ("TikTok ne propose que Promote au Sénégal, sans compte "
                                         "publicitaire complet : campagne guidée fermée, "
-                                        "utilisez Meta vers WhatsApp ou Google Ads."),
+                                        "utilisez Facebook, Instagram ou Google."),
                             "note_en": ("TikTok only offers Promote in Senegal, with no full "
                                         "ad account: guided campaigns are closed; use Meta "
                                         "to WhatsApp or Google Ads.")}
@@ -130,9 +168,12 @@ def validate_draft(data: Mapping[str, Any], *, shop_country: Any,
     """
     today = today or datetime.now(timezone.utc).date()
     provider = str(data.get("provider") or "").strip().lower()
+    provider = LEGACY_PROVIDERS.get(provider, provider)
     if provider not in PROVIDERS:
-        raise CampaignDraftError(422, "unknown_provider",
-                                 "Choisissez Meta, Google, TikTok ou WhatsApp.")
+        raise CampaignDraftError(
+            422, "unknown_provider",
+            "Choisissez où vos clients vous voient : Facebook, Instagram, "
+            "WhatsApp, Google, YouTube ou TikTok.")
     objective = str(data.get("objective") or "").strip()
     allowed = {item["id"] for item in OBJECTIVES[provider]}
     if objective not in allowed:
@@ -145,6 +186,10 @@ def validate_draft(data: Mapping[str, Any], *, shop_country: Any,
         raise CampaignDraftError(422, "unknown_product",
                                  "Choisissez un produit publié de votre boutique.")
 
+    if provider == "whatsapp" and not str(data.get("budget_amount") or "").strip():
+        # Partage WhatsApp : aucun budget, aucune durée à inventer.
+        data = {**data, "budget_amount": 0, "budget_type": "total",
+                "duration_days": data.get("duration_days") or 1}
     raw_budget = data.get("budget_amount")
     if raw_budget is None or (isinstance(raw_budget, str) and not raw_budget.strip()):
         raise CampaignDraftError(
@@ -155,7 +200,7 @@ def validate_draft(data: Mapping[str, Any], *, shop_country: Any,
     except (TypeError, ValueError):
         raise CampaignDraftError(422, "budget_invalid",
                                  "Le budget doit être un montant, par exemple 15000.")
-    if not (0 < budget <= _MAX_BUDGET):
+    if not ((budget == 0 and provider == "whatsapp") or 0 < budget <= _MAX_BUDGET):
         raise CampaignDraftError(422, "budget_invalid",
                                  "Le budget doit être supérieur à 0.")
     budget_type = str(data.get("budget_type") or "").strip().lower()
@@ -271,7 +316,7 @@ def api_creation_state(provider: str, connection: Optional[Mapping[str, Any]],
         reasons_fr.append("Connectez d'abord votre compte publicitaire.")
         reasons_en.append("Connect your ad account first.")
     selected = raw.get("selected") if isinstance(raw.get("selected"), Mapping) else {}
-    account_key = "google_ads_account" if provider == "google" else "ad_account"
+    account_key = "google_ads_account" if CONNECTION_PROVIDER.get(provider) == "google" else "ad_account"
     if not selected.get(account_key):
         reasons_fr.append("Choisissez le compte publicitaire à utiliser.")
         reasons_en.append("Choose the ad account to use.")
@@ -284,7 +329,7 @@ def api_creation_state(provider: str, connection: Optional[Mapping[str, Any]],
         reasons_en.append(
             f"The write permission “{permission}” is not granted: the current "
             "connection covers measurement and catalog, not campaign creation.")
-    if provider == "google":
+    if CONNECTION_PROVIDER.get(provider) == "google":
         reasons_fr.append(
             "L'accès Google Ads API de production doit aussi être approuvé pour Stockman "
             "avant toute création ; Google Shopping n'est pas proposé au Sénégal.")
@@ -304,14 +349,16 @@ def api_creation_state(provider: str, connection: Optional[Mapping[str, Any]],
 
 def draft_view(draft: Mapping[str, Any], api_state: Mapping[str, Any]) -> Dict[str, Any]:
     """Vue commerçant d'un brouillon, avec ses actions réelles (export, ouverture)."""
-    provider = str(draft.get("provider") or "")
+    provider = LEGACY_PROVIDERS.get(str(draft.get("provider") or ""),
+                                    str(draft.get("provider") or ""))
     open_url = PLATFORM_OPEN_URLS.get(provider)
     if provider == "whatsapp":
         text = (f"{draft.get('product_name')} : {draft.get('destination_url')}")
         open_url = f"https://wa.me/?text={quote(text)}"
     return {
+        "provider": provider,
         **{key: draft.get(key) for key in (
-            "draft_id", "status", "provider", "objective", "name", "product_id",
+            "draft_id", "status", "objective", "name", "product_id",
             "product_name", "product_price", "budget_amount", "budget_type",
             "budget_total", "currency", "duration_days", "start_date", "end_date",
             "target_countries", "target_city", "destination_url", "created_at")},
@@ -378,17 +425,20 @@ def options_view(shop_country: Any, api_states: Mapping[str, Any]) -> Dict[str, 
             "provider": provider,
             "label_fr": PROVIDER_LABELS[provider]["fr"],
             "label_en": PROVIDER_LABELS[provider]["en"],
+            "consequence_fr": PROVIDER_CONSEQUENCE[provider]["fr"],
+            "consequence_en": PROVIDER_CONSEQUENCE[provider]["en"],
+            "connection_provider": CONNECTION_PROVIDER[provider],
             "objectives": OBJECTIVES[provider],
             "availability": availability,
             "api_creation": dict(api_states.get(provider) or {}),
         })
     return {"country_code": country or None, "verified_at": VERIFIED_AT,
             "providers": providers,
-            "note_fr": ("Le budget est le vôtre : Stockman ne propose aucun montant et ne "
-                        "facture pas la publicité. Au Sénégal, Meta vers WhatsApp et "
-                        "Google Ads / YouTube sont possibles, sans Google Shopping ni "
-                        "TikTok complet."),
-            "note_en": ("The budget is yours: Stockman suggests no amount and does not "
-                        "charge for advertising. In Senegal, Meta to WhatsApp and "
-                        "Google Ads / YouTube are possible, without Google Shopping or "
-                        "full TikTok.")}
+            "note_fr": ("Choisissez où vos clients vous voient. À la fin, Stockman prépare "
+                        "un brouillon prêt : vous le créez sur la plateforme choisie, avec "
+                        "votre budget payé directement là-bas. Rien n'est dépensé ici et "
+                        "Stockman ne propose aucun montant."),
+            "note_en": ("Choose where customers see you. At the end, Stockman prepares a "
+                        "ready draft: you create it on the chosen platform, with your "
+                        "budget paid directly there. Nothing is spent here and Stockman "
+                        "suggests no amount.")}
