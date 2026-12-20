@@ -18,7 +18,7 @@ export default function AdsCampaignsPanel({ canEdit, onNotice }: Props) {
     const [data, setData] = useState<any>(null);
     const [busy, setBusy] = useState(false);
     const [form, setForm] = useState({
-        provider: 'meta', objective: 'whatsapp_messages', product_id: '',
+        provider: 'facebook', objective: 'whatsapp_messages', product_id: '',
         name: '', budget_amount: '', budget_type: 'daily', duration_days: '',
         start_date: '', target_countries: '', target_city: '',
     });
@@ -43,15 +43,19 @@ export default function AdsCampaignsPanel({ canEdit, onNotice }: Props) {
     if (!data) return <p className="text-sm text-slate-300">Chargement des campagnes guidées…</p>;
 
     const providers = data.options?.providers || [];
+    const isWhatsApp = form.provider === 'whatsapp';
+    const budgetValue = Number(form.budget_amount.replace(',', '.')) || 0;
+    const durationValue = Number(form.duration_days) || 0;
+    const totalBudget = form.budget_type === 'daily' ? budgetValue * durationValue : budgetValue;
     const provider = providers.find((item: any) => item.provider === form.provider) || providers[0];
     const patch = (values: Partial<typeof form>) => setForm((current) => ({ ...current, ...values }));
 
     const create = async () => {
-        if (!form.budget_amount.trim()) {
+        if (!isWhatsApp && !form.budget_amount.trim()) {
             onNotice('error', 'Saisissez votre budget : Stockman ne propose aucun montant à votre place.');
             return;
         }
-        if (!form.duration_days.trim()) {
+        if (!isWhatsApp && !form.duration_days.trim()) {
             onNotice('error', 'Saisissez la durée de la campagne, en jours.');
             return;
         }
@@ -96,29 +100,31 @@ export default function AdsCampaignsPanel({ canEdit, onNotice }: Props) {
             <h4 className="text-sm font-black uppercase tracking-widest text-white">Préparer une campagne</h4>
             <p className="text-sm leading-6 text-slate-300">{data.options?.note_fr}</p>
             <p className="text-sm leading-6 text-slate-300">
-                Choisissez le produit, l’objectif, votre budget, la durée et la zone. Stockman
-                prépare le brouillon avec le lien de votre produit ; vous créez ensuite la
-                campagne dans la plateforme, avec votre compte et votre moyen de paiement.
+                À la fin, Stockman prépare un brouillon prêt : vous le créez sur la plateforme
+                choisie, avec votre budget payé directement là-bas. Rien n’est dépensé ici.
             </p>
 
+            <div className="text-sm text-slate-300">
+                <p className="mb-2">1. Où vos clients vous voient ?</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                    {providers.map((item: any) => {
+                        const selected = form.provider === item.provider;
+                        const unavailable = item.availability?.status === 'unavailable';
+                        return (
+                            <button key={item.provider} type="button" aria-pressed={selected}
+                                disabled={!canEdit || unavailable}
+                                onClick={() => patch({ provider: item.provider, objective: item.objectives?.[0]?.id || '' })}
+                                className={selected ? 'rounded-2xl bg-primary px-4 py-3 text-left text-white disabled:opacity-50' : 'rounded-2xl border border-white/15 px-4 py-3 text-left text-white disabled:opacity-50'}>
+                                <span className="font-black">{item.label_fr}{unavailable ? ' (indisponible ici)' : ''}</span>
+                                <span className="mt-1 block text-sm leading-5 opacity-90">{item.consequence_fr}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-sm text-slate-300">
-                    Plateforme
-                    <select value={form.provider} disabled={!canEdit} className={`${inputClass} mt-1`}
-                        onChange={(event) => {
-                            const next = providers.find((item: any) => item.provider === event.target.value);
-                            patch({ provider: event.target.value, objective: next?.objectives?.[0]?.id || '' });
-                        }}>
-                        {providers.map((item: any) => (
-                            <option key={item.provider} value={item.provider}
-                                disabled={item.availability?.status === 'unavailable'}>
-                                {item.label_fr}{item.availability?.status === 'unavailable' ? ' (indisponible ici)' : ''}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-                <label className="text-sm text-slate-300">
-                    Objectif
+                    2. Que voulez-vous ?
                     <select value={form.objective} disabled={!canEdit} className={`${inputClass} mt-1`}
                         onChange={(event) => patch({ objective: event.target.value })}>
                         {(provider?.objectives || []).map((item: any) => (
@@ -127,7 +133,7 @@ export default function AdsCampaignsPanel({ canEdit, onNotice }: Props) {
                     </select>
                 </label>
                 <label className="text-sm text-slate-300">
-                    Produit à promouvoir
+                    3. Quel produit ?
                     <select value={form.product_id} disabled={!canEdit} className={`${inputClass} mt-1`}
                         onChange={(event) => patch({ product_id: event.target.value })}>
                         {(data.products || []).map((item: any) => (
@@ -142,8 +148,9 @@ export default function AdsCampaignsPanel({ canEdit, onNotice }: Props) {
                     <input value={form.name} disabled={!canEdit} className={`${inputClass} mt-1`}
                         onChange={(event) => patch({ name: event.target.value })} />
                 </label>
+                {!isWhatsApp && (<>
                 <label className="text-sm text-slate-300">
-                    Votre budget *
+                    4. Votre budget, payé directement à {provider?.label_fr} *
                     <input value={form.budget_amount} disabled={!canEdit} inputMode="decimal"
                         placeholder="Montant saisi par vous" className={`${inputClass} mt-1`}
                         onChange={(event) => patch({ budget_amount: event.target.value })} />
@@ -156,12 +163,25 @@ export default function AdsCampaignsPanel({ canEdit, onNotice }: Props) {
                         <option value="total">Pour toute la campagne</option>
                     </select>
                 </label>
-                <label className="text-sm text-slate-300">
-                    Durée (jours) *
-                    <input value={form.duration_days} disabled={!canEdit} inputMode="numeric"
-                        placeholder="Nombre de jours saisi par vous" className={`${inputClass} mt-1`}
-                        onChange={(event) => patch({ duration_days: event.target.value })} />
-                </label>
+                <div className="text-sm text-slate-300">
+                    Pendant combien de temps ?
+                    <div className="mt-1 flex flex-wrap gap-2">
+                        {[3, 7, 14, 30].map((days) => (
+                            <button key={days} type="button" aria-pressed={form.duration_days === String(days)}
+                                disabled={!canEdit} onClick={() => patch({ duration_days: String(days) })}
+                                className={form.duration_days === String(days) ? 'min-h-11 rounded-xl bg-primary px-4 py-2.5 font-black text-white disabled:opacity-50' : 'min-h-11 rounded-xl border border-white/15 px-4 py-2.5 font-bold text-white disabled:opacity-50'}>
+                                {days} jours
+                            </button>
+                        ))}
+                    </div>
+                    {totalBudget > 0 && durationValue > 0 && (
+                        <p className="mt-2 font-bold text-white">Au total : {totalBudget} pour {durationValue} jour(s), payé à {provider?.label_fr}.</p>
+                    )}
+                </div>
+                </>)}
+                {isWhatsApp && (
+                    <p className="text-sm leading-6 text-slate-300">Aucun budget : vous partagez le produit, le client vous écrit sur WhatsApp.</p>
+                )}
                 <label className="text-sm text-slate-300">
                     Date de début (facultative)
                     <input type="date" value={form.start_date} disabled={!canEdit}
@@ -169,7 +189,7 @@ export default function AdsCampaignsPanel({ canEdit, onNotice }: Props) {
                         onChange={(event) => patch({ start_date: event.target.value })} />
                 </label>
                 <div className="text-sm text-slate-300">
-                    Pays où montrer la publicité *
+                    Où sont vos clients ? *
                     <div className="mt-1 flex flex-wrap gap-2">
                         {[{ code: 'SN', label: 'Sénégal' }, { code: 'FR', label: 'France' }].map((country) => {
                             const selected = form.target_countries.split(/[,\s]+/).includes(country.code);
@@ -200,7 +220,7 @@ export default function AdsCampaignsPanel({ canEdit, onNotice }: Props) {
             )}
             {provider?.api_creation && !provider.api_creation.can_create_api && (
                 <div className="rounded-2xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm leading-6 text-amber-100">
-                    <p className="font-bold">Création automatique depuis Stockman : fermée pour le moment.</p>
+                    <p className="font-bold">À la fin : brouillon prêt à ouvrir dans {provider?.label_fr}. Vous créez et payez là-bas, rien n’est dépensé ici.</p>
                     {(provider.api_creation.reasons_fr || []).map((reason: string) => (
                         <p key={reason} className="mt-1">{reason}</p>
                     ))}
@@ -209,7 +229,7 @@ export default function AdsCampaignsPanel({ canEdit, onNotice }: Props) {
 
             <button type="button" disabled={!canEdit || busy || !form.product_id} onClick={() => void create()}
                 className="rounded-2xl border border-white/15 px-5 py-3 font-black text-white disabled:opacity-50">
-                Enregistrer le brouillon
+                Préparer mon brouillon {provider?.label_fr}
             </button>
 
             {(data.drafts || []).map((draft: any) => (

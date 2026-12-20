@@ -27,7 +27,7 @@ PROVIDERS = ("meta", "google", "tiktok")
 VERIFIED_AT = "2026-12-18"
 
 PROVIDER_LABELS = {
-    "meta": "Meta (Facebook et Instagram)",
+    "meta": "Facebook et Instagram",
     "google": "Google (GA4, Google Ads et Merchant Center)",
     "tiktok": "TikTok",
 }

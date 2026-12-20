@@ -51,8 +51,8 @@ MANUAL_GUIDE = {
 }
 
 CHANNEL_LABELS = {
-    "meta": {"fr": "Meta (Facebook et Instagram)", "en": "Meta (Facebook and Instagram)"},
-    "google": {"fr": "Google (GA4 et Google Ads)", "en": "Google (GA4 and Google Ads)"},
+    "meta": {"fr": "Facebook et Instagram", "en": "Facebook and Instagram"},
+    "google": {"fr": "Google et YouTube", "en": "Google and YouTube"},
     "tiktok": {"fr": "TikTok", "en": "TikTok"},
     "snap": {"fr": "Snapchat", "en": "Snapchat"},
     "whatsapp": {"fr": "WhatsApp", "en": "WhatsApp"},

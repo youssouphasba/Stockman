@@ -14,7 +14,7 @@ PRODUCT = {"product_id": "prod_1", "name": "Sac en cuir", "selling_price": 15000
 
 def draft_data(**extra):
     data = {
-        "provider": "meta", "objective": "whatsapp_messages",
+        "provider": "facebook", "objective": "whatsapp_messages",
         "product_id": "prod_1", "budget_amount": 5000, "budget_type": "daily",
         "duration_days": 7, "target_countries": ["SN"],
     }
@@ -38,13 +38,13 @@ def expect_error(data, code, country="SN"):
     raise AssertionError(code)
 
 
-def test_draft_meta_whatsapp_senegal_with_merchant_budget():
+def test_draft_facebook_whatsapp_senegal_with_merchant_budget():
     draft = build()
     assert draft["status"] == "draft"
     assert draft["budget_amount"] == 5000 and draft["budget_total"] == 35000
     assert draft["start_date"] == "2026-12-19" and draft["end_date"] == "2026-12-25"
     assert draft["destination_url"].startswith(
-        "https://boutique.example/produit/prod_1?utm_source=meta")
+        "https://boutique.example/produit/prod_1?utm_source=facebook")
     assert "utm_campaign=" in draft["destination_url"]
 
 
@@ -62,8 +62,8 @@ def test_no_invented_budget_duration_or_zone():
 
 
 def test_senegal_google_youtube_without_shopping_and_no_tiktok():
-    draft = build(draft_data(provider="google", objective="video_views"))
-    assert draft["provider"] == "google"
+    draft = build(draft_data(provider="youtube", objective="video_views"))
+    assert draft["provider"] == "youtube"
     # Aucun objectif Shopping proposé, sur aucune plateforme.
     for objectives in campaigns.OBJECTIVES.values():
         assert all("shopping" not in item["id"] for item in objectives)
@@ -83,7 +83,7 @@ def test_api_creation_closed_without_write_permissions():
     connection = {"status": "connected", "selected": {"ad_account": "123"},
                    "granted_scopes": ["ads_read", "business_management"]}
     state = campaigns.api_creation_state(
-        "meta", connection, platform_enabled=True, configured=True)
+        "facebook", connection, platform_enabled=True, configured=True)
     assert state["can_create_api"] is False
     assert state["status"] == "closed_permissions"
     assert state["required_permission"] == "ads_management"
@@ -93,7 +93,7 @@ def test_api_creation_closed_without_write_permissions():
     # l'ouverture exige la validation plateforme, jamais un simple scope.
     granted = {**connection, "granted_scopes": ["ads_management"]}
     assert campaigns.api_creation_state(
-        "meta", granted, platform_enabled=True, configured=True)["can_create_api"] is False
+        "facebook", granted, platform_enabled=True, configured=True)["can_create_api"] is False
     # Non connecté : raisons explicites, pas de bouton mort.
     closed = campaigns.api_creation_state(
         "google", None, platform_enabled=False, configured=False)
@@ -106,7 +106,7 @@ def test_api_creation_closed_without_write_permissions():
 
 def test_export_json_csv_and_open_url():
     draft = build()
-    state = campaigns.api_creation_state("meta", None, platform_enabled=False,
+    state = campaigns.api_creation_state("facebook", None, platform_enabled=False,
                                          configured=False)
     view = campaigns.draft_view(draft, state)
     assert view["open_url"].startswith("https://business.facebook.com/")
@@ -131,7 +131,7 @@ def test_options_view_french_english_and_availability():
     options = campaigns.options_view("SN", states)
     by_provider = {item["provider"]: item for item in options["providers"]}
     assert by_provider["tiktok"]["availability"]["status"] == "unavailable"
-    assert by_provider["meta"]["availability"]["status"] in {"available", "limited"}
+    assert by_provider["facebook"]["availability"]["status"] in {"available", "limited"}
     assert by_provider["whatsapp"]["availability"]["status"] == "available"
     assert "aucun montant" in options["note_fr"]
     assert "no amount" in options["note_en"]
@@ -139,3 +139,26 @@ def test_options_view_french_english_and_availability():
         assert item["label_fr"] and item["label_en"]
         assert all(objective["fr"] and objective["en"]
                    for objective in item["objectives"])
+
+
+def test_platforms_are_distinct_for_the_merchant():
+    # Facebook, Instagram, WhatsApp : trois choix séparés, conséquence claire.
+    assert campaigns.PROVIDERS[:3] == ("facebook", "instagram", "whatsapp")
+    assert "google" in campaigns.PROVIDERS and "youtube" in campaigns.PROVIDERS
+    for provider in campaigns.PROVIDERS:
+        assert campaigns.PROVIDER_CONSEQUENCE[provider]["fr"]
+        assert campaigns.CONNECTION_PROVIDER[provider] in {"meta", "google", "tiktok"}
+    instagram = build(draft_data(provider="instagram"))
+    assert instagram["provider"] == "instagram"
+    assert "utm_source=instagram" in instagram["destination_url"]
+    # Ancien brouillon « meta » lu comme Facebook, jamais perdu.
+    legacy = build(draft_data(provider="meta"))
+    assert legacy["provider"] == "facebook"
+    view = campaigns.draft_view({"provider": "meta", "product_name": "Sac"}, {})
+    assert view["provider"] == "facebook" and view["provider_label_fr"] == "Facebook"
+
+
+def test_whatsapp_share_needs_no_budget():
+    draft = build(draft_data(provider="whatsapp", budget_amount="",
+                             budget_type="", duration_days=""))
+    assert draft["budget_total"] == 0

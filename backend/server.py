@@ -26010,19 +26010,21 @@ async def admin_ads_connections_update(data: AdminAdsConnectionsUpdate,
 
 
 async def ads_campaign_api_states(account_doc: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    # Plateforme affichée (Facebook, Instagram…) -> compte de connexion (Meta…).
     policy = await ads_connections_policy()
     marketing_policy = await marketing_platform_policy()
     connections = account_doc.get("ecommerce_ads_connections") or {}
-    return {
-        provider: ecommerce_ads_campaigns.api_creation_state(
+    states = {}
+    for provider in ecommerce_ads_campaigns.PROVIDERS:
+        connection = ecommerce_ads_campaigns.CONNECTION_PROVIDER[provider]
+        states[provider] = ecommerce_ads_campaigns.api_creation_state(
             provider,
-            connections.get(provider) if isinstance(connections, dict) else None,
-            platform_enabled=bool(policy.get(provider, True)
-                                  and marketing_policy.get(provider, True)),
-            configured=ecommerce_ads_connections.provider_configured(provider),
+            connections.get(connection) if isinstance(connections, dict) else None,
+            platform_enabled=bool(policy.get(connection, True)
+                                  and marketing_policy.get(connection, True)),
+            configured=ecommerce_ads_connections.provider_configured(connection),
         )
-        for provider in ecommerce_ads_campaigns.PROVIDERS
-    }
+    return states
 
 
 async def ads_campaign_drafts_view(account_doc: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -26030,7 +26032,7 @@ async def ads_campaign_drafts_view(account_doc: Dict[str, Any]) -> List[Dict[str
     rows = await db.ecommerce_ad_campaign_drafts.find(
         {"account_id": account_doc.get("account_id")}, {"_id": 0},
     ).sort("created_at", -1).limit(50).to_list(50)
-    return [ecommerce_ads_campaigns.draft_view(row, states.get(row.get("provider")) or {})
+    return [ecommerce_ads_campaigns.draft_view(row, states.get(ecommerce_ads_campaigns.LEGACY_PROVIDERS.get(row.get("provider"), row.get("provider"))) or {})
             for row in rows]
 
 
@@ -26126,7 +26128,7 @@ async def create_ads_campaign_via_api(
     if not draft:
         raise HTTPException(status_code=404, detail="Brouillon de campagne introuvable.")
     states = await ads_campaign_api_states(account_doc)
-    state = states.get(draft.get("provider")) or {}
+    state = states.get(ecommerce_ads_campaigns.LEGACY_PROVIDERS.get(draft.get("provider"), draft.get("provider"))) or {}
     return JSONResponse(status_code=403, content={
         "detail": ("La création de campagne par API n'est pas encore ouverte : "
                    "exportez le brouillon ou ouvrez la plateforme pour la créer "

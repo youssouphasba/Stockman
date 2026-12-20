@@ -18,7 +18,7 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
   const [data, setData] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
-    provider: 'meta', objective: 'whatsapp_messages', product_id: '',
+    provider: 'facebook', objective: 'whatsapp_messages', product_id: '',
     budget_amount: '', budget_type: 'daily', duration_days: '',
     target_countries: '', target_city: '',
   });
@@ -64,21 +64,26 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
   const provider = providers.find((item: any) => item.provider === form.provider) || providers[0];
   const patch = (values: Partial<typeof form>) => setForm((current) => ({ ...current, ...values }));
 
-  const choice = (selected: boolean, text: string, onPress: () => void, disabled = false) => (
+  const choice = (selected: boolean, text: string, onPress: () => void, disabled = false, hint?: string) => (
     <TouchableOpacity key={text} accessibilityRole="button" accessibilityState={{ selected, disabled }}
       disabled={disabled || !canEdit} onPress={onPress}
       style={[button, selected && { backgroundColor: colors.primary, borderColor: colors.primary },
-        { opacity: disabled ? 0.5 : 1 }]}>
+        { opacity: disabled ? 0.5 : 1, alignItems: 'flex-start' as const, paddingVertical: Spacing.sm }]}>
       <Text style={{ color: selected ? '#fff' : colors.text, fontWeight: '700' }}>{text}</Text>
+      {hint ? <Text style={{ color: selected ? '#fff' : colors.textMuted, fontSize: FontSize.sm, marginTop: 2 }}>{hint}</Text> : null}
     </TouchableOpacity>
   );
+  const isWhatsApp = form.provider === 'whatsapp';
+  const budgetValue = Number(form.budget_amount.replace(',', '.')) || 0;
+  const durationValue = Number(form.duration_days) || 0;
+  const totalBudget = form.budget_type === 'daily' ? budgetValue * durationValue : budgetValue;
 
   const create = async () => {
-    if (!form.budget_amount.trim()) {
+    if (!isWhatsApp && !form.budget_amount.trim()) {
       onFeedback('Saisissez votre budget : Stockman ne propose aucun montant à votre place.', 'error');
       return;
     }
-    if (!form.duration_days.trim()) {
+    if (!isWhatsApp && !form.duration_days.trim()) {
       onFeedback('Saisissez la durée de la campagne, en jours.', 'error');
       return;
     }
@@ -103,21 +108,21 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
       <Text style={[label, { fontSize: FontSize.md }]}>Préparer une campagne</Text>
       <Text style={muted}>{data.options?.note_fr}</Text>
 
-      <Text style={muted}>Plateforme</Text>
+      <Text style={muted}>1. Où vos clients vous voient ?</Text>
       <View style={{ gap: Spacing.xs }}>
         {providers.map((item: any) => choice(
           form.provider === item.provider,
           `${item.label_fr}${item.availability?.status === 'unavailable' ? ' (indisponible ici)' : ''}`,
           () => patch({ provider: item.provider, objective: item.objectives?.[0]?.id || '' }),
-          item.availability?.status === 'unavailable',
+          item.availability?.status === 'unavailable', item.consequence_fr,
         ))}
       </View>
-      <Text style={muted}>Objectif</Text>
+      <Text style={muted}>2. Que voulez-vous ?</Text>
       <View style={{ gap: Spacing.xs }}>
         {(provider?.objectives || []).map((item: any) => choice(
           form.objective === item.id, item.fr, () => patch({ objective: item.id })))}
       </View>
-      <Text style={muted}>Produit à promouvoir</Text>
+      <Text style={muted}>3. Quel produit ?</Text>
       <View style={{ gap: Spacing.xs }}>
         {(data.products || []).slice(0, 20).map((item: any) => choice(
           form.product_id === item.product_id,
@@ -125,7 +130,8 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
           () => patch({ product_id: item.product_id })))}
       </View>
 
-      <Text style={muted}>Votre budget *</Text>
+      {!isWhatsApp ? (<>
+      <Text style={muted}>4. Votre budget, payé directement à {provider?.label_fr} *</Text>
       <TextInput value={form.budget_amount} editable={canEdit} keyboardType="decimal-pad"
         placeholder="Montant saisi par vous" placeholderTextColor={colors.textMuted}
         onChangeText={(value) => patch({ budget_amount: value })} style={input} />
@@ -133,11 +139,18 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
         {choice(form.budget_type === 'daily', 'Par jour', () => patch({ budget_type: 'daily' }))}
         {choice(form.budget_type === 'total', 'Total campagne', () => patch({ budget_type: 'total' }))}
       </View>
-      <Text style={muted}>Durée (jours) *</Text>
-      <TextInput value={form.duration_days} editable={canEdit} keyboardType="numeric"
-        placeholder="Nombre de jours saisi par vous" placeholderTextColor={colors.textMuted}
-        onChangeText={(value) => patch({ duration_days: value })} style={input} />
-      <Text style={muted}>Pays où montrer la publicité *</Text>
+      <Text style={muted}>Pendant combien de temps ?</Text>
+      <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
+        {[3, 7, 14, 30].map((days) => choice(form.duration_days === String(days),
+          `${days} jours`, () => patch({ duration_days: String(days) })))}
+      </View>
+      {totalBudget > 0 && durationValue > 0 ? (
+        <Text style={label}>Au total : {totalBudget} pour {durationValue} jour(s), payé à {provider?.label_fr}.</Text>
+      ) : null}
+      </>) : (
+        <Text style={muted}>Aucun budget : vous partagez le produit, le client vous écrit sur WhatsApp.</Text>
+      )}
+      <Text style={muted}>{isWhatsApp ? '4' : '5'}. Où sont vos clients ?</Text>
       <View style={{ flexDirection: 'row', gap: Spacing.sm, flexWrap: 'wrap' }}>
         {[{ code: 'SN', label: 'Sénégal' }, { code: 'FR', label: 'France' }].map((country) => {
           const selected = form.target_countries.split(/[,\s]+/).includes(country.code);
@@ -155,7 +168,7 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
       {provider?.availability?.note_fr ? <Text style={muted}>{provider.availability.note_fr}</Text> : null}
       {provider?.api_creation && !provider.api_creation.can_create_api ? (
         <View style={{ gap: Spacing.xs, borderWidth: 1, borderColor: colors.border, borderRadius: BorderRadius.md, padding: Spacing.md }}>
-          <Text style={label}>Création automatique depuis Stockman : fermée pour le moment.</Text>
+          <Text style={label}>À la fin : brouillon prêt à ouvrir dans {provider?.label_fr}. Vous créez et payez là-bas, rien n’est dépensé ici.</Text>
           {(provider.api_creation.reasons_fr || []).map((reason: string) => (
             <Text key={reason} style={muted}>{reason}</Text>
           ))}
@@ -165,7 +178,7 @@ export default function AdsCampaignsCard({ canEdit, onFeedback }: Props) {
       <TouchableOpacity accessibilityRole="button" disabled={!canEdit || busy || !form.product_id}
         style={[button, { backgroundColor: colors.primary, borderColor: colors.primary }]}
         onPress={() => void create()}>
-        <Text style={{ color: '#fff', fontWeight: '800' }}>Enregistrer le brouillon</Text>
+        <Text style={{ color: '#fff', fontWeight: '800' }}>Préparer mon brouillon {provider?.label_fr}</Text>
       </TouchableOpacity>
 
       {(data.drafts || []).map((draft: any) => (
