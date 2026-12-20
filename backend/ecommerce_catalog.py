@@ -17,7 +17,7 @@ import io
 import re
 import unicodedata
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 import product_variants
 
@@ -50,6 +50,7 @@ _LIST_FIELDS = {
     "compare_at_price": 1,
     "template": 1,
     "weight_kg": 1,
+    "online_status": 1,
     "quantity": 1,
     "unit": 1,
     "category_id": 1,
@@ -65,8 +66,20 @@ def is_valid_product_id(value: Any) -> bool:
     return isinstance(value, str) and bool(_PRODUCT_ID_RE.match(value))
 
 
+# Statut du produit sur la boutique en ligne, distinct de la caisse (is_active) :
+# « online » visible et commandable, « draft » brouillon invisible des clients
+# mais toujours vendable en caisse. Absent (anciennes fiches) = en ligne,
+# pour ne pas faire disparaître les boutiques déjà ouvertes.
+ONLINE_STATUSES = ("online", "draft")
+
+
+def online_status_of(product: Mapping[str, Any]) -> str:
+    return "draft" if str(product.get("online_status") or "").lower() == "draft" else "online"
+
+
 def public_products_query(owner_id: str, store_id: Optional[str], show_out_of_stock: bool) -> Dict[str, Any]:
-    """Produits visibles sur le site public : actifs, avec un prix, et en stock sauf réglage contraire."""
+    """Produits visibles sur le site public : actifs en caisse, en ligne sur la
+    boutique (pas brouillon), avec un prix, et en stock sauf réglage contraire."""
     # Un produit à variantes est publiable dès qu'une variante a un prix,
     # même si le prix du produit parent n'a pas été saisi (anciennes fiches).
     conditions: List[Dict[str, Any]] = [
@@ -78,6 +91,7 @@ def public_products_query(owner_id: str, store_id: Optional[str], show_out_of_st
         "user_id": owner_id,
         "store_id": store_id,
         "is_active": {"$ne": False},
+        "online_status": {"$ne": "draft"},
         "$and": conditions,
     }
 

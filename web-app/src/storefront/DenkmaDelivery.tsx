@@ -26,7 +26,7 @@ async function readError(response: Response, fallback: string) {
     }
 }
 
-export function useDenkmaDelivery(slug: string, enabled: boolean, disabled: boolean) {
+export function useDenkmaDelivery(slug: string, enabled: boolean, disabled: boolean, weightKg?: number | null) {
     const [options, setOptions] = useState<DenkmaOption[] | null>(null);
     const [choice, setChoice] = useState<DenkmaChoice | null>(null);
     const [pending, setPending] = useState<PendingSession | null>(null);
@@ -41,15 +41,15 @@ export function useDenkmaDelivery(slug: string, enabled: boolean, disabled: bool
             return undefined;
         }
         setOptions(null);
-        fetch(`/api/public/ecommerce/${slug}/delivery`, { cache: 'no-store' })
+        fetch(`/api/public/ecommerce/${slug}/delivery${weightKg ? `?weight_kg=${weightKg}` : ''}`, { cache: 'no-store' })
             .then((response) => (response.ok ? response.json() : { modes: [] }))
             .then((data) => { if (!cancelled) setOptions(Array.isArray(data?.modes) ? data.modes : []); })
             .catch(() => { if (!cancelled) setOptions([]); });
         return () => { cancelled = true; };
-    }, [disabled, enabled, slug]);
+    }, [disabled, enabled, slug, weightKg]);
 
     const check = useCallback(async (session: PendingSession) => {
-        const response = await fetch(`/api/public/ecommerce/${slug}/delivery/session/${encodeURIComponent(session.sessionId)}`, { cache: 'no-store' });
+        const response = await fetch(`/api/public/ecommerce/${slug}/delivery/session/${encodeURIComponent(session.sessionId)}${weightKg ? `?weight_kg=${weightKg}` : ''}`, { cache: 'no-store' });
         if (!response.ok) {
             setPending(null);
             setError(await readError(response, 'La livraison Denkma est indisponible pour le moment.'));
@@ -61,7 +61,7 @@ export function useDenkmaDelivery(slug: string, enabled: boolean, disabled: bool
             setPending(null);
             setError(null);
         }
-    }, [slug]);
+    }, [slug, weightKg]);
 
     // Confirmation détectée par le message de la page intégrée, sinon par une vérification régulière.
     useEffect(() => {

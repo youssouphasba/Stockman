@@ -27,7 +27,8 @@ API_PREFIX = "/api/integrations/v1"
 PARTNER_PREFIX = "/api/partners/v1"
 CONNECT_MINUTES = 10
 SIGNATURE_TOLERANCE_SECONDS = 600
-DEFAULT_WEIGHT_KG = 1.0
+# Aucun poids inventé : le prix Denkma utilise le poids réel du panier
+# (produits pesés) ou le colis habituel saisi par le commerçant.
 MODES = ("home_to_home", "home_to_relay")
 MODE_LABELS = {"home_to_home": "À domicile", "home_to_relay": "En point relais"}
 CATEGORIES = ("small", "large")
@@ -301,12 +302,25 @@ class EcommerceDenkmaService:
             raise DenkmaError(409, "denkma_not_connected", "La connexion à Denkma doit être refaite. Reconnectez Denkma dans Paramètres > Site e-commerce.")
 
     @staticmethod
-    def _settings(account: Mapping[str, Any]) -> Tuple[float, str]:
+    def _settings(account: Mapping[str, Any]) -> Tuple[Optional[float], str]:
+        """Colis habituel saisi par le commerçant ; poids None s'il ne l'a pas indiqué."""
         link = account.get("ecommerce_denkma") or {}
         weight = link.get("weight_kg")
         category = link.get("parcel_category")
-        return (float(weight) if isinstance(weight, (int, float)) and 0 < weight <= 1000 else DEFAULT_WEIGHT_KG,
+        return (float(weight) if isinstance(weight, (int, float)) and not isinstance(weight, bool)
+                and 0 < weight <= 1000 else None,
                 category if category in CATEGORIES else "small")
+
+    @classmethod
+    def effective_weight(cls, account: Mapping[str, Any], cart_weight_kg: Any) -> Tuple[Optional[float], Optional[str]]:
+        """Poids qui fait foi : panier réel, sinon colis habituel saisi, sinon inconnu."""
+        if isinstance(cart_weight_kg, (int, float)) and not isinstance(cart_weight_kg, bool) \
+                and 0 < float(cart_weight_kg) <= 1000:
+            return round(float(cart_weight_kg), 3), "panier"
+        usual, _category = cls._settings(account)
+        if usual is not None:
+            return usual, "colis_habituel"
+        return None, None
 
     async def start_connection(self, account: Mapping[str, Any]) -> Dict[str, str]:
         if not serves(account):
@@ -353,7 +367,7 @@ class EcommerceDenkmaService:
         await self.accounts.update_one({"account_id": account_id}, {"$set": {"ecommerce_denkma": {
             "api_key": box.seal(api_key), "webhook_secret": box.seal(webhook_secret), "key_hint": api_key[-4:],
             "hook_id": hook_id, "connected_at": self.clock(), "origin": origin,
-            "weight_kg": previous.get("weight_kg", DEFAULT_WEIGHT_KG), "parcel_category": previous.get("parcel_category", "small"),
+            "weight_kg": previous.get("weight_kg"), "parcel_category": previous.get("parcel_category", "small"),
         }}})
         self._floor_cache.pop(account_id, None)
 
@@ -421,16 +435,22 @@ class EcommerceDenkmaService:
 
     # --- Vitrine ---------------------------------------------------------------
 
-    async def delivery_options(self, account: Mapping[str, Any]) -> Dict[str, Any]:
+    async def delivery_options(self, account: Mapping[str, Any], weight_kg: Any = None) -> Dict[str, Any]:
         """Modes proposés au client, avec leur prix « à partir de ». Un mode que la boutique ne
         peut pas financer n'est pas proposé, sans jamais révéler son solde."""
         if not self.offered(account):
             return {"modes": []}
-        cached = self._floor_cache.get(account["account_id"])
+        cache_key = f"{account['account_id']}:{weight_kg}"
+        cached = self._floor_cache.get(cache_key)
         if cached and cached[0] > time.monotonic():
             return cached[1]
         key = self._key(account)
-        weight, category = self._settings(account)
+        _usual, category = self._settings(account)
+        weight, weight_source = self.effective_weight(account, weight_kg)
+        if weight is None:
+            # Poids inconnu : aucun prix « à partir de » deviné. Le devis exact
+            # attend le panier pesé ou le colis habituel du commerçant.
+            return {"modes": [], "weight_kg": None, "weight_source": None}
         modes: List[Dict[str, Any]] = []
         for mode in MODES:
             if category == "large" and mode == "home_to_relay":
@@ -442,8 +462,8 @@ class EcommerceDenkmaService:
                 continue
             if floor.get("fundable"):
                 modes.append({"mode": mode, "label": MODE_LABELS[mode], "from_amount": floor.get("amount_xof")})
-        result = {"modes": modes}
-        self._floor_cache[account["account_id"]] = (time.monotonic() + 600, result)
+        result = {"modes": modes, "weight_kg": weight, "weight_source": weight_source}
+        self._floor_cache[cache_key] = (time.monotonic() + 600, result)
         return result
 
     async def open_destination(self, account: Mapping[str, Any], mode: str, page_origin: Optional[str]) -> Dict[str, Any]:
@@ -455,34 +475,48 @@ class EcommerceDenkmaService:
         session = await self.api.open_destination(self._key(account), mode, origin if embedded else None)
         return {"session_id": session.get("session_id"), "url": session.get("url"), "expires_at": session.get("expires_at"), "embedded": embedded}
 
-    async def destination_quote(self, account: Mapping[str, Any], session_id: str) -> Dict[str, Any]:
+    async def destination_quote(self, account: Mapping[str, Any], session_id: str,
+                                weight_kg: Any = None) -> Dict[str, Any]:
         key = self._key(account)
         state = await self.api.destination(key, session_id)
         if not state.get("confirmed"):
             return {"confirmed": False}
-        weight, category = self._settings(account)
+        _usual, category = self._settings(account)
+        weight, weight_source = self.effective_weight(account, weight_kg)
+        if weight is None:
+            raise DenkmaError(422, "denkma_weight",
+                              "Le poids de cette commande est inconnu : la boutique doit peser ses "
+                              "produits ou indiquer son colis habituel avant de proposer Denkma.")
         quote = await self.api.quote(key, session_id, state.get("delivery_mode") or "home_to_home", weight, category)
         if not quote.get("fundable"):
             raise DenkmaError(409, "denkma_unavailable", "La livraison Denkma n'est pas disponible pour cette boutique pour le moment.")
         return {"confirmed": True, "mode": state.get("delivery_mode"), "relay_name": state.get("relay_name"),
-                "amount": quote.get("amount_xof"), "currency": quote.get("currency") or "XOF"}
+                "amount": quote.get("amount_xof"), "currency": quote.get("currency") or "XOF",
+                "weight_kg": weight, "weight_source": weight_source}
 
     # --- Commande ----------------------------------------------------------------
 
-    async def checkout_delivery(self, account: Mapping[str, Any], session_id: str, customer_phone: Optional[str]) -> Dict[str, Any]:
+    async def checkout_delivery(self, account: Mapping[str, Any], session_id: str, customer_phone: Optional[str],
+                                weight_kg: Any = None) -> Dict[str, Any]:
         """Choix du client revérifié par Denkma au moment de la commande : prix qui fait foi."""
         if not serves(account):
             raise DenkmaError(409, "denkma_unavailable", "La livraison Denkma n'est pas disponible pour cette boutique.")
         if not denkma_phone(customer_phone):
             raise DenkmaError(422, "denkma_phone", "Indiquez un numéro de téléphone sénégalais (ou français) : le livreur Denkma en a besoin.")
-        quote = await self.destination_quote(account, session_id)
+        quote = await self.destination_quote(account, session_id, weight_kg=weight_kg)
         if not quote.get("confirmed"):
             raise DenkmaError(422, "denkma_destination", "Choisissez votre position ou votre point relais avant d'envoyer la commande.")
         return {"provider": "denkma", "mode": quote["mode"], "relay_name": quote.get("relay_name"), "session_id": session_id,
-                "fee": float(quote.get("amount") or 0), "status": "pending_sync", "events": []}
+                "fee": float(quote.get("amount") or 0), "weight_kg": quote.get("weight_kg"),
+                "weight_source": quote.get("weight_source"), "status": "pending_sync", "events": []}
 
     def _order_body(self, account: Mapping[str, Any], order: Mapping[str, Any]) -> Dict[str, Any]:
-        weight, category = self._settings(account)
+        _usual, category = self._settings(account)
+        weight, _source = self.effective_weight(account, (order.get("delivery") or {}).get("weight_kg"))
+        if weight is None:
+            raise DenkmaError(422, "denkma_weight",
+                              "Le poids de cette commande est inconnu : pesez les produits ou "
+                              "indiquez votre colis habituel dans les réglages Denkma.")
         items = order.get("items") or []
         reference = order.get("order_number") or order.get("order_id")
         return {

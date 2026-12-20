@@ -59,19 +59,21 @@ export default function EcommerceStatsPanel({ onOpenOrders, onOpenSettings }: {
     useEffect(() => { void load(); }, [load]);
 
     const currency = stats?.site?.currency || 'XOF';
+    // Inconnu n'est pas zéro : une donnée absente s'affiche « — », jamais 0.
     const money = (value?: number | null) => {
+        if (value == null) return '—';
         try {
             return new Intl.NumberFormat('fr-FR', {
                 style: 'currency', currency,
                 maximumFractionDigits: currency === 'XOF' ? 0 : 2,
-            }).format(value ?? 0);
+            }).format(value);
         } catch {
-            return `${new Intl.NumberFormat('fr-FR').format(value ?? 0)} ${currency}`;
+            return `${new Intl.NumberFormat('fr-FR').format(value)} ${currency}`;
         }
     };
-    const num = (value?: number | null) => Number(value ?? 0).toLocaleString('fr-FR');
-    const pct = (value?: number | null) =>
-        `${Number(value ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`;
+    const num = (value?: number | null) => value == null ? '—' : Number(value).toLocaleString('fr-FR');
+    const pct = (value?: number | null) => value == null ? '—'
+        : `${Number(value).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`;
 
     return (
         <div className="space-y-6">
@@ -99,8 +101,8 @@ export default function EcommerceStatsPanel({ onOpenOrders, onOpenSettings }: {
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <Card label="Commandes reçues" value={num(stats.kept_orders_30d ?? stats.orders_30d)} definition={`Sur ${days} jours, hors annulées et refusées.`} />
                         <Card label="Chiffre des commandes" value={money(stats.ordered_amount_30d)} definition="Total des commandes reçues, pas encore forcément livrées." />
-                        <Card label="Panier moyen" value={money(stats.average_order_30d)} definition="Chiffre des commandes divisé par les commandes reçues." />
-                        <Card label="Conversion" value={pct(stats.conversion_rate_30d)} definition="Commandes reçues pour 100 visites de la boutique." />
+                        <Card label="Panier moyen" value={money(stats.average_order_30d)} definition={stats.average_order_30d == null ? "Pas encore de commande sur la période." : "Chiffre des commandes divisé par les commandes reçues."} />
+                        <Card label="Conversion" value={pct(stats.conversion_rate_30d)} definition={stats.conversion_rate_30d == null ? "Pas encore de visite mesurée sur la période." : "Commandes reçues pour 100 visites de la boutique."} />
                         <Card label="CA livré" value={money(stats.revenue_30d)} definition="Ventes des commandes livrées. À 0 si rien n’est encore livré." />
                         <Card label="Encaissé" value={money(stats.collected_30d)} definition="Argent déjà reçu sur les ventes en ligne." />
                     </div>
@@ -110,8 +112,8 @@ export default function EcommerceStatsPanel({ onOpenOrders, onOpenSettings }: {
                     <div className="grid gap-3 lg:grid-cols-3">
                         {([
                             ['Commandes en attente', stats.pending_orders, onOpenOrders],
-                            ['Paniers abandonnés', stats.abandoned_carts_open_period ?? report?.abandoned?.open ?? 0, onOpenSettings],
-                            ['Avis en attente de validation', stats.reviews_pending ?? 0, onOpenSettings],
+                            ['Paniers abandonnés', stats.abandoned_carts_open_period ?? report?.abandoned?.open ?? null, onOpenSettings],
+                            ['Avis en attente de validation', stats.reviews_pending ?? null, onOpenSettings],
                         ] as const).map(([label, count, action]) => (
                             <button key={label} type="button" onClick={action}
                                 className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left hover:border-primary">

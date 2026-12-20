@@ -1014,13 +1014,21 @@ export type EcommerceSite = {
   boxtal_delivery?: boolean;
   show_out_of_stock_products?: boolean;
   show_stock_quantity?: boolean;
+  readiness?: {
+    ready: boolean; done_count: number; total_count: number; missing: string[];
+    items: Array<{ key: string; label: string; done: boolean; detail: string; step: string }>;
+  } | null;
+  stripe_fees?: {
+    country: string; source_url: string; checked_at: string; note: string;
+    lines: Array<{ label: string; fee: string }>;
+  } | null;
 };
 
 export type DenkmaConnection = {
   connected: boolean;
   key_hint?: string | null;
   connected_at?: string | null;
-  weight_kg: number;
+  weight_kg: number | null;
   parcel_category: 'small' | 'large';
   transport_open?: boolean | null;
   problem?: string | null;
@@ -1163,11 +1171,11 @@ export type EcommerceStats = {
   cancelled_orders_30d?: number;
   product_views_period?: number;
   checkout_started_period?: number;
-  abandoned_carts_open_period?: number;
-  reviews_pending?: number;
-  average_order_30d: number;
-  conversion_rate_30d: number;
-  cart_to_order_rate_30d: number;
+  abandoned_carts_open_period?: number | null;
+  reviews_pending?: number | null;
+  average_order_30d: number | null;
+  conversion_rate_30d: number | null;
+  cart_to_order_rate_30d: number | null;
   catalog_products: number;
   visible_products: number;
   out_of_stock_products: number;
@@ -3105,6 +3113,7 @@ export type Product = {
   selling_price: number;
   compare_at_price?: number | null;
   template?: 'default' | 'alternate';
+  online_status?: 'online' | 'draft';
   weight_kg?: number | null;
   tax_rate?: number;
   min_stock: number;
@@ -3228,6 +3237,7 @@ export type ProductCreate = {
   compare_at_price?: number | null;
   weight_kg?: number | null;
   template?: 'default' | 'alternate';
+  online_status?: 'online' | 'draft';
   min_stock?: number;
   max_stock?: number;
   lead_time_days?: number;

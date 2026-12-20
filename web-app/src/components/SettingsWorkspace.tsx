@@ -182,7 +182,7 @@ function Notice({ title, text }: { title: string; text: string }) {
     );
 }
 
-type EcommerceStepId = 'products' | 'collections-policies' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'payment' | 'domain' | 'customer-accounts' | 'marketing';
+type EcommerceStepId = 'products' | 'collections-policies' | 'appearance' | 'seo' | 'contact' | 'delivery' | 'promotions' | 'payment' | 'domain' | 'customer-accounts' | 'marketing';
 
 // Rubrique repliable des réglages du site : le résumé indique l'état actuel sans avoir à l'ouvrir.
 // Le contenu n'est monté qu'à la première ouverture, puis reste monté pour ne perdre aucune saisie.
@@ -417,6 +417,11 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     useEffect(() => {
         const openEcommerceSettings = () => {
             if (!canManageOrgSettings) return;
+            const wantedStep = window.sessionStorage.getItem('settings:ecommerce-step') as EcommerceStepId | null;
+            if (wantedStep) {
+                setEcommerceStep(wantedStep);
+                window.sessionStorage.removeItem('settings:ecommerce-step');
+            }
             if (ecommerceSectionRef.current) {
                 ecommerceSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 window.sessionStorage.removeItem('settings:target-section');
@@ -886,11 +891,19 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     </div>
                                     <button
                                         type="button"
-                                        onClick={() => void runSave('ecommerce-enabled', async () => {
+                                        onClick={() => {
+                                            if (!ecommerceSite.enabled && ecommerceSite.readiness && !ecommerceSite.readiness.ready) {
+                                                const first = ecommerceSite.readiness.items.find((item: any) => !item.done);
+                                                if (first) setEcommerceStep(first.step as EcommerceStepId);
+                                                setBanner({ tone: 'error', message: 'Votre boutique n\'est pas encore prête à vendre : complétez les points de la liste ci-dessous.' });
+                                                return;
+                                            }
+                                            void runSave('ecommerce-enabled', async () => {
                                             const updated = await ecommerceApi.updateSite({ ...ecommerceDraft, enabled: !ecommerceSite.enabled });
                                             syncEcommerceState(updated);
                                             window.dispatchEvent(new Event('ecommerce:changed'));
-                                        }, ecommerceSite.enabled ? 'Votre site est hors ligne.' : 'Votre site est en ligne.')}
+                                        }, ecommerceSite.enabled ? 'Votre site est hors ligne.' : 'Votre site est en ligne.');
+                                        }}
                                         disabled={savingKey === 'ecommerce-enabled'}
                                         className={`shrink-0 rounded-2xl px-5 py-3 text-sm font-black transition-colors disabled:opacity-50 ${ecommerceSite.enabled ? 'bg-white/10 text-slate-200 hover:bg-white/15' : 'bg-primary text-white hover:bg-primary/90'}`}
                                     >
@@ -903,6 +916,32 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 <div role="alert" className="mb-3 rounded-2xl border border-primary/30 bg-primary/10 p-4">
                                     <p className="text-sm font-bold text-white">Modifications non enregistrées</p>
                                     <p className="mt-1 text-sm text-slate-300">Les résumés ci-dessous montrent vos modifications, pas encore l’état en ligne. « Mettre en ligne / hors ligne » les enregistre aussi.</p>
+                                </div>
+                            )}
+                            {ecommerceSite.readiness && (
+                                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5" aria-label="Prête à vendre">
+                                    <p className="text-sm font-black text-white">
+                                        {ecommerceSite.readiness.ready
+                                            ? 'Votre boutique est prête à vendre'
+                                            : `Prête à vendre : ${ecommerceSite.readiness.done_count} sur ${ecommerceSite.readiness.total_count}`}
+                                    </p>
+                                    <ul className="mt-3 space-y-2">
+                                        {ecommerceSite.readiness.items.map((item: any) => (
+                                            <li key={item.key} className="flex items-start gap-3 text-sm">
+                                                <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-black ${item.done ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>{item.done ? '✓' : '!'}</span>
+                                                <span className="flex-1 leading-6 text-slate-300"><strong className="text-white">{item.label}.</strong> {item.detail}</span>
+                                                {!item.done && (
+                                                    <button type="button" onClick={() => setEcommerceStep(item.step as EcommerceStepId)}
+                                                        className="shrink-0 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-bold text-slate-100 hover:bg-white/10">
+                                                        Compléter
+                                                    </button>
+                                                )}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    {!ecommerceSite.enabled && !ecommerceSite.readiness.ready && (
+                                        <p className="mt-3 text-xs leading-5 text-slate-400">La mise en ligne s'ouvrira quand ces points seront complets : vos clients ne doivent pas arriver sur une boutique sans produit, sans paiement ou sans conditions.</p>
+                                    )}
                                 </div>
                             )}
                             <div className="space-y-3">
@@ -1020,8 +1059,25 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         onStatusChange={(status) => setBoxtalReady(Boolean(status?.connected && status.enabled && status.setup_complete))}
                                     />
                                     <ShippingPromotionsPanel
+                                        section="shipping"
                                         canEdit={canManageOrgSettings && !webConsultationOnly}
-                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent la livraison et les promotions depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier la livraison et les promotions."}
+                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent la livraison depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier la livraison."}
+                                        onNotice={(tone, message) => setBanner({ tone, message })}
+                                    />
+                                </EcommerceStep>
+
+<EcommerceStep
+                                    icon={<Package size={18} />}
+                                    title="Promotions"
+                                    summary="Codes et remises de votre boutique"
+                                    guide={{ todo: "Créez un code ou une remise automatique.", where: "Panier de vos clients.", impact: "Donner envie d'acheter, sans baisser tous vos prix." }}
+                                    open={ecommerceStep === 'promotions'}
+                                    onToggle={() => toggleEcommerceStep('promotions')}
+                                >
+                                    <ShippingPromotionsPanel
+                                        section="promotions"
+                                        canEdit={canManageOrgSettings && !webConsultationOnly}
+                                        readOnlyMessage={webConsultationOnly ? "Starter et Pro règlent les promotions depuis l'application mobile Stockman. La gestion web est disponible avec Enterprise." : "Votre accès ne permet pas de modifier les promotions."}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
                                     />
                                 </EcommerceStep>

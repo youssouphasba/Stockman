@@ -42,7 +42,7 @@ async function readError(response: Response, fallback: string) {
     }
 }
 
-export function useBoxtalDelivery(slug: string, enabled: boolean, disabled: boolean, itemsTotal: number) {
+export function useBoxtalDelivery(slug: string, enabled: boolean, disabled: boolean, itemsTotal: number, weightKg?: number | null) {
     const [options, setOptions] = useState<BoxtalPublicOption[] | null>(null);
     const [freeShippingThreshold, setFreeShippingThreshold] = useState<number | null>(null);
     const [selectedCode, setSelectedCode] = useState<string | null>(null);
@@ -59,7 +59,7 @@ export function useBoxtalDelivery(slug: string, enabled: boolean, disabled: bool
             return undefined;
         }
         setOptions(null);
-        fetch(`/api/public/ecommerce/${encodeURIComponent(slug)}/boxtal/options`, { cache: 'no-store' })
+        fetch(`/api/public/ecommerce/${encodeURIComponent(slug)}/boxtal/options${weightKg ? `?weight_kg=${weightKg}` : ''}`, { cache: 'no-store' })
             .then((response) => (response.ok ? response.json() : { available: false, options: [] }))
             .then((data) => {
                 if (cancelled) return;
@@ -71,7 +71,7 @@ export function useBoxtalDelivery(slug: string, enabled: boolean, disabled: bool
             })
             .catch(() => { if (!cancelled) setOptions([]); });
         return () => { cancelled = true; };
-    }, [disabled, enabled, slug]);
+    }, [disabled, enabled, slug, weightKg]);
 
     const selected = (options || []).find((option) => option.offer_code === selectedCode) || null;
     const fee = selected ? boxtalDeliveryFee(selected.fee, itemsTotal, freeShippingThreshold) : 0;

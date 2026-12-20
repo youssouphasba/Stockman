@@ -51,6 +51,7 @@ type PublicSite = {
   payment?: PaymentOptions | null;
   show_out_of_stock_products?: boolean;
   show_stock_quantity?: boolean;
+  terms_published?: boolean;
   denkma_delivery?: boolean;
   boxtal_delivery?: boolean;
   merchant_delivery?: StorefrontSite['merchant_delivery'];
@@ -247,6 +248,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   const checkoutKey = useRef<CheckoutKeyState>(null);
   const [cart, setCart] = useState<Record<string, CartLine>>({});
   const [customerName, setCustomerName] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
@@ -360,6 +362,10 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   const cartLines = Object.values(cart);
   const cartTotal = cartLines.reduce((sum, line) => sum + line.product.selling_price * line.quantity, 0);
   const cartCount = cartLines.reduce((sum, line) => sum + line.quantity, 0);
+  // Poids réel du panier : null si un produit n'est pas pesé (aucun poids inventé).
+  const cartWeightKg = cartLines.length > 0 && cartLines.every((line) => (line.product.weight_kg ?? 0) > 0)
+    ? Math.round(cartLines.reduce((sum, line) => sum + (line.product.weight_kg || 0) * line.quantity, 0) * 1000) / 1000
+    : null;
   const currency = payload?.site.currency || 'XOF';
   const brandColor = payload?.site.brand_color || '#047857';
   const brandSoft = withAlpha(brandColor, 0.10);
@@ -375,8 +381,8 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   // Le panier du site public est gardé sur l'appareil ; celui d'un aperçu reste en mémoire.
   usePersistentCart(slug, payload?.products, !isPreview, cart, setCart);
   const previewExpiry = formatPreviewExpiry(payload?.preview?.expires_at);
-  const denkma = useDenkmaDelivery(slug, Boolean(payload?.site.denkma_delivery), privatePreview);
-  const boxtal = useBoxtalDelivery(slug, Boolean(payload?.site.boxtal_delivery), privatePreview, cartTotal);
+  const denkma = useDenkmaDelivery(slug, Boolean(payload?.site.denkma_delivery), privatePreview, cartWeightKg);
+  const boxtal = useBoxtalDelivery(slug, Boolean(payload?.site.boxtal_delivery), privatePreview, cartTotal, cartWeightKg);
   // Denkma et Boxtal peuvent coexister : le client choisit son mode de livraison. Le paiement
   // à la livraison est retiré quand personne ne peut encaisser à la réception : Denkma et
   // point relais Boxtal ; il reste possible à domicile si le commerçant l'a activé.
@@ -539,6 +545,14 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
       setError('Indiquez votre nom complet avant d\'envoyer la commande.');
       return;
     }
+    if (!customerPhone.trim() && !customerEmail.trim() && provider !== 'boxtal') {
+      setError('Indiquez votre numéro de téléphone ou votre e-mail : la boutique en a besoin pour confirmer votre commande.');
+      return;
+    }
+    if (payload?.site.terms_published && !termsAccepted) {
+      setError('Lisez et acceptez les conditions de vente de la boutique avant d\'envoyer la commande.');
+      return;
+    }
     if (provider === 'denkma' && (!denkma.choice || !customerPhone.trim())) {
       setError(denkma.choice ? 'Indiquez votre téléphone : le livreur Denkma en a besoin.' : 'Choisissez votre position ou votre point relais Denkma.');
       return;
@@ -572,6 +586,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         billing_address: billingAddress.trim() || null,
         customer_legal_id: billingLegalId.trim() || null,
         notes: notes.trim() || null,
+        terms_accepted: termsAccepted,
         items: cartLines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity })),
         ...(provider === 'denkma' && denkma.choice ? { delivery: { provider: 'denkma', destination_session_id: denkma.choice.sessionId } } : boxtalChoice ? { delivery: boxtalChoice } : provider === 'merchant' && merchantOptionId ? { delivery: { provider: 'merchant', option_id: merchantOptionId, destination: { ...destination, address: destination.address || customerAddress } } } : {}),
         ...(promoCode ? { promo_code: promoCode } : {}),
@@ -827,6 +842,12 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         </div>
       )}
 
+      {payload?.site.terms_published && cartLines.length > 0 && (
+        <label className="mt-4 flex items-start gap-3 text-sm leading-6 text-slate-700">
+          <input type="checkbox" required checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
+          <span>J'ai lu et j'accepte les conditions de vente de la boutique.</span>
+        </label>
+      )}
       <button
         type="button"
         onClick={submitOrder}
