@@ -111,6 +111,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const sessionExpiredHandlingRef = useRef(false);
 
   const hydrateAuthenticatedUser = useCallback(async (userData: User) => {
+    await cache.setSyncScope({
+      user_id: userData.user_id,
+      owner_id: userData.parent_user_id || userData.user_id,
+      store_id: userData.active_store_id || null,
+    });
     setUser(userData);
     try {
       const f = await userFeatures.get();
@@ -456,6 +461,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     setIsAppLocked(false);
     await cache.clear();
+    await cache.setSyncScope(null);
     setUser(null);
     setHasProduction(false);
     setIsRestaurant(false);

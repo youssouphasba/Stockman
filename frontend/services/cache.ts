@@ -18,7 +18,21 @@ export const KEYS = {
     SYNC_QUEUE: 'sync_queue',
     LAST_SYNC: 'last_sync_time',
     CACHE_TIMESTAMPS: 'cache_timestamps',
+    SYNC_SCOPE: 'sync_scope_v2',
+    SYNC_DEAD_LETTER: 'sync_dead_letter',
 };
+
+export interface SyncScope {
+    user_id: string;
+    owner_id?: string | null;
+    store_id?: string | null;
+}
+
+export function syncScopeKey(scope?: SyncScope | null): string {
+    if (!scope?.user_id) return 'unscoped';
+    return [scope.owner_id || scope.user_id, scope.user_id, scope.store_id || 'default-store']
+        .map((part) => encodeURIComponent(String(part))).join(':');
+}
 
 export const cache = {
     async get<T>(key: string): Promise<T | null> {
@@ -56,10 +70,25 @@ export const cache = {
         }
     },
 
+    async setSyncScope(scope: SyncScope | null): Promise<void> {
+        if (scope?.user_id) await AsyncStorage.setItem(KEYS.SYNC_SCOPE, JSON.stringify(scope));
+        else await AsyncStorage.removeItem(KEYS.SYNC_SCOPE);
+    },
+
+    async getSyncScope(): Promise<SyncScope | null> {
+        try {
+            const raw = await AsyncStorage.getItem(KEYS.SYNC_SCOPE);
+            const scope = raw ? JSON.parse(raw) : null;
+            return scope?.user_id ? scope : null;
+        } catch { return null; }
+    },
+
     async clear(options?: { preserveSyncQueue?: boolean; preserveLastSync?: boolean }): Promise<void> {
         try {
+            // Une déconnexion ou un changement de compte ne supprime jamais une vente
+            // encaissée hors ligne : chaque file reste cloisonnée par compte et boutique.
             const cacheKeys = Object.values(KEYS).filter((key) => {
-                if (options?.preserveSyncQueue && key === KEYS.SYNC_QUEUE) return false;
+                if (key === KEYS.SYNC_QUEUE || key === KEYS.SYNC_DEAD_LETTER || key === KEYS.SYNC_SCOPE) return false;
                 if (options?.preserveLastSync && key === KEYS.LAST_SYNC) return false;
                 return true;
             });

@@ -541,7 +541,7 @@ export default function Subscription({ enterpriseOfferRequest = 0, onEnterpriseO
                                         ? t('home.web_read_only.upgrade_card', { currency })
                                         : `Payer par carte bancaire (${currency})`} <ArrowRight size={16} />
                                 </button>
-                                {currency === 'XOF' && omStatus?.stockman_configured && (
+                                {currency === 'XOF' && omStatus?.mobile_money_available && omStatus?.stockman_configured && (
                                     <button
                                         type="button"
                                         onClick={() => void handleOrangeMoney(plan.id)}

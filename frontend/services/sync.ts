@@ -1,4 +1,4 @@
-import { cache, KEYS } from './cache';
+import { cache, KEYS, syncScopeKey, type SyncScope } from './cache';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface SyncAction {
@@ -11,6 +11,7 @@ export interface SyncAction {
     timestamp: number;
     retries?: number;
     lastError?: string;
+    scope?: SyncScope | null;
 }
 
 export interface FailedSyncAction extends SyncAction {
@@ -23,7 +24,26 @@ type QueueActionInput = Omit<SyncAction, 'id' | 'timestamp' | 'retries'> & Parti
 let activeProcessQueuePromise: Promise<{ processed: number; failed: number; dead: number }> | null = null;
 
 const MAX_RETRIES = 5; // Increased from 3 — more persistent
-const DEAD_LETTER_KEY = 'sync_dead_letter';
+const DEAD_LETTER_KEY = KEYS.SYNC_DEAD_LETTER;
+
+async function currentScope(): Promise<SyncScope | null> { return cache.getSyncScope(); }
+function queueKey(scope?: SyncScope | null) { return `${KEYS.SYNC_QUEUE}:${syncScopeKey(scope)}`; }
+function deadLetterKey(scope?: SyncScope | null) { return `${DEAD_LETTER_KEY}:${syncScopeKey(scope)}`; }
+async function migrateLegacyQueue(scope: SyncScope | null) {
+    if (!scope?.user_id) return;
+    const legacy = await cache.get<SyncAction[]>(KEYS.SYNC_QUEUE);
+    if (!legacy?.length) return;
+    const scoped = (await cache.get<SyncAction[]>(queueKey(scope))) || [];
+    const known = new Set(scoped.map((a) => a.id));
+    await cache.set(queueKey(scope), [...scoped, ...legacy.filter((a) => !known.has(a.id)).map((a) => ({ ...a, scope }))]);
+    await cache.remove(KEYS.SYNC_QUEUE);
+    const legacyDead = await cache.get<FailedSyncAction[]>(DEAD_LETTER_KEY);
+    if (legacyDead?.length) {
+        const scopedDead = (await cache.get<FailedSyncAction[]>(deadLetterKey(scope))) || [];
+        await cache.set(deadLetterKey(scope), [...scopedDead, ...legacyDead.map((a) => ({ ...a, scope }))]);
+        await cache.remove(DEAD_LETTER_KEY);
+    }
+}
 
 // Réseau absent, délai dépassé ou serveur indisponible : l'action est renvoyée plus tard sans consommer d'essai.
 // Les envois automatiques reviennent chaque minute ; seules les vraies erreurs (données refusées) comptent.
@@ -43,20 +63,26 @@ export const syncService = {
     },
 
     async addToQueue(action: QueueActionInput) {
-        const queue = (await cache.get<SyncAction[]>(KEYS.SYNC_QUEUE)) || [];
+        const scope = action.scope || await currentScope();
+        await migrateLegacyQueue(scope);
+        const queue = (await cache.get<SyncAction[]>(queueKey(scope))) || [];
         const newAction: SyncAction = {
             ...action,
+            scope,
             id: action.id || Math.random().toString(36).substr(2, 9),
             timestamp: action.timestamp ?? Date.now(),
             retries: action.retries ?? 0,
         };
         queue.push(newAction);
-        await cache.set(KEYS.SYNC_QUEUE, queue);
+        await cache.set(queueKey(scope), queue);
         return newAction;
     },
 
     async getQueue() {
-        return (await cache.get<SyncAction[]>(KEYS.SYNC_QUEUE)) || [];
+        const scope = await currentScope();
+        await migrateLegacyQueue(scope);
+        const queue = (await cache.get<SyncAction[]>(queueKey(scope))) || [];
+        return scope ? queue.filter((a) => !a.scope || syncScopeKey(a.scope) === syncScopeKey(scope)) : [];
     },
 
     async getPendingCount() {
@@ -65,12 +91,12 @@ export const syncService = {
     },
 
     async clearQueue() {
-        await cache.remove(KEYS.SYNC_QUEUE);
+        await cache.remove(queueKey(await currentScope()));
     },
 
     /** Get all permanently failed actions (dead letter queue) */
     async getFailedActions(): Promise<FailedSyncAction[]> {
-        return (await cache.get<FailedSyncAction[]>(DEAD_LETTER_KEY)) || [];
+        const scope = await currentScope(); await migrateLegacyQueue(scope); return scope ? ((await cache.get<FailedSyncAction[]>(deadLetterKey(scope))) || []) : [];
     },
 
     /** Get count of permanently failed actions */
@@ -95,7 +121,7 @@ export const syncService = {
 
         // Remove from dead letter
         const remaining = failed.filter(a => a.id !== actionId);
-        await cache.set(DEAD_LETTER_KEY, remaining);
+        await cache.set(deadLetterKey(await currentScope()), remaining);
     },
 
     /** Retry ALL failed actions */
@@ -110,7 +136,7 @@ export const syncService = {
     async dismissFailed(actionId: string) {
         const failed = await this.getFailedActions();
         const remaining = failed.filter(a => a.id !== actionId);
-        await cache.set(DEAD_LETTER_KEY, remaining);
+        await cache.set(deadLetterKey(await currentScope()), remaining);
     },
 
     async processQueue(): Promise<{ processed: number; failed: number; dead: number }> {
@@ -169,12 +195,12 @@ export const syncService = {
             }
         }
 
-        await cache.set(KEYS.SYNC_QUEUE, remainingQueue);
+        await cache.set(queueKey(await currentScope()), remainingQueue);
 
         // Persist newly dead actions
         if (newlyDead.length > 0) {
             const existingDead = await this.getFailedActions();
-            await cache.set(DEAD_LETTER_KEY, [...existingDead, ...newlyDead]);
+            await cache.set(deadLetterKey(await currentScope()), [...existingDead, ...newlyDead]);
 
             // Notify UI subscriber
             if (onFailureCallback) {
@@ -195,7 +221,7 @@ export const syncService = {
         const { rawRequest } = require('./api');
         const requestOptions = {
             headers: {
-                'X-Idempotency-Key': `offline-sync:${action.entity}:${action.id}`,
+                'X-Idempotency-Key': `offline-sync:${syncScopeKey(action.scope)}:${action.entity}:${action.id}`,
             },
         };
         const payloadId =

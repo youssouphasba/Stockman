@@ -22,7 +22,7 @@ import * as Crypto from 'expo-crypto';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
-import { ApiError, academy as academyApi, demo as demoApi, removeRefreshToken, removeToken, setToken, setRefreshToken } from '../../services/api';
+import { ApiError, academy as academyApi, auth as authApi, demo as demoApi, removeRefreshToken, removeToken, setToken, setRefreshToken } from '../../services/api';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useTheme } from '../../contexts/ThemeContext';
 import auth from '@react-native-firebase/auth';
@@ -239,6 +239,18 @@ export default function LoginScreen() {
     } finally {
       setLoading(false);
     }
+  }
+
+
+  async function handleForgotPassword() {
+    if (!email.trim()) { setError(t('auth.login.errorFillFields')); return; }
+    setError(''); setLoading(true);
+    try {
+      const result = await authApi.requestPasswordReset(email.trim());
+      Alert.alert(t('auth.login.forgotPassword', 'Mot de passe oublié ?'), result.message);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('auth.login.errorLogin'));
+    } finally { setLoading(false); }
   }
 
   async function handleBiometricLogin() {
@@ -530,6 +542,9 @@ export default function LoginScreen() {
             </TouchableOpacity>
 
             <View style={styles.primaryActionsRow}>
+              <TouchableOpacity onPress={handleForgotPassword} disabled={loading} style={{ alignSelf: 'flex-end', paddingVertical: Spacing.xs }}>
+                <Text style={styles.footerLink}>{t('auth.login.forgotPassword', 'Mot de passe oublié ?')}</Text>
+              </TouchableOpacity>
               <TouchableOpacity style={[styles.button, styles.primaryButton, loading && styles.buttonDisabled]} onPress={handleLogin} disabled={loading}>
                 {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{authText.signIn}</Text>}
               </TouchableOpacity>

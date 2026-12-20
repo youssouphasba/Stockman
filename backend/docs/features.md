@@ -1032,3 +1032,12 @@ account.
 - Un retour rembourse la part nette de la remise commande et recalcule la TVA restante.
 - La marge brute est hors TVA collectée ; le split est réparti par moyen réel ; l'encaissé exclut la part crédit et les ventes non terminées.
 - Bornes API : quantités, prix et TVA négatifs refusés ; mouvement de stock strictement positif ; paiement de dette supérieur à la dette refusé ; suppression d'un client avec dette bloquée.
+
+## Hors ligne, comptes, sécurité (bloc 2, 20 décembre 2026)
+
+- Mot de passe oublié, mobile et web : saisir l'adresse e-mail, recevoir un lien valable une heure, choisir un nouveau mot de passe sur le web. La réponse est identique que le compte existe ou non ; les anciennes sessions sont fermées après réinitialisation.
+- Les actions hors ligne mobile et web sont cloisonnées par compte et boutique. Une déconnexion ou un changement de compte ne supprime pas une vente encaissée en attente ; elle repart seulement quand le même compte et la même boutique sont actifs. Les refus définitifs vont en lettre morte, l'ordre est conservé, et la clé d'idempotence inclut le compte et la boutique.
+- Module Fournisseurs coupé : le portail fournisseur est fermé aussi côté serveur.
+- Orange Money par QR boutique : refusé côté serveur hors Sénégal en XOF, même si un code marchand existe.
+- Statistiques e-commerce financières : droit comptabilité requis, le droit stock seul ne suffit pas.
+- CORS de production : localhost n'est plus autorisé avec les cookies de session.

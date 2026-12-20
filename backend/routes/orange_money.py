@@ -270,6 +270,11 @@ def create_orange_money_routers(
 
         owner_id = order.get("user_id")
         account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
+        if not ecommerce_payment.mobile_money_offered(account_doc):
+            raise HTTPException(
+                status_code=400,
+                detail="Orange Money est disponible uniquement pour les boutiques au Sénégal en XOF.",
+            )
         merchant_code = account_doc.get("ecommerce_orange_money_merchant_code")
         if not merchant_code:
             raise HTTPException(

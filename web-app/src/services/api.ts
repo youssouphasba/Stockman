@@ -2019,6 +2019,10 @@ export const auth = {
         if (session.refresh_token) setRefreshToken(session.refresh_token);
         return session;
     },
+    requestPasswordReset: (email: string) =>
+      request<{ message: string }>('/auth/password-reset/request', { method: 'POST', body: { email } }),
+    confirmPasswordReset: (token: string, newPassword: string) =>
+      request<{ message: string }>('/auth/password-reset/confirm', { method: 'POST', body: { token, new_password: newPassword } }),
     me: () => request<User>('/auth/me'),
     updateProfile: (data: { name?: string; currency?: string; country_code?: string; business_type?: string }) =>
         request<any>('/auth/profile', { method: 'PUT', body: data }),

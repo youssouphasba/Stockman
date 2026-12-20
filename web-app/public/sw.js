@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stockman-cache-v5';
+const CACHE_NAME = 'stockman-cache-v6';
 const ASSETS_TO_CACHE = [
     '/',
     '/manifest.json',
@@ -117,7 +117,8 @@ self.addEventListener('fetch', (event) => {
     }
 
     if (url.pathname.startsWith('/api/')) {
-        event.respondWith(networkFirst(event.request));
+        // Données privées : jamais dans un cache partagé entre comptes ou boutiques.
+        event.respondWith(fetch(event.request));
         return;
     }
 
