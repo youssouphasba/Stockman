@@ -1899,7 +1899,8 @@ class EcommerceSiteInfo(BaseModel):
     orange_money_phone: Optional[str] = None
     orange_money_name: Optional[str] = None
     orange_money_merchant_code: Optional[str] = None
-    pay_on_delivery: bool = True
+    # Seulement si le commerçant l'a activé : aucun moyen proposé à sa place.
+    pay_on_delivery: bool = False
     # Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
     mobile_money_available: bool = True
     stripe_connect_eligible: bool = False
@@ -3598,11 +3599,13 @@ async def create_public_ecommerce_order(
     if not payload.items:
         raise HTTPException(status_code=400, detail="Le panier est vide")
     try:
-        # Seul Denkma retire le paiement à la livraison ; avec Boxtal, le commerçant
-        # expédie et encaisse selon son réglage, le paiement à la livraison reste proposé.
+        # Le client paie avec les moyens proposés par le commerçant. Le paiement à la
+        # livraison, seulement s'il l'a activé, est retiré quand personne ne peut encaisser
+        # à la réception : livraison Denkma ou point relais Boxtal.
         payment_method = ecommerce_payment.choose_method(
             account_doc, payload.payment_method,
             denkma_delivery=bool(payload.delivery and payload.delivery.provider == "denkma"),
+            relay_delivery=bool(payload.delivery and payload.delivery.provider == "boxtal" and payload.delivery.mode == "relay"),
         )
     except PaymentError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)

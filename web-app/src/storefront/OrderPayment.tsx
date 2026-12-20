@@ -106,10 +106,11 @@ function writeStored(slug: string, order: PlacedOrder | null) {
     }
 }
 
-// Une commande livrée par Denkma se paie avant son départ : le livreur n'encaisse jamais pour la boutique.
-export function paymentOptionsFor(options: PaymentOptions | null | undefined, denkmaDelivery: boolean): PaymentOptions | null {
+// Une commande livrée par Denkma ou en point relais se paie avant son départ :
+// personne n'encaisse pour la boutique à la réception.
+export function paymentOptionsFor(options: PaymentOptions | null | undefined, noOnDelivery: boolean): PaymentOptions | null {
     if (!options) return null;
-    return denkmaDelivery ? { ...options, on_delivery: false } : options;
+    return noOnDelivery ? { ...options, on_delivery: false } : options;
 }
 
 // Mode choisi s'il est encore proposé, sinon le premier proposé.

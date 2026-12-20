@@ -4866,7 +4866,7 @@
     "votre_numero_orange_money": "Votre numéro Orange Money",
     "nom_affiche_dans_orange_money": "Nom affiché dans Orange Money",
     "accepter_le_paiement_a_la_livraison": "Accepter le paiement à la livraison",
-    "le_client_peut_choisir_de_vous": "Le client peut choisir de vous payer à la réception. Désactivez pour exiger le paiement avant la préparation.",
+    "le_client_peut_choisir_de_vous": "Seulement si vous l'activez : le client vous paie à la réception, à domicile ou au retrait en boutique. Jamais en point relais ni avec Denkma.",
     "ajoutez_un_numero_wave_ou_orange": "Ajoutez un numéro Wave ou Orange Money pour proposer un choix à vos clients.",
     "autres_consignes_de_paiement_facultatif_virement": "Autres consignes de paiement (facultatif) : virement, espèces au retrait en boutique...",
     "consignes_de_paiement_virement_especes_au": "Consignes de paiement : virement, espèces au retrait en boutique...",

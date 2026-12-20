@@ -147,13 +147,15 @@ export default function BoxtalOrderCard({ order, formatAmount, onUpdated }: {
                         {t('boxtal_ship.create_label')}
                     </button>
                 )}
-                {(delivery.label_url || delivery.status === 'label_created' || delivery.boxtal_order_id) && (
+                {delivery.status !== 'cancelled' && (delivery.label_url || delivery.status === 'label_created' || delivery.boxtal_order_id) && (
                     <button type="button" onClick={() => void openLabel()} className={buttonClass}>{t('boxtal_ship.open_label')}</button>
                 )}
-                {delivery.tracking_url && (
+                {delivery.status !== 'cancelled' && delivery.tracking_url && (
                     <a href={delivery.tracking_url} target="_blank" rel="noopener noreferrer" className={buttonClass}>{t('boxtal_ship.tracking_link')}</a>
                 )}
-                <button type="button" onClick={() => void refresh()} className={buttonClass}>{t('boxtal_ship.refresh')}</button>
+                {delivery.status !== 'cancelled' && (
+                    <button type="button" onClick={() => void refresh()} className={buttonClass}>{t('boxtal_ship.refresh')}</button>
+                )}
                 {canCreateBoxtalReturn(order) && (
                     <button type="button" onClick={() => openModal('return')} className={buttonClass}>{t('boxtal_ship.create_return')}</button>
                 )}

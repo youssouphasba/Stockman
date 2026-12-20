@@ -243,7 +243,8 @@ def settings_view(account: Mapping[str, Any]) -> Dict[str, Any]:
         view[f"{wallet}_name"] = account.get(f"ecommerce_{wallet}_name")
     view["wave_link"] = account.get("ecommerce_wave_link")
     view["orange_money_merchant_code"] = account.get("ecommerce_orange_money_merchant_code")
-    view["pay_on_delivery"] = account.get("ecommerce_pay_on_delivery") is not False
+    # Seulement si le commerçant l'a activé : aucun moyen n'est proposé à sa place.
+    view["pay_on_delivery"] = account.get("ecommerce_pay_on_delivery") is True
     # Faux : l'écran de réglage ne montre pas les comptes Wave et Orange Money.
     view["mobile_money_available"] = mobile_money_offered(account)
     view["stripe_connect_eligible"] = stripe_eligible(account)
@@ -255,12 +256,15 @@ def settings_view(account: Mapping[str, Any]) -> Dict[str, Any]:
     return view
 
 
-def public_options(account: Mapping[str, Any], *, denkma_delivery: bool = False) -> Optional[Dict[str, Any]]:
-    """Moyens de paiement proposés au client. None : aucun moyen structuré n'est proposé, le client
-    lit seulement les consignes écrites par le commerçant.
+def public_options(account: Mapping[str, Any], *, denkma_delivery: bool = False, relay_delivery: bool = False) -> Optional[Dict[str, Any]]:
+    """Moyens de paiement proposés au client : uniquement ceux que le commerçant a configurés
+    ou activés. None : aucun moyen structuré n'est proposé, le client lit seulement les
+    consignes écrites par le commerçant.
 
-    denkma_delivery=True (commande livrée par Denkma) retire le paiement à la livraison : le livreur
-    Denkma n'encaisse jamais pour la boutique, le colis se paie donc avant son départ."""
+    Le paiement à la livraison n'existe que si le commerçant l'a activé, et seulement quand
+    quelqu'un peut encaisser à la réception : denkma_delivery=True (le livreur Denkma
+    n'encaisse jamais pour la boutique) et relay_delivery=True (personne n'encaisse pour le
+    commerçant dans un point relais) le retirent, le colis se paie donc avant son départ."""
     stripe_available = stripe_offered(account)
     wallets = []
     if mobile_money_offered(account):
@@ -276,16 +280,16 @@ def public_options(account: Mapping[str, Any], *, denkma_delivery: bool = False)
             for wallet, label in WALLETS.items()
             if account.get(f"ecommerce_{wallet}_phone") or (wallet == ORANGE_MONEY and account.get("ecommerce_orange_money_merchant_code"))
         ]
-    if not wallets and not stripe_available:
+    on_delivery = account.get("ecommerce_pay_on_delivery") is True and not denkma_delivery and not relay_delivery
+    if not wallets and not stripe_available and not on_delivery:
         return None
-    on_delivery = account.get("ecommerce_pay_on_delivery") is not False
     return {
         "wallets": wallets,
         # Aucun moyen précis n'est promis ici : la page Stripe affiche ceux du commerçant.
         "stripe": {"available": stripe_available},
         # Alias historique pour les vitrines qui lisent encore l'ancien nom.
         "card": {"available": stripe_available},
-        "on_delivery": on_delivery and not denkma_delivery,
+        "on_delivery": on_delivery,
     }
 
 
@@ -294,8 +298,8 @@ def wallet_account(account: Mapping[str, Any], method: Optional[str]) -> Optiona
     return next((wallet for wallet in (public_options(account) or {}).get("wallets", []) if wallet["id"] == method), None)
 
 
-def choose_method(account: Mapping[str, Any], requested: Optional[str], *, denkma_delivery: bool = False) -> str:
-    options = public_options(account, denkma_delivery=denkma_delivery)
+def choose_method(account: Mapping[str, Any], requested: Optional[str], *, denkma_delivery: bool = False, relay_delivery: bool = False) -> str:
+    options = public_options(account, denkma_delivery=denkma_delivery, relay_delivery=relay_delivery)
     if requested == STRIPE:
         if options and options["stripe"]["available"]:
             return STRIPE
@@ -314,6 +318,8 @@ def choose_method(account: Mapping[str, Any], requested: Optional[str], *, denkm
         if options["on_delivery"]:
             return ON_DELIVERY
         return offered[0]
+    if requested == ON_DELIVERY and relay_delivery:
+        raise PaymentError(422, "payment_method_unavailable", "Une commande livrée en point relais se paie avant son départ : personne n'encaisse pour la boutique au point relais. Choisissez un autre mode de paiement.")
     if requested == ON_DELIVERY and denkma_delivery:
         raise PaymentError(422, "payment_method_unavailable", "Une commande livrée par Denkma se paie avant son départ : le livreur n'encaisse pas pour la boutique. Choisissez un autre mode de paiement.")
     raise PaymentError(422, "payment_method_unavailable", "Cette boutique ne propose pas ce mode de paiement. Rechargez la page, puis choisissez un autre mode.")

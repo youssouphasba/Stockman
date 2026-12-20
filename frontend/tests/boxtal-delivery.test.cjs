@@ -179,6 +179,8 @@ test('A Boxtal order shows its destination and state, and each gesture is gated 
   assert.equal(s.boxtalState({ ...order.delivery, status: 'label_created', cancel_state: 'pending' }).tone, 'warning');
   assert.equal(s.canShipWithBoxtal(order), true);
   assert.equal(s.canShipWithBoxtal({ ...order, delivery: { ...order.delivery, status: 'label_created' } }), false);
+  // Expédition annulée : nouvelle étiquette possible, ancienne étiquette et suivi masqués.
+  assert.equal(s.canShipWithBoxtal({ ...order, delivery: { ...order.delivery, status: 'cancelled' } }), true);
   assert.equal(s.canShipWithBoxtal({ ...order, status: 'delivered' }), false);
   assert.equal(s.canCancelBoxtal({ ...order, delivery: { ...order.delivery, status: 'label_created' } }), true);
   assert.equal(s.canCancelBoxtal({ ...order, delivery: { ...order.delivery, status: 'in_transit' } }), false);
@@ -243,7 +245,7 @@ test('Guided connection and settings live in the delivery step, after Denkma, on
   assert.match(workspace, /incomplete=\{!boxtalReady && !ecommerceSite\?\.boxtal_delivery/);
 });
 
-test('Both storefronts offer Boxtal, coexist with Denkma and keep payment on delivery', () => {
+test('Both storefronts offer Boxtal, coexist with Denkma and drop payment on delivery at relay points', () => {
   const picker = read('web-app/src/storefront/BoxtalDelivery.tsx');
   assert.match(picker, /\/boxtal\/options`/);
   assert.match(picker, /\/boxtal\/parcel-points`/);
@@ -255,8 +257,8 @@ test('Both storefronts offer Boxtal, coexist with Denkma and keep payment on del
     assert.match(source, /useBoxtalDelivery\(/);
     assert.match(source, /bothProviders/);
     assert.match(source, /Livraison Boxtal/);
-    // Le paiement à la livraison n'est retiré que pour Denkma, pas pour Boxtal.
-    assert.match(source, /paymentOptionsFor\([^,]+, provider === 'denkma'\)/);
+    // Le paiement à la livraison est retiré pour Denkma et en point relais Boxtal.
+    assert.match(source, /paymentOptionsFor\([^,]+, provider === 'denkma' \|\| \(provider === 'boxtal' && boxtal\.selected\?\.mode === 'relay'\)\)/);
     assert.match(source, /boxtal\.reset\(\)/);
   }
   assert.match(read('web-app/src/storefront/useStorefrontCommerce.ts'), /'boxtal' in delivery \? delivery\.boxtal/);

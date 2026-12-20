@@ -63,7 +63,6 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
 }) {
     const wave = Boolean((draft.wave_phone || '').trim());
     const orange = Boolean((draft.orange_money_phone || '').trim() || (draft.orange_money_merchant_code || '').trim());
-    const mobile = wave || orange;
     const mobileMoney = mobileMoneyAvailable !== false;
     return (
         <section className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.02] p-5" aria-labelledby="payment-settings-title">
@@ -100,18 +99,17 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
                 </div>
             </Wallet>
 
+            </>}
+
             <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                <input type="checkbox" checked={draft.pay_on_delivery !== false} disabled={disabled || !mobile} onChange={(event) => onChange({ pay_on_delivery: event.target.checked })} className="mt-1 h-4 w-4 rounded border-white/20 bg-white/10" />
+                <input type="checkbox" checked={draft.pay_on_delivery === true} disabled={disabled} onChange={(event) => onChange({ pay_on_delivery: event.target.checked })} className="mt-1 h-4 w-4 rounded border-white/20 bg-white/10" />
                 <span>
                     <span className="block text-sm font-black text-white">Accepter le paiement à la livraison</span>
                     <span className="mt-1 block text-sm leading-6 text-slate-400">
-                        {mobile
-                            ? 'Le client peut choisir de vous payer à la réception. Décochez pour exiger le paiement avant la préparation.'
-                            : 'Ajoutez un numéro Wave ou Orange Money pour proposer un choix à vos clients. Sans numéro, ils lisent seulement vos consignes ci-dessous.'}
+                        Seulement si vous l'activez : le client peut vous payer à la réception, à domicile ou au retrait en boutique. Jamais en point relais ni avec Denkma, où personne n'encaisse pour vous : ces commandes se paient avant le départ avec vos autres moyens.
                     </span>
                 </span>
             </label>
-            </>}
 
             <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                 <label className="flex items-start gap-3">

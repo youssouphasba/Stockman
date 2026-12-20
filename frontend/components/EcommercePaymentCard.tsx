@@ -35,7 +35,6 @@ export default function EcommercePaymentCard({ draft, canEdit, styles, onChange,
   const { colors } = useTheme();
   const wave = Boolean((draft.wave_phone || '').trim());
   const orange = Boolean((draft.orange_money_phone || '').trim() || (draft.orange_money_merchant_code || '').trim());
-  const mobile = wave || orange;
   const mobileMoney = mobileMoneyAvailable !== false;
 
   const wallet = (title: string, active: boolean, children: React.ReactNode) => (
@@ -130,21 +129,20 @@ export default function EcommercePaymentCard({ draft, canEdit, styles, onChange,
         {hint('Sert à générer les QR codes dynamiques Orange Money en boutique en ligne et en caisse physique.')}
       </>)}
 
+      </>}
+
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48 }}>
         <View style={{ flex: 1 }}>
           <Text style={styles.settingLabel}>{t('ecommerce_payment.accepter_le_paiement_a_la_livraison')}</Text>
-          {hint(mobile
-            ? t('ecommerce_payment.le_client_peut_choisir_de_vous')
-            : t('ecommerce_payment.ajoutez_un_numero_wave_ou_orange'))}
+          {hint(t('ecommerce_payment.le_client_peut_choisir_de_vous'))}
         </View>
         <Switch
-          value={draft.pay_on_delivery !== false}
+          value={draft.pay_on_delivery === true}
           onValueChange={(value) => onChange({ pay_on_delivery: value })}
-          disabled={!canEdit || !mobile}
+          disabled={!canEdit}
           accessibilityLabel={t('ecommerce_payment.accepter_le_paiement_a_la_livraison')}
         />
       </View>
-      </>}
 
       <View style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.md, padding: Spacing.md, gap: Spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48 }}>
