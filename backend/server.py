@@ -5023,22 +5023,22 @@ class ProductCreate(BaseModel):
     sku: Optional[str] = None
     category_id: Optional[str] = None
     subcategory: Optional[str] = None
-    quantity: float = 0
+    quantity: float = Field(default=0, ge=0)
     unit: str = "pièce"
     measurement_type: Optional[str] = None
     display_unit: Optional[str] = None
     pricing_unit: Optional[str] = None
     allows_fractional_sale: Optional[bool] = None
-    quantity_precision: Optional[float] = None
-    purchase_price: float = 0.0
-    selling_price: float = 0.0
-    compare_at_price: Optional[float] = None
+    quantity_precision: Optional[float] = Field(default=None, gt=0)
+    purchase_price: float = Field(default=0.0, ge=0)
+    selling_price: float = Field(default=0.0, ge=0)
+    compare_at_price: Optional[float] = Field(default=None, ge=0)
     # Gabarit de fiche produit de la boutique en ligne : default ou alternate.
     template: Literal["default", "alternate"] = "default"
-    weight_kg: Optional[float] = None
-    min_stock: float = 0
-    max_stock: float = 100
-    lead_time_days: int = 3
+    weight_kg: Optional[float] = Field(default=None, ge=0)
+    min_stock: float = Field(default=0, ge=0)
+    max_stock: float = Field(default=100, ge=0)
+    lead_time_days: int = Field(default=3, ge=0)
     image: Optional[str] = None
     images: List[str] = Field(default_factory=list)
     rfid_tag: Optional[str] = None
@@ -5048,7 +5048,7 @@ class ProductCreate(BaseModel):
     has_variants: bool = False
     options: List[ProductOption] = Field(default_factory=list)
     product_type: str = "standard"
-    tax_rate: Optional[float] = None
+    tax_rate: Optional[float] = Field(default=None, ge=0)
     is_menu_item: bool = False
     menu_category: Optional[str] = None
     kitchen_station: str = "plat"
@@ -5065,22 +5065,22 @@ class ProductUpdate(BaseModel):
     sku: Optional[str] = None
     category_id: Optional[str] = None
     subcategory: Optional[str] = None
-    quantity: Optional[float] = None
+    quantity: Optional[float] = Field(default=None, ge=0)
     unit: Optional[str] = None
     measurement_type: Optional[str] = None
     display_unit: Optional[str] = None
     pricing_unit: Optional[str] = None
     allows_fractional_sale: Optional[bool] = None
-    quantity_precision: Optional[float] = None
-    purchase_price: Optional[float] = None
-    selling_price: Optional[float] = None
-    compare_at_price: Optional[float] = None
+    quantity_precision: Optional[float] = Field(default=None, gt=0)
+    purchase_price: Optional[float] = Field(default=None, ge=0)
+    selling_price: Optional[float] = Field(default=None, ge=0)
+    compare_at_price: Optional[float] = Field(default=None, ge=0)
     # Gabarit de fiche produit de la boutique en ligne : default ou alternate.
     template: Optional[Literal["default", "alternate"]] = None
-    weight_kg: Optional[float] = None
-    min_stock: Optional[float] = None
-    max_stock: Optional[float] = None
-    lead_time_days: Optional[int] = None
+    weight_kg: Optional[float] = Field(default=None, ge=0)
+    min_stock: Optional[float] = Field(default=None, ge=0)
+    max_stock: Optional[float] = Field(default=None, ge=0)
+    lead_time_days: Optional[int] = Field(default=None, ge=0)
     image: Optional[str] = None
     images: Optional[List[str]] = None
     rfid_tag: Optional[str] = None
@@ -5091,7 +5091,7 @@ class ProductUpdate(BaseModel):
     has_variants: Optional[bool] = None
     options: Optional[List[ProductOption]] = None
     product_type: Optional[str] = None
-    tax_rate: Optional[float] = None
+    tax_rate: Optional[float] = Field(default=None, ge=0)
     is_menu_item: Optional[bool] = None
     menu_category: Optional[str] = None
     kitchen_station: Optional[str] = None
@@ -5265,7 +5265,7 @@ class InventoryTask(BaseModel):
     completed_at: Optional[datetime] = None
 
 class InventoryTaskUpdate(BaseModel):
-    actual_quantity: float
+    actual_quantity: float = Field(..., ge=0)
 
 class StockMovement(BaseModel):
     movement_id: str = Field(default_factory=lambda: f"mov_{uuid.uuid4().hex[:12]}")
@@ -5295,14 +5295,14 @@ class StockMovement(BaseModel):
 class StockMovementCreate(BaseModel):
     product_id: str
     variant_id: Optional[str] = None
-    type: str  # "in" or "out"
+    type: Literal["in", "out"]
     # Raison choisie dans la liste : une vente devient une vraie vente, une perte compte dans les pertes.
     kind: Optional[str] = None
-    quantity: float
+    quantity: float = Field(..., gt=0)
     reason: str = ""
     batch_id: Optional[str] = None
-    purchase_price: Optional[float] = None  # Unit cost of incoming batch; triggers WAC recalc when set
-    selling_price: Optional[float] = None  # Optional updated unit selling price applied on "in"
+    purchase_price: Optional[float] = Field(default=None, ge=0)
+    selling_price: Optional[float] = Field(default=None, ge=0)  # Optional updated unit selling price applied on "in"
     source_type: Optional[str] = None
     source_id: Optional[str] = None
 
@@ -5332,7 +5332,7 @@ def is_loss_stock_movement(movement: Dict[str, Any]) -> bool:
     return not any(token in reason for token in NON_LOSS_STOCK_MOVEMENT_REASON_TOKENS)
 
 class StockAdjustmentRequest(BaseModel):
-    actual_quantity: float
+    actual_quantity: float = Field(..., ge=0)
     reason: Optional[str] = "Inventaire physique"
 
 class LocationTransferRequest(BaseModel):
@@ -5669,8 +5669,8 @@ class SaleCancelRequest(BaseModel):
 
 
 class SaleReturnItemInput(BaseModel):
-    item_index: int
-    quantity: float
+    item_index: int = Field(..., ge=0)
+    quantity: float = Field(..., gt=0)
 
 
 class SaleReturnRequest(BaseModel):
@@ -5845,7 +5845,7 @@ class CustomerPayment(BaseModel):
     ecommerce_order_id: Optional[str] = None
 
 class CustomerPaymentCreate(BaseModel):
-    amount: float
+    amount: float = Field(..., gt=0)
     notes: Optional[str] = None
 
 # ===================== ACTIVITY LOG MODELS =====================
@@ -22605,6 +22605,8 @@ async def create_customer_payment(
         user,
     )
     ensure_scoped_document_access(user, customer, detail="Acces refuse pour ce client")
+    if round(float(payment_data.amount), 2) > round(float(customer.get("current_debt") or 0), 2) + 0.005:
+        raise HTTPException(status_code=400, detail="Le paiement dépasse la dette du client.")
     payment = CustomerPayment(
         customer_id=customer_id,
         user_id=owner_id,
@@ -30877,8 +30879,13 @@ def compute_sale_return_mutation(
         qty = min(qty, remaining)
 
         item_total = float(item.get("total") or 0)
+        # Part nette de la ligne : la remise commande est répartie au prorata, sinon
+        # un retour rembourse le brut et peut annuler le total en gardant des articles.
+        _subtotal = sum(float(i.get("total") or 0) for i in items)
+        _order_discount = float(sale_doc.get("discount_amount") or 0)
+        _net_total = max(0.0, item_total - (_order_discount * item_total / _subtotal if _subtotal > 0 else 0.0))
         is_line_full = abs(qty - remaining) <= 1e-6
-        line_refund = round(item_total, 2) if is_line_full else round((item_total / remaining) * qty, 2)
+        line_refund = round(_net_total, 2) if is_line_full else round((_net_total / remaining) * qty, 2)
 
         if item.get("original_quantity") is None:
             item["original_quantity"] = round(remaining + float(item.get("returned_quantity") or 0), 4)
@@ -30888,7 +30895,9 @@ def compute_sale_return_mutation(
             ratio = new_remaining / remaining
             item["sold_quantity_input"] = max(0.0, round(float(item["sold_quantity_input"]) * ratio, 4))
         item["quantity"] = new_remaining
-        item["total"] = max(0.0, round(item_total - line_refund, 2))
+        item["total"] = max(0.0, round(item_total * (new_remaining / remaining), 2)) if remaining > 0 else 0.0
+        if item.get("tax_amount") is not None and remaining > 0:
+            item["tax_amount"] = max(0.0, round(float(item.get("tax_amount") or 0) * (new_remaining / remaining), 2))
 
         stock_entries.append({
             "item_index": idx,
@@ -30959,8 +30968,13 @@ def compute_sale_return_mutation(
         ],
     }
 
+    _new_tax_total = round(sum(float(i.get("tax_amount") or 0) for i in items), 2)
+    _remaining_subtotal = round(sum(float(i.get("total") or 0) for i in items), 2)
+    _new_discount = round(max(0.0, _remaining_subtotal - max(0.0, new_total_amount - float(sale_doc.get("tip_amount") or 0) - float(sale_doc.get("packaging_fee") or 0))), 2) if _remaining_subtotal > 0 else 0.0
     return {
         "items": items,
+        "tax_total": _new_tax_total,
+        "discount_amount": _new_discount,
         "total_amount": new_total_amount,
         "returned_total": new_returned_total,
         "original_total_amount": original_total_amount,
@@ -31066,6 +31080,8 @@ async def return_sale_items(
         "returned_total": mutation["returned_total"],
         "original_total_amount": mutation["original_total_amount"],
         "payments": mutation["payments"],
+        "tax_total": mutation.get("tax_total", sale.get("tax_total", 0.0)),
+        "discount_amount": mutation.get("discount_amount", sale.get("discount_amount", 0.0)),
         "credit_debt_applied": mutation["credit_debt_applied"],
     }
     if mutation["is_full_return"]:
@@ -32211,6 +32227,8 @@ async def delete_customer(customer_id: str, user: User = Depends(require_permiss
         user,
     )
     ensure_scoped_document_access(user, cust, detail="Acces refuse pour ce client")
+    if cust and float(cust.get("current_debt") or 0) > 0.005:
+        raise HTTPException(status_code=409, detail="Ce client a une dette en cours : soldez-la avant de le supprimer.")
     delete_query = {"customer_id": customer_id, "user_id": owner_id}
     if cust and cust.get("store_id"):
         delete_query["store_id"] = cust["store_id"]
@@ -32353,11 +32371,10 @@ def _compute_addon_adjusted_pricing(
             effective_unit_price = max(expected_unit_price, client_unit_price)
         else:
             effective_unit_price = client_unit_price
-        derived_discount = round(max(0.0, (expected_unit_price - effective_unit_price) * qty), 2)
-        item_discount = round(float(item.get("discount_amount", derived_discount)), 2)
+        item_discount = round(max(0.0, (expected_unit_price - effective_unit_price) * qty), 2)
         line_total = round(effective_unit_price * qty, 2)
     else:
-        item_discount = round(float(item.get("discount_amount", 0.0)), 2)
+        item_discount = round(max(0.0, float(item.get("discount_amount", 0.0) or 0.0)), 2)
         line_total = round(max(0.0, (expected_unit_price * qty) - item_discount), 2)
         effective_unit_price = round(line_total / qty, 2) if qty else expected_unit_price
     return effective_unit_price, item_discount, line_total
@@ -32812,7 +32829,7 @@ def _compute_sale_totals(
     subtotal_ht = _round_money(net_subtotal - tax_total) if tax_mode == "ttc" else net_subtotal
     taxable_total = _round_money(net_subtotal if tax_mode == "ttc" else net_subtotal + tax_total)
     service_charge = _round_money(taxable_total * max(0.0, float(service_charge_percent or 0.0)) / 100)
-    tip_amount = _round_money(tip_amount)
+    tip_amount = _round_money(max(0.0, float(tip_amount or 0.0)))
     packaging_fee = _round_money(max(0.0, float(packaging_fee or 0.0)))
     total_amount = _round_money(taxable_total + service_charge + tip_amount + packaging_fee)
 
@@ -32966,6 +32983,40 @@ async def fiscal_archive(period_type: str, period_key: str, user: User = Depends
     return archive
 
 
+
+SALE_PAYMENT_METHODS = {"cash", "card", "wave", "orange_money", "mobile_money", "credit", "bank", "transfer", "check", "cheque", "stripe", "online"}
+
+def _validate_sale_payments(payment_method, payments, total, customer_id):
+    """Valide les paiements d'une vente avant tout déstockage. Lève ValueError si incohérent."""
+    total = round(float(total or 0), 2)
+    if payments:
+        cleaned = []
+        for payment in payments:
+            if not isinstance(payment, dict):
+                raise ValueError("Paiement invalide.")
+            method = str(payment.get("method") or "").strip().lower()
+            if method not in SALE_PAYMENT_METHODS:
+                raise ValueError(f"Moyen de paiement inconnu : {method or 'vide'}")
+            try:
+                amount = round(float(payment.get("amount")), 2)
+            except (TypeError, ValueError):
+                raise ValueError("Montant de paiement invalide.")
+            if amount <= 0:
+                raise ValueError("Chaque paiement doit être supérieur à zéro.")
+            cleaned.append({**payment, "method": method, "amount": amount})
+        if round(sum(p["amount"] for p in cleaned), 2) != total:
+            raise ValueError("Les paiements ne couvrent pas le total de la vente.")
+        methods = [p["method"] for p in cleaned]
+    else:
+        method = str(payment_method or "cash").strip().lower()
+        if method not in SALE_PAYMENT_METHODS:
+            raise ValueError(f"Moyen de paiement inconnu : {method or 'vide'}")
+        cleaned = []
+        methods = [method]
+    if "credit" in methods and not customer_id:
+        raise ValueError("Ardoise : associez un client à la vente à crédit.")
+    return cleaned
+
 @api_router.post("/sales", response_model=Sale)
 async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permission("pos", "write"))):
     ensure_subscription_write_allowed(user)
@@ -33004,6 +33055,7 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
 
     # 1. Validate and Prepare items
     requested_variant_quantities: Dict[Any, float] = {}
+    requested_product_quantities: Dict[Any, float] = {}
     for item in sale_data.items:
         prod_id = item["product_id"]
 
@@ -33048,8 +33100,10 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
                         status_code=400,
                         detail=f"Plat épuisé en stock : {product['name']} ({current_qty} disponible(s)).",
                     )
-            elif not is_open_order and current_qty < qty:
-                raise HTTPException(status_code=400, detail=f"Stock insuffisant pour {product['name']} ({current_qty} disponible(s))")
+            elif not is_open_order:
+                requested_product_quantities[prod_id] = requested_product_quantities.get(prod_id, 0) + qty
+                if current_qty < requested_product_quantities[prod_id]:
+                    raise HTTPException(status_code=400, detail=f"Stock insuffisant pour {product['name']} ({current_qty} disponible(s))")
 
         addon_info = await _resolve_and_validate_item_addons(
             product,
@@ -33127,6 +33181,20 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
                     status_code=403,
                     detail="Code PIN du gérant ou propriétaire requis pour accorder une remise.",
                 )
+
+    # 1c. Paiements et client validés AVANT tout déstockage (un refus ne sort aucun stock).
+    if not is_open_order:
+        try:
+            _validate_sale_payments(sale_data.payment_method, sale_data.payments, totals["total_amount"], sale_data.customer_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        if sale_data.customer_id:
+            _customer_check = await db.customers.find_one(
+                apply_store_scope_with_legacy({"customer_id": sale_data.customer_id, "user_id": owner_id}, user),
+                {"_id": 0, "customer_id": 1},
+            )
+            if not _customer_check:
+                raise HTTPException(status_code=404, detail="Client non trouvé pour la boutique active")
 
     # 2. Stock deduction — uniquement pour les ventes complètes
     if not is_open_order:
@@ -33612,7 +33680,7 @@ async def get_accounting_stats(
     totals = selected["totals"]
     revenue = totals["revenue"]
     cogs = totals["cogs"]
-    gross_profit = revenue - cogs
+    gross_profit = totals.get("gross_profit", revenue - cogs)
     perf_map: Dict[str, dict] = selected["products"]
 
     # 2. Pertes (sorties de stock qui ne sont pas des ventes)

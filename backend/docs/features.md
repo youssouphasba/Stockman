@@ -1023,3 +1023,12 @@ and publicly reply from Settings → Online store → “Customer accounts and
 reviews” on mobile and web. Customer email addresses are never shown in
 reviews. Sign-in is email-only for now; guests can still order without an
 account.
+
+
+## Argent, stock, dette (bloc 1, 20 décembre 2026)
+
+- Une vente à crédit exige un client associé ; chaque paiement du split est positif, d'un moyen connu, et la somme couvre exactement le total. Paiements et client sont validés avant tout déstockage.
+- Les quantités demandées sont agrégées par produit avant le contrôle de stock.
+- Un retour rembourse la part nette de la remise commande et recalcule la TVA restante.
+- La marge brute est hors TVA collectée ; le split est réparti par moyen réel ; l'encaissé exclut la part crédit et les ventes non terminées.
+- Bornes API : quantités, prix et TVA négatifs refusés ; mouvement de stock strictement positif ; paiement de dette supérieur à la dette refusé ; suppression d'un client avec dette bloquée.

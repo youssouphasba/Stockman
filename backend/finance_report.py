@@ -33,11 +33,10 @@ _CREDIT = {"$cond": [
     {"$cond": [{"$eq": ["$payment_method", "credit"]}, _TOTAL, 0]},
 ]}
 _ITEM_QTY = {"$ifNull": ["$items.quantity", 0]}
-_ITEM_REVENUE = {"$cond": [
-    {"$gt": [{"$ifNull": ["$items.total", 0]}, 0]},
-    "$items.total",
-    {"$multiply": [_ITEM_QTY, {"$ifNull": ["$items.selling_price", 0]}]},
-]}
+# Une ligne à 0 (offerte, remisée à 100 %) vaut 0 : le repli quantité x prix ne sert
+# qu'aux anciennes fiches sans total.
+_ITEM_REVENUE = {"$ifNull": ["$items.total", {"$multiply": [_ITEM_QTY, {"$ifNull": ["$items.selling_price", 0]}]}]}
+_COMPLETED = {"$or": [{"status": {"$exists": False}}, {"status": "completed"}]}
 _ITEM_COST = {"$multiply": [_ITEM_QTY, {"$ifNull": ["$items.purchase_price", 0]}]}
 _DAY = {"$dateToString": {"format": "%Y-%m-%d", "date": "$created_at"}}
 
@@ -89,7 +88,7 @@ def _money(value: Any) -> float:
 
 
 def _empty_channel() -> Dict[str, Any]:
-    return {"revenue": 0.0, "sales_count": 0, "cogs": 0.0, "gross_profit": 0.0, "avg_sale": 0.0,
+    return {"revenue": 0.0, "revenue_ht": 0.0, "sales_count": 0, "cogs": 0.0, "gross_profit": 0.0, "avg_sale": 0.0,
             "tax_collected": 0.0, "credit": 0.0, "collected": 0.0, "items_sold": 0.0, "share_pct": 0.0}
 
 
@@ -97,7 +96,7 @@ async def sales_report(db: Any, match: Mapping[str, Any]) -> Dict[str, Any]:
     """Totaux des ventes terminées correspondant à « match », pour chaque canal.
     Renvoie {channels, payments, daily, products}, chaque ligne portant son canal."""
     pipeline = [
-        {"$match": dict(match)},
+        {"$match": {"$and": [dict(match), _COMPLETED]}},
         {"$facet": {
             "totals": [{"$group": {
                 "_id": _SOURCE,
@@ -106,18 +105,27 @@ async def sales_report(db: Any, match: Mapping[str, Any]) -> Dict[str, Any]:
                 "tax": {"$sum": {"$ifNull": ["$tax_total", 0]}},
                 "credit": {"$sum": _CREDIT},
             }}],
-            "payments": [{"$group": {
-                "_id": {"method": {"$ifNull": ["$payment_method", "cash"]}, "source": _SOURCE},
-                "amount": {"$sum": _TOTAL},
-            }}],
-            "daily": [{"$group": {"_id": {"day": _DAY, "source": _SOURCE}, "revenue": {"$sum": _TOTAL}}}],
+            "payments": [
+                {"$addFields": {"_has_payments": {"$gt": [{"$size": {"$ifNull": ["$payments", []]}}, 0]}}},
+                {"$unwind": {"path": "$payments", "preserveNullAndEmptyArrays": True}},
+                {"$group": {
+                    "_id": {"method": {"$cond": ["$_has_payments", {"$ifNull": ["$payments.method", "cash"]}, {"$ifNull": ["$payment_method", "cash"]}]}, "source": _SOURCE},
+                    "amount": {"$sum": {"$cond": ["$_has_payments", {"$ifNull": ["$payments.amount", 0]}, _TOTAL]}},
+                }},
+            ],
+            "daily": [{"$group": {"_id": {"day": _DAY, "source": _SOURCE}, "revenue": {"$sum": _TOTAL}, "tax": {"$sum": {"$ifNull": ["$tax_total", 0]}}}}],
             "items": [
+                {"$addFields": {"_items_subtotal": {"$sum": "$items.total"}}},
                 {"$unwind": "$items"},
+                {"$match": {"items.voided": {"$ne": True}}},
                 {"$group": {
                     "_id": {"product_id": "$items.product_id", "day": _DAY, "source": _SOURCE},
                     "name": {"$first": "$items.product_name"},
                     "quantity": {"$sum": _ITEM_QTY},
-                    "revenue": {"$sum": _ITEM_REVENUE},
+                    "revenue": {"$sum": {"$max": [0, {"$subtract": [
+                        {"$subtract": [_ITEM_REVENUE, {"$cond": [{"$gt": ["$_items_subtotal", 0]}, {"$multiply": [{"$ifNull": ["$discount_amount", 0]}, {"$divide": [_ITEM_REVENUE, "$_items_subtotal"]}]}, 0]}]},
+                        {"$cond": [{"$eq": ["$tax_mode", "ht"]}, 0, {"$ifNull": ["$items.tax_amount", 0]}]},
+                    ]}]}},
                     "cogs": {"$sum": _ITEM_COST},
                 }},
             ],
@@ -133,6 +141,8 @@ async def sales_report(db: Any, match: Mapping[str, Any]) -> Dict[str, Any]:
         target["sales_count"] = int(row.get("count") or 0)
         target["tax_collected"] = _money(row.get("tax"))
         target["credit"] = _money(row.get("credit"))
+        target["credit"] = _money(min(max(target["credit"], 0.0), target["revenue"]))
+        target["revenue_ht"] = _money(target["revenue"] - target["tax_collected"])
         target["collected"] = _money(target["revenue"] - target["credit"])
 
     daily: Dict[str, Dict[str, Any]] = {}
@@ -145,7 +155,7 @@ async def sales_report(db: Any, match: Mapping[str, Any]) -> Dict[str, Any]:
         day, source = row["_id"]["day"], row["_id"]["source"]
         target = day_row(day)
         target[source] += float(row.get("revenue") or 0)
-        target["profit_" + source] += float(row.get("revenue") or 0)
+        target["profit_" + source] += float(row.get("revenue") or 0) - float(row.get("tax") or 0)
 
     products: Dict[tuple, Dict[str, Any]] = {}
     for row in facet.get("items") or []:
@@ -166,7 +176,7 @@ async def sales_report(db: Any, match: Mapping[str, Any]) -> Dict[str, Any]:
     total_revenue = sum(channel["revenue"] for channel in channels.values())
     for channel in channels.values():
         channel["cogs"] = _money(channel["cogs"])
-        channel["gross_profit"] = _money(channel["revenue"] - channel["cogs"])
+        channel["gross_profit"] = _money(channel["revenue_ht"] - channel["cogs"])
         channel["avg_sale"] = _money(channel["revenue"] / channel["sales_count"]) if channel["sales_count"] else 0.0
         channel["share_pct"] = round(channel["revenue"] / total_revenue * 100, 2) if total_revenue > 0 else 0.0
         channel["items_sold"] = round(channel["items_sold"], 3)
@@ -182,6 +192,11 @@ async def sales_report(db: Any, match: Mapping[str, Any]) -> Dict[str, Any]:
         {"method": row["_id"]["method"], "source": row["_id"]["source"], "amount": _money(row.get("amount"))}
         for row in facet.get("payments") or []
     ]
+    # Crédit réel lu dans la répartition par moyen (split inclus), pas seulement la dette inscrite.
+    for source, channel in channels.items():
+        channel["credit"] = _money(sum(row["amount"] for row in payments if row["source"] == source and row["method"] == "credit"))
+        channel["credit"] = _money(min(max(channel["credit"], 0.0), channel["revenue"]))
+        channel["collected"] = _money(channel["revenue"] - channel["credit"])
     return {
         "channels": channels,
         "payments": payments,
@@ -195,9 +210,9 @@ def pick(report: Mapping[str, Any], channel: str) -> Dict[str, Any]:
     sources = CHANNELS if channel == "all" else (channel,)
     totals = _empty_channel()
     for source in sources:
-        for field in ("revenue", "sales_count", "cogs", "tax_collected", "credit", "collected", "items_sold"):
+        for field in ("revenue", "revenue_ht", "sales_count", "cogs", "tax_collected", "credit", "collected", "items_sold"):
             totals[field] += report["channels"][source][field]
-    totals["gross_profit"] = _money(totals["revenue"] - totals["cogs"])
+    totals["gross_profit"] = _money(totals["revenue_ht"] - totals["cogs"])
     totals["avg_sale"] = _money(totals["revenue"] / totals["sales_count"]) if totals["sales_count"] else 0.0
     totals["share_pct"] = 100.0 if channel == "all" else report["channels"][channel]["share_pct"]
 
@@ -287,8 +302,9 @@ async def sum_by(db: Any, collection: str, match: Mapping[str, Any], field: str,
 async def missing_cost(db: Any, match: Mapping[str, Any], limit: int = 5) -> Dict[str, Any]:
     """Lignes vendues sans prix d'achat : leur marge est surestimée (tout le prix de vente compte comme marge)."""
     rows = await db.sales.aggregate([
-        {"$match": dict(match)},
+        {"$match": {"$and": [dict(match), _COMPLETED]}},
         {"$unwind": "$items"},
+        {"$match": {"items.voided": {"$ne": True}}},
         {"$match": {
             "items.quantity": {"$gt": 0},
             "$or": [
