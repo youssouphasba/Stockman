@@ -89,3 +89,21 @@ test('Settings web and mobile expose collections and policies on the contract en
   assert.match(read('web-app/src/components/Inventory.tsx'), /collections_policies\.product_template/);
   assert.match(read('frontend/app/(tabs)/products.tsx'), /collections_policies\.product_template/);
 });
+
+test('Add collection opens a draft editor without creating an empty collection, nested editors stay open', () => {
+  for (const file of ['frontend/components/CollectionsPoliciesCard.tsx', 'web-app/src/components/CollectionsPoliciesPanel.tsx']) {
+    const src = read(file);
+    assert.match(src, /setDraft\(created\)/, file);
+    assert.doesNotMatch(src, /setCollections\(\[\.\.\.collections, created\]\)/, file);
+    assert.match(src, /Créer la collection/, file);
+    assert.match(src, /!draft\.title\.trim\(\)/, file);
+  }
+  const mobile = read('frontend/components/CollectionsPoliciesCard.tsx');
+  // État d'ouverture séparé pour les éditeurs imbriqués (collection, politique) :
+  // ouvrir « Écrire » ne referme plus la section parente.
+  assert.match(mobile, /openItem/);
+  assert.match(mobile, /'Écrire', true/);
+  assert.match(mobile, /'Nommer', true/);
+  const fr = JSON.parse(read('frontend/locales/fr.json'));
+  assert.match(fr.collections_policies.collections_help, /pas une catégorie/);
+});
