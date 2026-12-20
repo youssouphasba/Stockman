@@ -10,7 +10,7 @@ import { categories as categoriesApi, ecommerce as ecommerceApi, products as pro
 import {
     PAGE_TEMPLATES, POLICY_KEYS, collectionProblem, collectionsPayload, emptyPolicies, moveCollection,
     moveId, newCollection, normalizeCollections, normalizePolicies, policiesPayload, slugifyCollection,
-    toggleId, type PageTemplate, type PolicyKey, type ShopCollection, type ShopPolicies,
+    policyStarter, toggleId, type PageTemplate, type PolicyKey, type ShopCollection, type ShopPolicies,
 } from '../lib/collectionsPolicies';
 import { inputClass, textareaClass } from './ui/Field';
 
@@ -419,6 +419,13 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                                 <TextField label={t('collections_policies.policy_title')} value={policy.title} disabled={disabled}
                                     placeholder={t(`collections_policies.policy_${key}`)}
                                     onChange={(title) => patch({ title })} />
+                                {!policy.body.trim() && (
+                                    <div>
+                                        <button type="button" disabled={disabled} onClick={() => patch({ body: policyStarter(key) })}
+                                            className="text-sm font-bold text-emerald-700 disabled:opacity-40">{t('collections_policies.policy_starter')}</button>
+                                        <p className="text-xs leading-5 text-slate-500">{t('collections_policies.policy_starter_help')}</p>
+                                    </div>
+                                )}
                                 <AreaField label={t('collections_policies.policy_body')} value={policy.body} disabled={disabled} rows={6}
                                     placeholder="Collez ou écrivez votre texte ici…"
                                     onChange={(body) => patch({ body })} />
@@ -427,6 +434,12 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                                         ? 'Aperçu : visible dans le pied de page de votre boutique.'
                                         : 'Aperçu : pas encore visible. Écrivez le texte, activez, puis enregistrez.'}
                                 </p>
+                                {policy.body.trim() && (
+                                    <div className="rounded-xl border border-slate-200 p-3">
+                                        <p className="text-sm font-bold text-slate-900">{policy.title.trim() || t(`collections_policies.policy_${key}`)}</p>
+                                        <p className="whitespace-pre-wrap text-xs leading-5 text-slate-600">{policy.body}</p>
+                                    </div>
+                                )}
                                 {policy.updated_at && (
                                     <p className="text-xs text-slate-500">
                                         {t('collections_policies.policy_updated', {

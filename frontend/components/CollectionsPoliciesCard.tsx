@@ -6,7 +6,7 @@ import { categories as categoriesApi, ecommerce, products as productsApi } from 
 import {
   PAGE_TEMPLATES, POLICY_KEYS, collectionProblem, collectionsPayload, emptyPolicies, moveCollection,
   moveId, newCollection, normalizeCollections, normalizePolicies, policiesPayload, slugifyCollection,
-  toggleId, type PageTemplate, type ShopCollection, type ShopPolicies,
+  policyStarter, toggleId, type PageTemplate, type ShopCollection, type ShopPolicies,
 } from '../utils/collectionsPolicies';
 
 type Props = {
@@ -405,6 +405,14 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
                       (enabled) => patch({ enabled }))}
                     {field(t('collections_policies.policy_title'), policy.title,
                       (title) => patch({ title }), t(`collections_policies.policy_${key}`))}
+                    {!policy.body.trim() && (
+                      <View style={{ marginBottom: 8 }}>
+                        <TouchableOpacity disabled={!canEdit} onPress={() => patch({ body: policyStarter(key) })} style={{ paddingVertical: 6 }}>
+                          <Text style={{ color: colors.primary, fontWeight: '800' }}>{t('collections_policies.policy_starter')}</Text>
+                        </TouchableOpacity>
+                        <Text style={styles.settingDesc}>{t('collections_policies.policy_starter_help')}</Text>
+                      </View>
+                    )}
                     {field(t('collections_policies.policy_body'), policy.body,
                       (body) => patch({ body }), 'Collez ou écrivez votre texte ici…', true)}
                     {policy.updated_at && (
@@ -419,6 +427,12 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
                         ? 'Aperçu : visible dans le pied de page de votre boutique.'
                         : 'Aperçu : pas encore visible. Écrivez le texte, activez, puis enregistrez.'}
                     </Text>
+                    {policy.body.trim() ? (
+                      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, marginTop: 8 }}>
+                        <Text style={styles.settingLabel}>{policy.title.trim() || t(`collections_policies.policy_${key}`)}</Text>
+                        <Text style={styles.settingDesc}>{policy.body}</Text>
+                      </View>
+                    ) : null}
                   </>,
                   policy.body.trim() ? 'Modifier' : 'Écrire', true,
                 )}
