@@ -37,7 +37,7 @@ export default function DenkmaSettingsCard({ canEdit, styles, onFeedback }: Prop
     try {
       const next = await ecommerce.getDenkma();
       setState(next);
-      setWeight(String(next.weight_kg ?? 1).replace('.', ','));
+      setWeight(next.weight_kg == null ? '' : String(next.weight_kg).replace('.', ','));
       setCategory(next.parcel_category || 'small');
     } catch {
       setState(null);

@@ -286,8 +286,8 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
         }));
     }, [site.slug]);
     const currency = site.currency || 'XOF';
-    const denkma = useDenkmaDelivery(site.slug, Boolean(site.denkma_delivery), preview);
-    const boxtal = useBoxtalDelivery(site.slug, Boolean(site.boxtal_delivery), preview, commerce.total);
+    const denkma = useDenkmaDelivery(site.slug, Boolean(site.denkma_delivery), preview, commerce.cartWeightKg);
+    const boxtal = useBoxtalDelivery(site.slug, Boolean(site.boxtal_delivery), preview, commerce.total, commerce.cartWeightKg);
     // Denkma et Boxtal peuvent coexister : le client choisit son mode de livraison. Le paiement
     // à la livraison est retiré quand personne ne peut encaisser à la réception : Denkma et
     // point relais Boxtal ; il reste possible à domicile si le commerçant l'a activé.
@@ -336,7 +336,7 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
             : provider === 'merchant'
                 ? Boolean(merchantOption && (merchantOption.kind === 'pickup' || destination.address.trim() || form.address.trim()))
                 : true;
-    const canSubmit = !preview && !commerce.order.submitting && form.name.trim() && commerce.lines.length > 0 && !denkma.loading && !boxtal.loading && deliveryReady;
+    const canSubmit = !preview && !commerce.order.submitting && form.name.trim() && (form.phone.trim() || form.email.trim()) && (!site.terms_published || form.termsAccepted) && commerce.lines.length > 0 && !denkma.loading && !boxtal.loading && deliveryReady;
     const update = (key: keyof OrderForm) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((current) => ({ ...current, [key]: event.target.value }));
 
     return (
@@ -454,6 +454,14 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                             )}
                             {site.delivery_info && (
                                 <div className="rounded-[var(--sf-radius)] bg-[var(--sf-surface)] p-4 text-sm leading-6"><p className="font-semibold">Livraison</p><p className="mt-1 whitespace-pre-line text-[var(--sf-muted)]">{site.delivery_info}</p></div>
+                            )}
+                            {site.terms_published && (
+                                <label className="flex items-start gap-3 text-sm leading-6">
+                                    <input type="checkbox" required checked={Boolean(form.termsAccepted)}
+                                        onChange={(event) => setForm((current) => ({ ...current, termsAccepted: event.target.checked }))}
+                                        className="mt-1 h-4 w-4 shrink-0" />
+                                    <span>J'ai lu et j'accepte les conditions de vente de la boutique.</span>
+                                </label>
                             )}
                             {commerce.order.error && <p role="alert" className="rounded-[var(--sf-radius)] border border-[var(--sf-text)] p-3 text-sm font-medium">{commerce.order.error}</p>}
                             <button type="submit" disabled={!canSubmit} className={`${accentButtonClass(outline)} w-full`}>

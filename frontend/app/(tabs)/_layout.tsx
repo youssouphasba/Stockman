@@ -495,10 +495,10 @@ function TabLayoutInner() {
     }
   };
 
-  const openEcommerceSettings = () => {
+  const openEcommerceSettings = (step?: string) => {
     setShowEcommerceActions(false);
     router.push('/(tabs)/settings' as any);
-    setTimeout(() => DeviceEventEmitter.emit('settings:open-ecommerce'), 250);
+    setTimeout(() => DeviceEventEmitter.emit('settings:open-ecommerce', step), 250);
   };
 
   const openEcommerceOrders = () => {
@@ -536,10 +536,13 @@ function TabLayoutInner() {
             <Text style={{ color: colors.textMuted, marginTop: 4 }}>{t('tabs_layout.gerez_votre_site_vos_statistiques_et')}</Text>
           </View>
           {[
-            { label: t('tabs_layout.voir_le_site'), icon: 'globe-outline', action: () => { setShowEcommerceActions(false); openEcommerceSite(); } },
+            { label: 'Boutique prête à vendre', icon: 'checkmark-circle-outline', action: () => openEcommerceSettings() },
             { label: t('tabs_layout.commandes_en_ligne'), icon: 'receipt-outline', action: openEcommerceOrders },
+            { label: 'Promotions', icon: 'pricetag-outline', action: () => openEcommerceSettings('promotions') },
+            { label: 'Marketing', icon: 'megaphone-outline', action: () => openEcommerceSettings('marketing') },
             { label: t('tabs_layout.voir_les_statistiques_e_com'), icon: 'stats-chart-outline', action: openEcommerceStats },
-            { label: t('tabs_layout.parametres_e_com'), icon: 'settings-outline', action: openEcommerceSettings },
+            { label: t('tabs_layout.voir_le_site'), icon: 'globe-outline', action: () => { setShowEcommerceActions(false); openEcommerceSite(); } },
+            { label: t('tabs_layout.parametres_e_com'), icon: 'settings-outline', action: () => openEcommerceSettings() },
           ].map((item) => (
             <TouchableOpacity
               key={item.label}
@@ -595,7 +598,7 @@ function TabLayoutInner() {
                   ['Ajouts panier', ecommerceStats.add_to_cart_30d],
                   ['Commandes', ecommerceStats.orders_30d],
                   [t('tabs_layout.produits_en_panier'), ecommerceStats.products_in_cart_30d],
-                  ['Conversion', `${ecommerceStats.conversion_rate_30d}%`],
+                  ['Conversion', ecommerceStats.conversion_rate_30d == null ? '—' : `${ecommerceStats.conversion_rate_30d}%`],
                 ].map(([label, value]) => (
                   <View key={label} style={{ width: '48%', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glass, borderRadius: 16, padding: 12 }}>
                     <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase' }}>{label}</Text>
@@ -606,7 +609,7 @@ function TabLayoutInner() {
               <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glass, borderRadius: 16, padding: 14 }}>
                 <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase' }}>{t('tabs_layout.chiffre_d_affaires_e_com')}</Text>
                 <Text style={{ color: colors.text, fontSize: 22, fontWeight: '800', marginTop: 6 }}>{formatEcommerceAmount(ecommerceStats.ordered_amount_30d ?? ecommerceStats.revenue_30d, ecommerceStats.site?.currency || 'XOF')}</Text>
-                <Text style={{ color: colors.textMuted, marginTop: 4 }}>{t('tabs_layout.panier_moyen')} {formatEcommerceAmount(ecommerceStats.average_order_30d, ecommerceStats.site?.currency || 'XOF')}</Text>
+                <Text style={{ color: colors.textMuted, marginTop: 4 }}>{t('tabs_layout.panier_moyen')} {ecommerceStats.average_order_30d == null ? '— (pas encore de commande mesurée)' : formatEcommerceAmount(ecommerceStats.average_order_30d, ecommerceStats.site?.currency || 'XOF')}</Text>
               </View>
               <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glass, borderRadius: 16, padding: 14 }}>
                 <Text style={{ color: colors.text, fontWeight: '800', marginBottom: 8 }}>{t('tabs_layout.produits_les_plus_ajoutes_au_panier')}</Text>

@@ -8,7 +8,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
-import { ecommerce as ecommerceApi } from '../services/api';
+import { categories as categoriesApi, ecommerce as ecommerceApi, products as productsApi } from '../services/api';
 import {
     emptyShippingSettings, listToText, newPromotion, newRate, newZone, numberOrNull, numberToText, textToList,
     type Promotion, type PromotionStats, type ShippingSettings,
@@ -52,7 +52,55 @@ function TextField({ label, value, onChange, placeholder }: {
     );
 }
 
-export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNotice }: {
+// Dates en langage clair : le commerçant choisit un jour et une heure,
+// le serveur reçoit l'instant exact. Jamais de date technique à taper.
+function toLocalInput(value?: string | null): string {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+function fromLocalInput(value: string): string | null {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function ChoiceList({ label, help, options, selected, disabled, onChange }: {
+    label: string; help: string;
+    options: Array<{ id: string; name: string }>;
+    selected: string[]; disabled: boolean;
+    onChange: (next: string[]) => void;
+}) {
+    return (
+        <fieldset className="col-span-2">
+            <legend className="text-xs font-semibold text-slate-600">{label}</legend>
+            <p className="mt-0.5 text-xs leading-5 text-slate-500">{help}</p>
+            {options.length === 0 ? (
+                <p className="mt-1 text-xs text-slate-500">Rien à choisir pour le moment.</p>
+            ) : (
+                <div className="mt-1 flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
+                    {options.map((option) => {
+                        const active = selected.includes(option.id);
+                        return (
+                            <button key={option.id} type="button" disabled={disabled} aria-pressed={active}
+                                onClick={() => onChange(active ? selected.filter((id) => id !== option.id) : [...selected, option.id])}
+                                className={`min-h-[36px] rounded-full border px-3 text-xs font-bold ${active ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 text-slate-700'}`}>
+                                {option.name}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+        </fieldset>
+    );
+}
+
+export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNotice, section = 'all' }: {
+    // 'shipping' : livraison seule (étape Livraison) ; 'promotions' : promotions
+    // seules (leur propre entrée, comme chez Shopify) ; 'all' : les deux.
+    section?: 'all' | 'shipping' | 'promotions';
     canEdit: boolean;
     readOnlyMessage?: string;
     onNotice: (tone: 'success' | 'error', message: string) => void;
@@ -66,6 +114,8 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
     const [savedSettings, setSavedSettings] = useState('');
     const [savedPromotions, setSavedPromotions] = useState('');
     const [saving, setSaving] = useState<string | null>(null);
+    const [productChoices, setProductChoices] = useState<Array<{ id: string; name: string }>>([]);
+    const [categoryChoices, setCategoryChoices] = useState<Array<{ id: string; name: string }>>([]);
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -82,6 +132,13 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
             setPromotions(promos.promotions || []);
             setSavedPromotions(JSON.stringify(promos.promotions || []));
             setStats(promoStats);
+            const [productList, categoryList] = await Promise.all([
+                productsApi.list(undefined, 0, 200).catch(() => null),
+                categoriesApi.list().catch(() => []),
+            ]);
+            const items = Array.isArray(productList) ? productList : (productList?.items || []);
+            setProductChoices(items.map((item: any) => ({ id: item.product_id, name: item.name })).filter((item: any) => item.id && item.name));
+            setCategoryChoices((categoryList || []).map((item: any) => ({ id: item.category_id, name: item.name })).filter((item: any) => item.id && item.name));
         } catch {
             setLoadError(true);
             onNotice('error', t('shipping_promos.load_error'));
@@ -138,7 +195,7 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
     return (
         <div className="space-y-3">
             {disabled && readOnlyMessage && <p className="text-sm text-slate-500">{readOnlyMessage}</p>}
-            <Section
+            {section !== 'promotions' && <Section
                 title={t('shipping_promos.shipping_title')}
                 summary={settings.enabled
                     ? t('shipping_promos.shipping_summary_on', { zones: settings.zones.length, rates: settings.rates.length })
@@ -288,9 +345,9 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
                     className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">
                     {saving === 'shipping' ? t('shipping_promos.saving') : t('shipping_promos.save_shipping')}
                 </button>
-            </Section>
+            </Section>}
 
-            <Section
+            {section !== 'shipping' && <Section
                 title={t('shipping_promos.promotions_title')}
                 summary={promotions.length
                     ? t('shipping_promos.promotions_summary', { count: promotions.length })
@@ -311,6 +368,13 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
                                     <Trash2 className="h-4 w-4" />
                                 </button>
                             </div>
+                            <p className="text-xs leading-5 text-slate-600">
+                                {promo.kind === 'free_shipping' ? 'Livraison offerte'
+                                    : promo.kind === 'percent' ? `-${promo.value ?? '…'} % sur les produits concernés`
+                                    : `-${promo.value ?? '…'} sur les produits concernés`}
+                                {promo.automatic ? ', appliquée automatiquement au panier.' : promo.code ? `, avec le code ${promo.code}.` : ', code à choisir.'}
+                                {promo.enabled ? '' : ' Promotion éteinte : vos clients ne la voient pas.'}
+                            </p>
                             <div className="grid grid-cols-2 gap-2">
                                 <label className="block text-xs font-semibold text-slate-600">
                                     {t('shipping_promos.promo_kind')}
@@ -335,18 +399,28 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
                                     <TextField label={t('shipping_promos.code')} value={promo.code || ''}
                                         onChange={(code) => patch({ code: code.toUpperCase() })} />
                                 )}
-                                <TextField label={t('shipping_promos.starts_at')} value={promo.starts_at || ''} placeholder="2026-12-20T00:00:00Z"
-                                    onChange={(starts_at) => patch({ starts_at: starts_at || null })} />
-                                <TextField label={t('shipping_promos.ends_at')} value={promo.ends_at || ''} placeholder="2026-12-31T23:59:00Z"
-                                    onChange={(ends_at) => patch({ ends_at: ends_at || null })} />
+                                <label className="block text-xs font-semibold text-slate-600">
+                                    Commence le (vide = tout de suite)
+                                    <input type="datetime-local" disabled={disabled} value={toLocalInput(promo.starts_at)}
+                                        onChange={(event) => patch({ starts_at: fromLocalInput(event.target.value) })}
+                                        className={`${inputClass} mt-1`} />
+                                </label>
+                                <label className="block text-xs font-semibold text-slate-600">
+                                    Se termine le (vide = sans fin)
+                                    <input type="datetime-local" disabled={disabled} value={toLocalInput(promo.ends_at)}
+                                        onChange={(event) => patch({ ends_at: fromLocalInput(event.target.value) })}
+                                        className={`${inputClass} mt-1`} />
+                                </label>
                                 <NumField label={t('shipping_promos.min_subtotal')} value={promo.min_subtotal} onChange={(min_subtotal) => patch({ min_subtotal })} />
                                 <NumField label={t('shipping_promos.min_quantity')} value={promo.min_quantity} onChange={(min_quantity) => patch({ min_quantity })} />
                                 <NumField label={t('shipping_promos.usage_limit_total')} value={promo.usage_limit_total} onChange={(usage_limit_total) => patch({ usage_limit_total })} />
                                 <NumField label={t('shipping_promos.usage_limit_customer')} value={promo.usage_limit_per_customer} onChange={(usage_limit_per_customer) => patch({ usage_limit_per_customer })} />
-                                <TextField label={t('shipping_promos.product_ids')} value={listToText(promo.product_ids)}
-                                    onChange={(value) => patch({ product_ids: textToList(value) })} />
-                                <TextField label={t('shipping_promos.category_ids')} value={listToText(promo.category_ids)}
-                                    onChange={(value) => patch({ category_ids: textToList(value) })} />
+                                <ChoiceList label="Produits concernés" help="Aucun produit coché et aucune catégorie cochée = toute la boutique."
+                                    options={productChoices} selected={promo.product_ids} disabled={disabled}
+                                    onChange={(product_ids) => patch({ product_ids })} />
+                                <ChoiceList label="Catégories concernées" help="Tous les produits de la catégorie sont concernés."
+                                    options={categoryChoices} selected={promo.category_ids} disabled={disabled}
+                                    onChange={(category_ids) => patch({ category_ids })} />
                             </div>
                             <div className="flex flex-wrap gap-4">
                                 <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
@@ -399,7 +473,7 @@ export default function ShippingPromotionsPanel({ canEdit, readOnlyMessage, onNo
                         ))}
                     </div>
                 )}
-            </Section>
+            </Section>}
         </div>
     );
 }

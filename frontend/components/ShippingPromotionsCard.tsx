@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
-import { ecommerce } from '../services/api';
+import { categories as categoriesApi, ecommerce, products as productsApi } from '../services/api';
 import {
   emptyShippingSettings, listToText, newPromotion, newRate, newZone, numberOrNull, numberToText, textToList,
   type Promotion, type PromotionStats, type ShippingSettings,
@@ -12,12 +12,29 @@ type Props = {
   canEdit: boolean;
   styles: Record<string, any>;
   onFeedback: (message: string, tone?: 'success' | 'error') => void;
+  // 'shipping' dans Livraison, 'promotions' dans sa propre étape, 'all' par défaut.
+  section?: 'all' | 'shipping' | 'promotions';
 };
+
+// Dates en langage clair : le commerçant écrit JJ/MM/AAAA, le serveur reçoit ISO.
+function isoToDay(iso?: string | null): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+function dayToIso(day: string, endOfDay: boolean): string | null {
+  const match = day.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!match) return null;
+  const date = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]), endOfDay ? 23 : 0, endOfDay ? 59 : 0);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
 
 // Livraison générique et promotions de la boutique, hors Boxtal et Denkma :
 // mêmes réglages que le web, sections repliées avec résumé. Le serveur valide
 // et recalcule tout ; aucun montant n'est pré-rempli.
-export default function ShippingPromotionsCard({ canEdit, styles, onFeedback }: Props) {
+export default function ShippingPromotionsCard({ canEdit, styles, onFeedback, section: onlySection = 'all' }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const [settings, setSettings] = useState<ShippingSettings>(emptyShippingSettings());
@@ -28,17 +45,24 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback }: 
   const [savedSettings, setSavedSettings] = useState('');
   const [savedPromotions, setSavedPromotions] = useState('');
   const [saving, setSaving] = useState<string | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(onlySection === 'all' ? null : onlySection);
+  const [catalogProducts, setCatalogProducts] = useState<{ product_id: string; name: string }[]>([]);
+  const [catalogCategories, setCatalogCategories] = useState<{ category_id: string; name: string }[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(false);
     try {
-      const [shipping, promos, promoStats] = await Promise.all([
+      const [shipping, promos, promoStats, productPage, categoryList] = await Promise.all([
         ecommerce.getShippingSettings(),
         ecommerce.getPromotions(),
         ecommerce.getPromotionStats().catch(() => null),
+        productsApi.list(undefined, 0, 200).catch(() => null),
+        categoriesApi.list().catch(() => []),
       ]);
+      // Sélecteurs par nom : jamais d'identifiant technique à recopier.
+      setCatalogProducts(((productPage as any)?.items || productPage || []).map((item: any) => ({ product_id: item.product_id, name: item.name })));
+      setCatalogCategories((categoryList || []).map((item: any) => ({ category_id: item.category_id, name: item.name })));
       const loadedSettings = { ...emptyShippingSettings(), ...(shipping.settings || {}) };
       setSettings(loadedSettings);
       setSavedSettings(JSON.stringify(loadedSettings));
@@ -192,7 +216,7 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback }: 
 
   return (
     <View>
-      {section(
+      {onlySection !== 'promotions' && section(
         'shipping',
         t('shipping_promos.shipping_title'),
         settings.enabled
@@ -286,7 +310,7 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback }: 
         </>,
       )}
 
-      {section(
+      {onlySection !== 'shipping' && section(
         'promotions',
         t('shipping_promos.promotions_title'),
         promotions.length ? t('shipping_promos.promotions_summary', { count: promotions.length }) : t('shipping_promos.none'),
@@ -310,14 +334,46 @@ export default function ShippingPromotionsCard({ canEdit, styles, onFeedback }: 
                 )}
                 {toggle(t('shipping_promos.automatic'), promo.automatic, (automatic) => patch({ automatic, code: automatic ? null : promo.code || '' }))}
                 {!promo.automatic && field(t('shipping_promos.code'), promo.code || '', (code) => patch({ code: code.toUpperCase() }))}
-                {field(t('shipping_promos.starts_at'), promo.starts_at || '', (starts_at) => patch({ starts_at: starts_at || null }), '2026-12-20T00:00:00Z')}
-                {field(t('shipping_promos.ends_at'), promo.ends_at || '', (ends_at) => patch({ ends_at: ends_at || null }), '2026-12-31T23:59:00Z')}
+                {field('Commence le (vide = tout de suite)', isoToDay(promo.starts_at), (day) => patch({ starts_at: dayToIso(day, false) }), 'JJ/MM/AAAA')}
+                {field('Se termine le (vide = sans fin)', isoToDay(promo.ends_at), (day) => patch({ ends_at: dayToIso(day, true) }), 'JJ/MM/AAAA')}
                 {numField(t('shipping_promos.min_subtotal'), promo.min_subtotal, (min_subtotal) => patch({ min_subtotal }))}
                 {numField(t('shipping_promos.min_quantity'), promo.min_quantity, (min_quantity) => patch({ min_quantity }))}
                 {numField(t('shipping_promos.usage_limit_total'), promo.usage_limit_total, (usage_limit_total) => patch({ usage_limit_total }))}
                 {numField(t('shipping_promos.usage_limit_customer'), promo.usage_limit_per_customer, (usage_limit_per_customer) => patch({ usage_limit_per_customer }))}
-                {field(t('shipping_promos.product_ids'), listToText(promo.product_ids), (value) => patch({ product_ids: textToList(value) }))}
-                {field(t('shipping_promos.category_ids'), listToText(promo.category_ids), (value) => patch({ category_ids: textToList(value) }))}
+                <Text style={styles.settingDesc}>Produits concernés (aucun coché = toute la boutique)</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                  {catalogProducts.map((item) => {
+                    const checked = promo.product_ids.includes(item.product_id);
+                    return (
+                      <TouchableOpacity key={item.product_id} disabled={!canEdit}
+                        onPress={() => patch({ product_ids: checked ? promo.product_ids.filter((id) => id !== item.product_id) : [...promo.product_ids, item.product_id] })}
+                        style={[styles.chip, { minHeight: 44, justifyContent: 'center' }, checked && { borderColor: colors.primary, backgroundColor: colors.primary + '20' }]}>
+                        <Text style={[styles.chipText, checked && { color: colors.primary }]}>{checked ? '✓ ' : ''}{item.name}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                <Text style={styles.settingDesc}>Catégories concernées (aucune cochée = toute la boutique)</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                  {catalogCategories.map((item) => {
+                    const checked = promo.category_ids.includes(item.category_id);
+                    return (
+                      <TouchableOpacity key={item.category_id} disabled={!canEdit}
+                        onPress={() => patch({ category_ids: checked ? promo.category_ids.filter((id) => id !== item.category_id) : [...promo.category_ids, item.category_id] })}
+                        style={[styles.chip, { minHeight: 44, justifyContent: 'center' }, checked && { borderColor: colors.primary, backgroundColor: colors.primary + '20' }]}>
+                        <Text style={[styles.chipText, checked && { color: colors.primary }]}>{checked ? '✓ ' : ''}{item.name}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                <Text style={[styles.settingDesc, { marginBottom: 8 }]}>
+                  {promo.kind === 'free_shipping' ? 'Livraison offerte'
+                    : promo.kind === 'percent' ? `-${promo.value ?? '?'} %`
+                    : `-${promo.value ?? '?'} sur la commande`}
+                  {promo.automatic ? ', appliquée automatiquement' : promo.code ? `, avec le code ${promo.code}` : ', code à créer'}
+                  {promo.product_ids.length || promo.category_ids.length ? ', sur la sélection cochée' : ', sur toute la boutique'}
+                  {promo.ends_at ? `, jusqu'au ${isoToDay(promo.ends_at)}` : ''}.
+                </Text>
                 {toggle(t('shipping_promos.combinable'), promo.combinable, (combinable) => patch({ combinable }))}
                 {toggle(t('shipping_promos.rate_enabled'), promo.enabled, (enabled) => patch({ enabled }))}
                 {promo.usage_count != null && (

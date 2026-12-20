@@ -96,7 +96,7 @@ export type BoxtalStatus = {
 export type BoxtalSettingsPayload = {
   enabled: boolean;
   sender: Required<{ [K in keyof BoxtalSender]: string }>;
-  parcel: { weight_kg: number; length_cm: number; width_cm: number; height_cm: number; content_category: string };
+  parcel: { weight_kg: number | null; length_cm: number | null; width_cm: number | null; height_cm: number | null; content_category: string };
   offers: string[];
   grids: BoxtalGrids;
   free_shipping_threshold: number | null;
@@ -349,10 +349,10 @@ export function boxtalSettingsPayload(draft: BoxtalSettingsDraft): BoxtalSetting
       country: sender.country.trim().toUpperCase(),
     },
     parcel: {
-      weight_kg: parseDecimal(draft.parcel.weight_kg) || 0,
-      length_cm: parseDecimal(draft.parcel.length_cm) || 0,
-      width_cm: parseDecimal(draft.parcel.width_cm) || 0,
-      height_cm: parseDecimal(draft.parcel.height_cm) || 0,
+      weight_kg: parseDecimal(draft.parcel.weight_kg),
+      length_cm: parseDecimal(draft.parcel.length_cm),
+      width_cm: parseDecimal(draft.parcel.width_cm),
+      height_cm: parseDecimal(draft.parcel.height_cm),
       content_category: draft.parcel.content_category.trim(),
     },
     offers: [...draft.offers],

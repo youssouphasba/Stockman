@@ -27,7 +27,7 @@ export default function DenkmaSettingsPanel({ canEdit, readOnlyMessage, onNotice
 }) {
     const { confirm: confirmDialog } = useFeedback();
     const [state, setState] = useState<DenkmaConnection | null>(null);
-    const [weight, setWeight] = useState('1');
+    const [weight, setWeight] = useState('');
     const [category, setCategory] = useState<'small' | 'large'>('small');
     const [busy, setBusy] = useState(false);
 
@@ -35,7 +35,7 @@ export default function DenkmaSettingsPanel({ canEdit, readOnlyMessage, onNotice
         try {
             const next = await ecommerceApi.getDenkma();
             setState(next);
-            setWeight(String(next.weight_kg ?? 1));
+            setWeight(next.weight_kg == null ? '' : String(next.weight_kg));
             setCategory(next.parcel_category || 'small');
         } catch {
             setState(null);

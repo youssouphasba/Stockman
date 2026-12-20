@@ -154,6 +154,8 @@ class DenkmaServiceTests(unittest.TestCase):
         start = run(self.service.start_connection(self.account()))
         state = parse_qs(urlsplit(start["url"]).query)["state"][0]
         run(self.service.finish_connection("code-denkma-usage-unique-0001", state))
+        # Colis habituel saisi par le commerçant : aucun poids n'est inventé.
+        run(self.service.update_settings(self.account(), weight_kg=1.0, parcel_category="small"))
         return start
 
     def test_connection_seals_the_key_and_is_single_use(self):
@@ -482,7 +484,7 @@ class DenkmaSignupTests(DenkmaServiceTests):
         self.assertIn("dès la validation", status["problem"])
         # Les clients écrivent leur adresse tant que Denkma n'a pas validé le commerce.
         self.api.fail.update({"floor:home_to_home": self.api.fail["shop"], "floor:home_to_relay": self.api.fail["shop"]})
-        self.assertEqual(run(self.service.delivery_options(self.account())), {"modes": []})
+        self.assertEqual(run(self.service.delivery_options(self.account()))["modes"], [])
 
     def test_signup_refusals(self):
         with self.assertRaises(DenkmaError) as ctx:

@@ -15,7 +15,7 @@ import { orderAttribution, trackCommerce } from './marketing';
 import { customerToken } from './CustomerAccount';
 
 export type CartLine = { key: string; product: StorefrontProduct; quantity: number };
-export type OrderForm = { name: string; phone: string; email: string; address: string; notes: string };
+export type OrderForm = { name: string; phone: string; email: string; address: string; notes: string; termsAccepted?: boolean };
 export type ContactForm = { name: string; phone: string; email: string; company: string; subject: string; message: string };
 type SubmitState = { submitting: boolean; error: string | null; success: string | null };
 
@@ -115,6 +115,17 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
     }, []);
 
     const lines = useMemo(() => Object.values(cart), [cart]);
+    // Poids réel du panier : null si un produit n'est pas pesé (aucun poids inventé).
+    const cartWeightKg = useMemo(() => {
+        if (lines.length === 0) return null;
+        let totalWeight = 0;
+        for (const line of lines) {
+            const weight = line.product.weight_kg;
+            if (weight == null || !(weight > 0)) return null;
+            totalWeight += weight * line.quantity;
+        }
+        return Math.round(totalWeight * 1000) / 1000;
+    }, [lines]);
     const total = useMemo(() => lines.reduce((sum, line) => sum + line.product.selling_price * line.quantity, 0), [lines]);
     const count = useMemo(() => lines.reduce((sum, line) => sum + line.quantity, 0), [lines]);
 
@@ -131,6 +142,15 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
         }
         if (!form.name.trim()) {
             setOrder({ ...IDLE, error: "Indiquez votre nom complet avant d'envoyer la commande." });
+            return false;
+        }
+        if (!form.phone.trim() && !form.email.trim()
+            && !(delivery && 'boxtal' in delivery && (delivery.boxtal.address.phone || delivery.boxtal.address.email))) {
+            setOrder({ ...IDLE, error: "Indiquez votre numéro de téléphone ou votre e-mail : la boutique en a besoin pour confirmer votre commande." });
+            return false;
+        }
+        if (payload?.site.terms_published && !form.termsAccepted) {
+            setOrder({ ...IDLE, error: "Lisez et acceptez les conditions de vente de la boutique avant d'envoyer la commande." });
             return false;
         }
         if (delivery && 'boxtal' in delivery) {
@@ -155,6 +175,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                     ? [delivery.boxtal.address.number, delivery.boxtal.address.street, delivery.boxtal.address.postal_code, delivery.boxtal.address.city, delivery.boxtal.address.country].filter(Boolean).join(' ')
                     : null),
                 notes: form.notes.trim() || null,
+                terms_accepted: Boolean(form.termsAccepted),
                 items: lines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity })),
                 ...(delivery ? { delivery: 'boxtal' in delivery ? delivery.boxtal : 'merchant' in delivery ? { provider: 'merchant', option_id: delivery.merchant.option_id, destination: delivery.merchant.destination } : { provider: 'denkma', destination_session_id: delivery.destination_session_id } } : {}),
                 ...(promoCode ? { promo_code: promoCode } : {}),
@@ -209,7 +230,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
             setOrder({ ...IDLE, error: error instanceof Error && error.message ? error.message : "Impossible d'envoyer la commande." });
             return false;
         }
-    }, [count, lines, payload?.site.currency, payload?.site.payment, placeOrder, preview, slug, startStripeCheckout, total]);
+    }, [count, lines, payload?.site.currency, payload?.site.payment, payload?.site.terms_published, placeOrder, preview, slug, startStripeCheckout, total]);
 
     const submitContact = useCallback(async (form: ContactForm) => {
         if (preview) {
@@ -236,7 +257,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
         }
     }, [preview, slug]);
 
-    return { cart, lines, total, count, addToCart, updateQuantity, clearCart, restoreCart, order, submitOrder, contact, submitContact, placedOrder };
+    return { cart, lines, total, count, cartWeightKg, addToCart, updateQuantity, clearCart, restoreCart, order, submitOrder, contact, submitContact, placedOrder };
 }
 
 export type StorefrontCommerce = ReturnType<typeof useStorefrontCommerce>;

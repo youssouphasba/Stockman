@@ -126,6 +126,7 @@ import ecommerce_reservation
 import ecommerce_shipping
 import ecommerce_promotions
 import ecommerce_collections
+import ecommerce_readiness
 import ecommerce_customer_accounts
 from ecommerce_customer_accounts import CustomerAccountError, CustomerAccountsService
 import product_variants
@@ -1912,6 +1913,10 @@ class EcommerceSiteInfo(BaseModel):
     show_out_of_stock_products: bool = False
     # Activé par défaut : les boutiques existantes gardent le nombre affiché tant que le commerçant ne le masque pas.
     show_stock_quantity: bool = True
+    # Checklist de mise en ligne calculée par le serveur (produits, paiement,
+    # livraison, conditions, coordonnées) et frais Stripe vérifiés si connus.
+    readiness: Optional[Dict[str, Any]] = None
+    stripe_fees: Optional[Dict[str, Any]] = None
 
 
 class EcommerceSiteUpdate(BaseModel):
@@ -2085,6 +2090,9 @@ class PublicEcommerceOrderCreate(BaseModel):
     promo_code: Optional[str] = Field(default=None, max_length=40)
     # Choix du client quand la boutique affiche un compte Wave ou Orange Money ; absent sur une page ouverte avant le réglage.
     payment_method: Optional[Literal["wave", "orange_money", "on_delivery", "stripe"]] = None
+    # Acceptation des conditions de vente publiées par la boutique : exigée
+    # quand la boutique les a publiées, datée et rattachée à leur version.
+    terms_accepted: bool = False
     # Provenance de la visite (UTM et référent) et session boutique, pour le suivi du commerçant.
     attribution: Optional[PublicAttribution] = None
     session_id: Optional[str] = Field(default=None, max_length=80, pattern="^[A-Za-z0-9_-]+$")
@@ -2139,10 +2147,11 @@ class EcommerceBoxtalSender(BaseModel):
 
 
 class EcommerceBoxtalParcel(BaseModel):
-    weight_kg: float = Field(default=1.0, gt=0, le=200)
-    length_cm: float = Field(default=30.0, gt=0, le=300)
-    width_cm: float = Field(default=20.0, gt=0, le=300)
-    height_cm: float = Field(default=10.0, gt=0, le=300)
+    # Colis habituel saisi par le commerçant : aucun poids ni dimension inventés.
+    weight_kg: Optional[float] = Field(default=None, gt=0, le=200)
+    length_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    width_cm: Optional[float] = Field(default=None, gt=0, le=300)
+    height_cm: Optional[float] = Field(default=None, gt=0, le=300)
     content_category: Optional[str] = Field(default=None, max_length=80)
 
 
@@ -2515,9 +2524,10 @@ async def denkma_order_events(request: Request, hook_id: str = Path(..., min_len
 
 
 @app.get("/api/public/ecommerce/{slug}/delivery")
-async def public_ecommerce_delivery_options(slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$")):
+async def public_ecommerce_delivery_options(slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+                                            weight_kg: Optional[float] = Query(default=None, gt=0, le=1000)):
     account_doc = await get_public_denkma_account(slug)
-    return await run_denkma_operation(ecommerce_denkma_service.delivery_options(account_doc))
+    return await run_denkma_operation(ecommerce_denkma_service.delivery_options(account_doc, weight_kg=weight_kg))
 
 
 @app.post("/api/public/ecommerce/{slug}/delivery/session")
@@ -2533,9 +2543,10 @@ async def public_ecommerce_delivery_session_state(
     request: Request,
     slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
     session_id: str = Path(..., pattern="^[A-Za-z0-9_-]{3,80}$"),
+    weight_kg: Optional[float] = Query(default=None, gt=0, le=1000),
 ):
     account_doc = await get_public_denkma_account(slug)
-    return await run_denkma_operation(ecommerce_denkma_service.destination_quote(account_doc, session_id))
+    return await run_denkma_operation(ecommerce_denkma_service.destination_quote(account_doc, session_id, weight_kg=weight_kg))
 
 
 async def run_boxtal_operation(operation):
@@ -2545,7 +2556,8 @@ async def run_boxtal_operation(operation):
         raise HTTPException(status_code=exc.status, detail=exc.message, headers={"X-Error-Code": exc.code})
 
 
-async def _boxtal_checkout(account_doc: Dict[str, Any], payload: Any, items_total: float) -> Dict[str, Any]:
+async def _boxtal_checkout(account_doc: Dict[str, Any], payload: Any, items_total: float,
+                           weight_kg: Any = None) -> Dict[str, Any]:
     choice = payload.delivery.model_dump() if payload.delivery else {}
     address = choice.get("address") or {}
     # Le téléphone et l'e-mail de l'adresse servent aussi de coordonnées du client.
@@ -2554,7 +2566,7 @@ async def _boxtal_checkout(account_doc: Dict[str, Any], payload: Any, items_tota
     if not payload.customer_email and address.get("email"):
         payload.customer_email = address["email"]
     policy = await ecommerce_boxtal_service.platform_offers_policy()
-    return ecommerce_boxtal_service.checkout_delivery(account_doc, choice, items_total, policy)
+    return ecommerce_boxtal_service.checkout_delivery(account_doc, choice, items_total, policy, weight_kg=weight_kg)
 
 
 @app.post("/api/public/ecommerce/boxtal/events/{hook_id}")
@@ -2568,10 +2580,11 @@ async def boxtal_order_events(request: Request, hook_id: str = Path(..., min_len
 
 
 @app.get("/api/public/ecommerce/{slug}/boxtal/options")
-async def public_ecommerce_boxtal_options(slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$")):
+async def public_ecommerce_boxtal_options(slug: str = Path(..., pattern="^[a-z0-9-]{2,80}$"),
+                                         weight_kg: Optional[float] = Query(default=None, gt=0, le=200)):
     account_doc = await get_public_denkma_account(slug)
     policy = await ecommerce_boxtal_service.platform_offers_policy()
-    return ecommerce_boxtal_service.public_options(account_doc, policy)
+    return ecommerce_boxtal_service.public_options(account_doc, policy, weight_kg=weight_kg)
 
 
 @app.post("/api/public/ecommerce/{slug}/boxtal/parcel-points")
@@ -3366,6 +3379,7 @@ async def _checkout_lines(owner_id: str, store_id: str, items: List[PublicEcomme
             "user_id": owner_id,
             "store_id": store_id,
             "is_active": {"$ne": False},
+            "online_status": {"$ne": "draft"},
         },
         {"_id": 0},
     ).to_list(len(requested_product_ids))
@@ -3598,6 +3612,24 @@ async def create_public_ecommerce_order(
         storefront_customer = await require_storefront_customer(account_doc, authorization)
     if not payload.items:
         raise HTTPException(status_code=400, detail="Le panier est vide")
+    # Minimum pour traiter la commande : un moyen de joindre le client.
+    # L'adresse Boxtal peut le fournir ; elle est relue plus bas, donc le
+    # contrôle accepte aussi les coordonnées de l'adresse de livraison.
+    _boxtal_address = (payload.delivery.address.model_dump()
+                       if payload.delivery and payload.delivery.provider == "boxtal" and payload.delivery.address else {})
+    if not (payload.customer_phone or "").strip() and not payload.customer_email \
+            and not (_boxtal_address.get("phone") or "").strip() and not (_boxtal_address.get("email") or "").strip():
+        raise HTTPException(
+            status_code=422,
+            detail="Indiquez votre numéro de téléphone ou votre e-mail : la boutique en a besoin pour confirmer votre commande.")
+    # Conditions de vente publiées : acceptation explicite obligatoire.
+    _terms = ecommerce_collections.policies_of(account_doc).get("terms") or {}
+    terms_published = bool(_terms.get("enabled") is True and str(_terms.get("body") or "").strip()
+                           and not ecommerce_collections.policy_placeholder(_terms.get("body")))
+    if terms_published and payload.terms_accepted is not True:
+        raise HTTPException(
+            status_code=422,
+            detail="Lisez et acceptez les conditions de vente de la boutique avant d'envoyer la commande.")
     try:
         # Le client paie avec les moyens proposés par le commerçant. Le paiement à la
         # livraison, seulement s'il l'a activé, est retiré quand personne ne peut encaisser
@@ -3630,7 +3662,8 @@ async def create_public_ecommerce_order(
     delivery = None
     if payload.delivery and payload.delivery.provider == "boxtal":
         # Frais calculés côté serveur d'après la grille du commerçant et le total des articles.
-        delivery = await run_boxtal_operation(_boxtal_checkout(account_doc, payload, total_amount))
+        delivery = await run_boxtal_operation(_boxtal_checkout(
+            account_doc, payload, total_amount, weight_kg=checkout["total_weight_kg"]))
     elif payload.delivery and payload.delivery.provider == "merchant":
         # Livraison générique : mode recalculé pour la destination, refusé s'il n'est pas proposé.
         destination = payload.delivery.destination.model_dump() if payload.delivery.destination else {}
@@ -3646,7 +3679,9 @@ async def create_public_ecommerce_order(
     elif payload.delivery:
         if not payload.delivery.destination_session_id:
             raise HTTPException(status_code=422, detail="Choisissez votre position ou votre point relais avant d'envoyer la commande.")
-        delivery = await run_denkma_operation(ecommerce_denkma_service.checkout_delivery(account_doc, payload.delivery.destination_session_id, payload.customer_phone))
+        delivery = await run_denkma_operation(ecommerce_denkma_service.checkout_delivery(
+            account_doc, payload.delivery.destination_session_id, payload.customer_phone,
+            weight_kg=checkout["total_weight_kg"]))
     elif ecommerce_shipping.offered(account_doc):
         # Livraison générique activée par le commerçant : le client choisit un mode proposé
         # (retrait, local, zone) ou Boxtal/Denkma quand ils coexistent. Aucun mode deviné.
@@ -3700,6 +3735,10 @@ async def create_public_ecommerce_order(
             or None
         ),
         "notes": (payload.notes or "").strip() or None,
+        # Preuve d'acceptation des conditions publiées : date et version acceptée.
+        "terms_accepted_at": now if terms_published else None,
+        "terms_version": _terms.get("updated_at") if terms_published else None,
+        "total_weight_kg": checkout["total_weight_kg"],
         "items": order_items,
         "total_amount": total_amount,
         "subtotal_amount": total_amount,
@@ -4989,6 +5028,9 @@ class Product(BaseModel):
     compare_at_price: Optional[float] = None
     # Gabarit de fiche produit de la boutique en ligne : default ou alternate.
     template: Literal["default", "alternate"] = "default"
+    # Boutique en ligne : « online » visible des clients, « draft » brouillon
+    # invisible en ligne mais toujours vendable en caisse (is_active séparé).
+    online_status: Literal["online", "draft"] = "online"
     weight_kg: Optional[float] = None
     min_stock: float = 0
     max_stock: float = 100
@@ -5040,6 +5082,7 @@ class ProductCreate(BaseModel):
     compare_at_price: Optional[float] = Field(default=None, ge=0)
     # Gabarit de fiche produit de la boutique en ligne : default ou alternate.
     template: Literal["default", "alternate"] = "default"
+    online_status: Literal["online", "draft"] = "online"
     weight_kg: Optional[float] = Field(default=None, ge=0)
     min_stock: float = Field(default=0, ge=0)
     max_stock: float = Field(default=100, ge=0)
@@ -5082,6 +5125,7 @@ class ProductUpdate(BaseModel):
     compare_at_price: Optional[float] = Field(default=None, ge=0)
     # Gabarit de fiche produit de la boutique en ligne : default ou alternate.
     template: Optional[Literal["default", "alternate"]] = None
+    online_status: Optional[Literal["online", "draft"]] = None
     weight_kg: Optional[float] = Field(default=None, ge=0)
     min_stock: Optional[float] = Field(default=None, ge=0)
     max_stock: Optional[float] = Field(default=None, ge=0)
@@ -7069,6 +7113,28 @@ async def build_unique_ecommerce_slug(seed: Optional[str], owner_id: str) -> str
         suffix += 1
 
 
+async def ecommerce_readiness_state(owner_id: str, store_id: Optional[str],
+                                    account_doc: Dict[str, Any]) -> Dict[str, Any]:
+    """Checklist de mise en ligne depuis l'état réel : produits en ligne
+    commandables, paiement, livraison, conditions publiées, coordonnées."""
+    query: Dict[str, Any] = {
+        "user_id": owner_id, "is_active": {"$ne": False}, "online_status": {"$ne": "draft"},
+        "$and": [
+            {"$or": [{"selling_price": {"$gt": 0}}, {"variants.selling_price": {"$gt": 0}}]},
+            {"$or": [{"quantity": {"$gt": 0}}, {"variants.quantity": {"$gt": 0}}]},
+        ],
+    }
+    if store_id:
+        query["store_id"] = store_id
+    online_products = await db.products.count_documents(query)
+    return ecommerce_readiness.readiness(
+        account_doc, online_products=online_products,
+        boxtal_offered=ecommerce_boxtal_service.offered(
+            account_doc, await ecommerce_boxtal_service.platform_offers_policy()),
+        denkma_offered=ecommerce_denkma_service.offered(account_doc),
+    )
+
+
 async def ensure_ecommerce_site_for_owner(owner_id: str, store_id: Optional[str] = None) -> Dict[str, Any]:
     owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
     if not owner_doc:
@@ -7177,6 +7243,7 @@ async def ensure_ecommerce_site_for_owner(owner_id: str, store_id: Optional[str]
         **ecommerce_reservation.settings_view(account_doc),
         "show_out_of_stock_products": bool(account_doc.get("ecommerce_show_out_of_stock_products") is True),
         "show_stock_quantity": account_doc.get("ecommerce_show_stock_quantity") is not False,
+        "readiness": await ecommerce_readiness_state(owner_id, resolved_store_id, account_doc),
     }
 
 
@@ -7339,6 +7406,9 @@ async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any
             "payment_instructions": account_doc.get("ecommerce_payment_instructions"),
             # Comptes Wave et Orange Money du commerçant, paiement à la livraison ; None : seules les consignes écrites s'affichent.
             "payment": ecommerce_payment.public_options(account_doc),
+            # Conditions de vente publiées : le client doit les accepter pour commander.
+            "terms_published": "terms" in ecommerce_collections.public_policies_view(
+                ecommerce_collections.policies_of(account_doc)),
             "show_out_of_stock_products": bool(account_doc.get("ecommerce_show_out_of_stock_products") is True),
             "show_stock_quantity": account_doc.get("ecommerce_show_stock_quantity") is not False,
             # Le client choisit alors sa position ou un point relais Denkma au lieu d'écrire une adresse.
@@ -24928,6 +24998,20 @@ async def update_ecommerce_site(data: EcommerceSiteUpdate, request: Request, use
         updates["ecommerce_show_out_of_stock_products"] = bool(data.show_out_of_stock_products)
     if data.show_stock_quantity is not None:
         updates["ecommerce_show_stock_quantity"] = bool(data.show_stock_quantity)
+    # Mise en ligne d'une boutique encore fermée : la checklist doit être
+    # complète (produits, paiement, livraison, conditions, coordonnées).
+    # Une boutique déjà en ligne n'est jamais refermée par ce contrôle.
+    if data.enabled is True and account_doc.get("ecommerce_enabled") is not True:
+        merged = {**account_doc, **updates}
+        state = await ecommerce_readiness_state(
+            owner_id, data.store_id or site.get("store_id"), merged)
+        if not state["ready"]:
+            raise HTTPException(
+                status_code=422,
+                detail=("Votre boutique n'est pas encore prête à vendre. Il manque : "
+                        f"{ecommerce_readiness.missing_labels(state)}. "
+                        "Complétez ces points dans les réglages de la boutique, puis mettez-la en ligne."),
+            )
     if len(updates) > 1 and account_doc:
         presentation = {field: updates[field] for field in LEGACY_SETTINGS_TO_THEME if field in updates}
         if presentation:
@@ -25210,6 +25294,31 @@ async def update_ecommerce_promotions(data: EcommercePromotionsRequest, request:
         promotions = ecommerce_promotions.normalize_promotions(data.promotions)
     except ecommerce_promotions.PromoError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
+    # Produits et catégories choisis : ils doivent exister dans cette boutique.
+    # Une référence inconnue (ancienne saisie libre, faute de frappe) refuse
+    # l'enregistrement au lieu de créer une promotion qui ne s'applique jamais.
+    wanted_products = sorted({pid for promo in promotions for pid in promo.get("product_ids") or []})
+    wanted_categories = sorted({cid for promo in promotions for cid in promo.get("category_ids") or []})
+    if wanted_products or wanted_categories:
+        owner_id = get_owner_id(user)
+        if wanted_products:
+            found = await db.products.find(
+                {"user_id": owner_id, "product_id": {"$in": wanted_products}},
+                {"_id": 0, "product_id": 1}).to_list(len(wanted_products))
+            unknown = [pid for pid in wanted_products if pid not in {row.get("product_id") for row in found}]
+            if unknown:
+                raise HTTPException(status_code=422, detail=(
+                    "Cette promotion vise un produit introuvable dans votre boutique. "
+                    "Choisissez les produits dans la liste proposée, puis enregistrez à nouveau."))
+        if wanted_categories:
+            found = await db.categories.find(
+                {"user_id": owner_id, "category_id": {"$in": wanted_categories}},
+                {"_id": 0, "category_id": 1}).to_list(len(wanted_categories))
+            unknown = [cid for cid in wanted_categories if cid not in {row.get("category_id") for row in found}]
+            if unknown:
+                raise HTTPException(status_code=422, detail=(
+                    "Cette promotion vise une catégorie introuvable dans votre boutique. "
+                    "Choisissez les catégories dans la liste proposée, puis enregistrez à nouveau."))
     await db.business_accounts.update_one(
         {"account_id": account_doc["account_id"]},
         {"$set": {"ecommerce_promotions": promotions, "updated_at": datetime.now(timezone.utc)}},
@@ -26785,7 +26894,8 @@ async def get_ecommerce_stats(days: int = Query(30, ge=1, le=365),
     pending_orders = await db.ecommerce_orders.count_documents({**base_order_query, "status": "pending"})
     confirmed_orders = await db.ecommerce_orders.count_documents({**base_order_query, "status": {"$in": ["confirmed", "delivered"]}})
     cancelled_orders = await db.ecommerce_orders.count_documents({**base_order_query, "status": "cancelled"})
-    catalog_query: Dict[str, Any] = {"user_id": owner_id, "is_active": {"$ne": False}, "selling_price": {"$gt": 0}}
+    catalog_query: Dict[str, Any] = {"user_id": owner_id, "is_active": {"$ne": False},
+                                     "online_status": {"$ne": "draft"}, "selling_price": {"$gt": 0}}
     if store_id:
         catalog_query["store_id"] = store_id
     catalog_products = await db.products.count_documents(catalog_query)
@@ -26823,12 +26933,13 @@ async def get_ecommerce_stats(days: int = Query(30, ge=1, le=365),
     account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0, "account_id": 1}) or {}
     abandoned_open = await db.ecommerce_abandoned_carts.count_documents(
         {"account_id": account_doc.get("account_id"), "status": "open",
-         "created_at": {"$gte": start_30d}}) if account_doc.get("account_id") else 0
+         "created_at": {"$gte": start_30d}}) if account_doc.get("account_id") else None
     reviews_pending = await db.ecommerce_product_reviews.count_documents(
-        {"account_id": account_doc.get("account_id"), "status": "pending"}) if account_doc.get("account_id") else 0
+        {"account_id": account_doc.get("account_id"), "status": "pending"}) if account_doc.get("account_id") else None
 
-    conversion_rate_30d = round((kept_orders_30d / visits_30d) * 100, 2) if visits_30d else 0
-    cart_to_order_rate_30d = round((kept_orders_30d / add_to_cart_30d) * 100, 2) if add_to_cart_30d else 0
+    # Inconnu n'est pas zéro : sans visite ni panier, le taux n'existe pas (None).
+    conversion_rate_30d = round((kept_orders_30d / visits_30d) * 100, 2) if visits_30d else None
+    cart_to_order_rate_30d = round((kept_orders_30d / add_to_cart_30d) * 100, 2) if add_to_cart_30d else None
 
     return {
         "site": site,
@@ -26853,7 +26964,7 @@ async def get_ecommerce_stats(days: int = Query(30, ge=1, le=365),
         "to_collect_amount": flow["to_collect"]["amount"],
         "to_collect_orders": flow["to_collect"]["count"],
         "delivery_transit_30d": flow["delivery_transit"]["amount"],
-        "average_order_30d": round(flow["ordered"]["amount"] / kept_orders_30d, 2) if kept_orders_30d else 0,
+        "average_order_30d": round(flow["ordered"]["amount"] / kept_orders_30d, 2) if kept_orders_30d else None,
         "conversion_rate_30d": conversion_rate_30d,
         "cart_to_order_rate_30d": cart_to_order_rate_30d,
         "catalog_products": catalog_products,

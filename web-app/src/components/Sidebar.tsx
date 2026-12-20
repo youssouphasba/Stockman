@@ -478,10 +478,14 @@ export default function Sidebar({
         return () => window.removeEventListener('ecommerce:open-stats', open);
     }, []);
 
-    const openEcommerceSettings = () => {
+    // Entrées principales de la boutique, comme chez Shopify : Boutique,
+    // Commandes, Promotions, Marketing et Statistiques se trouvent sans
+    // fouiller les réglages, même avant la mise en ligne.
+    const openEcommerceSettings = (step?: string) => {
         setEcommerceMenuOpen(false);
         if (typeof window !== 'undefined') {
             window.sessionStorage.setItem('settings:target-section', 'ecommerce');
+            if (step) window.sessionStorage.setItem('settings:ecommerce-step', step);
         }
         handleTabClick('settings');
         window.setTimeout(() => window.dispatchEvent(new Event('settings:open-ecommerce')), 0);
@@ -677,7 +681,7 @@ export default function Sidebar({
                     </button>
                 </div>
 
-                {hasOperationalAccess && user?.role !== 'supplier' && ecommerceSite?.enabled && (
+                {hasOperationalAccess && user?.role !== 'supplier' && (
                     <div className="relative mb-4">
                         <button
                             type="button"
@@ -686,23 +690,40 @@ export default function Sidebar({
                             className="flex w-full items-center gap-3 rounded-2xl border border-primary/25 bg-primary/10 px-4 py-3 text-left text-primary transition-all hover:bg-primary/15 disabled:opacity-60"
                         >
                             <Globe size={17} className="shrink-0" />
-                            <span className="flex-1 text-sm font-black">E-com</span>
+                            <span className="flex-1 text-sm font-black">Boutique en ligne</span>
+                            <span className="text-[11px] font-bold text-slate-400">{ecommerceSite?.enabled ? 'En ligne' : 'Hors ligne'}</span>
                             <ChevronDown size={14} />
                         </button>
                         {ecommerceMenuOpen && (
                             <div className="absolute left-0 right-0 top-full z-30 mt-2 rounded-2xl border border-white/10 bg-surface p-2 shadow-2xl">
-                                <button type="button" onClick={openEcommerceSite} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
+                                <button type="button" onClick={() => openEcommerceSettings()} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
                                     <Globe size={16} className="text-primary" />
-                                    Voir le site
+                                    Boutique : prête à vendre
+                                </button>
+                                {ecommerceSite?.enabled && (
+                                    <button type="button" onClick={() => { setEcommerceMenuOpen(false); handleTabClick('orders'); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
+                                        <ClipboardList size={16} className="text-primary" />
+                                        Commandes en ligne
+                                    </button>
+                                )}
+                                <button type="button" onClick={() => openEcommerceSettings('promotions')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
+                                    <CreditCard size={16} className="text-primary" />
+                                    Promotions
+                                </button>
+                                <button type="button" onClick={() => openEcommerceSettings('marketing')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
+                                    <TrendingUp size={16} className="text-primary" />
+                                    Marketing
                                 </button>
                                 <button type="button" onClick={openEcommerceStats} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
                                     <BarChart3 size={16} className="text-primary" />
-                                    Voir les statistiques E-com
+                                    Statistiques
                                 </button>
-                                <button type="button" onClick={openEcommerceSettings} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
-                                    <Settings size={16} className="text-primary" />
-                                    Paramètres E-com
-                                </button>
+                                {ecommerceSite?.enabled && (
+                                    <button type="button" onClick={openEcommerceSite} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/5">
+                                        <Globe size={16} className="text-primary" />
+                                        Voir le site
+                                    </button>
+                                )}
                             </div>
                         )}
                     </div>

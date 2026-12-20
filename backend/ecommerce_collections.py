@@ -58,6 +58,18 @@ POLICY_DEFAULT_TITLES = {
 }
 
 _TEMPLATE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,59}$")
+# Texte encore à écrire par le commerçant : jamais publiable, même activé.
+# « [À compléter] », « à compléter », « TODO », « XXX », « lorem ipsum »…
+_PLACEHOLDER_RE = re.compile(
+    r"(\[\s*à\s+compléter\s*\]|\bà\s+compléter\b|\[\s*a\s+completer\s*\]"
+    r"|\btodo\b|\bxxx+\b|lorem\s+ipsum|\[\s*\.\.\.\s*\])",
+    re.IGNORECASE,
+)
+
+
+def policy_placeholder(body: Any) -> bool:
+    """Vrai si le texte contient encore un passage à compléter."""
+    return bool(_PLACEHOLDER_RE.search(str(body or "")))
 _LIGATURES = {"œ": "oe", "æ": "ae", "ß": "ss"}
 
 
@@ -257,6 +269,10 @@ def normalize_policies(
         if enabled and not body:
             raise CollectionError(
                 422, f"Saisissez le texte de « {title} » avant de l'afficher sur la boutique.")
+        if enabled and policy_placeholder(body):
+            raise CollectionError(
+                422, f"« {title} » contient encore un passage « à compléter » : "
+                     "remplacez-le par vos vraies conditions avant de l'afficher sur la boutique.")
         policy: Dict[str, Any] = {"title": title, "body": body, "enabled": enabled}
         before = (previous or {}).get(key) if isinstance((previous or {}).get(key), Mapping) else None
         if before is not None and all(before.get(field) == value for field, value in policy.items()):
@@ -271,9 +287,24 @@ def normalize_policies(
 
 
 def policies_of(account: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
+    raw = account.get("ecommerce_policies") or {}
     try:
-        return normalize_policies(account.get("ecommerce_policies") or {})
+        return normalize_policies(raw)
     except CollectionError:
+        # Ancienne page activée avec un « à compléter » (ou texte vide) : elle
+        # repasse masquée, le texte reste visible du commerçant pour le finir.
+        if isinstance(raw, Mapping):
+            cleaned = {
+                key: ({**entry, "enabled": False}
+                      if isinstance(entry, Mapping) and entry.get("enabled") is True
+                      and (not str(entry.get("body") or "").strip() or policy_placeholder(entry.get("body")))
+                      else entry)
+                for key, entry in raw.items()
+            }
+            try:
+                return normalize_policies(cleaned)
+            except CollectionError:
+                pass
         return normalize_policies({})
 
 
@@ -357,7 +388,7 @@ def public_policies_view(policies: Mapping[str, Any]) -> Dict[str, Dict[str, Any
     for key in POLICY_KEYS:
         policy = policies.get(key) if isinstance(policies.get(key), Mapping) else {}
         body = str(policy.get("body") or "").strip()
-        if policy.get("enabled") is True and body:
+        if policy.get("enabled") is True and body and not policy_placeholder(body):
             view[key] = {
                 "key": key,
                 "title": policy.get("title") or POLICY_DEFAULT_TITLES[key],
