@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- les images des produits et des médias sont déjà optimisées par Stockman. */
 import React, { useEffect, useState } from 'react';
 import { Check, Minus, Plus, Send, ShoppingBag, Trash2, X } from 'lucide-react';
-import { formatAmount, type OrderForm, type StorefrontCommerce } from './useStorefrontCommerce';
+import { formatAmount, type BillingOrderForm, type OrderForm, type StorefrontCommerce } from './useStorefrontCommerce';
 import DenkmaDeliveryPicker, { useDenkmaDelivery } from './DenkmaDelivery';
 import BoxtalDeliveryPicker, { useBoxtalDelivery } from './BoxtalDelivery';
 import { OrderPaymentPanel, PaymentChoice, offeredPaymentMethod, paymentOptionsFor } from './OrderPayment';
@@ -260,7 +260,7 @@ export function CartToast({ product, currency, count, outline, onOpenCart, onClo
     );
 }
 
-const EMPTY_ORDER: OrderForm = { name: '', phone: '', email: '', address: '', notes: '', company: '', billingAddress: '', legalId: '' };
+const EMPTY_ORDER: BillingOrderForm = { name: '', phone: '', email: '', address: '', notes: '', company: '', billingAddress: '', legalId: '' };
 const fieldClass = 'w-full rounded-[var(--sf-radius)] border border-[var(--sf-border)] bg-[var(--sf-bg)] px-4 py-3 text-sm text-[var(--sf-text)] outline-none placeholder:text-[var(--sf-muted)] focus:border-[var(--sf-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sf-focus,var(--sf-text))]';
 
 export function CartDrawer({ commerce, site, preview, outline, onClose }: {
@@ -270,7 +270,7 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
     outline: boolean;
     onClose: () => void;
 }) {
-    const [form, setForm] = useState<OrderForm>(EMPTY_ORDER);
+    const [form, setForm] = useState<BillingOrderForm>(EMPTY_ORDER);
     const dialogRef = useModalDialog<HTMLElement>(onClose);
     // Client connecté : ses coordonnées et son adresse par défaut préremplissent la commande.
     useEffect(() => {
@@ -452,9 +452,9 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                             <details>
                                 <summary className="cursor-pointer text-sm font-medium">Facture pour une entreprise ?</summary>
                                 <div className="mt-2 space-y-2">
-                                    <input value={form.company} onChange={update('company')} placeholder="Nom de l'entreprise" autoComplete="organization" className={fieldClass} />
-                                    <textarea rows={2} value={form.billingAddress} onChange={update('billingAddress')} placeholder="Adresse de facturation (si différente)" className={`${fieldClass} resize-none`} />
-                                    <input value={form.legalId} onChange={update('legalId')} placeholder="SIREN, NINEA ou n° de TVA" className={fieldClass} />
+                                    <input value={form.company} onChange={update('company' as keyof OrderForm)} placeholder="Nom de l'entreprise" autoComplete="organization" className={fieldClass} />
+                                    <textarea rows={2} value={form.billingAddress} onChange={update('billingAddress' as keyof OrderForm)} placeholder="Adresse de facturation (si différente)" className={`${fieldClass} resize-none`} />
+                                    <input value={form.legalId} onChange={update('legalId' as keyof OrderForm)} placeholder="SIREN, NINEA ou n° de TVA" className={fieldClass} />
                                 </div>
                             </details>
                             <label className="block text-sm font-medium" htmlFor="sf-order-notes">Note pour la boutique</label>

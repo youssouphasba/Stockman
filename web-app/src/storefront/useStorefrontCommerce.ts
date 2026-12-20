@@ -15,9 +15,11 @@ import { orderAttribution, trackCommerce } from './marketing';
 import { customerToken } from './CustomerAccount';
 
 export type CartLine = { key: string; product: StorefrontProduct; quantity: number };
-export type OrderForm = { name: string; phone: string; email: string; address: string; notes: string; company: string; billingAddress: string; legalId: string; termsAccepted?: boolean };
+export type OrderForm = { name: string; phone: string; email: string; address: string; notes: string; termsAccepted?: boolean };
 export type ContactForm = { name: string; phone: string; email: string; company: string; subject: string; message: string };
 type SubmitState = { submitting: boolean; error: string | null; success: string | null };
+
+export type BillingOrderForm = OrderForm & { company: string; billingAddress: string; legalId: string };
 
 export const PREVIEW_ORDER_DISABLED = 'Aperçu privé : les commandes sont désactivées.';
 export const PREVIEW_CONTACT_DISABLED = "Aperçu privé : l'envoi de messages est désactivé.";
@@ -129,7 +131,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
     const total = useMemo(() => lines.reduce((sum, line) => sum + line.product.selling_price * line.quantity, 0), [lines]);
     const count = useMemo(() => lines.reduce((sum, line) => sum + line.quantity, 0), [lines]);
 
-    const submitOrder = useCallback(async (form: OrderForm, delivery?: { destination_session_id: string } | { boxtal: BoxtalDeliveryChoice } | { merchant: { option_id: string; destination: MerchantDestination } } | null, paymentMethod?: string | null, promoCode?: string | null) => {
+    const submitOrder = useCallback(async (form: BillingOrderForm, delivery?: { destination_session_id: string } | { boxtal: BoxtalDeliveryChoice } | { merchant: { option_id: string; destination: MerchantDestination } } | null, paymentMethod?: string | null, promoCode?: string | null) => {
         if (preview) {
             setOrder({ ...IDLE, error: PREVIEW_ORDER_DISABLED });
             return false;
