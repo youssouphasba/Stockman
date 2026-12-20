@@ -72,7 +72,7 @@ class FinanceReportTests(unittest.TestCase):
     def test_sales_are_split_by_channel_and_missing_source_means_physical(self):
         channels = self.report()["channels"]
         physical, ecommerce = channels["physical"], channels["ecommerce"]
-        self.assertEqual((physical["revenue"], physical["sales_count"], physical["cogs"], physical["gross_profit"]), (160, 2, 80, 80))
+        self.assertEqual((physical["revenue"], physical["sales_count"], physical["cogs"], physical["gross_profit"]), (160, 2, 80, 70))
         self.assertEqual((ecommerce["revenue"], ecommerce["sales_count"], ecommerce["cogs"], ecommerce["gross_profit"]), (240, 2, 140, 100))
         # Une vente à crédit compte en chiffre d'affaires, pas en encaissement.
         self.assertEqual((physical["collected"], ecommerce["collected"]), (100, 200))
@@ -91,7 +91,23 @@ class FinanceReportTests(unittest.TestCase):
         self.assertEqual(everything["products"]["p1"]["revenue"], 300)
         first_day = everything["daily"][0]
         self.assertEqual((first_day["date"], first_day["revenue"], first_day["profit"], first_day["physical"], first_day["ecommerce"]),
-                         ("2026-11-01", 160, 80, 160, 0))
+                         ("2026-11-01", 160, 70, 160, 0))
+
+    def test_split_credit_status_and_free_line(self):
+        self.db.raw.sales.insert_many([
+            {"sale_id": "s5", "user_id": "u2", "created_at": day(1), "total_amount": 100, "status": "completed",
+             "payment_method": "cash", "payments": [{"method": "cash", "amount": 60}, {"method": "credit", "amount": 40}],
+             "items": [{"product_id": "p9", "product_name": "P9", "quantity": 1, "selling_price": 100, "purchase_price": 10, "total": 100}]},
+            {"sale_id": "s6", "user_id": "u2", "created_at": day(1), "total_amount": 500, "status": "cancelled",
+             "payment_method": "cash", "items": [{"product_id": "p9", "product_name": "P9", "quantity": 5, "selling_price": 100, "purchase_price": 10, "total": 500}]},
+            {"sale_id": "s7", "user_id": "u2", "created_at": day(1), "total_amount": 0, "status": "completed",
+             "payment_method": "cash", "items": [{"product_id": "p8", "product_name": "P8", "quantity": 2, "selling_price": 50, "purchase_price": 10, "total": 0}]},
+        ])
+        report = run(finance_report.sales_report(self.db, {"user_id": "u2"}))
+        picked = finance_report.pick(report, "all")
+        self.assertEqual(picked["payment_breakdown"], {"cash": 60, "credit": 40})
+        self.assertEqual((picked["totals"]["revenue"], picked["totals"]["collected"], picked["totals"]["credit"]), (100, 60, 40))
+        self.assertEqual(picked["products"]["p8"]["revenue"], 0)
 
     def test_ecommerce_flow_separates_ordered_delivered_and_to_collect(self):
         start, end = day(1, 0), day(30, 23)
