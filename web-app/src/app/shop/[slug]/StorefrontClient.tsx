@@ -253,6 +253,9 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
   const [notes, setNotes] = useState('');
+  const [billingCompany, setBillingCompany] = useState('');
+  const [billingAddress, setBillingAddress] = useState('');
+  const [billingLegalId, setBillingLegalId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
@@ -578,6 +581,10 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         customer_phone: customerPhone.trim() || null,
         customer_email: customerEmail.trim() || null,
         customer_address: customerAddress.trim() || (boxtalChoice ? [boxtalChoice.address.number, boxtalChoice.address.street, boxtalChoice.address.postal_code, boxtalChoice.address.city, boxtalChoice.address.country].filter(Boolean).join(' ') : null),
+        billing_name: billingCompany.trim() || null,
+        customer_company: billingCompany.trim() || null,
+        billing_address: billingAddress.trim() || null,
+        customer_legal_id: billingLegalId.trim() || null,
         notes: notes.trim() || null,
         terms_accepted: termsAccepted,
         items: cartLines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity })),
@@ -803,6 +810,14 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
             )}
           </div>
         ) : <textarea value={customerAddress} onChange={(event) => setCustomerAddress(event.target.value)} placeholder="Adresse de livraison" rows={3} className="w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />)}
+        <details>
+          <summary className="cursor-pointer text-sm font-bold text-slate-700">Facture pour une entreprise ?</summary>
+          <div className="mt-2 space-y-2">
+            <input value={billingCompany} onChange={(event) => setBillingCompany(event.target.value)} placeholder="Nom de l'entreprise" autoComplete="organization" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
+            <textarea value={billingAddress} onChange={(event) => setBillingAddress(event.target.value)} placeholder="Adresse de facturation (si différente)" rows={2} className="w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
+            <input value={billingLegalId} onChange={(event) => setBillingLegalId(event.target.value)} placeholder="SIREN, NINEA ou n° de TVA" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
+          </div>
+        </details>
         <textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Note pour la boutique" rows={3} className="w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-emerald-500" />
         <AbandonedConsent slug={slug} enabled={Boolean(payload?.site.marketing?.abandoned_capture) && !isPreview}
           items={cartLines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity }))}

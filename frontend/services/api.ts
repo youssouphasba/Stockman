@@ -3569,9 +3569,14 @@ export const accounting = {
     customer_siren?: string; customer_vat_number?: string; customer_ninea?: string;
     customer_is_professional?: boolean; purchase_order_number?: string;
     items: { description: string; quantity: number; unit_price: number; tax_rate: number }[];
-    discount_amount?: number; payment_terms?: string; notes?: string;
+    discount_amount?: number; payment_terms?: string; notes?: string; paid?: boolean;
   }) => request<CustomerInvoice>('/invoices/free', { method: 'POST', body: data }),
   getInvoice: (invoiceId: string) => request<CustomerInvoice>(`/invoices/${invoiceId}`),
+  // Facture d'une commande en ligne, depuis la commande (livraison comprise).
+  createInvoiceFromOrder: (orderId: string) => request<CustomerInvoice>(`/invoices/from-order/${orderId}`, { method: 'POST' }),
+  // Avoir relié à la facture d'origine ; sans lignes, avoir total sur le reste.
+  createCreditNote: (invoiceId: string, data: { reason?: string; items?: { line_index: number; quantity: number }[] }) =>
+    request<CustomerInvoice>(`/invoices/${invoiceId}/credit-note`, { method: 'POST', body: data }),
 };
 
 export const expenses = {
@@ -4081,6 +4086,7 @@ export type UserSettings = {
 };
 
 export type CustomerInvoiceItem = {
+  original_line_index?: number | null;
   product_id?: string;
   product_name?: string;
   description: string;
@@ -4130,6 +4136,15 @@ export type CustomerInvoice = {
   purchase_order_number?: string | null;
   payment_due_date?: string | null;
   original_invoice_number?: string | null;
+  document_type?: string;
+  original_invoice_id?: string | null;
+  original_invoice_issued_at?: string | null;
+  credit_reason?: string | null;
+  credited_amount?: number;
+  ecommerce_order_id?: string | null;
+  ecommerce_order_number?: string | null;
+  delivery_fee?: number;
+  amount_paid?: number;
   sale_created_at?: string;
   issued_at: string;
   created_at: string;

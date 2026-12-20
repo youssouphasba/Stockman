@@ -333,6 +333,11 @@ function AccountingWorkspace() {
     const [savingExpenseCategory, setSavingExpenseCategory] = useState(false);
 
     const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+    // Avoir depuis une facture : motif + quantités à annuler, préremplies au reste.
+    const [creditNoteInvoice, setCreditNoteInvoice] = useState<CustomerInvoice | null>(null);
+    const [creditNoteReason, setCreditNoteReason] = useState('Retour client');
+    const [creditNoteQuantities, setCreditNoteQuantities] = useState<string[]>([]);
+    const [creditNoteSaving, setCreditNoteSaving] = useState(false);
     const [showAllPerf, setShowAllPerf] = useState(false);
     const [showAllExpenses, setShowAllExpenses] = useState(false);
     const [showAllSales, setShowAllSales] = useState(false);
@@ -348,6 +353,7 @@ function AccountingWorkspace() {
     const [invoiceClientAddress, setInvoiceClientAddress] = useState('');
     const [invoiceClientLegalId, setInvoiceClientLegalId] = useState('');
     const [invoiceClientProfessional, setInvoiceClientProfessional] = useState(false);
+    const [invoicePaid, setInvoicePaid] = useState(false);
     const [customersList, setCustomersList] = useState<Customer[]>([]);
 
     const scrollToSection = useCallback((key: string) => {
@@ -661,6 +667,36 @@ function AccountingWorkspace() {
             Alert.alert(t('common.error'), t('accounting.invoice_create_error', { defaultValue: "Impossible de créer la facture." }));
         } finally {
             setInvoiceBusyId(null);
+        }
+    };
+
+    const openCreditNote = (invoice: CustomerInvoice) => {
+        setCreditNoteInvoice(invoice);
+        setCreditNoteReason('Retour client');
+        setCreditNoteQuantities(invoice.items.map((item) => String(Math.abs(item.quantity))));
+    };
+
+    const handleCreateCreditNote = async () => {
+        if (!creditNoteInvoice || creditNoteSaving) return;
+        const items = creditNoteQuantities
+            .map((value, line_index) => ({ line_index, quantity: parseFloat(value.replace(',', '.')) || 0 }))
+            .filter((item) => item.quantity > 0);
+        if (!items.length) {
+            Alert.alert(t('common.error', { defaultValue: 'Erreur' }), 'Indiquez au moins une quantité à annuler.');
+            return;
+        }
+        setCreditNoteSaving(true);
+        try {
+            const note = await accountingApi.createCreditNote(creditNoteInvoice.invoice_id, {
+                reason: creditNoteReason, items,
+            });
+            setCreditNoteInvoice(null);
+            await generateStoredInvoicePdf(note);
+            await loadData();
+        } catch (error: any) {
+            Alert.alert(t('common.error', { defaultValue: 'Erreur' }), error?.message || "Impossible de créer l'avoir pour le moment.");
+        } finally {
+            setCreditNoteSaving(false);
         }
     };
 
@@ -1165,6 +1201,7 @@ function AccountingWorkspace() {
                     tax_rate: parseFloat(item.tva.replace(',', '.') || '0') || 0,
                 })),
                 notes: invoiceNote.trim() || undefined,
+                paid: invoicePaid,
             });
             if ((invoice as any)?.offline_pending) {
                 Alert.alert(t('common.success'), t('invoice.offline_pending', { defaultValue: 'Facture en attente de synchronisation : le numéro définitif et les mentions seront appliqués à la synchronisation.' }));
@@ -2195,20 +2232,36 @@ function AccountingWorkspace() {
                                                 <Text style={styles.saleMeta}>
                                                     {(invoice.invoice_label || t('accounting.invoice', 'Facture'))} • {formatDate(invoice.issued_at)}
                                                 </Text>
-                                                {(invoice as any).offline_pending && (
+                                                {(invoice as any).offline_pending ? (
                                                     <Text style={[styles.saleMeta, { color: colors.warning, fontWeight: '700' }]}>
                                                         {t('common.pending', { defaultValue: 'En attente de synchronisation' })}
+                                                    </Text>
+                                                ) : (
+                                                    <Text style={styles.saleMeta}>
+                                                        {invoice.document_type === 'credit_note' ? 'Avoir' : invoice.status === 'paid' ? 'Payée' : invoice.status === 'credited' ? 'Annulée par un avoir' : invoice.status === 'partially_credited' ? 'Partiellement annulée' : 'À payer'}
+                                                        {invoice.original_invoice_number ? ` · facture ${invoice.original_invoice_number}` : ''}
                                                     </Text>
                                                 )}
                                             </View>
                                             <View style={{ alignItems: 'flex-end', gap: 8 }}>
                                                 <Text style={styles.saleTotal}>{formatCurrency(invoice.total_amount)}</Text>
-                                                <TouchableOpacity
-                                                    style={styles.receiptBtn}
-                                                    onPress={() => handleOpenStoredInvoice(invoice.invoice_id, invoice)}
-                                                >
-                                                    <Ionicons name="document-text-outline" size={16} color={colors.primary} />
-                                                </TouchableOpacity>
+                                                <View style={{ flexDirection: 'row', gap: 8 }}>
+                                                    <TouchableOpacity
+                                                        style={styles.receiptBtn}
+                                                        onPress={() => handleOpenStoredInvoice(invoice.invoice_id, invoice)}
+                                                    >
+                                                        <Ionicons name="document-text-outline" size={16} color={colors.primary} />
+                                                    </TouchableOpacity>
+                                                    {invoice.document_type !== 'credit_note' && invoice.status !== 'credited' && !(invoice as any).offline_pending && (
+                                                        <TouchableOpacity
+                                                            style={styles.receiptBtn}
+                                                            onPress={() => openCreditNote(invoice)}
+                                                            accessibilityLabel={`Créer un avoir sur la facture ${invoice.invoice_number}`}
+                                                        >
+                                                            <Ionicons name="arrow-undo-outline" size={16} color={colors.primary} />
+                                                        </TouchableOpacity>
+                                                    )}
+                                                </View>
                                             </View>
                                         </View>
                                     ))}
@@ -2221,6 +2274,63 @@ function AccountingWorkspace() {
                         <View style={{ height: Spacing.xxl }} />
                     </ScrollView >
                 </LinearGradient>
+
+                {/* Avoir relié à la facture d'origine */}
+                {creditNoteInvoice && <KeyboardAwareModal
+                    visible={!!creditNoteInvoice}
+                    onClose={() => setCreditNoteInvoice(null)}
+                    backgroundColor={colors.bgMid}
+                    borderColor={colors.glassBorder}
+                    maxHeightRatio={0.92}
+                    scroll={false}
+                >
+                    <View style={styles.modalHeader}>
+                        <Text style={styles.modalTitle}>{`Avoir sur ${creditNoteInvoice.invoice_number}`}</Text>
+                        <TouchableOpacity onPress={() => setCreditNoteInvoice(null)}>
+                            <Ionicons name="close" size={24} color={colors.text} />
+                        </TouchableOpacity>
+                    </View>
+                    <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                        <Text style={{ color: colors.textMuted, marginBottom: Spacing.md }}>
+                            L'avoir annule tout ou partie de cette facture, avec la même TVA. La facture d'origine reste dans l'historique.
+                        </Text>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: Spacing.md }}>
+                            {['Retour client', 'Erreur de prix', 'Remise accordée', 'Annulation'].map((reason) => (
+                                <TouchableOpacity
+                                    key={reason}
+                                    onPress={() => setCreditNoteReason(reason)}
+                                    style={{
+                                        paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1,
+                                        borderColor: creditNoteReason === reason ? colors.primary : colors.glassBorder,
+                                        backgroundColor: creditNoteReason === reason ? colors.primary : 'transparent',
+                                    }}
+                                >
+                                    <Text style={{ color: creditNoteReason === reason ? '#FFFFFF' : colors.text, fontWeight: '700', fontSize: 12 }}>{reason}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                        {creditNoteInvoice.items.map((item, index) => (
+                            <View key={index} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: Spacing.sm }}>
+                                <Text style={{ flex: 1, color: colors.text }}>{item.description} ({formatCurrency(item.line_total)})</Text>
+                                <TextInput
+                                    style={[styles.input, { width: 70, textAlign: 'center' }]}
+                                    value={creditNoteQuantities[index] ?? ''}
+                                    onChangeText={(value) => setCreditNoteQuantities((current) => current.map((entry, i) => (i === index ? value : entry)))}
+                                    keyboardType="numeric"
+                                    placeholderTextColor={colors.textMuted}
+                                    accessibilityLabel={`Quantité à annuler pour ${item.description}`}
+                                />
+                            </View>
+                        ))}
+                        <TouchableOpacity
+                            disabled={creditNoteSaving}
+                            onPress={() => void handleCreateCreditNote()}
+                            style={{ minHeight: 48, marginTop: Spacing.md, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', opacity: creditNoteSaving ? 0.5 : 1 }}
+                        >
+                            <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{creditNoteSaving ? 'Création…' : "Créer l'avoir"}</Text>
+                        </TouchableOpacity>
+                    </ScrollView>
+                </KeyboardAwareModal>}
 
                 {/* Invoice Modal */}
                 {showInvoiceModal && <KeyboardAwareModal
@@ -2340,6 +2450,14 @@ function AccountingWorkspace() {
                                     placeholderTextColor={colors.textMuted}
                                     multiline
                                 />
+
+                                <TouchableOpacity
+                                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}
+                                    onPress={() => setInvoicePaid((value) => !value)}
+                                >
+                                    <Ionicons name={invoicePaid ? 'checkbox' : 'square-outline'} size={20} color={colors.primary} />
+                                    <Text style={{ color: colors.text }}>Déjà payée</Text>
+                                </TouchableOpacity>
 
                                 {/* Total + Generate */}
                                 <View style={styles.invoiceTotalRow}>
