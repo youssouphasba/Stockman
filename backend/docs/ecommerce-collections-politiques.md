@@ -113,3 +113,5 @@ premier niveau :
 - `collections` : `[{ slug, updated_at }]` (activées seulement) ;
 - `policies` : `[{ key, slug, updated_at }]` (activées seulement,
   `slug` = clé, par exemple `legal`).
+
+- UX réglages (mobile et web) : « Ajouter une collection » ouvre un éditeur en brouillon hors liste ; rien n'est créé tant que le commerçant n'a pas nommé puis confirmé « Créer la collection » (annulation sans trace). Une collection regroupe des produits pour les clients dans le menu de la boutique ; une catégorie classe un produit dans le stock, et une collection peut reprendre des produits choisis ou des catégories entières.

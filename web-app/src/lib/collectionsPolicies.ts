@@ -22,9 +22,26 @@ export type ShopCollection = {
     template: PageTemplate;
 };
 
-export type PolicyKey = 'terms' | 'privacy' | 'returns' | 'shipping' | 'legal';
+export type PolicyKey = 'terms' | 'privacy' | 'returns' | 'shipping' | 'legal' | 'contact';
 
-export const POLICY_KEYS: PolicyKey[] = ['terms', 'privacy', 'returns', 'shipping', 'legal'];
+export const POLICY_KEYS: PolicyKey[] = ['terms', 'privacy', 'returns', 'shipping', 'legal', 'contact'];
+
+// Questions guides, jamais un texte légal pré-rempli : le commerçant répond
+// avec ses propres conditions, adaptées à son pays et à son type de commerce
+// (produits périssables, plats, services…). Insérées seulement sur demande,
+// quand la page est vide.
+export const POLICY_PROMPTS: Record<PolicyKey, string[]> = {
+    terms: ['Qui vend (nom, adresse) ?', 'Comment le client commande et paie ?', 'Quels prix et taxes s’appliquent ?', 'Que se passe-t-il en cas d’erreur de stock ou de prix ?'],
+    privacy: ['Quelles données du client collectez-vous ?', 'Pourquoi (commande, livraison, compte) ?', 'Avec qui sont-elles partagées (livreur, paiement) ?', 'Comment le client demande la suppression de ses données ?'],
+    returns: ['Dans quel délai le client peut-il retourner, selon les règles de votre pays ?', 'Quels produits sont exclus (périssables, hygiène, sur mesure) ?', 'Qui paie le retour ?', 'Remboursement ou échange, et sous quel délai ?'],
+    shipping: ['Où livrez-vous (villes, pays) ?', 'Quels délais et frais, par zone ?', 'Retrait en boutique ou point relais possible ?', 'Que faire si le colis arrive abîmé ou en retard ?'],
+    legal: ['Nom et forme de l’entreprise ?', 'Numéro d’immatriculation / identifiant fiscal de votre pays ?', 'Adresse et contact ?', 'Qui héberge le site ?'],
+    contact: ['Adresse de la boutique ?', 'Téléphone / WhatsApp ?', 'Email ?', 'Horaires d’ouverture ?'],
+};
+
+export function policyStarter(key: PolicyKey): string {
+    return POLICY_PROMPTS[key].map((question) => `${question}\n[À compléter avec vos conditions]`).join('\n\n');
+}
 
 export type ShopPolicy = {
     title: string;

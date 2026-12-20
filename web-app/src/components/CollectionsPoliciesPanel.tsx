@@ -10,7 +10,7 @@ import { categories as categoriesApi, ecommerce as ecommerceApi, products as pro
 import {
     PAGE_TEMPLATES, POLICY_KEYS, collectionProblem, collectionsPayload, emptyPolicies, moveCollection,
     moveId, newCollection, normalizeCollections, normalizePolicies, policiesPayload, slugifyCollection,
-    toggleId, type PageTemplate, type PolicyKey, type ShopCollection, type ShopPolicies,
+    policyStarter, toggleId, type PageTemplate, type PolicyKey, type ShopCollection, type ShopPolicies,
 } from '../lib/collectionsPolicies';
 import { inputClass, textareaClass } from './ui/Field';
 
@@ -72,6 +72,7 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
     const [savedCollections, setSavedCollections] = useState('[]');
     const [savedPolicies, setSavedPolicies] = useState('');
     const [openCollectionId, setOpenCollectionId] = useState<string | null>(null);
+    const [draft, setDraft] = useState<ShopCollection | null>(null);
     const searchTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
     const load = useCallback(async () => {
@@ -183,8 +184,11 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
     const disabled = !canEdit;
     const enabledCollections = collections.filter((item) => item.enabled).length;
     const enabledPolicies = POLICY_KEYS.filter((key) => policies[key].enabled).length;
-    const patchCollection = (index: number, changes: Partial<ShopCollection>) =>
+    const shownCollections = draft ? [...collections, draft] : collections;
+    const patchCollection = (index: number, changes: Partial<ShopCollection>) => {
+        if (draft && index === collections.length) { setDraft({ ...draft, ...changes }); return; }
         setCollections(collections.map((item, position) => (position === index ? { ...item, ...changes } : item)));
+    };
 
     return (
         <div className="space-y-3">
@@ -196,7 +200,7 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                     : t('collections_policies.collections_none')}
             >
                 <p className="text-xs leading-5 text-slate-500">{t('collections_policies.collections_help')}</p>
-                {collections.map((collection, index) => (
+                {shownCollections.map((collection, index) => (
                     <details key={collection.id} open={openCollectionId === collection.id}
                         onToggle={(event) => setOpenCollectionId(event.currentTarget.open ? collection.id : null)}
                         className="rounded-xl border border-slate-200">
@@ -224,18 +228,18 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                                     {t('collections_policies.collection_enabled')}
                                 </label>
                                 <span className="ml-auto flex gap-1">
-                                    <button type="button" disabled={disabled || index === 0} aria-label={t('collections_policies.move_up')}
+                                    <button type="button" disabled={disabled || index === 0 || index >= collections.length} aria-label={t('collections_policies.move_up')}
                                         onClick={() => setCollections(moveCollection(collections, index, -1))}
                                         className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 disabled:opacity-30">
                                         <ArrowUp className="h-4 w-4" />
                                     </button>
-                                    <button type="button" disabled={disabled || index === collections.length - 1} aria-label={t('collections_policies.move_down')}
+                                    <button type="button" disabled={disabled || index >= collections.length - 1} aria-label={t('collections_policies.move_down')}
                                         onClick={() => setCollections(moveCollection(collections, index, 1))}
                                         className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 disabled:opacity-30">
                                         <ArrowDown className="h-4 w-4" />
                                     </button>
                                     <button type="button" disabled={disabled} aria-label={t('collections_policies.remove_collection')}
-                                        onClick={() => setCollections(collections.filter((_, position) => position !== index)
+                                        onClick={() => index >= collections.length ? setDraft(null) : setCollections(collections.filter((_, position) => position !== index)
                                             .map((item, position) => ({ ...item, sort_order: position })))}
                                         className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30">
                                         <Trash2 className="h-4 w-4" />
@@ -359,11 +363,21 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                         </div>
                     </details>
                 ))}
-                <button type="button" disabled={disabled}
-                    onClick={() => { const created = newCollection(collections.length); setCollections([...collections, created]); setOpenCollectionId(created.id); }}
-                    className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 disabled:opacity-40">
-                    <Plus className="h-4 w-4" />{t('collections_policies.add_collection')}
-                </button>
+                {draft ? (
+                    <div className="flex gap-3">
+                        <button type="button" disabled={disabled || !draft.title.trim()}
+                            onClick={() => { setCollections([...collections, draft]); setDraft(null); }}
+                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40">Créer la collection</button>
+                        <button type="button" onClick={() => setDraft(null)}
+                            className="text-sm font-semibold text-slate-500">Annuler</button>
+                    </div>
+                ) : (
+                    <button type="button" disabled={disabled}
+                        onClick={() => { const created = newCollection(collections.length); setDraft(created); setOpenCollectionId(created.id); }}
+                        className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 disabled:opacity-40">
+                        <Plus className="h-4 w-4" />{t('collections_policies.add_collection')}
+                    </button>
+                )}
                 {JSON.stringify(collections) !== savedCollections ? (
                     <div>
                         <button type="button" disabled={disabled || saving === 'collections'} onClick={() => void saveCollections()}
@@ -405,6 +419,13 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                                 <TextField label={t('collections_policies.policy_title')} value={policy.title} disabled={disabled}
                                     placeholder={t(`collections_policies.policy_${key}`)}
                                     onChange={(title) => patch({ title })} />
+                                {!policy.body.trim() && (
+                                    <div>
+                                        <button type="button" disabled={disabled} onClick={() => patch({ body: policyStarter(key) })}
+                                            className="text-sm font-bold text-emerald-700 disabled:opacity-40">{t('collections_policies.policy_starter')}</button>
+                                        <p className="text-xs leading-5 text-slate-500">{t('collections_policies.policy_starter_help')}</p>
+                                    </div>
+                                )}
                                 <AreaField label={t('collections_policies.policy_body')} value={policy.body} disabled={disabled} rows={6}
                                     placeholder="Collez ou écrivez votre texte ici…"
                                     onChange={(body) => patch({ body })} />
@@ -413,6 +434,12 @@ export default function CollectionsPoliciesPanel({ canEdit, readOnlyMessage, onN
                                         ? 'Aperçu : visible dans le pied de page de votre boutique.'
                                         : 'Aperçu : pas encore visible. Écrivez le texte, activez, puis enregistrez.'}
                                 </p>
+                                {policy.body.trim() && (
+                                    <div className="rounded-xl border border-slate-200 p-3">
+                                        <p className="text-sm font-bold text-slate-900">{policy.title.trim() || t(`collections_policies.policy_${key}`)}</p>
+                                        <p className="whitespace-pre-wrap text-xs leading-5 text-slate-600">{policy.body}</p>
+                                    </div>
+                                )}
                                 {policy.updated_at && (
                                     <p className="text-xs text-slate-500">
                                         {t('collections_policies.policy_updated', {

@@ -6,7 +6,7 @@ import { categories as categoriesApi, ecommerce, products as productsApi } from 
 import {
   PAGE_TEMPLATES, POLICY_KEYS, collectionProblem, collectionsPayload, emptyPolicies, moveCollection,
   moveId, newCollection, normalizeCollections, normalizePolicies, policiesPayload, slugifyCollection,
-  toggleId, type PageTemplate, type ShopCollection, type ShopPolicies,
+  policyStarter, toggleId, type PageTemplate, type ShopCollection, type ShopPolicies,
 } from '../utils/collectionsPolicies';
 
 type Props = {
@@ -33,6 +33,8 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [openItem, setOpenItem] = useState<string | null>(null);
+  const [draft, setDraft] = useState<ShopCollection | null>(null);
   const [savedCollections, setSavedCollections] = useState('[]');
   const [savedPolicies, setSavedPolicies] = useState('');
   const searchTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -173,24 +175,24 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
       <Text style={styles.settingDesc}>{t('collections_policies.template_help')}</Text>
     </View>
   );
-  const section = (id: string, title: string, summary: string, children: React.ReactNode, action?: string) => (
+  const section = (id: string, title: string, summary: string, children: React.ReactNode, action?: string, nested = false) => { const isOpen = (nested ? openItem : open) === id; const toggleOpen = () => nested ? setOpenItem(isOpen ? null : id) : setOpen(isOpen ? null : id); return (
     <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, marginBottom: 12, overflow: 'hidden' }}>
       <TouchableOpacity
-        onPress={() => setOpen(open === id ? null : id)}
+        onPress={toggleOpen}
         style={{ padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}
         accessibilityLabel={title}
-        accessibilityState={{ expanded: open === id }}
+        accessibilityState={{ expanded: isOpen }}
       >
         <View style={{ flex: 1 }}>
           <Text style={styles.settingLabel}>{title}</Text>
           <Text style={styles.settingDesc}>{summary}</Text>
         </View>
-        {action ? <Text style={{ color: colors.primary, fontWeight: '800', marginRight: 6 }}>{open === id ? 'Fermer' : action}</Text> : null}
-        <Text style={{ color: colors.textMuted, fontSize: 18 }}>{open === id ? '⌃' : '›'}</Text>
+        {action ? <Text style={{ color: colors.primary, fontWeight: '800', marginRight: 6 }}>{isOpen ? 'Fermer' : action}</Text> : null}
+        <Text style={{ color: colors.textMuted, fontSize: 18 }}>{isOpen ? '⌃' : '›'}</Text>
       </TouchableOpacity>
-      {open === id && <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: colors.border }}>{children}</View>}
+      {isOpen && <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: colors.border }}>{children}</View>}
     </View>
-  );
+  ); };
   const chip = (label: string, chosen: boolean, onPress: () => void) => (
     <TouchableOpacity
       key={label}
@@ -244,8 +246,11 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
 
   const enabledCollections = collections.filter((item) => item.enabled).length;
   const enabledPolicies = POLICY_KEYS.filter((key) => policies[key].enabled).length;
-  const patchCollection = (index: number, changes: Partial<ShopCollection>) =>
+  const shownCollections = draft ? [...collections, draft] : collections;
+  const patchCollection = (index: number, changes: Partial<ShopCollection>) => {
+    if (draft && index === collections.length) { setDraft({ ...draft, ...changes }); return; }
     setCollections(collections.map((item, position) => (position === index ? { ...item, ...changes } : item)));
+  };
 
   return (
     <View>
@@ -257,7 +262,7 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
           : t('collections_policies.collections_none'),
         <>
           <Text style={[styles.settingDesc, { marginBottom: 12 }]}>{t('collections_policies.collections_help')}</Text>
-          {collections.map((collection, index) => (
+          {shownCollections.map((collection, index) => (
             <View key={collection.id}>
               {section(
                 `collection:${collection.id}`,
@@ -270,11 +275,11 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
                     (enabled) => patchCollection(index, { enabled }))}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
                     {smallButton(`↑ ${t('collections_policies.move_up')}`,
-                      () => setCollections(moveCollection(collections, index, -1)), index === 0)}
+                      () => setCollections(moveCollection(collections, index, -1)), index === 0 || index >= collections.length)}
                     {smallButton(`↓ ${t('collections_policies.move_down')}`,
-                      () => setCollections(moveCollection(collections, index, 1)), index === collections.length - 1)}
+                      () => setCollections(moveCollection(collections, index, 1)), index >= collections.length - 1)}
                     {smallButton(t('collections_policies.remove_collection'),
-                      () => setCollections(collections.filter((_, position) => position !== index)
+                      () => index >= collections.length ? setDraft(null) : setCollections(collections.filter((_, position) => position !== index)
                         .map((item, position) => ({ ...item, sort_order: position }))))}
                   </View>
                   {field(t('collections_policies.title'), collection.title, (title) => patchCollection(index, {
@@ -351,17 +356,28 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
                       : 'Aperçu : pas encore visible. Nommez-la, choisissez des produits, activez, puis enregistrez.'}
                   </Text>
                 </>,
-                collection.title.trim() ? 'Modifier' : 'Nommer',
+                collection.title.trim() ? 'Modifier' : 'Nommer', true,
               )}
             </View>
           ))}
-          <TouchableOpacity
-            disabled={!canEdit}
-            onPress={() => { const created = newCollection(collections.length); setCollections([...collections, created]); setOpen(`collection:${created.id}`); }}
-            style={{ paddingVertical: 8 }}
-          >
-            <Text style={{ color: colors.primary, fontWeight: '700' }}>+ {t('collections_policies.add_collection')}</Text>
-          </TouchableOpacity>
+          {draft ? (
+            <View style={{ flexDirection: 'row', gap: 16, paddingVertical: 8 }}>
+              <TouchableOpacity disabled={!canEdit || !draft.title.trim()} onPress={() => { setCollections([...collections, draft]); setDraft(null); }}>
+                <Text style={{ color: colors.primary, fontWeight: '800', opacity: draft.title.trim() ? 1 : 0.4 }}>Créer la collection</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setDraft(null)}>
+                <Text style={{ color: colors.textMuted, fontWeight: '700' }}>Annuler</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              disabled={!canEdit}
+              onPress={() => { const created = newCollection(collections.length); setDraft(created); setOpenItem(`collection:${created.id}`); }}
+              style={{ paddingVertical: 8 }}
+            >
+              <Text style={{ color: colors.primary, fontWeight: '700' }}>+ {t('collections_policies.add_collection')}</Text>
+            </TouchableOpacity>
+          )}
           {JSON.stringify(collections) !== savedCollections ? saveButton('Enregistrer les modifications', saving === 'collections', () => void saveCollections()) : <Text style={styles.settingDesc}>Aucune modification à enregistrer.</Text>}
         </>,
       )}
@@ -389,6 +405,14 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
                       (enabled) => patch({ enabled }))}
                     {field(t('collections_policies.policy_title'), policy.title,
                       (title) => patch({ title }), t(`collections_policies.policy_${key}`))}
+                    {!policy.body.trim() && (
+                      <View style={{ marginBottom: 8 }}>
+                        <TouchableOpacity disabled={!canEdit} onPress={() => patch({ body: policyStarter(key) })} style={{ paddingVertical: 6 }}>
+                          <Text style={{ color: colors.primary, fontWeight: '800' }}>{t('collections_policies.policy_starter')}</Text>
+                        </TouchableOpacity>
+                        <Text style={styles.settingDesc}>{t('collections_policies.policy_starter_help')}</Text>
+                      </View>
+                    )}
                     {field(t('collections_policies.policy_body'), policy.body,
                       (body) => patch({ body }), 'Collez ou écrivez votre texte ici…', true)}
                     {policy.updated_at && (
@@ -403,8 +427,14 @@ export default function CollectionsPoliciesCard({ canEdit, styles, onFeedback }:
                         ? 'Aperçu : visible dans le pied de page de votre boutique.'
                         : 'Aperçu : pas encore visible. Écrivez le texte, activez, puis enregistrez.'}
                     </Text>
+                    {policy.body.trim() ? (
+                      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, marginTop: 8 }}>
+                        <Text style={styles.settingLabel}>{policy.title.trim() || t(`collections_policies.policy_${key}`)}</Text>
+                        <Text style={styles.settingDesc}>{policy.body}</Text>
+                      </View>
+                    ) : null}
                   </>,
-                  policy.body.trim() ? 'Modifier' : 'Écrire',
+                  policy.body.trim() ? 'Modifier' : 'Écrire', true,
                 )}
               </View>
             );

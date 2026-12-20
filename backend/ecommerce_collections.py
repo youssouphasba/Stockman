@@ -11,7 +11,7 @@ refusée, pour ne jamais publier une page vide.
 
 Stockage sur le compte commercial :
 - ``ecommerce_collections`` : liste de collections normalisées ;
-- ``ecommerce_policies`` : dictionnaire des cinq pages politiques.
+- ``ecommerce_policies`` : dictionnaire des six pages politiques.
 
 Chaque collection et chaque page porte ``updated_at``, posé par le serveur
 quand le contenu change (jamais repris tel quel de la saisie), pour le plan
@@ -46,7 +46,7 @@ RESERVED_COLLECTION_SLUGS = frozenset({
     "returns", "robots", "search", "shipping", "shop", "sitemap", "terms",
 })
 
-POLICY_KEYS = ("terms", "privacy", "returns", "shipping", "legal")
+POLICY_KEYS = ("terms", "privacy", "returns", "shipping", "legal", "contact")
 # Libellés par défaut des pages : ce sont des titres, jamais un texte de politique.
 POLICY_DEFAULT_TITLES = {
     "terms": "Conditions générales de vente",
@@ -54,6 +54,7 @@ POLICY_DEFAULT_TITLES = {
     "returns": "Retours et remboursements",
     "shipping": "Livraison",
     "legal": "Mentions légales",
+    "contact": "Nous contacter",
 }
 
 _TEMPLATE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,59}$")
@@ -233,7 +234,7 @@ def normalize_policies(
     previous: Optional[Mapping[str, Any]] = None,
     now: Optional[datetime] = None,
 ) -> Dict[str, Dict[str, Any]]:
-    """Les cinq pages politiques, toujours toutes présentes dans la réponse.
+    """Les six pages politiques, toujours toutes présentes dans la réponse.
 
     Une page activée doit avoir un texte : la vitrine ne publie jamais une
     page politique vide. ``updated_at`` suit la même règle que les

@@ -61,13 +61,13 @@ test('Collections are normalized, ordered and validated before saving', () => {
   assert.deepEqual(plain(lib.collectionsPayload(moved).map((item) => item.sort_order)), [0, 1]);
 });
 
-test('Policies keep the five contract keys and never send updated_at back', () => {
+test('Policies keep the six contract keys and never send updated_at back', () => {
   const lib = loadLib('frontend/utils/collectionsPolicies.ts');
   const policies = lib.normalizePolicies({
     terms: { title: 'CGV', body: 'Texte', enabled: true, updated_at: '2026-12-19T00:00:00Z' },
     inconnu: { title: 'X', body: 'Y', enabled: true },
   });
-  assert.deepEqual(plain(Object.keys(policies)), ['terms', 'privacy', 'returns', 'shipping', 'legal']);
+  assert.deepEqual(plain(Object.keys(policies)), ['terms', 'privacy', 'returns', 'shipping', 'legal', 'contact']);
   assert.equal(policies.terms.enabled, true);
   assert.equal(policies.privacy.enabled, false);
   const payload = lib.policiesPayload(policies);
@@ -88,4 +88,33 @@ test('Settings web and mobile expose collections and policies on the contract en
   // Gabarit produit sélectionnable dans la fiche produit web et mobile.
   assert.match(read('web-app/src/components/Inventory.tsx'), /collections_policies\.product_template/);
   assert.match(read('frontend/app/(tabs)/products.tsx'), /collections_policies\.product_template/);
+});
+
+test('Add collection opens a draft editor without creating an empty collection, nested editors stay open', () => {
+  for (const file of ['frontend/components/CollectionsPoliciesCard.tsx', 'web-app/src/components/CollectionsPoliciesPanel.tsx']) {
+    const src = read(file);
+    assert.match(src, /setDraft\(created\)/, file);
+    assert.doesNotMatch(src, /setCollections\(\[\.\.\.collections, created\]\)/, file);
+    assert.match(src, /Créer la collection/, file);
+    assert.match(src, /!draft\.title\.trim\(\)/, file);
+  }
+  const mobile = read('frontend/components/CollectionsPoliciesCard.tsx');
+  // État d'ouverture séparé pour les éditeurs imbriqués (collection, politique) :
+  // ouvrir « Écrire » ne referme plus la section parente.
+  assert.match(mobile, /openItem/);
+  assert.match(mobile, /'Écrire', true/);
+  assert.match(mobile, /'Nommer', true/);
+  const fr = JSON.parse(read('frontend/locales/fr.json'));
+  assert.match(fr.collections_policies.collections_help, /pas une catégorie/);
+});
+
+test('Policy starter is guiding questions only, inserted on demand', () => {
+  const lib = loadLib('frontend/utils/collectionsPolicies.ts');
+  const starter = lib.policyStarter('returns');
+  assert.match(starter, /À compléter/);
+  assert.match(starter, /périssables/);
+  for (const file of ['frontend/components/CollectionsPoliciesCard.tsx', 'web-app/src/components/CollectionsPoliciesPanel.tsx']) {
+    assert.match(read(file), /policyStarter\(key\)/, file);
+    assert.match(read(file), /policy_starter_help/, file);
+  }
 });
