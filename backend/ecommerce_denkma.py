@@ -262,6 +262,7 @@ class EcommerceDenkmaService:
         box_factory: Optional[Callable[[], SecretBox]] = None,
         clock: Optional[Callable[[], datetime]] = None,
         on_delivered: Optional[Callable[[Mapping[str, Any]], Any]] = None,
+        on_customer_update: Optional[Callable[[Mapping[str, Any]], Any]] = None,
     ):
         self.accounts = db.business_accounts
         self.orders = db.ecommerce_orders
@@ -274,6 +275,7 @@ class EcommerceDenkmaService:
         self._box_factory = box_factory or (lambda: SecretBox(os.environ.get("DENKMA_ENCRYPTION_KEY") or os.environ.get("JWT_SECRET", "")))
         self.clock = clock or _now
         self.on_delivered = on_delivered
+        self.on_customer_update = on_customer_update
         self._floor_cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
 
     # --- Connexion -----------------------------------------------------------
@@ -490,7 +492,13 @@ class EcommerceDenkmaService:
         quote = await self.api.quote(key, session_id, state.get("delivery_mode") or "home_to_home", weight, category)
         if not quote.get("fundable"):
             raise DenkmaError(409, "denkma_unavailable", "La livraison Denkma n'est pas disponible pour cette boutique pour le moment.")
-        return {"confirmed": True, "mode": state.get("delivery_mode"), "relay_name": state.get("relay_name"),
+        relay = state.get("relay") if isinstance(state.get("relay"), Mapping) else {}
+        relay_name = state.get("relay_name") or relay.get("name") or relay.get("relay_name")
+        relay_address = (state.get("relay_address") or relay.get("address") or relay.get("relay_address")
+                         or " ".join(str(relay.get(key) or "").strip()
+                                     for key in ("street", "postal_code", "city", "district")).strip() or None)
+        return {"confirmed": True, "mode": state.get("delivery_mode"), "relay_name": relay_name,
+                "relay_address": relay_address,
                 "amount": quote.get("amount_xof"), "currency": quote.get("currency") or "XOF",
                 "weight_kg": weight, "weight_source": weight_source}
 
@@ -506,7 +514,9 @@ class EcommerceDenkmaService:
         quote = await self.destination_quote(account, session_id, weight_kg=weight_kg)
         if not quote.get("confirmed"):
             raise DenkmaError(422, "denkma_destination", "Choisissez votre position ou votre point relais avant d'envoyer la commande.")
-        return {"provider": "denkma", "mode": quote["mode"], "relay_name": quote.get("relay_name"), "session_id": session_id,
+        return {"provider": "denkma", "mode": quote["mode"], "relay_name": quote.get("relay_name"),
+                "relay_address": quote.get("relay_address"), "session_id": session_id,
+                "merchant_whatsapp_phone": account.get("ecommerce_whatsapp_phone") or account.get("ecommerce_contact_phone"),
                 "fee": float(quote.get("amount") or 0), "weight_kg": quote.get("weight_kg"),
                 "weight_source": quote.get("weight_source"), "status": "pending_sync", "events": []}
 
@@ -546,6 +556,26 @@ class EcommerceDenkmaService:
         for source, target in (("status", "denkma_status"), ("parcel_status", "parcel_status"), ("tracking_code", "tracking_code"), ("order_id", "denkma_order_id")):
             if denkma_order.get(source) is not None:
                 merged[target] = denkma_order[source]
+        # Lien de suivi public Denkma, quelle que soit sa clé dans la réponse
+        # API ou l'événement signé : le client suit sans application ni compte.
+        for source in ("tracking_url", "trackingUrl", "public_tracking_url", "tracking_link"):
+            if denkma_order.get(source):
+                merged["tracking_url"] = denkma_order[source]
+                break
+        relay = {}
+        for key in ("relay", "relay_point", "destination_relay", "pickup_point"):
+            if isinstance(denkma_order.get(key), Mapping):
+                relay = denkma_order[key]
+                break
+        relay_name = denkma_order.get("relay_name") or relay.get("name") or relay.get("relay_name")
+        relay_address = (denkma_order.get("relay_address") or relay.get("address")
+                         or relay.get("relay_address")
+                         or " ".join(str(relay.get(key) or "").strip()
+                                     for key in ("street", "postal_code", "city", "district")).strip() or None)
+        if relay_name:
+            merged["relay_name"] = relay_name
+        if relay_address:
+            merged["relay_address"] = relay_address
         # Code que le commerçant donne au livreur à l'enlèvement : Denkma ne le renvoie que tant que le
         # colis attend son livreur, et il disparaît de la commande dès que le colis est parti.
         if "collection_code" in denkma_order:
@@ -556,6 +586,20 @@ class EcommerceDenkmaService:
             # Denkma confirme l'annulation : la livraison est réellement arrêtée.
             merged.update({"cancel_state": CANCEL_DONE, "cancel_error": None})
         return merged
+
+    async def _notify_customer(self, order: Mapping[str, Any], delivery: Mapping[str, Any]) -> None:
+        """Prévient le client (e-mail et WhatsApp consentant) sans jamais
+        bloquer l'expédition : un échec d'envoi est journalisé, l'anti-doublon
+        par étape et code de suivi est porté par le notificateur."""
+        if not self.on_customer_update:
+            return
+        try:
+            outcome = self.on_customer_update({**order, "delivery": dict(delivery)})
+            if outcome is not None and hasattr(outcome, "__await__"):
+                await outcome
+        except Exception as exc:
+            logger.warning("Denkma customer notification failed for order %s: %s",
+                           order.get("order_id"), type(exc).__name__)
 
     async def register_order(self, account: Mapping[str, Any], order: Mapping[str, Any]) -> Dict[str, Any]:
         """Enregistre la commande chez Denkma avec la destination confirmée et fixe le prix garanti.
@@ -632,7 +676,9 @@ class EcommerceDenkmaService:
                 raise DenkmaError(409, "denkma_state", "La commande Denkma n'est pas prête à partir. Actualisez-la puis réessayez.")
             if reserve_only and status not in SHIPPED_STATUSES:
                 # Transport réservé ; l'enlèvement attend que le commerçant marque la commande « Prête ».
-                return await self._save_delivery(order, {**self._merge(delivery, current), "error": None, "waiting_for": None})
+                saved = await self._save_delivery(order, {**self._merge(delivery, current), "error": None, "waiting_for": None})
+                await self._notify_customer(order, saved)
+                return saved
             if photo and not current.get("photo_ready") and status not in SHIPPED_STATUSES:
                 # La photo du colis est facultative : le commerçant peut en joindre une pour garder sa propre preuve.
                 await self.api.photo(key, ref, photo, photo_type)
@@ -645,7 +691,9 @@ class EcommerceDenkmaService:
             raise
         delivery = self._merge(delivery, current)
         delivery.update({"error": None, "waiting_for": None, "shipped_at": delivery.get("shipped_at") or self.clock()})
-        return await self._save_delivery(order, delivery)
+        saved = await self._save_delivery(order, delivery)
+        await self._notify_customer(order, saved)
+        return saved
 
     async def cancel_order(self, account: Mapping[str, Any], order: Mapping[str, Any]) -> Dict[str, Any]:
         """Commande annulée dans Stockman : sa livraison Denkma est annulée tant que le colis n'est pas
@@ -672,6 +720,9 @@ class EcommerceDenkmaService:
         if merged.get("cancel_state") != CANCEL_DONE:
             # Denkma a accepté la demande sans encore confirmer l'arrêt : son événement le fera.
             merged["cancel_state"] = CANCEL_PENDING
+        # Pas de notification ici : l'appelant choisit le message (annulation
+        # commerçant, expiration sans paiement, modification du panier par le
+        # client qui n'a pas à être prévenu). La reprise ci-dessous prévient.
         return await self._save_delivery(order, merged)
 
     async def retry_cancellations(self) -> int:
@@ -685,6 +736,8 @@ class EcommerceDenkmaService:
             except DenkmaError as exc:
                 # Boutique déconnectée de Denkma : plus rien à reprendre, le commerçant le lit sur la commande.
                 delivery = await self._save_delivery(order, {**(order.get("delivery") or {}), "cancel_state": CANCEL_REFUSED, "cancel_error": exc.message})
+            if (delivery or {}).get("cancel_state") == CANCEL_DONE:
+                await self._notify_customer(order, delivery)
             done += int((delivery or {}).get("cancel_state") == CANCEL_DONE)
         return done
 
@@ -694,6 +747,7 @@ class EcommerceDenkmaService:
             raise DenkmaError(409, "denkma_not_chosen", "Le client n'a pas choisi la livraison Denkma pour cette commande.")
         current = await self.api.order(self._key(account), order["order_id"])
         delivery = await self._save_delivery(order, self._merge(delivery, current))
+        await self._notify_customer(order, delivery)
         if delivery.get("parcel_status") == "delivered" and self.on_delivered:
             await self.on_delivered({**order, "delivery": delivery})
         return delivery
@@ -730,6 +784,9 @@ class EcommerceDenkmaService:
             delivery = dict(order.get("delivery") or {})
             seen = list(delivery.get("events") or [])
             if event_id and event_id in seen:
+                # Événement déjà appliqué : réessayer seulement la notification
+                # client, l'anti-doublon par étape et code empêche tout renvoi.
+                await self._notify_customer(order, delivery)
                 return {"handled": True, "duplicate": True}
             latest = _moment(delivery.get("last_event_at"))
             # La signature prouve l'origine d'un événement, pas son ordre d'arrivée : un événement plus
@@ -752,6 +809,8 @@ class EcommerceDenkmaService:
                 return {"handled": False}
         else:
             raise DenkmaError(503, "denkma_event_busy", "Commande occupée : l'événement sera renvoyé.")
-        if not stale and saved.get("parcel_status") == "delivered" and self.on_delivered:
-            await self.on_delivered({**order, "delivery": saved})
+        if not stale:
+            await self._notify_customer(order, saved)
+            if saved.get("parcel_status") == "delivered" and self.on_delivered:
+                await self.on_delivered({**order, "delivery": saved})
         return {"handled": True, "stale": True} if stale else {"handled": True}

@@ -7,6 +7,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Heart, LogOut, MapPin, Package, Star, Trash2, UserRound, X } from 'lucide-react';
 import type { StorefrontProduct } from './types';
+import { DenkmaCustomerTracking, type DenkmaCustomerDelivery } from './DenkmaCustomerTracking';
 function formatAmount(value: number, currency: string) {
     try {
         return new Intl.NumberFormat('fr-FR', {
@@ -29,6 +30,7 @@ export type StorefrontCustomer = {
 type CustomerOrder = {
     order_id: string; order_number: string; status: string; created_at?: string | null;
     currency?: string; amount_due?: number; total_amount?: number;
+    delivery?: DenkmaCustomerDelivery | null;
     items: { product_id: string; product_name?: string; variant_name?: string; quantity: number; total?: number }[];
 };
 type OwnReview = {
@@ -315,6 +317,7 @@ function AccountDialog({ slug, customer, products, currency, onClose, setCustome
                                                 </li>
                                             ))}
                                         </ul>
+                                        <DenkmaCustomerTracking delivery={order.delivery} compact />
                                         {order.status === 'delivered' && (
                                             <p className="mt-3 text-sm text-[var(--sf-muted,#64748b)]">
                                                 Commande livrée : vous pouvez laisser un avis depuis la fiche de chaque produit.

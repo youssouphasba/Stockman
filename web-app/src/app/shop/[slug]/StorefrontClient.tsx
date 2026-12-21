@@ -249,6 +249,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   const [cart, setCart] = useState<Record<string, CartLine>>({});
   const [customerName, setCustomerName] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [whatsappTrackingConsent, setWhatsappTrackingConsent] = useState(false);
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
@@ -425,8 +426,9 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
   useEffect(() => {
     // Le client revient de l'application de son opérateur ou de la page Stripe : la page de
     // paiement se rouvre, y compris si Stripe a déjà confirmé le paiement.
-    if (paymentExpected) setCartOpen(true);
-  }, [paymentExpected]);
+    // Même chose pour le lien de suivi Denkma reçu par e-mail ou WhatsApp.
+    if (paymentExpected || placedOrder.trackingLinkOpened) setCartOpen(true);
+  }, [paymentExpected, placedOrder.trackingLinkOpened]);
   const siteMark = (payload?.site.name || 'SM')
     .split(/\s+/)
     .filter(Boolean)
@@ -587,6 +589,7 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         customer_legal_id: billingLegalId.trim() || null,
         notes: notes.trim() || null,
         terms_accepted: termsAccepted,
+        whatsapp_tracking_consent: provider === 'denkma' && whatsappTrackingConsent,
         items: cartLines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity })),
         ...(provider === 'denkma' && denkma.choice ? { delivery: { provider: 'denkma', destination_session_id: denkma.choice.sessionId } } : boxtalChoice ? { delivery: boxtalChoice } : provider === 'merchant' && merchantOptionId ? { delivery: { provider: 'merchant', option_id: merchantOptionId, destination: { ...destination, address: destination.address || customerAddress } } } : {}),
         ...(promoCode ? { promo_code: promoCode } : {}),
@@ -842,6 +845,12 @@ function StockmanBasicStorefront({ slug, previewToken, initialPayload }: { slug:
         </div>
       )}
 
+      {provider === 'denkma' && cartLines.length > 0 && (
+        <label className="mt-4 flex items-start gap-3 text-sm leading-6 text-slate-700">
+          <input type="checkbox" checked={whatsappTrackingConsent} onChange={(event) => setWhatsappTrackingConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
+          <span>J&apos;accepte de recevoir sur WhatsApp la confirmation et le suivi de livraison Denkma de cette commande. Je peux répondre STOP à tout moment.</span>
+        </label>
+      )}
       {payload?.site.terms_published && cartLines.length > 0 && (
         <label className="mt-4 flex items-start gap-3 text-sm leading-6 text-slate-700">
           <input type="checkbox" required checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} className="mt-1 h-4 w-4 shrink-0" />

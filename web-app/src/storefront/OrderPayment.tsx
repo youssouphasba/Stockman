@@ -9,6 +9,7 @@
 // Orange Money, le montant, le numéro à copier, « J'ai payé », puis la confirmation de la boutique.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, CreditCard, ExternalLink, Loader2, QrCode, RefreshCw } from 'lucide-react';
+import { DenkmaCustomerTracking, type DenkmaCustomerDelivery } from './DenkmaCustomerTracking';
 
 export type PaymentWallet = {
     id: string;
@@ -56,6 +57,8 @@ export type PlacedOrder = {
     stockReserved?: boolean;
     reservationExpiresAt?: string | null;
     cancellationReason?: string | null;
+    // Suivi Denkma assaini renvoyé par le serveur (étape, code, lien, relais).
+    delivery?: DenkmaCustomerDelivery | null;
     // Articles de la commande, pour restaurer le panier si le client modifie avant paiement.
     cartItems?: { key: string; product: unknown; quantity: number }[];
 };
@@ -158,6 +161,7 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
     const [startingCheckout, setStartingCheckout] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [checkoutError, setCheckoutError] = useState<string | null>(null);
+    const [trackingLinkOpened, setTrackingLinkOpened] = useState(false);
 
     useEffect(() => {
         if (enabled && slug) setPlaced(readStored(slug));
@@ -192,7 +196,51 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
         if (slug) writeStored(slug, order);
     }, [slug]);
 
+    // Lien de suivi reçu par e-mail ou WhatsApp : le jeton voyage dans le
+    // fragment, jamais envoyé au serveur ni gardé dans l'adresse après
+    // lecture. Aucun compte requis pour suivre la commande Denkma.
+    useEffect(() => {
+        if (!enabled || !slug) return;
+        const match = /^#suivi=([^.]+)\.(.+)$/.exec(window.location.hash);
+        if (!match) return;
+        const [, linkedOrderId, linkedToken] = match;
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+        let stopped = false;
+        void (async () => {
+            try {
+                const response = await fetch(`/api/public/ecommerce/${slug}/orders/${linkedOrderId}/payment`, {
+                    headers: { 'X-Order-Token': linkedToken },
+                });
+                if (!response.ok || stopped) return;
+                const state = await response.json();
+                save({
+                    orderId: linkedOrderId,
+                    orderNumber: state.order_number || '',
+                    token: linkedToken,
+                    amountDue: typeof state.amount_due === 'number' ? state.amount_due : 0,
+                    currency: state.currency || 'XOF',
+                    method: state.method || 'other',
+                    status: state.status || 'awaiting',
+                    orderStatus: state.order_status || 'pending',
+                    refundStatus: state.refund_status ?? null,
+                    refundedAmountMinor: state.refunded_amount_minor ?? null,
+                    amountMinor: state.amount_minor ?? null,
+                    disputeStatus: state.dispute_status ?? null,
+                    stockReserved: state.stock_reserved ?? false,
+                    reservationExpiresAt: state.reservation_expires_at ?? null,
+                    cancellationReason: state.cancellation_reason ?? null,
+                    delivery: state.delivery ?? null,
+                });
+                setTrackingLinkOpened(true);
+            } catch {
+                // Lien illisible ou réseau instable : la boutique reste affichée normalement.
+            }
+        })();
+        return () => { stopped = true; };
+    }, [enabled, save, slug]);
+
     const merge = useCallback((state: {
+        order_number?: string;
         status?: string;
         order_status?: string;
         amount_due?: number;
@@ -204,6 +252,7 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
         stock_reserved?: boolean;
         reservation_expires_at?: string | null;
         cancellation_reason?: string | null;
+        delivery?: DenkmaCustomerDelivery | null;
     }) => {
         setPlaced((current) => {
             if (!current) return current;
@@ -220,6 +269,8 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
                 stockReserved: state.stock_reserved ?? current.stockReserved,
                 reservationExpiresAt: state.reservation_expires_at ?? current.reservationExpiresAt,
                 cancellationReason: state.cancellation_reason ?? current.cancellationReason,
+                delivery: state.delivery ?? current.delivery,
+                orderNumber: state.order_number || current.orderNumber,
             };
             writeStored(slug, next);
             return next;
@@ -228,7 +279,10 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
 
     const orderId = placed?.orderId;
     const token = placed?.token;
-    const settled = !placed || placed.status === 'paid' || CLOSED.includes(placed.orderStatus);
+    const deliveryDone = !placed?.delivery
+        || ['delivered', 'cancelled'].includes(placed.delivery.stage || '');
+    const settled = !placed || CLOSED.includes(placed.orderStatus)
+        || (placed.status === 'paid' && deliveryDone);
 
     // La confirmation de la boutique arrive toute seule ; rien n'est demandé tant que l'onglet est caché.
     useEffect(() => {
@@ -369,6 +423,7 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
         preview: !enabled,
         stripeReturn,
         omReturn,
+        trackingLinkOpened,
         startStripeCheckout,
         startingCheckout,
         checkoutError,
@@ -759,6 +814,7 @@ export function OrderPaymentPanel({ state, options, variant, format, preview, on
             ) : state.omReturn === 'cancelled' ? (
                 <p role="status" className={s.box}>Paiement Orange Money annulé : cette tentative n’a rien débité. Votre commande est gardée, vous pouvez réessayer.</p>
             ) : null}
+            <DenkmaCustomerTracking delivery={placed.delivery} />
             {cancelled ? (
                 <p role="status" className={s.error}>{placed.cancellationReason === 'unpaid_expired'
                     ? 'Cette commande a été annulée car le paiement n’est pas arrivé dans le délai : les articles réservés ont été remis en vente. Vous pouvez commander à nouveau.'

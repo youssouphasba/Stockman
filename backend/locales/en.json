@@ -4239,7 +4239,7 @@
       "site_title": "Public store and settings",
       "site_description": "To configure your public storefront, open the online store section in Settings. You can still access existing orders if the site is disabled or has not been set up.",
       "denkma_title": "Denkma delivery",
-      "denkma_description": "For stores in Senegal using CFA francs (XOF), open Delivery in the site settings to connect a Denkma Pro account or create one if the option is available. Once the account is approved, top up your transport balance in Denkma. For a Denkma delivery, confirm the payment, mark the parcel as ready, then give the displayed code to the courier. You can track the shipment in the order."
+      "denkma_description": "For stores in Senegal using CFA francs (XOF), open Delivery in the site settings to connect a Denkma Pro account or create one if the option is available. Once the account is approved, top up your transport balance in Denkma. For a Denkma delivery, confirm the payment, mark the parcel as ready, then give the displayed code to the courier. You can track the shipment in the order. Your customer receives an email confirmation if their address is provided, tracks the parcel without an account or the Denkma app, and can opt in to WhatsApp tracking at checkout; you can also message them from your own WhatsApp using the order button."
     }
   },
   "alert_rule_text": {

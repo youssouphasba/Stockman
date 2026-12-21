@@ -132,3 +132,24 @@ test('Once linked, the card sends the merchant to the Denkma app to top up and t
   const panel = read('web-app/src/components/DenkmaSettingsPanel.tsx');
   for (const url of [s.DENKMA_ANDROID_URL, s.DENKMA_IOS_URL, s.DENKMA_PRO_WEB_URL]) assert.ok(panel.includes(url), url);
 });
+
+test('The merchant can warn the customer on WhatsApp with tracking and relay', () => {
+  const s = loadShipping();
+  const url = s.denkmaCustomerWhatsappUrl({
+    order_number: 'WEB-TEST', customer_name: 'Awa', customer_phone: '77 000 00 00',
+    delivery: { provider: 'denkma', mode: 'home_to_relay', status: 'dispatched',
+      parcel_status: 'in_transit', relay_name: 'Relais Test', relay_address: 'Rue Test, Dakar',
+      tracking_code: 'DK-12345', tracking_url: 'https://denkma.com/suivi/DK-12345' },
+  });
+  assert.ok(url.startsWith('https://wa.me/221770000000?text='));
+  const text = decodeURIComponent(url.split('?text=')[1]);
+  assert.match(text, /DK-12345/);
+  assert.match(text, /https:\/\/denkma\.com\/suivi\/DK-12345/);
+  assert.match(text, /Relais Test — Rue Test, Dakar/);
+  assert.match(s.denkmaDestination({ mode: 'home_to_relay', relay_name: 'Relais Test', relay_address: 'Rue Test, Dakar' }), /Relais Test — Rue Test, Dakar/);
+  const tracking = read('web-app/src/storefront/DenkmaCustomerTracking.tsx');
+  assert.match(tracking, /Suivre mon colis sans application/);
+  assert.match(tracking, /play\.google\.com\/store\/apps\/details\?id=com\.denkma\.app/);
+  assert.match(read('web-app/src/storefront/OrderPayment.tsx'), /#suivi=/);
+  assert.match(read('web-app/src/storefront/commerce-ui.tsx'), /whatsappTrackingConsent/);
+});

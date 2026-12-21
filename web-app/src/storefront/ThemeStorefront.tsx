@@ -116,8 +116,8 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
     const placedOrder = commerce.placedOrder.placed;
     const paymentExpected = Boolean(placedOrder && (commerce.placedOrder.stripeReturn || (placedOrder.status !== 'paid' && !['on_delivery', 'other'].includes(placedOrder.method))));
     useEffect(() => {
-        if (paymentExpected) setCartOpen(true);
-    }, [paymentExpected]);
+        if (paymentExpected || commerce.placedOrder.trackingLinkOpened) setCartOpen(true);
+    }, [paymentExpected, commerce.placedOrder.trackingLinkOpened]);
     useEffect(() => {
         if (product && !preview) {
             trackCommerce(slug, { type: 'product_view', productId: product.product_id, value: product.selling_price, quantity: 1 });

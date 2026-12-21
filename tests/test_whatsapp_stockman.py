@@ -137,6 +137,7 @@ class FakeDb:
         self.whatsapp_messages = Collection()
         self.whatsapp_consent_events = Collection()
         self.whatsapp_media = Collection()
+        self.whatsapp_customer_optouts = Collection()
 
 
 class FakeResponse:
@@ -440,6 +441,7 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
                 "welcome_bakery", "verification_reminder_bakery", "add_first_bakery_products",
                 "first_bakery_sale_reminder", "first_bakery_sale_done", "welcome_supplier", "verification_reminder_supplier", "publish_supplier_catalog",
                 "first_supplier_order_reminder", "first_supplier_order_done", "support_reopen",
+                "denkma_order_received", "denkma_delivery_update",
             },
         )
         self.assertEqual(catalog["welcome"]["category"], "marketing")
@@ -457,11 +459,11 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
             {"welcome_restaurant", "add_first_dishes", "first_order_reminder"}
             <= whatsapp.MARKETING_SCENARIOS
         )
-        # Matrice : 21 scénarios, fr + en, types de compte explicites.
-        self.assertEqual(len(catalog_items), 42)
+        # Matrice : 21 scénarios commerçant + 2 scénarios client Denkma, fr + en.
+        self.assertEqual(len(catalog_items), 46)
         self.assertEqual(
             {(item["account_type"], item["language"]) for item in catalog_items},
-            {(kind, lang) for kind in ("shop", "restaurant", "bakery", "supplier", "all") for lang in ("fr", "en")},
+            {(kind, lang) for kind in ("shop", "restaurant", "bakery", "supplier", "all", "customer") for lang in ("fr", "en")},
         )
         self.assertIn("viennoiseries", catalog["welcome_bakery"]["body"])
         supplier_body = catalog["welcome_supplier"]["body"]

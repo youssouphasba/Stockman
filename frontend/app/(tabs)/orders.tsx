@@ -15,6 +15,7 @@ import {
   Platform,
   Share,
   DeviceEventEmitter,
+  Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -61,7 +62,7 @@ import SupplierDebtCard from '../../components/SupplierDebtCard';
 import { boxtalDelivery } from '../../utils/boxtalShipping';
 import { canConfirmPayment, canRefundStripe, canUndoPayment, deliveryPaymentQuestion, minorToEuroInput, nextStep, orderStatusLabel, parseEuroToMinor, paymentState, reservationState, stripeCancelBlocked, stripePaidMinor, stripeRefundRemainingMinor, stripeRefundedMinor, unpaidReadyWarning } from '../../utils/orderPayment';
 import { ActionGlow, OrderActionButton } from '../../components/EcommerceOrderUi';
-import { amountDue, canShipWithDenkma, collectionCode, denkmaDelivery, denkmaDestination, denkmaState } from '../../utils/denkmaShipping';
+import { amountDue, canShipWithDenkma, collectionCode, denkmaCustomerWhatsappUrl, denkmaDelivery, denkmaDestination, denkmaState } from '../../utils/denkmaShipping';
 import { useAuth } from '../../contexts/AuthContext';
 import PremiumGate from '../../components/PremiumGate';
 import AccessDenied from '../../components/AccessDenied';
@@ -1976,6 +1977,24 @@ export default function OrdersScreen({ ecommerceWorkspace: requestedEcommerceWor
                         <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>{t('orders_screen.code_a_donner_au_livreur_2')}</Text>
                         <Text style={{ color: colors.text, fontSize: 28, fontWeight: '800', letterSpacing: 4, marginTop: 4 }}>{collectionCode(selectedWebOrder.delivery)}</Text>
                       </View>
+                    ) : null}
+                    {selectedWebOrder.delivery.tracking_url ? (
+                      <OrderActionButton
+                        color="#2563EB"
+                        icon="open-outline"
+                        label="Suivi client Denkma"
+                        style={{ alignSelf: 'flex-start', marginTop: Spacing.sm }}
+                        onPress={() => void Linking.openURL(selectedWebOrder.delivery.tracking_url)}
+                      />
+                    ) : null}
+                    {denkmaCustomerWhatsappUrl(selectedWebOrder) ? (
+                      <OrderActionButton
+                        color="#128C7E"
+                        icon="logo-whatsapp"
+                        label="Prévenir le client sur WhatsApp"
+                        style={{ alignSelf: 'flex-start', marginTop: Spacing.sm }}
+                        onPress={() => void Linking.openURL(denkmaCustomerWhatsappUrl(selectedWebOrder)!)}
+                      />
                     ) : null}
                     <OrderActionButton
                       color="#2563EB"

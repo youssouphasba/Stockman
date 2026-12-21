@@ -26,6 +26,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Mapping, Optional
 
+import ecommerce_denkma_customer
+
 OTP_TTL = timedelta(minutes=10)
 OTP_MAX_ATTEMPTS = 5
 OTP_RESEND_COOLDOWN = timedelta(seconds=60)
@@ -468,6 +470,8 @@ class CustomerAccountsService:
             "discount_amount": order.get("discount_amount") or 0,
             "payment_status": payment.get("status"),
             "payment_method": payment.get("method"),
+            # Suivi Denkma assaini, comme sur la page commande sans compte.
+            "delivery": ecommerce_denkma_customer.public_tracking(order),
             "items": [
                 {
                     "product_id": item.get("product_id"),

@@ -24,6 +24,8 @@ from urllib.parse import urlsplit
 
 from pymongo import ReturnDocument
 
+import ecommerce_denkma_customer
+
 WAVE = "wave"
 ORANGE_MONEY = "orange_money"
 ON_DELIVERY = "on_delivery"
@@ -406,6 +408,9 @@ def public_state(order: Mapping[str, Any]) -> Dict[str, Any]:
             else order.get("stock_reservation_expires_at")
         ),
         "cancellation_reason": order.get("cancellation_reason"),
+        # Suivi Denkma assaini (étape, code, lien, relais) pour le client
+        # sans compte ; None hors livraison Denkma.
+        "delivery": ecommerce_denkma_customer.public_tracking(order),
     }
 
 
