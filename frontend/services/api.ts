@@ -680,8 +680,7 @@ export const auth = {
     how_did_you_hear?: string,
     country_code?: string,
     plan?: string,
-    signup_surface?: 'mobile' | 'web',
-    whatsapp_consent: boolean = false
+    signup_surface?: 'mobile' | 'web'
   ) =>
     request<AuthResponse>('/auth/register', {
       method: 'POST',
@@ -697,8 +696,6 @@ export const auth = {
         country_code,
         plan,
         signup_surface,
-        whatsapp_consent,
-        whatsapp_consent_source: whatsapp_consent ? 'mobile_register' : undefined,
       },
     }),
   verifyPhone: (firebaseIdToken: string) =>
@@ -2492,6 +2489,14 @@ export const system = {
 };
 
 
+
+// Consentement WhatsApp Stockman : opt-in explicite dans Réglages → Support,
+// désactivé par défaut, jamais recueilli à l'inscription.
+export const whatsappConsent = {
+  get: () => request<{ enabled: boolean; configured: boolean; consent: any; consent_text: string; consent_text_version: string; phone?: string | null }>('/whatsapp/consent'),
+  update: (accepted: boolean, source: string) =>
+    request<{ consent: any }>('/whatsapp/consent', { method: 'PUT', body: { accepted, source } }),
+};
 
 export const support = {
   createTicket: (subject: string, message: string, metadata: Record<string, string> = {}) =>

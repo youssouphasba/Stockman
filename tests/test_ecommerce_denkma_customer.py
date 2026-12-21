@@ -329,9 +329,10 @@ def test_whatsapp_customer_send_gates_consent_stop_switch_and_approval(monkeypat
     }
     # Sans consentement : rien ne part.
     assert run(service.send_customer_template(**{**kwargs, "consent": None}))["reason"] == "no_consent_or_phone"
-    # Interrupteur admin fermé.
+    # Interrupteur coupé explicitement par l'admin (ouvert par défaut sinon).
+    db.whatsapp_settings.docs.append({"_id": whatsapp.SETTINGS_ID, "enabled": False, "enabled_set_by_admin": True, "daily_cap": 250})
     assert run(service.send_customer_template(**kwargs))["reason"] == "whatsapp_disabled"
-    db.whatsapp_settings.docs.append({"_id": whatsapp.SETTINGS_ID, "enabled": True, "daily_cap": 250})
+    db.whatsapp_settings.docs[0]["enabled"] = True
     # Numéro Meta non configuré.
     monkeypatch.delenv("WHATSAPP_STOCKMAN_PHONE_NUMBER_ID", raising=False)
     monkeypatch.delenv("WHATSAPP_STOCKMAN_ACCESS_TOKEN", raising=False)

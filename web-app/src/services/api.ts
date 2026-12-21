@@ -2047,8 +2047,6 @@ export const auth = {
         currency?: string;
         country_code?: string;
         signup_surface?: 'mobile' | 'web';
-        whatsapp_consent?: boolean;
-        whatsapp_consent_source?: string;
     }) => {
         removeToken();
         return request<AuthResponse>('/auth/register', { method: 'POST', body: data }).then((session) => {
@@ -3768,6 +3766,14 @@ function toQueryString(params?: Record<string, unknown>) {
     });
     return query.toString();
 }
+
+// Consentement WhatsApp Stockman : opt-in explicite dans Réglages → Support,
+// désactivé par défaut, jamais recueilli à l'inscription.
+export const whatsappConsent = {
+    get: () => request<{ enabled: boolean; configured: boolean; consent: any; consent_text: string; consent_text_version: string; phone?: string | null }>('/whatsapp/consent'),
+    update: (accepted: boolean, source: string) =>
+        request<{ consent: any }>('/whatsapp/consent', { method: 'PUT', body: { accepted, source } }),
+};
 
 // User support tickets
 export const support = {

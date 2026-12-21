@@ -6,23 +6,29 @@ API WhatsApp Cloud de Meta en direct, modèles approuvés hors fenêtre de
 24 heures, réponses libres dans la fenêtre ouverte par le commerçant, webhook
 pour les messages entrants et les statuts, boîte support dans l'admin Stockman.
 
-L'interrupteur admin est fermé par défaut. Aucun message ne part sans
-consentement explicite du commerçant, sans numéro Meta configuré, ou si un
-plafond est atteint.
+L'interrupteur plateforme admin est ouvert par défaut dès que le numéro Meta
+est configuré ; le superadmin peut le couper explicitement dans l'admin, et
+cette coupure est alors conservée. Une ancienne valeur fermée jamais
+manipulée par un admin ne vaut pas coupure volontaire. Aucun message ne part
+sans consentement explicite du commerçant, sans numéro Meta configuré, ou si
+un plafond est atteint.
 
 ## Consentement
 
-Texte version `2026-12-18-v1`, case non précochée à l'inscription mobile et
-web, distincte des CGU et de la politique de confidentialité :
+Texte version `2026-12-18-v1`, interrupteur désactivé par défaut dans
+Réglages → Support, mobile et web. Aucune case à l'inscription : le
+consentement n'est jamais recueilli pendant la création du compte.
 
 > J'accepte de recevoir sur WhatsApp les messages de Stockman Pro liés à mon
 > compte et à l'aide au démarrage. Je peux répondre STOP à tout moment.
 
 Le consentement est conservé sur le compte (`whatsapp_consent`) avec le numéro,
-la source, le texte exact, sa version et l'horodatage. Chaque changement est
-journalisé dans `whatsapp_consent_events`. Créer un compte ou vérifier un
-numéro ne vaut pas consentement. Les comptes existants ne sont jamais inscrits
-rétroactivement.
+la source (`mobile_settings_support` ou `web_settings_support`), le texte
+exact, sa version et l'horodatage. Chaque changement est journalisé dans
+`whatsapp_consent_events`. Créer un compte ou vérifier un numéro ne vaut pas
+consentement. Les comptes existants ne sont jamais inscrits rétroactivement.
+Activer l'interrupteur programme la bienvenue une seule fois ; le couper ou
+répondre STOP arrête les envois futurs.
 
 Répondre `STOP`, `ARRET`, `désinscription` ou une formule claire équivalente
 bloque les envois futurs. Répondre `AIDE` fait remonter la conversation dans
@@ -195,7 +201,8 @@ et répondent ; seuls les superadmins changent l'interrupteur et les plafonds.
 5. Soumettre les onze modèles (boutique, restaurant et support) et obtenir leur approbation.
 6. Tester avec un numéro sénégalais consentant : bienvenue, AIDE, réponse admin
    dans les 24 heures, STOP, modèle de reprise hors fenêtre, deeplinks d'import produits et de Carte restaurant.
-7. Seulement ensuite, ouvrir l'interrupteur dans l'admin.
+7. L'interrupteur plateforme est alors ouvert par défaut ; le couper dans
+   l'admin seulement si l'on veut suspendre les envois.
 
 ## Coûts de référence
 

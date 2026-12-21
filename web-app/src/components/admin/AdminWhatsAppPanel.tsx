@@ -70,7 +70,8 @@ function WhatsAppMediaView({ message, onRetry }: { message: WhatsAppMessage; onR
 
 // Boîte support WhatsApp Stockman Pro, sur le modèle Denkma : conversations,
 // statuts Meta, réponses libres dans la fenêtre de 24 heures et modèle de
-// reprise hors fenêtre. L'interrupteur global reste fermé par défaut.
+// reprise hors fenêtre. L'interrupteur global est ouvert par défaut dès que
+// le numéro est configuré ; l'admin peut le couper.
 export default function AdminWhatsAppPanel({ showToast }: Props) {
     const { confirm: confirmDialog } = useFeedback();
     const [status, setStatus] = useState<WhatsAppStatus | null>(null);

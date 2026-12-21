@@ -56,6 +56,7 @@ import InvoiceLegalFields from './InvoiceLegalFields';
 import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../utils/invoiceLegal';
 import RestaurantServiceSettingsPanel from './RestaurantServiceSettingsPanel';
 import AiConnectionsPanel from './AiConnectionsPanel';
+import WhatsAppConsentPanel from './WhatsAppConsentPanel';
 
 type SettingsWorkspaceProps = {
     user?: AppUser | null;
@@ -639,6 +640,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                             <HelpCircle size={18} />
                             {t('support.newTicket')}
                         </Button>
+                        <WhatsAppConsentPanel />
                     </SectionCard>
                 ) : null}
 
