@@ -31,6 +31,11 @@ export async function GET() {
         : [
             'User-agent: *',
             ...APP_PUBLIC_PATHS.map((path) => `Allow: ${path === '/' ? '/$' : path}`),
+            // Sans ces deux autorisations, le « Disallow: / » final ferme aussi
+            // le plan du site annoncé ci-dessous : Google répond alors
+            // « Impossible de récupérer » malgré un sitemap en 200.
+            'Allow: /robots.txt',
+            'Allow: /sitemap.xml',
             'Disallow: /api/',
             'Disallow: /oauth',
             'Disallow: /preview',

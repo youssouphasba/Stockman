@@ -26,7 +26,18 @@ async function getJson<T>(path: string): Promise<T | null> {
 }
 
 function lastmod(value: string | null | undefined) {
-    return value && !Number.isNaN(Date.parse(value)) ? `<lastmod>${escapeXml(value)}</lastmod>` : '';
+    if (!value) return '';
+    // Search Console refuse un lastmod sans fuseau horaire
+    // (« 2026-12-21T06:58:38.945000 », dates invalides). Les dates du serveur
+    // sont en UTC : on normalise toujours en ISO 8601 avec fuseau explicite.
+    const raw = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+        return Number.isNaN(Date.parse(raw)) ? '' : `<lastmod>${raw}</lastmod>`;
+    }
+    const withZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw) ? raw : `${raw}Z`;
+    const parsed = new Date(withZone);
+    if (Number.isNaN(parsed.getTime())) return '';
+    return `<lastmod>${parsed.toISOString().replace(/\.\d{3}Z$/, 'Z')}</lastmod>`;
 }
 
 // Adresses du plan : entrées slug seul du plan ({ slug, updated_at }, politiques
