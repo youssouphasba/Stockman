@@ -530,11 +530,14 @@ class WhatsAppWiringTests(unittest.TestCase):
         self.assertIn('r"^/admin/whatsapp/settings$"', self.admin_access)
         self.assertIn('r"^/admin/whatsapp(/|$)"', self.admin_access)
 
-    def test_no_consent_checkbox_at_signup_optin_in_settings(self):
+    def test_no_checkbox_auto_whatsapp_at_signup_optout_in_settings(self):
         register = (ROOT / "frontend" / "app" / "(auth)" / "register.tsx").read_text(encoding="utf-8-sig")
         signup = (ROOT / "web-app" / "src" / "components" / "EnterpriseSignupModal.tsx").read_text(encoding="utf-8")
         self.assertNotIn("whatsappConsent", register)
         self.assertNotIn("whatsapp_consent", signup)
+        self.assertIn("STOP à tout moment", register)
+        self.assertIn("STOP à tout moment", signup)
+        self.assertIn("_register_auto", self.server)
         mobile_card = (ROOT / "frontend" / "components" / "WhatsAppConsentCard.tsx").read_text(encoding="utf-8")
         web_panel = (ROOT / "web-app" / "src" / "components" / "WhatsAppConsentPanel.tsx").read_text(encoding="utf-8")
         for surface in (mobile_card, web_panel):

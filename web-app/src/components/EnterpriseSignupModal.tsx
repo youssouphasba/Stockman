@@ -583,6 +583,7 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
                   </span>
                 ) : 'Créer mon compte Enterprise'}
               </button>
+              <p className="text-xs text-slate-400 text-center leading-relaxed">En créant votre compte, vous recevrez sur WhatsApp les messages Stockman Pro liés à votre compte et à l’aide au démarrage. Répondez STOP à tout moment pour ne plus les recevoir.</p>
             </form>
           </div>
         )}
