@@ -477,6 +477,27 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(mime, "audio/ogg")
         self.assertTrue(content.startswith(b"OggS"))
 
+    async def test_template_language_mismatch_retries_regional_code(self):
+        # Meta 132001 : modèle approuvé en fr_FR alors que le code envoie fr.
+        FakeClient.responses = [
+            FakeResponse({"error": {"code": 132001, "message": "template does not exist"}}, status_code=400),
+            FakeResponse(),
+        ]
+        payload = {
+            "messaging_product": "whatsapp",
+            "to": "221771234567",
+            "type": "template",
+            "template": {"name": "stockman_bienvenue_v1", "language": {"code": "fr"}},
+        }
+        result = await self.service._post_message(payload)
+        self.assertEqual(result["messages"][0]["id"], "wamid.test")
+        sent = [call[1] for call in FakeClient.calls if call[1]]
+        self.assertEqual([item["template"]["language"]["code"] for item in sent], ["fr", "fr_FR"])
+
+    def test_dockerfile_installs_ffmpeg_for_browser_voice_notes(self):
+        dockerfile = (ROOT / "backend" / "Dockerfile").read_text()
+        self.assertIn("ffmpeg", dockerfile)
+
     async def test_media_limits_and_formats_are_refused(self):
         with self.assertRaises(ValueError):
             whatsapp.classify_media("application/zip", "archive.zip")
