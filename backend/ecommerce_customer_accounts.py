@@ -25,6 +25,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Mapping, Optional
+from ecommerce_payment import public_delivery
 
 import ecommerce_denkma_customer
 
@@ -470,6 +471,7 @@ class CustomerAccountsService:
             "discount_amount": order.get("discount_amount") or 0,
             "payment_status": payment.get("status"),
             "payment_method": payment.get("method"),
+            "delivery": public_delivery(order),
             "items": [
                 {
                     "product_id": item.get("product_id"),

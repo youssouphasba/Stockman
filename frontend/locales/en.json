@@ -7562,7 +7562,8 @@
     "cancelled": "The Boxtal shipment is cancelled.",
     "label_created": "Boxtal label created: print it and drop off the parcel.",
     "return_created": "Boxtal return label created.",
-    "open_link_error": "This link could not be opened right now."
+    "open_link_error": "This link could not be opened right now.",
+    "customer_tracking_email": "The customer receives the tracking number and link by email."
   },
   "boxtal_shipping": {
     "relay_point": "Parcel point: {{name}}",

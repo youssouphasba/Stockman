@@ -382,6 +382,29 @@ def merchant_view(order: Mapping[str, Any]) -> Dict[str, Any]:
     return view
 
 
+def public_delivery(order: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+    """Suivi visible par le client sans compte, avec son jeton de commande.
+    Ni étiquette, ni prix transporteur, ni coordonnées internes."""
+    delivery = order.get("delivery") if isinstance(order.get("delivery"), Mapping) else {}
+    if not delivery or delivery.get("provider") not in ("boxtal", "denkma"):
+        return None
+    tracking_url = str(delivery.get("tracking_url") or "").strip()
+    parts = urlsplit(tracking_url)
+    if parts.scheme != "https" or not parts.netloc:
+        tracking_url = None
+    point = delivery.get("parcel_point") if isinstance(delivery.get("parcel_point"), Mapping) else {}
+    return {
+        "provider": delivery.get("provider"),
+        "status": delivery.get("status"),
+        "mode": delivery.get("mode"),
+        "tracking_code": delivery.get("tracking_code"),
+        "tracking_url": tracking_url,
+        "parcel_point": {
+            key: point.get(key) for key in ("name", "street", "postal_code", "city") if point.get(key)
+        } or None,
+    }
+
+
 def public_state(order: Mapping[str, Any]) -> Dict[str, Any]:
     """Ce que le client voit de sa commande sur la page de paiement."""
     payment = order.get("payment") or {}
@@ -408,6 +431,7 @@ def public_state(order: Mapping[str, Any]) -> Dict[str, Any]:
             else order.get("stock_reservation_expires_at")
         ),
         "cancellation_reason": order.get("cancellation_reason"),
+        "delivery": public_delivery(order),
     }
     # Suivi Denkma assaini (étape, code, lien, relais) pour le client sans
     # compte ; hors livraison Denkma, le suivi déjà présent est conservé.

@@ -773,6 +773,8 @@ def _status_kind(raw: Optional[str]) -> Optional[str]:
         return "delivered"
     if "cancel" in text or "annul" in text:
         return "cancelled"
+    if any(word in text for word in ("available_for_pickup", "available for pickup", "ready_for_pickup", "awaiting_pickup", "disponible en point relais", "pret a retirer", "prêt à retirer")):
+        return "available_pickup"
     if any(word in text for word in ("transit", "shipped", "expédi", "expedi", "out_for", "en cours", "picked", "collected", "deposited", "dépos")):
         return "in_transit"
     return None
@@ -939,6 +941,7 @@ class EcommerceBoxtalService:
         clock: Optional[Callable[[], datetime]] = None,
         on_delivered: Optional[Callable[[Mapping[str, Any]], Any]] = None,
         on_incident: Optional[Callable[[Mapping[str, Any], str], Any]] = None,
+        on_tracking: Optional[Callable[[Mapping[str, Any], Mapping[str, Any]], Any]] = None,
     ):
         self.db = db
         self.accounts = db.business_accounts
@@ -950,6 +953,7 @@ class EcommerceBoxtalService:
         self.clock = clock or _now
         self.on_delivered = on_delivered
         self.on_incident = on_incident
+        self.on_tracking = on_tracking
 
     # --- État et réglages ---------------------------------------------------------
 
@@ -1681,6 +1685,44 @@ class EcommerceBoxtalService:
             logger.info("Boxtal label not ready for %s: %s", boxtal_order_id, type(exc).__name__)
             return None
 
+    async def _notify_customer_tracking(self, order: Mapping[str, Any], delivery: Mapping[str, Any]) -> Dict[str, Any]:
+        """Prévient le client par e-mail dès que le suivi est connu, puis aux
+        étapes utiles seulement. La clé est réservée avant l'envoi pour éviter
+        les doublons entre création, actualisation et webhook ; si l'envoi
+        échoue, elle est retirée pour qu'un prochain événement réessaie."""
+        current = dict(delivery)
+        if not self.on_tracking or current.get("provider") != "boxtal":
+            return current
+        status = str(current.get("status") or "")
+        if status not in ("label_created", "in_transit", "available_pickup", "delivered", "cancelled"):
+            return current
+        tracking_code = _text(current.get("tracking_code"))
+        tracking_url = _text(current.get("tracking_url"))
+        if status != "cancelled" and not tracking_code and not tracking_url:
+            return current
+        notified = [str(item) for item in (current.get("customer_tracking_notified_keys") or []) if item]
+        key = ":".join((str(current.get("boxtal_order_id") or ""), status, tracking_code or ""))
+        if key in notified:
+            return current
+        claimed = await self._save_delivery(
+            order,
+            {**current, "customer_tracking_notified_keys": (notified + [key])[-20:]},
+            expect=current.get("version"),
+        )
+        if claimed is None:
+            return current
+        try:
+            outcome = self.on_tracking({**order, "delivery": claimed}, claimed)
+            if outcome is not None and hasattr(outcome, "__await__"):
+                outcome = await outcome
+            if outcome is False:
+                raise RuntimeError("customer tracking email not sent")
+        except Exception as exc:
+            logger.warning("Boxtal customer tracking email failed for order %s: %s", order.get("order_id"), type(exc).__name__)
+            remaining = [item for item in claimed.get("customer_tracking_notified_keys") or [] if item != key]
+            return await self._save_delivery(order, {**claimed, "customer_tracking_notified_keys": remaining}) or claimed
+        return claimed
+
     async def ship(self, account: Mapping[str, Any], order: Mapping[str, Any],
                    overrides: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
         """Crée l'étiquette Boxtal sur le compte du commerçant. Idempotent : une étiquette
@@ -1689,7 +1731,7 @@ class EcommerceBoxtalService:
         if delivery.get("provider") != "boxtal":
             raise BoxtalError(409, "boxtal_not_chosen", "Le client n'a pas choisi la livraison Boxtal pour cette commande.")
         if delivery.get("boxtal_order_id") and delivery.get("status") != "cancelled":
-            return delivery
+            return await self._notify_customer_tracking(order, delivery)
         if _label_creation_blocked(delivery) or (
             not delivery.get("boxtal_order_id")
             and delivery.get("status") not in (None, "pending", "cancelled")
@@ -1734,7 +1776,7 @@ class EcommerceBoxtalService:
             fresh = await self.orders.find_one({"order_id": order["order_id"]}, {"_id": 0}) or {}
             fresh_delivery = dict(fresh.get("delivery") or {})
             if fresh_delivery.get("boxtal_order_id"):
-                return fresh_delivery
+                return await self._notify_customer_tracking(fresh, fresh_delivery)
             raise BoxtalError(409, "boxtal_ship_in_progress", "La création de l'étiquette est déjà en cours. Actualisez la commande dans quelques instants.")
         point = _as_dict(delivery.get("parcel_point"))
         payload = self._shipping_payload(
@@ -1810,7 +1852,8 @@ class EcommerceBoxtalService:
         if verified and not delivery["label_url"]:
             delivery["label_url"] = await self._try_label(
                 account, parsed["boxtal_order_id"], delivery)
-        return await self._save_delivery(order, delivery)
+        saved = await self._save_delivery(order, delivery)
+        return await self._notify_customer_tracking(order, saved or delivery)
 
     async def label(self, account: Mapping[str, Any], order: Mapping[str, Any]) -> Dict[str, Any]:
         delivery = dict(order.get("delivery") or {})
@@ -1894,6 +1937,7 @@ class EcommerceBoxtalService:
         except BoxtalError as exc:
             logger.info("Boxtal tracking unavailable for %s: %s", order.get("order_id"), exc.code)
         delivery = await self._save_delivery(order, {**delivery, "error": None})
+        delivery = await self._notify_customer_tracking(order, delivery)
         if delivery.get("status") == "delivered" and self.on_delivered:
             await self.on_delivered({**order, "delivery": delivery})
         return delivery
@@ -1915,8 +1959,9 @@ class EcommerceBoxtalService:
                     "cancel_state": CANCEL_REFUSED,
                     "cancel_error": "Une étiquette Boxtal peut déjà avoir été créée sans numéro "
                                     "connu : vérifiez et annulez cette expédition dans votre compte Boxtal."})
-            return await self._save_delivery(order, {**delivery, "status": "cancelled",
+            saved = await self._save_delivery(order, {**delivery, "status": "cancelled",
                 "cancel_state": CANCEL_DONE, "cancel_error": None})
+            return await self._notify_customer_tracking(order, saved or delivery)
         delivery["cancel_state"] = CANCEL_PENDING
         try:
             access_key, secret_key, environment = self._credentials_for(account, delivery)
@@ -1937,9 +1982,10 @@ class EcommerceBoxtalService:
             # une annulation confirmée, le suivi la confirmera.
             delivery = self._apply_remote(delivery, cancelled)
             return await self._save_delivery(order, {**delivery, "cancel_error": None})
-        return await self._save_delivery(order, {**delivery, "status": "cancelled",
+        saved = await self._save_delivery(order, {**delivery, "status": "cancelled",
             "boxtal_status": parsed["boxtal_status"] or delivery.get("boxtal_status"),
             "cancel_state": CANCEL_DONE, "cancel_error": None, "error": None})
+        return await self._notify_customer_tracking(order, saved or delivery)
 
     async def cancel_order(self, account: Mapping[str, Any], order: Mapping[str, Any]) -> Dict[str, Any]:
         """Commande annulée dans Stockman : son étiquette Boxtal est annulée si elle existe.
@@ -2167,6 +2213,8 @@ class EcommerceBoxtalService:
             delivery = dict(order.get("delivery") or {})
             seen = list(delivery.get("events") or [])
             if event_id in seen:
+                if not is_return:
+                    await self._notify_customer_tracking(order, delivery)
                 return {"handled": True, "duplicate": True}
             if is_return:
                 return_info = dict(_as_dict(delivery.get("return")))
@@ -2207,6 +2255,8 @@ class EcommerceBoxtalService:
                 return {"handled": False}
         else:
             raise BoxtalError(503, "boxtal_event_busy", "Commande occupée : l'événement sera renvoyé.")
+        if not is_return:
+            saved = await self._notify_customer_tracking(order, saved)
         if not is_return and saved.get("status") == "delivered" and self.on_delivered:
             await self.on_delivered({**order, "delivery": saved})
         return {"handled": True}

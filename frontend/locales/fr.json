@@ -7663,7 +7663,8 @@
     "cancelled": "L’expédition Boxtal est annulée.",
     "label_created": "Étiquette Boxtal créée : imprimez-la et déposez le colis.",
     "return_created": "Étiquette retour Boxtal créée.",
-    "open_link_error": "Impossible d’ouvrir ce lien pour le moment."
+    "open_link_error": "Impossible d’ouvrir ce lien pour le moment.",
+    "customer_tracking_email": "Le client reçoit le numéro et le lien de suivi par e-mail."
   },
   "boxtal_shipping": {
     "relay_point": "Point relais : {{name}}",

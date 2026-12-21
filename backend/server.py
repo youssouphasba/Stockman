@@ -3779,7 +3779,10 @@ async def create_public_ecommerce_order(
         "customer_id": customer_id,
         "customer_account_id": (storefront_customer or {}).get("customer_account_id"),
         "customer_phone": (payload.customer_phone or "").strip() or None,
-        "customer_email": str(payload.customer_email).strip().lower() if payload.customer_email else None,
+        "customer_email": (
+            str(payload.customer_email).strip().lower() if payload.customer_email
+            else str(_boxtal_address.get("email") or "").strip().lower() or None
+        ),
         "billing_name": (payload.billing_name or payload.customer_company or "").strip() or None,
         "billing_address": (payload.billing_address or "").strip() or None,
         "customer_company": (payload.customer_company or "").strip() or None,
@@ -4058,6 +4061,10 @@ async def create_public_ecommerce_order(
                 or ((store_doc or {}).get("name"))
                 or account_doc.get("ecommerce_slug")
             )
+            tracking_page_url = (
+                f"{get_web_app_base_url()}/shop/{public_shop_slug(account_doc) or account_doc.get('ecommerce_slug')}"
+                f"#suivi={order_id}.{order_payment['token']}"
+            )
             customer_html = (
                 f"<p>Bonjour {html.escape(payload.customer_name.strip())},</p>"
                 f"<p>Votre commande <strong>{order_number}</strong> a bien été reçue par {html.escape(str(store_name or 'la boutique'))}.</p>"
@@ -4065,6 +4072,7 @@ async def create_public_ecommerce_order(
                 f"<p>Total : <strong>{amount_due} {html.escape(str(order_doc.get('currency') or 'XOF'))}</strong>{html.escape(delivery_note)}</p>"
                 f"{'<p>' + html.escape(payment_text) + '</p>' if payment_text else ''}"
                 f"<p>Nous vous contacterons dès qu'elle sera confirmée.</p>"
+                f'<p><a href="{html.escape(tracking_page_url, quote=True)}">Suivre ma commande</a> (sans compte, gardez cet e-mail).</p>'
             )
             customer_text = (
                 f"Bonjour {payload.customer_name.strip()},\n"
@@ -4072,7 +4080,8 @@ async def create_public_ecommerce_order(
                 f"{items_text}\n"
                 f"Total : {amount_due} {order_doc.get('currency') or 'XOF'}{delivery_note}\n"
                 f"{payment_text + chr(10) if payment_text else ''}"
-                "Nous vous contacterons dès qu'elle sera confirmée."
+                "Nous vous contacterons dès qu'elle sera confirmée.\n"
+                f"Suivre ma commande sans compte : {tracking_page_url}"
             )
             await notification_service.send_email_notification([customer_email], f"Commande reçue {order_number}", customer_html, text_body=customer_text)
     except Exception as email_err:
@@ -7183,7 +7192,61 @@ async def _boxtal_admin_incident(order, detail):
     )
 
 
-ecommerce_boxtal_service = EcommerceBoxtalService(db, web_base_url=get_web_app_base_url(), on_delivered=lambda order: mark_boxtal_order_delivered(order), on_incident=_boxtal_admin_incident)
+
+async def _boxtal_customer_tracking_email(order, delivery):
+    """Suivi envoyé au client, avec ou sans compte boutique : l'e-mail de la
+    commande suffit. Renvoie False si aucun e-mail exploitable n'est connu,
+    pour que Boxtal réessaie quand un événement suivant arrivera."""
+    address = delivery.get("address") if isinstance(delivery.get("address"), dict) else {}
+    customer_email = str(order.get("customer_email") or address.get("email") or "").strip().lower()
+    if not customer_email or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", customer_email):
+        return False
+    account_doc = await db.business_accounts.find_one(
+        {"account_id": order.get("account_id")}, {"_id": 0, "ecommerce_site_name": 1, "ecommerce_slug": 1},
+    ) or {}
+    store_name = account_doc.get("ecommerce_site_name") or account_doc.get("ecommerce_slug") or "la boutique"
+    reference = order.get("order_number") or order.get("order_id") or ""
+    status = str(delivery.get("status") or "")
+    labels = {
+        "label_created": ("Votre commande est expédiée", "L'étiquette d'expédition de votre commande a été créée. Vous pouvez suivre votre colis avec le numéro ci-dessous."),
+        "in_transit": ("Votre colis est en route", "Votre colis est en cours de livraison."),
+        "available_pickup": ("Votre colis est disponible en point relais", "Votre colis est disponible au point relais choisi. Présentez-vous avec une pièce d'identité."),
+        "delivered": ("Votre commande a été livrée", "Votre colis a été livré."),
+        "cancelled": ("L'expédition de votre commande a été annulée", "L'expédition de votre commande a été annulée par la boutique. Contactez-la si vous attendez toujours votre colis."),
+    }
+    subject_label, intro = labels.get(status, ("Suivi de votre commande", "Le suivi de votre colis a été mis à jour."))
+    tracking_code = str(delivery.get("tracking_code") or "").strip()
+    tracking_url = str(delivery.get("tracking_url") or "").strip()
+    parsed_url = urlparse(tracking_url)
+    if parsed_url.scheme != "https" or not parsed_url.netloc:
+        tracking_url = ""
+    point = delivery.get("parcel_point") if isinstance(delivery.get("parcel_point"), dict) else {}
+    point_label = " ".join(str(point.get(key) or "").strip() for key in ("name", "street", "postal_code", "city")).strip()
+    point_html = f"<p>Point relais : <strong>{html.escape(point_label)}</strong></p>" if status == "available_pickup" and point_label else ""
+    point_text = f"Point relais : {point_label}\n" if status == "available_pickup" and point_label else ""
+    code_html = f"<p>Numéro de suivi : <strong>{html.escape(tracking_code)}</strong></p>" if tracking_code else ""
+    code_text = f"Numéro de suivi : {tracking_code}\n" if tracking_code else ""
+    link_html = f'<p><a href="{html.escape(tracking_url, quote=True)}">Suivre mon colis</a></p>' if tracking_url else ""
+    link_text = f"Suivre mon colis : {tracking_url}\n" if tracking_url else ""
+    await notification_service.send_email_notification(
+        [customer_email],
+        f"{subject_label} {reference}".strip(),
+        (
+            f"<p>Bonjour {html.escape(str(order.get('customer_name') or ''))},</p>"
+            f"<p>{html.escape(intro)}</p>"
+            f"<p>Commande <strong>{html.escape(str(reference))}</strong> chez {html.escape(str(store_name))}.</p>"
+            + code_html + link_html + point_html
+        ),
+        text_body=(
+            f"Bonjour {order.get('customer_name') or ''},\n{intro}\n"
+            f"Commande {reference} chez {store_name}.\n"
+            + code_text + link_text + point_text
+        ),
+    )
+    return True
+
+
+ecommerce_boxtal_service = EcommerceBoxtalService(db, web_base_url=get_web_app_base_url(), on_delivered=lambda order: mark_boxtal_order_delivered(order), on_incident=_boxtal_admin_incident, on_tracking=_boxtal_customer_tracking_email)
 # Paiement des commandes en ligne : le client paie le commerçant, Stockman suit seulement l'état.
 ecommerce_payment_service = EcommercePaymentService(db)
 # Comptes clients et avis : codes et sessions hachés avec JWT_SECRET, par boutique.
