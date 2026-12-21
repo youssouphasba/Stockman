@@ -15,7 +15,9 @@ Le robots.txt servi par Cloudflare bloque les robots d'entraînement (GPTBot, Cl
 
 ## Search Console et Bing
 
-Après le correctif robots et le déploiement regroupé : soumettre `https://stockman.pro/sitemap.xml`, le sitemap de la page publique app si le correctif en sert un, et un sitemap par boutique active. Propriété de domaine à vérifier par enregistrement DNS TXT chez Cloudflare si elle n'existe pas encore. Même démarche dans Bing Webmaster Tools, import depuis Search Console possible.
+Après le déploiement regroupé, vérifier les adresses canoniques sans paramètre : `https://stockman.pro/robots.txt`, `https://stockman.pro/sitemap.xml`, `https://app.stockman.pro/robots.txt`, `https://app.stockman.pro/sitemap.xml`, puis le `robots.txt` et le `sitemap.xml` de chaque boutique active, par exemple `https://magasin-de-bitik-bi.stockman.pro/robots.txt` et `https://magasin-de-bitik-bi.stockman.pro/sitemap.xml`. Chaque fichier doit annoncer son propre domaine. Les réponses dynamiques de l'application varient selon l'hôte et la boutique, avec un cache partagé de 60 secondes ; le Worker Cloudflare donne aussi à chaque boutique sa propre clé de cache interne pour ces deux fichiers.
+
+Soumettre ensuite dans Search Console les sitemaps du site, de la page publique de l'application et de chaque boutique active, puis relire le nombre de pages découvertes et les erreurs. Propriété de domaine à vérifier par enregistrement DNS TXT chez Cloudflare si elle n'existe pas encore. Même démarche dans Bing Webmaster Tools, import depuis Search Console possible.
 
 ## Fiches stores
 
