@@ -136,6 +136,7 @@ export default function BoxtalOrderCard({ order, formatAmount, onUpdated }: {
                 <p>{fee > 0 ? t('boxtal_ship.fee', { amount: formatAmount(fee) }) : t('boxtal_ship.fee_free')}</p>
                 <p className={`font-bold ${state.tone === 'success' ? 'text-emerald-300' : state.tone === 'warning' ? 'text-amber-200' : 'text-white'}`}>{state.label}</p>
                 {delivery.tracking_code && <p>{t('boxtal_ship.tracking', { code: delivery.tracking_code })}</p>}
+                {(delivery.tracking_code || delivery.tracking_url) && <p>{t('boxtal_ship.customer_tracking_email')}</p>}
                 {lastEvent && <p>{lastEvent.label || lastEvent.message}</p>}
                 {delivery.return?.tracking_code && <p>{t('boxtal_ship.return_tracking', { code: delivery.return.tracking_code })}</p>}
                 {delivery.error && <p className="text-rose-300">{delivery.error}</p>}

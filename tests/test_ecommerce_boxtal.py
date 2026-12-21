@@ -753,6 +753,36 @@ class BoxtalServiceTest(unittest.TestCase):
         self.assertEqual(delivery["label_price"], 6.42)
         self.assertEqual(self.delivered, ["eord_abc123"])
 
+    def test_suivi_client_email_etapes_utiles_sans_doublon(self):
+        account = self.ready()
+        order = self.make_order(account)
+        sent = []
+
+        async def on_tracking(order_doc, delivery):
+            sent.append((delivery["status"], delivery.get("tracking_code"), delivery.get("tracking_url")))
+            return True
+
+        self.service.on_tracking = on_tracking
+        run(self.service.ship(account, order, {}))
+        # La création Boxtal ne renvoie pas encore le numéro : aucun e-mail vide.
+        self.assertEqual(sent, [])
+        delivery = run(self.service.refresh(account, self.fresh_order()))
+        self.assertEqual(sent, [("in_transit", "TRK1", "https://suivi.example/TRK1")])
+        run(self.service.refresh(account, self.fresh_order()))
+        self.assertEqual(len(sent), 1)
+        self.api.tracking_status = "AVAILABLE_FOR_PICKUP"
+        delivery = run(self.service.refresh(account, self.fresh_order()))
+        self.assertEqual(delivery["status"], "available_pickup")
+        self.assertEqual(sent[-1][0], "available_pickup")
+        self.api.tracking_status = "DELIVERED"
+        run(self.service.refresh(account, self.fresh_order()))
+        self.assertEqual([item[0] for item in sent], ["in_transit", "available_pickup", "delivered"])
+        state = ecommerce_payment.public_state(self.fresh_order())
+        self.assertEqual(state["delivery"]["tracking_code"], "TRK1")
+        self.assertEqual(state["delivery"]["tracking_url"], "https://suivi.example/TRK1")
+        self.assertNotIn("label_url", state["delivery"])
+        self.assertNotIn("boxtal_order_id", state["delivery"])
+
     def test_cancel_done_refused_pending(self):
         account = self.ready()
         order = self.make_order(account)
