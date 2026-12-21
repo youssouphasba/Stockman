@@ -3966,6 +3966,11 @@ export type WhatsAppStatus = {
     recent_deliveries?: WhatsAppDeliveryItem[];
     counts: { conversations: number; unread: number; sent_today: number; failed_today?: number; consents: number };
 };
+export type WhatsAppReopenTemplate = {
+    scenario: string; label: string; name: string; language: string;
+    category: string; body: string; button_label?: string | null;
+};
+
 export type WhatsAppConversation = {
     conversation_id: string;
     phone: string;
@@ -4246,7 +4251,7 @@ export const admin = {
     listWhatsAppConversations: (status = 'all') =>
         request<{ items: WhatsAppConversation[]; total: number }>(`/admin/whatsapp/conversations?status=${encodeURIComponent(status)}&limit=100`),
     getWhatsAppConversation: (conversationId: string) =>
-        request<{ conversation: WhatsAppConversation; messages: WhatsAppMessage[]; window_open: boolean }>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}`),
+        request<{ conversation: WhatsAppConversation; messages: WhatsAppMessage[]; window_open: boolean; reopen_templates: WhatsAppReopenTemplate[] }>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}`),
     replyWhatsAppConversation: (conversationId: string, content: string) =>
         request<{ message: WhatsAppMessage }>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}/reply`, { method: 'POST', body: { content } }),
     replyWhatsAppMedia: (conversationId: string, file: File | Blob, filename: string, caption = '') => {
@@ -4271,8 +4276,8 @@ export const admin = {
     },
     retryWhatsAppMedia: (messageId: string) =>
         request<{ message: WhatsAppMessage }>(`/admin/whatsapp/messages/${encodeURIComponent(messageId)}/media/retry`, { method: 'POST' }),
-    reopenWhatsAppConversation: (conversationId: string) =>
-        request<any>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}/reopen`, { method: 'POST' }),
+    reopenWhatsAppConversation: (conversationId: string, scenario: string) =>
+        request<any>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}`, { method: 'PATCH', body: { assigned_to: scenario } }).then(() => request<any>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}/reopen`, { method: 'POST' })),
     updateWhatsAppConversation: (conversationId: string, data: { status?: string; notes?: string; assigned_to?: string | null; mark_read?: boolean }) =>
         request<{ conversation: WhatsAppConversation }>(`/admin/whatsapp/conversations/${encodeURIComponent(conversationId)}`, { method: 'PATCH', body: data }),
     undoTrialExtension: (userId: string, notify: boolean) => request<{ user_id: string; cancelled_months: number; trial_ends_at: string | null; subscription_status: string }>(`/admin/users/${userId}/trial-extension/undo`, { method: 'POST', body: { notify } }),

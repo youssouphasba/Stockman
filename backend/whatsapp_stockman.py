@@ -612,6 +612,79 @@ def template_name(scenario: str) -> str:
     return (os.environ.get(spec["env"]) or spec["default_name"]).strip()
 
 
+REOPEN_SITUATIONS: Dict[str, List[Tuple[str, str]]] = {
+    "shop": [
+        ("support_reopen", "Répondre à sa demande"),
+        ("welcome", "Bienvenue et accompagnement"),
+        ("verification_reminder", "Compte à vérifier"),
+        ("add_first_products", "Aucun produit ajouté"),
+        ("first_sale_reminder", "Produits prêts, première vente à faire"),
+        ("first_sale_done", "Féliciter pour la première vente"),
+    ],
+    "restaurant": [
+        ("support_reopen", "Répondre à sa demande"),
+        ("welcome_restaurant", "Bienvenue et accompagnement"),
+        ("verification_reminder_restaurant", "Compte à vérifier"),
+        ("add_first_dishes", "Carte encore vide"),
+        ("first_order_reminder", "Carte prête, première commande à prendre"),
+        ("first_order_done", "Féliciter pour la première commande"),
+    ],
+    "bakery": [
+        ("support_reopen", "Répondre à sa demande"),
+        ("welcome_bakery", "Bienvenue et accompagnement"),
+        ("verification_reminder_bakery", "Compte à vérifier"),
+        ("add_first_bakery_products", "Aucun produit ajouté"),
+        ("first_bakery_sale_reminder", "Produits prêts, première vente à faire"),
+        ("first_bakery_sale_done", "Féliciter pour la première vente"),
+    ],
+    "supplier": [
+        ("support_reopen", "Répondre à sa demande"),
+        ("welcome_supplier", "Bienvenue et accompagnement"),
+        ("verification_reminder_supplier", "Compte à vérifier"),
+        ("publish_supplier_catalog", "Catalogue à publier"),
+        ("first_supplier_order_reminder", "Catalogue visible, première commande attendue"),
+        ("first_supplier_order_done", "Féliciter pour la première commande"),
+    ],
+}
+
+# Seul modèle refusé par Meta au 21/12/2026 : vérification boulangerie en anglais.
+REJECTED_TEMPLATE_VARIANTS = {("verification_reminder_bakery", "en")}
+
+
+def reopen_profile(user_doc: Optional[Dict[str, Any]] = None) -> str:
+    user_doc = user_doc or {}
+    if str(user_doc.get("role") or "").strip().lower() == "supplier":
+        return "supplier"
+    raw = str(user_doc.get("business_type") or user_doc.get("account_type") or "").strip().lower()
+    if raw in {"restaurant", "restauration", "fast_food", "fast-food", "cafe", "café", "bar", "traiteur"}:
+        return "restaurant"
+    if raw in {"bakery", "boulangerie", "patisserie", "pâtisserie", "boulangerie_patisserie"}:
+        return "bakery"
+    return "shop"
+
+
+def reopen_templates(user_doc: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """Modèles approuvés proposables à l'admin selon la situation du compte."""
+    user_doc = user_doc or {}
+    language = template_language(user_doc)
+    name = str(user_doc.get("name") or "cher commerçant").strip()
+    items = []
+    for scenario, label in REOPEN_SITUATIONS[reopen_profile(user_doc)]:
+        if (scenario, language) in REJECTED_TEMPLATE_VARIANTS:
+            continue
+        spec = template_spec(scenario, user_doc)
+        items.append({
+            "scenario": scenario,
+            "label": label,
+            "name": template_name(scenario),
+            "language": language,
+            "category": spec["category"],
+            "body": spec["body"].replace("{{1}}", name),
+            "button_label": spec["button_label"],
+        })
+    return items
+
+
 def template_catalog() -> List[Dict[str, Any]]:
     catalog = []
     for scenario in TEMPLATES:
@@ -1723,7 +1796,7 @@ class WhatsAppStockmanService:
         return message
 
     async def send_support_reopen(
-        self, conversation_id: str, admin: Dict[str, Any]
+        self, conversation_id: str, admin: Dict[str, Any], scenario: Optional[str] = None
     ) -> Dict[str, Any]:
         conversation = await self.db.whatsapp_conversations.find_one(
             {"conversation_id": conversation_id}, {"_id": 0}
@@ -1748,8 +1821,14 @@ class WhatsAppStockmanService:
                     "source": "inbound_conversation",
                 },
             }
-        milestone = f"support_{int(_now().timestamp() // 86400)}"
-        return await self.send_template(user_doc, "support_reopen", milestone)
+        allowed = {item["scenario"] for item in reopen_templates(user_doc)}
+        # L'endpoint historique ne transmet pas de corps : l'admin dépose le
+        # choix validé dans assigned_to juste avant l'envoi.
+        scenario = scenario or conversation.get("assigned_to") or "support_reopen"
+        if scenario not in allowed:
+            raise ValueError("Ce modèle ne correspond pas à la situation de ce compte.")
+        milestone = f"admin_{scenario}_{int(_now().timestamp())}"
+        return await self.send_template(user_doc, scenario, milestone)
 
     # --- conversations et webhook --------------------------------------
     async def _find_user_by_phone(self, digits: str) -> Optional[Dict[str, Any]]:
@@ -2049,10 +2128,18 @@ class WhatsAppStockmanService:
             {"conversation_id": conversation_id}, {"_id": 0}
         ).sort("created_at", 1).limit(300).to_list(300)
         window_expires_at = _parse_dt(conversation.get("window_expires_at"))
+        user_doc = None
+        if conversation.get("user_id"):
+            user_doc = await self.db.users.find_one(
+                {"user_id": conversation["user_id"]}, {"_id": 0}
+            )
+        if not user_doc:
+            user_doc = {"name": conversation.get("profile_name") or "cher commerçant"}
         return {
             "conversation": conversation,
             "messages": messages,
             "window_open": bool(window_expires_at and window_expires_at > _now()),
+            "reopen_templates": reopen_templates(user_doc),
         }
 
     async def update_conversation(

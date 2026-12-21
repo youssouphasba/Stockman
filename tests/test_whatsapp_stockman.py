@@ -594,6 +594,27 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(whatsapp.template_spec("welcome", {"language": "wo"})["language"], "fr")
 
 
+class ReopenTemplateChoiceTests(unittest.TestCase):
+    def test_situations_adapted_to_account_and_preview(self):
+        shop = whatsapp.reopen_templates({"name": "Awa", "business_type": "epicerie"})
+        self.assertEqual([x["scenario"] for x in shop], [
+            "support_reopen", "welcome", "verification_reminder",
+            "add_first_products", "first_sale_reminder", "first_sale_done",
+        ])
+        self.assertIn("Bonjour Awa", shop[2]["body"])
+        restaurant = whatsapp.reopen_templates({"name": "Moussa", "business_type": "restaurant"})
+        self.assertIn("add_first_dishes", [x["scenario"] for x in restaurant])
+        self.assertNotIn("add_first_products", [x["scenario"] for x in restaurant])
+        supplier = whatsapp.reopen_templates({"name": "Fatou", "role": "supplier"})
+        self.assertIn("publish_supplier_catalog", [x["scenario"] for x in supplier])
+
+    def test_rejected_bakery_english_not_proposed(self):
+        items = whatsapp.reopen_templates(
+            {"name": "Anna", "business_type": "bakery", "language": "en"}
+        )
+        self.assertNotIn("verification_reminder_bakery", [x["scenario"] for x in items])
+
+
 if __name__ == "__main__":
     unittest.main()
 

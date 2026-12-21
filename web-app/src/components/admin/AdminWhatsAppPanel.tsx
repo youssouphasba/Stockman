@@ -8,6 +8,7 @@ import {
     admin as adminApi,
     type WhatsAppConversation,
     type WhatsAppMessage,
+    type WhatsAppReopenTemplate,
     type WhatsAppStatus,
 } from '../../services/api';
 
@@ -79,6 +80,8 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [messages, setMessages] = useState<WhatsAppMessage[]>([]);
     const [windowOpen, setWindowOpen] = useState(false);
+    const [reopenTemplates, setReopenTemplates] = useState<WhatsAppReopenTemplate[]>([]);
+    const [reopenScenario, setReopenScenario] = useState('support_reopen');
     const [reply, setReply] = useState('');
     const [notes, setNotes] = useState('');
     const [loading, setLoading] = useState(true);
@@ -94,6 +97,8 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
         setSelectedId(conversationId);
         setMessages(detail.messages);
         setWindowOpen(detail.window_open);
+        setReopenTemplates(detail.reopen_templates || []);
+        setReopenScenario(detail.reopen_templates?.[0]?.scenario || 'support_reopen');
         setNotes(detail.conversation.notes || '');
         if (detail.conversation.unread_count > 0) {
             await adminApi.updateWhatsAppConversation(conversationId, { mark_read: true });
@@ -255,8 +260,8 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
         if (!selectedId) return;
         setSaving(true);
         try {
-            await adminApi.reopenWhatsAppConversation(selectedId);
-            showToast('Modèle de reprise du support envoyé.');
+            await adminApi.reopenWhatsAppConversation(selectedId, reopenScenario);
+            showToast('Modèle WhatsApp envoyé.');
             await load();
             await loadConversation(selectedId);
         } catch (err: any) {
@@ -475,10 +480,31 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
                                     </Button>
                                 </div>
                             ) : (
-                                <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-                                    Fenêtre de 24 heures fermée : la réponse libre est interdite par Meta.
-                                    <Button variant="secondary" size="sm" onClick={() => void reopen()} disabled={saving} className="ml-3">
-                                        Envoyer le modèle de reprise
+                                <div className="mt-4 space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+                                    <p>Fenêtre de 24 heures fermée : choisissez le modèle adapté à sa situation.</p>
+                                    <select
+                                        value={reopenScenario}
+                                        disabled={saving}
+                                        onChange={(event) => setReopenScenario(event.target.value)}
+                                        className="w-full rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-sm text-white"
+                                        aria-label="Situation et modèle WhatsApp"
+                                    >
+                                        {reopenTemplates.map((template) => (
+                                            <option key={template.scenario} value={template.scenario}>{template.label}</option>
+                                        ))}
+                                    </select>
+                                    {reopenTemplates.find((template) => template.scenario === reopenScenario) ? (
+                                        <div className="rounded-xl bg-emerald-700 px-4 py-3 text-sm text-white">
+                                            <p className="whitespace-pre-wrap">{reopenTemplates.find((template) => template.scenario === reopenScenario)?.body}</p>
+                                            {reopenTemplates.find((template) => template.scenario === reopenScenario)?.button_label ? (
+                                                <p className="mt-2 border-t border-white/30 pt-2 text-center font-bold">
+                                                    {reopenTemplates.find((template) => template.scenario === reopenScenario)?.button_label}
+                                                </p>
+                                            ) : null}
+                                        </div>
+                                    ) : null}
+                                    <Button variant="secondary" size="sm" onClick={() => void reopen()} disabled={saving || !reopenScenario}>
+                                        Envoyer ce modèle
                                     </Button>
                                 </div>
                             )}
