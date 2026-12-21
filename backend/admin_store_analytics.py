@@ -115,6 +115,33 @@ def sales_stats_pipeline(store_ids: List[str], now: datetime) -> List[dict]:
     ]
 
 
+_XOF_COUNTRIES = {"SN", "CI", "ML", "BF", "TG", "BJ", "NE", "GW"}
+_XAF_COUNTRIES = {"CM", "GA", "CG", "TD", "CF", "GQ"}
+_EUR_COUNTRIES = {"FR", "BE", "LU", "MC", "ES", "PT", "IT", "DE", "NL", "IE", "AT", "FI", "GR"}
+
+
+def _normalize_currency(raw: Optional[str], country_code: Optional[str] = None) -> Optional[str]:
+    cc = str(country_code or "").strip().upper()[:2]
+    text = str(raw or "").strip().upper().replace(" ", "")
+    if text in {"XOF", "FCFA", "CFA", "F.CFA"}:
+        return "XAF" if cc in _XAF_COUNTRIES else "XOF"
+    if text == "XAF":
+        return "XAF"
+    if text in {"EUR", "€", "EURO", "EUROS"}:
+        return "EUR"
+    if text in {"USD", "$"}:
+        return "USD"
+    if text and text != "—":
+        return text
+    if cc in _XOF_COUNTRIES:
+        return "XOF"
+    if cc in _XAF_COUNTRIES:
+        return "XAF"
+    if cc in _EUR_COUNTRIES:
+        return "EUR"
+    return None
+
+
 def build_store_rows(
     stores: Iterable[dict],
     owners: Dict[str, dict],
@@ -131,6 +158,11 @@ def build_store_rows(
         stats = sales_stats.get(store_id) or {}
         revenue_30d = round(_num(stats.get("revenue_30d")), 2)
         revenue_prev = round(_num(stats.get("revenue_prev_30d")), 2)
+        country_code = (account or {}).get("country_code") or owner.get("country_code")
+        currency = _normalize_currency(
+            (account or {}).get("currency") or owner.get("currency") or store.get("currency"),
+            country_code,
+        )
         rows.append({
             "store_id": store_id,
             "user_id": store.get("user_id"),
@@ -139,9 +171,9 @@ def build_store_rows(
             "created_at": _iso(store.get("created_at")),
             "owner_name": owner.get("name") or "Inconnu",
             "owner_email": owner.get("email") or "",
-            "country_code": owner.get("country_code"),
-            "currency": owner.get("currency"),
-            "business_type": owner.get("business_type"),
+            "country_code": country_code,
+            "currency": currency,
+            "business_type": (account or {}).get("business_type") or owner.get("business_type"),
             "plan": (account or {}).get("plan") or owner.get("plan") or "starter",
             "billing": billing_state(account, now),
             "product_count": int(product_counts.get(store_id) or 0),

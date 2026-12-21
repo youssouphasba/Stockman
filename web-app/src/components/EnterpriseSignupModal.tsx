@@ -7,23 +7,16 @@ import { COUNTRIES } from '@/data/countries';
 import { FOOD_PROFILE_DESCRIPTIONS, type FoodProfileKey } from '../../../shared/restaurant';
 
 const COMMERCE_SECTORS = [
-  { key: 'epicerie', label: 'Épicerie', icon: '🛒' },
-  { key: 'supermarche', label: 'Supermarché', icon: '🏪' },
-  { key: 'pharmacie', label: 'Pharmacie', icon: '💊' },
-  { key: 'vetements', label: 'Vêtements', icon: '👗' },
-  { key: 'cosmetiques', label: 'Cosmétiques', icon: '💄' },
-  { key: 'electronique', label: 'Électronique', icon: '📱' },
-  { key: 'quincaillerie', label: 'Quincaillerie', icon: '🔧' },
-  { key: 'automobile', label: 'Auto / Garage', icon: '🚗' },
-  { key: 'grossiste', label: 'Grossiste', icon: '📦' },
-  { key: 'papeterie', label: 'Papeterie', icon: '📎' },
-  { key: 'boissons', label: 'Boissons', icon: '🧃' },
-  { key: 'couture', label: 'Couture', icon: '🧵' },
-  { key: 'savonnerie', label: 'Savonnerie', icon: '🧼' },
-  { key: 'menuiserie', label: 'Menuiserie', icon: '🪑' },
-  { key: 'imprimerie', label: 'Imprimerie', icon: '🖨️' },
-  { key: 'forge', label: 'Forge', icon: '⚒️' },
-  { key: 'artisanat', label: 'Artisanat', icon: '🧶' },
+  { key: 'epicerie', label: 'Épicerie / Supérette / Supermarché', icon: '🛒' },
+  { key: 'pharmacie', label: 'Pharmacie / Parapharmacie', icon: '💊' },
+  { key: 'vetements', label: 'Vêtements / Mode / Couture', icon: '👗' },
+  { key: 'bambinerie', label: 'Bambinerie / Enfants', icon: '🍼' },
+  { key: 'cosmetiques', label: 'Cosmétiques / Beauté / Savonnerie', icon: '💄' },
+  { key: 'electronique', label: 'Électronique / Téléphonie', icon: '📱' },
+  { key: 'quincaillerie', label: 'Quincaillerie / Matériaux', icon: '🔧' },
+  { key: 'automobile', label: 'Pièces Auto / Garage', icon: '🚗' },
+  { key: 'papeterie', label: 'Papeterie / Imprimerie / Bureautique', icon: '📎' },
+  { key: 'artisanat', label: 'Artisanat / Atelier / Fabrication', icon: '🧶' },
   { key: 'autre', label: 'Autre', icon: '🔀' },
 ] as const;
 
