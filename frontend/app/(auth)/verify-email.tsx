@@ -42,7 +42,6 @@ export default function VerifyEmailScreen() {
   const [success, setSuccess] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [switching, setSwitching] = useState(false);
-  const [initialSent, setInitialSent] = useState(false);
   const styles = createStyles(colors, glassStyle);
 
   function toggleThemeQuick() {
@@ -63,28 +62,6 @@ export default function VerifyEmailScreen() {
     const timer = setTimeout(() => setCooldown((value) => value - 1), 1000);
     return () => clearTimeout(timer);
   }, [cooldown]);
-
-  useEffect(() => {
-    if (initialSent || !user?.email) return;
-    setInitialSent(true);
-    (async () => {
-      setResending(true);
-      setError('');
-      setSuccess('');
-      try {
-        const result = await authApi.resendEmailOtp();
-        setSuccess(result.message || t('auth.verifyEmail.resendSuccess'));
-        if (result.otp_fallback) {
-          Alert.alert(t('auth.verifyEmail.devCodeTitle'), t('auth.verifyEmail.devCodeBody', { code: result.otp_fallback }));
-        }
-        setCooldown(RESEND_COOLDOWN);
-      } catch (e) {
-        setError(e instanceof ApiError ? e.message : t('auth.verifyEmail.resendError'));
-      } finally {
-        setResending(false);
-      }
-    })();
-  }, [initialSent, t, user?.email]);
 
   async function handleVerify() {
     const normalizedOtp = otp.replace(/\D/g, '').slice(0, 6);

@@ -12686,6 +12686,15 @@ async def admin_list_users(skip: int = 0, limit: int = 100, user: User = Depends
     for user_doc in users:
         if not user_doc.get("last_login_at") and user_doc.get("last_login"):
             user_doc["last_login_at"] = user_doc["last_login"]
+        if not user_doc.get("last_login_at"):
+            app_dates = [
+                parse_datetime_value((entry or {}).get("reported_at"))
+                for entry in (user_doc.get("app_versions") or {}).values()
+                if isinstance(entry, dict)
+            ]
+            app_dates = [dt for dt in app_dates if dt is not None]
+            if app_dates:
+                user_doc["last_login_at"] = max(app_dates)
         if not user_doc.get("first_login_at") and user_doc.get("last_login_at"):
             user_doc["first_login_at"] = user_doc["last_login_at"]
         if not user_doc.get("phone"):
@@ -23813,7 +23822,10 @@ async def register(request: Request, user_data: UserCreate, response: Response):
             "country_code": user_data.country_code or "SN",
             "phone_normalized": phone_digits or None,
             "signup_risk": signup_guard.risk_document(signup_assessment, ip=client_ip, user_agent=user_agent),
-            "created_at": datetime.now(timezone.utc)
+            "created_at": datetime.now(timezone.utc),
+            "first_login_at": datetime.now(timezone.utc),
+            "last_login": datetime.now(timezone.utc),
+            "last_login_at": datetime.now(timezone.utc),
         }
 
         await db.users.insert_one(user_doc)
@@ -24454,8 +24466,13 @@ async def resend_email_otp(request: Request, current_user: User = Depends(requir
     if user_doc.get("is_email_verified"):
         raise HTTPException(status_code=400, detail="Email deja verifie")
 
+    now = datetime.now(timezone.utc)
+    existing_expiry = parse_datetime_value(user_doc.get("email_otp_expiry"))
+    if user_doc.get("email_otp_digest") and existing_expiry and existing_expiry > now + timedelta(minutes=9, seconds=15):
+        return {"message": "Un code de vérification vient déjà d'être envoyé par email."}
+
     otp = generate_otp_code()
-    otp_expiry = datetime.now(timezone.utc) + timedelta(minutes=10)
+    otp_expiry = now + timedelta(minutes=10)
     await db.users.update_one(
         {"user_id": current_user.user_id},
         {"$set": {"email_otp": None, "email_otp_digest": hash_otp_code(otp), "email_otp_expiry": otp_expiry, "email_otp_attempts": 0}}
@@ -24735,9 +24752,33 @@ async def exchange_web_login(request: Request, response: Response, data: WebLogi
     return TokenResponse(access_token=tokens["access_token"], refresh_token=tokens["refresh_token"], user=user)
 
 
+async def touch_user_last_login(user_id: str, now: Optional[datetime] = None) -> None:
+    current = now or datetime.now(timezone.utc)
+    threshold = current - timedelta(minutes=5)
+    await db.users.update_one(
+        {
+            "user_id": user_id,
+            "$or": [
+                {"last_login_at": {"$exists": False}},
+                {"last_login_at": None},
+                {"last_login_at": {"$lt": threshold}},
+            ],
+        },
+        {"$set": {"last_login": current, "last_login_at": current}},
+    )
+    await db.users.update_one(
+        {"user_id": user_id, "$or": [{"first_login_at": {"$exists": False}}, {"first_login_at": None}]},
+        {"$set": {"first_login_at": current}},
+    )
+
+
 @api_router.get("/auth/me")
 async def get_me(user: User = Depends(require_auth)):
     """Get current user info"""
+    try:
+        await touch_user_last_login(user.user_id)
+    except Exception:
+        pass
     return user
 
 class RefreshRequest(BaseModel):
@@ -24800,6 +24841,10 @@ async def refresh_token(request: Request, response: Response, body: RefreshReque
         await revoke_session(session_id, "refresh_token_reuse_detected")
         raise HTTPException(status_code=401, detail="Refresh token invalide")
 
+    try:
+        await touch_user_last_login(user_id, now)
+    except Exception:
+        pass
     rotated_refresh_jti = new_refresh_jti()
     new_access = create_access_token({"sub": user_id, "sid": session_id, "av": auth_version, "type": "access"})
     new_refresh = create_refresh_token(user_id, session_id, auth_version, rotated_refresh_jti)
