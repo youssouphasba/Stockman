@@ -302,3 +302,4 @@
 .sf-root[data-style='luxury'] .sf-hero-title,
 .sf-root[data-style='luxury'] .sf-section-title { letter-spacing: 0.02em; font-weight: 500; }
 .sf-root[data-style='service'] .sf-section-title { letter-spacing: -0.02em; }
+.sf-root[data-style='guide'] .sf-section-title { letter-spacing: -0.025em; font-weight: 650; }

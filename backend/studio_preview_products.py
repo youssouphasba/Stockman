@@ -39,8 +39,8 @@ DEMO_SETS: Dict[str, List[tuple]] = {
     "epicerie": [
         ("Riz premium", "Alimentation", 4.90), ("Huile végétale", "Alimentation", 3.90),
         ("Lait", "Boissons", 1.50), ("Pâtes", "Alimentation", 1.90),
-        ("Thé", "Boissons", 2.90), ("Sucre", "Alimentation", 1.20),
-        ("Conserve de tomates", "Alimentation", 1.80), ("Biscuits", "Douceurs", 2.50),
+        ("Thé", "Boissons", 2.90), ("Panier de légumes", "Frais", 9.90),
+        ("Pain", "Boulangerie", 1.40), ("Fromage", "Frais", 4.90),
     ],
     "supermarche": [
         ("Panier de légumes", "Frais", 9.90), ("Pain", "Boulangerie", 1.40),
@@ -52,13 +52,13 @@ DEMO_SETS: Dict[str, List[tuple]] = {
         ("Chemise", "Hauts", 39.90), ("Pantalon", "Bas", 49.90),
         ("Robe", "Robes", 59.90), ("Veste", "Vestes", 79.90),
         ("T-shirt", "Hauts", 19.90), ("Jean", "Bas", 54.90),
-        ("Écharpe", "Accessoires", 16.90), ("Casquette", "Accessoires", 18.90),
+        ("Tissu wax", "Couture · Tissus", 14.90), ("Retouche", "Couture · Services", 12.00),
     ],
     "cosmetiques": [
         ("Crème hydratante", "Visage", 18.90), ("Huile corporelle", "Corps", 14.90),
         ("Shampooing", "Cheveux", 9.90), ("Masque capillaire", "Cheveux", 12.90),
         ("Savon doux", "Corps", 6.90), ("Sérum", "Visage", 24.90),
-        ("Baume à lèvres", "Visage", 5.90), ("Lait corporel", "Corps", 13.90),
+        ("Savon au karité", "Savonnerie", 7.90), ("Coffret cadeau", "Savonnerie · Coffrets", 24.90),
     ],
     "boulangerie": [
         ("Baguette", "Pains", 1.40), ("Croissant", "Viennoiseries", 1.60),
@@ -82,7 +82,7 @@ DEMO_SETS: Dict[str, List[tuple]] = {
         ("Cahier", "Papier", 4.90), ("Stylos", "Écriture", 6.90),
         ("Classeur", "Classement", 8.90), ("Feuilles A4", "Papier", 7.90),
         ("Trousse", "Écriture", 9.90), ("Surligneurs", "Écriture", 5.90),
-        ("Agenda", "Organisation", 14.90), ("Colle", "Fournitures", 3.90),
+        ("Cartes de visite", "Imprimerie", 29.90), ("Flyers", "Imprimerie", 49.90),
     ],
     "automobile": [
         ("Huile moteur", "Entretien", 34.90), ("Filtre à air", "Pièces", 18.90),
@@ -139,16 +139,16 @@ DEMO_SETS: Dict[str, List[tuple]] = {
         ("Clôture", "Extérieur", 199.00), ("Réparation soudure", "Services", 59.00),
     ],
     "artisanat": [
-        ("Sac artisanal", "Maroquinerie", 59.90), ("Bijou fait main", "Bijoux", 34.90),
-        ("Panier tressé", "Décoration", 29.90), ("Tissu artisanal", "Textile", 24.90),
+        ("Sac artisanal", "Maroquinerie", 59.90), ("Table en bois", "Menuiserie", 299.00),
+        ("Portail métallique", "Forge", 899.00), ("Jus de bissap", "Boissons artisanales", 3.90),
+        ("Bijou fait main", "Bijoux", 34.90), ("Panier tressé", "Décoration", 29.90),
         ("Sculpture", "Décoration", 79.90), ("Coffret cadeau", "Coffrets", 44.90),
-        ("Bracelet", "Bijoux", 19.90), ("Objet en bois", "Décoration", 39.90),
     ],
     "bambinerie": [
         ("Body naissance", "Naissance · 0-3 mois", 12.90), ("Pyjama bébé", "Vêtements · 3-6 mois", 16.90),
         ("Biberon anti-colique", "Puériculture", 9.90), ("Gigoteuse", "Sommeil", 34.90),
         ("Doudou", "Cadeaux de naissance", 14.90), ("Tapis d'éveil", "Éveil", 39.90),
-        ("Couches taille 1", "Hygiène", 11.90), ("Coffret naissance", "Cadeaux de naissance", 44.90),
+        ("Puzzle en bois", "Enfants · Jouets", 18.90), ("Livre illustré", "Enfants · Lecture", 12.90),
     ],
     "enfants": [
         ("Puzzle en bois", "Jouets · 3 ans et plus", 18.90), ("Voiture miniature", "Jouets", 9.90),
@@ -207,30 +207,37 @@ DEMO_SETS: Dict[str, List[tuple]] = {
 }
 
 
-# Catégorie Studio -> jeu de démonstration. Le métier du modèle choisi prime
-# toujours sur le type du compte : un aperçu électronique montre de
-# l'électronique, même depuis un compte restaurant.
+# Catégorie Studio -> jeu de démonstration. Les catégories suivent les
+# secteurs regroupés de l'inscription (14 types, hors « autre ») : le métier
+# du modèle choisi prime toujours sur le type du compte.
 MODEL_CATEGORY_DEMO_SECTORS: Dict[str, str] = {
-    "restaurant": "restaurant", "fast_food": "fast_food", "electronique": "electronique",
-    "epicerie": "epicerie", "supermarche": "supermarche", "vetements": "vetements",
-    "mode": "vetements", "boulangerie": "boulangerie", "cosmetiques": "cosmetiques",
-    "cosmetique": "cosmetiques", "pharmacie": "pharmacie", "quincaillerie": "quincaillerie",
-    "bambinerie": "bambinerie", "enfants": "enfants", "sport": "sport",
-    "bijouterie": "bijouterie", "fleuriste": "fleuriste", "boucherie": "boucherie",
-    "cafe": "cafe", "librairie": "librairie", "papeterie": "papeterie",
-    "animalerie": "animalerie", "automobile": "automobile", "grossiste": "grossiste",
-    "traiteur": "traiteur", "boissons": "boissons", "couture": "couture",
-    "savonnerie": "savonnerie", "menuiserie": "menuiserie", "imprimerie": "imprimerie",
-    "forge": "forge", "artisanat": "artisanat",
+    "epicerie": "epicerie", "pharmacie": "pharmacie", "vetements": "vetements",
+    "bambinerie": "bambinerie", "cosmetiques": "cosmetiques",
+    "electronique": "electronique", "quincaillerie": "quincaillerie",
+    "automobile": "automobile", "papeterie": "papeterie", "artisanat": "artisanat",
+    "restaurant": "restaurant", "fast_food": "fast_food",
+    "boulangerie": "boulangerie", "traiteur": "traiteur",
+}
+
+# Anciens secteurs et anciennes catégories Studio : ils retombent sur le
+# groupe actuel, sans casser les comptes existants.
+LEGACY_SECTOR_GROUPS: Dict[str, str] = {
+    "supermarche": "epicerie", "couture": "vetements", "mode": "vetements",
+    "savonnerie": "cosmetiques", "cosmetique": "cosmetiques",
+    "imprimerie": "papeterie", "menuiserie": "artisanat", "forge": "artisanat",
+    "boissons": "artisanat", "enfants": "bambinerie", "enfants_jouets": "bambinerie",
+    "auto": "automobile",
 }
 
 
 def preview_sector(business_type: Any, model_category: Optional[str] = None) -> str:
     """Métier du modèle premium d'abord, sinon type de commerce du compte."""
-    sector = MODEL_CATEGORY_DEMO_SECTORS.get(str(model_category or ""))
+    category = str(model_category or "")
+    sector = MODEL_CATEGORY_DEMO_SECTORS.get(category) or LEGACY_SECTOR_GROUPS.get(category)
     if sector:
         return sector
-    return normalize_sector(str(business_type or ""))
+    normalized = normalize_sector(str(business_type or ""))
+    return LEGACY_SECTOR_GROUPS.get(normalized, normalized)
 
 
 def _demo_price(eur_price: float, currency: str) -> float:

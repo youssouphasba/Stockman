@@ -405,15 +405,28 @@ export default function AdminStoreOverviewPanel({ refreshToken = 0, showToast, o
                         <div className="glass-card p-5">
                             <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">CA des 30 derniers jours, par devise</p>
                             <div className="mt-3 space-y-3">
-                                {(summary.revenue_by_currency || []).filter((row: any) => row.sales_30d > 0 || row.revenue_prev_30d > 0).map((row: any) => (
-                                    <div key={row.currency} className="flex items-end justify-between gap-3">
-                                        <div>
-                                            <p className="text-xl font-black text-white">{formatMoney(row.revenue_30d, row.currency)}</p>
-                                            <p className="text-[11px] text-slate-500">{row.sales_30d} vente(s)</p>
+                                {(summary.revenue_by_currency || []).filter((row: any) => row.sales_30d > 0 || row.revenue_prev_30d > 0).map((row: any) => {
+                                    const code = row.currency && row.currency !== '—' ? String(row.currency).toUpperCase() : null;
+                                    const badge = code === 'XOF'
+                                        ? 'FCFA (XOF)'
+                                        : code === 'XAF'
+                                            ? 'FCFA (XAF)'
+                                            : code === 'EUR'
+                                                ? 'Euro (EUR)'
+                                                : code || 'Devise non renseignée';
+                                    return (
+                                        <div key={row.currency} className="flex items-end justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+                                            <div>
+                                                <span className="inline-block rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-300">
+                                                    {badge}
+                                                </span>
+                                                <p className="mt-1 text-xl font-black text-white">{formatMoney(row.revenue_30d, row.currency)}</p>
+                                                <p className="text-[11px] text-slate-500">{row.sales_30d} vente(s)</p>
+                                            </div>
+                                            <Trend pct={row.trend_pct} />
                                         </div>
-                                        <Trend pct={row.trend_pct} />
-                                    </div>
-                                ))}
+                                    );
+                                })}
                                 {!(summary.revenue_by_currency || []).some((row: any) => row.sales_30d > 0 || row.revenue_prev_30d > 0) && (
                                     <p className="text-xs text-slate-500">Aucune vente sur les 60 derniers jours.</p>
                                 )}

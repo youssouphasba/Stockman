@@ -116,7 +116,7 @@ class StudioAccessTests(unittest.TestCase):
             self.assertIsNone(model["studio"]["price"])
 
     def test_five_distinct_premium_styles_per_delivered_type(self):
-        delivered = {"restaurant", "electronique", "epicerie", "mode", "bambinerie"}
+        delivered = {"epicerie", "pharmacie", "vetements", "bambinerie", "cosmetiques", "electronique", "quincaillerie", "automobile", "papeterie", "artisanat", "restaurant", "fast_food", "boulangerie", "traiteur"}
         by_category = {}
         for model_id, model in CONTRACT["models"].items():
             studio = model.get("studio") or {}
@@ -141,26 +141,37 @@ class StudioAccessTests(unittest.TestCase):
 
     def test_catalog_state_reports_exact_remaining_types(self):
         state = {item["id"]: item for item in studio_catalog_state(CONTRACT)}
-        self.assertEqual(len(state), 30)
-        for category in ("restaurant", "electronique", "epicerie", "mode", "bambinerie"):
-            self.assertEqual(state[category]["delivered_styles"], 5)
-            self.assertTrue(state[category]["complete"])
-        self.assertEqual(state["boulangerie"]["delivered_styles"], 0)
-        self.assertEqual(state["boulangerie"]["remaining_styles"], 5)
-        self.assertEqual(sum(item["delivered_styles"] for item in state.values()), 25)
-        self.assertEqual(sum(item["remaining_styles"] for item in state.values()), 125)
+        self.assertEqual(len(state), 14)
+        for category, item in state.items():
+            self.assertEqual(item["delivered_styles"], 5, category)
+            self.assertTrue(item["complete"], category)
+        self.assertEqual(sum(item["delivered_styles"] for item in state.values()), 70)
+        self.assertEqual(sum(item["remaining_styles"] for item in state.values()), 0)
+        for duplicate in ("mode", "supermarche", "couture", "savonnerie", "imprimerie",
+                          "menuiserie", "forge", "boissons", "enfants_jouets", "cafe",
+                          "boucherie_poissonnerie", "librairie", "fleuriste", "animalerie",
+                          "bijouterie", "sport", "fournisseur_grossiste"):
+            self.assertNotIn(duplicate, state)
 
     def test_free_colours_survive_model_change(self):
         identity = {
             "site_name": "Maison Awa", "brand_color": "#123456",
             "secondary_color": "#ABCDEF",
         }
-        document = instantiate_model("bambinerie-naissance", identity)
-        self.assertEqual(document["global_settings"]["brand_color"], "#123456")
-        self.assertEqual(document["global_settings"]["secondary_color"], "#ABCDEF")
-        carried = theme_identity(document, {})
-        self.assertEqual(carried["brand_color"], "#123456")
-        self.assertEqual(carried["secondary_color"], "#ABCDEF")
+        premium_ids = [mid for mid, m in CONTRACT["models"].items()
+                       if (m.get("studio") or {}).get("tier") == "premium"]
+        self.assertEqual(len(premium_ids), 70)
+        for model_id in premium_ids:
+            document = instantiate_model(model_id, identity)
+            self.assertEqual(document["global_settings"]["brand_color"], "#123456", model_id)
+            self.assertEqual(document["global_settings"]["secondary_color"], "#ABCDEF", model_id)
+            carried = theme_identity(document, {})
+            self.assertEqual(carried["brand_color"], "#123456", model_id)
+            self.assertEqual(carried["secondary_color"], "#ABCDEF", model_id)
+            kinds = [(page["kind"], page.get("template")) for page in document["pages"]]
+            self.assertEqual(kinds, [("home", None), ("catalog", None), ("contact", None),
+                                     ("product", "default"), ("product", "alternate"),
+                                     ("collection", "default"), ("collection", "alternate")], model_id)
 
 
 class StudioPreviewProductTests(unittest.TestCase):
@@ -204,7 +215,7 @@ class StudioPreviewProductTests(unittest.TestCase):
     def test_model_category_demo_sets_for_new_types(self):
         cases = {
             "bambinerie": ("bambinerie", "Body naissance"),
-            "mode": ("vetements", "Chemise"),
+            "vetements": ("vetements", "Chemise"),
             "epicerie": ("epicerie", "Riz"),
             "electronique": ("electronique", "Smartphone"),
         }
@@ -214,6 +225,17 @@ class StudioPreviewProductTests(unittest.TestCase):
             )
             self.assertEqual(result["demo_products"]["sector"], sector)
             self.assertIn(expected, result["products"][0]["name"])
+
+    def test_legacy_sectors_fall_back_to_grouped_demo(self):
+        cases = {
+            "supermarche": "epicerie", "couture": "vetements",
+            "savonnerie": "cosmetiques", "imprimerie": "papeterie",
+            "menuiserie": "artisanat", "forge": "artisanat",
+            "boissons": "artisanat", "enfants": "bambinerie",
+        }
+        for legacy, grouped in cases.items():
+            result = supplement_preview_products([], business_type=legacy, currency="EUR")
+            self.assertEqual(result["demo_products"]["sector"], grouped, legacy)
 
     def test_every_sector_has_a_demo_set(self):
         for sector, items in DEMO_SETS.items():

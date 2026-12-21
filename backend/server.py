@@ -23740,6 +23740,71 @@ def _signup_client_ip(request: Request) -> str:
     return request.client.host if request.client else ""
 
 
+async def _find_existing_user_by_email(email: str) -> Optional[dict]:
+    clean = (email or "").strip().lower()
+    if not clean:
+        return None
+    return await db.users.find_one(
+        {"email": {"$regex": f"^{re.escape(clean)}$", "$options": "i"}},
+        {"_id": 0, "user_id": 1, "email": 1},
+    )
+
+
+async def _find_existing_user_by_phone(
+    phone: Optional[str],
+    country_code: Optional[str] = None,
+    *,
+    exclude_user_id: Optional[str] = None,
+) -> Optional[dict]:
+    raw = (phone or "").strip()
+    if not raw:
+        return None
+    digits = whatsapp_stockman.normalize_phone(raw, country_code) or signup_guard.normalize_phone_digits(raw, country_code)
+    if not digits:
+        return None
+    candidates = list({digits, f"+{digits}", raw})
+    query: Dict[str, Any] = {
+        "is_demo": {"$ne": True},
+        "$or": [
+            {"parent_user_id": {"$exists": False}},
+            {"parent_user_id": None},
+            {"parent_user_id": ""},
+        ],
+        "$and": [{
+            "$or": [
+                {"phone_normalized": digits},
+                {"phone": {"$in": candidates}},
+                {"whatsapp_consent.phone": f"+{digits}"},
+            ]
+        }],
+    }
+    if exclude_user_id:
+        query["user_id"] = {"$ne": exclude_user_id}
+    existing = await db.users.find_one(query, {"_id": 0, "user_id": 1, "phone": 1})
+    if existing:
+        return existing
+    # Rattrapage sur les anciens comptes où le téléphone était saisi avec espaces/tirets.
+    tail = digits[-8:]
+    fallback_query: Dict[str, Any] = {
+        "is_demo": {"$ne": True},
+        "$or": [
+            {"parent_user_id": {"$exists": False}},
+            {"parent_user_id": None},
+            {"parent_user_id": ""},
+        ],
+        "phone": {"$regex": re.escape(tail[-4:])},
+    }
+    if exclude_user_id:
+        fallback_query["user_id"] = {"$ne": exclude_user_id}
+    rows = await db.users.find(
+        fallback_query, {"_id": 0, "user_id": 1, "phone": 1, "country_code": 1}
+    ).to_list(200)
+    for row in rows:
+        row_digits = whatsapp_stockman.normalize_phone(row.get("phone"), row.get("country_code"))
+        if row_digits and row_digits == digits:
+            return row
+    return None
+
 @api_router.post("/auth/register", response_model=TokenResponse)
 @limiter.limit("10/minute")
 async def register(request: Request, user_data: UserCreate, response: Response):
@@ -23752,9 +23817,12 @@ async def register(request: Request, user_data: UserCreate, response: Response):
             await require_restaurant_registration_enabled()
 
         user_data.email = user_data.email.lower().strip()
-        existing = await db.users.find_one({"email": user_data.email}, {"_id": 0})
+        existing = await _find_existing_user_by_email(user_data.email)
         if existing:
             raise HTTPException(status_code=400, detail="Cet email est déjà utilisé")
+        existing_phone = await _find_existing_user_by_phone(user_data.phone, user_data.country_code)
+        if existing_phone:
+            raise HTTPException(status_code=400, detail="Ce numéro de téléphone est déjà associé à un autre compte.")
 
         # Protection anti-robots graduée : un signal isolé ne bloque pas un
         # commerçant, il impose la vérification du téléphone. Le nom et
@@ -41704,11 +41772,16 @@ async def register_from_invitation(request: Request, response: Response, user_da
         raise HTTPException(status_code=400, detail="Invitation expirée : demandez au commerçant de la renvoyer")
 
     email = supplier_relation.normalize_email(user_data.email)
-    existing = await db.users.find_one({"email": email}, {"_id": 0})
+    existing = await _find_existing_user_by_email(email)
     if existing:
         raise HTTPException(
             status_code=400,
             detail="Cet email est déjà utilisé : connectez-vous puis acceptez l'invitation depuis votre compte fournisseur")
+    inv_phone = user_data.phone or fiche.get("phone") or ""
+    if await _find_existing_user_by_phone(inv_phone, user_data.country_code):
+        raise HTTPException(
+            status_code=400,
+            detail="Ce numéro de téléphone est déjà associé à un autre compte : connectez-vous puis acceptez l'invitation.")
 
     user_id = f"user_{uuid.uuid4().hex[:12]}"
     hashed_password = pwd_context.hash(user_data.password)

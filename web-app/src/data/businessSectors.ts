@@ -1,27 +1,33 @@
 ﻿export const BUSINESS_SECTORS = [
-    { key: 'epicerie', label: 'Épicerie / Alimentation générale' },
+    { key: 'epicerie', label: 'Épicerie / Supérette / Supermarché' },
     { key: 'pharmacie', label: 'Pharmacie / Parapharmacie' },
-    { key: 'vetements', label: 'Boutique de vêtements' },
-    { key: 'quincaillerie', label: 'Quincaillerie' },
+    { key: 'vetements', label: 'Vêtements / Mode / Couture' },
+    { key: 'bambinerie', label: 'Bambinerie / Enfants' },
+    { key: 'cosmetiques', label: 'Cosmétiques / Beauté / Savonnerie' },
     { key: 'electronique', label: 'Électronique / Téléphonie' },
-    { key: 'restaurant', label: 'Restaurant / Fast-food' },
-    { key: 'cosmetiques', label: 'Cosmétiques / Beauté' },
-    { key: 'supermarche', label: 'Supermarché' },
-    { key: 'grossiste', label: 'Grossiste / Demi-gros' },
-    { key: 'papeterie', label: 'Papeterie / Bureautique' },
-    { key: 'boulangerie', label: 'Boulangerie / Pâtisserie' },
+    { key: 'quincaillerie', label: 'Quincaillerie / Matériaux' },
     { key: 'automobile', label: 'Pièces auto / Garage' },
+    { key: 'papeterie', label: 'Papeterie / Imprimerie / Bureautique' },
+    { key: 'artisanat', label: 'Artisanat / Atelier / Fabrication' },
+    { key: 'restaurant', label: 'Restaurant' },
+    { key: 'fast_food', label: 'Fast-food / Snack' },
+    { key: 'boulangerie', label: 'Boulangerie / Pâtisserie' },
     { key: 'traiteur', label: 'Traiteur / Événementiel' },
-    { key: 'boissons', label: 'Jus / Boissons artisanales' },
-    { key: 'couture', label: 'Couture / Confection' },
-    { key: 'savonnerie', label: 'Savonnerie / Cosmétiques artisanaux' },
-    { key: 'menuiserie', label: 'Menuiserie / Ébénisterie' },
-    { key: 'imprimerie', label: 'Imprimerie / Sérigraphie' },
-    { key: 'forge', label: 'Forge / Métallurgie' },
-    { key: 'artisanat', label: 'Artisanat' },
     { key: 'autre', label: 'Autre' },
 ] as const;
 
+const LEGACY_SECTOR_LABELS: Record<string, string> = {
+    supermarche: 'Épicerie / Supérette / Supermarché',
+    grossiste: 'Fournisseur / Grossiste',
+    couture: 'Vêtements / Mode / Couture',
+    savonnerie: 'Cosmétiques / Beauté / Savonnerie',
+    imprimerie: 'Papeterie / Imprimerie / Bureautique',
+    boissons: 'Artisanat / Atelier / Fabrication',
+    menuiserie: 'Artisanat / Atelier / Fabrication',
+    forge: 'Artisanat / Atelier / Fabrication',
+};
+
 export function getBusinessSectorLabel(key?: string | null) {
-    return BUSINESS_SECTORS.find((sector) => sector.key === key)?.label || 'Autre';
+    if (!key) return 'Autre';
+    return BUSINESS_SECTORS.find((sector) => sector.key === key)?.label || LEGACY_SECTOR_LABELS[key] || 'Autre';
 }
