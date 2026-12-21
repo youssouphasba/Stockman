@@ -43,6 +43,10 @@ class Bloc2Test(unittest.TestCase):
         self.assertIn('/auth/password-reset/request', server)
         self.assertIn('/auth/password-reset/confirm', server)
         self.assertIn('password_reset_token_digest', server)
+        # Regression crash production 21 dec. 2026 : les modeles doivent etre
+        # definis avant les routes, sinon FastAPI leve NameError a l'import.
+        self.assertLess(server.index('class PasswordResetRequest(BaseModel):'), server.index('/auth/password-reset/request'))
+        self.assertLess(server.index('class PasswordResetConfirm(BaseModel):'), server.index('/auth/password-reset/confirm'))
         self.assertRegex(server, r'get_ecommerce_stats[\s\S]{0,200}require_permission\("accounting", "read"\)')
         self.assertNotIn('_allowed_origins = list(set(_allowed_origins + _localhost_origins))', server)
         self.assertIn('idem:{tenant_key}:', server)
