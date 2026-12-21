@@ -3931,6 +3931,21 @@ export type WhatsAppTemplateInfo = {
     button_url_base?: string | null;
     env_var: string;
 };
+export type WhatsAppDeliveryItem = {
+    delivery_id?: string | null;
+    scenario?: string | null;
+    milestone?: string | null;
+    template_name?: string | null;
+    language?: string | null;
+    phone?: string | null;
+    status?: string | null;
+    meta_error_code?: number | string | null;
+    meta_error_subcode?: number | string | null;
+    error?: string | null;
+    created_at?: string | null;
+    updated_at?: string | null;
+    sent_at?: string | null;
+};
 export type WhatsAppStatus = {
     enabled: boolean;
     configured: boolean;
@@ -3948,7 +3963,8 @@ export type WhatsAppStatus = {
     templates: WhatsAppTemplateInfo[];
     consent_text: string;
     consent_text_version: string;
-    counts: { conversations: number; unread: number; sent_today: number; consents: number };
+    recent_deliveries?: WhatsAppDeliveryItem[];
+    counts: { conversations: number; unread: number; sent_today: number; failed_today?: number; consents: number };
 };
 export type WhatsAppConversation = {
     conversation_id: string;

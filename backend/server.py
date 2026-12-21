@@ -12669,6 +12669,31 @@ async def admin_list_users(skip: int = 0, limit: int = 100, user: User = Depends
             user_doc["last_login_at"] = user_doc["last_login"]
         if not user_doc.get("first_login_at") and user_doc.get("last_login_at"):
             user_doc["first_login_at"] = user_doc["last_login_at"]
+        if not user_doc.get("phone"):
+            consent_phone = (user_doc.get("whatsapp_consent") or {}).get("phone")
+            if consent_phone:
+                user_doc["phone"] = consent_phone
+    account_ids = list({
+        aid for u in users
+        for aid in (u.get("account_id"), u.get("user_id"))
+        if aid
+    })
+    if account_ids:
+        accounts = await db.business_accounts.find(
+            {"$or": [{"account_id": {"$in": account_ids}}, {"owner_user_id": {"$in": account_ids}}]},
+            {"_id": 0, "account_id": 1, "owner_user_id": 1, "business_type": 1},
+        ).to_list(len(account_ids) * 2)
+        account_by_key: Dict[str, Dict[str, Any]] = {}
+        for acc in accounts:
+            if acc.get("account_id"):
+                account_by_key[acc["account_id"]] = acc
+            if acc.get("owner_user_id"):
+                account_by_key[acc["owner_user_id"]] = acc
+        for user_doc in users:
+            if not user_doc.get("business_type"):
+                acc = account_by_key.get(user_doc.get("account_id")) or account_by_key.get(user_doc.get("user_id"))
+                if acc and acc.get("business_type"):
+                    user_doc["business_type"] = acc["business_type"]
     return users
 
 @admin_router.get("/users/deleted")
@@ -12710,11 +12735,17 @@ async def admin_user_detail(user_id: str, admin: User = Depends(require_admin_ac
         "_id": 0, "account_id": 1, "plan": 1, "subscription_status": 1, "subscription_provider": 1,
         "subscription_end": 1, "trial_ends_at": 1, "manual_access_grace_until": 1, "manual_read_only_enabled": 1,
         "plan_source": 1, "plan_changed_at": 1, "plan_changed_by": 1,
-        "ecommerce_boxtal.sandbox_pilot_allowed": 1, "country_code": 1, "currency": 1,
+        "ecommerce_boxtal.sandbox_pilot_allowed": 1, "country_code": 1, "currency": 1, "business_type": 1,
     }
     account = await db.business_accounts.find_one({"account_id": user_id}, account_projection)
     if not account:
         account = await db.business_accounts.find_one({"owner_user_id": user_id}, account_projection)
+    if account and not user_doc.get("business_type") and account.get("business_type"):
+        user_doc["business_type"] = account["business_type"]
+    if not user_doc.get("phone"):
+        consent_phone = (user_doc.get("whatsapp_consent") or {}).get("phone")
+        if consent_phone:
+            user_doc["phone"] = consent_phone
 
     support_tickets = await db.support_tickets.find(
         {"user_id": user_id},

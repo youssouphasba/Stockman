@@ -309,6 +309,8 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
     async def test_french_trunk_zero_is_normalized(self):
         self.assertEqual(whatsapp.normalize_phone("+330612345678"), "33612345678")
         self.assertEqual(whatsapp.normalize_phone("+221771234567"), "221771234567")
+        self.assertEqual(whatsapp.normalize_phone("77 123 45 67", "SN"), "221771234567")
+        self.assertEqual(whatsapp.normalize_phone("06 12 34 56 78", "FR"), "33612345678")
 
     async def test_local_phone_completed_from_account_country(self):
         self.assertEqual(

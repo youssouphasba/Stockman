@@ -944,6 +944,9 @@ export default function AdminDashboard() {
             result = result.filter(u =>
                 (u.name || '').toLowerCase().includes(q) ||
                 (u.email || '').toLowerCase().includes(q) ||
+                (u.phone || '').toLowerCase().includes(q) ||
+                (u.business_type || '').toLowerCase().includes(q) ||
+                (u.role || '').toLowerCase().includes(q) ||
                 (u.country_code || '').toLowerCase().includes(q) ||
                 (u.plan || '').toLowerCase().includes(q) ||
                 (u.user_id || '').toLowerCase().includes(q)
@@ -996,7 +999,7 @@ export default function AdminDashboard() {
 
     const exportUsersCsv = () => {
         if (!filteredUsers.length) return;
-        const headers = ['user_id', 'name', 'email', 'plan', 'role', 'country_code', 'android_app_version', 'android_app_version_reported_at', 'ios_app_version', 'ios_app_version_reported_at', 'is_active', 'created_at', 'last_login_at', 'deleted_at', 'deleted_by', 'deleted_by_admin_name'];
+        const headers = ['user_id', 'name', 'email', 'phone', 'business_type', 'plan', 'role', 'country_code', 'android_app_version', 'android_app_version_reported_at', 'ios_app_version', 'ios_app_version_reported_at', 'is_active', 'created_at', 'last_login_at', 'deleted_at', 'deleted_by', 'deleted_by_admin_name'];
         const escape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
         const rows = filteredUsers.map(u => headers.map(h => {
             if (h === 'last_login_at') return escape(getUserLastLogin(u));
@@ -1622,6 +1625,11 @@ export default function AdminDashboard() {
                                 <div>
                                     <div className="font-black text-white">{detailUser.name}</div>
                                     <div className="text-xs text-slate-400">{detailUser.email}</div>
+                                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400">
+                                        <span>{detailUser.phone || 'Téléphone non renseigné'}</span>
+                                        <span>·</span>
+                                        <span>{detailUser.role === 'supplier' ? 'Fournisseur' : (detailUser.business_type || 'Type non renseigné')}</span>
+                                    </div>
                                 </div>
                             </div>
                             <button onClick={() => setDetailUser(null)} className="text-slate-500 hover:text-white p-1"><X size={18} /></button>
@@ -3021,6 +3029,7 @@ export default function AdminDashboard() {
                                         />
                                     </th>
                                     <th className="px-6 py-4">Utilisateur</th>
+                                    <th className="px-6 py-4">Activité</th>
                                     <th className="px-6 py-4">Plan</th>
                                     <th className="px-6 py-4">Boutiques</th>
                                     <th className="px-6 py-4">Abonnement</th>
@@ -3049,6 +3058,9 @@ export default function AdminDashboard() {
                                                     <p className="text-[10px] text-slate-600 font-mono">{user.user_id}</p>
                                                 </div>
                                             </div>
+                                        </td>
+                                        <td className="px-6 py-4 text-xs text-slate-500">
+                                            {user.role === 'supplier' ? 'Fournisseur' : (user.business_type || '—')}
                                         </td>
                                         <td className="px-6 py-4">
                                             {user.plan ? (
@@ -3097,12 +3109,18 @@ export default function AdminDashboard() {
                                                 <div>
                                                     <p className="text-white font-bold">{user.name}</p>
                                                     <p className="text-[10px] text-slate-500">{user.email}</p>
+                                                    <p className="text-[10px] text-slate-400">{user.phone || 'Sans téléphone'}</p>
                                                     <p className="text-[10px] text-slate-600 font-mono">{user.user_id}</p>
                                                     {user.admin_note && (
                                                         <p className="text-[10px] text-amber-400 mt-0.5 max-w-[180px] truncate" title={user.admin_note}>Note : {user.admin_note}</p>
                                                     )}
                                                 </div>
                                             </div>
+                                        </td>
+                                        <td className="px-6 py-4 text-xs text-slate-300">
+                                            {user.role === 'supplier'
+                                                ? 'Fournisseur'
+                                                : (user.business_type ? String(user.business_type).replace(/_/g, ' ') : '—')}
                                         </td>
                                         <td className="px-6 py-4">
                                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${PLAN_COLORS[user.plan] || PLAN_COLORS.starter}`}>

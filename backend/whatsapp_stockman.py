@@ -744,6 +744,30 @@ class WhatsAppStockmanService:
         settings = await self.get_settings()
         config = self.config()
         today = _now().replace(hour=0, minute=0, second=0, microsecond=0)
+        raw_deliveries = await self.db.whatsapp_deliveries.find({}, {"_id": 0}).to_list(200)
+        raw_deliveries.sort(
+            key=lambda item: _parse_dt(item.get("updated_at") or item.get("created_at"))
+            or datetime.min.replace(tzinfo=timezone.utc),
+            reverse=True,
+        )
+        recent_deliveries = [
+            {
+                "delivery_id": item.get("delivery_id"),
+                "scenario": item.get("scenario"),
+                "milestone": item.get("milestone"),
+                "template_name": item.get("template_name"),
+                "language": item.get("language"),
+                "phone": item.get("phone"),
+                "status": item.get("status"),
+                "meta_error_code": item.get("meta_error_code"),
+                "meta_error_subcode": item.get("meta_error_subcode"),
+                "error": item.get("error"),
+                "created_at": item.get("created_at"),
+                "updated_at": item.get("updated_at"),
+                "sent_at": item.get("sent_at"),
+            }
+            for item in raw_deliveries[:20]
+        ]
         return {
             **settings,
             "configured": self.is_configured(),
@@ -757,6 +781,7 @@ class WhatsAppStockmanService:
             "templates": template_catalog(),
             "consent_text": CONSENT_TEXT,
             "consent_text_version": CONSENT_TEXT_VERSION,
+            "recent_deliveries": recent_deliveries,
             "counts": {
                 "conversations": await self.db.whatsapp_conversations.count_documents({}),
                 "unread": await self.db.whatsapp_conversations.count_documents(

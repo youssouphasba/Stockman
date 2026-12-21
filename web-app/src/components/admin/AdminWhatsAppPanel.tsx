@@ -310,7 +310,10 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
                         réponses libres texte, vocal, image et fichier dans la fenêtre. État : {status.enabled ? 'activé' : 'coupé'} ·{' '}
                         {status.configured ? 'numéro configuré' : 'numéro Meta non configuré'} ·{' '}
                         {status.counts.consents} consentement(s) · {status.counts.unread} conversation(s) non lue(s) ·{' '}
-                        {status.counts.sent_today} envoi(s) aujourd’hui.
+                        {status.counts.sent_today} envoi(s) aujourd’hui
+                        {(status.counts.failed_today ?? 0) > 0 ? (
+                            <span className="font-bold text-rose-400"> · {status.counts.failed_today} échec(s) aujourd’hui</span>
+                        ) : null}.
                     </p>
                     {!status.configured ? (
                         <p className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
@@ -496,20 +499,49 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
             </div>
 
             <div className="mt-5">
-                <p className="text-xs font-black uppercase tracking-widest text-slate-400">Modèles Meta à approuver ({status.templates.length})</p>
-                <div className="mt-2 space-y-2">
-                    {status.templates.map((template) => (
-                        <div key={`${template.scenario}-${template.language}`} className="rounded-xl border border-white/10 bg-white/5 px-4 py-3">
-                            <p className="text-sm font-bold text-white">
-                                {template.name} <span className="text-xs font-normal text-slate-500">· {template.account_type === 'supplier' ? 'Fournisseur' : template.account_type === 'restaurant' ? 'Restaurant' : template.account_type === 'bakery' ? 'Boulangerie' : template.account_type === 'all' ? 'Tous comptes' : 'Boutique'} · {template.category} · {template.language}{template.button_label ? ` · bouton ${template.button_label}` : ''}</span>
-                            </p>
-                            <p className="mt-1 whitespace-pre-wrap text-xs text-slate-400">{template.body}</p>
-                            {template.button_url_base ? (
-                                <p className="mt-1 text-[11px] text-slate-500">Lien du bouton : {template.button_url_base}</p>
-                            ) : null}
-                        </div>
-                    ))}
-                </div>
+                <p className="text-xs font-black uppercase tracking-widest text-slate-400">
+                    Derniers envois WhatsApp ({status.recent_deliveries?.length ?? 0})
+                </p>
+                {!status.recent_deliveries || status.recent_deliveries.length === 0 ? (
+                    <p className="mt-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-xs text-slate-400">
+                        Aucun envoi de modèle enregistré pour le moment.
+                    </p>
+                ) : (
+                    <div className="mt-2 space-y-2">
+                        {status.recent_deliveries.map((delivery, idx) => {
+                            const isFailed = delivery.status === 'failed';
+                            const isSent = delivery.status === 'sent';
+                            return (
+                                <div
+                                    key={delivery.delivery_id || `${delivery.scenario}-${idx}`}
+                                    className={`rounded-xl border px-4 py-3 ${isFailed ? 'border-rose-500/30 bg-rose-500/10' : 'border-white/10 bg-white/5'}`}
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-sm font-bold text-white">
+                                            {delivery.template_name || delivery.scenario || 'Modèle'}{' '}
+                                            <span className="text-xs font-normal text-slate-400">
+                                                · {delivery.phone || '—'} · {delivery.language || 'fr'}
+                                                {delivery.milestone ? ` · ${delivery.milestone}` : ''}
+                                            </span>
+                                        </p>
+                                        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${isSent ? 'bg-emerald-500/20 text-emerald-300' : isFailed ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}`}>
+                                            {isSent ? 'Envoyé' : isFailed ? 'Échec' : 'En attente'}
+                                        </span>
+                                    </div>
+                                    {delivery.error ? (
+                                        <p className="mt-1 break-words text-xs text-rose-300">
+                                            {delivery.meta_error_code ? `Code Meta ${delivery.meta_error_code} : ` : ''}
+                                            {delivery.error}
+                                        </p>
+                                    ) : null}
+                                    <p className="mt-1 text-[11px] text-slate-500">
+                                        {formatDate(delivery.sent_at || delivery.updated_at || delivery.created_at)}
+                                    </p>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
                 {status.updated_at || status.updated_by ? (
                     <p className="mt-4 text-xs text-slate-500">
                         Dernière modification{status.updated_at ? ` le ${formatDate(status.updated_at)}` : ''}
