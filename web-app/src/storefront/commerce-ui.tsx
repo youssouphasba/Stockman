@@ -466,6 +466,14 @@ export function CartDrawer({ commerce, site, preview, outline, onClose }: {
                             {site.delivery_info && (
                                 <div className="rounded-[var(--sf-radius)] bg-[var(--sf-surface)] p-4 text-sm leading-6"><p className="font-semibold">Livraison</p><p className="mt-1 whitespace-pre-line text-[var(--sf-muted)]">{site.delivery_info}</p></div>
                             )}
+                            {provider === 'denkma' && (
+                                <label className="flex items-start gap-3 text-sm leading-6">
+                                    <input type="checkbox" checked={Boolean(form.whatsappTrackingConsent)}
+                                        onChange={(event) => setForm((current) => ({ ...current, whatsappTrackingConsent: event.target.checked }))}
+                                        className="mt-1 h-4 w-4 shrink-0" />
+                                    <span>J&apos;accepte de recevoir sur WhatsApp la confirmation et le suivi de livraison Denkma de cette commande. Je peux répondre STOP à tout moment.</span>
+                                </label>
+                            )}
                             {site.terms_published && (
                                 <label className="flex items-start gap-3 text-sm leading-6">
                                     <input type="checkbox" required checked={Boolean(form.termsAccepted)}

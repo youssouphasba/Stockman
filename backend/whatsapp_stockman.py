@@ -353,6 +353,28 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "deeplink_params": {},
         "params": ["name"],
     },
+    # Suivi client Denkma (Sénégal) : modèles utilitaires, consentement du
+    # client recueilli à la commande. Ils ne partent que lorsque Meta les a
+    # approuvés et que WHATSAPP_STOCKMAN_CUSTOMER_TEMPLATES_APPROVED=1 est
+    # posé côté serveur ; avant cela, les demandes consenties sont en file.
+    "denkma_order_received": {
+        "account_type": "customer", "env": "WHATSAPP_STOCKMAN_TEMPLATE_DENKMA_ORDER_RECEIVED",
+        "default_name": "stockman_denkma_commande_recue_v1", "category": "utility", "language": "fr",
+        "body": ("Bonjour {{1}}, votre commande {{2}} chez {{3}} est reçue : {{4}}. "
+                 "Code de suivi Denkma : {{5}}. Suivez-la sans compte ni application : {{6}}. "
+                 "Répondez STOP pour arrêter."),
+        "button_label": None, "deeplink_path": None, "deeplink_params": {},
+        "params": ["customer_name", "order_number", "store_name", "status_label", "tracking_code", "tracking_link"],
+    },
+    "denkma_delivery_update": {
+        "account_type": "customer", "env": "WHATSAPP_STOCKMAN_TEMPLATE_DENKMA_DELIVERY_UPDATE",
+        "default_name": "stockman_denkma_suivi_livraison_v1", "category": "utility", "language": "fr",
+        "body": ("Bonjour {{1}}, votre commande {{2}} chez {{3}} : {{4}}. "
+                 "Code de suivi Denkma : {{5}}. Suivez votre colis sans application : {{6}}. "
+                 "Répondez STOP pour arrêter."),
+        "button_label": None, "deeplink_path": None, "deeplink_params": {},
+        "params": ["customer_name", "order_number", "store_name", "status_label", "tracking_code", "tracking_link"],
+    },
 }
 
 MARKETING_SCENARIOS = {
@@ -387,6 +409,8 @@ TEMPLATE_VARIANTS_EN: Dict[str, Dict[str, str]] = {
     "first_supplier_order_reminder": {"body": "Hello {{1}}, your catalogue is visible to merchants. Check your prices, stock, photos and delivery areas to receive your first order. Tap See my catalogue, or reply HELP if you are stuck. Reply STOP to stop.", "button_label": "See my catalogue"},
     "first_supplier_order_done": {"body": "Well done {{1}}, you received your first merchant order in Stockman Pro. Tap See the order to confirm it, prepare the products and follow delivery and payment. Reply HELP if you have a question, STOP to stop.", "button_label": "See the order"},
     "support_reopen": {"body": "Hello {{1}}, the Stockman Pro team is replying about your request. Reply to this message to continue the conversation. Reply STOP to stop.", "button_label": ""},
+    "denkma_order_received": {"body": "Hello {{1}}, your order {{2}} from {{3}} has been received: {{4}}. Denkma tracking code: {{5}}. Track it without an account or app: {{6}}. Reply STOP to stop.", "button_label": ""},
+    "denkma_delivery_update": {"body": "Hello {{1}}, your order {{2}} from {{3}}: {{4}}. Denkma tracking code: {{5}}. Track your parcel without an app: {{6}}. Reply STOP to stop.", "button_label": ""},
 }
 
 
@@ -715,6 +739,19 @@ class WhatsAppStockmanService:
 
     async def opt_out_phone(self, digits: str, source: str = "whatsapp_stop") -> None:
         now = _now()
+        # STOP vaut aussi pour le suivi client Denkma : aucun envoi automatique
+        # ultérieur vers ce numéro, même avec un ancien consentement de commande.
+        try:
+            await self.db.whatsapp_customer_optouts.insert_one({
+                "_id": digits, "phone": f"+{digits}", "source": source,
+                "opted_out_at": now, "updated_at": now,
+            })
+        except Exception:
+            await self.db.whatsapp_customer_optouts.update_one(
+                {"_id": digits},
+                {"$set": {"phone": f"+{digits}", "source": source,
+                          "opted_out_at": now, "updated_at": now}},
+            )
         users = await self.db.users.find(
             {"whatsapp_consent.phone": f"+{digits}"}, {"_id": 0, "user_id": 1}
         ).to_list(20)
@@ -1189,6 +1226,127 @@ class WhatsAppStockmanService:
             message_type="template",
             scenario=scenario,
             status="sent",
+        )
+        return {"status": "sent", "wa_message_id": wa_message_id}
+
+    @staticmethod
+    def customer_templates_approved() -> bool:
+        """Vrai seulement après approbation Meta des modèles client Denkma.
+
+        Posé à la main côté serveur (WHATSAPP_STOCKMAN_CUSTOMER_TEMPLATES_APPROVED=1)
+        une fois les deux modèles utilitaires approuvés : avant cela, aucun
+        envoi client n'est tenté et les demandes consenties restent en file."""
+        return (os.environ.get("WHATSAPP_STOCKMAN_CUSTOMER_TEMPLATES_APPROVED") or "").strip().lower() in {
+            "1", "true", "yes", "on"}
+
+    async def send_customer_template(
+        self, *, phone: Optional[str], consent: Optional[Dict[str, Any]],
+        scenario: str, milestone: str, params: List[str], body_preview: str = "",
+    ) -> Dict[str, Any]:
+        """Modèle utilitaire au client final (suivi Denkma), une fois par jalon.
+
+        Exige le consentement explicite recueilli à la commande pour ce numéro,
+        l'absence de STOP, l'interrupteur admin ouvert, le numéro Meta configuré
+        et les modèles client approuvés. Sinon, rien ne part et la raison est
+        renvoyée pour mise en file côté commande."""
+        if scenario not in ("denkma_order_received", "denkma_delivery_update"):
+            return {"status": "skipped", "reason": "unknown_scenario"}
+        def customer_digits(value):
+            # Numéro sénégalais local (77…) et consentement international
+            # (+221 77…) désignent le même client.
+            found = normalize_phone(value)
+            if found and len(found) == 9 and found[0] in "73":
+                found = "221" + found
+            return found
+
+        digits = customer_digits(phone)
+        consent = consent or {}
+        if not digits or consent.get("accepted") is not True \
+                or customer_digits(consent.get("phone")) != digits:
+            return {"status": "skipped", "reason": "no_consent_or_phone"}
+        if await self.db.whatsapp_customer_optouts.find_one({"_id": digits}, {"_id": 1}):
+            return {"status": "skipped", "reason": "opted_out"}
+        settings = await self.get_settings()
+        if not settings["enabled"]:
+            return {"status": "skipped", "reason": "whatsapp_disabled"}
+        if not self.is_configured():
+            return {"status": "skipped", "reason": "whatsapp_not_configured"}
+        if not self.customer_templates_approved():
+            return {"status": "skipped", "reason": "templates_not_approved"}
+        now = _now()
+        customer_id = f"customer:{digits}"
+        # Plafond global seulement : le plafond par commerçant (3/jour) ne doit
+        # pas avaler la dernière étape d'une livraison le même jour.
+        today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        sent_today = await self.db.whatsapp_deliveries.count_documents(
+            {"status": "sent", "sent_at": {"$gte": today}})
+        if sent_today >= settings["daily_cap"]:
+            return {"status": "skipped", "reason": "daily_cap_reached"}
+        delivery_id = hashlib.sha256(
+            f"whatsapp:{scenario}:{milestone}:{customer_id}".encode("utf-8")
+        ).hexdigest()
+        delivery = {
+            "_id": delivery_id,
+            "delivery_id": f"wa_{delivery_id[:12]}",
+            "channel": "whatsapp",
+            "scenario": scenario,
+            "milestone": milestone,
+            "category": "utility",
+            "account_type": "customer",
+            "language": "fr",
+            "template_name": template_name(scenario),
+            "user_id": customer_id,
+            "phone": f"+{digits}",
+            "status": "pending",
+            "created_at": now,
+            "updated_at": now,
+        }
+        try:
+            await self.db.whatsapp_deliveries.insert_one(delivery)
+        except Exception:
+            existing = await self.db.whatsapp_deliveries.find_one({"_id": delivery_id}, {"_id": 0})
+            if existing and existing.get("status") == "sent":
+                return {"status": "skipped", "reason": "already_sent"}
+            if existing and (_parse_dt(existing.get("created_at")) or now) >= now - timedelta(hours=24):
+                return {"status": "skipped", "reason": "already_attempted"}
+            await self.db.whatsapp_deliveries.update_one(
+                {"_id": delivery_id}, {"$set": {**delivery, "created_at": now}})
+        payload = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": digits,
+            "type": "template",
+            "template": {
+                "name": template_name(scenario),
+                "language": {"code": "fr"},
+                "components": [{
+                    "type": "body",
+                    "parameters": [
+                        {"type": "text", "text": re.sub(r"\s+", " ", str(value or "")).strip()[:500] or "-"}
+                        for value in params
+                    ],
+                }],
+            },
+        }
+        try:
+            result = await self._post_message(payload)
+        except Exception as exc:
+            await self.db.whatsapp_deliveries.update_one(
+                {"_id": delivery_id},
+                {"$set": {"status": "failed", "error": str(exc)[:500], "updated_at": _now()}},
+            )
+            return {"status": "failed", "reason": str(exc)[:500]}
+        wa_message_id = ((result.get("messages") or [{}])[0] or {}).get("id")
+        sent_at = _now()
+        await self.db.whatsapp_deliveries.update_one(
+            {"_id": delivery_id},
+            {"$set": {"status": "sent", "wa_message_id": wa_message_id,
+                      "sent_at": sent_at, "updated_at": sent_at}},
+        )
+        await self._record_outbound(
+            digits, user_doc=None, wa_message_id=wa_message_id,
+            body=body_preview or template_spec(scenario)["body"],
+            message_type="template", scenario=scenario, status="sent",
         )
         return {"status": "sent", "wa_message_id": wa_message_id}
 

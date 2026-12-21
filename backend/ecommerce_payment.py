@@ -24,6 +24,8 @@ from urllib.parse import urlsplit
 
 from pymongo import ReturnDocument
 
+import ecommerce_denkma_customer
+
 WAVE = "wave"
 ORANGE_MONEY = "orange_money"
 ON_DELIVERY = "on_delivery"
@@ -381,10 +383,14 @@ def merchant_view(order: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def public_delivery(order: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
-    """Suivi visible par le client sans compte, avec son jeton de commande.
-    Ni étiquette, ni prix transporteur, ni coordonnées internes."""
+    """Suivi visible par le client, selon le fournisseur de la commande :
+    Denkma assaini (étape, code, lien, relais) au Sénégal, Boxtal (statut,
+    numéro, lien, point relais) en France. Ni étiquette, ni prix
+    transporteur, ni coordonnées internes."""
     delivery = order.get("delivery") if isinstance(order.get("delivery"), Mapping) else {}
-    if not delivery or delivery.get("provider") not in ("boxtal", "denkma"):
+    if delivery.get("provider") == "denkma":
+        return ecommerce_denkma_customer.public_tracking(order)
+    if not delivery or delivery.get("provider") != "boxtal":
         return None
     tracking_url = str(delivery.get("tracking_url") or "").strip()
     parts = urlsplit(tracking_url)

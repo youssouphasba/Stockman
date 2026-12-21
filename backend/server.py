@@ -114,6 +114,7 @@ from ecommerce_addresses import (
 )
 from ecommerce_domains import MARKER_SERVICE, DomainServiceError, EcommerceDomainService, VercelDomains
 from ecommerce_denkma import DenkmaError, EcommerceDenkmaService, serves as denkma_serves
+import ecommerce_denkma_customer
 from ecommerce_boxtal import BoxtalError, EcommerceBoxtalService, address_label as boxtal_address_label
 from ecommerce_boxtal import available as boxtal_available_for_account
 import ecommerce_payment
@@ -1181,6 +1182,8 @@ async def run_startup_migrations():
         await admin_alert_service.ensure_indexes()
         # Annulations de livraison que Denkma n'a pas pu recevoir : reprises jusqu'à sa confirmation.
         asyncio.create_task(supervised_loop("denkma_cancellations", lambda: ecommerce_denkma_service.retry_cancellations(), 300))
+        # File WhatsApp client Denkma : reprise quand les modèles sont approuvés.
+        asyncio.create_task(supervised_loop("denkma_customer_whatsapp", lambda: denkma_customer_notifier.flush_queue(), 300))
         # Relances paniers abandonnés consenties (e-mail automatique, WhatsApp préparé pour le commerçant).
         asyncio.create_task(supervised_loop("abandoned_carts", dispatch_abandoned_cart_reminders, 3600))
         # Commandes impayées expirées : annulation, stock libéré, commerçant et client prévenus.
@@ -1264,6 +1267,8 @@ async def create_indexes_and_init():
                 await db.admin_activation_followups.create_index([("user_id", 1), ("created_at", -1)])
                 await ai_connector.ensure_indexes()
                 await db.ecommerce_orders.create_index([("delivery.status", 1)])
+                await db.denkma_customer_notification_queue.create_index([("status", 1), ("created_at", 1)])
+                await db.whatsapp_customer_optouts.create_index("phone", unique=True)
                 await db.whatsapp_media.create_index("storage_id", unique=True)
                 await db.whatsapp_media.create_index("message_id", sparse=True)
                 await db.whatsapp_media.create_index([("conversation_id", 1), ("created_at", -1)])
@@ -2127,6 +2132,9 @@ class PublicEcommerceOrderCreate(BaseModel):
     # Acceptation des conditions de vente publiées par la boutique : exigée
     # quand la boutique les a publiées, datée et rattachée à leur version.
     terms_accepted: bool = False
+    # Consentement explicite, facultatif et non précoché : suivi WhatsApp de
+    # cette commande Denkma. Sans lui, aucun envoi automatique WhatsApp.
+    whatsapp_tracking_consent: bool = False
     # Provenance de la visite (UTM et référent) et session boutique, pour le suivi du commerçant.
     attribution: Optional[PublicAttribution] = None
     session_id: Optional[str] = Field(default=None, max_length=80, pattern="^[A-Za-z0-9_-]+$")
@@ -2337,6 +2345,8 @@ class PublicEcommerceOrderResponse(BaseModel):
     payment_token: Optional[str] = None
     # Échéance de paiement : passé ce moment, la commande impayée est annulée et le stock libéré.
     reservation_expires_at: Optional[datetime] = None
+    # Suivi Denkma assaini dès la commande (étape, code, lien, relais).
+    delivery: Optional[Dict[str, Any]] = None
 
 
 class PublicEcommerceContactCreate(BaseModel):
@@ -3776,6 +3786,11 @@ async def create_public_ecommerce_order(
         "billing_name": (payload.billing_name or payload.customer_company or "").strip() or None,
         "billing_address": (payload.billing_address or "").strip() or None,
         "customer_company": (payload.customer_company or "").strip() or None,
+        "whatsapp_tracking_consent": (
+            ecommerce_denkma_customer.whatsapp_consent_snapshot(
+                payload.whatsapp_tracking_consent, payload.customer_phone, now=now)
+            if delivery and delivery.get("provider") == "denkma" else None
+        ),
         "customer_siren": (payload.customer_siren or "").strip() or None,
         "customer_vat_number": (payload.customer_vat_number or "").strip() or None,
         "customer_ninea": (payload.customer_ninea or "").strip() or None,
@@ -3895,7 +3910,9 @@ async def create_public_ecommerce_order(
             shipping_discount_amount=ecommerce_shipping.from_cents(shipping_discount_cents),
             discounts=promo["discounts"], amount_due=amount_due,
             payment={"method": payment_method, "status": ecommerce_payment.AWAITING},
-            reservation_expires_at=reservation_expires_at, payment_token=order_payment["token"],
+            reservation_expires_at=reservation_expires_at,
+            delivery=ecommerce_denkma_customer.public_tracking(order_doc),
+            payment_token=order_payment["token"],
         )
     title = "Nouvelle commande E-com"
     delivery_label = (
@@ -4006,7 +4023,38 @@ async def create_public_ecommerce_order(
                 reply_to=str(payload.customer_email).strip().lower() if payload.customer_email else None,
             )
         customer_email = str(payload.customer_email).strip().lower() if payload.customer_email else ""
-        if customer_email:
+        if delivery and delivery.get("provider") == "denkma":
+            # Confirmation immédiate Denkma : e-mail si renseigné, WhatsApp si
+            # le client l'a accepté (sinon file ou lien wa.me commerçant), lien
+            # de suivi sans compte dans le fragment, code et lien Denkma dès
+            # qu'ils sont connus, invitation à télécharger Denkma.
+            guest_url = (
+                f"{public_site_base_url(account_doc)}/#suivi={order_id}.{order_payment['token']}"
+            )
+            denkma_items_html = "".join(
+                f"<li>{html.escape(str(item.get('product_name') or 'Produit'))} x {format_order_value(item.get('quantity'))} - "
+                f"{format_order_value(item.get('total'))} {html.escape(str(order_doc.get('currency') or 'XOF'))}</li>"
+                for item in order_items
+            )
+            denkma_items_text = "\n".join(
+                f"- {item.get('product_name') or 'Produit'} x {format_order_value(item.get('quantity'))} - "
+                f"{format_order_value(item.get('total'))} {order_doc.get('currency') or 'XOF'}"
+                for item in order_items
+            )
+            extra_html = (
+                f"<ul>{denkma_items_html}</ul>"
+                f"<p>Total : <strong>{amount_due} {html.escape(str(order_doc.get('currency') or 'XOF'))}</strong>"
+                f"{html.escape(delivery_note)}</p>"
+                f"{'<p>' + html.escape(payment_text) + '</p>' if payment_text else ''}"
+            )
+            extra_text = (
+                f"{denkma_items_text}\nTotal : {amount_due} {order_doc.get('currency') or 'XOF'}{delivery_note}"
+                f"{chr(10) + payment_text if payment_text else ''}"
+            )
+            await denkma_customer_notifier.notify(
+                order_doc, stage="received", guest_url=guest_url,
+                extra_html=extra_html, extra_text=extra_text)
+        elif customer_email:
             store_name = (
                 account_doc.get("ecommerce_site_name")
                 or account_doc.get("ecommerce_site_display_name")
@@ -4050,6 +4098,7 @@ async def create_public_ecommerce_order(
         amount_due=amount_due,
         payment={"method": payment_method, "status": ecommerce_payment.AWAITING},
         reservation_expires_at=reservation_expires_at,
+        delivery=ecommerce_denkma_customer.public_tracking(order_doc),
         payment_token=order_payment["token"],
     )
 
@@ -7113,7 +7162,23 @@ def get_ecommerce_domain_target() -> str:
 # quand VERCEL_API_TOKEN et VERCEL_PROJECT_ID (et VERCEL_TEAM_ID pour une équipe) sont configurés.
 ecommerce_domain_service = EcommerceDomainService(db, hosting=VercelDomains.from_env(), legacy_target=get_ecommerce_domain_target())
 # Livraison des commandes en ligne avec Denkma Pro ; les clés sont chiffrées avec JWT_SECRET.
-ecommerce_denkma_service = EcommerceDenkmaService(db, web_base_url=get_web_app_base_url(), on_delivered=lambda order: mark_denkma_order_delivered(order))
+async def _denkma_customer_store_name(order):
+    account_doc = await db.business_accounts.find_one(
+        {"account_id": order.get("account_id")}, {"_id": 0, "ecommerce_site_name": 1, "ecommerce_slug": 1}) or {}
+    return account_doc.get("ecommerce_site_name") or account_doc.get("ecommerce_slug")
+
+
+denkma_customer_notifier = ecommerce_denkma_customer.DenkmaCustomerNotifier(
+    db,
+    email_sender=notification_service.send_email_notification,
+    whatsapp_sender=lambda **kwargs: get_whatsapp_stockman_service().send_customer_template(**kwargs),
+    store_name_resolver=_denkma_customer_store_name,
+)
+ecommerce_denkma_service = EcommerceDenkmaService(
+    db, web_base_url=get_web_app_base_url(),
+    on_delivered=lambda order: mark_denkma_order_delivered(order),
+    on_customer_update=lambda order: denkma_customer_notifier.notify(order),
+)
 # Livraison des commandes en ligne avec Boxtal, sur le compte Boxtal du commerçant ;
 # ses clés sont chiffrées (BOXTAL_ENCRYPTION_KEY, à défaut JWT_SECRET).
 async def _boxtal_admin_incident(order, detail):
@@ -27316,7 +27381,13 @@ async def expire_unpaid_ecommerce_orders(owner_id: Optional[str] = None, limit: 
                 claimed.get("order_id"),
             )
         customer_email = str(claimed.get("customer_email") or "").strip().lower()
-        if customer_email:
+        if provider == "denkma":
+            fresh = await db.ecommerce_orders.find_one({"order_id": claimed.get("order_id")}, {"_id": 0}) or claimed
+            await denkma_customer_notifier.notify(
+                {**fresh, "status": "cancelled"}, stage="cancelled",
+                extra_html="<p>Le paiement n'a pas été reçu dans le délai : les articles réservés ont été remis en vente. Vous pouvez commander à nouveau sur la boutique.</p>",
+                extra_text="Le paiement n'a pas été reçu dans le délai : les articles réservés ont été remis en vente. Vous pouvez commander à nouveau sur la boutique.")
+        elif customer_email:
             try:
                 await notification_service.send_email_notification(
                     [customer_email],
@@ -27535,7 +27606,17 @@ async def update_ecommerce_order_status(
             order = paid_result["order"]
         updated = await convert_ecommerce_order_to_sale(order, user)
         customer_email = str(updated.get("customer_email") or "").strip().lower()
-        if customer_email:
+        if (updated.get("delivery") or {}).get("provider") == "denkma":
+            review_settings = ecommerce_customer_accounts.public_settings(account_doc)
+            account_url = f"{get_web_app_base_url()}/shop/{public_shop_slug(account_doc) or account_doc.get('ecommerce_slug')}?compte=1"
+            await denkma_customer_notifier.notify(
+                updated, stage="delivered",
+                extra_html=(f'<p>Vous pouvez laisser un avis sur vos produits depuis votre compte client : '
+                            f'<a href="{account_url}">{account_url}</a> (connexion par code e-mail, sans mot de passe).</p>'
+                            if review_settings["reviews_enabled"] else ""),
+                extra_text=(f"Vous pouvez laisser un avis sur vos produits depuis votre compte client : {account_url}"
+                            if review_settings["reviews_enabled"] else ""))
+        elif customer_email:
             try:
                 store_name = account_doc.get("ecommerce_site_name") or account_doc.get("ecommerce_slug") or "la boutique"
                 # Invitation neutre à laisser un avis, seulement si la boutique
@@ -27590,7 +27671,13 @@ async def update_ecommerce_order_status(
         await _release_order_promotion_usage(order)
     if payload.status in {"cancelled", "rejected"} and (order.get("delivery") or {}).get("provider") == "denkma":
         denkma_account = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
-        await ecommerce_denkma_service.cancel_order(denkma_account, order)
+        cancelled_delivery = await ecommerce_denkma_service.cancel_order(denkma_account, order)
+        # Annoncer l'annulation seulement si Denkma l'a confirmée, ou si la
+        # livraison n'a jamais été enregistrée chez Denkma. En cours ou
+        # refusée (colis parti), le client n'est pas trompé.
+        if cancelled_delivery.get("cancel_state") == "done" or cancelled_delivery.get("status") != "registered":
+            await denkma_customer_notifier.notify(
+                {**order, "status": payload.status, "delivery": cancelled_delivery}, stage="cancelled")
     elif payload.status in {"cancelled", "rejected"} and (order.get("delivery") or {}).get("provider") == "boxtal":
         # L'étiquette Boxtal est annulée avant dépôt ; un refus reste affiché sur la commande.
         boxtal_account = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
@@ -27605,7 +27692,10 @@ async def update_ecommerce_order_status(
         )
     updated = await db.ecommerce_orders.find_one({"order_id": order_id, "user_id": owner_id}, {"_id": 0})
     customer_email = str((updated or {}).get("customer_email") or "").strip().lower()
-    if customer_email:
+    denkma_stage_email = (
+        ((updated or {}).get("delivery") or {}).get("provider") == "denkma"
+        and payload.status in {"preparing", "ready", "cancelled", "rejected"})
+    if customer_email and not denkma_stage_email:
         try:
             store_name = account_doc.get("ecommerce_site_name") or account_doc.get("ecommerce_slug") or "la boutique"
             status_label = get_ecommerce_order_status_label(payload.status)

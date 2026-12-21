@@ -12,7 +12,7 @@ import Modal from './Modal';
 import DenkmaShipDialog from './DenkmaShipDialog';
 import BoxtalOrderCard from './BoxtalOrderCard';
 import { boxtalDelivery } from '../lib/boxtalShipping';
-import { amountDue, canShipWithDenkma, collectionCode, denkmaDelivery, denkmaDestination, denkmaState } from '../lib/denkmaShipping';
+import { amountDue, canShipWithDenkma, collectionCode, denkmaCustomerWhatsappUrl, denkmaDelivery, denkmaDestination, denkmaState } from '../lib/denkmaShipping';
 import {
     canRefundStripe,
     canUndoPayment,
@@ -354,9 +354,22 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
                                         </p>
                                     )}
                                 </div>
+                                <div className="flex flex-wrap gap-2 self-start sm:self-center">
+                                {order.delivery.tracking_url && (
+                                    <a href={order.delivery.tracking_url} target="_blank" rel="noopener noreferrer"
+                                        className="rounded-xl border border-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/10">
+                                        Suivi client Denkma
+                                    </a>
+                                )}
+                                {denkmaCustomerWhatsappUrl(order) && (
+                                    <a href={denkmaCustomerWhatsappUrl(order)!} target="_blank" rel="noopener noreferrer"
+                                        className="rounded-xl border border-emerald-300/30 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-400/10">
+                                        Prévenir le client sur WhatsApp
+                                    </a>
+                                )}
                                 <button
                                     type="button"
-                                    className="self-start rounded-xl border border-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/10 sm:self-center"
+                                    className="rounded-xl border border-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/10"
                                     onClick={async () => {
                                         try {
                                             const updated = await ecommerceApi.refreshDenkma(order.order_id);
@@ -368,6 +381,7 @@ export default function Orders({ ecommerceSetup = null }: { ecommerceSetup?: Rea
                                 >
                                     Actualiser le suivi
                                 </button>
+                                </div>
                             </div>
                         )}
                         {boxtalDelivery(order) && (

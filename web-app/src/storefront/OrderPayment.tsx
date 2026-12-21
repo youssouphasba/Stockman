@@ -9,6 +9,7 @@
 // Orange Money, le montant, le numéro à copier, « J'ai payé », puis la confirmation de la boutique.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, CreditCard, ExternalLink, Loader2, QrCode, RefreshCw } from 'lucide-react';
+import { DenkmaCustomerTracking, type DenkmaCustomerDelivery } from './DenkmaCustomerTracking';
 
 export type PaymentWallet = {
     id: string;
@@ -63,6 +64,10 @@ export type PlacedOrder = {
     } | null;
     // Articles de la commande, pour restaurer le panier si le client modifie avant paiement.
     cartItems?: { key: string; product: unknown; quantity: number }[];
+} & {
+    // Suivi assaini renvoyé par le serveur : étape Denkma ou statut Boxtal,
+    // code, lien et point relais selon le fournisseur de la commande.
+    delivery?: (DenkmaCustomerDelivery & { status?: string | null }) | null;
 };
 
 const POLL_MS = 6000;
@@ -163,6 +168,7 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
     const [startingCheckout, setStartingCheckout] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [checkoutError, setCheckoutError] = useState<string | null>(null);
+    const [trackingLinkOpened, setTrackingLinkOpened] = useState(false);
 
     useEffect(() => {
         if (enabled && slug) setPlaced(readStored(slug));
@@ -197,8 +203,9 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
         if (slug) writeStored(slug, order);
     }, [slug]);
 
-    // Lien de suivi reçu par e-mail : le jeton voyage dans le fragment, jamais
-    // envoyé au serveur ni gardé dans l'adresse après lecture. Aucun compte requis.
+    // Lien de suivi reçu par e-mail ou WhatsApp : le jeton voyage dans le
+    // fragment, jamais envoyé au serveur ni gardé dans l'adresse après
+    // lecture. Aucun compte requis, Boxtal comme Denkma.
     useEffect(() => {
         if (!enabled || !slug) return;
         const match = /^#suivi=([^.]+)\.(.+)$/.exec(window.location.hash);
@@ -231,6 +238,7 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
                     cancellationReason: state.cancellation_reason ?? null,
                     delivery: state.delivery ?? null,
                 });
+                setTrackingLinkOpened(true);
             } catch {
                 // Lien illisible ou réseau instable : la boutique reste affichée normalement.
             }
@@ -278,7 +286,8 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
 
     const orderId = placed?.orderId;
     const token = placed?.token;
-    const deliveryDone = !placed?.delivery || ['delivered', 'cancelled'].includes(placed.delivery.status || '');
+    const deliveryDone = !placed?.delivery
+        || ['delivered', 'cancelled'].includes(placed.delivery.stage || placed.delivery.status || '');
     const settled = !placed || CLOSED.includes(placed.orderStatus) || (placed.status === 'paid' && deliveryDone);
 
     // La confirmation de la boutique arrive toute seule ; rien n'est demandé tant que l'onglet est caché.
@@ -420,6 +429,7 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
         preview: !enabled,
         stripeReturn,
         omReturn,
+        trackingLinkOpened,
         startStripeCheckout,
         startingCheckout,
         checkoutError,
@@ -810,7 +820,8 @@ export function OrderPaymentPanel({ state, options, variant, format, preview, on
             ) : state.omReturn === 'cancelled' ? (
                 <p role="status" className={s.box}>Paiement Orange Money annulé : cette tentative n’a rien débité. Votre commande est gardée, vous pouvez réessayer.</p>
             ) : null}
-            {placed.delivery?.tracking_code || placed.delivery?.tracking_url ? (
+            <DenkmaCustomerTracking delivery={placed.delivery} />
+            {placed.delivery?.provider !== 'denkma' && (placed.delivery?.tracking_code || placed.delivery?.tracking_url) ? (
                 <div role="status" className={s.box}>
                     <p className="font-semibold">{placed.delivery.status === 'available_pickup'
                         ? 'Votre colis est disponible en point relais'

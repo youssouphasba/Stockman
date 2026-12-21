@@ -42,7 +42,7 @@ def _matches_condition(value, condition):
         )
     if isinstance(value, list) and isinstance(condition, dict) and condition and all(
         key.startswith("$") for key in condition
-    ) and "$size" not in condition:
+    ) and not {"$size", "$in", "$nin", "$ne"} & set(condition):
         # Comme MongoDB : « variants.quantity » > 0 si un élément le satisfait.
         return any(_matches_condition(item, condition) for item in value)
     if isinstance(condition, dict) and condition and all(key.startswith("$") for key in condition):
@@ -67,7 +67,8 @@ def _matches_condition(value, condition):
                 if value is _MISSING or (value not in expected and not (isinstance(value, list) and any(item in expected for item in value))):
                     return False
             elif op == "$nin":
-                if value is not _MISSING and value in expected:
+                if value is not _MISSING and (value in expected or (
+                        isinstance(value, list) and any(item in expected for item in value))):
                     return False
             elif op == "$regex":
                 flags = re.IGNORECASE if "i" in str(condition.get("$options", "")) else 0
@@ -79,7 +80,8 @@ def _matches_condition(value, condition):
                 if not isinstance(value, list) or len(value) != expected:
                     return False
             elif op == "$ne":
-                if value is not _MISSING and value == expected:
+                if value is not _MISSING and (value == expected or (
+                        isinstance(value, list) and expected in value)):
                     return False
             else:
                 raise NotImplementedError(op)
@@ -191,6 +193,19 @@ def _apply_update(doc, update, inserting, query=None):
                 resolved = _resolve_path(doc, key, query)
                 current = _get(doc, resolved)
                 _set_path(doc, resolved, (0 if current is _MISSING or current is None else current) + value, query)
+        elif op == "$addToSet":
+            for key, value in fields.items():
+                current = _get(doc, key)
+                values = [] if current is _MISSING or current is None else list(current)
+                if value not in values:
+                    values.append(copy.deepcopy(value))
+                _set_path(doc, key, values, query)
+        elif op == "$pull":
+            for key, value in fields.items():
+                current = _get(doc, key)
+                values = [] if current is _MISSING or current is None else [
+                    item for item in current if item != value]
+                _set_path(doc, key, values, query)
         elif op == "$push":
             for key, value in fields.items():
                 current = _get(doc, key)

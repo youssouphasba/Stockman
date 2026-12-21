@@ -85,6 +85,8 @@ selon le scénario.
 | Première commande fournisseur | `stockman_premiere_commande_fournisseur_v1` | Marketing | Voir mon catalogue |
 | Première commande fournisseur reçue | `stockman_premiere_commande_fournisseur_faite_v1` | Utilitaire | Voir la commande |
 | Reprise du support | `stockman_support_v1` | Utilitaire | — |
+| Confirmation client Denkma | `stockman_denkma_commande_recue_v1` | Utilitaire | — |
+| Suivi client Denkma | `stockman_denkma_suivi_livraison_v1` | Utilitaire | — |
 
 Les variantes restaurant (restaurant, fast-food, traiteur) parlent de carte,
 de plats et boissons et de première commande ; elles ne doivent jamais être
@@ -105,6 +107,34 @@ Les noms peuvent être remplacés par les variables
 Le catalogue exact, avec le corps de chaque modèle, est visible dans
 Admin → Support → WhatsApp Stockman Pro.
 
+### Suivi client Denkma (Sénégal)
+
+Deux modèles utilitaires au client final, distincts des modèles commerçant :
+`stockman_denkma_commande_recue_v1` (confirmation immédiate) et
+`stockman_denkma_suivi_livraison_v1` (en route, disponible au relais, livré,
+échec, annulé). Paramètres, dans l'ordre : prénom ou nom du client, numéro de
+commande, nom de la boutique, étape en français, code de suivi Denkma (ou
+« à venir »), lien de suivi sans compte ni application (ou la mention que le
+lien arrivera). Corps à soumettre, par exemple pour le suivi : « Bonjour {{1}},
+votre commande {{2}} chez {{3}} : {{4}}. Code de suivi Denkma : {{5}}. Suivez
+votre colis sans application : {{6}}. Répondez STOP pour arrêter. »
+
+Aucun envoi client sans consentement explicite recueilli à la commande
+(case non précochée, texte version `2026-12-21-v1`, preuve gardée sur la
+commande), sans interrupteur admin ouvert, sans numéro Meta configuré et sans
+approbation Meta des deux modèles. L'approbation se déclare côté serveur par
+`WHATSAPP_STOCKMAN_CUSTOMER_TEMPLATES_APPROVED=1`, seulement après l'accord
+réel de Meta ; les noms peuvent être remplacés par
+`WHATSAPP_STOCKMAN_TEMPLATE_DENKMA_ORDER_RECEIVED` et
+`WHATSAPP_STOCKMAN_TEMPLATE_DENKMA_DELIVERY_UPDATE`. Avant cela, les demandes
+consenties sont mises en file (`denkma_customer_notification_queue`, 72 heures
+maximum, abandonnées si périmées ou dépassées) et le commerçant garde un lien
+wa.me prêt à envoyer depuis son propre WhatsApp. Répondre STOP inscrit le
+numéro dans `whatsapp_customer_optouts` et bloque tout envoi automatique
+ultérieur. Anti-doublon par commande, étape et code de suivi ; plafond global
+quotidien respecté, plafond par commerçant non appliqué au client pour ne pas
+perdre la dernière étape d'une livraison le même jour.
+
 ## Configuration serveur
 
 Variables d'environnement du backend uniquement, jamais dans le code ni dans
@@ -117,6 +147,9 @@ un message :
 - `WHATSAPP_STOCKMAN_VERIFY_TOKEN` : jeton de vérification du webhook.
 - `WHATSAPP_STOCKMAN_GRAPH_VERSION` : optionnel, `v21.0` par défaut.
 - `WHATSAPP_STOCKMAN_DISPLAY_NUMBER` : optionnel, numéro affiché dans l'admin.
+- `WHATSAPP_STOCKMAN_CUSTOMER_TEMPLATES_APPROVED` : `1` seulement après
+  approbation Meta des deux modèles client Denkma ; absent ou autre valeur,
+  aucun envoi WhatsApp client n'est tenté.
 - `WHATSAPP_STOCKMAN_BUSINESS_ACCOUNT_ID` : identifiant du compte WhatsApp
   Business Stockman. Il permet à Admin → Suivi & stats de lire chez Meta la
   qualité du numéro, sa limite de messagerie et le statut d'approbation des

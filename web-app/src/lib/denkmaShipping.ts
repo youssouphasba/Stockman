@@ -5,11 +5,13 @@ export type DenkmaOrderDelivery = {
   provider?: string;
   mode?: string;
   relay_name?: string | null;
+  relay_address?: string | null;
   fee?: number | null;
   status?: string | null;
   denkma_status?: string | null;
   parcel_status?: string | null;
   tracking_code?: string | null;
+  tracking_url?: string | null;
   error?: string | null;
   waiting_for?: string | null;
   // Code à 6 chiffres que le commerçant donne au livreur ; présent tant que le colis attend d'être enlevé.
@@ -23,7 +25,7 @@ export type DenkmaOrderDelivery = {
   delivered_at?: string | null;
 };
 
-type OrderLike = { status?: string; total_amount?: number | null; amount_due?: number | null; delivery_fee?: number | null; delivery?: DenkmaOrderDelivery | null };
+type OrderLike = { status?: string; order_number?: string | null; customer_name?: string | null; customer_phone?: string | null; total_amount?: number | null; amount_due?: number | null; delivery_fee?: number | null; delivery?: DenkmaOrderDelivery | null };
 
 // Traduction des textes affichés : français par défaut, branchée sur i18n par l'application.
 type TextTranslator = (key: string, fallback: string, vars?: Record<string, string | number>) => string;
@@ -72,9 +74,34 @@ export function denkmaDelivery(order: OrderLike | null | undefined): DenkmaOrder
 }
 
 export function denkmaDestination(delivery: DenkmaOrderDelivery): string {
-  return delivery.mode === 'home_to_relay'
-    ? tr('relay_point', 'Point relais : {{name}}', { name: delivery.relay_name || tr('relay_chosen', 'choisi par le client') })
-    : tr('home_delivery', 'À domicile : position confirmée par le client');
+  if (delivery.mode !== 'home_to_relay') {
+    return tr('home_delivery', 'À domicile : position confirmée par le client');
+  }
+  const relay = [delivery.relay_name, delivery.relay_address].filter(Boolean).join(' — ');
+  return tr('relay_point', 'Point relais : {{name}}', { name: relay || tr('relay_chosen', 'choisi par le client') });
+}
+
+// Lien wa.me prêt pour le commerçant : il prévient son client depuis son
+// propre WhatsApp, sans modèle Meta. Sert tant que l'envoi automatique
+// WhatsApp Stockman n'est pas ouvert ou que le client n'y a pas consenti.
+export function denkmaCustomerWhatsappUrl(order: OrderLike | null | undefined): string | null {
+  const delivery = denkmaDelivery(order);
+  if (!delivery || !order?.customer_phone) return null;
+  let digits = String(order.customer_phone).replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.length === 9 && (digits.startsWith('7') || digits.startsWith('3'))) digits = `221${digits}`;
+  if (digits.length < 10 || digits.length > 15) return null;
+  const lines = [
+    `Bonjour ${order.customer_name || ''},`.replace(' ,', ','),
+    `Votre commande ${order.order_number || ''} : ${denkmaState(delivery).label}.`,
+  ];
+  if (delivery.tracking_code) lines.push(`Code de suivi Denkma : ${delivery.tracking_code}`);
+  if (delivery.tracking_url) lines.push(`Suivre votre colis sans application : ${delivery.tracking_url}`);
+  if (delivery.mode === 'home_to_relay' && (delivery.relay_name || delivery.relay_address)) {
+    lines.push(`Point relais : ${[delivery.relay_name, delivery.relay_address].filter(Boolean).join(' — ')}`);
+  }
+  lines.push("Vous pouvez aussi télécharger l'application Denkma pour suivre vos colis : https://play.google.com/store/apps/details?id=com.denkma.app ou https://apps.apple.com/fr/app/denkma/id6760837156");
+  return `https://wa.me/${digits}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
 
 export function denkmaState(delivery: DenkmaOrderDelivery): { label: string; tone: 'neutral' | 'progress' | 'warning' | 'success' } {

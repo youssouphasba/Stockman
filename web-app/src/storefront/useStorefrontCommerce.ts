@@ -15,7 +15,7 @@ import { orderAttribution, trackCommerce } from './marketing';
 import { customerToken } from './CustomerAccount';
 
 export type CartLine = { key: string; product: StorefrontProduct; quantity: number };
-export type OrderForm = { name: string; phone: string; email: string; address: string; notes: string; termsAccepted?: boolean };
+export type OrderForm = { name: string; phone: string; email: string; address: string; notes: string; termsAccepted?: boolean; whatsappTrackingConsent?: boolean };
 export type ContactForm = { name: string; phone: string; email: string; company: string; subject: string; message: string };
 type SubmitState = { submitting: boolean; error: string | null; success: string | null };
 
@@ -182,6 +182,7 @@ export function useStorefrontCommerce(payload: StorefrontPayload | null, preview
                 customer_legal_id: form.legalId.trim() || null,
                 notes: form.notes.trim() || null,
                 terms_accepted: Boolean(form.termsAccepted),
+                whatsapp_tracking_consent: Boolean(form.whatsappTrackingConsent) && Boolean(delivery && !('boxtal' in delivery) && !('merchant' in delivery)),
                 items: lines.map((line) => ({ product_id: line.product.product_id, variant_id: line.product.variant_id || null, quantity: line.quantity })),
                 ...(delivery ? { delivery: 'boxtal' in delivery ? delivery.boxtal : 'merchant' in delivery ? { provider: 'merchant', option_id: delivery.merchant.option_id, destination: delivery.merchant.destination } : { provider: 'denkma', destination_session_id: delivery.destination_session_id } } : {}),
                 ...(promoCode ? { promo_code: promoCode } : {}),

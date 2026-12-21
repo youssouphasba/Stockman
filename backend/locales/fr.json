@@ -4299,7 +4299,7 @@
       "site_title": "Site public et paramètres",
       "site_description": "Pour configurer la vitrine publique, ouvrez la rubrique dédiée à la boutique en ligne dans les paramètres. Le site peut rester désactivé ou non configuré sans bloquer l’accès aux commandes déjà reçues.",
       "denkma_title": "Livraison Denkma",
-      "denkma_description": "Pour les boutiques du Sénégal en francs CFA (XOF), ouvrez la rubrique « Livraison » des réglages du site pour connecter un compte Denkma Pro ou en créer un si cette option est proposée. Une fois le compte validé, rechargez le solde de transport dans Denkma. Pour une commande livrée par Denkma, confirmez le paiement, marquez le colis comme prêt, puis remettez le code affiché au livreur. Le suivi reste visible dans la commande."
+      "denkma_description": "Pour les boutiques du Sénégal en francs CFA (XOF), ouvrez la rubrique « Livraison » des réglages du site pour connecter un compte Denkma Pro ou en créer un si cette option est proposée. Une fois le compte validé, rechargez le solde de transport dans Denkma. Pour une commande livrée par Denkma, confirmez le paiement, marquez le colis comme prêt, puis remettez le code affiché au livreur. Le suivi reste visible dans la commande. Votre client reçoit sa confirmation par e-mail si son adresse est renseignée, suit son colis sans compte ni application Denkma, et peut accepter le suivi WhatsApp à la commande ; vous pouvez aussi le prévenir depuis votre propre WhatsApp avec le bouton de la commande."
     }
   },
   "alert_rule_text": {
