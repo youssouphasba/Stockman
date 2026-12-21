@@ -39,6 +39,33 @@ test('relais vers app.stockman.pro avec adresse d origine conservée', async () 
   }
 });
 
+test('robots et sitemap : clé de cache propre à chaque boutique', async () => {
+  const originalFetch = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url, init) => {
+    seen.push({ url, cf: init.cf });
+    return new Response('ok', { status: 200 });
+  };
+  try {
+    for (const path of ['/robots.txt', '/sitemap.xml']) {
+      const response = await worker.fetch(new Request(`https://senlab.stockman.pro${path}`), {});
+      assert.equal(response.status, 200, path);
+    }
+    assert.deepEqual(seen, [
+      {
+        url: 'https://app.stockman.pro/robots.txt?__stockman_shop=senlab',
+        cf: { cacheEverything: false, cacheTtl: 0 },
+      },
+      {
+        url: 'https://app.stockman.pro/sitemap.xml?__stockman_shop=senlab',
+        cf: { cacheEverything: false, cacheTtl: 0 },
+      },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('nom réservé : 404 sans relais', async () => {
   const response = await worker.fetch(new Request('https://admin.stockman.pro/'), {});
   assert.equal(response.status, 404);

@@ -50,6 +50,13 @@ export default {
     const origin = (env.STOCKMAN_WEB_ORIGIN || 'https://app.stockman.pro').replace(/\/$/, '');
     const target = new URL(`${origin}${shop.path}`);
     target.search = url.search;
+    // Robots et sitemap dépendent de la boutique, mais toutes les boutiques
+    // partagent la même adresse interne app.stockman.pro. Le paramètre interne
+    // donne à chaque boutique sa propre clé de cache, même si un cache partagé
+    // ignore les en-têtes Host et X-Stockman-Shop-Slug.
+    if (shop.path === '/robots.txt' || shop.path === '/sitemap.xml') {
+      target.searchParams.set('__stockman_shop', shop.slug);
+    }
 
     const headers = new Headers(request.headers);
     // L'application web lit l'adresse d'origine pour servir la bonne boutique et ses métadonnées.
@@ -58,11 +65,13 @@ export default {
     headers.set('x-stockman-shop-slug', shop.slug);
     headers.delete('host');
 
+    const isSeoFile = shop.path === '/robots.txt' || shop.path === '/sitemap.xml';
     const response = await fetch(target.toString(), {
       method: request.method,
       headers,
       body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
       redirect: 'manual',
+      ...(isSeoFile ? { cf: { cacheEverything: false, cacheTtl: 0 } } : {}),
     });
 
     // Les redirections internes de l'application restent sur le sous-domaine de la boutique.
