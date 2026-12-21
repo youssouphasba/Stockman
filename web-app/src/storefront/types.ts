@@ -42,6 +42,11 @@ export type StorefrontProduct = {
     variant_name?: string | null;
     category?: string | null;
     available: boolean;
+    // Aperçu Studio seulement : produit fictif, prix fictif, aucun stock réel.
+    is_demo?: boolean;
+    demo_price?: boolean;
+    demo_stock?: boolean;
+    orderable?: boolean;
     // Gabarit de fiche choisi par le commerçant : default ou alternate.
     template?: string | null;
     created_at?: string | null;
@@ -178,7 +183,7 @@ export type StorefrontPayload = {
     // Nombre de produits publiés ; truncated : le site n'en affiche qu'une partie (plafond du catalogue public).
     catalog?: { total: number; truncated: boolean };
     theme?: { model_id: string; document: ThemeDocumentData; media: Record<string, StorefrontMedia> };
-    preview?: { expires_at?: string | null; source?: string; site_enabled?: boolean };
+    preview?: { expires_at?: string | null; source?: string; site_enabled?: boolean; demo_products?: { threshold: number; real_count: number; demo_count: number; sector: string; source: string; message: string } };
 };
 
 export type StorefrontPageKind = 'home' | 'catalog' | 'contact';

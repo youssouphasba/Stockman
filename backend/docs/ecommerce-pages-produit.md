@@ -9,7 +9,7 @@ Chaque produit publié sur la boutique en ligne a sa propre adresse :
 
 Quand un visiteur ouvre un produit sur le site, sa fiche s'affiche par-dessus la vitrine et l'adresse du navigateur devient celle du produit. Fermer la fiche ou appuyer sur « Retour » ramène à la vitrine. Un lien de produit ouvert directement affiche la vitrine avec la fiche du produit déjà ouverte.
 
-Cela fonctionne avec tous les modèles de site : Stockman Basic et les modèles à sections (Atelier, Marché, Vitrine, Éclat, Prestige, Bazar). Dans l'aperçu privé, l'adresse ne change pas.
+Cela fonctionne avec tous les modèles de site : Stockman Basic et les modèles à sections (Atelier, Marché, Vitrine, Éclat, Prestige, Bazar, Restaurant · Braise, Restaurant · Table Claire, Restaurant · Comptoir). Dans l'aperçu privé, l'adresse ne change pas.
 
 ## Partager un produit
 

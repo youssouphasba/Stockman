@@ -26,9 +26,10 @@ from enterprise_access import normalize_plan
 
 logger = logging.getLogger("stockman.ecommerce_ai_theme")
 
-SECTION_MODEL_IDS = ("atelier", "marche", "vitrine", "eclat", "prestige", "bazar")
+SECTION_MODEL_IDS = ("atelier", "marche", "vitrine", "eclat", "prestige", "bazar", "restaurant-braise", "restaurant-table", "restaurant-comptoir")
 COLOR_SCHEMES = ("light", "cream", "sand", "dark", "midnight")
-FONT_PAIRINGS = ("modern", "editorial", "friendly", "technical")
+FONT_PAIRINGS = ("modern", "editorial", "friendly", "technical", "condensed")
+HEADING_SCALES = ("standard", "large", "extra-large")
 CORNER_STYLES = ("rounded", "square")
 BUTTON_STYLES = ("solid", "outline", "soft")
 SECTION_SPACINGS = ("compact", "normal", "airy")
@@ -176,7 +177,17 @@ def _deterministic_plan(
     elif any(k in text for k in ("beaute", "beauté", "cosmet", "cosmét", "parfum", "savon", "soin", "peau", "cheveux")):
         model_id, scheme, font, corner, ratio, btn = "eclat", "sand", "editorial", "rounded", "portrait", "soft"
         brand, secondary = "#9D174D", "#D97706"
-    elif any(k in text for k in ("food", "restaurant", "traiteur", "epicerie", "épicerie", "fruits", "patisserie", "pâtisserie", "boisson", "manger")):
+    elif any(k in text for k in ("fast-food", "fast food", "burger", "pizza", "tacos", "snack", "comptoir", "kebab", "sandwich")):
+        model_id, scheme, font, corner, ratio, btn = "restaurant-comptoir", "light", "friendly", "rounded", "square", "solid"
+        brand, secondary = "#DC2626", "#F59E0B"
+    elif any(k in text for k in ("restaurant", "traiteur", "brasserie", "bistrot", "grill", "cuisine", "chef", "menu", "plats")):
+        if any(k in text for k in ("clair", "lumineux", "élégant", "elegant", "table", "gastronomique")):
+            model_id, scheme, font, corner, ratio, btn = "restaurant-table", "cream", "editorial", "rounded", "portrait", "outline"
+            brand, secondary = "#7C2D12", "#166534"
+        else:
+            model_id, scheme, font, corner, ratio, btn = "restaurant-braise", "dark", "condensed", "square", "landscape", "solid"
+            brand, secondary = "#F97316", "#FACC15"
+    elif any(k in text for k in ("food", "epicerie", "épicerie", "fruits", "patisserie", "pâtisserie", "boisson", "manger")):
         model_id, scheme, font, corner, ratio, btn = "marche", "light", "friendly", "rounded", "square", "solid"
         brand, secondary = "#047857", "#EA580C"
     elif any(k in text for k in ("tech", "electronique", "électronique", "telephone", "téléphone", "pc", "informatique", "audio", "gaming")):
@@ -207,6 +218,7 @@ def _deterministic_plan(
         "secondary_color": secondary,
         "color_scheme": scheme,
         "font_pairing": font,
+        "heading_scale": "extra-large" if model_id == "restaurant-braise" else "large" if model_id.startswith("restaurant-") else "standard",
         "corner_style": corner,
         "button_style": btn,
         "section_spacing": "normal",
@@ -299,6 +311,7 @@ def _normalize_plan_output(
         "secondary_color": secondary_color,
         "color_scheme": _pick_enum(data.get("color_scheme"), COLOR_SCHEMES, fallback["color_scheme"]),
         "font_pairing": _pick_enum(data.get("font_pairing"), FONT_PAIRINGS, fallback["font_pairing"]),
+        "heading_scale": _pick_enum(data.get("heading_scale"), HEADING_SCALES, fallback.get("heading_scale", "standard")),
         "corner_style": _pick_enum(data.get("corner_style"), CORNER_STYLES, fallback["corner_style"]),
         "button_style": _pick_enum(data.get("button_style"), BUTTON_STYLES, fallback["button_style"]),
         "section_spacing": _pick_enum(data.get("section_spacing"), SECTION_SPACINGS, fallback["section_spacing"]),
@@ -346,6 +359,8 @@ async def generate_ai_theme_plan(
         f"- model_id parmi {list(SECTION_MODEL_IDS)}\n"
         f"- color_scheme parmi {list(COLOR_SCHEMES)}\n"
         f"- font_pairing parmi {list(FONT_PAIRINGS)}\n"
+        f"- heading_scale parmi {list(HEADING_SCALES)}\n"
+        "- restaurant-braise : restaurant premium sombre ; restaurant-table : restaurant clair éditorial ; restaurant-comptoir : fast-food/comptoir\n"
         f"- corner_style parmi {list(CORNER_STYLES)}\n"
         f"- button_style parmi {list(BUTTON_STYLES)}\n"
         f"- section_spacing parmi {list(SECTION_SPACINGS)}\n"
@@ -381,6 +396,7 @@ def apply_ai_plan_to_document(
         "secondary_color",
         "color_scheme",
         "font_pairing",
+        "heading_scale",
         "corner_style",
         "button_style",
         "section_spacing",

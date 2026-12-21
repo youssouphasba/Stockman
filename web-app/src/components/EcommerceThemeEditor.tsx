@@ -74,7 +74,7 @@ const HISTORY_LIMIT = 60;
 const SITE_FIELDS = globalFields();
 const QUICK_GLOBAL_KEYS = new Set([
     'site_name', 'brand_color', 'secondary_color', 'logo_asset_id',
-    'color_scheme', 'font_pairing', 'button_style', 'announcement_text', 'footer_text',
+    'color_scheme', 'font_pairing', 'heading_scale', 'button_style', 'announcement_text', 'footer_text',
 ]);
 const QUICK_SECTION_KEYS = new Set([
     'heading', 'subheading', 'text', 'image_asset_id', 'button_label',

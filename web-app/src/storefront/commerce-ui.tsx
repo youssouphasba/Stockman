@@ -79,7 +79,9 @@ export function ProductCard({ product, cardStyle, currency, outline, showStockQu
                     style={{ aspectRatio: portrait ? '3 / 4' : 'var(--sf-card-ratio, 1 / 1)' }}
                 >
                     <ProductImage product={product} className="transition duration-700 group-hover:scale-105" />
-                    {!product.available && (
+                    {product.is_demo ? (
+                        <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[#F59E0B] px-3 py-1 text-xs font-bold text-[#451A03] shadow-sm">Démonstration</span>
+                    ) : !product.available && (
                         <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[var(--sf-bg)] px-3 py-1 text-xs font-semibold text-[var(--sf-text)] shadow-sm">Indisponible</span>
                     )}
                     {showStockQuantity && product.available && product.quantity > 0 && product.quantity <= 3 && (
@@ -101,7 +103,7 @@ export function ProductCard({ product, cardStyle, currency, outline, showStockQu
                 <RatingSummary product={product} />
                 {bordered && (
                     <p className={`mt-1 text-xs font-medium ${product.available ? 'text-[var(--sf-muted)]' : 'text-[var(--sf-text)]'}`}>
-                        {product.available ? 'Disponible' : 'Rupture de stock'}
+                        {product.is_demo ? 'Prix de démonstration · non commandable' : product.available ? 'Disponible' : 'Rupture de stock'}
                     </p>
                 )}
                 <div className={`mt-auto pt-3 ${portrait ? 'flex justify-center' : ''}`}>
@@ -113,7 +115,7 @@ export function ProductCard({ product, cardStyle, currency, outline, showStockQu
                         aria-label={hasVariants(product) ? `Choisir une variante de ${product.name}` : `Ajouter ${product.name} au panier`}
                     >
                         <Plus className="h-4 w-4" aria-hidden="true" />
-                        {hasVariants(product) ? 'Choisir' : 'Ajouter'}
+                        {product.is_demo ? 'Démo' : hasVariants(product) ? 'Choisir' : 'Ajouter'}
                     </button>
                 </div>
             </div>
@@ -213,7 +215,7 @@ export function ProductDialog({ product, currency, outline, cartQuantities = {},
                         )}
                         <button type="button" onClick={() => onAdd(product, Math.min(quantity, remaining), variant)} disabled={!canAdd} className={`${accentButtonClass(outline)} min-h-12 flex-1`}>
                             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                            {selected.available && remaining === 0 ? 'Quantité maximale au panier' : 'Ajouter au panier'}
+                            {product.is_demo ? 'Démonstration · non commandable' : selected.available && remaining === 0 ? 'Quantité maximale au panier' : 'Ajouter au panier'}
                         </button>
                     </div>
                 </div>

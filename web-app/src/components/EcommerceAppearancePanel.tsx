@@ -3,7 +3,7 @@
 import { useFeedback } from './ui/Feedback';
 import { inputClass } from './ui/Field';
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Eye, History, LayoutTemplate, Palette, RefreshCw, RotateCcw, Save, Send, Shuffle, Sparkles, Trash2 } from 'lucide-react';
+import { ChevronDown, Eye, History, LayoutTemplate, Lock, Palette, RefreshCw, RotateCcw, Save, Send, Shuffle, Sparkles, Trash2, Unlock } from 'lucide-react';
 import { ecommerce as ecommerceApi } from '../services/api';
 import EcommerceMediaPicker from './EcommerceMediaPicker';
 import EcommerceThemeEditor from './EcommerceThemeEditor';
@@ -227,7 +227,7 @@ export default function EcommerceAppearancePanel({
                                     aria-expanded={modelsOpen}
                                 >
                                     <Shuffle size={16} />
-                                    {modelsOpen ? 'Masquer les modèles' : `Changer de modèle (${state.models.length})`}
+                                    {modelsOpen ? 'Masquer les modèles' : `Studio Stockman (${state.models.length} modèles)`}
                                 </button>
                             )}
                             {capabilities?.structure_edit && isStructureEditable(state.model.id) && (
@@ -247,39 +247,66 @@ export default function EcommerceAppearancePanel({
 
                     {capabilities?.change_model && state.models.length > 1 && modelsOpen && (
                         <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
-                            <p className="text-sm font-black text-white">Bibliothèque de modèles</p>
-                            <div className="mt-3 grid gap-3 md:grid-cols-2">
-                                {state.models.map((model) => {
-                                    const current = model.id === state.model.id;
-                                    return (
-                                        <div key={model.id} className={`flex flex-col rounded-2xl border p-4 ${current ? 'border-primary bg-primary/10' : 'border-white/10 bg-white/5'}`}>
-                                            <p className="flex flex-wrap items-center gap-2 text-base font-black text-white">
-                                                {model.name}
-                                                {model.published && <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-bold text-white">En ligne</span>}
-                                                {model.draft && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-bold text-white">Brouillon</span>}
-                                            </p>
-                                            <p className="mt-1 flex-1 text-sm leading-6 text-slate-400">{model.description}</p>
-                                            <div className="mt-3 flex flex-wrap gap-2">
-                                                {capabilities.preview && (
-                                                    <button type="button" className={secondaryButton} disabled={busy} onClick={() => void openPreview(() => controller.current?.previewModel(model.id) || Promise.resolve(null))}>
-                                                        <Eye size={16} />Aperçu
-                                                    </button>
-                                                )}
-                                                {current ? (
-                                                    <span className="self-center text-xs font-bold text-slate-300">Modèle en cours</span>
-                                                ) : (
-                                                    <button type="button" className={secondaryButton} disabled={busy} onClick={() => void chooseModel(model)}>
-                                                        <Shuffle size={16} />{view.busy === 'model' ? 'Préparation...' : 'Choisir ce modèle'}
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
+                            <p className="text-sm font-black text-white">Studio Stockman</p>
+                            <p className="mt-1 text-sm leading-6 text-slate-400">Modèles basiques inclus. Modèles premium par métier : aperçu avec vos vrais produits, puis déblocage par achat et abonnement. Prix premium à déterminer.</p>
+                            {([
+                                ['basic', 'Inclus dans Stockman'],
+                                ['premium', 'Premium par métier'],
+                            ] as const).map(([tier, label]) => (
+                                <div key={tier} className="mt-5">
+                                    <p className="text-xs font-black uppercase tracking-wider text-slate-300">{label}</p>
+                                    <div className="mt-3 grid gap-3 md:grid-cols-2">
+                                        {state.models.filter((model) => (model.tier || 'basic') === tier).map((model) => {
+                                            const current = model.id === state.model.id;
+                                            const locked = model.locked === true || model.can_choose === false;
+                                            return (
+                                                <div key={model.id} className={`flex flex-col rounded-2xl border p-4 ${current ? 'border-primary bg-primary/10' : 'border-white/10 bg-white/5'}`}>
+                                                    <p className="flex flex-wrap items-center gap-2 text-base font-black text-white">
+                                                        {model.name}
+                                                        {model.tier === 'premium' ? (
+                                                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-bold text-amber-200">
+                                                                {locked ? <Lock size={12} /> : <Unlock size={12} />}{locked ? 'Premium verrouillé' : 'Premium débloqué'}
+                                                            </span>
+                                                        ) : <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-bold text-emerald-200">Inclus</span>}
+                                                        {model.published && <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-bold text-white">En ligne</span>}
+                                                        {model.draft && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-bold text-white">Brouillon</span>}
+                                                    </p>
+                                                    <p className="mt-1 flex-1 text-sm leading-6 text-slate-400">{model.description}</p>
+                                                    {locked && (
+                                                        <p className="mt-2 text-sm font-semibold leading-6 text-amber-200">
+                                                            {model.next_step === 'activate_subscription'
+                                                                ? 'Achat terminé. Prochaine étape : activer l’abonnement du modèle.'
+                                                                : model.next_step === 'purchase_then_subscription'
+                                                                    ? 'Prochaine étape : achat du modèle, puis abonnement.'
+                                                                    : model.next_step === 'change_stockman_plan'
+                                                                        ? 'Prochaine étape : changer de forfait Stockman.'
+                                                                        : 'Prochaine étape : achat puis abonnement. Prix à déterminer, aucun paiement demandé pour le moment.'}
+                                                        </p>
+                                                    )}
+                                                    <div className="mt-3 flex flex-wrap gap-2">
+                                                        {capabilities.preview && model.can_preview !== false && (
+                                                            <button type="button" className={secondaryButton} disabled={busy} onClick={() => void openPreview(() => controller.current?.previewModel(model.id) || Promise.resolve(null))}>
+                                                                <Eye size={16} />{locked ? 'Aperçu avant achat' : 'Aperçu'}
+                                                            </button>
+                                                        )}
+                                                        {current ? (
+                                                            <span className="self-center text-xs font-bold text-slate-300">Modèle en cours</span>
+                                                        ) : locked ? (
+                                                            <span className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-amber-400/30 px-4 text-sm font-bold text-amber-200"><Lock size={16} />Verrouillé</span>
+                                                        ) : (
+                                                            <button type="button" className={secondaryButton} disabled={busy} onClick={() => void chooseModel(model)}>
+                                                                <Shuffle size={16} />{view.busy === 'model' ? 'Préparation...' : 'Choisir ce modèle'}
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     )}
-
                     {canEdit && (
                         <div className="rounded-2xl border border-amber-400/30 bg-amber-500/[0.06] p-4 space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">

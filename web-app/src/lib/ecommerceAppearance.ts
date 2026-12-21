@@ -38,7 +38,14 @@ export type ThemeProductItem = {
 // Style prêt à l'emploi : ambiance, typographie, forme et animations, jamais la couleur de marque.
 export type ThemePreset = { id: string; label: string; settings: Record<string, string> };
 
-export type ThemeModelSummary = { id: string; name: string; description: string; published: boolean; draft: boolean };
+export type ThemeModelSummary = {
+  id: string; name: string; description: string; published: boolean; draft: boolean;
+  tier?: 'basic' | 'premium'; category?: string;
+  commercial_model?: 'included' | 'purchase_then_subscription';
+  price_status?: 'included' | 'to_be_defined'; price?: null;
+  locked?: boolean; unlocked?: boolean; can_preview?: boolean; can_choose?: boolean;
+  access_state?: string; next_step?: string; premium_sales_open?: boolean;
+};
 export type ThemeFieldGroup = { id: string; label: string; fields: ThemeField[] };
 
 export type ThemeMediaItem = {

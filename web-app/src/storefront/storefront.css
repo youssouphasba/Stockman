@@ -237,3 +237,49 @@
   from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
+
+/* Modèles restaurant premium : la taille des titres et l'identité du modèle sont réglables,
+   sans imposer les couleurs du commerçant. */
+.sf-root .sf-hero-title {
+  font-size: clamp(calc(2.35rem * var(--sf-heading-scale, 1)), calc(7vw * var(--sf-heading-scale, 1)), calc(5.4rem * var(--sf-heading-scale, 1)));
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.sf-root .sf-section-title {
+  font-size: clamp(calc(1.65rem * var(--sf-heading-scale, 1)), calc(3.4vw * var(--sf-heading-scale, 1)), calc(2.65rem * var(--sf-heading-scale, 1)));
+  line-height: 1.04;
+  text-wrap: balance;
+}
+.sf-root[data-model='restaurant-braise'] .sf-hero-title,
+.sf-root[data-model='restaurant-braise'] .sf-section-title,
+.sf-root[data-model='restaurant-comptoir'] .sf-hero-title {
+  text-transform: uppercase;
+}
+.sf-root[data-model='restaurant-braise'] .sf-marquee {
+  padding-block: 1rem;
+}
+.sf-root[data-model='restaurant-braise'] .sf-marquee-track {
+  font-size: clamp(1rem, 2.4vw, 1.65rem);
+  letter-spacing: 0.12em;
+}
+.sf-root[data-model='restaurant-table'] .sf-restaurant-menu article h3 {
+  font-weight: 600;
+}
+.sf-root[data-model='restaurant-comptoir'] .sf-marquee-track {
+  font-size: clamp(0.95rem, 2vw, 1.35rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .sf-root[data-motion='expressive'] .sf-parallax {
+      animation: sf-parallax linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 90vh;
+      will-change: transform;
+    }
+  }
+}
+@keyframes sf-parallax {
+  from { transform: translate3d(0, -3.5%, 0) scale(1.1); }
+  to { transform: translate3d(0, 3.5%, 0) scale(1.1); }
+}

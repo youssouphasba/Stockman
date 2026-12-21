@@ -1,5 +1,5 @@
 {
-  "contract_version": 5,
+  "contract_version": 7,
   "schema_version": 1,
   "limits": {
     "max_document_bytes": 262144,
@@ -116,13 +116,15 @@
         "modern",
         "editorial",
         "friendly",
-        "technical"
+        "technical",
+        "condensed"
       ],
       "labels": {
         "modern": "Moderne",
         "editorial": "Éditorial",
         "friendly": "Chaleureux",
-        "technical": "Technique"
+        "technical": "Technique",
+        "condensed": "Condensée premium"
       },
       "nullable": true,
       "group": "style",
@@ -303,6 +305,23 @@
       "group": "footer",
       "label": "Lien Facebook",
       "hint": "Adresse complète https://facebook.com/..."
+    },
+    "heading_scale": {
+      "type": "enum",
+      "values": [
+        "standard",
+        "large",
+        "extra-large"
+      ],
+      "labels": {
+        "standard": "Équilibrée",
+        "large": "Grande",
+        "extra-large": "Très grande"
+      },
+      "nullable": true,
+      "group": "style",
+      "label": "Taille des titres",
+      "hint": "Agrandit les titres de la bannière et des sections, sur téléphone et ordinateur."
     }
   },
   "sections": {
@@ -339,6 +358,13 @@
       "type_version": 1,
       "label": "Bannière d'accueil",
       "settings": {
+        "eyebrow": {
+          "type": "text",
+          "max_length": 60,
+          "nullable": true,
+          "label": "Petit titre au-dessus du titre",
+          "hint": "Par exemple le type de cuisine ou le quartier. Laissez vide pour le masquer."
+        },
         "heading": {
           "type": "text",
           "max_length": 120,
@@ -1309,6 +1335,94 @@
         }
       },
       "blocks": {}
+    },
+    "restaurant-menu": {
+      "type_version": 1,
+      "label": "Carte du restaurant",
+      "settings": {
+        "heading": {
+          "type": "text",
+          "max_length": 80,
+          "nullable": true,
+          "label": "Titre",
+          "hint": "Par exemple « La carte » ou « Nos plats »."
+        },
+        "intro": {
+          "type": "text",
+          "max_length": 300,
+          "nullable": true,
+          "multiline": true,
+          "label": "Texte d’introduction"
+        },
+        "layout": {
+          "type": "enum",
+          "values": [
+            "editorial",
+            "list",
+            "cards"
+          ],
+          "labels": {
+            "editorial": "Éditorial premium",
+            "list": "Liste de carte",
+            "cards": "Cartes avec photos"
+          },
+          "nullable": true,
+          "label": "Présentation de la carte"
+        },
+        "max_items": {
+          "type": "integer",
+          "min": 4,
+          "max": 48,
+          "nullable": true,
+          "label": "Nombre de plats affichés"
+        },
+        "sort": {
+          "type": "enum",
+          "values": [
+            "featured",
+            "newest",
+            "best_sellers",
+            "price_asc",
+            "price_desc",
+            "name"
+          ],
+          "labels": {
+            "featured": "Recommandés",
+            "newest": "Nouveautés",
+            "best_sellers": "Meilleures ventes",
+            "price_asc": "Prix croissant",
+            "price_desc": "Prix décroissant",
+            "name": "Ordre alphabétique"
+          },
+          "nullable": true,
+          "label": "Ordre des plats"
+        },
+        "show_categories": {
+          "type": "boolean",
+          "nullable": true,
+          "label": "Filtres par catégorie"
+        },
+        "show_descriptions": {
+          "type": "boolean",
+          "nullable": true,
+          "label": "Descriptions des plats"
+        },
+        "show_stock": {
+          "type": "boolean",
+          "nullable": true,
+          "label": "Disponibilité et ruptures",
+          "hint": "Affiche « Disponible » ou « Épuisé » selon le stock Stockman."
+        },
+        "pinned_products": {
+          "type": "text",
+          "max_length": 500,
+          "nullable": true,
+          "source": "products",
+          "label": "Plats épinglés en premier",
+          "hint": "Choisissez les plats à afficher en premier et ordonnez-les avec les flèches."
+        }
+      },
+      "blocks": {}
     }
   },
   "models": {
@@ -1349,6 +1463,13 @@
           ]
         },
         "blocks": {}
+      },
+      "studio": {
+        "tier": "basic",
+        "category": "general",
+        "commercial_model": "included",
+        "price_status": "included",
+        "price": null
       }
     },
     "atelier": {
@@ -1634,6 +1755,7 @@
           "logo_asset_id",
           "color_scheme",
           "font_pairing",
+          "heading_scale",
           "corner_style",
           "animation_style",
           "header_layout",
@@ -1653,6 +1775,7 @@
         ],
         "sections": {
           "hero": [
+            "eyebrow",
             "heading",
             "subheading",
             "image_asset_id",
@@ -1752,6 +1875,17 @@
             "product_query",
             "button_label",
             "surface_tone"
+          ],
+          "restaurant-menu": [
+            "heading",
+            "intro",
+            "layout",
+            "max_items",
+            "sort",
+            "show_categories",
+            "show_descriptions",
+            "show_stock",
+            "pinned_products"
           ]
         },
         "blocks": {
@@ -1782,6 +1916,13 @@
             "text"
           ]
         }
+      },
+      "studio": {
+        "tier": "basic",
+        "category": "general",
+        "commercial_model": "included",
+        "price_status": "included",
+        "price": null
       }
     },
     "marche": {
@@ -2083,6 +2224,7 @@
           "logo_asset_id",
           "color_scheme",
           "font_pairing",
+          "heading_scale",
           "corner_style",
           "animation_style",
           "header_layout",
@@ -2102,6 +2244,7 @@
         ],
         "sections": {
           "hero": [
+            "eyebrow",
             "heading",
             "subheading",
             "image_asset_id",
@@ -2201,6 +2344,17 @@
             "product_query",
             "button_label",
             "surface_tone"
+          ],
+          "restaurant-menu": [
+            "heading",
+            "intro",
+            "layout",
+            "max_items",
+            "sort",
+            "show_categories",
+            "show_descriptions",
+            "show_stock",
+            "pinned_products"
           ]
         },
         "blocks": {
@@ -2231,6 +2385,13 @@
             "text"
           ]
         }
+      },
+      "studio": {
+        "tier": "basic",
+        "category": "general",
+        "commercial_model": "included",
+        "price_status": "included",
+        "price": null
       }
     },
     "vitrine": {
@@ -2509,6 +2670,7 @@
           "logo_asset_id",
           "color_scheme",
           "font_pairing",
+          "heading_scale",
           "corner_style",
           "animation_style",
           "header_layout",
@@ -2528,6 +2690,7 @@
         ],
         "sections": {
           "hero": [
+            "eyebrow",
             "heading",
             "subheading",
             "image_asset_id",
@@ -2627,6 +2790,17 @@
             "product_query",
             "button_label",
             "surface_tone"
+          ],
+          "restaurant-menu": [
+            "heading",
+            "intro",
+            "layout",
+            "max_items",
+            "sort",
+            "show_categories",
+            "show_descriptions",
+            "show_stock",
+            "pinned_products"
           ]
         },
         "blocks": {
@@ -2657,6 +2831,13 @@
             "text"
           ]
         }
+      },
+      "studio": {
+        "tier": "basic",
+        "category": "general",
+        "commercial_model": "included",
+        "price_status": "included",
+        "price": null
       }
     },
     "eclat": {
@@ -2980,6 +3161,7 @@
           "logo_asset_id",
           "color_scheme",
           "font_pairing",
+          "heading_scale",
           "corner_style",
           "animation_style",
           "header_layout",
@@ -2999,6 +3181,7 @@
         ],
         "sections": {
           "hero": [
+            "eyebrow",
             "heading",
             "subheading",
             "image_asset_id",
@@ -3098,6 +3281,17 @@
             "product_query",
             "button_label",
             "surface_tone"
+          ],
+          "restaurant-menu": [
+            "heading",
+            "intro",
+            "layout",
+            "max_items",
+            "sort",
+            "show_categories",
+            "show_descriptions",
+            "show_stock",
+            "pinned_products"
           ]
         },
         "blocks": {
@@ -3128,6 +3322,13 @@
             "text"
           ]
         }
+      },
+      "studio": {
+        "tier": "basic",
+        "category": "general",
+        "commercial_model": "included",
+        "price_status": "included",
+        "price": null
       }
     },
     "prestige": {
@@ -3406,6 +3607,7 @@
           "logo_asset_id",
           "color_scheme",
           "font_pairing",
+          "heading_scale",
           "corner_style",
           "animation_style",
           "header_layout",
@@ -3425,6 +3627,7 @@
         ],
         "sections": {
           "hero": [
+            "eyebrow",
             "heading",
             "subheading",
             "image_asset_id",
@@ -3524,6 +3727,17 @@
             "product_query",
             "button_label",
             "surface_tone"
+          ],
+          "restaurant-menu": [
+            "heading",
+            "intro",
+            "layout",
+            "max_items",
+            "sort",
+            "show_categories",
+            "show_descriptions",
+            "show_stock",
+            "pinned_products"
           ]
         },
         "blocks": {
@@ -3554,6 +3768,13 @@
             "text"
           ]
         }
+      },
+      "studio": {
+        "tier": "basic",
+        "category": "general",
+        "commercial_model": "included",
+        "price_status": "included",
+        "price": null
       }
     },
     "bazar": {
@@ -3822,6 +4043,7 @@
           "logo_asset_id",
           "color_scheme",
           "font_pairing",
+          "heading_scale",
           "corner_style",
           "animation_style",
           "header_layout",
@@ -3841,6 +4063,7 @@
         ],
         "sections": {
           "hero": [
+            "eyebrow",
             "heading",
             "subheading",
             "image_asset_id",
@@ -3940,6 +4163,17 @@
             "product_query",
             "button_label",
             "surface_tone"
+          ],
+          "restaurant-menu": [
+            "heading",
+            "intro",
+            "layout",
+            "max_items",
+            "sort",
+            "show_categories",
+            "show_descriptions",
+            "show_stock",
+            "pinned_products"
           ]
         },
         "blocks": {
@@ -3970,6 +4204,1656 @@
             "text"
           ]
         }
+      },
+      "studio": {
+        "tier": "basic",
+        "category": "general",
+        "commercial_model": "included",
+        "price_status": "included",
+        "price": null
+      }
+    },
+    "restaurant-braise": {
+      "name": "Restaurant · Braise",
+      "description": "Restaurant premium sombre : photo plein écran, très grande typographie, bandeau défilant, signatures et carte animée branchée au stock.",
+      "version": "1.0.0",
+      "default_plans": [
+        "starter",
+        "pro",
+        "enterprise"
+      ],
+      "structure_editable": true,
+      "custom_pages": true,
+      "global_defaults": {
+        "brand_color": "#F97316",
+        "secondary_color": "#FACC15",
+        "color_scheme": "dark",
+        "font_pairing": "condensed",
+        "heading_scale": "extra-large",
+        "corner_style": "square",
+        "animation_style": "expressive",
+        "header_layout": "logo-left",
+        "show_search": false,
+        "announcement_link": "catalog",
+        "button_style": "solid",
+        "section_spacing": "airy",
+        "card_image_ratio": "landscape",
+        "transparent_header": true,
+        "show_payment_badges": false
+      },
+      "presets": [
+        {
+          "id": "braise-nuit",
+          "label": "Braise nuit",
+          "settings": {
+            "color_scheme": "dark",
+            "font_pairing": "condensed",
+            "heading_scale": "extra-large",
+            "corner_style": "square",
+            "animation_style": "expressive",
+            "button_style": "solid",
+            "section_spacing": "airy",
+            "card_image_ratio": "landscape"
+          }
+        },
+        {
+          "id": "braise-ivoire",
+          "label": "Braise ivoire",
+          "settings": {
+            "color_scheme": "cream",
+            "font_pairing": "condensed",
+            "heading_scale": "extra-large",
+            "corner_style": "square",
+            "animation_style": "expressive",
+            "button_style": "solid",
+            "section_spacing": "airy",
+            "card_image_ratio": "landscape"
+          }
+        },
+        {
+          "id": "braise-sable",
+          "label": "Braise sable",
+          "settings": {
+            "color_scheme": "sand",
+            "font_pairing": "editorial",
+            "heading_scale": "large",
+            "corner_style": "rounded",
+            "animation_style": "subtle",
+            "button_style": "outline",
+            "section_spacing": "normal",
+            "card_image_ratio": "portrait"
+          }
+        }
+      ],
+      "pages": [
+        {
+          "id": "home",
+          "kind": "home",
+          "sections": [
+            {
+              "id": "hero",
+              "type": "hero",
+              "settings": {
+                "button_label": "Voir la carte",
+                "button_target": "catalog",
+                "layout": "overlay",
+                "height": "tall",
+                "alignment": "left"
+              }
+            },
+            {
+              "id": "infos",
+              "type": "marquee",
+              "settings": {
+                "speed": "normal",
+                "style": "accent"
+              },
+              "blocks": [
+                {
+                  "id": "defile-1",
+                  "type": "marquee-item"
+                },
+                {
+                  "id": "defile-2",
+                  "type": "marquee-item"
+                },
+                {
+                  "id": "defile-3",
+                  "type": "marquee-item"
+                }
+              ]
+            },
+            {
+              "id": "signatures",
+              "type": "featured-collection",
+              "settings": {
+                "heading": "Les signatures",
+                "max_items": 6,
+                "columns": 3,
+                "card_style": "portrait",
+                "mobile_layout": "carousel",
+                "sort": "featured"
+              }
+            },
+            {
+              "id": "carte",
+              "type": "restaurant-menu",
+              "settings": {
+                "heading": "La carte",
+                "layout": "editorial",
+                "max_items": 24,
+                "sort": "featured",
+                "show_categories": true,
+                "show_descriptions": true,
+                "show_stock": true
+              }
+            },
+            {
+              "id": "vedette",
+              "type": "featured-product",
+              "settings": {
+                "badge": "Signature",
+                "button_label": "Commander",
+                "surface_tone": "contrast"
+              }
+            },
+            {
+              "id": "ambiance",
+              "type": "image-banner",
+              "settings": {
+                "button_label": "Nous trouver",
+                "button_target": "contact",
+                "height": "tall",
+                "alignment": "left"
+              }
+            },
+            {
+              "id": "galerie",
+              "type": "image-gallery",
+              "settings": {
+                "heading": "En images",
+                "layout": "mosaic"
+              },
+              "blocks": [
+                {
+                  "id": "image-1",
+                  "type": "gallery-image"
+                },
+                {
+                  "id": "image-2",
+                  "type": "gallery-image"
+                },
+                {
+                  "id": "image-3",
+                  "type": "gallery-image"
+                },
+                {
+                  "id": "image-4",
+                  "type": "gallery-image"
+                }
+              ]
+            },
+            {
+              "id": "services",
+              "type": "features",
+              "settings": {
+                "heading": "Commander simplement"
+              }
+            },
+            {
+              "id": "reviews",
+              "type": "testimonials",
+              "settings": {
+                "heading": "Ils ont goûté"
+              },
+              "blocks": [
+                {
+                  "id": "avis-1",
+                  "type": "testimonial"
+                },
+                {
+                  "id": "avis-2",
+                  "type": "testimonial"
+                },
+                {
+                  "id": "avis-3",
+                  "type": "testimonial"
+                }
+              ]
+            },
+            {
+              "id": "contact-home",
+              "type": "contact",
+              "settings": {
+                "heading": "Nous trouver",
+                "show_form": true,
+                "show_whatsapp": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "catalog",
+          "kind": "catalog",
+          "sections": [
+            {
+              "id": "catalogue-carte",
+              "type": "catalog",
+              "settings": {
+                "heading": "La carte",
+                "show_filters": true,
+                "columns": 3,
+                "card_style": "portrait",
+                "default_sort": "featured"
+              },
+              "required": true
+            }
+          ]
+        },
+        {
+          "id": "contact",
+          "kind": "contact",
+          "sections": [
+            {
+              "id": "contact-page",
+              "type": "contact",
+              "settings": {
+                "heading": "Nous trouver",
+                "show_form": true,
+                "show_whatsapp": true
+              },
+              "required": true
+            }
+          ]
+        },
+        {
+          "id": "product-default",
+          "kind": "product",
+          "template": "default",
+          "sections": [
+            {
+              "id": "reassurance",
+              "type": "trust-bar",
+              "settings": {}
+            },
+            {
+              "id": "a-decouvrir",
+              "type": "product-grid",
+              "settings": {
+                "heading": "À découvrir aussi",
+                "max_items": 4,
+                "columns": 4,
+                "card_style": "portrait",
+                "mobile_layout": "carousel"
+              }
+            }
+          ]
+        },
+        {
+          "id": "product-alternate",
+          "kind": "product",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "plat-details",
+              "type": "rich-text",
+              "settings": {
+                "heading": "Le plat",
+                "alignment": "left"
+              }
+            },
+            {
+              "id": "plat-questions",
+              "type": "faq",
+              "settings": {
+                "heading": "Questions fréquentes"
+              },
+              "blocks": [
+                {
+                  "id": "plat-question-1",
+                  "type": "question"
+                },
+                {
+                  "id": "plat-question-2",
+                  "type": "question"
+                },
+                {
+                  "id": "plat-question-3",
+                  "type": "question"
+                }
+              ]
+            },
+            {
+              "id": "suite-carte",
+              "type": "restaurant-menu",
+              "settings": {
+                "heading": "La suite de la carte",
+                "layout": "list",
+                "max_items": 8,
+                "show_categories": false,
+                "show_descriptions": true,
+                "show_stock": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "collection-default",
+          "kind": "collection",
+          "template": "default",
+          "sections": [
+            {
+              "id": "collection-catalogue",
+              "type": "catalog",
+              "settings": {
+                "heading": "La carte",
+                "show_filters": true,
+                "columns": 3,
+                "card_style": "portrait"
+              },
+              "required": true
+            },
+            {
+              "id": "collection-texte",
+              "type": "rich-text",
+              "settings": {
+                "alignment": "center"
+              }
+            }
+          ]
+        },
+        {
+          "id": "collection-alternate",
+          "kind": "collection",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "collection-carte",
+              "type": "restaurant-menu",
+              "settings": {
+                "heading": "La carte",
+                "layout": "editorial",
+                "max_items": 24,
+                "show_categories": true,
+                "show_descriptions": true,
+                "show_stock": true
+              }
+            },
+            {
+              "id": "collection-histoire",
+              "type": "rich-text",
+              "settings": {
+                "alignment": "center"
+              }
+            }
+          ]
+        }
+      ],
+      "guided_settings": {
+        "global": [
+          "site_name",
+          "brand_color",
+          "logo_asset_id",
+          "color_scheme",
+          "font_pairing",
+          "heading_scale",
+          "corner_style",
+          "animation_style",
+          "header_layout",
+          "show_search",
+          "announcement_text",
+          "announcement_link",
+          "footer_text",
+          "secondary_color",
+          "button_style",
+          "section_spacing",
+          "card_image_ratio",
+          "transparent_header",
+          "show_payment_badges",
+          "instagram_url",
+          "tiktok_url",
+          "facebook_url"
+        ],
+        "sections": {
+          "hero": [
+            "eyebrow",
+            "heading",
+            "subheading",
+            "image_asset_id",
+            "button_label",
+            "button_target",
+            "layout",
+            "height",
+            "alignment"
+          ],
+          "category-list": [
+            "heading",
+            "style",
+            "max_items"
+          ],
+          "product-grid": [
+            "heading",
+            "sort",
+            "max_items",
+            "columns",
+            "card_style",
+            "mobile_layout",
+            "pinned_products"
+          ],
+          "image-with-text": [
+            "image_asset_id",
+            "heading",
+            "text",
+            "button_label",
+            "button_target",
+            "image_position",
+            "surface_tone"
+          ],
+          "rich-text": [
+            "heading",
+            "text",
+            "alignment",
+            "surface_tone"
+          ],
+          "features": [
+            "heading",
+            "surface_tone"
+          ],
+          "faq": [
+            "heading",
+            "surface_tone"
+          ],
+          "contact": [
+            "heading",
+            "text",
+            "show_form",
+            "show_whatsapp"
+          ],
+          "catalog": [
+            "heading",
+            "show_filters",
+            "columns",
+            "card_style",
+            "default_sort"
+          ],
+          "marquee": [
+            "speed",
+            "style"
+          ],
+          "image-banner": [
+            "image_asset_id",
+            "heading",
+            "text",
+            "button_label",
+            "button_target",
+            "height",
+            "alignment"
+          ],
+          "featured-collection": [
+            "heading",
+            "category",
+            "max_items",
+            "columns",
+            "card_style",
+            "mobile_layout",
+            "sort"
+          ],
+          "image-gallery": [
+            "heading",
+            "layout"
+          ],
+          "testimonials": [
+            "heading",
+            "surface_tone"
+          ],
+          "trust-bar": [
+            "heading",
+            "surface_tone"
+          ],
+          "featured-product": [
+            "badge",
+            "heading",
+            "product_query",
+            "button_label",
+            "surface_tone"
+          ],
+          "restaurant-menu": [
+            "heading",
+            "intro",
+            "layout",
+            "max_items",
+            "sort",
+            "show_categories",
+            "show_descriptions",
+            "show_stock",
+            "pinned_products"
+          ]
+        },
+        "blocks": {
+          "feature": [
+            "icon",
+            "title",
+            "text"
+          ],
+          "question": [
+            "question",
+            "answer"
+          ],
+          "marquee-item": [
+            "text"
+          ],
+          "gallery-image": [
+            "image_asset_id",
+            "caption"
+          ],
+          "testimonial": [
+            "quote",
+            "author",
+            "detail"
+          ],
+          "trust-item": [
+            "icon",
+            "title",
+            "text"
+          ]
+        }
+      },
+      "studio": {
+        "tier": "premium",
+        "category": "restaurant",
+        "commercial_model": "purchase_then_subscription",
+        "price_status": "to_be_defined",
+        "price": null
+      }
+    },
+    "restaurant-table": {
+      "name": "Restaurant · Table Claire",
+      "description": "Restaurant lumineux et éditorial : grande typographie élégante, carte lisible, photos généreuses et ambiance claire ou crème.",
+      "version": "1.0.0",
+      "default_plans": [
+        "starter",
+        "pro",
+        "enterprise"
+      ],
+      "structure_editable": true,
+      "custom_pages": true,
+      "global_defaults": {
+        "brand_color": "#7C2D12",
+        "secondary_color": "#166534",
+        "color_scheme": "cream",
+        "font_pairing": "editorial",
+        "heading_scale": "large",
+        "corner_style": "rounded",
+        "animation_style": "subtle",
+        "header_layout": "logo-center",
+        "show_search": false,
+        "announcement_link": "contact",
+        "button_style": "outline",
+        "section_spacing": "airy",
+        "card_image_ratio": "portrait",
+        "transparent_header": false,
+        "show_payment_badges": false
+      },
+      "presets": [
+        {
+          "id": "table-creme",
+          "label": "Table crème",
+          "settings": {
+            "color_scheme": "cream",
+            "font_pairing": "editorial",
+            "heading_scale": "large",
+            "corner_style": "rounded",
+            "animation_style": "subtle",
+            "button_style": "outline",
+            "section_spacing": "airy",
+            "card_image_ratio": "portrait"
+          }
+        },
+        {
+          "id": "table-blanche",
+          "label": "Table blanche",
+          "settings": {
+            "color_scheme": "light",
+            "font_pairing": "editorial",
+            "heading_scale": "large",
+            "corner_style": "square",
+            "animation_style": "subtle",
+            "button_style": "solid",
+            "section_spacing": "airy",
+            "card_image_ratio": "landscape"
+          }
+        },
+        {
+          "id": "table-soir",
+          "label": "Table du soir",
+          "settings": {
+            "color_scheme": "dark",
+            "font_pairing": "editorial",
+            "heading_scale": "large",
+            "corner_style": "rounded",
+            "animation_style": "expressive",
+            "button_style": "soft",
+            "section_spacing": "normal",
+            "card_image_ratio": "portrait"
+          }
+        }
+      ],
+      "pages": [
+        {
+          "id": "home",
+          "kind": "home",
+          "sections": [
+            {
+              "id": "hero",
+              "type": "hero",
+              "settings": {
+                "button_label": "Découvrir la carte",
+                "button_target": "catalog",
+                "layout": "split",
+                "height": "tall",
+                "alignment": "left"
+              }
+            },
+            {
+              "id": "categories",
+              "type": "category-list",
+              "settings": {
+                "heading": "La carte par envie",
+                "style": "tiles",
+                "max_items": 6
+              }
+            },
+            {
+              "id": "carte",
+              "type": "restaurant-menu",
+              "settings": {
+                "heading": "La carte",
+                "layout": "list",
+                "max_items": 24,
+                "sort": "featured",
+                "show_categories": true,
+                "show_descriptions": true,
+                "show_stock": true
+              }
+            },
+            {
+              "id": "histoire",
+              "type": "image-with-text",
+              "settings": {
+                "button_label": "Nous trouver",
+                "button_target": "contact",
+                "image_position": "right",
+                "surface_tone": "tinted"
+              }
+            },
+            {
+              "id": "signatures",
+              "type": "featured-collection",
+              "settings": {
+                "heading": "Les plats du moment",
+                "max_items": 6,
+                "columns": 3,
+                "card_style": "portrait",
+                "mobile_layout": "carousel",
+                "sort": "featured"
+              }
+            },
+            {
+              "id": "galerie",
+              "type": "image-gallery",
+              "settings": {
+                "heading": "La salle et les plats",
+                "layout": "grid"
+              },
+              "blocks": [
+                {
+                  "id": "image-1",
+                  "type": "gallery-image"
+                },
+                {
+                  "id": "image-2",
+                  "type": "gallery-image"
+                },
+                {
+                  "id": "image-3",
+                  "type": "gallery-image"
+                }
+              ]
+            },
+            {
+              "id": "reviews",
+              "type": "testimonials",
+              "settings": {
+                "heading": "Ce que disent nos clients"
+              },
+              "blocks": [
+                {
+                  "id": "avis-1",
+                  "type": "testimonial"
+                },
+                {
+                  "id": "avis-2",
+                  "type": "testimonial"
+                },
+                {
+                  "id": "avis-3",
+                  "type": "testimonial"
+                }
+              ]
+            },
+            {
+              "id": "questions",
+              "type": "faq",
+              "settings": {
+                "heading": "Questions fréquentes"
+              },
+              "blocks": [
+                {
+                  "id": "question-1",
+                  "type": "question"
+                },
+                {
+                  "id": "question-2",
+                  "type": "question"
+                },
+                {
+                  "id": "question-3",
+                  "type": "question"
+                },
+                {
+                  "id": "question-4",
+                  "type": "question"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "catalog",
+          "kind": "catalog",
+          "sections": [
+            {
+              "id": "catalogue-carte",
+              "type": "catalog",
+              "settings": {
+                "heading": "La carte",
+                "show_filters": true,
+                "columns": 3,
+                "card_style": "portrait",
+                "default_sort": "featured"
+              },
+              "required": true
+            }
+          ]
+        },
+        {
+          "id": "contact",
+          "kind": "contact",
+          "sections": [
+            {
+              "id": "contact-page",
+              "type": "contact",
+              "settings": {
+                "heading": "Nous trouver",
+                "show_form": true,
+                "show_whatsapp": true
+              },
+              "required": true
+            }
+          ]
+        },
+        {
+          "id": "product-default",
+          "kind": "product",
+          "template": "default",
+          "sections": [
+            {
+              "id": "reassurance",
+              "type": "trust-bar",
+              "settings": {}
+            },
+            {
+              "id": "a-decouvrir",
+              "type": "product-grid",
+              "settings": {
+                "heading": "À découvrir aussi",
+                "max_items": 4,
+                "columns": 4,
+                "card_style": "portrait",
+                "mobile_layout": "carousel"
+              }
+            }
+          ]
+        },
+        {
+          "id": "product-alternate",
+          "kind": "product",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "plat-details",
+              "type": "rich-text",
+              "settings": {
+                "heading": "Le plat",
+                "alignment": "left"
+              }
+            },
+            {
+              "id": "plat-questions",
+              "type": "faq",
+              "settings": {
+                "heading": "Questions fréquentes"
+              },
+              "blocks": [
+                {
+                  "id": "plat-question-1",
+                  "type": "question"
+                },
+                {
+                  "id": "plat-question-2",
+                  "type": "question"
+                },
+                {
+                  "id": "plat-question-3",
+                  "type": "question"
+                }
+              ]
+            },
+            {
+              "id": "suite-carte",
+              "type": "restaurant-menu",
+              "settings": {
+                "heading": "La suite de la carte",
+                "layout": "list",
+                "max_items": 8,
+                "show_categories": false,
+                "show_descriptions": true,
+                "show_stock": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "collection-default",
+          "kind": "collection",
+          "template": "default",
+          "sections": [
+            {
+              "id": "collection-catalogue",
+              "type": "catalog",
+              "settings": {
+                "heading": "La carte",
+                "show_filters": true,
+                "columns": 3,
+                "card_style": "portrait"
+              },
+              "required": true
+            },
+            {
+              "id": "collection-texte",
+              "type": "rich-text",
+              "settings": {
+                "alignment": "center"
+              }
+            }
+          ]
+        },
+        {
+          "id": "collection-alternate",
+          "kind": "collection",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "collection-carte",
+              "type": "restaurant-menu",
+              "settings": {
+                "heading": "La carte",
+                "layout": "editorial",
+                "max_items": 24,
+                "show_categories": true,
+                "show_descriptions": true,
+                "show_stock": true
+              }
+            },
+            {
+              "id": "collection-histoire",
+              "type": "rich-text",
+              "settings": {
+                "alignment": "center"
+              }
+            }
+          ]
+        }
+      ],
+      "guided_settings": {
+        "global": [
+          "site_name",
+          "brand_color",
+          "logo_asset_id",
+          "color_scheme",
+          "font_pairing",
+          "heading_scale",
+          "corner_style",
+          "animation_style",
+          "header_layout",
+          "show_search",
+          "announcement_text",
+          "announcement_link",
+          "footer_text",
+          "secondary_color",
+          "button_style",
+          "section_spacing",
+          "card_image_ratio",
+          "transparent_header",
+          "show_payment_badges",
+          "instagram_url",
+          "tiktok_url",
+          "facebook_url"
+        ],
+        "sections": {
+          "hero": [
+            "eyebrow",
+            "heading",
+            "subheading",
+            "image_asset_id",
+            "button_label",
+            "button_target",
+            "layout",
+            "height",
+            "alignment"
+          ],
+          "category-list": [
+            "heading",
+            "style",
+            "max_items"
+          ],
+          "product-grid": [
+            "heading",
+            "sort",
+            "max_items",
+            "columns",
+            "card_style",
+            "mobile_layout",
+            "pinned_products"
+          ],
+          "image-with-text": [
+            "image_asset_id",
+            "heading",
+            "text",
+            "button_label",
+            "button_target",
+            "image_position",
+            "surface_tone"
+          ],
+          "rich-text": [
+            "heading",
+            "text",
+            "alignment",
+            "surface_tone"
+          ],
+          "features": [
+            "heading",
+            "surface_tone"
+          ],
+          "faq": [
+            "heading",
+            "surface_tone"
+          ],
+          "contact": [
+            "heading",
+            "text",
+            "show_form",
+            "show_whatsapp"
+          ],
+          "catalog": [
+            "heading",
+            "show_filters",
+            "columns",
+            "card_style",
+            "default_sort"
+          ],
+          "marquee": [
+            "speed",
+            "style"
+          ],
+          "image-banner": [
+            "image_asset_id",
+            "heading",
+            "text",
+            "button_label",
+            "button_target",
+            "height",
+            "alignment"
+          ],
+          "featured-collection": [
+            "heading",
+            "category",
+            "max_items",
+            "columns",
+            "card_style",
+            "mobile_layout",
+            "sort"
+          ],
+          "image-gallery": [
+            "heading",
+            "layout"
+          ],
+          "testimonials": [
+            "heading",
+            "surface_tone"
+          ],
+          "trust-bar": [
+            "heading",
+            "surface_tone"
+          ],
+          "featured-product": [
+            "badge",
+            "heading",
+            "product_query",
+            "button_label",
+            "surface_tone"
+          ],
+          "restaurant-menu": [
+            "heading",
+            "intro",
+            "layout",
+            "max_items",
+            "sort",
+            "show_categories",
+            "show_descriptions",
+            "show_stock",
+            "pinned_products"
+          ]
+        },
+        "blocks": {
+          "feature": [
+            "icon",
+            "title",
+            "text"
+          ],
+          "question": [
+            "question",
+            "answer"
+          ],
+          "marquee-item": [
+            "text"
+          ],
+          "gallery-image": [
+            "image_asset_id",
+            "caption"
+          ],
+          "testimonial": [
+            "quote",
+            "author",
+            "detail"
+          ],
+          "trust-item": [
+            "icon",
+            "title",
+            "text"
+          ]
+        }
+      },
+      "studio": {
+        "tier": "premium",
+        "category": "restaurant",
+        "commercial_model": "purchase_then_subscription",
+        "price_status": "to_be_defined",
+        "price": null
+      }
+    },
+    "restaurant-comptoir": {
+      "name": "Restaurant · Comptoir",
+      "description": "Fast-food et comptoir premium : couleurs franches, catégories immédiates, plats en cartes, commande rapide et animations expressives.",
+      "version": "1.0.0",
+      "default_plans": [
+        "starter",
+        "pro",
+        "enterprise"
+      ],
+      "structure_editable": true,
+      "custom_pages": true,
+      "global_defaults": {
+        "brand_color": "#DC2626",
+        "secondary_color": "#F59E0B",
+        "color_scheme": "light",
+        "font_pairing": "friendly",
+        "heading_scale": "large",
+        "corner_style": "rounded",
+        "animation_style": "expressive",
+        "header_layout": "logo-left",
+        "show_search": true,
+        "announcement_link": "catalog",
+        "button_style": "solid",
+        "section_spacing": "compact",
+        "card_image_ratio": "square",
+        "transparent_header": false,
+        "show_payment_badges": false
+      },
+      "presets": [
+        {
+          "id": "comptoir-vif",
+          "label": "Comptoir vif",
+          "settings": {
+            "color_scheme": "light",
+            "font_pairing": "friendly",
+            "heading_scale": "large",
+            "corner_style": "rounded",
+            "animation_style": "expressive",
+            "button_style": "solid",
+            "section_spacing": "compact",
+            "card_image_ratio": "square"
+          }
+        },
+        {
+          "id": "comptoir-nuit",
+          "label": "Comptoir nuit",
+          "settings": {
+            "color_scheme": "dark",
+            "font_pairing": "condensed",
+            "heading_scale": "extra-large",
+            "corner_style": "rounded",
+            "animation_style": "expressive",
+            "button_style": "solid",
+            "section_spacing": "compact",
+            "card_image_ratio": "landscape"
+          }
+        },
+        {
+          "id": "comptoir-doux",
+          "label": "Comptoir doux",
+          "settings": {
+            "color_scheme": "cream",
+            "font_pairing": "friendly",
+            "heading_scale": "standard",
+            "corner_style": "rounded",
+            "animation_style": "subtle",
+            "button_style": "soft",
+            "section_spacing": "normal",
+            "card_image_ratio": "square"
+          }
+        }
+      ],
+      "pages": [
+        {
+          "id": "home",
+          "kind": "home",
+          "sections": [
+            {
+              "id": "infos",
+              "type": "marquee",
+              "settings": {
+                "speed": "fast",
+                "style": "accent"
+              },
+              "blocks": [
+                {
+                  "id": "defile-1",
+                  "type": "marquee-item"
+                },
+                {
+                  "id": "defile-2",
+                  "type": "marquee-item"
+                },
+                {
+                  "id": "defile-3",
+                  "type": "marquee-item"
+                }
+              ]
+            },
+            {
+              "id": "hero",
+              "type": "hero",
+              "settings": {
+                "button_label": "Commander",
+                "button_target": "catalog",
+                "layout": "overlay",
+                "height": "medium",
+                "alignment": "center"
+              }
+            },
+            {
+              "id": "categories",
+              "type": "category-list",
+              "settings": {
+                "heading": "Que voulez-vous manger ?",
+                "style": "chips",
+                "max_items": 12
+              }
+            },
+            {
+              "id": "populaires",
+              "type": "product-grid",
+              "settings": {
+                "heading": "Les plus commandés",
+                "sort": "best_sellers",
+                "max_items": 8,
+                "columns": 4,
+                "card_style": "bordered",
+                "mobile_layout": "grid"
+              }
+            },
+            {
+              "id": "signatures",
+              "type": "featured-collection",
+              "settings": {
+                "heading": "Nos spécialités",
+                "max_items": 8,
+                "columns": 4,
+                "card_style": "bordered",
+                "mobile_layout": "carousel",
+                "sort": "featured"
+              }
+            },
+            {
+              "id": "carte",
+              "type": "restaurant-menu",
+              "settings": {
+                "heading": "Tout le menu",
+                "layout": "cards",
+                "max_items": 24,
+                "sort": "featured",
+                "show_categories": true,
+                "show_descriptions": true,
+                "show_stock": true
+              }
+            },
+            {
+              "id": "vedette",
+              "type": "featured-product",
+              "settings": {
+                "badge": "À tester",
+                "button_label": "Ajouter à ma commande",
+                "surface_tone": "tinted"
+              }
+            },
+            {
+              "id": "services",
+              "type": "features",
+              "settings": {
+                "heading": "Simple et rapide"
+              }
+            },
+            {
+              "id": "questions",
+              "type": "faq",
+              "settings": {
+                "heading": "Questions fréquentes"
+              },
+              "blocks": [
+                {
+                  "id": "question-1",
+                  "type": "question"
+                },
+                {
+                  "id": "question-2",
+                  "type": "question"
+                },
+                {
+                  "id": "question-3",
+                  "type": "question"
+                },
+                {
+                  "id": "question-4",
+                  "type": "question"
+                }
+              ]
+            },
+            {
+              "id": "reviews",
+              "type": "testimonials",
+              "settings": {
+                "heading": "Avis de nos clients"
+              },
+              "blocks": [
+                {
+                  "id": "avis-1",
+                  "type": "testimonial"
+                },
+                {
+                  "id": "avis-2",
+                  "type": "testimonial"
+                },
+                {
+                  "id": "avis-3",
+                  "type": "testimonial"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "catalog",
+          "kind": "catalog",
+          "sections": [
+            {
+              "id": "catalogue-carte",
+              "type": "catalog",
+              "settings": {
+                "heading": "La carte",
+                "show_filters": true,
+                "columns": 3,
+                "card_style": "portrait",
+                "default_sort": "featured"
+              },
+              "required": true
+            }
+          ]
+        },
+        {
+          "id": "contact",
+          "kind": "contact",
+          "sections": [
+            {
+              "id": "contact-page",
+              "type": "contact",
+              "settings": {
+                "heading": "Nous trouver",
+                "show_form": true,
+                "show_whatsapp": true
+              },
+              "required": true
+            }
+          ]
+        },
+        {
+          "id": "product-default",
+          "kind": "product",
+          "template": "default",
+          "sections": [
+            {
+              "id": "reassurance",
+              "type": "trust-bar",
+              "settings": {}
+            },
+            {
+              "id": "a-decouvrir",
+              "type": "product-grid",
+              "settings": {
+                "heading": "À découvrir aussi",
+                "max_items": 4,
+                "columns": 4,
+                "card_style": "portrait",
+                "mobile_layout": "carousel"
+              }
+            }
+          ]
+        },
+        {
+          "id": "product-alternate",
+          "kind": "product",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "plat-details",
+              "type": "rich-text",
+              "settings": {
+                "heading": "Le plat",
+                "alignment": "left"
+              }
+            },
+            {
+              "id": "plat-questions",
+              "type": "faq",
+              "settings": {
+                "heading": "Questions fréquentes"
+              },
+              "blocks": [
+                {
+                  "id": "plat-question-1",
+                  "type": "question"
+                },
+                {
+                  "id": "plat-question-2",
+                  "type": "question"
+                },
+                {
+                  "id": "plat-question-3",
+                  "type": "question"
+                }
+              ]
+            },
+            {
+              "id": "suite-carte",
+              "type": "restaurant-menu",
+              "settings": {
+                "heading": "La suite de la carte",
+                "layout": "list",
+                "max_items": 8,
+                "show_categories": false,
+                "show_descriptions": true,
+                "show_stock": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "collection-default",
+          "kind": "collection",
+          "template": "default",
+          "sections": [
+            {
+              "id": "collection-catalogue",
+              "type": "catalog",
+              "settings": {
+                "heading": "La carte",
+                "show_filters": true,
+                "columns": 3,
+                "card_style": "portrait"
+              },
+              "required": true
+            },
+            {
+              "id": "collection-texte",
+              "type": "rich-text",
+              "settings": {
+                "alignment": "center"
+              }
+            }
+          ]
+        },
+        {
+          "id": "collection-alternate",
+          "kind": "collection",
+          "template": "alternate",
+          "sections": [
+            {
+              "id": "collection-carte",
+              "type": "restaurant-menu",
+              "settings": {
+                "heading": "La carte",
+                "layout": "editorial",
+                "max_items": 24,
+                "show_categories": true,
+                "show_descriptions": true,
+                "show_stock": true
+              }
+            },
+            {
+              "id": "collection-histoire",
+              "type": "rich-text",
+              "settings": {
+                "alignment": "center"
+              }
+            }
+          ]
+        }
+      ],
+      "guided_settings": {
+        "global": [
+          "site_name",
+          "brand_color",
+          "logo_asset_id",
+          "color_scheme",
+          "font_pairing",
+          "heading_scale",
+          "corner_style",
+          "animation_style",
+          "header_layout",
+          "show_search",
+          "announcement_text",
+          "announcement_link",
+          "footer_text",
+          "secondary_color",
+          "button_style",
+          "section_spacing",
+          "card_image_ratio",
+          "transparent_header",
+          "show_payment_badges",
+          "instagram_url",
+          "tiktok_url",
+          "facebook_url"
+        ],
+        "sections": {
+          "hero": [
+            "eyebrow",
+            "heading",
+            "subheading",
+            "image_asset_id",
+            "button_label",
+            "button_target",
+            "layout",
+            "height",
+            "alignment"
+          ],
+          "category-list": [
+            "heading",
+            "style",
+            "max_items"
+          ],
+          "product-grid": [
+            "heading",
+            "sort",
+            "max_items",
+            "columns",
+            "card_style",
+            "mobile_layout",
+            "pinned_products"
+          ],
+          "image-with-text": [
+            "image_asset_id",
+            "heading",
+            "text",
+            "button_label",
+            "button_target",
+            "image_position",
+            "surface_tone"
+          ],
+          "rich-text": [
+            "heading",
+            "text",
+            "alignment",
+            "surface_tone"
+          ],
+          "features": [
+            "heading",
+            "surface_tone"
+          ],
+          "faq": [
+            "heading",
+            "surface_tone"
+          ],
+          "contact": [
+            "heading",
+            "text",
+            "show_form",
+            "show_whatsapp"
+          ],
+          "catalog": [
+            "heading",
+            "show_filters",
+            "columns",
+            "card_style",
+            "default_sort"
+          ],
+          "marquee": [
+            "speed",
+            "style"
+          ],
+          "image-banner": [
+            "image_asset_id",
+            "heading",
+            "text",
+            "button_label",
+            "button_target",
+            "height",
+            "alignment"
+          ],
+          "featured-collection": [
+            "heading",
+            "category",
+            "max_items",
+            "columns",
+            "card_style",
+            "mobile_layout",
+            "sort"
+          ],
+          "image-gallery": [
+            "heading",
+            "layout"
+          ],
+          "testimonials": [
+            "heading",
+            "surface_tone"
+          ],
+          "trust-bar": [
+            "heading",
+            "surface_tone"
+          ],
+          "featured-product": [
+            "badge",
+            "heading",
+            "product_query",
+            "button_label",
+            "surface_tone"
+          ],
+          "restaurant-menu": [
+            "heading",
+            "intro",
+            "layout",
+            "max_items",
+            "sort",
+            "show_categories",
+            "show_descriptions",
+            "show_stock",
+            "pinned_products"
+          ]
+        },
+        "blocks": {
+          "feature": [
+            "icon",
+            "title",
+            "text"
+          ],
+          "question": [
+            "question",
+            "answer"
+          ],
+          "marquee-item": [
+            "text"
+          ],
+          "gallery-image": [
+            "image_asset_id",
+            "caption"
+          ],
+          "testimonial": [
+            "quote",
+            "author",
+            "detail"
+          ],
+          "trust-item": [
+            "icon",
+            "title",
+            "text"
+          ]
+        }
+      },
+      "studio": {
+        "tier": "premium",
+        "category": "restaurant",
+        "commercial_model": "purchase_then_subscription",
+        "price_status": "to_be_defined",
+        "price": null
       }
     }
   }

@@ -41,9 +41,10 @@ from ecommerce_themes import (
     compatible_legacy_values,
     instantiate_model,
     is_model_available,
+    load_catalog_settings,
+    model_access,
     iter_media_values,
     legacy_account_values,
-    load_catalog_overrides,
     resolve_model,
     theme_identity,
     validate_theme_document,
@@ -362,11 +363,23 @@ class EcommerceThemeService:
         draft = await self._pointed_revision(account_id, slug, state, "draft_revision_id")
         return _document_media_ids(live_document, (draft or {}).get("document"))
 
-    async def _available_models(self, plan: Optional[str], published_model: str, draft_model: Optional[str]) -> List[Dict[str, Any]]:
-        overrides = await load_catalog_overrides(self.db, self.contract)
+    async def _catalog_models(self, account: Mapping[str, Any], plan: Optional[str], published_model: str, draft_model: Optional[str]) -> List[Dict[str, Any]]:
+        """Catalogue Studio complet : basiques inclus, premium verrouillés ou débloqués.
+
+        Un modèle coupé par l'admin disparaît, sauf s'il est déjà publié ou en
+        brouillon chez ce commerçant : aucun site existant n'est cassé.
+        """
+        settings = await load_catalog_settings(self.db, self.contract)
+        entitlements = account.get("studio_premium_entitlements")
+        entitlements = entitlements if isinstance(entitlements, Mapping) else {}
         models = []
         for model_id, model in self.contract["models"].items():
-            if not is_model_available(model_id, plan, overrides, self.contract):
+            grandfathered = model_id in (published_model, draft_model)
+            access = model_access(
+                model_id, plan, settings, entitlements.get(model_id),
+                grandfathered=grandfathered, contract=self.contract,
+            )
+            if not access["enabled"]:
                 continue
             models.append({
                 "id": model_id,
@@ -374,13 +387,47 @@ class EcommerceThemeService:
                 "description": model.get("description", ""),
                 "published": model_id == published_model,
                 "draft": model_id == draft_model,
+                **access,
             })
         return models
 
-    async def _require_model(self, model_id: str, plan: Optional[str]) -> None:
-        overrides = await load_catalog_overrides(self.db, self.contract)
-        if model_id not in self.contract["models"] or not is_model_available(model_id, plan, overrides, self.contract):
+    async def _model_access(self, account: Mapping[str, Any], slug: str, model_id: str, plan: Optional[str]) -> Dict[str, Any]:
+        settings = await load_catalog_settings(self.db, self.contract)
+        entitlements = account.get("studio_premium_entitlements")
+        entitlements = entitlements if isinstance(entitlements, Mapping) else {}
+        live_document, _ = await self._live_document(account["account_id"], slug, account)
+        state = await self.store.get_state(account["account_id"], slug) or {}
+        draft = await self._pointed_revision(account["account_id"], slug, state, "draft_revision_id")
+        grandfathered = model_id in (
+            live_document.get("model_id"),
+            (draft or {}).get("document", {}).get("model_id"),
+        )
+        return model_access(
+            model_id, plan, settings, entitlements.get(model_id),
+            grandfathered=grandfathered, contract=self.contract,
+        )
+
+    async def _require_model(self, account: Mapping[str, Any], slug: str, model_id: str, plan: Optional[str], *, preview: bool = False) -> Dict[str, Any]:
+        if model_id not in self.contract["models"]:
             raise ThemeServiceError(403, "model_unavailable", "Ce modèle n'est pas disponible pour votre abonnement.")
+        access = await self._model_access(account, slug, model_id, plan)
+        if preview:
+            # Aperçu avant achat : un modèle premium verrouillé reste visible
+            # avec les vrais produits, sans créer de brouillon ni publier.
+            if not access["can_preview"]:
+                raise ThemeServiceError(403, "model_unavailable", "Ce modèle n'est pas disponible pour le moment.")
+            return access
+        if not access["can_choose"]:
+            if access["tier"] == "premium" and access["plan_allowed"]:
+                message = (
+                    "Ce modèle premium est verrouillé. Aperçu possible ; "
+                    "déblocage par achat puis abonnement, prix à déterminer."
+                    if access["next_step"] == "price_to_be_defined"
+                    else "Ce modèle premium est verrouillé. Débloquez-le par achat puis abonnement pour l'utiliser."
+                )
+                raise ThemeServiceError(403, "studio_premium_locked", message, access=access)
+            raise ThemeServiceError(403, "model_unavailable", "Ce modèle n'est pas disponible pour votre abonnement.", access=access)
+        return access
 
     async def _authorize(self, account_id: str, slug: str, capabilities: Mapping[str, bool], live_document: Mapping[str, Any], candidate: Any) -> Dict[str, Any]:
         """Même modèle : différences contrôlées contre la version publique. Autre modèle : opération
@@ -529,7 +576,7 @@ class EcommerceThemeService:
             "lock_version": state.get("lock_version", 0),
             "capabilities": {key: bool(value) for key, value in capabilities.items()},
             "model": {"id": model["id"], "name": model["name"], "version": model["version"]},
-            "models": await self._available_models(plan, published_document["model_id"], draft["document"]["model_id"] if draft else None),
+            "models": await self._catalog_models(live, plan, published_document["model_id"], draft["document"]["model_id"] if draft else None),
             "fields": guided_field_descriptors(edited, self.contract),
             # Styles prêts à l'emploi du modèle : ils ne touchent jamais à la couleur de marque.
             "presets": copy.deepcopy(model.get("presets", [])),
@@ -641,13 +688,14 @@ class EcommerceThemeService:
 
     # --- Mutations -----------------------------------------------------------
 
-    async def save_draft(self, account, slug: str, *, document: Any, expected_lock_version: int, capabilities, author_id: str) -> Dict[str, Any]:
+    async def save_draft(self, account, slug: str, *, document: Any, expected_lock_version: int, capabilities, author_id: str, plan: Optional[str] = None) -> Dict[str, Any]:
         self._require(capabilities, "edit", "guided_edit", "structure_edit")
         account_id = account["account_id"]
         live = await self._load_account(account_id, slug)
         live_document, _ = await self._live_document(account_id, slug, live)
         # La référence est toujours la version publique actuelle, pas le dernier brouillon.
         validated = await self._authorize(account_id, slug, capabilities, live_document, document)
+        await self._require_model(live, slug, validated["model_id"], plan or "enterprise")
         await self._assert_media(account_id, slug, validated)
         await self.store.save_draft(account_id, slug, validated, author_id=author_id, expected_lock_version=expected_lock_version)
         return await self.view(account, slug, capabilities)
@@ -655,9 +703,9 @@ class EcommerceThemeService:
     async def change_model(self, account, slug: str, *, model_id: str, expected_lock_version: int, capabilities, plan: Optional[str], author_id: str) -> Dict[str, Any]:
         """Crée un brouillon du modèle choisi, rempli avec les valeurs réelles du commerçant."""
         self._require(capabilities, "change_model", "change_model")
-        await self._require_model(model_id, plan)
         account_id = account["account_id"]
         live = await self._load_account(account_id, slug)
+        await self._require_model(live, slug, model_id, plan)
         live_document, _ = await self._live_document(account_id, slug, live)
         document = instantiate_model(model_id, await self._identity(account_id, slug, live, live_document), self.contract)
         # Les pages personnalisées suivent le site dans un modèle qui les accepte.
@@ -736,6 +784,7 @@ class EcommerceThemeService:
         expected_published_fingerprint: str,
         capabilities,
         author_id: str,
+        plan: Optional[str] = None,
     ) -> Dict[str, Any]:
         self._require(capabilities, "publish", "publish")
         account_id = account["account_id"]
@@ -754,6 +803,7 @@ class EcommerceThemeService:
         # Les droits sont réévalués à la publication contre la version publique de référence :
         # un brouillon plus riche ne peut pas être publié par un canal limité à l'édition guidée.
         document = await self._authorize(account_id, slug, capabilities, live_document, revision["document"])
+        await self._require_model(live, slug, document["model_id"], plan or "enterprise")
         await self._record_origin(account_id, slug, state, live, live_document)
         await self._publish_document(
             account_id, slug, live, document, revision_id,
@@ -761,7 +811,7 @@ class EcommerceThemeService:
         )
         return await self.view(account, slug, capabilities)
 
-    async def restore(self, account, slug: str, *, revision_id: str, expected_lock_version: int, capabilities, author_id: str) -> Dict[str, Any]:
+    async def restore(self, account, slug: str, *, revision_id: str, expected_lock_version: int, capabilities, author_id: str, plan: Optional[str] = None) -> Dict[str, Any]:
         self._require(capabilities, "manage_history", "manage_history")
         self._require(capabilities, "edit", "guided_edit", "structure_edit")
         account_id = account["account_id"]
@@ -769,6 +819,7 @@ class EcommerceThemeService:
         live = await self._load_account(account_id, slug)
         live_document, _ = await self._live_document(account_id, slug, live)
         validated = await self._authorize(account_id, slug, capabilities, live_document, source["document"])
+        await self._require_model(live, slug, validated["model_id"], plan or "enterprise")
         # Une version qui désigne une image supprimée depuis ne peut pas redevenir un brouillon.
         await self._assert_media(account_id, slug, validated)
         await self.store.restore(account_id, slug, revision_id=revision_id, author_id=author_id, expected_lock_version=expected_lock_version)
@@ -841,7 +892,7 @@ class EcommerceThemeService:
                 raise ThemeServiceError(409, "no_draft", "Aucun brouillon à prévisualiser. Enregistrez d'abord vos modifications.")
         elif source == "model":
             # Découverte d'un modèle avant de le choisir : rien n'est enregistré dans l'historique.
-            await self._require_model(model_id or "", plan)
+            await self._require_model(live, slug, model_id or "", plan, preview=True)
             live_document, _ = await self._live_document(account_id, slug, live)
             candidate = instantiate_model(model_id, await self._identity(account_id, slug, live, live_document), self.contract)
         token = secrets.token_urlsafe(32)

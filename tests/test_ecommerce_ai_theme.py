@@ -171,3 +171,41 @@ def test_ai_theme_quota_limits():
     q_end = asyncio.run(ecommerce_ai_theme_service.get_ai_theme_quota(db, "owner_starter", "starter"))
     assert q_end["used"] == 5
     assert q_end["remaining"] == 0
+
+
+def test_restaurant_models_and_ai_choices_are_real_and_customisable():
+    expected = {
+        "restaurant-braise": ("dark", "condensed", "extra-large", "editorial"),
+        "restaurant-table": ("cream", "editorial", "large", "list"),
+        "restaurant-comptoir": ("light", "friendly", "large", "cards"),
+    }
+    for model_id, (scheme, font, heading_scale, menu_layout) in expected.items():
+        document = ecommerce_themes.instantiate_model(model_id, {"site_name": "Chez Awa"})
+        settings = document["global_settings"]
+        assert (settings["color_scheme"], settings["font_pairing"], settings["heading_scale"]) == (scheme, font, heading_scale)
+        assert settings["brand_color"].startswith("#")
+        assert settings["secondary_color"].startswith("#")
+        home = next(page for page in document["pages"] if page["kind"] == "home")
+        menu = next(section for section in home["sections"] if section["type"] == "restaurant-menu")
+        assert menu["settings"]["layout"] == menu_layout
+        assert menu["settings"]["show_stock"] is True
+        guided = ecommerce_themes.CONTRACT["models"][model_id]["guided_settings"]
+        assert {"brand_color", "secondary_color", "color_scheme", "font_pairing", "heading_scale"} <= set(guided["global"])
+        assert {"layout", "show_categories", "show_descriptions", "show_stock", "pinned_products"} <= set(guided["sections"]["restaurant-menu"])
+
+    # La couleur réelle du restaurateur remplace le défaut du modèle.
+    document = ecommerce_themes.instantiate_model("restaurant-braise", {"brand_color": "#123456"})
+    assert document["global_settings"]["brand_color"] == "#123456"
+
+    cases = [
+        ("Restaurant grill sombre, grande typographie", "restaurant-braise", "condensed"),
+        ("Restaurant clair et élégant, table gastronomique", "restaurant-table", "editorial"),
+        ("Fast-food burger et tacos au comptoir", "restaurant-comptoir", "friendly"),
+    ]
+    for prompt, model_id, font in cases:
+        plan = asyncio.run(ecommerce_ai_theme_service.generate_ai_theme_plan(
+            store_name="Chez Awa", prompt=prompt, product_names=[], categories=[], gemini_model=None,
+        ))
+        assert plan["model_id"] == model_id
+        assert plan["font_pairing"] == font
+        assert plan["heading_scale"] in ecommerce_ai_theme_service.HEADING_SCALES

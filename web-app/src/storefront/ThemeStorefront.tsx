@@ -334,12 +334,13 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
         <div
             ref={setRoot}
             data-motion={motion}
+            data-model={themeDocument.model_id}
             className={`sf-root ${revealing ? 'sf-js' : ''} ${FONT_VARIABLES} min-h-screen bg-[var(--sf-bg)] text-[var(--sf-text)] antialiased [font-family:var(--sf-font-body)]`}
             style={{ ...tokens.style, ...fonts } as React.CSSProperties}
         >
             <StorefrontMarketing payload={payload} preview={preview} />
             <a href="#sf-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-[var(--sf-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold">Aller au contenu</a>
-            {preview && !embedded && <PreviewBanner expiresAt={payload.preview?.expires_at} siteEnabled={payload.preview?.site_enabled} />}
+            {preview && !embedded && <PreviewBanner expiresAt={payload.preview?.expires_at} siteEnabled={payload.preview?.site_enabled} demoMessage={payload.preview?.demo_products?.demo_count ? payload.preview.demo_products.message : null} />}
             <AnnouncementBar settings={settings} onNavigate={navigate} />
             <Header settings={settings} site={payload.site} logoUrl={logoUrl} items={navigation.header} collections={collections} currentPageId={currentPage?.id ?? null} cartCount={commerce.count} onNavigate={navigate} onSearch={search} onOpenCart={() => setCartOpen(true)} isHome={currentPage?.kind === 'home'} account={<AccountButton />} />
             <main id="sf-main">

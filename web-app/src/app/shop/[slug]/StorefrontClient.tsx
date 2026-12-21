@@ -1464,6 +1464,9 @@ const STOREFRONT_RENDERERS = {
   eclat: SectionStorefront,
   prestige: SectionStorefront,
   bazar: SectionStorefront,
+  'restaurant-braise': SectionStorefront,
+  'restaurant-table': SectionStorefront,
+  'restaurant-comptoir': SectionStorefront,
 };
 
 export default function StorefrontClient({ slug, modelId, previewToken, initialPayload }: { slug: string; modelId?: string | null; previewToken?: string | null; initialPayload?: SitePayload | null }) {
