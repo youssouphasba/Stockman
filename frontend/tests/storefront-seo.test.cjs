@@ -151,3 +151,16 @@ test('app.stockman.pro page publique visible, onglets commerçant fermés, bouti
   assert.match(read('web-app/src/app/layout.tsx'), /robots: \{ index: false, follow: false \}/);
   assert.match(read('web-app/src/storefront/server.ts'), /robots: \{ index: true, follow: true/);
 });
+
+test('robots app autorise sitemap et robots malgré Disallow final', () => {
+  const robots = read('web-app/src/app/seo/robots/route.ts');
+  assert.match(robots, /'Allow: \/robots\.txt'/);
+  assert.match(robots, /'Allow: \/sitemap\.xml'/);
+});
+
+test('lastmod boutique normalisé avec fuseau horaire', () => {
+  const sitemap = read('web-app/src/storefront/sitemap.ts');
+  assert.match(sitemap, /withZone/);
+  assert.match(sitemap, /toISOString\(\)/);
+  assert.doesNotMatch(sitemap, /<lastmod>\$\{escapeXml\(value\)\}<\/lastmod>/);
+});
