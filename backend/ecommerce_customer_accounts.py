@@ -154,8 +154,11 @@ def normalize_address(raw: Any) -> Dict[str, Any]:
 
 class CustomerAccountsService:
     def __init__(self, db: Any, *, secret: str):
+        clean_secret = str(secret or "").strip()
+        if not clean_secret:
+            raise ValueError("Une clé secrète non vide est requise pour CustomerAccountsService.")
         self.db = db
-        self.secret = str(secret or "")
+        self.secret = clean_secret
 
     # -- hachages ---------------------------------------------------------
     def _digest(self, purpose: str, value: str) -> str:

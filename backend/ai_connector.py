@@ -401,7 +401,13 @@ async def register_client(data: ClientRegistration, request: Request):
         _validate_scopes(scopes)
     except HTTPException as exc:
         return _oauth_error("invalid_scope", str(exc.detail))
-    ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "inconnue")
+    forwarded = [part.strip() for part in request.headers.get("x-forwarded-for", "").split(",") if part.strip()]
+    ip = (
+        request.headers.get("cf-connecting-ip", "").strip()
+        or request.headers.get("x-real-ip", "").strip()
+        or (forwarded[-1] if forwarded else "")
+        or (request.client.host if request.client else "inconnue")
+    )
     ip_hash = _hash(ip)
     since = _now() - timedelta(hours=1)
     recent = await _db().ai_oauth_registrations.count_documents({"ip_hash": ip_hash, "created_at": {"$gte": since}})

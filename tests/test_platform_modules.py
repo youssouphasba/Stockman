@@ -67,9 +67,24 @@ class ResolveTests(unittest.TestCase):
 
     def test_stockman_team_and_supplier_accounts_are_not_restricted(self):
         db = FakeDatabase()
-        self.assertEqual(run(pm.access_for_account(db, "starter", None, None, "superadmin")), {"suppliers": True})
-        self.assertEqual(run(pm.access_for_account(db, "starter", None, None, "supplier")), {"suppliers": True})
-        self.assertEqual(run(pm.access_for_account(db, "starter", None, None, "shopkeeper")), {"suppliers": False})
+        self.assertEqual(
+            run(pm.access_for_account(db, "starter", None, None, "superadmin")),
+            {"suppliers": True, "restaurant": True},
+        )
+        self.assertEqual(
+            run(pm.access_for_account(db, "starter", None, None, "supplier")),
+            {"suppliers": False, "restaurant": False},
+        )
+        run(pm.save_policy(db, {"suppliers": {"default": True}}))
+        self.assertEqual(
+            run(pm.access_for_account(db, "starter", None, None, "supplier")),
+            {"suppliers": True, "restaurant": False},
+        )
+        run(pm.save_policy(db, {"suppliers": {"default": False}}))
+        self.assertEqual(
+            run(pm.access_for_account(db, "starter", None, None, "shopkeeper")),
+            {"suppliers": False, "restaurant": True},
+        )
 
 
 if __name__ == "__main__":

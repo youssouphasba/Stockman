@@ -4973,7 +4973,7 @@ export const restaurantOrders = {
           method: 'POST',
           body: managerPin ? { reason, manager_pin: managerPin } : { reason },
         }),
-    finalize: (saleId: string, data: { payment_method?: string; payments?: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
+    finalize: (saleId: string, data: { payment_method?: string; payments?: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number; manager_pin?: string }) =>
         request<any>(`/sales/${saleId}/finalize`, { method: 'POST', body: data }),
     partialPayments: (saleId: string, data: { payments: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
         request<any>(`/sales/${saleId}/partial-payments`, { method: 'POST', body: data }),

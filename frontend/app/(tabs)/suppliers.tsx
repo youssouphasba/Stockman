@@ -897,6 +897,10 @@ export default function SuppliersScreen() {
     if (!detailSupplier) return;
     try {
       const res = await suppliersApi.getInvitationLink(detailSupplier.supplier_id);
+      if (!res.link) {
+        Alert.alert(t('common.error'), t('suppliers.invite_error'));
+        return;
+      }
       await Clipboard.setStringAsync(res.link);
       Alert.alert(t('common.success'), t('suppliers.link_copied'));
     } catch {
@@ -908,6 +912,10 @@ export default function SuppliersScreen() {
     if (!detailSupplier) return;
     try {
       const res = await suppliersApi.getInvitationLink(detailSupplier.supplier_id);
+      if (!res.link) {
+        Alert.alert(t('common.error'), t('suppliers.invite_error'));
+        return;
+      }
       await Share.share({
         message: t('suppliers.share_invite_text', { name: detailSupplier.name, link: res.link }),
       });
