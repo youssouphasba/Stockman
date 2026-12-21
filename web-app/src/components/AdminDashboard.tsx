@@ -4533,6 +4533,31 @@ export default function AdminDashboard() {
                                                 <p className="text-xs text-slate-500">Cible</p>
                                                 <p className="text-sm font-semibold text-white">{formatAdminMessageTarget(message.target)}</p>
                                                 <p className="text-xs text-slate-500">Envoyé par {message.sent_by || 'admin'}</p>
+                                                {message.message_id ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={async () => {
+                                                            const ok = await confirmDialog({
+                                                                title: 'Supprimer ce message ?',
+                                                                message: `Le message « ${message.title || 'Sans titre'} » sera supprimé définitivement.`,
+                                                                confirmLabel: 'Supprimer',
+                                                                danger: true,
+                                                            });
+                                                            if (!ok) return;
+                                                            try {
+                                                                await adminApi.deleteMessage(message.message_id);
+                                                                setMessageHistory((prev: any[]) => prev.filter((item: any) => item?.message_id !== message.message_id));
+                                                                setMessageHistoryTotal((prev: number) => Math.max(0, prev - 1));
+                                                                showToast('Message supprimé.');
+                                                            } catch {
+                                                                showToast('Impossible de supprimer ce message.', 'error');
+                                                            }
+                                                        }}
+                                                        className="mt-1 inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold text-rose-300 transition-all hover:bg-rose-500/20"
+                                                    >
+                                                        <Trash2 size={12} /> Supprimer
+                                                    </button>
+                                                ) : null}
                                             </div>
                                         </div>
                                     </div>

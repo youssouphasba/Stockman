@@ -4337,6 +4337,8 @@ export const admin = {
     // Communication
     broadcast: (message: string, title?: string) =>
         request<any>('/admin/broadcast', { method: 'POST', body: { message, title } }),
+    deleteMessage: (messageId: string) =>
+        request<{ deleted: boolean; message_id: string }>(`/admin/messages/${encodeURIComponent(messageId)}`, { method: 'DELETE' }),
     sendMessage: (data: {
         title: string;
         content: string;

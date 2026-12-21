@@ -12243,16 +12243,39 @@ async def my_disputes(user: User = Depends(require_auth)):
 
 # ===================== USER NOTIFICATIONS ENDPOINT =====================
 
-@api_router.get("/user/notifications")
-async def get_user_notifications(user: User = Depends(require_auth), skip: int = 0, limit: int = 20):
-    """Get admin messages/notifications for the authenticated user"""
-    # Messages targeted at 'all', or at the user's role, or specifically at the user
-    query = {"$or": [
+def _user_notifications_query(user: User, user_created_at: Optional[datetime]) -> Dict[str, Any]:
+    global_clauses: List[Dict[str, Any]] = [
         {"target": "all"},
         {"target": user.role},
+    ]
+    if user_created_at is not None:
+        global_clauses = [{**clause, "sent_at": {"$gte": user_created_at}} for clause in global_clauses]
+    return {"$or": [
+        *global_clauses,
         {"target": user.user_id},
         {"target_user_ids": user.user_id},
     ]}
+
+
+async def _get_user_created_at(user_id: str) -> Optional[datetime]:
+    doc = await db.users.find_one({"user_id": user_id}, {"_id": 0, "created_at": 1})
+    created = (doc or {}).get("created_at")
+    if isinstance(created, datetime):
+        return created if created.tzinfo else created.replace(tzinfo=timezone.utc)
+    if isinstance(created, str) and created:
+        try:
+            parsed = datetime.fromisoformat(created.replace("Z", "+00:00"))
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+    return None
+
+
+@api_router.get("/user/notifications")
+async def get_user_notifications(user: User = Depends(require_auth), skip: int = 0, limit: int = 20):
+    """Get admin messages/notifications for the authenticated user"""
+    user_created_at = await _get_user_created_at(user.user_id)
+    query = _user_notifications_query(user, user_created_at)
     messages = await db.admin_messages.find(query, {"_id": 0}).sort("sent_at", -1).skip(skip).limit(limit).to_list(limit)
     total = await db.admin_messages.count_documents(query)
     # Add is_read flag per user
@@ -12273,12 +12296,8 @@ async def mark_notification_read(message_id: str, user: User = Depends(require_a
 @api_router.post("/user/notifications/read-all")
 async def mark_all_notifications_read(user: User = Depends(require_auth)):
     """Mark all notifications as read for the current user."""
-    query = {"$or": [
-        {"target": "all"},
-        {"target": user.role},
-        {"target": user.user_id},
-        {"target_user_ids": user.user_id},
-    ], "read_by": {"$ne": user.user_id}}
+    user_created_at = await _get_user_created_at(user.user_id)
+    query = {**_user_notifications_query(user, user_created_at), "read_by": {"$ne": user.user_id}}
     result = await db.admin_messages.update_many(query, {"$addToSet": {"read_by": user.user_id}})
     return {"marked": result.modified_count}
 
@@ -21370,6 +21389,14 @@ async def admin_list_messages(type: Optional[str] = None, skip: int = 0, limit: 
     messages = await db.admin_messages.find(query, {"_id": 0}).sort("sent_at", -1).skip(skip).limit(limit).to_list(limit)
     total = await db.admin_messages.count_documents(query)
     return {"items": messages, "total": total}
+
+@admin_router.delete("/messages/{message_id}")
+async def admin_delete_message(message_id: str, admin: User = Depends(require_admin_access)):
+    """Delete an archived admin broadcast/announcement message."""
+    result = await db.admin_messages.delete_one({"message_id": message_id})
+    if not result.deleted_count:
+        raise HTTPException(status_code=404, detail="Message introuvable")
+    return {"deleted": True, "message_id": message_id}
 
 # ===================== SECURITY ENDPOINTS =====================
 
