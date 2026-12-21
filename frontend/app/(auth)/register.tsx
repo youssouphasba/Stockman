@@ -107,6 +107,7 @@ export default function RegisterScreen() {
     howDidYouHear: t('auth.register.howDidYouHear', 'Comment avez-vous connu Stockman ?'),
     howDidYouHearPlaceholder: t('auth.register.howDidYouHearPlaceholder', 'Ex. : Facebook, ami, client, Google'),
     createAccount: t('auth.register.createAccount', 'Créer mon compte'),
+    whatsappNote: t('auth.register.whatsappNote', 'En créant votre compte, vous recevrez sur WhatsApp les messages Stockman Pro liés à votre compte et à l’aide au démarrage. Répondez STOP à tout moment pour ne plus les recevoir.'),
     trialNote: t('auth.register.trialNote', { days: trialDays, defaultValue: '{{days}} jours gratuits • Sans carte bancaire' }),
     errorFillRequired: t('auth.register.errorFillRequired', 'Veuillez remplir tous les champs obligatoires.'),
     errorSelectSector: t('auth.register.errorSelectSector', "Veuillez sélectionner votre secteur d'activité."),
@@ -577,6 +578,8 @@ export default function RegisterScreen() {
                     )}
                   </TouchableOpacity>
 
+                  <Text style={styles.whatsappNote}>{authText.whatsappNote}</Text>
+
                   {selectedRole === 'shopkeeper' && (
                     <View style={styles.infoBox}>
                       <Ionicons name="gift-outline" size={16} color={colors.primary} />
@@ -903,6 +906,7 @@ const createStyles = (colors: any, glassStyle: any, compact: boolean) => StyleSh
     borderRadius: 12,
     padding: 12,
   },
+  whatsappNote: { color: colors.textMuted, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 10 },
   infoText: { color: colors.primary, fontSize: FontSize.sm, marginLeft: 8, flex: 1, lineHeight: 18 },
   footer: { marginTop: 20, flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' },
   footerText: { color: colors.textMuted },

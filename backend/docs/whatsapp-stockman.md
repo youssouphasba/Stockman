@@ -10,25 +10,27 @@ L'interrupteur plateforme admin est ouvert par défaut dès que le numéro Meta
 est configuré ; le superadmin peut le couper explicitement dans l'admin, et
 cette coupure est alors conservée. Une ancienne valeur fermée jamais
 manipulée par un admin ne vaut pas coupure volontaire. Aucun message ne part
-sans consentement explicite du commerçant, sans numéro Meta configuré, ou si
-un plafond est atteint.
+sans consentement enregistré, sans numéro Meta configuré, ou si un plafond
+est atteint.
 
 ## Consentement
 
-Texte version `2026-12-18-v1`, interrupteur désactivé par défaut dans
-Réglages → Support, mobile et web. Aucune case à l'inscription : le
-consentement n'est jamais recueilli pendant la création du compte.
+Texte version `2026-12-18-v1`. Aucune case à l'inscription : une mention
+claire sous le bouton de création indique que les messages WhatsApp liés au
+compte et à l'aide au démarrage seront envoyés, avec STOP à tout moment. Le
+consentement est enregistré à la création du compte et la bienvenue part
+automatiquement si le numéro Meta est configuré. L'interrupteur
+Réglages → Support, mobile et web, permet le retrait.
 
 > J'accepte de recevoir sur WhatsApp les messages de Stockman Pro liés à mon
 > compte et à l'aide au démarrage. Je peux répondre STOP à tout moment.
 
 Le consentement est conservé sur le compte (`whatsapp_consent`) avec le numéro,
-la source (`mobile_settings_support` ou `web_settings_support`), le texte
+la source (`mobile_register_auto`, `web_register_auto`, `mobile_settings_support` ou `web_settings_support`), le texte
 exact, sa version et l'horodatage. Chaque changement est journalisé dans
-`whatsapp_consent_events`. Créer un compte ou vérifier un numéro ne vaut pas
-consentement. Les comptes existants ne sont jamais inscrits rétroactivement.
-Activer l'interrupteur programme la bienvenue une seule fois ; le couper ou
-répondre STOP arrête les envois futurs.
+`whatsapp_consent_events`. Les comptes existants ne sont jamais inscrits rétroactivement. Réactiver
+l'interrupteur après un retrait programme la bienvenue une seule fois ; le
+couper ou répondre STOP arrête les envois futurs.
 
 Répondre `STOP`, `ARRET`, `désinscription` ou une formule claire équivalente
 bloque les envois futurs. Répondre `AIDE` fait remonter la conversation dans

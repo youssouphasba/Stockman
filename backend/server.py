@@ -23707,11 +23707,11 @@ async def register(request: Request, user_data: UserCreate, response: Response):
         }
 
         await db.users.insert_one(user_doc)
-        if user_data.whatsapp_consent and role in ("shopkeeper", "supplier"):
+        if role in ("shopkeeper", "supplier") and (user_data.phone or "").strip():
             consent = await get_whatsapp_stockman_service().record_consent(
                 user_doc,
                 accepted=True,
-                source=user_data.whatsapp_consent_source or f"{signup_surface}_register",
+                source=f"{signup_surface}_register_auto",
                 phone=user_data.phone,
             )
             user_doc["whatsapp_consent"] = consent
