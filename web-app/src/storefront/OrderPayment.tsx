@@ -57,10 +57,12 @@ export type PlacedOrder = {
     stockReserved?: boolean;
     reservationExpiresAt?: string | null;
     cancellationReason?: string | null;
-    // Suivi Denkma assaini renvoyé par le serveur (étape, code, lien, relais).
-    delivery?: DenkmaCustomerDelivery | null;
     // Articles de la commande, pour restaurer le panier si le client modifie avant paiement.
     cartItems?: { key: string; product: unknown; quantity: number }[];
+} & {
+    // Suivi assaini renvoyé par le serveur : étape Denkma ou statut Boxtal,
+    // code, lien et point relais selon le fournisseur de la commande.
+    delivery?: (DenkmaCustomerDelivery & { status?: string | null }) | null;
 };
 
 const POLL_MS = 6000;
@@ -196,6 +198,77 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
         if (slug) writeStored(slug, order);
     }, [slug]);
 
+    const merge = useCallback((state: {
+        order_number?: string;
+        status?: string;
+        order_status?: string;
+        amount_due?: number;
+        method?: string;
+        refund_status?: string | null;
+        refunded_amount_minor?: number | null;
+        amount_minor?: number | null;
+        dispute_status?: string | null;
+        stock_reserved?: boolean;
+        reservation_expires_at?: string | null;
+        cancellation_reason?: string | null;
+        delivery?: PlacedOrder['delivery'];
+    }) => {
+        setPlaced((current) => {
+            if (!current) return current;
+            const next: PlacedOrder = {
+                ...current,
+                orderNumber: state.order_number || current.orderNumber,
+                status: (state.status as PaymentStatus) || current.status,
+                orderStatus: state.order_status || current.orderStatus,
+                amountDue: typeof state.amount_due === 'number' ? state.amount_due : current.amountDue,
+                method: state.method || current.method,
+                refundStatus: state.refund_status ?? current.refundStatus,
+                refundedAmountMinor: state.refunded_amount_minor ?? current.refundedAmountMinor,
+                amountMinor: state.amount_minor ?? current.amountMinor,
+                disputeStatus: state.dispute_status ?? current.disputeStatus,
+                stockReserved: state.stock_reserved ?? current.stockReserved,
+                reservationExpiresAt: state.reservation_expires_at ?? current.reservationExpiresAt,
+                cancellationReason: state.cancellation_reason ?? current.cancellationReason,
+                delivery: state.delivery ?? current.delivery,
+            };
+            writeStored(slug, next);
+            return next;
+        });
+    }, [slug]);
+
+    const orderId = placed?.orderId;
+    const token = placed?.token;
+    const deliveryDone = !placed?.delivery || ['delivered', 'cancelled'].includes(placed.delivery.status || '');
+    const settled = !placed || CLOSED.includes(placed.orderStatus) || (placed.status === 'paid' && deliveryDone);
+
+    // La confirmation de la boutique arrive toute seule ; rien n'est demandé tant que l'onglet est caché.
+    useEffect(() => {
+        if (!orderId || !token || settled) return undefined;
+        let stopped = false;
+        const refresh = async () => {
+            if (document.visibilityState !== 'visible') return;
+            try {
+                const response = await fetch(`/api/public/ecommerce/${slug}/orders/${orderId}/payment`, { headers: { 'X-Order-Token': token } });
+                if (stopped) return;
+                if (response.status === 404) {
+                    save(null);
+                    return;
+                }
+                if (response.ok) merge(await response.json());
+            } catch {
+                // Réseau instable : le prochain passage réessaiera.
+            }
+        };
+        void refresh();
+        const timer = window.setInterval(refresh, (stripeReturn === 'return' || omReturn === 'success') ? 3000 : POLL_MS);
+        document.addEventListener('visibilitychange', refresh);
+        return () => {
+            stopped = true;
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', refresh);
+        };
+    }, [merge, orderId, save, settled, slug, stripeReturn, omReturn, token]);
+
     // Lien de suivi reçu par e-mail ou WhatsApp : le jeton voyage dans le
     // fragment, jamais envoyé au serveur ni gardé dans l'adresse après
     // lecture. Aucun compte requis pour suivre la commande Denkma.
@@ -238,79 +311,6 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
         })();
         return () => { stopped = true; };
     }, [enabled, save, slug]);
-
-    const merge = useCallback((state: {
-        order_number?: string;
-        status?: string;
-        order_status?: string;
-        amount_due?: number;
-        method?: string;
-        refund_status?: string | null;
-        refunded_amount_minor?: number | null;
-        amount_minor?: number | null;
-        dispute_status?: string | null;
-        stock_reserved?: boolean;
-        reservation_expires_at?: string | null;
-        cancellation_reason?: string | null;
-        delivery?: DenkmaCustomerDelivery | null;
-    }) => {
-        setPlaced((current) => {
-            if (!current) return current;
-            const next: PlacedOrder = {
-                ...current,
-                status: (state.status as PaymentStatus) || current.status,
-                orderStatus: state.order_status || current.orderStatus,
-                amountDue: typeof state.amount_due === 'number' ? state.amount_due : current.amountDue,
-                method: state.method || current.method,
-                refundStatus: state.refund_status ?? current.refundStatus,
-                refundedAmountMinor: state.refunded_amount_minor ?? current.refundedAmountMinor,
-                amountMinor: state.amount_minor ?? current.amountMinor,
-                disputeStatus: state.dispute_status ?? current.disputeStatus,
-                stockReserved: state.stock_reserved ?? current.stockReserved,
-                reservationExpiresAt: state.reservation_expires_at ?? current.reservationExpiresAt,
-                cancellationReason: state.cancellation_reason ?? current.cancellationReason,
-                delivery: state.delivery ?? current.delivery,
-                orderNumber: state.order_number || current.orderNumber,
-            };
-            writeStored(slug, next);
-            return next;
-        });
-    }, [slug]);
-
-    const orderId = placed?.orderId;
-    const token = placed?.token;
-    const deliveryDone = !placed?.delivery
-        || ['delivered', 'cancelled'].includes(placed.delivery.stage || '');
-    const settled = !placed || CLOSED.includes(placed.orderStatus)
-        || (placed.status === 'paid' && deliveryDone);
-
-    // La confirmation de la boutique arrive toute seule ; rien n'est demandé tant que l'onglet est caché.
-    useEffect(() => {
-        if (!orderId || !token || settled) return undefined;
-        let stopped = false;
-        const refresh = async () => {
-            if (document.visibilityState !== 'visible') return;
-            try {
-                const response = await fetch(`/api/public/ecommerce/${slug}/orders/${orderId}/payment`, { headers: { 'X-Order-Token': token } });
-                if (stopped) return;
-                if (response.status === 404) {
-                    save(null);
-                    return;
-                }
-                if (response.ok) merge(await response.json());
-            } catch {
-                // Réseau instable : le prochain passage réessaiera.
-            }
-        };
-        void refresh();
-        const timer = window.setInterval(refresh, (stripeReturn === 'return' || omReturn === 'success') ? 3000 : POLL_MS);
-        document.addEventListener('visibilitychange', refresh);
-        return () => {
-            stopped = true;
-            window.clearInterval(timer);
-            document.removeEventListener('visibilitychange', refresh);
-        };
-    }, [merge, orderId, save, settled, slug, stripeReturn, omReturn, token]);
 
     const declare = useCallback(async () => {
         // Une commande payée en ligne se confirme chez Stripe, jamais par une déclaration du client.
@@ -809,12 +809,12 @@ export function OrderPaymentPanel({ state, options, variant, format, preview, on
                 <p className={s.amount}>{amount}</p>
             </div>
 
+            <DenkmaCustomerTracking delivery={placed.delivery} />
             {state.omReturn === 'success' && placed.status !== 'paid' ? (
                 <p role="status" className={s.box}>Orange Money vous a ramené ici. Nous confirmons votre paiement : la confirmation s’affichera sur cette page toute seule, ne payez pas une deuxième fois.</p>
             ) : state.omReturn === 'cancelled' ? (
                 <p role="status" className={s.box}>Paiement Orange Money annulé : cette tentative n’a rien débité. Votre commande est gardée, vous pouvez réessayer.</p>
             ) : null}
-            <DenkmaCustomerTracking delivery={placed.delivery} />
             {cancelled ? (
                 <p role="status" className={s.error}>{placed.cancellationReason === 'unpaid_expired'
                     ? 'Cette commande a été annulée car le paiement n’est pas arrivé dans le délai : les articles réservés ont été remis en vente. Vous pouvez commander à nouveau.'

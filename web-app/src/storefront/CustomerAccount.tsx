@@ -30,9 +30,8 @@ export type StorefrontCustomer = {
 type CustomerOrder = {
     order_id: string; order_number: string; status: string; created_at?: string | null;
     currency?: string; amount_due?: number; total_amount?: number;
-    delivery?: DenkmaCustomerDelivery | null;
     items: { product_id: string; product_name?: string; variant_name?: string; quantity: number; total?: number }[];
-};
+} & { delivery?: DenkmaCustomerDelivery | null };
 type OwnReview = {
     review_id: string; product_id: string; product_name?: string; rating: number;
     title: string; body: string; status: string; verified_purchase: boolean;
@@ -317,12 +316,12 @@ function AccountDialog({ slug, customer, products, currency, onClose, setCustome
                                                 </li>
                                             ))}
                                         </ul>
-                                        <DenkmaCustomerTracking delivery={order.delivery} compact />
                                         {order.status === 'delivered' && (
                                             <p className="mt-3 text-sm text-[var(--sf-muted,#64748b)]">
                                                 Commande livrée : vous pouvez laisser un avis depuis la fiche de chaque produit.
                                             </p>
                                         )}
+                                        <DenkmaCustomerTracking delivery={order.delivery} compact />
                                     </li>
                                 ))}</ul>
                             )}

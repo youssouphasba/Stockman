@@ -385,7 +385,7 @@ def merchant_view(order: Mapping[str, Any]) -> Dict[str, Any]:
 def public_state(order: Mapping[str, Any]) -> Dict[str, Any]:
     """Ce que le client voit de sa commande sur la page de paiement."""
     payment = order.get("payment") or {}
-    return {
+    state = {
         "order_number": order.get("order_number"),
         "order_status": order.get("status"),
         "amount_due": order.get("amount_due") if order.get("amount_due") is not None else order.get("total_amount"),
@@ -408,10 +408,12 @@ def public_state(order: Mapping[str, Any]) -> Dict[str, Any]:
             else order.get("stock_reservation_expires_at")
         ),
         "cancellation_reason": order.get("cancellation_reason"),
-        # Suivi Denkma assaini (étape, code, lien, relais) pour le client
-        # sans compte ; None hors livraison Denkma.
-        "delivery": ecommerce_denkma_customer.public_tracking(order),
     }
+    # Suivi Denkma assaini (étape, code, lien, relais) pour le client sans
+    # compte ; hors livraison Denkma, le suivi déjà présent est conservé.
+    state["delivery"] = (
+        ecommerce_denkma_customer.public_tracking(order) or state.get("delivery"))
+    return state
 
 
 class EcommercePaymentService:

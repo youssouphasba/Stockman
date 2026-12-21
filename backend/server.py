@@ -3780,14 +3780,14 @@ async def create_public_ecommerce_order(
         "customer_account_id": (storefront_customer or {}).get("customer_account_id"),
         "customer_phone": (payload.customer_phone or "").strip() or None,
         "customer_email": str(payload.customer_email).strip().lower() if payload.customer_email else None,
+        "billing_name": (payload.billing_name or payload.customer_company or "").strip() or None,
+        "billing_address": (payload.billing_address or "").strip() or None,
+        "customer_company": (payload.customer_company or "").strip() or None,
         "whatsapp_tracking_consent": (
             ecommerce_denkma_customer.whatsapp_consent_snapshot(
                 payload.whatsapp_tracking_consent, payload.customer_phone, now=now)
             if delivery and delivery.get("provider") == "denkma" else None
         ),
-        "billing_name": (payload.billing_name or payload.customer_company or "").strip() or None,
-        "billing_address": (payload.billing_address or "").strip() or None,
-        "customer_company": (payload.customer_company or "").strip() or None,
         "customer_siren": (payload.customer_siren or "").strip() or None,
         "customer_vat_number": (payload.customer_vat_number or "").strip() or None,
         "customer_ninea": (payload.customer_ninea or "").strip() or None,

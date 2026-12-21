@@ -458,7 +458,7 @@ class CustomerAccountsService:
     @staticmethod
     def order_view(order: Mapping[str, Any]) -> Dict[str, Any]:
         payment = order.get("payment") if isinstance(order.get("payment"), Mapping) else {}
-        return {
+        view = {
             "order_id": order.get("order_id"),
             "order_number": order.get("order_number"),
             "status": order.get("status"),
@@ -470,8 +470,6 @@ class CustomerAccountsService:
             "discount_amount": order.get("discount_amount") or 0,
             "payment_status": payment.get("status"),
             "payment_method": payment.get("method"),
-            # Suivi Denkma assaini, comme sur la page commande sans compte.
-            "delivery": ecommerce_denkma_customer.public_tracking(order),
             "items": [
                 {
                     "product_id": item.get("product_id"),
@@ -484,6 +482,11 @@ class CustomerAccountsService:
                 for item in (order.get("items") or []) if isinstance(item, Mapping)
             ],
         }
+        # Suivi Denkma assaini, comme sur la page commande sans compte ; hors
+        # livraison Denkma, le suivi déjà présent est conservé.
+        view["delivery"] = (
+            ecommerce_denkma_customer.public_tracking(order) or view.get("delivery"))
+        return view
 
     async def delete_account(self, customer: Mapping[str, Any]) -> None:
         """Effacement demandé par le client : compte, sessions et avis."""
