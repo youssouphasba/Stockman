@@ -467,7 +467,7 @@ MEDIA_MIME_TYPES: Dict[str, Dict[str, int]] = {
     },
     "sticker": {"image/webp": 500 * 1024},
 }
-TRANSCODABLE_AUDIO_MIME_TYPES = {"audio/webm", "audio/wav", "audio/x-wav"}
+TRANSCODABLE_AUDIO_MIME_TYPES = {"audio/webm", "video/webm", "audio/wav", "audio/x-wav", "audio/x-m4a"}
 MEDIA_EXTENSIONS = {
     "audio/aac": ".aac", "audio/amr": ".amr", "audio/mp4": ".m4a",
     "audio/mpeg": ".mp3", "audio/ogg": ".ogg", "audio/webm": ".webm",
@@ -1208,15 +1208,36 @@ class WhatsAppStockmanService:
     ) -> Tuple[bytes, str, str]:
         if mime_type not in TRANSCODABLE_AUDIO_MIME_TYPES:
             return content, filename, mime_type
-        process = await asyncio.create_subprocess_exec(
-            "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
-            "-vn", "-c:a", "libopus", "-b:a", "32k", "-f", "ogg", "pipe:1",
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        converted, stderr = await process.communicate(content)
+        import tempfile
+        from pathlib import Path
+
+        ext = MEDIA_EXTENSIONS.get(mime_type) or (Path(filename).suffix if filename else "") or ".webm"
+        with tempfile.TemporaryDirectory(prefix="wa_audio_") as tmpdir:
+            src_path = str(Path(tmpdir) / f"input{ext}")
+            dst_path = str(Path(tmpdir) / "note-vocale.ogg")
+            Path(src_path).write_bytes(content)
+            try:
+                process = await asyncio.create_subprocess_exec(
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-i", src_path,
+                    "-vn", "-ac", "1", "-ar", "16000", "-c:a", "libopus", "-b:a", "32k",
+                    "-f", "ogg", dst_path,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                )
+            except FileNotFoundError:
+                logger.error("WhatsApp outbound audio conversion failed: ffmpeg binary not found")
+                raise ValueError(
+                    "Conversion du vocal indisponible sur le serveur (ffmpeg absent)."
+                )
+            _, stderr = await process.communicate()
+            converted = Path(dst_path).read_bytes() if Path(dst_path).exists() else b""
         if process.returncode != 0 or not converted or len(converted) > MAX_MEDIA_BYTES:
+            err_text = (stderr or b"").decode("utf-8", errors="ignore").strip()[:300]
+            logger.warning(
+                "WhatsApp outbound audio ffmpeg failed rc=%s mime=%s size=%s stderr=%s",
+                process.returncode, mime_type, len(content), err_text,
+            )
             raise ValueError(
                 "Conversion du vocal impossible. Envoyez un audio OGG, MP3, M4A, AAC ou AMR."
             )

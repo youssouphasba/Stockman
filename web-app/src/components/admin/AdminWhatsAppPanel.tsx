@@ -220,7 +220,16 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
         }
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const recorder = new MediaRecorder(stream);
+            const preferredTypes = [
+                'audio/ogg;codecs=opus',
+                'audio/webm;codecs=opus',
+                'audio/webm',
+                'audio/mp4',
+            ];
+            const supportedType = typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function'
+                ? preferredTypes.find((candidate) => MediaRecorder.isTypeSupported(candidate))
+                : undefined;
+            const recorder = supportedType ? new MediaRecorder(stream, { mimeType: supportedType }) : new MediaRecorder(stream);
             recordStreamRef.current = stream;
             recordChunksRef.current = [];
             recorder.ondataavailable = (event) => {
@@ -229,13 +238,18 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
             recorder.onstop = () => {
                 setRecording(false);
                 recordStreamRef.current?.getTracks().forEach((track) => track.stop());
-                const type = recorder.mimeType || 'audio/webm';
-                const blob = new Blob(recordChunksRef.current, { type });
-                const extension = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm';
+                const rawType = recorder.mimeType || supportedType || 'audio/webm';
+                const cleanType = rawType.split(';')[0].trim().toLowerCase() || 'audio/webm';
+                const blob = new Blob(recordChunksRef.current, { type: cleanType });
+                if (blob.size === 0) {
+                    showToast('Enregistrement trop court, réessayez.', 'error');
+                    return;
+                }
+                const extension = cleanType.includes('ogg') ? 'ogg' : cleanType.includes('mp4') ? 'm4a' : 'webm';
                 void sendMedia(blob, `note-vocale.${extension}`);
             };
             recorderRef.current = recorder;
-            recorder.start();
+            recorder.start(250);
             setRecording(true);
         } catch {
             showToast('Micro indisponible ou refusé par le navigateur.', 'error');
