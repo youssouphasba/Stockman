@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import logging
 import mimetypes
 import os
 import re
@@ -24,6 +25,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, quote, urlparse
+
+logger = logging.getLogger(__name__)
 
 CONSENT_TEXT_VERSION = "2026-12-18-v1"
 CONSENT_TEXT = (
@@ -536,6 +539,10 @@ def normalize_phone(value: Optional[str]) -> Optional[str]:
     if cleaned.startswith("00"):
         cleaned = cleaned[2:]
     digits = re.sub(r"\D", "", cleaned)
+    # Saisie locale française concaténée à l'indicatif : +33 06... devient
+    # +336... (Meta attend le numéro sans zéro national).
+    if len(digits) == 12 and digits.startswith("330") and digits[3] in "123456789":
+        digits = "33" + digits[3:]
     if len(digits) < 8 or len(digits) > 15:
         return None
     return digits
@@ -702,6 +709,9 @@ class WhatsAppStockmanService:
                 ),
                 "sent_today": await self.db.whatsapp_deliveries.count_documents(
                     {"status": "sent", "sent_at": {"$gte": today}}
+                ),
+                "failed_today": await self.db.whatsapp_deliveries.count_documents(
+                    {"status": "failed", "updated_at": {"$gte": today}}
                 ),
                 "consents": await self.db.users.count_documents(
                     {"whatsapp_consent.accepted": True, "whatsapp_consent.opted_out_at": None}
@@ -1146,20 +1156,31 @@ class WhatsAppStockmanService:
         self, user_doc: Dict[str, Any], scenario: str, milestone: str
     ) -> Dict[str, Any]:
         """Envoie un modèle une seule fois par scénario et jalon pour ce compte."""
+        def skipped(reason: str) -> Dict[str, Any]:
+            # Aucun envoi ignoré ne doit rester invisible : sans ce journal,
+            # un zéro message est impossible à diagnostiquer.
+            logger.warning(
+                "WhatsApp template skipped scenario=%s milestone=%s user_id=%s reason=%s",
+                scenario, milestone, user_doc.get("user_id"), reason,
+            )
+            return {"status": "skipped", "reason": reason}
+
         if scenario not in TEMPLATES:
-            return {"status": "skipped", "reason": "unknown_scenario"}
+            return skipped("unknown_scenario")
         settings = await self.get_settings()
         if not settings["enabled"]:
-            return {"status": "skipped", "reason": "whatsapp_disabled"}
+            return skipped("whatsapp_disabled")
         if not self.is_configured():
-            return {"status": "skipped", "reason": "whatsapp_not_configured"}
+            return skipped("whatsapp_not_configured")
         digits = self.consent_allows(user_doc)
         if not digits:
-            return {"status": "skipped", "reason": "no_consent_or_phone"}
+            return skipped("no_consent_or_phone")
+        if await self.db.whatsapp_customer_optouts.find_one({"_id": digits}, {"_id": 1}):
+            return skipped("opted_out")
         now = _now()
         cap_reason = await self._caps_allow(settings, user_doc["user_id"], scenario, now)
         if cap_reason:
-            return {"status": "skipped", "reason": cap_reason}
+            return skipped(cap_reason)
 
         delivery_id = hashlib.sha256(
             f"whatsapp:{scenario}:{milestone}:{user_doc['user_id']}".encode("utf-8")
@@ -1185,9 +1206,16 @@ class WhatsAppStockmanService:
         except Exception:
             existing = await self.db.whatsapp_deliveries.find_one({"_id": delivery_id}, {"_id": 0})
             if existing and existing.get("status") == "sent":
-                return {"status": "skipped", "reason": "already_sent"}
-            if existing and (_parse_dt(existing.get("created_at")) or now) >= now - timedelta(hours=24):
-                return {"status": "skipped", "reason": "already_attempted"}
+                return skipped("already_sent")
+            if (
+                existing
+                and existing.get("status") == "pending"
+                and (_parse_dt(existing.get("created_at")) or now) >= now - timedelta(hours=24)
+            ):
+                return skipped("already_attempted")
+            # Un échec Meta (paiement absent, modèle, plafond) ne doit pas
+            # bloquer 24 h : après correction, le prochain déclenchement
+            # (vérification, opt-in) peut réessayer immédiatement.
             await self.db.whatsapp_deliveries.update_one(
                 {"_id": delivery_id},
                 {"$set": {**delivery, "created_at": now}},
@@ -1692,9 +1720,15 @@ class WhatsAppStockmanService:
                     await self.db.whatsapp_messages.update_one(
                         {"wa_message_id": wa_id}, {"$set": update}
                     )
+                    delivery_update = {
+                        "provider_status": status.get("status"),
+                        "updated_at": _now(),
+                    }
+                    if errors:
+                        delivery_update["error"] = str(errors[0])[:500]
                     await self.db.whatsapp_deliveries.update_one(
                         {"wa_message_id": wa_id},
-                        {"$set": {"provider_status": status.get("status"), "updated_at": _now()}},
+                        {"$set": delivery_update},
                     )
                     if status.get("status") == "failed" and self.admin_alert:
                         try:

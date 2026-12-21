@@ -288,6 +288,33 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(again["reason"], "already_sent")
         self.assertEqual(len(FakeClient.calls), 1)
 
+    async def test_french_trunk_zero_is_normalized(self):
+        self.assertEqual(whatsapp.normalize_phone("+330612345678"), "33612345678")
+        self.assertEqual(whatsapp.normalize_phone("+221771234567"), "221771234567")
+
+    async def test_failed_delivery_can_retry_immediately(self):
+        await self.enable_and_consent()
+        delivery_id = hashlib.sha256(
+            b"whatsapp:welcome:account_created:user_1"
+        ).hexdigest()
+        await self.db.whatsapp_deliveries.insert_one({
+            "_id": delivery_id,
+            "status": "failed",
+            "error": "Meta WhatsApp 400: 131042 payment",
+            "created_at": datetime.now(timezone.utc),
+            "updated_at": datetime.now(timezone.utc),
+        })
+        result = await self.service.send_template(self.user, "welcome", "account_created")
+        self.assertEqual(result["status"], "sent")
+        self.assertEqual(len(FakeClient.calls), 1)
+
+    async def test_global_stop_blocks_welcome(self):
+        await self.enable_and_consent()
+        await self.db.whatsapp_customer_optouts.insert_one({"_id": "221771234567"})
+        result = await self.service.send_template(self.user, "welcome", "account_created")
+        self.assertEqual(result["reason"], "opted_out")
+        self.assertEqual(FakeClient.calls, [])
+
     async def test_marketing_cap_is_three(self):
         await self.enable_and_consent()
         await self.service.update_settings(
