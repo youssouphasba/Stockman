@@ -68,6 +68,20 @@ class SignupGuardTests(unittest.TestCase):
     def test_local_senegal_phone_is_normalized(self):
         self.assertEqual(signup_guard.normalize_phone_digits("77 123 45 67", "SN"), "221771234567")
         self.assertTrue(signup_guard.valid_phone("77 123 45 67", "SN"))
+        self.assertEqual(signup_guard.normalize_phone_digits("+771234567", "SN"), "221771234567")
+        self.assertEqual(
+            signup_guard.normalize_phone_digits("06 12 34 56 78", "FR"),
+            "33612345678",
+        )
+
+    def test_repeated_test_accounts_verify_but_are_not_blocked(self):
+        # Comptes test répétés même source et même numéro : vérification
+        # renforcée, pas blocage. Après vérification, server.py programme
+        # la bienvenue (verify-phone / verify-email).
+        result = assess(same_source_last_hour=8, same_phone_last_day=5)
+        self.assertEqual(result["decision"], "verify_phone")
+        self.assertIn("ip_burst", result["reasons"])
+        self.assertIn("phone_reuse", result["reasons"])
 
     def test_summary_counts_without_personal_data(self):
         summary = signup_guard.summarize_risks([

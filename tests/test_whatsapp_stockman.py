@@ -310,6 +310,40 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(whatsapp.normalize_phone("+330612345678"), "33612345678")
         self.assertEqual(whatsapp.normalize_phone("+221771234567"), "221771234567")
 
+    async def test_local_phone_completed_from_account_country(self):
+        self.assertEqual(
+            whatsapp.normalize_phone("77 123 45 67", "SN"), "221771234567"
+        )
+        self.assertEqual(
+            whatsapp.normalize_phone("+771234567", "SN"), "221771234567"
+        )
+        self.assertEqual(
+            whatsapp.normalize_phone("06 12 34 56 78", "FR"), "33612345678"
+        )
+        self.assertEqual(
+            whatsapp.normalize_phone("+0612345678", "FR"), "33612345678"
+        )
+        self.assertEqual(
+            whatsapp.normalize_phone("0701234567", "CI"), "225701234567"
+        )
+        # Un vrai numéro étranger déjà international n'est pas réécrit.
+        self.assertEqual(
+            whatsapp.normalize_phone("+33612345678", "SN"), "33612345678"
+        )
+
+    async def test_welcome_sent_to_local_senegal_number(self):
+        self.user.update({"phone": "77 123 45 67", "country_code": "SN"})
+        consent = await self.service.record_consent(
+            self.user, accepted=True, source="mobile_register_auto"
+        )
+        self.assertEqual(consent["phone"], "+221771234567")
+        self.user["whatsapp_consent"] = consent
+        result = await self.service.send_template(
+            self.user, "welcome", "account_created"
+        )
+        self.assertEqual(result["status"], "sent")
+        self.assertEqual(FakeClient.calls[0][1]["to"], "221771234567")
+
     async def test_failed_delivery_can_retry_immediately(self):
         await self.enable_and_consent()
         delivery_id = hashlib.sha256(

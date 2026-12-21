@@ -531,11 +531,35 @@ def _parse_dt(value: Any) -> Optional[datetime]:
     return None
 
 
-def normalize_phone(value: Optional[str]) -> Optional[str]:
-    """Numéro international en chiffres, format attendu par Meta, sans plus."""
+# Indicatifs des pays d'inscription Stockman. Le pays du compte sert
+# uniquement à compléter un numéro local saisi sans indicatif ; un numéro
+# déjà international (+ ou 00) n'est jamais réécrit avec un autre pays.
+COUNTRY_CALLING_CODES = {
+    "SN": "221", "CI": "225", "ML": "223", "BF": "226", "TG": "228",
+    "BJ": "229", "NE": "227", "GN": "224", "GW": "245", "CM": "237",
+    "GA": "241", "CG": "242", "CD": "243", "MR": "222", "GM": "220",
+    "FR": "33", "BE": "32", "CH": "41", "LU": "352", "MC": "377",
+    "ES": "34", "PT": "351", "IT": "39", "DE": "49", "NL": "31",
+    "GB": "44", "IE": "353", "CA": "1", "US": "1", "MA": "212",
+    "DZ": "213", "TN": "216", "EG": "20", "NG": "234", "GH": "233",
+    "KE": "254", "ZA": "27", "AE": "971", "SA": "966", "TR": "90",
+}
+
+
+def normalize_phone(
+    value: Optional[str], country_code: Optional[str] = None
+) -> Optional[str]:
+    """Numéro international en chiffres, format attendu par Meta, sans plus.
+
+    Exemples : Sénégal 77 123 45 67 -> 221771234567 ; France
+    06 12 34 56 78 -> 33612345678. Pour les autres pays d'inscription,
+    l'indicatif du pays du compte est ajouté et le zéro national retiré.
+    """
     if not value:
         return None
-    cleaned = re.sub(r"[^\d+]", "", str(value).strip())
+    raw = str(value).strip()
+    cleaned = re.sub(r"[^\d+]", "", raw)
+    international = cleaned.startswith("+") or cleaned.startswith("00")
     if cleaned.startswith("00"):
         cleaned = cleaned[2:]
     digits = re.sub(r"\D", "", cleaned)
@@ -543,13 +567,28 @@ def normalize_phone(value: Optional[str]) -> Optional[str]:
     # +336... (Meta attend le numéro sans zéro national).
     if len(digits) == 12 and digits.startswith("330") and digits[3] in "123456789":
         digits = "33" + digits[3:]
+    calling = COUNTRY_CALLING_CODES.get((country_code or "").strip().upper())
+    if calling and digits and not digits.startswith(calling):
+        country = (country_code or "").strip().upper()
+        # Anciens consentements parfois stockés « +77... » ou « +06... » :
+        # le plus ne doit pas empêcher de compléter un numéro manifestement
+        # local du pays du compte. Un vrai numéro étranger n'est pas touché.
+        manifestly_local = (
+            digits.startswith("0")
+            or (country == "SN" and len(digits) == 9 and digits[0] in "357")
+            or (country == "FR" and len(digits) == 9 and digits[0] in "123456789")
+        )
+        if not international or manifestly_local:
+            digits = calling + digits.lstrip("0")
     if len(digits) < 8 or len(digits) > 15:
         return None
     return digits
 
 
-def phone_e164(value: Optional[str]) -> Optional[str]:
-    digits = normalize_phone(value)
+def phone_e164(
+    value: Optional[str], country_code: Optional[str] = None
+) -> Optional[str]:
+    digits = normalize_phone(value, country_code)
     return f"+{digits}" if digits else None
 
 
@@ -745,7 +784,7 @@ class WhatsAppStockmanService:
         phone: Optional[str] = None,
     ) -> Dict[str, Any]:
         now = _now()
-        digits = normalize_phone(phone or user_doc.get("phone"))
+        digits = normalize_phone(phone or user_doc.get("phone"), user_doc.get("country_code"))
         consent = {
             "accepted": bool(accepted),
             "phone": f"+{digits}" if digits else None,
@@ -817,7 +856,9 @@ class WhatsAppStockmanService:
         consent = user_doc.get("whatsapp_consent") or {}
         if not consent.get("accepted") or consent.get("opted_out_at"):
             return None
-        return normalize_phone(consent.get("phone") or user_doc.get("phone"))
+        return normalize_phone(
+            consent.get("phone") or user_doc.get("phone"), user_doc.get("country_code")
+        )
 
     # --- envoi ---------------------------------------------------------
     def _action_url(
@@ -1345,7 +1386,7 @@ class WhatsAppStockmanService:
         def customer_digits(value):
             # Numéro sénégalais local (77…) et consentement international
             # (+221 77…) désignent le même client.
-            found = normalize_phone(value)
+            found = normalize_phone(value, "SN")
             if found and len(found) == 9 and found[0] in "73":
                 found = "221" + found
             return found
@@ -1696,7 +1737,7 @@ class WhatsAppStockmanService:
             {"phone": {"$exists": True, "$ne": ""}}, {"_id": 0}
         ).sort("created_at", -1).limit(500).to_list(500)
         for candidate in candidates:
-            if normalize_phone(candidate.get("phone")) == digits:
+            if normalize_phone(candidate.get("phone"), candidate.get("country_code")) == digits:
                 return candidate
         return None
 
