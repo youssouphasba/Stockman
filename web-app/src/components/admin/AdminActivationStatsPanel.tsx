@@ -228,6 +228,20 @@ export default function AdminActivationStatsPanel({ showToast, onOpenUser }: Pro
                         </Card>
                     </div>
 
+                    <Card title="Inscriptions suspectes">
+                        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-300">
+                            <strong className="text-3xl text-white">{data.signup_risk?.suspicious || 0}</strong>
+                            <span>comptes à risque moyen ou élevé sur la période. Un motif isolé ne bloque pas un commerçant.</span>
+                        </div>
+                        {!!data.signup_risk?.reasons?.length && (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                                {data.signup_risk.reasons.map((reason: any) => (
+                                    <span key={reason.code} className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-200">{reason.label} · {reason.count}</span>
+                                ))}
+                            </div>
+                        )}
+                    </Card>
+
                     <Card title="Listes de blocage actionnables">
                         <div className="flex flex-wrap gap-2">
                             {Object.entries(BLOCKAGE_LABELS).map(([key, label]) => (
@@ -251,6 +265,11 @@ export default function AdminActivationStatsPanel({ showToast, onOpenUser }: Pro
                                             <td className="py-3 pr-3">
                                                 <button className="font-bold text-white hover:text-primary" onClick={() => onOpenUser(item)}>{item.name}</button>
                                                 <div className="text-xs text-slate-500">{item.email || item.phone || item.user_id}</div>
+                                                {item.signup_risk?.level && item.signup_risk.level !== 'low' && (
+                                                    <div className="mt-1 inline-block rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[11px] font-bold text-amber-200" title={(item.signup_risk.reason_labels || []).join(' · ')}>
+                                                        Risque {item.signup_risk.level === 'high' ? 'élevé' : 'moyen'} · {item.signup_risk.score}/100
+                                                    </div>
+                                                )}
                                             </td>
                                             <td>{item.country} · {item.plan} · {item.surface}</td>
                                             <td>{item.age_days} j</td>

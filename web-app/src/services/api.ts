@@ -2047,6 +2047,8 @@ export const auth = {
         currency?: string;
         country_code?: string;
         signup_surface?: 'mobile' | 'web';
+        website?: string;
+        form_started_at?: number;
     }) => {
         removeToken();
         return request<AuthResponse>('/auth/register', { method: 'POST', body: data }).then((session) => {

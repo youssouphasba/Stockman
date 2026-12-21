@@ -92,6 +92,7 @@ from app_update_settings import (
 import onboarding_guide
 import activation_emails
 import whatsapp_stockman
+import signup_guard
 from product_name_matching import POTENTIAL_DUPLICATE_THRESHOLD, product_name_similarity
 import platform_modules
 import admin_ops
@@ -4827,6 +4828,9 @@ class UserCreate(BaseModel):
     verification_channel: Optional[str] = None  # "email" | "phone"
     whatsapp_consent: bool = False
     whatsapp_consent_source: Optional[str] = None
+    # Anti-robots : champ piège invisible et heure d'ouverture du formulaire.
+    website: Optional[str] = None
+    form_started_at: Optional[float] = None
 
     account_roles: List[str] = Field(default_factory=list)
     store_ids: List[str] = Field(default_factory=list)
@@ -14495,6 +14499,7 @@ async def admin_onboarding_stats(days: int = 30):
             "business_type": 1,
             "verification_completed_at": 1,
             "first_login_at": 1,
+            "signup_risk": 1,
         },
     ).to_list(None)
 
@@ -14564,6 +14569,7 @@ async def admin_onboarding_stats(days: int = 30):
         "by_surface": dict(surface_breakdown),
         "by_country": dict(country_breakdown),
         "by_business_type": dict(business_type_breakdown),
+        "signup_risk": signup_guard.summarize_risks(signups),
         "guide": await onboarding_guide.admin_stats(db),
     }
 
@@ -14640,7 +14646,7 @@ async def admin_activation_stats(
         "role": 1, "parent_user_id": 1, "is_demo": 1, "onboarding_demo": 1,
         "created_at": 1, "country_code": 1, "plan": 1, "signup_surface": 1,
         "verification_completed_at": 1, "is_email_verified": 1, "is_phone_verified": 1,
-        "first_login_at": 1, "last_login_at": 1, "whatsapp_consent": 1,
+        "first_login_at": 1, "last_login_at": 1, "whatsapp_consent": 1, "signup_risk": 1,
     }
     cohort_users = await db.users.find(
         {
@@ -14810,6 +14816,7 @@ async def admin_activation_stats(
         {"_id": 0, "user_id": 1, "created_at": 1, "status": 1}).to_list(10000)
     marketing_carts = await db.ecommerce_abandoned_carts.find(
         {"status": "open"}, {"_id": 0, "status": 1}).to_list(5000)
+    report["signup_risk"] = signup_guard.summarize_risks(cohort_users)
     report["marketing"] = ecommerce_marketing.admin_aggregates(
         accounts=marketing_accounts, published_products=published_counts,
         events=marketing_events, orders=marketing_orders, carts=marketing_carts,
@@ -23626,6 +23633,13 @@ async def require_restaurant_registration_enabled():
         raise HTTPException(status_code=403, detail="L'inscription des restaurants et boulangeries sera bientôt disponible.")
 
 
+def _signup_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for") or ""
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else ""
+
+
 @api_router.post("/auth/register", response_model=TokenResponse)
 @limiter.limit("10/minute")
 async def register(request: Request, user_data: UserCreate, response: Response):
@@ -23641,6 +23655,37 @@ async def register(request: Request, user_data: UserCreate, response: Response):
         existing = await db.users.find_one({"email": user_data.email}, {"_id": 0})
         if existing:
             raise HTTPException(status_code=400, detail="Cet email est déjà utilisé")
+
+        # Protection anti-robots graduée : un signal isolé ne bloque pas un
+        # commerçant, il impose la vérification du téléphone. Le nom et
+        # l'origine ne sont jamais des critères.
+        client_ip = _signup_client_ip(request)
+        user_agent = request.headers.get("user-agent", "")
+        source_fingerprint = signup_guard.fingerprint(client_ip)
+        now_signup = datetime.now(timezone.utc)
+        same_source = await db.users.count_documents({
+            "signup_risk.source_fingerprint": source_fingerprint,
+            "created_at": {"$gte": now_signup - timedelta(hours=1)},
+        }) if source_fingerprint else 0
+        phone_digits = signup_guard.normalize_phone_digits(user_data.phone, user_data.country_code)
+        same_phone = await db.users.count_documents({
+            "phone_normalized": phone_digits,
+            "created_at": {"$gte": now_signup - timedelta(days=1)},
+        }) if phone_digits else 0
+        signup_assessment = signup_guard.assess_signup(
+            name=user_data.name,
+            email=user_data.email,
+            phone=user_data.phone,
+            country_code=user_data.country_code,
+            honeypot=user_data.website,
+            form_started_at=user_data.form_started_at,
+            user_agent=user_agent,
+            same_source_last_hour=same_source,
+            same_phone_last_day=same_phone,
+            now=now_signup,
+        )
+        if signup_assessment["decision"] == "block":
+            raise HTTPException(status_code=429, detail="Inscription temporairement limitée. Réessayez plus tard ou contactez le support.")
 
         user_id = f"user_{uuid.uuid4().hex[:12]}"
         hashed_password = get_password_hash(user_data.password)
@@ -23658,8 +23703,12 @@ async def register(request: Request, user_data: UserCreate, response: Response):
         signup_surface = resolve_signup_surface(user_data.signup_surface, initial_plan)
         required_verification = resolve_required_verification(role, initial_plan, signup_surface)
         requested_channel = (user_data.verification_channel or "").strip().lower()
-        if requested_channel in {"email", "phone"}:
+        # Le client ne peut pas affaiblir la vérification prévue : passer du
+        # téléphone à l'e-mail à l'inscription est refusé silencieusement.
+        if requested_channel == "phone" or requested_channel == required_verification:
             required_verification = requested_channel
+        if signup_assessment["decision"] == "verify_phone" and (user_data.phone or "").strip():
+            required_verification = "phone"
         if required_verification == "phone" and not (user_data.phone or "").strip():
             raise HTTPException(status_code=400, detail="Le numero de telephone est requis pour verifier ce compte.")
         otp = generate_otp_code() if required_verification == "email" else None
@@ -23703,6 +23752,8 @@ async def register(request: Request, user_data: UserCreate, response: Response):
             "email_otp_attempts": 0,
             "auth_version": 1,
             "country_code": user_data.country_code or "SN",
+            "phone_normalized": phone_digits or None,
+            "signup_risk": signup_guard.risk_document(signup_assessment, ip=client_ip, user_agent=user_agent),
             "created_at": datetime.now(timezone.utc)
         }
 
@@ -23715,7 +23766,8 @@ async def register(request: Request, user_data: UserCreate, response: Response):
                 phone=user_data.phone,
             )
             user_doc["whatsapp_consent"] = consent
-            schedule_welcome_whatsapp(user_doc)
+            if signup_assessment["decision"] == "allow":
+                schedule_welcome_whatsapp(user_doc)
 
         # Log registration activity
         log_user = await build_user_from_doc(user_doc)
@@ -23769,7 +23821,9 @@ async def register(request: Request, user_data: UserCreate, response: Response):
             "signup", "Nouvelle inscription Stockman",
             f"{user_data.name} ({user_data.email}) vient de créer un compte {role} "
             f"({initial_plan}, {user_doc.get('country_code') or '?'}, {signup_surface}). "
-            f"Vérification requise : {required_verification}.",
+            f"Vérification requise : {required_verification}. "
+            f"Risque inscription : {signup_assessment['level']} ({signup_assessment['score']}/100)"
+            + (f" — {', '.join(signup_assessment['reason_labels'])}." if signup_assessment["reason_labels"] else "."),
             dedupe_key=f"signup:{user_id}",
             metadata={"user_id": user_id, "role": role, "plan": initial_plan},
         )
@@ -24167,6 +24221,7 @@ async def verify_phone(request: Request, data: VerifyPhoneRequest, current_user:
         await _complete_pending_invitation_for_supplier(updated_user)
     if user_doc.get("required_verification") == "phone":
         schedule_welcome_email(updated_user)
+        schedule_welcome_whatsapp(updated_user)
         schedule_admin_alert(
             "verification", "Compte Stockman vérifié",
             f"{user_doc.get('name') or user_doc.get('email')} a vérifié son compte par téléphone.",
@@ -24282,6 +24337,7 @@ async def verify_email(request: Request, response: Response, data: VerifyEmailRe
 
         if user_doc.get("required_verification") == "email":
             schedule_welcome_email(updated_user or {**user_doc, **update_payload})
+            schedule_welcome_whatsapp(updated_user or {**user_doc, **update_payload})
             schedule_admin_alert(
                 "verification", "Compte Stockman vérifié",
                 f"{user_doc.get('name') or user_doc.get('email')} a vérifié son compte par e-mail.",

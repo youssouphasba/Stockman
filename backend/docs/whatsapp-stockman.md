@@ -19,7 +19,10 @@ Texte version `2026-12-18-v1`. Aucune case à l'inscription : une mention
 claire sous le bouton de création indique que les messages WhatsApp liés au
 compte et à l'aide au démarrage seront envoyés, avec STOP à tout moment. Le
 consentement est enregistré à la création du compte et la bienvenue part
-automatiquement si le numéro Meta est configuré. L'interrupteur
+automatiquement si le numéro Meta est configuré. Exception anti-robots : si
+l'inscription présente des signaux techniques suspects combinés (voir
+`backend/signup_guard.py`), la bienvenue attend la vérification du compte ;
+le nom ou l'origine du commerçant ne sont jamais des critères. L'interrupteur
 Réglages → Support, mobile et web, permet le retrait.
 
 > J'accepte de recevoir sur WhatsApp les messages de Stockman Pro liés à mon

@@ -66,7 +66,7 @@ type AuthState = {
   login: (email: string, password: string) => Promise<User>;
   loginWithSocial: (firebaseIdToken: string, signupSurface?: 'mobile' | 'web') => Promise<User>;
   completeSocialProfile: (data: { name?: string; countryCode: string; phone: string; businessType: string; referralSource?: string }) => Promise<User>;
-  register: (email: string, password: string, name: string, role?: string, phone?: string, currency?: string, businessType?: string, referralSource?: string, countryCode?: string, plan?: string, signupSurface?: 'mobile' | 'web') => Promise<User>;
+  register: (email: string, password: string, name: string, role?: string, phone?: string, currency?: string, businessType?: string, referralSource?: string, countryCode?: string, plan?: string, signupSurface?: 'mobile' | 'web', website?: string, formStartedAt?: number) => Promise<User>;
   verifyPhone: (firebaseIdToken: string) => Promise<User>;
   verifyEmail: (otp: string) => Promise<User>;
   restoreSession: (allowRefreshFallback?: boolean, options?: RestoreSessionOptions) => Promise<User | null>;
@@ -388,9 +388,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     referralSource?: string,
     countryCode?: string,
     plan?: string,
-    signupSurface: 'mobile' | 'web' = 'mobile'
+    signupSurface: 'mobile' | 'web' = 'mobile',
+    website: string = '',
+    formStartedAt?: number
   ) {
-    const response = await authApi.register(email, password, name, role, phone, currency, businessType, referralSource, countryCode, plan, signupSurface);
+    const response = await authApi.register(email, password, name, role, phone, currency, businessType, referralSource, countryCode, plan, signupSurface, website, formStartedAt);
     await setToken(response.access_token);
     if (response.refresh_token) await setRefreshToken(response.refresh_token);
     await cache.clear();
