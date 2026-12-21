@@ -145,8 +145,9 @@ class FakeResponse:
     content = b"contenu-media"
     headers = {"content-type": "audio/ogg"}
 
-    def __init__(self, payload=None):
+    def __init__(self, payload=None, status_code=200):
         self.payload = payload or {"messages": [{"id": "wamid.test"}]}
+        self.status_code = status_code
 
     def json(self):
         return self.payload
@@ -154,6 +155,7 @@ class FakeResponse:
 
 class FakeClient:
     calls = []
+    responses = []
     media_mime = "audio/ogg"
 
     def __init__(self, timeout=None):
@@ -169,6 +171,8 @@ class FakeClient:
         self.calls.append((url, json, headers, data, files))
         if url.endswith("/media"):
             return FakeResponse({"id": "media-out"})
+        if self.responses:
+            return self.responses.pop(0)
         return FakeResponse()
 
     async def get(self, url, headers=None):
@@ -220,6 +224,7 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         self.env = mock.patch.dict(os.environ, ENV)
         self.env.start()
         FakeClient.calls = []
+        FakeClient.responses = []
         FakeClient.media_mime = "audio/ogg"
         self.bucket = FakeGridFSBucket()
         self.db = FakeDb()
@@ -287,6 +292,19 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         again = await self.service.send_template(self.user, "welcome", "account_created")
         self.assertEqual(again["reason"], "already_sent")
         self.assertEqual(len(FakeClient.calls), 1)
+
+    async def test_parameter_mismatch_retries_without_button_and_logs_code(self):
+        await self.enable_and_consent()
+        FakeClient.responses = [
+            FakeResponse({"error": {"code": 132000, "message": "params", "error_data": {"details": "button"}}} , status_code=400),
+            FakeResponse(),
+        ]
+        with self.assertLogs("whatsapp_stockman", level="WARNING") as logs:
+            result = await self.service.send_template(self.user, "welcome", "account_created")
+        self.assertEqual(result["status"], "sent")
+        self.assertEqual(len(FakeClient.calls), 2)
+        self.assertEqual(FakeClient.calls[1][1]["template"]["components"], [])
+        self.assertTrue(any("code=132000" in line for line in logs.output))
 
     async def test_french_trunk_zero_is_normalized(self):
         self.assertEqual(whatsapp.normalize_phone("+330612345678"), "33612345678")
