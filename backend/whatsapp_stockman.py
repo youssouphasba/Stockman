@@ -942,7 +942,16 @@ class WhatsAppStockmanService:
                 "messaging_limit_tier": None,
                 "templates": [{**item, "meta_status": None} for item in local_templates],
             }
-        by_name = {str(item.get("name")): item for item in remote if isinstance(item, dict)}
+        # Un même nom existe en fr et en en : apparier par nom seul écrasait
+        # une langue par l'autre et masquait un éventuel fr_FR chez Meta.
+        by_name_language = {
+            (str(item.get("name")), str(item.get("language"))): item
+            for item in remote if isinstance(item, dict)
+        }
+        languages_by_name = {}
+        for item in remote:
+            if isinstance(item, dict):
+                languages_by_name.setdefault(str(item.get("name")), []).append(str(item.get("language")))
         return {
             "available": True,
             "reason": None,
@@ -954,9 +963,12 @@ class WhatsAppStockmanService:
             "templates": [
                 {
                     **item,
-                    "meta_status": (by_name.get(item["name"]) or {}).get("status"),
-                    "meta_category": (by_name.get(item["name"]) or {}).get("category"),
-                    "meta_quality_score": (by_name.get(item["name"]) or {}).get("quality_score"),
+                    "meta_status": (by_name_language.get((item["name"], item["language"])) or {}).get("status"),
+                    "meta_category": (by_name_language.get((item["name"], item["language"])) or {}).get("category"),
+                    "meta_quality_score": (by_name_language.get((item["name"], item["language"])) or {}).get("quality_score"),
+                    "meta_language": item["language"] if (item["name"], item["language"]) in by_name_language else None,
+                    "meta_languages": sorted(languages_by_name.get(item["name"]) or []),
+                    "language_match": (item["name"], item["language"]) in by_name_language,
                 }
                 for item in local_templates
             ],
@@ -1144,7 +1156,7 @@ class WhatsAppStockmanService:
             )
         return converted, "note-vocale.ogg", "audio/ogg"
 
-    async def _post_message(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    async def _post_message(self, payload: Dict[str, Any], _language_retry: bool = False) -> Dict[str, Any]:
         config = self.config()
         url = (
             f"https://graph.facebook.com/{config['graph_version']}/"
@@ -1175,6 +1187,18 @@ class WhatsAppStockmanService:
             # du modèle réellement approuvé, par exemple), renvoyer une fois
             # sans composant bouton plutôt que perdre la bienvenue.
             components = template.get("components") or []
+            # 132001 : modèle absent sous ce code langue exact chez Meta
+            # (fr approuvé en fr_FR, ou en approuvé en en_US). Réessayer une
+            # fois avec le code régional plutôt que perdre le message.
+            sent_language = (template.get("language") or {}).get("code")
+            alternate_language = {"fr": "fr_FR", "en": "en_US"}.get(sent_language)
+            if exc.code == 132001 and alternate_language and not _language_retry:
+                retry = {**payload, "template": {**template, "language": {"code": alternate_language}}}
+                logger.warning(
+                    "Meta WhatsApp retry language %s -> %s template=%s",
+                    sent_language, alternate_language, template.get("name"),
+                )
+                return await self._post_message(retry, _language_retry=True)
             if exc.code in (132000, 132012, 132018) and any(c.get("type") == "button" for c in components):
                 retry = {**payload, "template": {**template, "components": [c for c in components if c.get("type") != "button"]}}
                 logger.warning("Meta WhatsApp retry without button template=%s", template.get("name"))
