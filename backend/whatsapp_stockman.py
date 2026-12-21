@@ -607,6 +607,22 @@ class WhatsAppWindowClosed(Exception):
     """Réponse libre impossible hors fenêtre de 24 heures."""
 
 
+class MetaWhatsAppError(RuntimeError):
+    """Erreur Meta structurée, sans jeton ni numéro complet dans le journal."""
+
+    def __init__(self, status_code, error):
+        self.status_code = status_code
+        self.code = error.get("code")
+        self.subcode = error.get("error_subcode")
+        self.details = str(error.get("error_data", {}).get("details") or "")[:500] if isinstance(error.get("error_data"), dict) else ""
+        self.trace_id = error.get("fbtrace_id")
+        message = str(error.get("message") or "erreur Meta")[:300]
+        super().__init__(
+            f"Meta WhatsApp {status_code}: code={self.code} subcode={self.subcode} "
+            f"{message} details={self.details} fbtrace_id={self.trace_id}".strip()
+        )
+
+
 class WhatsAppStockmanService:
     def __init__(
         self,
@@ -632,7 +648,7 @@ class WhatsAppStockmanService:
             "access_token": (os.environ.get("WHATSAPP_STOCKMAN_ACCESS_TOKEN") or "").strip(),
             "app_secret": (os.environ.get("WHATSAPP_STOCKMAN_APP_SECRET") or "").strip(),
             "verify_token": (os.environ.get("WHATSAPP_STOCKMAN_VERIFY_TOKEN") or "").strip(),
-            "graph_version": (os.environ.get("WHATSAPP_STOCKMAN_GRAPH_VERSION") or "v21.0").strip(),
+            "graph_version": (os.environ.get("WHATSAPP_STOCKMAN_GRAPH_VERSION") or "v25.0").strip(),
             "display_number": (os.environ.get("WHATSAPP_STOCKMAN_DISPLAY_NUMBER") or "").strip(),
             "business_account_id": (
                 os.environ.get("WHATSAPP_STOCKMAN_BUSINESS_ACCOUNT_ID")
@@ -835,7 +851,7 @@ class WhatsAppStockmanService:
             return None
         parsed = urlparse(action_url)
         token = (parse_qs(parsed.query).get("t") or [None])[0]
-        return token or quote(action_url, safe="")
+        return quote(token, safe="-._~") if token else quote(action_url, safe="")
 
     def build_template_payload(
         self,
@@ -849,7 +865,7 @@ class WhatsAppStockmanService:
         params = []
         for key in spec["params"]:
             if key == "name":
-                params.append({"type": "text", "text": (user_doc.get("name") or "cher commerçant")[:60]})
+                params.append({"type": "text", "text": re.sub(r"\s+", " ", str(user_doc.get("name") or "cher commerçant")).strip()[:60]})
         if params:
             components.append({"type": "body", "parameters": params})
         suffix = self._button_suffix(self._action_url(scenario, user_doc, milestone))
@@ -1146,10 +1162,24 @@ class WhatsAppStockmanService:
             data = {"raw": getattr(response, "text", "")[:500]}
         if response.status_code >= 400:
             error = (data or {}).get("error") or {}
-            raise RuntimeError(
-                f"Meta WhatsApp {response.status_code}: "
-                f"{error.get('code') or ''} {error.get('message') or data}".strip()
+            exc = MetaWhatsAppError(response.status_code, error)
+            template = payload.get("template") or {}
+            logger.warning(
+                "Meta WhatsApp error status=%s code=%s subcode=%s details=%s fbtrace_id=%s "
+                "template=%s language=%s components=%s",
+                exc.status_code, exc.code, exc.subcode, exc.details, exc.trace_id,
+                template.get("name"), (template.get("language") or {}).get("code"),
+                [c.get("type") for c in template.get("components") or []],
             )
+            # Repli : si Meta rejette les paramètres (bouton dynamique absent
+            # du modèle réellement approuvé, par exemple), renvoyer une fois
+            # sans composant bouton plutôt que perdre la bienvenue.
+            components = template.get("components") or []
+            if exc.code in (132000, 132012, 132018) and any(c.get("type") == "button" for c in components):
+                retry = {**payload, "template": {**template, "components": [c for c in components if c.get("type") != "button"]}}
+                logger.warning("Meta WhatsApp retry without button template=%s", template.get("name"))
+                return await self._post_message(retry)
+            raise exc
         return data or {}
 
     async def send_template(
@@ -1227,7 +1257,7 @@ class WhatsAppStockmanService:
         except Exception as exc:
             await self.db.whatsapp_deliveries.update_one(
                 {"_id": delivery_id},
-                {"$set": {"status": "failed", "error": str(exc)[:500], "updated_at": _now()}},
+                {"$set": {"status": "failed", "error": str(exc)[:500], "meta_error_code": getattr(exc, "code", None), "meta_error_subcode": getattr(exc, "subcode", None), "updated_at": _now()}},
             )
             if self.admin_alert:
                 try:
