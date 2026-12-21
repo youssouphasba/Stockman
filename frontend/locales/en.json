@@ -4594,7 +4594,7 @@
     "premium_debloque": "Premium unlocked",
     "verrouille": "Locked",
     "apercu_avant_achat": "Preview before purchase",
-    "studio_premium_aide": "Basic templates included. Premium templates: preview with your real products, then purchase and subscription. Price to be defined.",
+    "studio_premium_aide": "Basic templates included. Premium by trade: 5 distinct styles per type, free colours for every template, preview with your real products, then purchase and subscription. Price to be defined.",
     "prochaine_etape_prix": "Next step: purchase then subscription. Price to be defined; no payment requested yet.",
     "prochaine_etape_achat": "Next step: purchase the template, then subscribe.",
     "prochaine_etape_abonnement": "Purchase complete. Next step: activate the template subscription.",
@@ -4619,7 +4619,8 @@
     "choose_model_message": "A draft is created with your texts, logo and color. The public site only changes when you publish.",
     "custom_color_label": "{{label}}: custom color in #RRGGBB format",
     "preview_model": "Preview the {{name}} template",
-    "choose_model": "Choose the {{name}} template"
+    "choose_model": "Choose the {{name}} template",
+    "studio_recherche": "Search a trade or style"
   },
   "ecommerce_domain": {
     "modifier_le_prefixe": "Change your shop prefix",

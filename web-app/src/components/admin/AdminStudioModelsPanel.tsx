@@ -13,6 +13,9 @@ type StudioModel = {
     plans: string[];
     tier: 'basic' | 'premium';
     category: string;
+    category_label?: string;
+    style_family?: string;
+    style_signature?: string;
     commercial_model: string;
     price_status: string;
     price: null;
@@ -23,6 +26,7 @@ type StudioCatalog = {
     price_status: string;
     price: null;
     models: StudioModel[];
+    categories?: Array<{ id: string; label: string; target_styles: number; delivered_styles: number; remaining_styles: number; complete: boolean }>;
 };
 
 const PLANS = [
@@ -35,6 +39,7 @@ export default function AdminStudioModelsPanel({ showToast }: { showToast: (mess
     const [catalog, setCatalog] = useState<StudioCatalog | null>(null);
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [query, setQuery] = useState('');
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -84,7 +89,7 @@ export default function AdminStudioModelsPanel({ showToast }: { showToast: (mess
                     <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-400">
                         Les modèles basiques sont inclus. Les modèles premium par métier restent verrouillés,
                         avec aperçu avant achat, puis déblocage par achat et abonnement.
-                        Prix premium à déterminer : aucun montant n’est affiché ni pré-rempli.
+                        Objectif : 5 styles distincts par type de commerce, couleurs libres pour chaque modèle. Prix premium à déterminer : aucun montant n’est affiché ni pré-rempli.
                     </p>
                 </div>
                 <Button variant="primary" size="md" onClick={() => void load()} disabled={loading || saving}>
@@ -108,14 +113,26 @@ export default function AdminStudioModelsPanel({ showToast }: { showToast: (mess
                         </span>
                     </label>
 
+                    <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher un métier ou un style" aria-label="Rechercher un modèle Studio" className="mt-4 min-h-11 w-full rounded-2xl border border-white/10 bg-white/5 px-4 text-sm text-white placeholder:text-slate-500" />
+                    {!!catalog.categories?.length && (
+                        <div className="mt-4 flex flex-wrap gap-2" aria-label="Avancement du catalogue Studio">
+                            {catalog.categories.map((category) => (
+                                <span key={category.id} className={`rounded-full px-2.5 py-1 text-xs font-bold ${category.complete ? 'bg-emerald-500/15 text-emerald-200' : 'bg-white/5 text-slate-300'}`}>
+                                    {category.label} · {category.delivered_styles}/{category.target_styles}
+                                </span>
+                            ))}
+                        </div>
+                    )}
                     {(['basic', 'premium'] as const).map((tier) => (
                         <div key={tier} className="mt-6">
                             <h4 className="text-xs font-black uppercase tracking-wider text-slate-300">
                                 {tier === 'premium' ? 'Premium par métier · verrouillés sans droit' : 'Basiques · inclus'}
                             </h4>
                             <div className="mt-3 grid gap-3 lg:grid-cols-2">
-                                {catalog.models.filter((model) => model.tier === tier).map((model) => (
-                                    <article key={model.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                                {catalog.models.filter((model) => model.tier === tier && (!query.trim() || `${model.name} ${model.category_label || model.category} ${model.description}`.toLocaleLowerCase('fr').includes(query.trim().toLocaleLowerCase('fr')))).map((model, modelIndex, tierModels) => (
+                                    <React.Fragment key={model.id}>
+                                    {tier === 'premium' && (modelIndex === 0 || tierModels[modelIndex - 1].category !== model.category) && <h5 className="mt-2 text-sm font-black text-white lg:col-span-2">{model.category_label || model.category} · {tierModels.filter((item) => item.category === model.category).length} styles</h5>}
+                                    <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <h5 className="font-black text-white">{model.name}</h5>
                                             <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-xs font-bold text-slate-200">
@@ -123,7 +140,7 @@ export default function AdminStudioModelsPanel({ showToast }: { showToast: (mess
                                                 {model.tier === 'premium' ? 'Premium · prix à déterminer' : 'Inclus'}
                                             </span>
                                             {model.category !== 'general' && (
-                                                <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-bold text-primary">{model.category}</span>
+                                                <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-bold text-primary">{model.category_label || model.category}</span>
                                             )}
                                         </div>
                                         <p className="mt-1 text-sm leading-6 text-slate-400">{model.description}</p>
@@ -159,6 +176,7 @@ export default function AdminStudioModelsPanel({ showToast }: { showToast: (mess
                                             <p className="mt-1 text-xs text-slate-500">Stockman Basic reste toujours disponible pour les sites existants.</p>
                                         )}
                                     </article>
+                                    </React.Fragment>
                                 ))}
                             </div>
                         </div>

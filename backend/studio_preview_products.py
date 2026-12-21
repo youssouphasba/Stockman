@@ -144,6 +144,60 @@ DEMO_SETS: Dict[str, List[tuple]] = {
         ("Sculpture", "Décoration", 79.90), ("Coffret cadeau", "Coffrets", 44.90),
         ("Bracelet", "Bijoux", 19.90), ("Objet en bois", "Décoration", 39.90),
     ],
+    "bambinerie": [
+        ("Body naissance", "Naissance · 0-3 mois", 12.90), ("Pyjama bébé", "Vêtements · 3-6 mois", 16.90),
+        ("Biberon anti-colique", "Puériculture", 9.90), ("Gigoteuse", "Sommeil", 34.90),
+        ("Doudou", "Cadeaux de naissance", 14.90), ("Tapis d'éveil", "Éveil", 39.90),
+        ("Couches taille 1", "Hygiène", 11.90), ("Coffret naissance", "Cadeaux de naissance", 44.90),
+    ],
+    "enfants": [
+        ("Puzzle en bois", "Jouets · 3 ans et plus", 18.90), ("Voiture miniature", "Jouets", 9.90),
+        ("Livre illustré", "Lecture", 12.90), ("Sac à dos enfant", "École", 24.90),
+        ("Jeu de construction", "Éveil", 29.90), ("Peluche", "Cadeaux", 19.90),
+        ("Kit créatif", "Créativité", 16.90), ("Ballon", "Plein air", 14.90),
+    ],
+    "sport": [
+        ("Chaussures de course", "Course", 79.90), ("Tapis de yoga", "Fitness", 29.90),
+        ("Haltères", "Musculation", 39.90), ("Ballon de football", "Sports collectifs", 24.90),
+        ("Sac de sport", "Accessoires", 34.90), ("Gourde isotherme", "Accessoires", 16.90),
+        ("Veste de pluie", "Plein air", 59.90), ("Corde à sauter", "Fitness", 12.90),
+    ],
+    "bijouterie": [
+        ("Collier pendentif", "Colliers", 89.00), ("Bracelet fin", "Bracelets", 59.00),
+        ("Boucles d'oreilles", "Boucles", 49.00), ("Bague", "Bagues", 79.00),
+        ("Montre", "Montres", 129.00), ("Coffret cadeau", "Cadeaux", 99.00),
+        ("Chaîne", "Colliers", 69.00), ("Bracelet personnalisable", "Personnalisation", 74.00),
+    ],
+    "fleuriste": [
+        ("Bouquet du jour", "Bouquets", 34.90), ("Roses", "Fleurs fraîches", 29.90),
+        ("Plante d'intérieur", "Plantes", 24.90), ("Composition mariage", "Événements", 79.90),
+        ("Fleurs séchées", "Décoration", 19.90), ("Vase", "Accessoires", 16.90),
+        ("Couronne florale", "Événements", 44.90), ("Abonnement fleurs", "Abonnements", 39.90),
+    ],
+    "boucherie": [
+        ("Bœuf à griller", "Bœuf", 18.90), ("Poulet fermier", "Volaille", 12.90),
+        ("Agneau", "Agneau", 21.90), ("Brochettes marinées", "Préparations", 14.90),
+        ("Poisson du jour", "Poissonnerie", 16.90), ("Crevettes", "Fruits de mer", 19.90),
+        ("Merguez", "Préparations", 11.90), ("Plateau barbecue", "Plateaux", 34.90),
+    ],
+    "cafe": [
+        ("Café en grains", "Cafés", 14.90), ("Espresso", "Boissons", 2.50),
+        ("Cappuccino", "Boissons", 4.50), ("Thé en vrac", "Thés", 9.90),
+        ("Croissant", "Douceurs", 1.60), ("Gâteau du jour", "Douceurs", 5.90),
+        ("Tasse artisanale", "Accessoires", 12.90), ("Abonnement café", "Abonnements", 24.90),
+    ],
+    "librairie": [
+        ("Roman nouveauté", "Livres", 19.90), ("Bande dessinée", "Bandes dessinées", 14.90),
+        ("Carnet", "Papeterie", 9.90), ("Stylo", "Écriture", 6.90),
+        ("Livre jeunesse", "Jeunesse", 12.90), ("Agenda", "Papeterie", 16.90),
+        ("Marque-page", "Accessoires", 4.90), ("Coffret lecture", "Cadeaux", 34.90),
+    ],
+    "animalerie": [
+        ("Croquettes chien", "Chien", 34.90), ("Alimentation chat", "Chat", 24.90),
+        ("Laisse", "Accessoires", 14.90), ("Jouet pour chien", "Jouets", 9.90),
+        ("Litière", "Chat", 12.90), ("Aquarium", "Poissons", 79.90),
+        ("Graines oiseaux", "Oiseaux", 8.90), ("Panier animal", "Confort", 29.90),
+    ],
     "autre": [
         ("Produit signature", "Sélection", 24.90), ("Produit essentiel", "Sélection", 14.90),
         ("Accessoire", "Accessoires", 9.90), ("Coffret", "Coffrets", 39.90),
@@ -153,10 +207,29 @@ DEMO_SETS: Dict[str, List[tuple]] = {
 }
 
 
+# Catégorie Studio -> jeu de démonstration. Le métier du modèle choisi prime
+# toujours sur le type du compte : un aperçu électronique montre de
+# l'électronique, même depuis un compte restaurant.
+MODEL_CATEGORY_DEMO_SECTORS: Dict[str, str] = {
+    "restaurant": "restaurant", "fast_food": "fast_food", "electronique": "electronique",
+    "epicerie": "epicerie", "supermarche": "supermarche", "vetements": "vetements",
+    "mode": "vetements", "boulangerie": "boulangerie", "cosmetiques": "cosmetiques",
+    "cosmetique": "cosmetiques", "pharmacie": "pharmacie", "quincaillerie": "quincaillerie",
+    "bambinerie": "bambinerie", "enfants": "enfants", "sport": "sport",
+    "bijouterie": "bijouterie", "fleuriste": "fleuriste", "boucherie": "boucherie",
+    "cafe": "cafe", "librairie": "librairie", "papeterie": "papeterie",
+    "animalerie": "animalerie", "automobile": "automobile", "grossiste": "grossiste",
+    "traiteur": "traiteur", "boissons": "boissons", "couture": "couture",
+    "savonnerie": "savonnerie", "menuiserie": "menuiserie", "imprimerie": "imprimerie",
+    "forge": "forge", "artisanat": "artisanat",
+}
+
+
 def preview_sector(business_type: Any, model_category: Optional[str] = None) -> str:
     """Métier du modèle premium d'abord, sinon type de commerce du compte."""
-    if model_category == "restaurant":
-        return "restaurant"
+    sector = MODEL_CATEGORY_DEMO_SECTORS.get(str(model_category or ""))
+    if sector:
+        return sector
     return normalize_sector(str(business_type or ""))
 
 

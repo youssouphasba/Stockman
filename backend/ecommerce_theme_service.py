@@ -46,6 +46,7 @@ from ecommerce_themes import (
     iter_media_values,
     legacy_account_values,
     resolve_model,
+    studio_catalog_state,
     theme_identity,
     validate_theme_document,
 )
@@ -577,8 +578,9 @@ class EcommerceThemeService:
             "capabilities": {key: bool(value) for key, value in capabilities.items()},
             "model": {"id": model["id"], "name": model["name"], "version": model["version"]},
             "models": await self._catalog_models(live, plan, published_document["model_id"], draft["document"]["model_id"] if draft else None),
+            "studio_categories": studio_catalog_state(self.contract),
             "fields": guided_field_descriptors(edited, self.contract),
-            # Styles prêts à l'emploi du modèle : ils ne touchent jamais à la couleur de marque.
+            # Styles prêts à l'emploi du modèle : points de départ, ils ne touchent jamais aux couleurs du commerçant.
             "presets": copy.deepcopy(model.get("presets", [])),
             # Catégories et produits réels du catalogue, proposés dans les réglages.
             "categories": await self._categories(live),

@@ -132,13 +132,50 @@ def model_studio(model_id: str, contract: Mapping[str, Any] = CONTRACT) -> Dict[
     model = contract["models"].get(model_id) or {}
     studio = model.get("studio") if isinstance(model.get("studio"), Mapping) else {}
     premium = studio.get("tier") == "premium"
+    category = studio.get("category") or "general"
+    categories = contract.get("studio_categories") if isinstance(contract.get("studio_categories"), Mapping) else {}
+    category_spec = categories.get(category) if isinstance(categories.get(category), Mapping) else {}
     return {
         "tier": "premium" if premium else "basic",
-        "category": studio.get("category") or "general",
+        "category": category,
+        "category_label": category_spec.get("label") or category,
+        "style_signature": studio.get("style_signature") or "basic",
+        "style_family": studio.get("style_family") or "basic",
         "commercial_model": "purchase_then_subscription" if premium else "included",
         "price_status": "to_be_defined" if premium else "included",
         "price": None,
     }
+
+
+def studio_catalog_state(contract: Mapping[str, Any] = CONTRACT) -> List[Dict[str, Any]]:
+    """État exact du Studio par type : cible de cinq styles premium distincts.
+
+    Une variante de couleur ou un preset ne compte jamais comme un modèle.
+    Seuls les modèles premium du contrat comptent dans ``delivered``.
+    """
+    categories = contract.get("studio_categories") if isinstance(contract.get("studio_categories"), Mapping) else {}
+    counts: Dict[str, int] = {}
+    for model in contract.get("models", {}).values():
+        studio = model.get("studio") if isinstance(model, Mapping) else None
+        if isinstance(studio, Mapping) and studio.get("tier") == "premium":
+            category = str(studio.get("category") or "general")
+            counts[category] = counts.get(category, 0) + 1
+    result = []
+    for category, spec in categories.items():
+        spec = spec if isinstance(spec, Mapping) else {}
+        target = int(spec.get("target_styles") or 5)
+        delivered = counts.get(category, 0)
+        result.append({
+            "id": category,
+            "category": category,
+            "label": spec.get("label") or category,
+            "demo_sector": spec.get("demo_sector") or category,
+            "target_styles": target,
+            "delivered_styles": delivered,
+            "remaining_styles": max(0, target - delivered),
+            "complete": delivered >= target,
+        })
+    return result
 
 
 def entitlement_is_active(entitlement: Any) -> bool:
@@ -720,7 +757,9 @@ def theme_identity(document: Mapping[str, Any], account_doc: Mapping[str, Any]) 
     """Valeurs réelles du commerçant reprises lors d'un changement de modèle : aucun contenu inventé."""
     identity: Dict[str, Any] = {}
     global_settings = document.get("global_settings", {})
-    for key in ("site_name", "brand_color", "logo_asset_id"):
+    # Les couleurs sont libres pour chaque modèle : un changement de style ne
+    # remplace ni la couleur de marque ni la couleur secondaire du commerçant.
+    for key in ("site_name", "brand_color", "secondary_color", "logo_asset_id"):
         if global_settings.get(key):
             identity[key] = global_settings[key]
     legacy = _home_section(document, "legacy-storefront")
@@ -782,7 +821,7 @@ def instantiate_model(model_id: str, identity: Mapping[str, Any], contract: Mapp
         return validate_theme_document(document, contract)
 
     global_settings: Dict[str, Any] = copy.deepcopy(model.get("global_defaults", {}))
-    for key in ("site_name", "brand_color", "logo_asset_id"):
+    for key in ("site_name", "brand_color", "secondary_color", "logo_asset_id"):
         _put(global_settings, contract["global_settings"], key, identity.get(key))
     pages = []
     for page in model["pages"]:

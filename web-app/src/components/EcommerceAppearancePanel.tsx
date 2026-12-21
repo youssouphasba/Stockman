@@ -59,6 +59,7 @@ export default function EcommerceAppearancePanel({
     const [mediaCache, setMediaCache] = useState<Record<string, ThemeMediaItem>>({});
     const [editorOpen, setEditorOpen] = useState(false);
     const [modelsOpen, setModelsOpen] = useState(false);
+    const [modelQuery, setModelQuery] = useState('');
     const [aiPrompt, setAiPrompt] = useState('');
     const [aiExtractLogo, setAiExtractLogo] = useState(true);
     const [aiBusy, setAiBusy] = useState(false);
@@ -248,7 +249,8 @@ export default function EcommerceAppearancePanel({
                     {capabilities?.change_model && state.models.length > 1 && modelsOpen && (
                         <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
                             <p className="text-sm font-black text-white">Studio Stockman</p>
-                            <p className="mt-1 text-sm leading-6 text-slate-400">Modèles basiques inclus. Modèles premium par métier : aperçu avec vos vrais produits, puis déblocage par achat et abonnement. Prix premium à déterminer.</p>
+                            <p className="mt-1 text-sm leading-6 text-slate-400">Modèles basiques inclus. Modèles premium par métier : 5 styles distincts par type, couleurs libres pour chaque modèle, aperçu avec vos vrais produits, puis déblocage par achat et abonnement. Prix premium à déterminer.</p>
+                            <input type="search" value={modelQuery} onChange={(e) => setModelQuery(e.target.value)} placeholder="Rechercher un métier ou un style (restaurant, bambinerie, mode...)" className={`${inputClass} mt-3 w-full`} aria-label="Rechercher un modèle Studio" />
                             {([
                                 ['basic', 'Inclus dans Stockman'],
                                 ['premium', 'Premium par métier'],
@@ -256,11 +258,13 @@ export default function EcommerceAppearancePanel({
                                 <div key={tier} className="mt-5">
                                     <p className="text-xs font-black uppercase tracking-wider text-slate-300">{label}</p>
                                     <div className="mt-3 grid gap-3 md:grid-cols-2">
-                                        {state.models.filter((model) => (model.tier || 'basic') === tier).map((model) => {
+                                        {state.models.filter((model) => (model.tier || 'basic') === tier && (!modelQuery.trim() || `${model.name} ${model.category_label || ''} ${model.description}`.toLocaleLowerCase('fr').includes(modelQuery.trim().toLocaleLowerCase('fr')))).map((model, modelIndex, tierModels) => {
                                             const current = model.id === state.model.id;
                                             const locked = model.locked === true || model.can_choose === false;
                                             return (
-                                                <div key={model.id} className={`flex flex-col rounded-2xl border p-4 ${current ? 'border-primary bg-primary/10' : 'border-white/10 bg-white/5'}`}>
+                                                <React.Fragment key={model.id}>
+                                                {tier === 'premium' && (modelIndex === 0 || tierModels[modelIndex - 1].category !== model.category) && <p className="mt-2 text-sm font-black text-white md:col-span-2">{model.category_label || model.category} · {tierModels.filter((item) => item.category === model.category).length} styles</p>}
+                                                <div className={`flex flex-col rounded-2xl border p-4 ${current ? 'border-primary bg-primary/10' : 'border-white/10 bg-white/5'}`}>
                                                     <p className="flex flex-wrap items-center gap-2 text-base font-black text-white">
                                                         {model.name}
                                                         {model.tier === 'premium' ? (
@@ -268,6 +272,7 @@ export default function EcommerceAppearancePanel({
                                                                 {locked ? <Lock size={12} /> : <Unlock size={12} />}{locked ? 'Premium verrouillé' : 'Premium débloqué'}
                                                             </span>
                                                         ) : <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-bold text-emerald-200">Inclus</span>}
+                                                        {model.category_label && <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-bold text-slate-200">{model.category_label}</span>}
                                                         {model.published && <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-bold text-white">En ligne</span>}
                                                         {model.draft && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-bold text-white">Brouillon</span>}
                                                     </p>
@@ -300,6 +305,7 @@ export default function EcommerceAppearancePanel({
                                                         )}
                                                     </div>
                                                 </div>
+                                                </React.Fragment>
                                             );
                                         })}
                                     </div>

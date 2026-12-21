@@ -23,6 +23,7 @@ import { AccountButton, CustomerAccountProvider, ProductReviews } from './Custom
 import { collectionLinks, policyLinks, storefrontLinkBase } from './collections';
 import { hasCatalogSection, templatePage, templateSections } from './templates';
 import { usePathname } from 'next/navigation';
+import themeContract from '../lib/ecommerceThemeContract.json';
 
 const PREVIEW_UNAVAILABLE = "Cet aperçu a expiré ou n'existe pas. Créez-en un nouveau depuis Stockman.";
 const HEADING_SECTIONS = ['hero', 'catalog', 'contact'];
@@ -324,6 +325,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
         slug,
     };
     const name = siteDisplayName(settings, payload.site);
+    const modelStudio = (themeContract as { models?: Record<string, { studio?: { category?: string; style_signature?: string; style_family?: string } }> }).models?.[themeDocument.model_id]?.studio;
     const firstType = sections.find((section) => !section.hidden)?.type;
     const customTitle = currentPage?.kind === 'custom' && typeof currentPage.title === 'string' ? currentPage.title.trim() : '';
 
@@ -335,6 +337,9 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
             ref={setRoot}
             data-motion={motion}
             data-model={themeDocument.model_id}
+            data-category={modelStudio?.category || 'general'}
+            data-style={modelStudio?.style_family || 'basic'}
+            data-signature={modelStudio?.style_signature || 'basic'}
             className={`sf-root ${revealing ? 'sf-js' : ''} ${FONT_VARIABLES} min-h-screen bg-[var(--sf-bg)] text-[var(--sf-text)] antialiased [font-family:var(--sf-font-body)]`}
             style={{ ...tokens.style, ...fonts } as React.CSSProperties}
         >

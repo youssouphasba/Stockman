@@ -283,3 +283,22 @@
   from { transform: translate3d(0, -3.5%, 0) scale(1.1); }
   to { transform: translate3d(0, 3.5%, 0) scale(1.1); }
 }
+
+/* Familles de style Studio : la signature distingue chaque modèle, la famille
+   donne une grammaire visuelle (densité, titres, cartes) indépendante des
+   couleurs libres choisies par le commerçant. */
+.sf-root[data-style='immersive'] .sf-hero-title,
+.sf-root[data-style='immersive'] .sf-section-title { text-transform: uppercase; letter-spacing: -0.035em; }
+.sf-root[data-style='editorial'] .sf-section-title { font-weight: 550; letter-spacing: -0.015em; }
+.sf-root[data-style='compact'] .sf-section-title { letter-spacing: -0.02em; }
+.sf-root[data-style='catalogue'] .sf-section-title,
+.sf-root[data-style='technical'] .sf-section-title { text-transform: uppercase; letter-spacing: 0.04em; }
+.sf-root[data-style='gallery'] .sf-hero-title { letter-spacing: -0.04em; }
+.sf-root[data-style='market'] .sf-marquee-track { letter-spacing: 0.08em; text-transform: uppercase; }
+.sf-root[data-style='minimal'] .sf-section-title { font-weight: 500; letter-spacing: -0.03em; }
+.sf-root[data-style='heritage'] .sf-section-title { font-weight: 600; }
+.sf-root[data-style='playful'] .sf-hero-title,
+.sf-root[data-style='playful'] .sf-section-title { letter-spacing: -0.025em; }
+.sf-root[data-style='luxury'] .sf-hero-title,
+.sf-root[data-style='luxury'] .sf-section-title { letter-spacing: 0.02em; font-weight: 500; }
+.sf-root[data-style='service'] .sf-section-title { letter-spacing: -0.02em; }

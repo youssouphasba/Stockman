@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ecommerce_theme_service import EcommerceThemeService, ThemeServiceError  # noqa: E402
-from ecommerce_themes import CONTRACT, compute_theme_capabilities, model_access  # noqa: E402
+from ecommerce_themes import CONTRACT, compute_theme_capabilities, instantiate_model, model_access, studio_catalog_state, theme_identity  # noqa: E402
 from fake_mongo import FakeDatabase  # noqa: E402
 from studio_preview_products import (  # noqa: E402
     DEMO_SETS,
@@ -115,6 +115,53 @@ class StudioAccessTests(unittest.TestCase):
         for model in CONTRACT["models"].values():
             self.assertIsNone(model["studio"]["price"])
 
+    def test_five_distinct_premium_styles_per_delivered_type(self):
+        delivered = {"restaurant", "electronique", "epicerie", "mode", "bambinerie"}
+        by_category = {}
+        for model_id, model in CONTRACT["models"].items():
+            studio = model.get("studio") or {}
+            if studio.get("tier") == "premium":
+                by_category.setdefault(studio["category"], []).append((model_id, model))
+        self.assertEqual(set(by_category), delivered)
+        signatures = set()
+        for category, models in by_category.items():
+            self.assertEqual(len(models), 5, category)
+            home_sequences = set()
+            for model_id, model in models:
+                studio = model["studio"]
+                self.assertNotIn(studio["style_signature"], signatures)
+                signatures.add(studio["style_signature"])
+                home = next(page for page in model["pages"] if page["kind"] == "home")
+                sequence = tuple(section["type"] for section in home["sections"])
+                self.assertNotIn(sequence, home_sequences, model_id)
+                home_sequences.add(sequence)
+                for preset in model["presets"]:
+                    self.assertNotIn("brand_color", preset["settings"])
+                    self.assertNotIn("secondary_color", preset["settings"])
+
+    def test_catalog_state_reports_exact_remaining_types(self):
+        state = {item["id"]: item for item in studio_catalog_state(CONTRACT)}
+        self.assertEqual(len(state), 30)
+        for category in ("restaurant", "electronique", "epicerie", "mode", "bambinerie"):
+            self.assertEqual(state[category]["delivered_styles"], 5)
+            self.assertTrue(state[category]["complete"])
+        self.assertEqual(state["boulangerie"]["delivered_styles"], 0)
+        self.assertEqual(state["boulangerie"]["remaining_styles"], 5)
+        self.assertEqual(sum(item["delivered_styles"] for item in state.values()), 25)
+        self.assertEqual(sum(item["remaining_styles"] for item in state.values()), 125)
+
+    def test_free_colours_survive_model_change(self):
+        identity = {
+            "site_name": "Maison Awa", "brand_color": "#123456",
+            "secondary_color": "#ABCDEF",
+        }
+        document = instantiate_model("bambinerie-naissance", identity)
+        self.assertEqual(document["global_settings"]["brand_color"], "#123456")
+        self.assertEqual(document["global_settings"]["secondary_color"], "#ABCDEF")
+        carried = theme_identity(document, {})
+        self.assertEqual(carried["brand_color"], "#123456")
+        self.assertEqual(carried["secondary_color"], "#ABCDEF")
+
 
 class StudioPreviewProductTests(unittest.TestCase):
     def real(self, count):
@@ -153,6 +200,20 @@ class StudioPreviewProductTests(unittest.TestCase):
         self.assertEqual(result["demo_products"]["demo_count"], 8)
         self.assertIn("Burger signature", result["products"][0]["name"])
         self.assertGreater(result["products"][0]["selling_price"], 1000)
+
+    def test_model_category_demo_sets_for_new_types(self):
+        cases = {
+            "bambinerie": ("bambinerie", "Body naissance"),
+            "mode": ("vetements", "Chemise"),
+            "epicerie": ("epicerie", "Riz"),
+            "electronique": ("electronique", "Smartphone"),
+        }
+        for category, (sector, expected) in cases.items():
+            result = supplement_preview_products(
+                [], business_type="restaurant", model_category=category, currency="EUR",
+            )
+            self.assertEqual(result["demo_products"]["sector"], sector)
+            self.assertIn(expected, result["products"][0]["name"])
 
     def test_every_sector_has_a_demo_set(self):
         for sector, items in DEMO_SETS.items():

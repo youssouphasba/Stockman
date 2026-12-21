@@ -40,7 +40,7 @@ export type ThemePreset = { id: string; label: string; settings: Record<string, 
 
 export type ThemeModelSummary = {
   id: string; name: string; description: string; published: boolean; draft: boolean;
-  tier?: 'basic' | 'premium'; category?: string;
+  tier?: 'basic' | 'premium'; category?: string; category_label?: string; style_signature?: string; style_family?: string;
   commercial_model?: 'included' | 'purchase_then_subscription';
   price_status?: 'included' | 'to_be_defined'; price?: null;
   locked?: boolean; unlocked?: boolean; can_preview?: boolean; can_choose?: boolean;
@@ -90,6 +90,7 @@ export type ThemeState = {
   capabilities: ThemeCapabilitySet;
   model: { id: string; name: string; version: string };
   models: ThemeModelSummary[];
+  studio_categories?: Array<{ category: string; label: string; demo_sector: string; target_styles: number; delivered_styles: number; remaining_styles: number; complete: boolean }>;
   fields: ThemeField[];
   presets?: ThemePreset[];
   categories?: string[];
@@ -263,12 +264,12 @@ export function groupThemeFields(fields: ThemeField[]): ThemeFieldGroup[] {
 }
 
 // Applique un style prêt à l'emploi aux réglages globaux présents dans le formulaire. Les textes,
-// les images et la couleur de marque ne changent jamais.
+// les images et les couleurs du commerçant ne changent jamais : un preset est un point de départ, pas un modèle.
 export function applyThemePreset(fields: ThemeField[], values: ThemeValues, preset: ThemePreset): ThemeValues {
   const next = { ...values };
   for (const [key, value] of Object.entries(preset.settings || {})) {
     const field = fields.find((item) => item.scope === 'global' && item.key === key);
-    if (!field || key === 'brand_color' || typeof value !== 'string') continue;
+    if (!field || key === 'brand_color' || key === 'secondary_color' || typeof value !== 'string') continue;
     if (field.type === 'enum' && !field.options?.some((option) => option.value === value)) continue;
     next[field.id] = value;
   }
@@ -278,7 +279,7 @@ export function applyThemePreset(fields: ThemeField[], values: ThemeValues, pres
 // Style prêt à l'emploi correspondant exactement aux réglages actuels, s'il y en a un.
 export function activeThemePreset(fields: ThemeField[], values: ThemeValues, presets: ThemePreset[] | undefined): string | null {
   for (const preset of presets || []) {
-    const entries = Object.entries(preset.settings || {}).filter(([key]) => key !== 'brand_color' && fields.some((field) => field.scope === 'global' && field.key === key));
+    const entries = Object.entries(preset.settings || {}).filter(([key]) => key !== 'brand_color' && key !== 'secondary_color' && fields.some((field) => field.scope === 'global' && field.key === key));
     if (entries.length && entries.every(([key, value]) => values[`global.${key}`] === value)) return preset.id;
   }
   return null;

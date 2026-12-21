@@ -38,6 +38,7 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
   // Images importées pendant la session, affichées avant même l'enregistrement du brouillon.
   const [mediaCache, setMediaCache] = useState<Record<string, ThemeMediaItem>>({});
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [modelQuery, setModelQuery] = useState('');
   // Saisie en cours d'une couleur personnalisée, appliquée dès qu'elle forme un code valide.
   const [hexDrafts, setHexDrafts] = useState<Record<string, string>>({});
   const publishedRef = useRef(onPublished);
@@ -321,16 +322,19 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
             <View style={{ gap: Spacing.sm }}>
               <Text style={[styles.settingLabel, { fontSize: FontSize.sm, fontWeight: '700' }]}>{t('ecommerce_appearance.studio_stockman')}</Text>
               <Text style={styles.settingDesc}>{t('ecommerce_appearance.studio_premium_aide')}</Text>
+              <TextInput value={modelQuery} onChangeText={setModelQuery} placeholder={t('ecommerce_appearance.studio_recherche')} placeholderTextColor={colors.textSecondary || colors.text} accessibilityLabel={t('ecommerce_appearance.studio_recherche')} style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.md, padding: Spacing.sm, color: colors.text }} />
               {(['basic', 'premium'] as const).map((tier) => (
                 <View key={tier} style={{ gap: Spacing.sm }}>
                   <Text style={[styles.settingLabel, { fontSize: FontSize.xs, fontWeight: '800', textTransform: 'uppercase' }]}>
                     {t(tier === 'premium' ? 'ecommerce_appearance.modeles_premium' : 'ecommerce_appearance.modeles_inclus')}
                   </Text>
-                  {state.models.filter((model) => (model.tier || 'basic') === tier).map((model) => {
+                  {state.models.filter((model) => (model.tier || 'basic') === tier && (!modelQuery.trim() || `${model.name} ${model.category_label || ''} ${model.description}`.toLocaleLowerCase('fr').includes(modelQuery.trim().toLocaleLowerCase('fr')))).map((model, modelIndex, tierModels) => {
                     const current = model.id === currentModel;
                     const locked = model.locked === true || model.can_choose === false;
                     return (
-                      <View key={model.id} style={{ borderWidth: 1, borderColor: current ? colors.primary : colors.divider, borderRadius: BorderRadius.md, padding: Spacing.sm, gap: 6, backgroundColor: current ? colors.primary + '12' : 'transparent' }}>
+                      <React.Fragment key={model.id}>
+                      {tier === 'premium' && (modelIndex === 0 || tierModels[modelIndex - 1].category !== model.category) && <Text style={[styles.settingLabel, { fontSize: FontSize.sm, fontWeight: '800', marginTop: Spacing.sm }]}>{model.category_label || model.category} · {tierModels.filter((item) => item.category === model.category).length} styles</Text>}
+                      <View style={{ borderWidth: 1, borderColor: current ? colors.primary : colors.divider, borderRadius: BorderRadius.md, padding: Spacing.sm, gap: 6, backgroundColor: current ? colors.primary + '12' : 'transparent' }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                           <Text style={{ color: colors.text, fontSize: FontSize.md, fontWeight: '800' }}>{model.name}</Text>
                           <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '800' }}>
@@ -338,6 +342,7 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
                               ? t(locked ? 'ecommerce_appearance.premium_verrouille' : 'ecommerce_appearance.premium_debloque')
                               : t('ecommerce_appearance.inclus')}
                           </Text>
+                          {model.category_label && <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>{model.category_label}</Text>}
                           {model.published && <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>{t('ecommerce_appearance.en_ligne')}</Text>}
                           {model.draft && <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>{t('ecommerce_appearance.brouillon')}</Text>}
                         </View>
@@ -375,6 +380,7 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
                           )}
                         </View>
                       </View>
+                      </React.Fragment>
                     );
                   })}
                 </View>

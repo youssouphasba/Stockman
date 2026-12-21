@@ -83,7 +83,7 @@ from enterprise_access import (
     user_can_access_store,
     user_has_operational_access as shared_user_has_operational_access,
 )
-from ecommerce_themes import CONTRACT as THEME_CONTRACT, LEGACY_MODEL_ID, LEGACY_MODEL_NAME, THEME_SCHEMA_VERSION, compute_theme_capabilities, legacy_theme_identity, load_catalog_settings, model_studio, normalize_catalog_settings, resolve_model
+from ecommerce_themes import CONTRACT as THEME_CONTRACT, LEGACY_MODEL_ID, LEGACY_MODEL_NAME, THEME_SCHEMA_VERSION, compute_theme_capabilities, legacy_theme_identity, load_catalog_settings, model_studio, normalize_catalog_settings, resolve_model, studio_catalog_state
 from ecommerce_onboarding import EcommerceOnboarding, can_offer_setup
 from admin_message_links import AdminMessageActionLink, render_admin_message_email_actions
 from app_update_settings import (
@@ -26597,6 +26597,7 @@ def studio_catalog_admin_view(settings):
         "premium_sales_open": settings["premium_sales_open"],
         "price_status": "to_be_defined",
         "price": None,
+        "categories": studio_catalog_state(THEME_CONTRACT),
         "models": [
             {
                 "id": model_id,
