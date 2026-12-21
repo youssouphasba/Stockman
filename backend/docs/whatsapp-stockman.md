@@ -177,7 +177,9 @@ Admin → Support → WhatsApp Stockman Pro :
   marketing d'activation au total (3) ;
 - conversations avec non-lus, aide demandée, statut et fenêtre de 24 heures ;
 - réponse libre seulement dans la fenêtre ; hors fenêtre, choix du modèle
-  approuvé selon la situation et le type de compte, avec aperçu du texte exact
+  de relance manuelle selon la situation (support, vérification, produits,
+  première vente, boutique en ligne, livraison, paiement en ligne, inactivité,
+  avis, aide ; FR/EN, bouton deeplink vers l'écran adapté) et le type de compte, avec aperçu du texte exact
   avant envoi, validation du choix côté serveur ;
 - vocaux, images, vidéos, stickers et documents reçus téléchargés immédiatement
   chez Meta, conservés en stockage privé GridFS et lisibles ou téléchargeables

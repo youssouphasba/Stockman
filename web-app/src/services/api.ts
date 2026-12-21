@@ -3969,6 +3969,7 @@ export type WhatsAppStatus = {
 export type WhatsAppReopenTemplate = {
     scenario: string; label: string; name: string; language: string;
     category: string; body: string; button_label?: string | null;
+    deeplink_path?: string | null; manual?: boolean;
 };
 
 export type WhatsAppConversation = {

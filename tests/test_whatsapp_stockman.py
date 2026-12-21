@@ -597,16 +597,26 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
 class ReopenTemplateChoiceTests(unittest.TestCase):
     def test_situations_adapted_to_account_and_preview(self):
         shop = whatsapp.reopen_templates({"name": "Awa", "business_type": "epicerie"})
-        self.assertEqual([x["scenario"] for x in shop], [
-            "support_reopen", "welcome", "verification_reminder",
-            "add_first_products", "first_sale_reminder", "first_sale_done",
+        self.assertEqual([x["scenario"] for x in shop[:10]], [
+            "relance_support", "relance_verification", "relance_produits",
+            "relance_premiere_vente", "relance_boutique_en_ligne", "relance_livraison",
+            "relance_paiement_en_ligne", "relance_inactivite", "relance_avis", "relance_aide",
         ])
-        self.assertIn("Bonjour Awa", shop[2]["body"])
+        self.assertTrue(all(x["manual"] and x["button_label"] and x["deeplink_path"] for x in shop[:10]))
+        self.assertEqual(shop[4]["deeplink_path"], "ecommerce")
+        self.assertIn("Bonjour Awa", shop[1]["body"])
         restaurant = whatsapp.reopen_templates({"name": "Moussa", "business_type": "restaurant"})
         self.assertIn("add_first_dishes", [x["scenario"] for x in restaurant])
         self.assertNotIn("add_first_products", [x["scenario"] for x in restaurant])
         supplier = whatsapp.reopen_templates({"name": "Fatou", "role": "supplier"})
         self.assertIn("publish_supplier_catalog", [x["scenario"] for x in supplier])
+
+    def test_manual_relance_english_catalog(self):
+        catalog = {(x["scenario"], x["language"]): x for x in whatsapp.template_catalog()}
+        for scenario in ("relance_boutique_en_ligne", "relance_livraison", "relance_paiement_en_ligne"):
+            self.assertTrue(catalog[(scenario, "fr")]["button_label"])
+            self.assertTrue(catalog[(scenario, "en")]["button_label"])
+            self.assertIn("STOP", catalog[(scenario, "en")]["body"])
 
     def test_rejected_bakery_english_not_proposed(self):
         items = whatsapp.reopen_templates(

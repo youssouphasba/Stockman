@@ -498,7 +498,7 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
                                             <p className="whitespace-pre-wrap">{reopenTemplates.find((template) => template.scenario === reopenScenario)?.body}</p>
                                             {reopenTemplates.find((template) => template.scenario === reopenScenario)?.button_label ? (
                                                 <p className="mt-2 border-t border-white/30 pt-2 text-center font-bold">
-                                                    {reopenTemplates.find((template) => template.scenario === reopenScenario)?.button_label}
+                                                    {reopenTemplates.find((template) => template.scenario === reopenScenario)?.button_label} → écran {reopenTemplates.find((template) => template.scenario === reopenScenario)?.deeplink_path || 'conversation'}
                                                 </p>
                                             ) : null}
                                         </div>
