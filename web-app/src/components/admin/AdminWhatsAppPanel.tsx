@@ -88,6 +88,7 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
     const recorderRef = useRef<MediaRecorder | null>(null);
     const recordChunksRef = useRef<Blob[]>([]);
     const recordStreamRef = useRef<MediaStream | null>(null);
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
 
     const loadConversation = useCallback(async (conversationId: string) => {
         const detail = await adminApi.getWhatsAppConversation(conversationId);
@@ -438,20 +439,28 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
                             {windowOpen ? (
                                 <div className="mt-4 flex gap-2">
                                     <div className="flex flex-col gap-2 self-end">
-                                        <label className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-slate-900 p-2.5 text-slate-300 hover:text-white" title="Envoyer une image ou un fichier, 16 Mo maximum">
+                                        <input
+                                            ref={fileInputRef}
+                                            type="file"
+                                            className="hidden"
+                                            disabled={saving}
+                                            accept="image/jpeg,image/png,image/webp,audio/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+                                            onChange={(event) => {
+                                                const file = event.target.files?.[0];
+                                                event.target.value = '';
+                                                if (file) void sendMedia(file, file.name);
+                                            }}
+                                        />
+                                        <button
+                                            type="button"
+                                            disabled={saving}
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-slate-900 p-2.5 text-slate-300 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                            title="Envoyer une image ou un fichier, 16 Mo maximum"
+                                            aria-label="Envoyer une image ou un fichier"
+                                        >
                                             <Paperclip size={16} />
-                                            <input
-                                                type="file"
-                                                className="hidden"
-                                                disabled={saving}
-                                                accept="image/jpeg,image/png,image/webp,audio/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
-                                                onChange={(event) => {
-                                                    const file = event.target.files?.[0];
-                                                    event.target.value = '';
-                                                    if (file) void sendMedia(file, file.name);
-                                                }}
-                                            />
-                                        </label>
+                                        </button>
                                         <button
                                             type="button"
                                             onClick={() => void toggleRecording()}

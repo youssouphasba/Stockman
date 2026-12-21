@@ -4259,10 +4259,18 @@ export const admin = {
         );
     },
     getWhatsAppMediaBlob: async (storageId: string): Promise<Blob> => {
-        const response = await fetch(`${API_URL}/api/admin/whatsapp/media/${encodeURIComponent(storageId)}`, {
+        const mediaUrl = `${API_URL}/api/admin/whatsapp/media/${encodeURIComponent(storageId)}`;
+        const fetchOpts: RequestInit = {
             credentials: 'include',
             headers: IS_BROWSER ? { 'X-Stockman-Surface': 'web' } : undefined,
-        });
+        };
+        let response = await fetch(mediaUrl, fetchOpts);
+        if (response.status === 401) {
+            const refreshed = await refreshWithMutex();
+            if (refreshed) {
+                response = await fetch(mediaUrl, fetchOpts);
+            }
+        }
         if (!response.ok) {
             const error = await response.json().catch(() => ({ detail: 'Média WhatsApp illisible' }));
             throw new ApiError(typeof error.detail === 'string' ? error.detail : 'Média WhatsApp illisible', response.status);

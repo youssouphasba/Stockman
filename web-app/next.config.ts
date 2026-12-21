@@ -8,7 +8,8 @@ const contentSecurityPolicy = (frameAncestors: string) => [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com https://www.gstatic.com",
   "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com https://www.gstatic.com",
   "font-src 'self' https://fonts.gstatic.com",
-  "img-src 'self' data: https:",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: data:",
   "connect-src 'self' https://stockman-production-149d.up.railway.app https://*.googleapis.com https://*.firebaseio.com https://accounts.google.com wss://*.firebaseio.com",
   // La carte Denkma (choix de la position ou du point relais) s'affiche dans la vitrine.
   "frame-src 'self' https://stockman.pro https://accounts.google.com https://*.firebaseapp.com https://api.denkma.com",
@@ -69,7 +70,7 @@ const nextConfig: NextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           // Seule la carte Denkma intégrée peut demander la position, après accord du visiteur.
-          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(self "https://api.denkma.com")' },
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(self "https://api.denkma.com")' },
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
           { key: 'Content-Security-Policy', value: contentSecurityPolicy("'none'") },
         ],
