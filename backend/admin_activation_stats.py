@@ -327,6 +327,10 @@ def build_activation_report(
                 "last_login_at": iso(user.get("last_login_at") or user.get("first_login_at")),
                 "whatsapp_consent": bool((user.get("whatsapp_consent") or {}).get("accepted"))
                 and not (user.get("whatsapp_consent") or {}).get("opted_out_at"),
+                "signup_risk": {
+                    key: (user.get("signup_risk") or {}).get(key)
+                    for key in ("score", "level", "decision", "reasons", "reason_labels")
+                } if user.get("signup_risk") else None,
                 "relances": sorted(
                     delivery_history.get(user_id, []),
                     key=lambda row: row.get("sent_at") or "",

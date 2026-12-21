@@ -91,6 +91,8 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [howDidYouHear, setHowDidYouHear] = useState('');
+  const [website, setWebsite] = useState('');
+  const [formStartedAt] = useState(() => Date.now());
 
   // Sector dropdown state
   const [sectorOpen, setSectorOpen] = useState(false);
@@ -204,6 +206,8 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
         business_type: businessType,
         how_did_you_hear: howDidYouHear || undefined,
         signup_surface: 'web',
+        website,
+        form_started_at: formStartedAt,
       });
       setSuccess(true);
       onSuccess(response);
@@ -250,6 +254,9 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
             </div>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+              <div aria-hidden="true" className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden">
+                <label>Site web<input name="website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} /></label>
+              </div>
               {/* Country */}
               <div ref={countryRef} className="relative">
                 <label className={labelClass}>Pays</label>

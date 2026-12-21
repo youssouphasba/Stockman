@@ -137,6 +137,7 @@ export default function RegisterScreen() {
   const [showCountryModal, setShowCountryModal] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
   const [businessType, setBusinessType] = useState('');
+  const [formStartedAt] = useState(() => Date.now());
   const [showSectorModal, setShowSectorModal] = useState(false);
   const [sectorSearch, setSectorSearch] = useState('');
   const [howDidYouHear, setHowDidYouHear] = useState('');
@@ -250,6 +251,8 @@ export default function RegisterScreen() {
         selectedCountry.code,
         apiRole === 'shopkeeper' ? 'starter' : undefined,
         'mobile',
+        '',
+        formStartedAt,
       );
 
       if (registeredUser.required_verification === 'email' && !registeredUser.can_access_app) {
