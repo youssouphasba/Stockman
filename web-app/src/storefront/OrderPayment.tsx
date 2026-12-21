@@ -203,8 +203,9 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
         if (slug) writeStored(slug, order);
     }, [slug]);
 
-    // Lien de suivi reçu par e-mail : le jeton voyage dans le fragment, jamais
-    // envoyé au serveur ni gardé dans l'adresse après lecture. Aucun compte requis.
+    // Lien de suivi reçu par e-mail ou WhatsApp : le jeton voyage dans le
+    // fragment, jamais envoyé au serveur ni gardé dans l'adresse après
+    // lecture. Aucun compte requis, Boxtal comme Denkma.
     useEffect(() => {
         if (!enabled || !slug) return;
         const match = /^#suivi=([^.]+)\.(.+)$/.exec(window.location.hash);
@@ -237,6 +238,7 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
                     cancellationReason: state.cancellation_reason ?? null,
                     delivery: state.delivery ?? null,
                 });
+                setTrackingLinkOpened(true);
             } catch {
                 // Lien illisible ou réseau instable : la boutique reste affichée normalement.
             }
@@ -284,7 +286,8 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
 
     const orderId = placed?.orderId;
     const token = placed?.token;
-    const deliveryDone = !placed?.delivery || ['delivered', 'cancelled'].includes(placed.delivery.status || '');
+    const deliveryDone = !placed?.delivery
+        || ['delivered', 'cancelled'].includes(placed.delivery.stage || placed.delivery.status || '');
     const settled = !placed || CLOSED.includes(placed.orderStatus) || (placed.status === 'paid' && deliveryDone);
 
     // La confirmation de la boutique arrive toute seule ; rien n'est demandé tant que l'onglet est caché.
@@ -314,49 +317,6 @@ export function usePlacedOrder(slug: string, enabled: boolean) {
             document.removeEventListener('visibilitychange', refresh);
         };
     }, [merge, orderId, save, settled, slug, stripeReturn, omReturn, token]);
-
-    // Lien de suivi reçu par e-mail ou WhatsApp : le jeton voyage dans le
-    // fragment, jamais envoyé au serveur ni gardé dans l'adresse après
-    // lecture. Aucun compte requis pour suivre la commande Denkma.
-    useEffect(() => {
-        if (!enabled || !slug) return;
-        const match = /^#suivi=([^.]+)\.(.+)$/.exec(window.location.hash);
-        if (!match) return;
-        const [, linkedOrderId, linkedToken] = match;
-        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-        let stopped = false;
-        void (async () => {
-            try {
-                const response = await fetch(`/api/public/ecommerce/${slug}/orders/${linkedOrderId}/payment`, {
-                    headers: { 'X-Order-Token': linkedToken },
-                });
-                if (!response.ok || stopped) return;
-                const state = await response.json();
-                save({
-                    orderId: linkedOrderId,
-                    orderNumber: state.order_number || '',
-                    token: linkedToken,
-                    amountDue: typeof state.amount_due === 'number' ? state.amount_due : 0,
-                    currency: state.currency || 'XOF',
-                    method: state.method || 'other',
-                    status: state.status || 'awaiting',
-                    orderStatus: state.order_status || 'pending',
-                    refundStatus: state.refund_status ?? null,
-                    refundedAmountMinor: state.refunded_amount_minor ?? null,
-                    amountMinor: state.amount_minor ?? null,
-                    disputeStatus: state.dispute_status ?? null,
-                    stockReserved: state.stock_reserved ?? false,
-                    reservationExpiresAt: state.reservation_expires_at ?? null,
-                    cancellationReason: state.cancellation_reason ?? null,
-                    delivery: state.delivery ?? null,
-                });
-                setTrackingLinkOpened(true);
-            } catch {
-                // Lien illisible ou réseau instable : la boutique reste affichée normalement.
-            }
-        })();
-        return () => { stopped = true; };
-    }, [enabled, save, slug]);
 
     const declare = useCallback(async () => {
         // Une commande payée en ligne se confirme chez Stripe, jamais par une déclaration du client.
@@ -855,13 +815,13 @@ export function OrderPaymentPanel({ state, options, variant, format, preview, on
                 <p className={s.amount}>{amount}</p>
             </div>
 
-            <DenkmaCustomerTracking delivery={placed.delivery} />
             {state.omReturn === 'success' && placed.status !== 'paid' ? (
                 <p role="status" className={s.box}>Orange Money vous a ramené ici. Nous confirmons votre paiement : la confirmation s’affichera sur cette page toute seule, ne payez pas une deuxième fois.</p>
             ) : state.omReturn === 'cancelled' ? (
                 <p role="status" className={s.box}>Paiement Orange Money annulé : cette tentative n’a rien débité. Votre commande est gardée, vous pouvez réessayer.</p>
             ) : null}
-            {placed.delivery?.tracking_code || placed.delivery?.tracking_url ? (
+            <DenkmaCustomerTracking delivery={placed.delivery} />
+            {placed.delivery?.provider !== 'denkma' && (placed.delivery?.tracking_code || placed.delivery?.tracking_url) ? (
                 <div role="status" className={s.box}>
                     <p className="font-semibold">{placed.delivery.status === 'available_pickup'
                         ? 'Votre colis est disponible en point relais'

@@ -27,8 +27,6 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Mapping, Optional
 from ecommerce_payment import public_delivery
 
-import ecommerce_denkma_customer
-
 OTP_TTL = timedelta(minutes=10)
 OTP_MAX_ATTEMPTS = 5
 OTP_RESEND_COOLDOWN = timedelta(seconds=60)
@@ -459,7 +457,7 @@ class CustomerAccountsService:
     @staticmethod
     def order_view(order: Mapping[str, Any]) -> Dict[str, Any]:
         payment = order.get("payment") if isinstance(order.get("payment"), Mapping) else {}
-        view = {
+        return {
             "order_id": order.get("order_id"),
             "order_number": order.get("order_number"),
             "status": order.get("status"),
@@ -484,11 +482,6 @@ class CustomerAccountsService:
                 for item in (order.get("items") or []) if isinstance(item, Mapping)
             ],
         }
-        # Suivi Denkma assaini, comme sur la page commande sans compte ; hors
-        # livraison Denkma, le suivi déjà présent est conservé.
-        view["delivery"] = (
-            ecommerce_denkma_customer.public_tracking(order) or view.get("delivery"))
-        return view
 
     async def delete_account(self, customer: Mapping[str, Any]) -> None:
         """Effacement demandé par le client : compte, sessions et avis."""

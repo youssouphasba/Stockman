@@ -383,10 +383,14 @@ def merchant_view(order: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def public_delivery(order: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
-    """Suivi visible par le client sans compte, avec son jeton de commande.
-    Ni étiquette, ni prix transporteur, ni coordonnées internes."""
+    """Suivi visible par le client, selon le fournisseur de la commande :
+    Denkma assaini (étape, code, lien, relais) au Sénégal, Boxtal (statut,
+    numéro, lien, point relais) en France. Ni étiquette, ni prix
+    transporteur, ni coordonnées internes."""
     delivery = order.get("delivery") if isinstance(order.get("delivery"), Mapping) else {}
-    if not delivery or delivery.get("provider") not in ("boxtal", "denkma"):
+    if delivery.get("provider") == "denkma":
+        return ecommerce_denkma_customer.public_tracking(order)
+    if not delivery or delivery.get("provider") != "boxtal":
         return None
     tracking_url = str(delivery.get("tracking_url") or "").strip()
     parts = urlsplit(tracking_url)
@@ -408,7 +412,7 @@ def public_delivery(order: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
 def public_state(order: Mapping[str, Any]) -> Dict[str, Any]:
     """Ce que le client voit de sa commande sur la page de paiement."""
     payment = order.get("payment") or {}
-    state = {
+    return {
         "order_number": order.get("order_number"),
         "order_status": order.get("status"),
         "amount_due": order.get("amount_due") if order.get("amount_due") is not None else order.get("total_amount"),
@@ -433,11 +437,6 @@ def public_state(order: Mapping[str, Any]) -> Dict[str, Any]:
         "cancellation_reason": order.get("cancellation_reason"),
         "delivery": public_delivery(order),
     }
-    # Suivi Denkma assaini (étape, code, lien, relais) pour le client sans
-    # compte ; hors livraison Denkma, le suivi déjà présent est conservé.
-    state["delivery"] = (
-        ecommerce_denkma_customer.public_tracking(order) or state.get("delivery"))
-    return state
 
 
 class EcommercePaymentService:

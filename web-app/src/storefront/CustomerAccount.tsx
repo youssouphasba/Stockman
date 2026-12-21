@@ -30,7 +30,7 @@ export type StorefrontCustomer = {
 type CustomerOrder = {
     order_id: string; order_number: string; status: string; created_at?: string | null;
     currency?: string; amount_due?: number; total_amount?: number;
-    delivery?: { status?: string | null; tracking_code?: string | null; tracking_url?: string | null } | null;
+    delivery?: { provider?: string | null; status?: string | null; tracking_code?: string | null; tracking_url?: string | null } | null;
     items: { product_id: string; product_name?: string; variant_name?: string; quantity: number; total?: number }[];
 } & { delivery?: DenkmaCustomerDelivery | null };
 type OwnReview = {
@@ -317,19 +317,19 @@ function AccountDialog({ slug, customer, products, currency, onClose, setCustome
                                                 </li>
                                             ))}
                                         </ul>
-                                        {(order.delivery?.tracking_code || order.delivery?.tracking_url) && (
+                                        {order.delivery?.provider !== 'denkma' && (order.delivery?.tracking_code || order.delivery?.tracking_url) && (
                                             <p className="mt-3 text-sm">
                                                 {order.delivery.status === 'available_pickup' ? 'Colis disponible en point relais. ' : order.delivery.status === 'in_transit' ? 'Colis en route. ' : ''}
                                                 {order.delivery.tracking_code && <>Numéro de suivi : <strong>{order.delivery.tracking_code}</strong>{' '}</>}
                                                 {order.delivery.tracking_url && <a href={order.delivery.tracking_url} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">Suivre mon colis</a>}
                                             </p>
                                         )}
+                                        <DenkmaCustomerTracking delivery={order.delivery} compact />
                                         {order.status === 'delivered' && (
                                             <p className="mt-3 text-sm text-[var(--sf-muted,#64748b)]">
                                                 Commande livrée : vous pouvez laisser un avis depuis la fiche de chaque produit.
                                             </p>
                                         )}
-                                        <DenkmaCustomerTracking delivery={order.delivery} compact />
                                     </li>
                                 ))}</ul>
                             )}
