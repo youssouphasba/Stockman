@@ -37,6 +37,7 @@ import ScreenGuide from '../../components/ScreenGuide';
 import { GUIDES } from '../../constants/guides';
 import { useSync } from '../../contexts/SyncContext';
 import ContactSupportModal from '../../components/ContactSupportModal';
+import WhatsAppConsentCard from '../../components/WhatsAppConsentCard';
 import ChangePasswordModal from '../../components/ChangePasswordModal';
 import DeleteAccountModal from '../../components/DeleteAccountModal';
 import { disputes } from '../../services/api';
@@ -1081,6 +1082,7 @@ export default function SettingsScreen() {
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
         </TouchableOpacity>
+        <WhatsAppConsentCard />
       </SettingsAccordionSection>
 
       <SettingsAccordionSection

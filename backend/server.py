@@ -13068,8 +13068,8 @@ async def admin_ai_health_check(admin: User = Depends(require_admin_access)):
 # ===================== WHATSAPP STOCKMAN =====================
 # Numéro Stockman dédié, consentement explicite, modèles Meta hors fenêtre de
 # 24 heures, réponses libres dans la fenêtre, boîte support dans l'admin.
-# Interrupteur admin fermé par défaut : aucun envoi tant que le superadmin ne
-# l'active pas et que le numéro Meta n'est pas configuré côté serveur.
+# Interrupteur plateforme ouvert par défaut dès que le numéro Meta est
+# configuré côté serveur ; le superadmin peut le couper dans l'admin.
 
 class WhatsAppConsentRequest(BaseModel):
     accepted: bool
@@ -13123,6 +13123,11 @@ async def update_whatsapp_consent(data: WhatsAppConsentRequest, user: User = Dep
         source=data.source or "settings",
         phone=phone,
     )
+    if data.accepted:
+        # Opt-in explicite depuis Réglages → Support : bienvenue une seule
+        # fois (anti-doublon par scénario et jalon dans send_template).
+        user_doc["whatsapp_consent"] = consent
+        schedule_welcome_whatsapp(user_doc)
     return {"consent": consent}
 
 

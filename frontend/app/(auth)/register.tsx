@@ -132,7 +132,6 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
-  const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState<Country>(COUNTRIES[0]);
   const [showCountryModal, setShowCountryModal] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
@@ -250,7 +249,6 @@ export default function RegisterScreen() {
         selectedCountry.code,
         apiRole === 'shopkeeper' ? 'starter' : undefined,
         'mobile',
-        whatsappConsent,
       );
 
       if (registeredUser.required_verification === 'email' && !registeredUser.can_access_app) {
@@ -567,21 +565,6 @@ export default function RegisterScreen() {
                       </Text>
                     </Text>
                   </View>
-
-                  {(
-                    <View style={styles.checkRow}>
-                      <TouchableOpacity onPress={() => setWhatsappConsent((prev) => !prev)} accessibilityRole="checkbox" accessibilityState={{ checked: whatsappConsent }}>
-                        <Ionicons
-                          name={whatsappConsent ? 'checkbox-outline' : 'square-outline'}
-                          size={22}
-                          color={whatsappConsent ? colors.primary : colors.textMuted}
-                        />
-                      </TouchableOpacity>
-                      <Text style={styles.checkText}>
-                        {t('auth.register.whatsappConsent', "J'accepte de recevoir sur WhatsApp les messages de Stockman Pro liés à mon compte et à l'aide au démarrage. Je peux répondre STOP à tout moment.")}
-                      </Text>
-                    </View>
-                  )}
 
                   <TouchableOpacity style={[styles.button, loading && styles.buttonDisabled]} onPress={handleRegister} disabled={loading}>
                     {loading ? (

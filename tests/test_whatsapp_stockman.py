@@ -249,12 +249,26 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         )
         self.user["whatsapp_consent"] = consent
 
-    async def test_no_send_without_admin_switch_or_consent(self):
-        result = await self.service.send_template(self.user, "welcome", "account_created")
-        self.assertEqual(result["reason"], "whatsapp_disabled")
-        await self.service.update_settings({"enabled": True}, {"email": "admin@stockman.pro"})
+    async def test_switch_open_by_default_but_no_send_without_consent(self):
+        # Aucun réglage persisté : interrupteur ouvert par défaut, seul le
+        # consentement du commerçant bloque l'envoi.
+        self.assertTrue((await self.service.get_settings())["enabled"])
         result = await self.service.send_template(self.user, "welcome", "account_created")
         self.assertEqual(result["reason"], "no_consent_or_phone")
+        self.assertEqual(FakeClient.calls, [])
+
+    async def test_legacy_closed_value_never_touched_by_admin_is_migrated_open(self):
+        # Ancienne valeur fermée sans trace d'admin : pas une coupure volontaire.
+        await self.db.whatsapp_settings.insert_one(
+            {"_id": whatsapp.SETTINGS_ID, "enabled": False}
+        )
+        self.assertTrue((await self.service.get_settings())["enabled"])
+
+    async def test_admin_can_cut_switch_and_cut_is_kept(self):
+        await self.service.update_settings({"enabled": False}, {"email": "admin@stockman.pro"})
+        self.assertFalse((await self.service.get_settings())["enabled"])
+        result = await self.service.send_template(self.user, "welcome", "account_created")
+        self.assertEqual(result["reason"], "whatsapp_disabled")
         self.assertEqual(FakeClient.calls, [])
 
     async def test_welcome_exact_wording_deeplink_and_no_duplicate(self):
@@ -516,11 +530,21 @@ class WhatsAppWiringTests(unittest.TestCase):
         self.assertIn('r"^/admin/whatsapp/settings$"', self.admin_access)
         self.assertIn('r"^/admin/whatsapp(/|$)"', self.admin_access)
 
-    def test_consent_checkbox_is_unchecked_on_mobile_and_web(self):
+    def test_no_consent_checkbox_at_signup_optin_in_settings(self):
         register = (ROOT / "frontend" / "app" / "(auth)" / "register.tsx").read_text(encoding="utf-8-sig")
         signup = (ROOT / "web-app" / "src" / "components" / "EnterpriseSignupModal.tsx").read_text(encoding="utf-8")
-        self.assertIn("useState(false)", register)
-        self.assertIn("whatsappConsent", register)
-        self.assertIn("whatsapp_consent: whatsappConsent", signup)
-        self.assertIn("STOP à tout moment", register)
-        self.assertIn("STOP à tout moment", signup)
+        self.assertNotIn("whatsappConsent", register)
+        self.assertNotIn("whatsapp_consent", signup)
+        mobile_card = (ROOT / "frontend" / "components" / "WhatsAppConsentCard.tsx").read_text(encoding="utf-8")
+        web_panel = (ROOT / "web-app" / "src" / "components" / "WhatsAppConsentPanel.tsx").read_text(encoding="utf-8")
+        for surface in (mobile_card, web_panel):
+            self.assertIn("useState(false)", surface)
+            self.assertIn("STOP à tout moment", surface)
+            self.assertIn("whatsappConsent.get()", surface)
+            self.assertIn("whatsappConsent.update(", surface)
+        mobile_settings = (ROOT / "frontend" / "app" / "(tabs)" / "settings.tsx").read_text(encoding="utf-8-sig")
+        web_settings = (ROOT / "web-app" / "src" / "components" / "SettingsWorkspace.tsx").read_text(encoding="utf-8")
+        self.assertIn("<WhatsAppConsentCard />", mobile_settings)
+        self.assertIn("<WhatsAppConsentPanel />", web_settings)
+        # Opt-in réglages : bienvenue programmée une seule fois côté serveur.
+        self.assertIn("schedule_welcome_whatsapp(user_doc)", self.server)

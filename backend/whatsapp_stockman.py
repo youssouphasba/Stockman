@@ -2,8 +2,9 @@
 
 Numéro Stockman dédié, API WhatsApp Cloud de Meta en direct, modèles approuvés
 hors fenêtre de 24 heures et réponses libres dans la fenêtre ouverte par le
-commerçant. Aucun envoi d'activation sans consentement explicite, sans numéro
-configuré et sans activation par le superadmin dans l'admin.
+commerçant. Aucun envoi d'activation sans consentement explicite ni numéro
+configuré. L'interrupteur plateforme est ouvert par défaut dès que le
+numéro est configuré ; le superadmin peut le couper dans l'admin.
 
 Les secrets restent côté serveur, dans les variables d'environnement :
 WHATSAPP_STOCKMAN_PHONE_NUMBER_ID, WHATSAPP_STOCKMAN_ACCESS_TOKEN,
@@ -639,8 +640,15 @@ class WhatsAppStockmanService:
 
     async def get_settings(self) -> Dict[str, Any]:
         doc = await self.db.whatsapp_settings.find_one({"_id": SETTINGS_ID}, {"_id": 0}) or {}
+        # Ouvert par défaut dès que le numéro est configuré (is_configured
+        # reste vérifié avant chaque envoi). Migration : une ancienne valeur
+        # fermée jamais manipulée par un admin (aucun updated_by, aucun
+        # enabled_set_by_admin) ne vaut pas coupure volontaire ; seule une
+        # coupure explicite dans l'admin ferme l'interrupteur.
+        admin_set = bool(doc.get("enabled_set_by_admin") or doc.get("updated_by"))
+        enabled = bool(doc.get("enabled", True)) if admin_set else True
         return {
-            "enabled": bool(doc.get("enabled", False)),
+            "enabled": enabled,
             "daily_cap": int(doc.get("daily_cap") or DEFAULT_DAILY_CAP),
             "per_user_daily_cap": int(doc.get("per_user_daily_cap") or DEFAULT_PER_USER_DAILY_CAP),
             "marketing_cap_per_user": int(
@@ -655,6 +663,7 @@ class WhatsAppStockmanService:
         clean: Dict[str, Any] = {}
         if "enabled" in updates:
             clean["enabled"] = bool(updates["enabled"])
+            clean["enabled_set_by_admin"] = True
         for key, maximum in (
             ("daily_cap", 100000),
             ("per_user_daily_cap", 20),
