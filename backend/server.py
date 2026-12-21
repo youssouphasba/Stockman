@@ -7113,16 +7113,14 @@ def otp_matches(expected_digest: Optional[str], candidate: str) -> bool:
     return hmac.compare_digest(expected_digest, hash_otp_code(candidate))
 
 
-def normalize_phone_e164(phone: Optional[str]) -> Optional[str]:
-    if not phone:
-        return None
-    cleaned = re.sub(r"[^\d+]", "", phone.strip())
-    if cleaned.startswith("00"):
-        cleaned = f"+{cleaned[2:]}"
-    digits = re.sub(r"\D", "", cleaned)
-    if not digits:
-        return None
-    return f"+{digits}"
+def normalize_phone_e164(
+    phone: Optional[str], country_code: Optional[str] = None
+) -> Optional[str]:
+    # Même normalisation que WhatsApp : un numéro local du pays du compte
+    # (77... au Sénégal, 06... en France) doit correspondre au numéro
+    # international renvoyé par Firebase, sinon la vérification échoue et
+    # la bienvenue WhatsApp différée par l'anti-bot ne part jamais.
+    return whatsapp_stockman.phone_e164(phone, country_code)
 
 
 def get_web_app_base_url() -> str:
@@ -13120,7 +13118,9 @@ async def update_whatsapp_consent(data: WhatsAppConsentRequest, user: User = Dep
     if not user_doc:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable")
     phone = data.phone or user_doc.get("phone")
-    if data.accepted and not whatsapp_stockman.normalize_phone(phone):
+    if data.accepted and not whatsapp_stockman.normalize_phone(
+        phone, user_doc.get("country_code")
+    ):
         raise HTTPException(status_code=400, detail="Numéro de téléphone international requis pour WhatsApp.")
     consent = await get_whatsapp_stockman_service().record_consent(
         user_doc,
@@ -24171,7 +24171,9 @@ async def verify_phone(request: Request, data: VerifyPhoneRequest, current_user:
         )
         raise HTTPException(status_code=400, detail="Code de vérification invalide ou expiré.")
 
-    expected_phone = normalize_phone_e164(user_doc.get("phone"))
+    expected_phone = normalize_phone_e164(
+        user_doc.get("phone"), user_doc.get("country_code")
+    )
     firebase_phone = normalize_phone_e164(verified_phone.get("phone_number"))
     if not expected_phone or not firebase_phone or expected_phone != firebase_phone:
         await log_verification_event(

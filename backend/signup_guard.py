@@ -63,10 +63,17 @@ def normalize_phone_digits(phone: Any, country_code: Optional[str] = None) -> st
     digits = _digits(raw)
     if raw.startswith("00"):
         digits = digits[2:]
-    elif not raw.startswith("+"):
+    else:
         calling = COUNTRY_CALLING_CODES.get((country_code or "").upper())
         if calling and digits and not digits.startswith(calling):
-            digits = calling + digits.lstrip("0")
+            country = (country_code or "").upper()
+            manifestly_local = (
+                digits.startswith("0")
+                or (country == "SN" and len(digits) == 9 and digits[0] in "357")
+                or (country == "FR" and len(digits) == 9 and digits[0] in "123456789")
+            )
+            if not raw.startswith("+") or manifestly_local:
+                digits = calling + digits.lstrip("0")
     return digits
 
 
