@@ -217,3 +217,14 @@ livré ; France environ 0,0248 EUR en utilitaire et 0,0712 EUR en marketing.
 La France doit rester sélective. Les réponses de service dans la fenêtre de
 24 heures bénéficient de 1 000 messages gratuits par numéro et par mois, puis
 sont facturées au tarif service. Les modèles sont facturés même dans la fenêtre.
+
+
+## Diagnostic des envois
+
+Un envoi ignoré est journalisé côté serveur avec sa raison
+(`whatsapp_not_configured`, `whatsapp_disabled`, `no_consent_or_phone`,
+`opted_out`, plafond). Un échec Meta est conservé dans
+`whatsapp_deliveries.error` et peut être réessayé dès le prochain
+déclenchement après correction, sans attendre 24 heures. Sans moyen de
+paiement Meta par défaut sur le compte WhatsApp Business, les modèles
+marketing de bienvenue sont refusés par Meta.

@@ -8473,6 +8473,7 @@ async def send_welcome_whatsapp_once(user_doc: dict) -> None:
         scenario = (
             "welcome_supplier" if profile == "supplier"
             else "welcome_restaurant" if profile == "restaurant"
+            else "welcome_bakery" if profile == "bakery"
             else "welcome"
         )
         await get_whatsapp_stockman_service().send_template(
@@ -24877,6 +24878,17 @@ async def complete_social_profile(data: SocialProfileCompletionUpdate, user: Use
     updated_user_doc = await db.users.find_one({"user_id": user.user_id}, {"_id": 0})
     if not updated_user_doc:
         raise HTTPException(status_code=404, detail=i18n.t("errors.user_not_found", user.language))
+
+    # Même bienvenue automatique que l'inscription e-mail : le téléphone
+    # vient d'être fourni, sans troisième coche.
+    consent = await get_whatsapp_stockman_service().record_consent(
+        updated_user_doc,
+        accepted=True,
+        source=f"{updated_user_doc.get('signup_surface') or 'mobile'}_social_register_auto",
+        phone=phone,
+    )
+    updated_user_doc["whatsapp_consent"] = consent
+    schedule_welcome_whatsapp(updated_user_doc)
 
     log_user = await build_user_from_doc(updated_user_doc)
     await log_activity(
