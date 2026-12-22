@@ -51,7 +51,7 @@ from ecommerce_themes import (
     validate_theme_document,
 )
 
-from studio_preview_products import preview_sector
+from studio_preview_products import preview_sector, studio_thumbnail_demo
 
 logger = logging.getLogger(__name__)
 
@@ -376,6 +376,9 @@ class EcommerceThemeService:
         entitlements = account.get("studio_premium_entitlements")
         entitlements = entitlements if isinstance(entitlements, Mapping) else {}
         models = []
+        # Rang du style dans son métier : fait tourner les photos de
+        # démonstration des miniatures pour différencier les cartes.
+        style_ranks: Dict[str, int] = {}
         for model_id, model in self.contract["models"].items():
             grandfathered = model_id in (published_model, draft_model)
             access = model_access(
@@ -389,6 +392,17 @@ class EcommerceThemeService:
             # disponible » sont visibles ; le détail reste dans l'admin Studio.
             defaults = model.get("global_defaults") if isinstance(model.get("global_defaults"), Mapping) else {}
             home = next((page for page in model.get("pages", []) if page.get("kind") == "home"), {})
+            home_sections = [section for section in home.get("sections", []) if isinstance(section, Mapping)]
+            hero_section = next((section for section in home_sections if section.get("type") == "hero"), {})
+            hero_settings = hero_section.get("settings") if isinstance(hero_section.get("settings"), Mapping) else {}
+            # Miniature = vrai aperçu du haut de la page : réglages réels du
+            # modèle (mise en page hero, en-tête, densité, sections) et
+            # contenu de démonstration du métier (photo, rayons, produits).
+            # Les modèles inclus prennent le métier du commerçant.
+            demo_sector = preview_sector(account.get("business_type"), access["category"])
+            rank_key = access["category"] or "basic"
+            style_rank = style_ranks.get(rank_key, 0)
+            style_ranks[rank_key] = style_rank + 1
             models.append({
                 "id": model_id,
                 "name": model["name"],
@@ -405,15 +419,34 @@ class EcommerceThemeService:
                 "can_choose": access["can_choose"],
                 "coming_soon": access["next_step"] == "price_to_be_defined",
                 "enterprise_only": access["tier"] == "premium" and not access["plan_allowed"],
-                # Miniature de galerie : vraies couleurs, typographie et
-                # sections du modèle, aucune image inventée.
+                # Miniature de galerie : vrai aperçu du haut de la page,
+                # rendu côté client depuis les réglages réels du modèle et
+                # le contenu de démonstration du métier. Aucun état interne.
                 "visual": {
                     "brand_color": defaults.get("brand_color"),
                     "secondary_color": defaults.get("secondary_color"),
                     "color_scheme": defaults.get("color_scheme"),
                     "font_pairing": defaults.get("font_pairing"),
                     "corner_style": defaults.get("corner_style"),
-                    "sections": [section.get("type") for section in home.get("sections", [])],
+                    "header_layout": defaults.get("header_layout"),
+                    "heading_scale": defaults.get("heading_scale"),
+                    "button_style": defaults.get("button_style"),
+                    "section_spacing": defaults.get("section_spacing"),
+                    "card_image_ratio": defaults.get("card_image_ratio"),
+                    "show_search": defaults.get("show_search") is True,
+                    "hero_layout": hero_settings.get("layout"),
+                    "hero_alignment": hero_settings.get("alignment"),
+                    "sections": [section.get("type") for section in home_sections],
+                    "top_sections": [
+                        {
+                            "type": section.get("type"),
+                            "style": (section.get("settings") or {}).get("style") if isinstance(section.get("settings"), Mapping) else None,
+                            "layout": (section.get("settings") or {}).get("layout") if isinstance(section.get("settings"), Mapping) else None,
+                            "columns": (section.get("settings") or {}).get("columns") if isinstance(section.get("settings"), Mapping) else None,
+                        }
+                        for section in home_sections[:6]
+                    ],
+                    "demo": studio_thumbnail_demo(demo_sector, style_rank),
                 },
             })
         return models

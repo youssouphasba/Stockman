@@ -41,6 +41,17 @@ export type ThemePreset = { id: string; label: string; settings: Record<string, 
 export type ThemeModelVisual = {
   brand_color?: string; secondary_color?: string; color_scheme?: string;
   font_pairing?: string; corner_style?: string; sections?: string[];
+  header_layout?: string; heading_scale?: string; button_style?: string;
+  section_spacing?: string; card_image_ratio?: string; show_search?: boolean;
+  hero_layout?: string; hero_alignment?: string;
+  top_sections?: Array<{ type?: string; style?: string | null; layout?: string | null; columns?: number | null }>;
+  // Contenu de démonstration du métier pour la miniature : vrai aperçu du
+  // haut de la page (photo hero, rayons, produits), jamais publié.
+  demo?: {
+    sector?: string; hero_image?: string; heading?: string; subheading?: string;
+    categories?: string[];
+    products?: Array<{ name: string; category?: string; image?: string }>;
+  };
 };
 export type ThemeModelSummary = {
   id: string; name: string; description: string; published: boolean; draft: boolean;
@@ -636,6 +647,13 @@ export function studioCatalog(
   };
 }
 
+// Accordéon exclusif du Studio : un seul métier ouvert à la fois, y compris
+// « Pour votre commerce ». Déplier un métier replie tous les autres.
+export const STUDIO_RECOMMENDED = '__recommended__';
+export function nextOpenStudioCategory(current: string | null, id: string): string | null {
+  return current === id ? null : id;
+}
+
 // Trois points forts courts, tirés des vraies sections du modèle.
 const SECTION_HIGHLIGHTS: Record<string, string> = {
   hero: 'Grande couverture',
@@ -667,4 +685,58 @@ export function studioHighlights(model: ThemeModelSummary): string[] {
     if (highlights.length === 3) break;
   }
   return highlights;
+}
+
+// ─── Miniature Studio : vrai aperçu du haut de la page ──────────────────────
+// Descripteur partagé mobile/web, tiré des réglages réels du modèle : mise en
+// page du hero, en-tête, densité, style des rayons et des boutons, couleurs
+// et typographie. Le contenu (photo, titre, rayons, produits) est la
+// démonstration du métier fournie par le serveur, comme l'aperçu plein.
+export type StudioThumbnail = {
+  brand: string; secondary: string; dark: boolean; background: string; ink: string;
+  radius: number; condensed: boolean; editorial: boolean;
+  headerCenter: boolean; showSearch: boolean;
+  heroLayout: 'overlay' | 'split' | 'text'; heroCenter: boolean;
+  buttonStyle: 'solid' | 'soft' | 'outline';
+  compact: boolean; airy: boolean; headingLarge: boolean;
+  cardRatio: 'square' | 'landscape' | 'portrait';
+  topBar: 'marquee' | 'trust-bar' | null;
+  categoryStyle: 'chips' | 'tiles' | null;
+  columns: number;
+  shortName: string;
+  demo: NonNullable<ThemeModelVisual['demo']> | null;
+};
+
+export function studioThumbnail(model: ThemeModelSummary): StudioThumbnail {
+  const visual = model.visual || {};
+  const brand = visual.brand_color || '#047857';
+  const dark = visual.color_scheme === 'dark';
+  const topSections = visual.top_sections || [];
+  const categorySection = topSections.find((section) => section.type === 'category-list');
+  const gridSection = topSections.find((section) => ['product-grid', 'catalog', 'featured-collection', 'restaurant-menu'].includes(section.type || ''));
+  const firstType = topSections[0]?.type || visual.sections?.[0];
+  return {
+    brand,
+    secondary: visual.secondary_color || brand,
+    dark,
+    background: dark ? '#111827' : visual.color_scheme === 'cream' ? '#FAF3E7' : visual.color_scheme === 'sand' ? '#F1E7D7' : '#FFFFFF',
+    ink: dark ? '#FFFFFF' : '#1F2937',
+    radius: visual.corner_style === 'square' ? 3 : 10,
+    condensed: visual.font_pairing === 'condensed',
+    editorial: visual.font_pairing === 'editorial',
+    headerCenter: visual.header_layout === 'logo-center',
+    showSearch: visual.show_search === true,
+    heroLayout: visual.hero_layout === 'overlay' || visual.hero_layout === 'text' ? visual.hero_layout : 'split',
+    heroCenter: visual.hero_alignment === 'center',
+    buttonStyle: visual.button_style === 'outline' || visual.button_style === 'soft' ? visual.button_style : 'solid',
+    compact: visual.section_spacing === 'compact',
+    airy: visual.section_spacing === 'airy',
+    headingLarge: visual.heading_scale === 'large',
+    cardRatio: visual.card_image_ratio === 'portrait' || visual.card_image_ratio === 'landscape' ? visual.card_image_ratio : 'square',
+    topBar: firstType === 'marquee' || firstType === 'trust-bar' ? firstType : null,
+    categoryStyle: categorySection ? (categorySection.style === 'chips' ? 'chips' : 'tiles') : null,
+    columns: Math.min(4, Math.max(2, gridSection?.columns || 3)),
+    shortName: model.name.replace(/^[^·]+· /, ''),
+    demo: visual.demo?.hero_image ? visual.demo : null,
+  };
 }

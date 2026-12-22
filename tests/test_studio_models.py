@@ -68,6 +68,46 @@ class StudioAccessTests(unittest.TestCase):
             self.assertTrue(model["can_preview"])
             self.assertFalse(model["can_choose"])
 
+    def test_thumbnail_is_a_real_page_preview_and_styles_differ(self):
+        # Miniature Studio : vrai aperçu du haut de la page (photo hero,
+        # rayons, produits démo du métier) rendu depuis les réglages réels
+        # du modèle, pas des blocs de couleurs.
+        models = self.view()["models"]
+        self.assertEqual(len(models), 77)
+        for model in models:
+            visual = model["visual"]
+            demo = visual["demo"]
+            self.assertTrue(demo["hero_image"].startswith("https://images.unsplash.com/"), model["id"])
+            self.assertTrue(demo["heading"], model["id"])
+            self.assertGreaterEqual(len(demo["categories"]), 3, model["id"])
+            self.assertEqual(len(demo["products"]), 4, model["id"])
+            for product in demo["products"]:
+                self.assertTrue(product["image"].startswith("https://images.unsplash.com/"), model["id"])
+            self.assertTrue(visual["top_sections"], model["id"])
+        # Les 5 styles d'un même métier ne montrent pas 5 cartes identiques :
+        # mise en page hero, rayons, densité ou photos tournent.
+        for category in ("pharmacie", "restaurant", "electronique"):
+            styles = [model for model in models if model["category"] == category]
+            self.assertEqual(len(styles), 5, category)
+            signatures = {
+                (
+                    model["visual"]["hero_layout"],
+                    model["visual"]["header_layout"],
+                    model["visual"]["section_spacing"],
+                    tuple(section["type"] for section in model["visual"]["top_sections"][:3]),
+                    model["visual"]["demo"]["hero_image"],
+                )
+                for model in styles
+            }
+            self.assertEqual(len(signatures), 5, category)
+        # Cas de la capture : Para Essentielle, hero texte, rayons en chips.
+        para = next(model for model in models if model["id"] == "pharmacie-para")
+        self.assertEqual(para["visual"]["hero_layout"], "text")
+        self.assertEqual(para["visual"]["demo"]["sector"], "pharmacie")
+        # Modèles inclus : démonstration du métier du commerçant (restaurant).
+        atelier = next(model for model in models if model["id"] == "atelier")
+        self.assertEqual(atelier["visual"]["demo"]["sector"], "restaurant")
+
     def test_premium_preview_is_allowed_but_choose_is_refused(self):
         state = self.view()
         token, _ = run(self.service.create_preview(

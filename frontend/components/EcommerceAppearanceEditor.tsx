@@ -13,9 +13,12 @@ import {
   describeAppearanceStatus,
   describeThemeChange,
   groupThemeFields,
+  nextOpenStudioCategory,
   normalizeHexColor,
+  STUDIO_RECOMMENDED,
   studioCatalog,
   studioHighlights,
+  studioThumbnail,
   type StudioTab,
   type AppearanceView,
   type ThemeField,
@@ -43,9 +46,9 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [modelQuery, setModelQuery] = useState('');
   const [studioTab, setStudioTab] = useState<StudioTab>('premium');
-  const [studioCategory, setStudioCategory] = useState<string | null>(null);
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
-  const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({});
+  // Accordéon exclusif : seul « Pour votre commerce » est déplié à l'ouverture.
+  const [openCategory, setOpenCategory] = useState<string | null>(STUDIO_RECOMMENDED);
   // Saisie en cours d'une couleur personnalisée, appliquée dès qu'elle forme un code valide.
   const [hexDrafts, setHexDrafts] = useState<Record<string, string>>({});
   const publishedRef = useRef(onPublished);
@@ -298,39 +301,120 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
   }
 
 
-  // Miniature du modèle : ses vraies couleurs, ambiance et typographie.
+  // Miniature = vrai aperçu du haut de la page du modèle : en-tête, hero
+  // photo dans sa vraie mise en page, rayons et produits de démonstration
+  // du métier, aux couleurs et à la typographie du style.
   function modelThumbnail(model: ThemeModelSummary, large = false) {
-    const visual = model.visual || {};
-    const brand = visual.brand_color || colors.primary;
-    const secondary = visual.secondary_color || brand;
-    const dark = visual.color_scheme === 'dark';
-    const bg = dark ? '#111827' : visual.color_scheme === 'cream' ? '#FAF3E7' : visual.color_scheme === 'sand' ? '#F1E7D7' : '#FFFFFF';
-    const ink = dark ? '#FFFFFF' : '#1F2937';
-    const radius = visual.corner_style === 'square' ? 2 : 10;
-    const condensed = visual.font_pairing === 'condensed';
-    const editorial = visual.font_pairing === 'editorial';
+    const thumb = studioThumbnail(model);
+    const demo = thumb.demo;
+    const heading = demo?.heading || thumb.shortName;
+    const pad = large ? 16 : 9;
+    const headingSize = large ? (thumb.headingLarge ? 26 : 22) : (thumb.headingLarge ? 13 : 11);
+    const small = large ? 11 : 7;
+    const button = (
+      <View style={{
+        alignSelf: 'flex-start', borderRadius: thumb.radius,
+        paddingHorizontal: large ? 14 : 8, paddingVertical: large ? 6 : 3,
+        backgroundColor: thumb.buttonStyle === 'outline' ? 'transparent' : thumb.brand,
+        borderWidth: thumb.buttonStyle === 'outline' ? 1.5 : 0, borderColor: thumb.brand,
+        opacity: thumb.buttonStyle === 'soft' ? 0.92 : 1,
+      }}>
+        <Text style={{ color: thumb.buttonStyle === 'outline' ? thumb.brand : '#FFFFFF', fontSize: large ? 12 : 8, fontWeight: '800' }}>Découvrir</Text>
+      </View>
+    );
+    const headingText = (color: string) => (
+      <Text numberOfLines={2} style={{
+        color, fontSize: headingSize, lineHeight: headingSize * 1.1, fontWeight: '900',
+        textTransform: thumb.condensed ? 'uppercase' : 'none',
+        fontFamily: thumb.editorial ? 'serif' : undefined,
+        textAlign: thumb.heroCenter ? 'center' : 'left',
+      }}>{heading}</Text>
+    );
+    const heroPhoto = demo?.hero_image
+      ? <Image source={{ uri: demo.hero_image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+      : <View style={{ width: '100%', height: '100%', backgroundColor: thumb.brand }} />;
+    const productColumns = large ? thumb.columns : Math.min(thumb.columns, 3);
     return (
-      <View style={{ backgroundColor: bg, borderRadius: radius, overflow: 'hidden', height: large ? 190 : 118 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingTop: 8 }}>
-          <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: brand }} />
-          <View style={{ height: 5, width: 44, borderRadius: 3, backgroundColor: ink, opacity: 0.85 }} />
-          <View style={{ flex: 1 }} />
-          <View style={{ height: 5, width: 22, borderRadius: 3, backgroundColor: ink, opacity: 0.4 }} />
-          <View style={{ height: 5, width: 22, borderRadius: 3, backgroundColor: ink, opacity: 0.4 }} />
-        </View>
-        <View style={{ paddingHorizontal: 12, paddingTop: large ? 18 : 10 }}>
-          <Text numberOfLines={2} style={{ color: ink, fontSize: large ? 26 : 17, lineHeight: large ? 30 : 20, fontWeight: '900', textTransform: condensed ? 'uppercase' : 'none', fontFamily: editorial ? 'serif' : undefined }}>
-            {model.name.replace(/^[^·]+· /, '')}
-          </Text>
-          <View style={{ marginTop: 8, alignSelf: 'flex-start', backgroundColor: brand, borderRadius: radius, paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '800' }}>Découvrir</Text>
+      <View style={{ backgroundColor: thumb.background, borderRadius: thumb.radius, overflow: 'hidden', aspectRatio: large ? 16 / 10 : 4 / 5 }}>
+        {thumb.topBar && (
+          <View style={{ paddingVertical: large ? 5 : 3, backgroundColor: thumb.topBar === 'marquee' ? thumb.brand : (thumb.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)') }}>
+            <Text numberOfLines={1} style={{ textAlign: 'center', fontSize: small, fontWeight: '700', color: thumb.topBar === 'marquee' ? '#FFFFFF' : thumb.ink }}>
+              {thumb.topBar === 'marquee' ? 'Commande en ligne · Retrait en boutique' : 'Paiement sécurisé · Retrait · Livraison'}
+            </Text>
           </View>
+        )}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: pad, paddingTop: large ? 10 : 7, justifyContent: thumb.headerCenter ? 'center' : 'flex-start' }}>
+          <View style={{ width: large ? 18 : 12, height: large ? 18 : 12, borderRadius: 9, backgroundColor: thumb.brand }} />
+          <Text numberOfLines={1} style={{ color: thumb.ink, fontSize: large ? 14 : 9, fontWeight: '900', flexShrink: 1 }}>{thumb.shortName}</Text>
+          {!thumb.headerCenter && (
+            <>
+              <View style={{ flex: 1 }} />
+              {large && <Text style={{ color: thumb.ink, opacity: 0.6, fontSize: small, fontWeight: '600' }}>Accueil</Text>}
+              {large && <Text style={{ color: thumb.ink, opacity: 0.6, fontSize: small, fontWeight: '600' }}>Catalogue</Text>}
+            </>
+          )}
         </View>
-        <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 12, marginTop: large ? 16 : 10 }}>
-          {[brand, secondary, brand].map((color, index) => (
-            <View key={index} style={{ flex: 1, height: large ? 44 : 28, borderRadius: radius, backgroundColor: color, opacity: index === 1 ? 0.75 : 0.45 }} />
-          ))}
-        </View>
+        {thumb.heroLayout === 'overlay' && (
+          <View style={{ flex: 1.6, marginTop: 7 }}>
+            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>{heroPhoto}</View>
+            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.48)' }} />
+            <View style={{ flex: 1, justifyContent: 'flex-end', padding: pad, gap: 6, alignItems: thumb.heroCenter ? 'center' : 'flex-start' }}>
+              {headingText('#FFFFFF')}
+              {button}
+            </View>
+          </View>
+        )}
+        {thumb.heroLayout === 'split' && (
+          <View style={{ flex: 1.6, flexDirection: 'row', gap: 8, paddingHorizontal: pad, paddingTop: 8 }}>
+            <View style={{ flex: 1, justifyContent: 'center', gap: 6, alignItems: thumb.heroCenter ? 'center' : 'flex-start' }}>
+              {headingText(thumb.ink)}
+              {large && !!demo?.subheading && (
+                <Text numberOfLines={2} style={{ color: thumb.ink, opacity: 0.7, fontSize: large ? 13 : 8, fontWeight: '500', textAlign: thumb.heroCenter ? 'center' : 'left' }}>{demo.subheading}</Text>
+              )}
+              {button}
+            </View>
+            <View style={{ flex: 1, borderRadius: thumb.radius, overflow: 'hidden' }}>{heroPhoto}</View>
+          </View>
+        )}
+        {thumb.heroLayout === 'text' && (
+          <View style={{ flex: 1.1, paddingHorizontal: pad, paddingTop: 8, gap: 6, alignItems: thumb.heroCenter ? 'center' : 'flex-start' }}>
+            {headingText(thumb.ink)}
+            {large && !!demo?.subheading && (
+              <Text numberOfLines={2} style={{ color: thumb.ink, opacity: 0.7, fontSize: large ? 13 : 8, fontWeight: '500', textAlign: thumb.heroCenter ? 'center' : 'left' }}>{demo.subheading}</Text>
+            )}
+            {thumb.showSearch && (
+              <View style={{ alignSelf: 'stretch', borderWidth: 1, borderColor: thumb.dark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)', borderRadius: thumb.radius, paddingHorizontal: 8, paddingVertical: large ? 7 : 4 }}>
+                <Text numberOfLines={1} style={{ color: thumb.ink, opacity: 0.75, fontSize: large ? 12 : 8, fontWeight: '500' }}>Rechercher un produit…</Text>
+              </View>
+            )}
+            {button}
+          </View>
+        )}
+        {!!demo && !!thumb.categoryStyle && (
+          <View style={{ flexDirection: 'row', gap: 5, paddingHorizontal: pad, paddingTop: 7, overflow: 'hidden' }}>
+            {(demo.categories || []).slice(0, large ? 4 : 3).map((category) => (
+              <View key={category} style={thumb.categoryStyle === 'chips'
+                ? { borderWidth: 1, borderColor: thumb.brand, borderRadius: 999, paddingHorizontal: large ? 10 : 7, paddingVertical: large ? 5 : 3 }
+                : { flex: 1, borderRadius: thumb.radius, backgroundColor: thumb.dark ? 'rgba(255,255,255,0.1)' : `${thumb.secondary}2E`, paddingVertical: large ? 6 : 4, alignItems: 'center' }}>
+                <Text numberOfLines={1} style={{ fontSize: small, fontWeight: '700', color: thumb.categoryStyle === 'chips' ? thumb.brand : thumb.ink }}>{category}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+        {!!demo?.products?.length && (
+          <View style={{ flex: 1, flexDirection: 'row', gap: 6, paddingHorizontal: pad, paddingTop: 7, paddingBottom: large ? 14 : 8, overflow: 'hidden' }}>
+            {demo.products.slice(0, productColumns).map((product) => (
+              <View key={product.name} style={{ flex: 1 }}>
+                <View style={{ borderRadius: thumb.radius, overflow: 'hidden', aspectRatio: thumb.cardRatio === 'portrait' ? 3 / 4 : thumb.cardRatio === 'landscape' ? 4 / 3 : 1, maxHeight: large ? 96 : 48 }}>
+                  {product.image
+                    ? <Image source={{ uri: product.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                    : <View style={{ width: '100%', height: '100%', backgroundColor: thumb.secondary, opacity: 0.5 }} />}
+                </View>
+                <Text numberOfLines={1} style={{ marginTop: 3, color: thumb.ink, fontSize: large ? 12 : 7, fontWeight: '700' }}>{product.name}</Text>
+              </View>
+            ))}
+          </View>
+        )}
       </View>
     );
   }
@@ -356,7 +440,7 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
         accessibilityState={{ selected }}
         accessibilityLabel={`${model.name} · ${modelBadge(model)}`}
         onPress={() => setSelectedModelId(selected ? null : model.id)}
-        style={{ width: '48%', borderWidth: selected || current ? 2 : 1, borderColor: selected || current ? colors.primary : colors.divider, borderRadius: BorderRadius.md, padding: 6, gap: 6 }}
+        style={{ width: 210, borderWidth: selected || current ? 2 : 1, borderColor: selected || current ? colors.primary : colors.divider, borderRadius: BorderRadius.md, padding: 6, gap: 6 }}
       >
         {modelThumbnail(model)}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -369,7 +453,12 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
   }
 
   function modelGrid(models: ThemeModelSummary[]) {
-    return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between' }}>{models.map(modelCard)}</View>;
+    // Une seule rangée défilante : la galerie reste courte, un métier à la fois.
+    return (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.sm, paddingVertical: 2 }}>
+        {models.map(modelCard)}
+      </ScrollView>
+    );
   }
 
   function modelDetail(model: ThemeModelSummary) {
@@ -377,7 +466,9 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
     const locked = model.locked === true || model.can_choose === false;
     return (
       <View style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.md, padding: Spacing.sm, gap: Spacing.sm }}>
-        {modelThumbnail(model, true)}
+        <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
+          <View style={{ width: '44%' }}>{modelThumbnail(model, true)}</View>
+          <View style={{ flex: 1, gap: Spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
           <Text style={{ flex: 1, color: colors.text, fontSize: FontSize.lg, fontWeight: '900' }}>{model.name}</Text>
           <Text style={{ color: colors.textMuted, fontSize: FontSize.xs, fontWeight: '800' }}>{modelBadge(model)}</Text>
@@ -393,6 +484,8 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
           ))}
           <View style={[styles.chip, { marginRight: 0, minHeight: 32, justifyContent: 'center' }]}>
             <Text style={styles.chipText}>{t('ecommerce_appearance.couleurs_libres', { defaultValue: 'Couleurs libres : gardez les vôtres' })}</Text>
+          </View>
+        </View>
           </View>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
@@ -441,47 +534,44 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
       {state && (
         <View style={{ gap: Spacing.sm }}>
           {showGallery && (() => {
-            const catalog = studioCatalog(state.models, { tab: studioTab, query: modelQuery, category: studioCategory, merchantCategory: state.merchant_category });
+            const catalog = studioCatalog(state.models, { tab: studioTab, query: modelQuery, merchantCategory: state.merchant_category });
             const selectedModel = state.models.find((model) => model.id === selectedModelId) || null;
             const searching = !!modelQuery.trim();
-            const otherCategories = catalog.categories.filter((item) => searching || studioCategory || item.id !== state.merchant_category);
+            const otherCategories = catalog.categories.filter((item) => item.id !== state.merchant_category);
+            const searchResults = catalog.categories.flatMap((item) => item.models);
             return (
             <View style={{ gap: Spacing.sm }}>
               <Text style={[styles.settingLabel, { fontSize: FontSize.md, fontWeight: '900' }]}>{t('ecommerce_appearance.studio_stockman')}</Text>
               <View style={{ flexDirection: 'row', gap: Spacing.sm }} accessibilityRole="tablist">
                 {(['premium', 'basic'] as StudioTab[]).map((tab) => (
-                  <TouchableOpacity key={tab} accessibilityRole="tab" accessibilityState={{ selected: studioTab === tab }} onPress={() => { setStudioTab(tab); setStudioCategory(null); }} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: BorderRadius.md, borderWidth: 1, borderColor: studioTab === tab ? colors.primary : colors.divider, backgroundColor: studioTab === tab ? colors.primary + '18' : 'transparent' }}>
+                  <TouchableOpacity key={tab} accessibilityRole="tab" accessibilityState={{ selected: studioTab === tab }} onPress={() => { setStudioTab(tab); setOpenCategory(STUDIO_RECOMMENDED); }} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: BorderRadius.md, borderWidth: 1, borderColor: studioTab === tab ? colors.primary : colors.divider, backgroundColor: studioTab === tab ? colors.primary + '18' : 'transparent' }}>
                     <Text style={{ color: colors.text, fontWeight: '800' }}>{tab === 'premium' ? t('ecommerce_appearance.premium', { defaultValue: 'Premium' }) : t('ecommerce_appearance.inclus')}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
               <TextInput value={modelQuery} onChangeText={setModelQuery} placeholder={t('ecommerce_appearance.studio_recherche', { defaultValue: 'Rechercher un style ou un métier' })} placeholderTextColor={colors.textMuted} accessibilityLabel={t('ecommerce_appearance.studio_recherche', { defaultValue: 'Rechercher un style ou un métier' })} style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.md, padding: Spacing.sm, minHeight: 48, color: colors.text }} />
-              {studioTab === 'premium' && (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.sm, paddingVertical: 2 }}>
-                  <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: !studioCategory }} onPress={() => setStudioCategory(null)} style={[styles.chip, { marginRight: 0, minHeight: 44, justifyContent: 'center' }, !studioCategory && { backgroundColor: colors.primary + '20', borderColor: colors.primary }]}>
-                    <Text style={styles.chipText}>{t('ecommerce_appearance.tous_les_metiers', { defaultValue: 'Tous les métiers' })}</Text>
-                  </TouchableOpacity>
-                  {catalog.categories.concat(studioCategory && !catalog.categories.some((item) => item.id === studioCategory) ? [] : []).map((item) => (
-                    <TouchableOpacity key={item.id} accessibilityRole="button" accessibilityState={{ selected: studioCategory === item.id }} onPress={() => setStudioCategory(studioCategory === item.id ? null : item.id)} style={[styles.chip, { marginRight: 0, minHeight: 44, justifyContent: 'center' }, studioCategory === item.id && { backgroundColor: colors.primary + '20', borderColor: colors.primary }]}>
-                      <Text style={styles.chipText}>{item.label.split(' /')[0]}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              )}
               {selectedModel && modelDetail(selectedModel)}
               {catalog.total === 0 && <Text style={styles.settingDesc}>{t('ecommerce_appearance.aucun_modele', { defaultValue: 'Aucun modèle ne correspond à votre recherche.' })}</Text>}
               {studioTab === 'basic' && modelGrid(catalog.basics)}
-              {catalog.recommended.length > 0 && !searching && (
-                <View style={{ gap: Spacing.sm }}>
-                  <Text style={[styles.settingLabel, { fontWeight: '900' }]}>{t('ecommerce_appearance.pour_votre_commerce', { defaultValue: 'Pour votre commerce' })}</Text>
-                  {modelGrid(catalog.recommended)}
-                </View>
-              )}
-              {otherCategories.map((item) => {
-                const open = searching || !!studioCategory || openCategories[item.id] === true;
+              {studioTab === 'premium' && searching && searchResults.length > 0 && modelGrid(searchResults)}
+              {studioTab === 'premium' && !searching && catalog.recommended.length > 0 && (() => {
+                const open = openCategory === STUDIO_RECOMMENDED;
                 return (
-                  <View key={item.id} style={{ gap: Spacing.sm }}>
-                    <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpenCategories((current) => ({ ...current, [item.id]: !open }))} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48 }}>
+                  <View style={{ gap: Spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.divider, paddingBottom: Spacing.sm }}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpenCategory((current) => nextOpenStudioCategory(current, STUDIO_RECOMMENDED))} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48 }}>
+                      <Text style={[styles.settingLabel, { flex: 1, fontWeight: '900' }]}>{t('ecommerce_appearance.pour_votre_commerce', { defaultValue: 'Pour votre commerce' })}</Text>
+                      <Text style={{ color: colors.textMuted, fontSize: FontSize.xs, fontWeight: '700' }}>{catalog.recommended.length} styles</Text>
+                      <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+                    </TouchableOpacity>
+                    {open && modelGrid(catalog.recommended)}
+                  </View>
+                );
+              })()}
+              {studioTab === 'premium' && !searching && otherCategories.map((item) => {
+                const open = openCategory === item.id;
+                return (
+                  <View key={item.id} style={{ gap: Spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.divider }}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpenCategory((current) => nextOpenStudioCategory(current, item.id))} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48 }}>
                       <Text style={[styles.settingLabel, { flex: 1, fontWeight: '800' }]}>{item.label}</Text>
                       <Text style={{ color: colors.textMuted, fontSize: FontSize.xs, fontWeight: '700' }}>{item.models.length} styles</Text>
                       <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />

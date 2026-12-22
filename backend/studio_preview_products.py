@@ -323,7 +323,7 @@ DEMO_IMAGES: Dict[str, List[str]] = {
     "vetements": ["1441986300917-64674bd600d8", "1445205170230-053b83016050", "1434389677669-e08b4cac3105"],
     "bambinerie": ["1519689680058-324335c77eba"],
     "cosmetiques": ["1596462502278-27bfdc403348", "1556228720-195a672e8a03", "1571781926291-c477ebfd024b"],
-    "pharmacie": ["1576091160399-112ba8d25d1d", "1556228720-195a672e8a03"],
+    "pharmacie": ["1576091160399-112ba8d25d1d", "1556228720-195a672e8a03", "1585435557343-3b092031a831", "1628771065518-0d82f1938462", "1587854692152-cbe660dbde88", "1631549916768-4119b2e5f926", "1471864190281-a93a3070b6de", "1584362917165-526a968579e8"],
     "quincaillerie": ["1504148455328-c376907d081c", "1530124566582-a618bc2615dc"],
     "automobile": ["1486262715619-67b85e0b08d3", "1487754180451-c456f719a1fc"],
     "papeterie": ["1456735190827-d1262f71b8a3"],
@@ -353,6 +353,16 @@ DEMO_PRODUCT_IMAGES: Dict[str, Dict[str, str]] = {
         "Burger classique": "1568901346375-23c9450c58cd",
         "Pizza fromage": "1565299624946-b28f40a0ae38",
     },
+    "pharmacie": {
+        "Vitamine C": "1471864190281-a93a3070b6de",
+        "Crème apaisante": "1556228720-195a672e8a03",
+        "Thermomètre": "1585435557343-3b092031a831",
+        "Pansements": "1631549916768-4119b2e5f926",
+        "Gel désinfectant": "1584362917165-526a968579e8",
+        "Huile essentielle": "1556228720-195a672e8a03",
+        "Brosse à dents": "1628771065518-0d82f1938462",
+        "Tisane": "1587854692152-cbe660dbde88",
+    },
 }
 
 DEMO_HERO_TEXT: Dict[str, tuple] = {
@@ -372,6 +382,44 @@ DEMO_HERO_TEXT: Dict[str, tuple] = {
     "traiteur": ("Vos événements, notre cuisine", "Plateaux, menus et plats à partager."),
 }
 DEMO_HERO_TEXT["autre"] = ("Bienvenue dans notre boutique", "Découvrez notre sélection.")
+
+
+def studio_thumbnail_demo(sector: str, variant_index: int = 0) -> Dict[str, Any]:
+    """Contenu de démonstration de la miniature Studio d'un modèle.
+
+    La carte de la galerie montre un vrai aperçu du haut de la page : photo
+    hero du métier, titre, rayons et produits de démonstration avec photos,
+    comme l'aperçu plein. ``variant_index`` fait tourner les photos entre les
+    styles d'un même métier pour que les cinq cartes ne se ressemblent pas.
+    Images légères (hero 640 px, produits 320 px), servies par le CDN
+    Unsplash déjà utilisé par l'aperçu privé ; rien n'est publié.
+    """
+    images = DEMO_IMAGES.get(sector) or DEMO_IMAGES["autre"]
+    items = DEMO_SETS.get(sector) or DEMO_SETS["autre"]
+    heading, subheading = DEMO_HERO_TEXT.get(sector, DEMO_HERO_TEXT["autre"])
+    categories: List[str] = []
+    for _name, category, _price in items:
+        short = category.split(" · ")[0]
+        if short not in categories:
+            categories.append(short)
+    products = []
+    for offset in range(4):
+        name, category, _price = items[(variant_index + offset) % len(items)]
+        named = DEMO_PRODUCT_IMAGES.get(sector, {}).get(name)
+        photo = named or images[(variant_index + offset) % len(images)]
+        products.append({
+            "name": name,
+            "category": category.split(" · ")[0],
+            "image": _unsplash(photo, 320),
+        })
+    return {
+        "sector": sector,
+        "hero_image": _unsplash(images[variant_index % len(images)], 640),
+        "heading": heading,
+        "subheading": subheading,
+        "categories": categories[:4],
+        "products": products,
+    }
 
 
 def _demo_media(photo_id: str, alt: str) -> Dict[str, Any]:

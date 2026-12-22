@@ -7,6 +7,7 @@ import { ChevronDown, ChevronUp, Eye, History, LayoutTemplate, Lock, Palette, Re
 import { ecommerce as ecommerceApi } from '../services/api';
 import EcommerceMediaPicker from './EcommerceMediaPicker';
 import EcommerceThemeEditor from './EcommerceThemeEditor';
+import StudioModelThumbnail from './StudioModelThumbnail';
 import ThemeFieldInput from './ThemeFieldInput';
 import ThemePresetPicker from './ThemePresetPicker';
 import { isStructureEditable } from '../lib/themeStructure';
@@ -19,6 +20,8 @@ import {
     formatThemeDate,
     groupThemeFields,
     parseThemeError,
+    nextOpenStudioCategory,
+    STUDIO_RECOMMENDED,
     studioCatalog,
     studioHighlights,
     type StudioTab,
@@ -64,9 +67,9 @@ export default function EcommerceAppearancePanel({
     const [modelsOpen, setModelsOpen] = useState(false);
     const [modelQuery, setModelQuery] = useState('');
     const [studioTab, setStudioTab] = useState<StudioTab>('premium');
-    const [studioCategory, setStudioCategory] = useState<string | null>(null);
     const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
-    const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({});
+    // Accordéon exclusif : seul « Pour votre commerce » est déplié à l'ouverture.
+    const [openCategory, setOpenCategory] = useState<string | null>(STUDIO_RECOMMENDED);
     const [aiPrompt, setAiPrompt] = useState('');
     const [aiExtractLogo, setAiExtractLogo] = useState(true);
     const [aiBusy, setAiBusy] = useState(false);
@@ -120,38 +123,6 @@ export default function EcommerceAppearancePanel({
     }
 
 
-    function modelThumbnail(model: ThemeModelSummary, large = false) {
-        const visual = model.visual || {};
-        const brand = visual.brand_color || '#047857';
-        const secondary = visual.secondary_color || brand;
-        const dark = visual.color_scheme === 'dark';
-        const bg = dark ? '#111827' : visual.color_scheme === 'cream' ? '#FAF3E7' : visual.color_scheme === 'sand' ? '#F1E7D7' : '#FFFFFF';
-        const ink = dark ? '#FFFFFF' : '#1F2937';
-        const radius = visual.corner_style === 'square' ? 2 : 10;
-        return (
-            <div aria-hidden="true" style={{ backgroundColor: bg, borderRadius: radius }} className={`overflow-hidden ${large ? 'h-52' : 'h-32'}`}>
-                <div className="flex items-center gap-1.5 px-3 pt-2.5">
-                    <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: brand }} />
-                    <span className="h-1.5 w-11 rounded-full" style={{ backgroundColor: ink, opacity: 0.85 }} />
-                    <span className="flex-1" />
-                    <span className="h-1.5 w-6 rounded-full" style={{ backgroundColor: ink, opacity: 0.4 }} />
-                    <span className="h-1.5 w-6 rounded-full" style={{ backgroundColor: ink, opacity: 0.4 }} />
-                </div>
-                <div className="px-3 pt-3">
-                    <p className={`${large ? 'text-3xl' : 'text-lg'} font-black leading-tight ${visual.font_pairing === 'condensed' ? 'uppercase tracking-tight' : ''}`} style={{ color: ink, fontFamily: visual.font_pairing === 'editorial' ? 'Georgia, serif' : undefined }}>
-                        {model.name.replace(/^[^·]+· /, '')}
-                    </p>
-                    <span className="mt-2 inline-block px-2.5 py-1 text-[9px] font-extrabold text-white" style={{ backgroundColor: brand, borderRadius: radius }}>Découvrir</span>
-                </div>
-                <div className="mt-3 flex gap-1.5 px-3">
-                    {[brand, secondary, brand].map((color, index) => (
-                        <span key={index} className={`${large ? 'h-12' : 'h-8'} flex-1`} style={{ backgroundColor: color, borderRadius: radius, opacity: index === 1 ? 0.75 : 0.45 }} />
-                    ))}
-                </div>
-            </div>
-        );
-    }
-
     function modelBadge(model: ThemeModelSummary) {
         if (state && model.id === state.model.id) return 'Modèle en cours';
         if (model.tier !== 'premium') return 'Inclus';
@@ -166,8 +137,8 @@ export default function EcommerceAppearancePanel({
         const selected = selectedModelId === model.id;
         return (
             <button key={model.id} type="button" aria-pressed={selected} onClick={() => setSelectedModelId(selected ? null : model.id)}
-                className={`min-h-11 rounded-2xl border p-1.5 text-left transition hover:border-primary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected || current ? 'border-2 border-primary bg-primary/10' : 'border-white/10 bg-white/5'}`}>
-                {modelThumbnail(model)}
+                className={`w-[62%] shrink-0 snap-start sm:w-auto min-h-11 rounded-2xl border p-1.5 text-left transition hover:border-primary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${selected || current ? 'border-2 border-primary bg-primary/10' : 'border-white/10 bg-white/5'}`}>
+                <StudioModelThumbnail model={model} />
                 <span className="mt-2 flex items-center gap-1.5 px-1">
                     <span className="min-w-0 flex-1 truncate text-sm font-black text-white">{model.name}</span>
                     {locked && <Lock size={13} className="shrink-0 text-slate-400" aria-hidden="true" />}
@@ -178,7 +149,8 @@ export default function EcommerceAppearancePanel({
     }
 
     function modelGrid(models: ThemeModelSummary[]) {
-        return <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">{models.map(modelCard)}</div>;
+        // Une seule rangée défilante sur mobile, grille dès la tablette : la galerie reste courte.
+        return <div className="flex snap-x gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0 xl:grid-cols-5">{models.map(modelCard)}</div>;
     }
 
     // La fenêtre est ouverte pendant le clic pour ne pas être bloquée, puis dirigée vers l'aperçu.
@@ -316,35 +288,28 @@ export default function EcommerceAppearancePanel({
                     </div>
 
                     {capabilities?.change_model && state.models.length > 1 && modelsOpen && (() => {
-                        const catalog = studioCatalog(state.models, { tab: studioTab, query: modelQuery, category: studioCategory, merchantCategory: state.merchant_category });
+                        const catalog = studioCatalog(state.models, { tab: studioTab, query: modelQuery, merchantCategory: state.merchant_category });
                         const selectedModel = state.models.find((model) => model.id === selectedModelId) || null;
                         const searching = !!modelQuery.trim();
-                        const otherCategories = catalog.categories.filter((item) => searching || studioCategory || item.id !== state.merchant_category);
-                        const allCategories = studioCatalog(state.models, { tab: 'premium', merchantCategory: state.merchant_category }).categories;
+                        const otherCategories = catalog.categories.filter((item) => item.id !== state.merchant_category);
+                        const searchResults = catalog.categories.flatMap((item) => item.models);
                         return (
                         <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
                             <p className="text-base font-black text-white">Studio Stockman</p>
                             <div className="mt-3 flex gap-2" role="tablist" aria-label="Modèles Studio">
                                 {(['premium', 'basic'] as StudioTab[]).map((tab) => (
-                                    <button key={tab} type="button" role="tab" aria-selected={studioTab === tab} onClick={() => { setStudioTab(tab); setStudioCategory(null); }}
+                                    <button key={tab} type="button" role="tab" aria-selected={studioTab === tab} onClick={() => { setStudioTab(tab); setOpenCategory(STUDIO_RECOMMENDED); }}
                                         className={`min-h-11 flex-1 rounded-2xl border px-4 text-sm font-black transition sm:flex-none sm:px-8 ${studioTab === tab ? 'border-primary bg-primary/15 text-white' : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'}`}>
                                         {tab === 'premium' ? 'Premium' : 'Inclus'}
                                     </button>
                                 ))}
                             </div>
                             <input type="search" value={modelQuery} onChange={(e) => setModelQuery(e.target.value)} placeholder="Rechercher un style ou un métier" className={`${inputClass} mt-3 w-full`} aria-label="Rechercher un modèle Studio" />
-                            {studioTab === 'premium' && (
-                                <div className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Filtrer par métier">
-                                    <button type="button" aria-pressed={!studioCategory} onClick={() => setStudioCategory(null)} className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold ${!studioCategory ? 'border-primary bg-primary/15 text-white' : 'border-white/10 bg-white/5 text-slate-300'}`}>Tous les métiers</button>
-                                    {allCategories.map((item) => (
-                                        <button key={item.id} type="button" aria-pressed={studioCategory === item.id} onClick={() => setStudioCategory(studioCategory === item.id ? null : item.id)} className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold ${studioCategory === item.id ? 'border-primary bg-primary/15 text-white' : 'border-white/10 bg-white/5 text-slate-300'}`}>{item.label.split(' /')[0]}</button>
-                                    ))}
-                                </div>
-                            )}
                             {selectedModel && (
-                                <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-3">
-                                    {modelThumbnail(selectedModel, true)}
-                                    <div className="mt-3 flex items-center gap-3">
+                                <div className="mt-4 grid gap-3 rounded-2xl border border-white/10 bg-white/5 p-3 sm:grid-cols-[300px_1fr]">
+                                    <StudioModelThumbnail model={selectedModel} large />
+                                    <div className="min-w-0">
+                                    <div className="flex items-center gap-3">
                                         <p className="min-w-0 flex-1 truncate text-lg font-black text-white">{selectedModel.name}</p>
                                         <span className="text-xs font-bold text-slate-300">{modelBadge(selectedModel)}</span>
                                         <button type="button" aria-label="Fermer le détail" onClick={() => setSelectedModelId(null)} className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-300 hover:bg-white/10"><X size={18} /></button>
@@ -365,21 +330,32 @@ export default function EcommerceAppearancePanel({
                                             </button>
                                         )}
                                     </div>
+                                    </div>
                                 </div>
                             )}
                             {catalog.total === 0 && <p className="mt-4 text-sm text-slate-400">Aucun modèle ne correspond à votre recherche.</p>}
                             {studioTab === 'basic' && <div className="mt-4">{modelGrid(catalog.basics)}</div>}
-                            {catalog.recommended.length > 0 && !searching && (
-                                <div className="mt-5">
-                                    <p className="mb-3 text-sm font-black text-white">Pour votre commerce</p>
-                                    {modelGrid(catalog.recommended)}
-                                </div>
+                            {studioTab === 'premium' && searching && searchResults.length > 0 && (
+                                <div className="mt-4">{modelGrid(searchResults)}</div>
                             )}
-                            {otherCategories.map((item) => {
-                                const open = searching || !!studioCategory || openCategories[item.id] === true;
+                            {studioTab === 'premium' && !searching && catalog.recommended.length > 0 && (() => {
+                                const open = openCategory === STUDIO_RECOMMENDED;
                                 return (
-                                    <div key={item.id} className="mt-3">
-                                        <button type="button" aria-expanded={open} onClick={() => setOpenCategories((current) => ({ ...current, [item.id]: !open }))} className="flex min-h-11 w-full items-center gap-2 text-left">
+                                <div className="mt-2 border-b border-white/10 pb-2">
+                                    <button type="button" aria-expanded={open} onClick={() => setOpenCategory((current) => nextOpenStudioCategory(current, STUDIO_RECOMMENDED))} className="flex min-h-11 w-full items-center gap-2 text-left">
+                                        <span className="flex-1 text-sm font-black text-white">Pour votre commerce</span>
+                                        <span className="text-xs font-bold text-slate-400">{catalog.recommended.length} styles</span>
+                                        {open ? <ChevronUp size={18} className="text-slate-400" /> : <ChevronDown size={18} className="text-slate-400" />}
+                                    </button>
+                                    {open && modelGrid(catalog.recommended)}
+                                </div>
+                                );
+                            })()}
+                            {studioTab === 'premium' && !searching && otherCategories.map((item) => {
+                                const open = openCategory === item.id;
+                                return (
+                                    <div key={item.id} className="border-b border-white/10 pb-1">
+                                        <button type="button" aria-expanded={open} onClick={() => setOpenCategory((current) => nextOpenStudioCategory(current, item.id))} className="flex min-h-11 w-full items-center gap-2 text-left">
                                             <span className="flex-1 text-sm font-black text-white">{item.label}</span>
                                             <span className="text-xs font-bold text-slate-400">{item.models.length} styles</span>
                                             {open ? <ChevronUp size={18} className="text-slate-400" /> : <ChevronDown size={18} className="text-slate-400" />}
