@@ -112,32 +112,19 @@ function Landing() {
     {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      mainEntity: [
-        {
-          '@type': 'Question',
-          name: 'Comment fonctionne Stockman selon le plan ?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'Starter et Pro démarrent sur mobile. Enterprise ajoute un back-office web sur app.stockman.pro pour la gestion avancée.',
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'Pour quels types d’activité Stockman est-il adapté ?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'Stockman couvre le commerce, la restauration et la production légère avec des parcours adaptés à chaque activité.',
-          },
-        },
-      ],
+      mainEntity: [1, 2].map((i) => ({
+        '@type': 'Question',
+        name: t(`faq.q${i}`),
+        acceptedAnswer: { '@type': 'Answer', text: t(`faq.a${i}`) },
+      })),
     },
   ];
 
   return (
     <div className="landing-page">
       <SEO
-        title="Stockman - Logiciel de gestion de stock, caisse POS et app web Enterprise"
-        description="Stockman relie application mobile terrain et back-office web Enterprise pour commerce, supermarché, restaurant, boulangerie et production légère."
+        title="Stockman - Logiciel de gestion de stock, vente et app web Enterprise"
+        description="Stockman relie application mobile terrain, vente et back-office web Enterprise pour le commerce, la restauration, la boulangerie et la production légère."
         url="https://stockman.pro"
         keywords={LANDING_KEYWORDS}
         structuredData={homepageStructuredData}

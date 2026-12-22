@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import DOMPurify from 'dompurify';
 import { fetchLegalContent } from './utils/legal';
 import './App.css';
+import SEO from './components/SEO';
 
 function PrivacyPolicy() {
     const { t, i18n } = useTranslation();
@@ -53,6 +54,11 @@ function PrivacyPolicy() {
 
     return (
         <div className="landing-page">
+            <SEO
+                title="Politique de Confidentialité"
+                description="Politique de confidentialité de Stockman Pro : données collectées, finalités, sécurité, vos droits et contact de l'entreprise individuelle Youssoupha Saer Ba."
+                url="https://stockman.pro/privacy"
+            />
             <nav className="navbar">
                 <div className="container">
                     <Link to="/" className="logo" style={{ textDecoration: 'none' }}>

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import SEO from './components/SEO';
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.youssouphasba.stockman';
 const APP_STORE_URL = 'https://apps.apple.com/app/stockman/id6760587628';
@@ -31,8 +32,13 @@ export default function AppDownload() {
             gap: '24px',
             padding: '24px',
         }}>
+            <SEO
+                title="Application mobile Stockman - Télécharger sur iOS et Android"
+                description="Téléchargez l'application mobile Stockman sur l'App Store ou Google Play pour gérer stock, ventes, clients et dettes, même hors ligne. Essai gratuit sans carte bancaire."
+                url="https://stockman.pro/app"
+            />
             <div style={{ fontSize: '48px' }}>📦</div>
-            <h1 style={{ fontSize: '24px', fontWeight: '700', margin: 0 }}>Stockman</h1>
+            <h1 style={{ fontSize: '24px', fontWeight: '700', margin: 0 }}>Application mobile Stockman</h1>
             <p style={{ color: '#94A3B8', margin: 0, textAlign: 'center' }}>
                 Redirection en cours...
             </p>

@@ -38,7 +38,7 @@ const SEO = ({
     const resolvedKeywords = (keywords ?? [
         'Stockman',
         'logiciel de gestion de stock',
-        'caisse POS',
+        'vente',
         'inventaire',
         'commerce',
         'restaurant',
@@ -74,7 +74,7 @@ const SEO = ({
             <meta property="og:title" content={resolvedTitle} />
             <meta property="og:description" content={description} />
             <meta property="og:image" content={image} />
-            <meta property="og:image:alt" content="Stockman, logiciel de gestion de stock et caisse POS" />
+            <meta property="og:image:alt" content="Stockman, logiciel de gestion de stock et de vente" />
             <meta property="og:url" content={normalizedUrl} />
 
             <meta name="twitter:card" content="summary_large_image" />

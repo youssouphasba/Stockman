@@ -69,6 +69,22 @@ export default async function Page() {
     description: "Logiciel de gestion de stock et back-office professionnel pour business. Dashboard, Caisse POS, Comptabilité P&L, CRM, Multi-boutiques.",
     inLanguage: ["fr", "en", "ar"],
     author: { "@type": "Organization", name: "Stockman", url: "https://stockman.pro" },
+    // Prix publics France vérifiés dans le code (backend/services/pricing.py
+    // et src/data/marketing.ts) ; essai gratuit 1 mois sans carte bancaire.
+    offers: [
+      { "@type": "Offer", name: "Starter", price: "6.99", priceCurrency: "EUR",
+        url: "https://app.stockman.pro/pricing",
+        description: "Starter mobile : 6,99 € par mois en France, après 1 mois d'essai gratuit sans carte bancaire.",
+        priceSpecification: { "@type": "UnitPriceSpecification", price: "6.99", priceCurrency: "EUR", billingDuration: "P1M", unitText: "mois" } },
+      { "@type": "Offer", name: "Pro", price: "9.99", priceCurrency: "EUR",
+        url: "https://app.stockman.pro/pricing",
+        description: "Pro mobile : 9,99 € par mois en France, après 1 mois d'essai gratuit sans carte bancaire.",
+        priceSpecification: { "@type": "UnitPriceSpecification", price: "9.99", priceCurrency: "EUR", billingDuration: "P1M", unitText: "mois" } },
+      { "@type": "Offer", name: "Enterprise", price: "14.99", priceCurrency: "EUR",
+        url: "https://app.stockman.pro/pricing",
+        description: "Enterprise mobile et web : 14,99 € par mois en France, après 1 mois d'essai gratuit sans carte bancaire.",
+        priceSpecification: { "@type": "UnitPriceSpecification", price: "14.99", priceCurrency: "EUR", billingDuration: "P1M", unitText: "mois" } },
+    ],
   });
   return (<><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: softwareJsonLd }} /><HomeClient /></>);
 }
