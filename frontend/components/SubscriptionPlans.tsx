@@ -74,8 +74,8 @@ const PLANS: PlanConfig[] = [
 ];
 
 const EXTRA_PLAN_BENEFITS = {
-    pro: ['pro_team_benefit', 'advanced_catalog_audit', 'business_anomaly_detection'],
-    enterprise: ['enterprise_benefits.stores', 'enterprise_benefits.team', 'enterprise_benefits.web', 'enterprise_benefits.analytics', 'enterprise_benefits.locations', 'enterprise_benefits.advanced_stock', 'enterprise_benefits.support'],
+    pro: ['website_benefit', 'pro_team_benefit', 'advanced_catalog_audit', 'business_anomaly_detection'],
+    enterprise: ['enterprise_benefits.website', 'enterprise_benefits.studio_premium', 'enterprise_benefits.stores', 'enterprise_benefits.team', 'enterprise_benefits.web', 'enterprise_benefits.analytics', 'enterprise_benefits.locations', 'enterprise_benefits.advanced_stock', 'enterprise_benefits.support'],
 } as const;
 
 function formatDemoTypeLabel(demoType: string | null | undefined, t: (key: string) => string) {
@@ -406,6 +406,7 @@ export default function SubscriptionPlans({ embedded = false }: { embedded?: boo
                                     `${selectedPlanConfig.stores} ${t('subscription.features.stores')}`,
                                     `${selectedPlanConfig.users} ${t('subscription.features.users')}`,
                                     t('subscription.starter_operations_benefit'),
+                                    t('subscription.website_benefit'),
                                 ]
                                 : [
                                     ...(selectedPlan === 'pro' ? [t('subscription.pro_store_limit', { count: Number(selectedPlanConfig.stores) })] : []),

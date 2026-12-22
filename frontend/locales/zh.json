@@ -3175,7 +3175,9 @@
       "stores": "店铺与收银点不限数量",
       "support": "优先支持与部署协助",
       "team": "用户不限数量，按角色分配权限",
-      "web": "在网页后台全面管理"
+      "web": "在网页后台全面管理",
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
     },
     "enterprise_ios_features": "专属支持、多门店管理、高级网页后台和部署协助。",
     "enterprise_not_here": "无法在此页面订阅 Enterprise 套餐。",
@@ -3199,7 +3201,8 @@
     "store_google_play": "Google Play",
     "trial_remaining_one": "免费试用剩余 {{count}} 天",
     "trial_remaining_other": "免费试用剩余 {{count}} 天",
-    "web_open_error": "无法打开订阅管理。"
+    "web_open_error": "无法打开订阅管理。",
+    "website_benefit": "Website included, basic templates"
   },
   "supplier": {
     "accept": "接受",

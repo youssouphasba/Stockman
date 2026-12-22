@@ -1947,7 +1947,12 @@
     "restored_success": "Sa abonnement dellusi na.",
     "title": "Sama Abonnement",
     "trial_banner": "1 month free trial, then {{price}}/month. No commitment.",
-    "trial_remaining": "{{count}} fan yu des ci esey bi"
+    "trial_remaining": "{{count}} fan yu des ci esey bi",
+    "website_benefit": "Website included, basic templates",
+    "enterprise_benefits": {
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
+    }
   },
   "supplier": {
     "accept": "Nangu",

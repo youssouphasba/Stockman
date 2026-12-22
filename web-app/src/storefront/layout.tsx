@@ -301,8 +301,8 @@ export function Footer({ settings, site, items, collections = [], policies = [],
 export function PreviewBanner({ siteEnabled, demoMessage }: { expiresAt?: string | null; siteEnabled?: boolean; demoMessage?: string | null }) {
     return (
         <div role="status" className="border-b border-[#F59E0B] bg-[#FFFBEB] px-4 py-3 text-center text-sm font-semibold leading-6 text-[#78350F]">
-            Aperçu privé de votre boutique. Les commandes et les messages sont désactivés dans cet aperçu.
-            {siteEnabled === false ? ' Le site public est actuellement désactivé.' : ''}
+            Aperçu privé · commandes désactivées.
+            {siteEnabled === false ? ' Site public désactivé.' : ''}
             {demoMessage ? ` ${demoMessage}` : ''}
         </div>
     );

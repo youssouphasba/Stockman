@@ -3341,7 +3341,9 @@
       "analytics": "CRM, suivi financier et analyses sur le web",
       "locations": "Gestion des emplacements de stockage",
       "advanced_stock": "Alertes de saisonnalité et suggestions de prix",
-      "support": "Assistance prioritaire et accompagnement au déploiement"
+      "support": "Assistance prioritaire et accompagnement au déploiement",
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
     },
     "trial_remaining_one": "{{count}} jour d’essai gratuit restant",
     "trial_remaining_other": "{{count}} jours d’essai gratuit restants",
@@ -3378,7 +3380,8 @@
     "plan_already_active_title": "Plan déjà actif",
     "plan_already_active_desc": "Cette formule est déjà appliquée à votre compte. Sélectionnez une autre offre pour la comparer ou utilisez la restauration si vous réinstallez l'application.",
     "enterprise_ios_cta": "Pour accéder au plan Enterprise, ouvrez la présentation dédiée sur le web.",
-    "discover_enterprise": "Découvrir Enterprise"
+    "discover_enterprise": "Découvrir Enterprise",
+    "website_benefit": "Website included, basic templates"
   },
   "supplier": {
     "accept": "Nangu",

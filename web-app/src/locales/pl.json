@@ -1947,7 +1947,12 @@
     "restored_success": "Twój abonament został przywrócony.",
     "title": "Mój Abonament",
     "trial_banner": "3 miesiące bezpłatnego okresu próbnego, potem {{price}}/miesiąc. Bez zobowiązań.",
-    "trial_remaining": "{{count}} dni pozostało w bezpłatnym okresie próbnym"
+    "trial_remaining": "{{count}} dni pozostało w bezpłatnym okresie próbnym",
+    "website_benefit": "Website included, basic templates",
+    "enterprise_benefits": {
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
+    }
   },
   "supplier": {
     "accept": "Akceptuj",

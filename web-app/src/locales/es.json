@@ -2005,7 +2005,12 @@
     "restored_success": "Tu suscripción ha sido restaurada.",
     "title": "Mi Suscripción",
     "trial_banner": "3 meses de prueba gratuita, luego {{price}}/mes. Sin compromiso.",
-    "trial_remaining": "{{count}} días restantes de prueba gratuita"
+    "trial_remaining": "{{count}} días restantes de prueba gratuita",
+    "website_benefit": "Website included, basic templates",
+    "enterprise_benefits": {
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
+    }
   },
   "supplier": {
     "accept": "Aceptar",

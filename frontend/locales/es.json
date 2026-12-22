@@ -3215,7 +3215,9 @@
       "stores": "Tiendas y puntos de venta ilimitados",
       "support": "Soporte prioritario y ayuda al despliegue",
       "team": "Usuarios ilimitados y permisos por puesto",
-      "web": "Gestión completa en el back office web"
+      "web": "Gestión completa en el back office web",
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
     },
     "enterprise_ios_features": "Soporte dedicado, gobierno multisede, back office web avanzado y ayuda al despliegue.",
     "enterprise_not_here": "El plan Enterprise no se contrata desde esta pantalla.",
@@ -3239,7 +3241,8 @@
     "store_google_play": "Google Play",
     "trial_remaining_one": "Queda {{count}} día de prueba gratuita",
     "trial_remaining_other": "Quedan {{count}} días de prueba gratuita",
-    "web_open_error": "No se pudo abrir la gestión de la suscripción."
+    "web_open_error": "No se pudo abrir la gestión de la suscripción.",
+    "website_benefit": "Website included, basic templates"
   },
   "supplier": {
     "accept": "Aceptar",

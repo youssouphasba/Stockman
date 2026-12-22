@@ -412,10 +412,11 @@ function FeaturedCollectionSection({ section, context }: { section: ThemeSection
     const max = numberSetting(settings, 'max_items', 4, 24, 8);
     const products = useMemo(() => {
         const wanted = category.toLocaleLowerCase('fr');
-        return sortProducts(context.products.filter((product) => wanted && (product.category || '').trim().toLocaleLowerCase('fr') === wanted), sort);
+        // Sans catégorie choisie, les signatures sont les produits mis en avant du catalogue.
+        return sortProducts(wanted ? context.products.filter((product) => (product.category || '').trim().toLocaleLowerCase('fr') === wanted) : context.products, sort);
     }, [category, context.products, sort]);
     if (products.length === 0) {
-        return context.preview ? <EmptySectionFrame label={category ? `Collection mise en avant (aucun produit dans « ${category} »)` : 'Collection mise en avant (choisissez une catégorie)'} /> : null;
+        return context.preview ? <EmptySectionFrame label={category ? `Collection mise en avant (aucun produit dans « ${category} »)` : 'Collection mise en avant (ajoutez des produits publiés)'} /> : null;
     }
     const categoryName = products[0].category || category;
     return (

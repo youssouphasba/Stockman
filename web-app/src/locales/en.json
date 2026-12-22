@@ -2600,7 +2600,12 @@
     "restored_success": "Your subscription has been restored.",
     "title": "My Subscription",
     "trial_banner": "1 month free trial, then {{price}}/month. No commitment.",
-    "trial_remaining": "{{count}} days left of free trial"
+    "trial_remaining": "{{count}} days left of free trial",
+    "website_benefit": "Website included, basic templates",
+    "enterprise_benefits": {
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
+    }
   },
   "supplier_experience": {
     "onboarding_title": "Getting started",
@@ -3217,7 +3222,9 @@
       "f_audit": "Action audit log",
       "f_locations": "Stock locations (web)",
       "unlimited": "Unlimited",
-      "limited": "Limited"
+      "limited": "Limited",
+      "f_website": "Customisable website included",
+      "f_studio_premium": "Studio premium templates"
     }
   },
   "settings_workspace": {

@@ -3215,7 +3215,9 @@
       "stores": "Unbegrenzte Geschäfte und Kassen",
       "support": "Bevorzugter Support und Einführungshilfe",
       "team": "Unbegrenzte Nutzer mit Rollenrechten",
-      "web": "Vollständige Verwaltung im Web-Backoffice"
+      "web": "Vollständige Verwaltung im Web-Backoffice",
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
     },
     "enterprise_ios_features": "Persönlicher Support, Steuerung mehrerer Standorte, erweitertes Web-Backoffice und Einführungshilfe.",
     "enterprise_not_here": "Der Enterprise-Tarif kann nicht auf diesem Bildschirm abgeschlossen werden.",
@@ -3239,7 +3241,8 @@
     "store_google_play": "Google Play",
     "trial_remaining_one": "Noch {{count}} Tag kostenloser Test",
     "trial_remaining_other": "Noch {{count}} Tage kostenloser Test",
-    "web_open_error": "Abo-Verwaltung konnte nicht geöffnet werden."
+    "web_open_error": "Abo-Verwaltung konnte nicht geöffnet werden.",
+    "website_benefit": "Website included, basic templates"
   },
   "supplier": {
     "accept": "Annehmen",

@@ -1952,7 +1952,12 @@
     "restored_success": "A sua subscrição foi restaurada.",
     "title": "A minha Subscrição",
     "trial_banner": "1 month free trial, then {{price}}/month. No commitment.",
-    "trial_remaining": "{{count}} dias restantes de teste gratuito"
+    "trial_remaining": "{{count}} dias restantes de teste gratuito",
+    "website_benefit": "Website included, basic templates",
+    "enterprise_benefits": {
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
+    }
   },
   "supplier": {
     "accept": "Aceitar",

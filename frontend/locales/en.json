@@ -3508,7 +3508,9 @@
       "analytics": "CRM, financial reporting and web analytics",
       "locations": "Stock location management",
       "advanced_stock": "Seasonality alerts and price suggestions",
-      "support": "Priority support and deployment assistance"
+      "support": "Priority support and deployment assistance",
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
     },
     "enterprise_web_only": "The Enterprise plan is managed on the web only. Mobile plan changes are not available for this account.",
     "external_payment_notice": "You can also pay using a secure link sent by email or notification.",
@@ -3561,7 +3563,8 @@
     "payment_not_allowed": "Purchase refused for this account. Check purchase restrictions and the account used.",
     "payment_store_error": "Temporary Google Play or App Store error. Try again in a moment.",
     "see_plans": "See plans",
-    "unlock_to_access": "Unlock access"
+    "unlock_to_access": "Unlock access",
+    "website_benefit": "Website included, basic templates"
   },
   "supplier_experience": {
     "onboarding_title": "Getting started",
@@ -4587,6 +4590,15 @@
     "modele": "Template",
     "modele_en_cours": "Current template",
     "modeles": "Templates",
+    "premium": "Premium",
+    "bientot_disponible": "Coming soon",
+    "pour_votre_commerce": "For your business",
+    "tous_les_metiers": "All trades",
+    "studio_recherche": "Search a trade or style",
+    "aucun_modele": "No template matches your search.",
+    "apercu_mes_produits": "Preview with my products",
+    "couleurs_libres": "Free colours: keep yours",
+    "fermer": "Close",
     "studio_stockman": "Stockman Studio",
     "modeles_inclus": "Included with Stockman",
     "modeles_premium": "Premium by trade",
@@ -4595,11 +4607,7 @@
     "premium_debloque": "Premium unlocked",
     "verrouille": "Locked",
     "apercu_avant_achat": "Preview before purchase",
-    "studio_premium_aide": "Basic templates included. Premium by trade: 5 distinct styles per type, free colours for every template, preview with your real products, then purchase and subscription. Price to be defined.",
-    "prochaine_etape_prix": "Next step: purchase then subscription. Price to be defined; no payment requested yet.",
-    "prochaine_etape_achat": "Next step: purchase the template, then subscribe.",
-    "prochaine_etape_abonnement": "Purchase complete. Next step: activate the template subscription.",
-    "prochaine_etape_forfait": "Next step: change your Stockman plan.",
+    "studio_premium_aide": "Basic templates included. Premium by trade: 5 distinct styles per type, free colours for every template, preview with your real products.",
     "preparation": "Preparing…",
     "preparation_de_l_apercu": "Preparing the preview…",
     "previsualiser": "Preview",
@@ -4620,8 +4628,7 @@
     "choose_model_message": "A draft is created with your texts, logo and color. The public site only changes when you publish.",
     "custom_color_label": "{{label}}: custom color in #RRGGBB format",
     "preview_model": "Preview the {{name}} template",
-    "choose_model": "Choose the {{name}} template",
-    "studio_recherche": "Search a trade or style"
+    "choose_model": "Choose the {{name}} template"
   },
   "ecommerce_domain": {
     "modifier_le_prefixe": "Change your shop prefix",

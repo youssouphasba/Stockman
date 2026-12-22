@@ -356,3 +356,23 @@ test('Ready-made styles change only the global style fields and never the brand 
   h.controller.applyPreset('inconnu');
   assert.equal(h.last().values['global.animation_style'], 'expressive');
 });
+
+test('Studio catalog puts the merchant trade first and folds the rest', () => {
+  const helper = loadHelper();
+  const model = (id, tier, category) => ({ id, name: id, description: '', published: false, draft: false, tier, category, category_label: category, visual: { sections: ['hero', 'marquee', 'restaurant-menu', 'contact'] } });
+  const models = [
+    model('basic-a', 'basic', 'general'),
+    model('epicerie-1', 'premium', 'epicerie'),
+    model('braise', 'premium', 'restaurant'),
+    model('table', 'premium', 'restaurant'),
+  ];
+  const view = plain(helper.studioCatalog(models, { tab: 'premium', merchantCategory: 'restaurant' }));
+  assert.deepEqual(view.recommended.map((item) => item.id), ['braise', 'table']);
+  assert.equal(view.categories[0].id, 'restaurant');
+  assert.equal(view.basics.length, 0);
+  const basics = plain(helper.studioCatalog(models, { tab: 'basic', merchantCategory: 'restaurant' }));
+  assert.deepEqual(basics.basics.map((item) => item.id), ['basic-a']);
+  const search = plain(helper.studioCatalog(models, { tab: 'premium', query: 'braise', merchantCategory: 'restaurant' }));
+  assert.equal(search.total, 1);
+  assert.deepEqual(plain(helper.studioHighlights(models[2])), ['Grande couverture', 'Bandeau défilant', 'Carte branchée au stock']);
+});

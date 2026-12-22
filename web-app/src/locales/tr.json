@@ -1984,7 +1984,12 @@
     "restored_success": "Aboneliğiniz geri yüklendi.",
     "title": "Aboneliğim",
     "trial_banner": "1 ay ücretsiz deneme, ardından {{price}}/ay. Taahhütsüz.",
-    "trial_remaining": "{{count}} gün ücretsiz deneme süresi kaldı"
+    "trial_remaining": "{{count}} gün ücretsiz deneme süresi kaldı",
+    "website_benefit": "Website included, basic templates",
+    "enterprise_benefits": {
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
+    }
   },
   "supplier": {
     "accept": "Kabul Et",

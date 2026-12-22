@@ -3176,7 +3176,9 @@
       "stores": "متاجر ونقاط بيع بلا حدود",
       "support": "دعم ذو أولوية ومساعدة في التشغيل",
       "team": "مستخدمون بلا حدود وصلاحيات حسب الدور",
-      "web": "إدارة كاملة من لوحة الويب"
+      "web": "إدارة كاملة من لوحة الويب",
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
     },
     "enterprise_ios_features": "دعم مخصص وإدارة متعددة المواقع ولوحة ويب متقدمة ومساعدة في التشغيل.",
     "enterprise_not_here": "لا يمكن الاشتراك في باقة Enterprise من هذه الشاشة.",
@@ -3200,7 +3202,8 @@
     "store_google_play": "Google Play",
     "trial_remaining_one": "متبقٍ {{count}} يوم من التجربة المجانية",
     "trial_remaining_other": "متبقٍ {{count}} يوم من التجربة المجانية",
-    "web_open_error": "تعذّر فتح إدارة الاشتراك."
+    "web_open_error": "تعذّر فتح إدارة الاشتراك.",
+    "website_benefit": "Website included, basic templates"
   },
   "supplier": {
     "accept": "قبول",

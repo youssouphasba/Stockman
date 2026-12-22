@@ -2003,7 +2003,12 @@
     "restored_success": "आपकी सदस्यता पुनर्स्थापित हो गई है।",
     "title": "मेरी सदस्यता",
     "trial_banner": "3 महीने मुफ्त परीक्षण, फिर {{price}}/महीना। कोई प्रतिबद्धता नहीं।",
-    "trial_remaining": "मुफ्त परीक्षण के {{count}} दिन शेष"
+    "trial_remaining": "मुफ्त परीक्षण के {{count}} दिन शेष",
+    "website_benefit": "Website included, basic templates",
+    "enterprise_benefits": {
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
+    }
   },
   "supplier": {
     "accept": "स्वीकार करें",

@@ -3215,7 +3215,9 @@
       "stores": "Magazine și puncte de vânzare nelimitate",
       "support": "Asistență prioritară și ajutor la implementare",
       "team": "Utilizatori nelimitați și permisiuni pe roluri",
-      "web": "Gestionare completă în back office-ul web"
+      "web": "Gestionare completă în back office-ul web",
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
     },
     "enterprise_ios_features": "Asistență dedicată, guvernanță multi-site, back office web avansat și ajutor la implementare.",
     "enterprise_not_here": "Abonamentul Enterprise nu se activează din acest ecran.",
@@ -3239,7 +3241,8 @@
     "store_google_play": "Google Play",
     "trial_remaining_one": "Mai rămâne {{count}} zi de probă gratuită",
     "trial_remaining_other": "Mai rămân {{count}} zile de probă gratuită",
-    "web_open_error": "Gestionarea abonamentului nu a putut fi deschisă."
+    "web_open_error": "Gestionarea abonamentului nu a putut fi deschisă.",
+    "website_benefit": "Website included, basic templates"
   },
   "supplier": {
     "accept": "Acceptă",
