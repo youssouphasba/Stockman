@@ -662,6 +662,7 @@ const SECTION_HIGHLIGHTS: Record<string, string> = {
   'featured-collection': 'Sélection mise en avant',
   'product-grid': 'Catalogue clair',
   'restaurant-menu': 'Carte branchée au stock',
+  'clothing-rack': 'Portant interactif',
   'featured-product': 'Produit vedette',
   'image-banner': 'Grande image',
   'image-gallery': 'Galerie photos',

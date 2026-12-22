@@ -1423,6 +1423,53 @@
         }
       },
       "blocks": {}
+    },
+    "clothing-rack": {
+      "type_version": 1,
+      "label": "Portant interactif",
+      "settings": {
+        "heading": {
+          "type": "text",
+          "max_length": 80,
+          "nullable": true,
+          "label": "Titre"
+        },
+        "intro": {
+          "type": "text",
+          "max_length": 160,
+          "nullable": true,
+          "label": "Texte d'introduction"
+        },
+        "max_items": {
+          "type": "integer",
+          "min": 4,
+          "max": 24,
+          "nullable": true,
+          "label": "Nombre de pièces"
+        },
+        "sort": {
+          "type": "enum",
+          "values": [
+            "featured",
+            "newest",
+            "best_sellers",
+            "price_asc",
+            "price_desc",
+            "name"
+          ],
+          "labels": {
+            "featured": "Sélection",
+            "newest": "Nouveautés",
+            "best_sellers": "Meilleures ventes",
+            "price_asc": "Prix croissant",
+            "price_desc": "Prix décroissant",
+            "name": "Nom"
+          },
+          "nullable": true,
+          "label": "Tri"
+        }
+      },
+      "blocks": {}
     }
   },
   "models": {
@@ -1460,6 +1507,12 @@
             "site_name",
             "hero_title",
             "welcome_message"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {}
@@ -1886,6 +1939,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -2355,6 +2414,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -2801,6 +2866,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -3292,6 +3363,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -3738,6 +3815,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -4174,6 +4257,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -4725,6 +4814,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -5261,6 +5356,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -5815,6 +5916,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -6356,6 +6463,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -6909,6 +7022,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -7029,7 +7148,7 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Découvrir",
+                "button_label": "Voir les nouveautés",
                 "button_target": "catalog",
                 "layout": "overlay",
                 "height": "tall",
@@ -7045,19 +7164,19 @@
               },
               "blocks": [
                 {
-                  "id": "defile-defile-1",
+                  "id": "defile-1",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-2",
+                  "id": "defile-2",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-3",
+                  "id": "defile-3",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-4",
+                  "id": "defile-4",
                   "type": "marquee-item"
                 }
               ]
@@ -7094,15 +7213,13 @@
               }
             },
             {
-              "id": "top",
-              "type": "featured-collection",
+              "id": "ambiance",
+              "type": "image-banner",
               "settings": {
-                "heading": "Top Volta",
-                "max_items": 4,
-                "columns": 4,
-                "card_style": "minimal",
-                "mobile_layout": "carousel",
-                "sort": "best_sellers"
+                "button_label": "Voir tout le catalogue",
+                "button_target": "catalog",
+                "height": "tall",
+                "alignment": "left"
               }
             },
             {
@@ -7113,15 +7230,15 @@
               },
               "blocks": [
                 {
-                  "id": "services-point-1",
+                  "id": "services-1",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-2",
+                  "id": "services-2",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-3",
+                  "id": "services-3",
                   "type": "feature"
                 }
               ]
@@ -7134,18 +7251,56 @@
               },
               "blocks": [
                 {
-                  "id": "avis-avis-1",
+                  "id": "avis-1",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-2",
+                  "id": "avis-2",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-3",
+                  "id": "avis-3",
                   "type": "testimonial"
                 }
               ]
+            },
+            {
+              "id": "top",
+              "type": "featured-collection",
+              "settings": {
+                "heading": "Top Volta",
+                "max_items": 4,
+                "columns": 4,
+                "card_style": "minimal",
+                "mobile_layout": "carousel",
+                "sort": "best_sellers"
+              }
+            },
+            {
+              "id": "faq",
+              "type": "faq",
+              "settings": {
+                "heading": "Questions fréquentes"
+              },
+              "blocks": [
+                {
+                  "id": "faq-1",
+                  "type": "question"
+                },
+                {
+                  "id": "faq-2",
+                  "type": "question"
+                }
+              ]
+            },
+            {
+              "id": "contact-home",
+              "type": "contact",
+              "settings": {
+                "heading": "Nous trouver",
+                "show_form": true,
+                "show_whatsapp": true
+              }
             }
           ]
         },
@@ -7463,6 +7618,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -7583,50 +7744,59 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Rechercher un produit",
+                "button_label": "Explorer le catalogue",
                 "button_target": "catalog",
-                "layout": "text",
+                "layout": "split",
                 "height": "compact",
                 "alignment": "left"
               }
             },
             {
+              "id": "confiance",
+              "type": "trust-bar",
+              "settings": {
+                "heading": "Achat en confiance"
+              },
+              "blocks": [
+                {
+                  "id": "confiance-1",
+                  "type": "trust-item"
+                },
+                {
+                  "id": "confiance-2",
+                  "type": "trust-item"
+                },
+                {
+                  "id": "confiance-3",
+                  "type": "trust-item"
+                }
+              ]
+            },
+            {
               "id": "categories",
               "type": "category-list",
               "settings": {
-                "heading": "Rayons techniques",
+                "heading": "Par univers",
                 "style": "chips",
                 "max_items": 8
               }
             },
             {
-              "id": "catalogue-bloc",
+              "id": "catalogue",
               "type": "catalog",
               "settings": {
-                "heading": "Catalogue technique",
+                "heading": "Tout le catalogue",
                 "show_filters": true,
                 "columns": 4,
                 "card_style": "bordered",
-                "default_sort": "name"
-              }
-            },
-            {
-              "id": "selection",
-              "type": "product-grid",
-              "settings": {
-                "heading": "Meilleures ventes",
-                "sort": "best_sellers",
-                "max_items": 12,
-                "columns": 4,
-                "card_style": "bordered",
-                "mobile_layout": "grid"
+                "default_sort": "featured"
               }
             },
             {
               "id": "top",
               "type": "featured-collection",
               "settings": {
-                "heading": "Top technique",
+                "heading": "Les mieux notés",
                 "max_items": 4,
                 "columns": 4,
                 "card_style": "bordered",
@@ -7638,44 +7808,36 @@
               "id": "services",
               "type": "features",
               "settings": {
-                "heading": "Conseil, garantie et réparation"
+                "heading": "Service technique"
               },
               "blocks": [
                 {
-                  "id": "services-point-1",
+                  "id": "services-1",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-2",
+                  "id": "services-2",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-3",
+                  "id": "services-3",
                   "type": "feature"
                 }
               ]
             },
             {
-              "id": "questions",
+              "id": "faq",
               "type": "faq",
               "settings": {
-                "heading": "Compatibilité et garantie"
+                "heading": "Garantie et retours"
               },
               "blocks": [
                 {
-                  "id": "questions-question-1",
+                  "id": "faq-1",
                   "type": "question"
                 },
                 {
-                  "id": "questions-question-2",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-3",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-4",
+                  "id": "faq-2",
                   "type": "question"
                 }
               ]
@@ -7996,6 +8158,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -8116,7 +8284,7 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Voir les nouveautés",
+                "button_label": "Découvrir la sélection",
                 "button_target": "catalog",
                 "layout": "split",
                 "height": "tall",
@@ -8124,15 +8292,15 @@
               }
             },
             {
-              "id": "nouveautes",
+              "id": "selection",
               "type": "featured-collection",
               "settings": {
-                "heading": "Nouveautés",
+                "heading": "Sélection Galerie",
                 "max_items": 4,
                 "columns": 4,
                 "card_style": "portrait",
                 "mobile_layout": "carousel",
-                "sort": "newest"
+                "sort": "best_sellers"
               }
             },
             {
@@ -8144,23 +8312,19 @@
               },
               "blocks": [
                 {
-                  "id": "galerie-image-1",
+                  "id": "galerie-1",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-2",
+                  "id": "galerie-2",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-3",
+                  "id": "galerie-3",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-4",
-                  "type": "gallery-image"
-                },
-                {
-                  "id": "galerie-image-5",
+                  "id": "galerie-4",
                   "type": "gallery-image"
                 }
               ]
@@ -8169,42 +8333,42 @@
               "id": "histoire",
               "type": "image-with-text",
               "settings": {
-                "heading": "Choisir le bon appareil",
-                "button_label": "Nous demander conseil",
-                "button_target": "contact",
+                "heading": "Des objets choisis comme des pièces",
+                "button_label": "Découvrir",
+                "button_target": "catalog",
                 "image_position": "right",
                 "surface_tone": "tinted"
               }
             },
             {
-              "id": "selection",
+              "id": "catalogue-apercu",
               "type": "product-grid",
               "settings": {
-                "heading": "La sélection",
+                "heading": "À découvrir aussi",
                 "sort": "featured",
                 "max_items": 8,
                 "columns": 4,
                 "card_style": "portrait",
-                "mobile_layout": "grid"
+                "mobile_layout": "carousel"
               }
             },
             {
               "id": "avis",
               "type": "testimonials",
               "settings": {
-                "heading": "Retours clients"
+                "heading": "Ils ont acheté ici"
               },
               "blocks": [
                 {
-                  "id": "avis-avis-1",
+                  "id": "avis-1",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-2",
+                  "id": "avis-2",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-3",
+                  "id": "avis-3",
                   "type": "testimonial"
                 }
               ]
@@ -8525,6 +8689,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -8650,19 +8820,19 @@
               },
               "blocks": [
                 {
-                  "id": "defile-defile-1",
+                  "id": "defile-1",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-2",
+                  "id": "defile-2",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-3",
+                  "id": "defile-3",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-4",
+                  "id": "defile-4",
                   "type": "marquee-item"
                 }
               ]
@@ -8671,18 +8841,18 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Voir les offres",
+                "button_label": "Voir les promos",
                 "button_target": "catalog",
                 "layout": "overlay",
                 "height": "medium",
-                "alignment": "center"
+                "alignment": "left"
               }
             },
             {
               "id": "categories",
               "type": "category-list",
               "settings": {
-                "heading": "Acheter par rayon",
+                "heading": "Shopper par rayon",
                 "style": "chips",
                 "max_items": 8
               }
@@ -8691,7 +8861,7 @@
               "id": "promos",
               "type": "product-grid",
               "settings": {
-                "heading": "Offres du moment",
+                "heading": "Promos et bons plans",
                 "sort": "price_asc",
                 "max_items": 12,
                 "columns": 4,
@@ -8703,20 +8873,20 @@
               "id": "vedette",
               "type": "featured-product",
               "settings": {
-                "badge": "Offre",
-                "heading": "L'offre à ne pas manquer",
-                "button_label": "Commander",
-                "surface_tone": "tinted"
+                "badge": "Bon plan",
+                "heading": "L'affaire du moment",
+                "button_label": "Ajouter au panier",
+                "surface_tone": "contrast"
               }
             },
             {
               "id": "top",
               "type": "featured-collection",
               "settings": {
-                "heading": "Top ventes tech",
+                "heading": "Les meilleures ventes",
                 "max_items": 4,
                 "columns": 4,
-                "card_style": "minimal",
+                "card_style": "bordered",
                 "mobile_layout": "carousel",
                 "sort": "best_sellers"
               }
@@ -8725,19 +8895,19 @@
               "id": "confiance",
               "type": "trust-bar",
               "settings": {
-                "heading": "Paiement et livraison"
+                "heading": "Livraison et retours"
               },
               "blocks": [
                 {
-                  "id": "confiance-confiance-1",
+                  "id": "confiance-1",
                   "type": "trust-item"
                 },
                 {
-                  "id": "confiance-confiance-2",
+                  "id": "confiance-2",
                   "type": "trust-item"
                 },
                 {
-                  "id": "confiance-confiance-3",
+                  "id": "confiance-3",
                   "type": "trust-item"
                 }
               ]
@@ -9058,6 +9228,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -9178,8 +9354,8 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Demander conseil",
-                "button_target": "contact",
+                "button_label": "Voir le catalogue",
+                "button_target": "catalog",
                 "layout": "split",
                 "height": "medium",
                 "alignment": "left"
@@ -9189,19 +9365,19 @@
               "id": "services",
               "type": "features",
               "settings": {
-                "heading": "Réparation, garantie, reprise"
+                "heading": "Conseil, garantie, SAV"
               },
               "blocks": [
                 {
-                  "id": "services-point-1",
+                  "id": "services-1",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-2",
+                  "id": "services-2",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-3",
+                  "id": "services-3",
                   "type": "feature"
                 }
               ]
@@ -9210,7 +9386,7 @@
               "id": "categories",
               "type": "category-list",
               "settings": {
-                "heading": "Nos rayons",
+                "heading": "Nos univers",
                 "style": "tiles",
                 "max_items": 6
               }
@@ -9219,56 +9395,69 @@
               "id": "selection",
               "type": "product-grid",
               "settings": {
-                "heading": "Produits conseillés",
+                "heading": "Nos recommandations",
                 "sort": "featured",
                 "max_items": 8,
                 "columns": 3,
-                "card_style": "minimal",
+                "card_style": "bordered",
                 "mobile_layout": "grid"
               }
             },
             {
-              "id": "top",
-              "type": "featured-collection",
-              "settings": {
-                "heading": "Conseillés par nos techniciens",
-                "max_items": 4,
-                "columns": 4,
-                "card_style": "minimal",
-                "mobile_layout": "carousel",
-                "sort": "featured"
-              }
-            },
-            {
-              "id": "questions",
+              "id": "faq",
               "type": "faq",
               "settings": {
                 "heading": "Garantie et service après-vente"
               },
               "blocks": [
                 {
-                  "id": "questions-question-1",
+                  "id": "faq-1",
                   "type": "question"
                 },
                 {
-                  "id": "questions-question-2",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-3",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-4",
+                  "id": "faq-2",
                   "type": "question"
                 }
               ]
             },
             {
-              "id": "contact-bloc",
+              "id": "top",
+              "type": "featured-collection",
+              "settings": {
+                "heading": "Les mieux notés",
+                "max_items": 4,
+                "columns": 4,
+                "card_style": "minimal",
+                "mobile_layout": "carousel",
+                "sort": "best_sellers"
+              }
+            },
+            {
+              "id": "avis",
+              "type": "testimonials",
+              "settings": {
+                "heading": "Ils nous font confiance"
+              },
+              "blocks": [
+                {
+                  "id": "avis-1",
+                  "type": "testimonial"
+                },
+                {
+                  "id": "avis-2",
+                  "type": "testimonial"
+                },
+                {
+                  "id": "avis-3",
+                  "type": "testimonial"
+                }
+              ]
+            },
+            {
+              "id": "contact-home",
               "type": "contact",
               "settings": {
-                "heading": "Parler à un technicien",
+                "heading": "Nous trouver",
                 "show_form": true,
                 "show_whatsapp": true
               }
@@ -9589,6 +9778,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -9709,7 +9904,7 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Faire mon marché",
+                "button_label": "Voir le marché",
                 "button_target": "catalog",
                 "layout": "overlay",
                 "height": "tall",
@@ -9725,73 +9920,83 @@
               },
               "blocks": [
                 {
-                  "id": "defile-defile-1",
+                  "id": "defile-1",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-2",
+                  "id": "defile-2",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-3",
+                  "id": "defile-3",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-4",
+                  "id": "defile-4",
                   "type": "marquee-item"
                 }
               ]
             },
             {
-              "id": "rayons",
+              "id": "categories",
               "type": "category-list",
               "settings": {
-                "heading": "Les rayons",
+                "heading": "Nos rayons",
                 "style": "tiles",
                 "max_items": 6
               }
             },
             {
-              "id": "marche",
+              "id": "jour",
               "type": "featured-collection",
               "settings": {
                 "heading": "Le marché du jour",
-                "max_items": 8,
+                "max_items": 4,
                 "columns": 4,
                 "card_style": "minimal",
                 "mobile_layout": "carousel",
-                "sort": "featured"
+                "sort": "best_sellers"
               }
             },
             {
-              "id": "selection",
+              "id": "tout",
               "type": "product-grid",
               "settings": {
-                "heading": "Les essentiels",
-                "sort": "best_sellers",
+                "heading": "Tout le marché",
+                "sort": "featured",
                 "max_items": 12,
                 "columns": 4,
-                "card_style": "bordered",
+                "card_style": "minimal",
                 "mobile_layout": "grid"
+              }
+            },
+            {
+              "id": "ambiance",
+              "type": "image-banner",
+              "settings": {
+                "button_label": "Voir tous les produits",
+                "button_target": "catalog",
+                "height": "medium",
+                "alignment": "left"
               }
             },
             {
               "id": "services",
               "type": "features",
               "settings": {
-                "heading": "Retrait, livraison, produits frais"
+                "heading": "Frais, proche, juste"
               },
               "blocks": [
                 {
-                  "id": "services-point-1",
+                  "id": "services-1",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-2",
+                  "id": "services-2",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-3",
+                  "id": "services-3",
                   "type": "feature"
                 }
               ]
@@ -9800,22 +10005,31 @@
               "id": "avis",
               "type": "testimonials",
               "settings": {
-                "heading": "Les habitués"
+                "heading": "Nos clients du quartier"
               },
               "blocks": [
                 {
-                  "id": "avis-avis-1",
+                  "id": "avis-1",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-2",
+                  "id": "avis-2",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-3",
+                  "id": "avis-3",
                   "type": "testimonial"
                 }
               ]
+            },
+            {
+              "id": "contact-home",
+              "type": "contact",
+              "settings": {
+                "heading": "Nous trouver",
+                "show_form": true,
+                "show_whatsapp": true
+              }
             }
           ]
         },
@@ -10133,6 +10347,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -10258,19 +10478,19 @@
               },
               "blocks": [
                 {
-                  "id": "defile-defile-1",
+                  "id": "defile-1",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-2",
+                  "id": "defile-2",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-3",
+                  "id": "defile-3",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-4",
+                  "id": "defile-4",
                   "type": "marquee-item"
                 }
               ]
@@ -10279,18 +10499,18 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Voir les promos",
+                "button_label": "Faire mes courses",
                 "button_target": "catalog",
                 "layout": "overlay",
                 "height": "medium",
-                "alignment": "center"
+                "alignment": "left"
               }
             },
             {
-              "id": "rayons",
+              "id": "categories",
               "type": "category-list",
               "settings": {
-                "heading": "Courses par rayon",
+                "heading": "Courses rapides",
                 "style": "chips",
                 "max_items": 8
               }
@@ -10312,19 +10532,19 @@
               "type": "featured-product",
               "settings": {
                 "badge": "Promo",
-                "heading": "Le produit du marché",
-                "button_label": "Ajouter",
-                "surface_tone": "tinted"
+                "heading": "Le bon plan du moment",
+                "button_label": "Ajouter au panier",
+                "surface_tone": "contrast"
               }
             },
             {
               "id": "top",
               "type": "featured-collection",
               "settings": {
-                "heading": "Top du marché",
+                "heading": "Les préférés du quartier",
                 "max_items": 4,
                 "columns": 4,
-                "card_style": "minimal",
+                "card_style": "bordered",
                 "mobile_layout": "carousel",
                 "sort": "best_sellers"
               }
@@ -10337,15 +10557,15 @@
               },
               "blocks": [
                 {
-                  "id": "confiance-confiance-1",
+                  "id": "confiance-1",
                   "type": "trust-item"
                 },
                 {
-                  "id": "confiance-confiance-2",
+                  "id": "confiance-2",
                   "type": "trust-item"
                 },
                 {
-                  "id": "confiance-confiance-3",
+                  "id": "confiance-3",
                   "type": "trust-item"
                 }
               ]
@@ -10666,6 +10886,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -10797,21 +11023,21 @@
               "id": "selection",
               "type": "featured-collection",
               "settings": {
-                "heading": "Sélection du moment",
+                "heading": "Sélection fine",
                 "max_items": 4,
                 "columns": 4,
                 "card_style": "portrait",
                 "mobile_layout": "carousel",
-                "sort": "featured"
+                "sort": "best_sellers"
               }
             },
             {
               "id": "histoire",
               "type": "image-with-text",
               "settings": {
-                "heading": "Des produits choisis",
-                "button_label": "Nous écrire",
-                "button_target": "contact",
+                "heading": "Des produits choisis chez les artisans",
+                "button_label": "Découvrir",
+                "button_target": "catalog",
                 "image_position": "right",
                 "surface_tone": "tinted"
               }
@@ -10820,61 +11046,57 @@
               "id": "galerie",
               "type": "image-gallery",
               "settings": {
-                "heading": "La boutique",
+                "heading": "L'étal en images",
                 "layout": "mosaic"
               },
               "blocks": [
                 {
-                  "id": "galerie-image-1",
+                  "id": "galerie-1",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-2",
+                  "id": "galerie-2",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-3",
+                  "id": "galerie-3",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-4",
-                  "type": "gallery-image"
-                },
-                {
-                  "id": "galerie-image-5",
+                  "id": "galerie-4",
                   "type": "gallery-image"
                 }
               ]
             },
             {
-              "id": "produits",
+              "id": "catalogue-apercu",
               "type": "product-grid",
               "settings": {
-                "heading": "À déguster",
+                "heading": "À goûter aussi",
                 "sort": "featured",
                 "max_items": 8,
                 "columns": 4,
                 "card_style": "portrait",
-                "mobile_layout": "grid"
+                "mobile_layout": "carousel"
               }
             },
             {
               "id": "avis",
               "type": "testimonials",
               "settings": {
-                "heading": "Ils ont goûté"
+                "heading": "Nos clients gourmets"
               },
               "blocks": [
                 {
-                  "id": "avis-avis-1",
+                  "id": "avis-1",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-2",
+                  "id": "avis-2",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-3",
+                  "id": "avis-3",
                   "type": "testimonial"
                 }
               ]
@@ -11195,6 +11417,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -11323,30 +11551,30 @@
               }
             },
             {
-              "id": "rayons",
+              "id": "categories",
               "type": "category-list",
               "settings": {
-                "heading": "Rayons du magasin",
+                "heading": "Nos rayons",
                 "style": "chips",
                 "max_items": 8
               }
             },
             {
-              "id": "catalogue-bloc",
+              "id": "catalogue",
               "type": "catalog",
               "settings": {
-                "heading": "Tous les produits",
+                "heading": "Tout le magasin",
                 "show_filters": true,
                 "columns": 4,
                 "card_style": "bordered",
-                "default_sort": "name"
+                "default_sort": "featured"
               }
             },
             {
               "id": "top",
               "type": "featured-collection",
               "settings": {
-                "heading": "Les plus demandés",
+                "heading": "Les essentiels",
                 "max_items": 4,
                 "columns": 4,
                 "card_style": "bordered",
@@ -11358,28 +11586,28 @@
               "id": "services",
               "type": "features",
               "settings": {
-                "heading": "Retrait rapide et livraison de quartier"
+                "heading": "Le service du quartier"
               },
               "blocks": [
                 {
-                  "id": "services-point-1",
+                  "id": "services-1",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-2",
+                  "id": "services-2",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-3",
+                  "id": "services-3",
                   "type": "feature"
                 }
               ]
             },
             {
-              "id": "contact-bloc",
+              "id": "contact-home",
               "type": "contact",
               "settings": {
-                "heading": "Horaires et adresse",
+                "heading": "Nous trouver",
                 "show_form": true,
                 "show_whatsapp": true
               }
@@ -11700,6 +11928,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -11831,19 +12065,19 @@
               "id": "services",
               "type": "features",
               "settings": {
-                "heading": "Panier hebdomadaire et livraison"
+                "heading": "Le panier de la semaine"
               },
               "blocks": [
                 {
-                  "id": "services-point-1",
+                  "id": "services-1",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-2",
+                  "id": "services-2",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-3",
+                  "id": "services-3",
                   "type": "feature"
                 }
               ]
@@ -11853,18 +12087,18 @@
               "type": "product-grid",
               "settings": {
                 "heading": "Vos essentiels",
-                "sort": "best_sellers",
+                "sort": "featured",
                 "max_items": 8,
-                "columns": 4,
+                "columns": 3,
                 "card_style": "minimal",
-                "mobile_layout": "carousel"
+                "mobile_layout": "grid"
               }
             },
             {
-              "id": "rayons",
+              "id": "categories",
               "type": "category-list",
               "settings": {
-                "heading": "Compléter par rayon",
+                "heading": "Par rayon",
                 "style": "tiles",
                 "max_items": 6
               }
@@ -11873,35 +12107,27 @@
               "id": "top",
               "type": "featured-collection",
               "settings": {
-                "heading": "Panier de la semaine",
+                "heading": "Les préférés du quartier",
                 "max_items": 4,
                 "columns": 4,
                 "card_style": "minimal",
                 "mobile_layout": "carousel",
-                "sort": "featured"
+                "sort": "best_sellers"
               }
             },
             {
-              "id": "questions",
+              "id": "faq",
               "type": "faq",
               "settings": {
-                "heading": "Livraison et abonnement courses"
+                "heading": "Retrait et livraison"
               },
               "blocks": [
                 {
-                  "id": "questions-question-1",
+                  "id": "faq-1",
                   "type": "question"
                 },
                 {
-                  "id": "questions-question-2",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-3",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-4",
+                  "id": "faq-2",
                   "type": "question"
                 }
               ]
@@ -11910,19 +12136,19 @@
               "id": "avis",
               "type": "testimonials",
               "settings": {
-                "heading": "Ils font leurs courses ici"
+                "heading": "Nos clients du quartier"
               },
               "blocks": [
                 {
-                  "id": "avis-avis-1",
+                  "id": "avis-1",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-2",
+                  "id": "avis-2",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-3",
+                  "id": "avis-3",
                   "type": "testimonial"
                 }
               ]
@@ -12243,6 +12469,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -12363,7 +12595,7 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Découvrir la collection",
+                "button_label": "Voir la collection",
                 "button_target": "catalog",
                 "layout": "overlay",
                 "height": "tall",
@@ -12375,23 +12607,23 @@
               "type": "marquee",
               "settings": {
                 "speed": "normal",
-                "style": "outline"
+                "style": "accent"
               },
               "blocks": [
                 {
-                  "id": "defile-defile-1",
+                  "id": "defile-1",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-2",
+                  "id": "defile-2",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-3",
+                  "id": "defile-3",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-4",
+                  "id": "defile-4",
                   "type": "marquee-item"
                 }
               ]
@@ -12400,12 +12632,12 @@
               "id": "collection",
               "type": "featured-collection",
               "settings": {
-                "heading": "Nouvelle collection",
+                "heading": "La collection",
                 "max_items": 4,
                 "columns": 4,
                 "card_style": "portrait",
                 "mobile_layout": "carousel",
-                "sort": "newest"
+                "sort": "best_sellers"
               }
             },
             {
@@ -12417,32 +12649,28 @@
               },
               "blocks": [
                 {
-                  "id": "galerie-image-1",
+                  "id": "galerie-1",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-2",
+                  "id": "galerie-2",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-3",
+                  "id": "galerie-3",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-4",
-                  "type": "gallery-image"
-                },
-                {
-                  "id": "galerie-image-5",
+                  "id": "galerie-4",
                   "type": "gallery-image"
                 }
               ]
             },
             {
-              "id": "selection",
+              "id": "pieces",
               "type": "product-grid",
               "settings": {
-                "heading": "Pièces fortes",
+                "heading": "Les pièces",
                 "sort": "featured",
                 "max_items": 8,
                 "columns": 4,
@@ -12451,22 +12679,32 @@
               }
             },
             {
+              "id": "ambiance",
+              "type": "image-banner",
+              "settings": {
+                "button_label": "Voir tout",
+                "button_target": "catalog",
+                "height": "tall",
+                "alignment": "left"
+              }
+            },
+            {
               "id": "avis",
               "type": "testimonials",
               "settings": {
-                "heading": "Porté et approuvé"
+                "heading": "Elles et ils portent la boutique"
               },
               "blocks": [
                 {
-                  "id": "avis-avis-1",
+                  "id": "avis-1",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-2",
+                  "id": "avis-2",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-3",
+                  "id": "avis-3",
                   "type": "testimonial"
                 }
               ]
@@ -12787,6 +13025,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -12912,19 +13156,19 @@
               },
               "blocks": [
                 {
-                  "id": "defile-defile-1",
+                  "id": "defile-1",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-2",
+                  "id": "defile-2",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-3",
+                  "id": "defile-3",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-4",
+                  "id": "defile-4",
                   "type": "marquee-item"
                 }
               ]
@@ -12938,6 +13182,16 @@
                 "layout": "overlay",
                 "height": "medium",
                 "alignment": "left"
+              }
+            },
+            {
+              "id": "portant",
+              "type": "clothing-rack",
+              "settings": {
+                "heading": "Le portant",
+                "intro": "Faites défiler le portant, touchez une pièce pour la voir en détail.",
+                "max_items": 12,
+                "sort": "featured"
               }
             },
             {
@@ -12981,15 +13235,15 @@
               },
               "blocks": [
                 {
-                  "id": "confiance-confiance-1",
+                  "id": "confiance-1",
                   "type": "trust-item"
                 },
                 {
-                  "id": "confiance-confiance-2",
+                  "id": "confiance-2",
                   "type": "trust-item"
                 },
                 {
-                  "id": "confiance-confiance-3",
+                  "id": "confiance-3",
                   "type": "trust-item"
                 }
               ]
@@ -13310,6 +13564,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -13430,7 +13690,7 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Voir la capsule",
+                "button_label": "Voir les pièces",
                 "button_target": "catalog",
                 "layout": "text",
                 "height": "medium",
@@ -13438,59 +13698,50 @@
               }
             },
             {
-              "id": "collection",
+              "id": "capsule",
               "type": "featured-collection",
               "settings": {
-                "heading": "Capsule",
+                "heading": "La capsule",
                 "max_items": 4,
                 "columns": 4,
-                "card_style": "minimal",
+                "card_style": "portrait",
                 "mobile_layout": "grid",
-                "sort": "featured"
+                "sort": "best_sellers"
               }
             },
             {
               "id": "manifeste",
               "type": "rich-text",
               "settings": {
-                "heading": "Moins, mais mieux",
                 "alignment": "center",
                 "surface_tone": "tinted"
               }
             },
             {
-              "id": "selection",
+              "id": "pieces",
               "type": "product-grid",
               "settings": {
-                "heading": "Les essentiels",
-                "sort": "name",
+                "heading": "Toutes les pièces",
+                "sort": "featured",
                 "max_items": 8,
                 "columns": 4,
-                "card_style": "minimal",
+                "card_style": "portrait",
                 "mobile_layout": "grid"
               }
             },
             {
-              "id": "questions",
+              "id": "faq",
               "type": "faq",
               "settings": {
-                "heading": "Tailles, retours et entretien"
+                "heading": "Tailles et échanges"
               },
               "blocks": [
                 {
-                  "id": "questions-question-1",
+                  "id": "faq-1",
                   "type": "question"
                 },
                 {
-                  "id": "questions-question-2",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-3",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-4",
+                  "id": "faq-2",
                   "type": "question"
                 }
               ]
@@ -13811,6 +14062,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -13942,60 +14199,56 @@
               "id": "histoire",
               "type": "image-with-text",
               "settings": {
-                "heading": "Notre savoir-faire",
-                "button_label": "Nous écrire",
-                "button_target": "contact",
-                "image_position": "left",
+                "heading": "Le savoir-faire de l'atelier",
+                "button_label": "Découvrir",
+                "button_target": "catalog",
+                "image_position": "right",
                 "surface_tone": "tinted"
               }
             },
             {
-              "id": "collection",
+              "id": "intemporelles",
               "type": "featured-collection",
               "settings": {
-                "heading": "Intemporels",
+                "heading": "Les intemporelles",
                 "max_items": 4,
                 "columns": 4,
                 "card_style": "portrait",
                 "mobile_layout": "carousel",
-                "sort": "featured"
+                "sort": "best_sellers"
               }
             },
             {
               "id": "galerie",
               "type": "image-gallery",
               "settings": {
-                "heading": "Matières et atelier",
+                "heading": "Matières et détails",
                 "layout": "grid"
               },
               "blocks": [
                 {
-                  "id": "galerie-image-1",
+                  "id": "galerie-1",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-2",
+                  "id": "galerie-2",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-3",
+                  "id": "galerie-3",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-4",
-                  "type": "gallery-image"
-                },
-                {
-                  "id": "galerie-image-5",
+                  "id": "galerie-4",
                   "type": "gallery-image"
                 }
               ]
             },
             {
-              "id": "selection",
+              "id": "pieces",
               "type": "product-grid",
               "settings": {
-                "heading": "La sélection",
+                "heading": "La collection",
                 "sort": "featured",
                 "max_items": 8,
                 "columns": 4,
@@ -14007,19 +14260,19 @@
               "id": "avis",
               "type": "testimonials",
               "settings": {
-                "heading": "Ils portent nos pièces"
+                "heading": "Elles et ils portent la boutique"
               },
               "blocks": [
                 {
-                  "id": "avis-avis-1",
+                  "id": "avis-1",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-2",
+                  "id": "avis-2",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-3",
+                  "id": "avis-3",
                   "type": "testimonial"
                 }
               ]
@@ -14340,6 +14593,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -14462,13 +14721,13 @@
               "settings": {
                 "button_label": "Explorer les univers",
                 "button_target": "catalog",
-                "layout": "split",
+                "layout": "overlay",
                 "height": "medium",
                 "alignment": "left"
               }
             },
             {
-              "id": "univers",
+              "id": "categories",
               "type": "category-list",
               "settings": {
                 "heading": "Nos univers",
@@ -14485,45 +14744,41 @@
               },
               "blocks": [
                 {
-                  "id": "galerie-image-1",
+                  "id": "galerie-1",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-2",
+                  "id": "galerie-2",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-3",
+                  "id": "galerie-3",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-4",
-                  "type": "gallery-image"
-                },
-                {
-                  "id": "galerie-image-5",
+                  "id": "galerie-4",
                   "type": "gallery-image"
                 }
               ]
             },
             {
-              "id": "collection",
+              "id": "capsule",
               "type": "featured-collection",
               "settings": {
-                "heading": "Collection du moment",
-                "max_items": 8,
+                "heading": "La capsule du moment",
+                "max_items": 4,
                 "columns": 4,
                 "card_style": "portrait",
                 "mobile_layout": "carousel",
-                "sort": "newest"
+                "sort": "best_sellers"
               }
             },
             {
-              "id": "accessoires",
+              "id": "pieces",
               "type": "product-grid",
               "settings": {
-                "heading": "Accessoires",
-                "sort": "best_sellers",
+                "heading": "Les pièces",
+                "sort": "featured",
                 "max_items": 8,
                 "columns": 4,
                 "card_style": "minimal",
@@ -14534,19 +14789,19 @@
               "id": "services",
               "type": "features",
               "settings": {
-                "heading": "Retours et échanges"
+                "heading": "Essayage, échange, retrait"
               },
               "blocks": [
                 {
-                  "id": "services-point-1",
+                  "id": "services-1",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-2",
+                  "id": "services-2",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-3",
+                  "id": "services-3",
                   "type": "feature"
                 }
               ]
@@ -14867,6 +15122,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -14987,7 +15248,7 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Préparer l'arrivée",
+                "button_label": "Préparer l'arrivée de bébé",
                 "button_target": "catalog",
                 "layout": "split",
                 "height": "tall",
@@ -14995,70 +15256,62 @@
               }
             },
             {
-              "id": "ages",
+              "id": "categories",
               "type": "category-list",
               "settings": {
-                "heading": "Par âge et besoin",
+                "heading": "Par âge et par envie",
                 "style": "tiles",
                 "max_items": 6
               }
             },
             {
-              "id": "essentiels",
+              "id": "coffrets",
               "type": "featured-collection",
               "settings": {
-                "heading": "Essentiels naissance",
-                "max_items": 8,
+                "heading": "Coffrets et cadeaux de naissance",
+                "max_items": 4,
                 "columns": 4,
                 "card_style": "portrait",
                 "mobile_layout": "carousel",
-                "sort": "featured"
+                "sort": "best_sellers"
               }
             },
             {
-              "id": "conseils",
+              "id": "histoire",
               "type": "image-with-text",
               "settings": {
-                "heading": "Choisir en sécurité",
-                "button_label": "Demander conseil",
-                "button_target": "contact",
+                "heading": "Tout pour les premiers mois",
+                "button_label": "Découvrir",
+                "button_target": "catalog",
                 "image_position": "right",
                 "surface_tone": "tinted"
               }
             },
             {
-              "id": "cadeaux",
+              "id": "essentiels",
               "type": "product-grid",
               "settings": {
-                "heading": "Cadeaux de naissance",
-                "sort": "best_sellers",
+                "heading": "Les essentiels naissance",
+                "sort": "featured",
                 "max_items": 8,
                 "columns": 4,
-                "card_style": "minimal",
+                "card_style": "portrait",
                 "mobile_layout": "grid"
               }
             },
             {
-              "id": "questions",
+              "id": "faq",
               "type": "faq",
               "settings": {
-                "heading": "Tailles, sécurité et retours"
+                "heading": "Questions des parents"
               },
               "blocks": [
                 {
-                  "id": "questions-question-1",
+                  "id": "faq-1",
                   "type": "question"
                 },
                 {
-                  "id": "questions-question-2",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-3",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-4",
+                  "id": "faq-2",
                   "type": "question"
                 }
               ]
@@ -15067,19 +15320,19 @@
               "id": "avis",
               "type": "testimonials",
               "settings": {
-                "heading": "Parents rassurés"
+                "heading": "Les parents nous font confiance"
               },
               "blocks": [
                 {
-                  "id": "avis-avis-1",
+                  "id": "avis-1",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-2",
+                  "id": "avis-2",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-3",
+                  "id": "avis-3",
                   "type": "testimonial"
                 }
               ]
@@ -15400,6 +15653,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -15520,7 +15779,7 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Voir les essentiels",
+                "button_label": "Découvrir",
                 "button_target": "catalog",
                 "layout": "text",
                 "height": "medium",
@@ -15528,19 +15787,19 @@
               }
             },
             {
-              "id": "besoins",
+              "id": "categories",
               "type": "category-list",
               "settings": {
-                "heading": "Sommeil, repas, hygiène",
+                "heading": "Par besoin",
                 "style": "chips",
-                "max_items": 6
+                "max_items": 8
               }
             },
             {
-              "id": "essentiels",
+              "id": "selection",
               "type": "product-grid",
               "settings": {
-                "heading": "Les essentiels",
+                "heading": "La sélection douce",
                 "sort": "featured",
                 "max_items": 8,
                 "columns": 4,
@@ -15549,68 +15808,59 @@
               }
             },
             {
-              "id": "manifeste",
+              "id": "conseils",
               "type": "rich-text",
               "settings": {
-                "heading": "Sûr, simple, durable",
                 "alignment": "center",
                 "surface_tone": "tinted"
               }
             },
             {
-              "id": "selection",
+              "id": "sommeil",
               "type": "featured-collection",
               "settings": {
-                "heading": "Sélection cocon",
+                "heading": "Sommeil et hygiène",
                 "max_items": 4,
                 "columns": 4,
                 "card_style": "minimal",
                 "mobile_layout": "carousel",
-                "sort": "featured"
+                "sort": "best_sellers"
               }
             },
             {
               "id": "services",
               "type": "features",
               "settings": {
-                "heading": "Conseil, retrait et retours"
+                "heading": "Doux, sûr, pratique"
               },
               "blocks": [
                 {
-                  "id": "services-point-1",
+                  "id": "services-1",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-2",
+                  "id": "services-2",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-3",
+                  "id": "services-3",
                   "type": "feature"
                 }
               ]
             },
             {
-              "id": "questions",
+              "id": "faq",
               "type": "faq",
               "settings": {
-                "heading": "Âges et sécurité"
+                "heading": "Questions des parents"
               },
               "blocks": [
                 {
-                  "id": "questions-question-1",
+                  "id": "faq-1",
                   "type": "question"
                 },
                 {
-                  "id": "questions-question-2",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-3",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-4",
+                  "id": "faq-2",
                   "type": "question"
                 }
               ]
@@ -15931,6 +16181,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -16056,19 +16312,19 @@
               },
               "blocks": [
                 {
-                  "id": "defile-defile-1",
+                  "id": "defile-1",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-2",
+                  "id": "defile-2",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-3",
+                  "id": "defile-3",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-4",
+                  "id": "defile-4",
                   "type": "marquee-item"
                 }
               ]
@@ -16077,7 +16333,7 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Jouer et grandir",
+                "button_label": "Voir les jouets",
                 "button_target": "catalog",
                 "layout": "overlay",
                 "height": "medium",
@@ -16085,7 +16341,7 @@
               }
             },
             {
-              "id": "ages",
+              "id": "categories",
               "type": "category-list",
               "settings": {
                 "heading": "Par âge",
@@ -16097,8 +16353,8 @@
               "id": "jouets",
               "type": "product-grid",
               "settings": {
-                "heading": "Jouets d'éveil",
-                "sort": "best_sellers",
+                "heading": "Jouets et éveil",
+                "sort": "featured",
                 "max_items": 12,
                 "columns": 4,
                 "card_style": "bordered",
@@ -16110,70 +16366,66 @@
               "type": "featured-product",
               "settings": {
                 "badge": "Coup de cœur",
-                "heading": "Le jouet du moment",
-                "button_label": "Ajouter",
-                "surface_tone": "tinted"
+                "heading": "Le préféré des enfants",
+                "button_label": "Ajouter au panier",
+                "surface_tone": "contrast"
               }
             },
             {
               "id": "galerie",
               "type": "image-gallery",
               "settings": {
-                "heading": "Moments de jeu",
-                "layout": "mosaic"
+                "heading": "En images",
+                "layout": "grid"
               },
               "blocks": [
                 {
-                  "id": "galerie-image-1",
+                  "id": "galerie-1",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-2",
+                  "id": "galerie-2",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-3",
+                  "id": "galerie-3",
                   "type": "gallery-image"
                 },
                 {
-                  "id": "galerie-image-4",
-                  "type": "gallery-image"
-                },
-                {
-                  "id": "galerie-image-5",
+                  "id": "galerie-4",
                   "type": "gallery-image"
                 }
               ]
             },
             {
-              "id": "selection",
+              "id": "cadeaux",
               "type": "featured-collection",
               "settings": {
-                "heading": "Coups de cœur éveil",
+                "heading": "Idées cadeaux",
                 "max_items": 4,
                 "columns": 4,
-                "card_style": "bordered",
+                "card_style": "minimal",
                 "mobile_layout": "carousel",
-                "sort": "featured"
+                "sort": "best_sellers"
               }
             },
             {
               "id": "avis",
               "type": "testimonials",
               "settings": {
-                "heading": "Les parents racontent"
+                "heading": "Les parents nous font confiance"
               },
               "blocks": [
                 {
-                  "id": "avis-avis-1",
+                  "id": "avis-1",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-2",
+                  "id": "avis-2",
                   "type": "testimonial"
                 },
                 {
-                  "id": "avis-avis-3",
+                  "id": "avis-3",
                   "type": "testimonial"
                 }
               ]
@@ -16494,6 +16746,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -16614,8 +16872,8 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Composer ma liste",
-                "button_target": "contact",
+                "button_label": "Créer ma liste",
+                "button_target": "catalog",
                 "layout": "split",
                 "height": "medium",
                 "alignment": "left"
@@ -16625,50 +16883,50 @@
               "id": "services",
               "type": "features",
               "settings": {
-                "heading": "Liste, cadeaux et accompagnement"
+                "heading": "La liste de naissance, simplement"
               },
               "blocks": [
                 {
-                  "id": "services-point-1",
+                  "id": "services-1",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-2",
+                  "id": "services-2",
                   "type": "feature"
                 },
                 {
-                  "id": "services-point-3",
+                  "id": "services-3",
                   "type": "feature"
                 }
               ]
             },
             {
-              "id": "etapes",
+              "id": "categories",
               "type": "category-list",
               "settings": {
-                "heading": "Par étape",
+                "heading": "Par âge et par envie",
                 "style": "tiles",
                 "max_items": 6
               }
             },
             {
-              "id": "essentiels",
+              "id": "cadeaux",
               "type": "featured-collection",
               "settings": {
-                "heading": "À mettre sur la liste",
-                "max_items": 8,
+                "heading": "Les cadeaux préférés",
+                "max_items": 4,
                 "columns": 4,
                 "card_style": "portrait",
                 "mobile_layout": "carousel",
-                "sort": "featured"
+                "sort": "best_sellers"
               }
             },
             {
-              "id": "cadeaux",
+              "id": "essentiels",
               "type": "product-grid",
               "settings": {
-                "heading": "Idées cadeaux",
-                "sort": "best_sellers",
+                "heading": "Les essentiels",
+                "sort": "featured",
                 "max_items": 8,
                 "columns": 4,
                 "card_style": "minimal",
@@ -16676,35 +16934,27 @@
               }
             },
             {
-              "id": "questions",
+              "id": "faq",
               "type": "faq",
               "settings": {
-                "heading": "Liste de naissance et échanges"
+                "heading": "Liste de naissance"
               },
               "blocks": [
                 {
-                  "id": "questions-question-1",
+                  "id": "faq-1",
                   "type": "question"
                 },
                 {
-                  "id": "questions-question-2",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-3",
-                  "type": "question"
-                },
-                {
-                  "id": "questions-question-4",
+                  "id": "faq-2",
                   "type": "question"
                 }
               ]
             },
             {
-              "id": "contact-bloc",
+              "id": "contact-home",
               "type": "contact",
               "settings": {
-                "heading": "Créer ou partager ma liste",
+                "heading": "Nous trouver",
                 "show_form": true,
                 "show_whatsapp": true
               }
@@ -17025,6 +17275,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -17150,19 +17406,19 @@
               },
               "blocks": [
                 {
-                  "id": "defile-defile-1",
+                  "id": "defile-1",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-2",
+                  "id": "defile-2",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-3",
+                  "id": "defile-3",
                   "type": "marquee-item"
                 },
                 {
-                  "id": "defile-defile-4",
+                  "id": "defile-4",
                   "type": "marquee-item"
                 }
               ]
@@ -17171,18 +17427,18 @@
               "id": "hero",
               "type": "hero",
               "settings": {
-                "button_label": "Voir les promos bébé",
+                "button_label": "Faire mes achats",
                 "button_target": "catalog",
                 "layout": "overlay",
                 "height": "medium",
-                "alignment": "center"
+                "alignment": "left"
               }
             },
             {
-              "id": "tailles",
+              "id": "categories",
               "type": "category-list",
               "settings": {
-                "heading": "Par taille et âge",
+                "heading": "Shopper par rayon",
                 "style": "chips",
                 "max_items": 8
               }
@@ -17191,7 +17447,7 @@
               "id": "promos",
               "type": "product-grid",
               "settings": {
-                "heading": "Promos parents",
+                "heading": "Bons plans parents",
                 "sort": "price_asc",
                 "max_items": 12,
                 "columns": 4,
@@ -17200,13 +17456,13 @@
               }
             },
             {
-              "id": "essentiels",
+              "id": "top",
               "type": "featured-collection",
               "settings": {
-                "heading": "Couches, lait et hygiène",
-                "max_items": 8,
+                "heading": "Les indispensables",
+                "max_items": 4,
                 "columns": 4,
-                "card_style": "minimal",
+                "card_style": "bordered",
                 "mobile_layout": "carousel",
                 "sort": "best_sellers"
               }
@@ -17215,19 +17471,19 @@
               "id": "confiance",
               "type": "trust-bar",
               "settings": {
-                "heading": "Retrait rapide et livraison"
+                "heading": "Échange et retrait"
               },
               "blocks": [
                 {
-                  "id": "confiance-confiance-1",
+                  "id": "confiance-1",
                   "type": "trust-item"
                 },
                 {
-                  "id": "confiance-confiance-2",
+                  "id": "confiance-2",
                   "type": "trust-item"
                 },
                 {
-                  "id": "confiance-confiance-3",
+                  "id": "confiance-3",
                   "type": "trust-item"
                 }
               ]
@@ -17548,6 +17804,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -18125,6 +18387,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -18716,6 +18984,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -19282,6 +19556,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -19864,6 +20144,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -20428,6 +20714,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -20983,6 +21275,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -21560,6 +21858,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -22143,6 +22447,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -22708,6 +23018,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -23263,6 +23579,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -23842,6 +24164,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -24421,6 +24749,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -25036,6 +25370,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -25615,6 +25955,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -26213,6 +26559,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -26757,6 +27109,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -27311,6 +27669,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -27880,6 +28244,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -28433,6 +28803,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -28992,6 +29368,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -29561,6 +29943,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -30131,6 +30519,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -30684,6 +31078,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -31268,6 +31668,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -31827,6 +32233,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -32393,6 +32805,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -32937,6 +33355,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -33492,6 +33916,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -34051,6 +34481,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -34642,6 +35078,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -35214,6 +35656,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -35783,6 +36231,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -36329,6 +36783,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -36875,6 +37335,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -37436,6 +37902,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -37992,6 +38464,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -38544,6 +39022,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -39090,6 +39574,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -39659,6 +40149,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -40231,6 +40727,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -40812,6 +41314,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -41357,6 +41865,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -41929,6 +42443,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -42502,6 +43022,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {
@@ -43056,6 +43582,12 @@
             "show_descriptions",
             "show_stock",
             "pinned_products"
+          ],
+          "clothing-rack": [
+            "heading",
+            "intro",
+            "max_items",
+            "sort"
           ]
         },
         "blocks": {

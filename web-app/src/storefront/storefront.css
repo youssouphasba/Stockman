@@ -303,3 +303,13 @@
 .sf-root[data-style='luxury'] .sf-section-title { letter-spacing: 0.02em; font-weight: 500; }
 .sf-root[data-style='service'] .sf-section-title { letter-spacing: -0.02em; }
 .sf-root[data-style='guide'] .sf-section-title { letter-spacing: -0.025em; font-weight: 650; }
+
+/* Portant interactif : les pièces se balancent doucement sur leur cintre. */
+.sf-root .sf-hanger { transform-origin: 50% 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .sf-root:not([data-motion='none']) .sf-hanger { animation: sf-sway 5.5s ease-in-out infinite alternate; }
+}
+@keyframes sf-sway {
+  from { transform: rotate(-1.1deg); }
+  to { transform: rotate(1.1deg); }
+}

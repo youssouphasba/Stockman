@@ -1093,6 +1093,67 @@ function FeaturedProductSection({ section, context }: { section: ThemeSectionDat
     );
 }
 
+// Portant interactif (mode) : les pièces réelles du commerçant accrochées sur
+// cintres, défilement au doigt avec balancement. Toucher une pièce ouvre sa
+// fiche existante : photos du commerçant (devant, dos si elle existe),
+// variantes taille/couleur, stock réel et panier Stockman.
+function ClothingRackSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
+    const sort = enumSetting(section.settings, 'sort', PRODUCT_SORTS, 'featured');
+    const max = numberSetting(section.settings, 'max_items', 4, 24, 12);
+    const products = useMemo(() => {
+        const sorted = sortProducts(context.products, sort);
+        // Le portant montre d'abord les vêtements ; chaussures et accessoires ferment la rangée.
+        const clothing = sorted.filter((p) => !/chaussure|accessoire/i.test(p.category || ''));
+        const rest = sorted.filter((p) => /chaussure|accessoire/i.test(p.category || ''));
+        return [...clothing, ...rest].slice(0, max);
+    }, [context.products, sort, max]);
+    const intro = textSetting(section.settings, 'intro');
+    if (products.length === 0) return context.preview ? <EmptySectionFrame label="Portant (aucun produit publié)" /> : null;
+    return (
+        <section className="overflow-hidden py-10 sm:py-16">
+            <Container>
+                <SectionHeading context={context} section={section} fallback="Le portant" />
+                {intro && <p className="mt-2 max-w-xl text-sm text-[var(--sf-muted)]">{intro}</p>}
+            </Container>
+            <div className="sf-rack relative mt-8">
+                <div aria-hidden="true" className="absolute inset-x-0 top-5 h-1.5 bg-[var(--sf-text)] opacity-70" />
+                <div className="sf-scroller flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-4 pt-0 sm:px-10" role="list" aria-label="Pièces sur le portant">
+                    {products.map((product, index) => (
+                        <div key={product.product_id} role="listitem" className="w-[62%] shrink-0 snap-center sm:w-[30%] lg:w-[22%]">
+                            <div className="sf-hanger" style={{ animationDelay: `${(index % 5) * 0.35}s` }}>
+                                <svg aria-hidden="true" viewBox="0 0 100 34" className="mx-auto block h-9 w-24 text-[var(--sf-text)] opacity-70">
+                                    <path d="M50 2 a5 5 0 1 1 5 5" fill="none" stroke="currentColor" strokeWidth="3" />
+                                    <path d="M50 12 L6 30 M50 12 L94 30 M14 30 H86" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                                </svg>
+                                <button
+                                    type="button"
+                                    onClick={() => context.openProduct(product)}
+                                    className="group block w-full text-left"
+                                    aria-label={`Voir ${product.name}`}
+                                >
+                                    <span className="relative block overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-surface)] shadow-sm" style={{ aspectRatio: '3 / 4' }}>
+                                        <ProductImage product={product} className="transition duration-700 group-hover:scale-105" />
+                                        {product.is_demo && (
+                                            <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[#F59E0B] px-3 py-1 text-xs font-bold text-[#451A03] shadow-sm">Démonstration</span>
+                                        )}
+                                        {!product.is_demo && !product.available && (
+                                            <span className="absolute left-3 top-3 rounded-[var(--sf-radius-pill)] bg-[var(--sf-bg)] px-3 py-1 text-xs font-semibold text-[var(--sf-text)] shadow-sm">Indisponible</span>
+                                        )}
+                                    </span>
+                                    <span className="mt-3 block text-sm font-semibold text-[var(--sf-text)] [font-family:var(--sf-font-heading)]">{product.name}</span>
+                                    <span className="mt-0.5 block text-sm text-[var(--sf-muted)]">
+                                        {product.is_demo ? 'Prix de démonstration' : formatAmount(product.selling_price, context.site.currency)}
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </section>
+    );
+}
+
 export function sectionLabel(type: string) {
     return (SECTION_SPECS[type] as { label?: string } | undefined)?.label || type;
 }
@@ -1105,6 +1166,7 @@ export function renderSection(section: ThemeSectionData, context: SectionContext
         case 'product-grid': return <ProductGridSection key={section.id} section={section} context={context} />;
         case 'featured-collection': return <FeaturedCollectionSection key={section.id} section={section} context={context} />;
         case 'restaurant-menu': return <RestaurantMenuSection key={section.id} section={section} context={context} />;
+        case 'clothing-rack': return <ClothingRackSection key={section.id} section={section} context={context} />;
         case 'image-banner': return <ImageBannerSection key={section.id} section={section} context={context} />;
         case 'image-with-text': return <ImageWithTextSection key={section.id} section={section} context={context} />;
         case 'rich-text': return <RichTextSection key={section.id} section={section} context={context} />;
