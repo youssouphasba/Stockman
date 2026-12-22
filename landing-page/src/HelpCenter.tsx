@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import './App.css';
+import SEO from './components/SEO';
 import { SUPPORT_EMAIL, SUPPORT_WHATSAPP_URL } from './support';
 
 function HelpCenter() {
@@ -36,6 +37,11 @@ function HelpCenter() {
 
     return (
         <div className="landing-page">
+            <SEO
+                title="Centre d'aide Stockman - Questions fréquentes"
+                description="Centre d'aide Stockman : démarrage, compte et facturation, essai gratuit, support technique et réponses aux questions fréquentes des commerçants."
+                url="https://stockman.pro/help"
+            />
             <nav className="navbar">
                 <div className="container">
                     <Link to="/" className="logo" style={{ textDecoration: 'none' }}>

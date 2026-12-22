@@ -37,7 +37,7 @@ const FeaturePage: React.FC<FeaturePageProps> = ({ featureKey, icon, screenshot,
         <div className="landing-page feature-page">
             <SEO
                 title={title}
-                description={subtitle || description}
+                description={`${subtitle}. ${description}`.slice(0, 160).trim()}
                 url={canonicalUrl}
                 image={screenshot ? `https://stockman.pro${screenshot}` : undefined}
                 keywords={[...LANDING_KEYWORDS, title, subtitle]}
@@ -48,7 +48,7 @@ const FeaturePage: React.FC<FeaturePageProps> = ({ featureKey, icon, screenshot,
                     applicationCategory: 'BusinessApplication',
                     operatingSystem: 'iOS, Android, Web',
                     url: canonicalUrl,
-                    description: subtitle || description,
+                    description: `${subtitle}. ${description}`.slice(0, 160).trim(),
                 }}
             />
 

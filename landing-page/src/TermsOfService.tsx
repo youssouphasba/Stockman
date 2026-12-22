@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import DOMPurify from 'dompurify';
 import { fetchLegalContent } from './utils/legal';
 import './App.css';
+import SEO from './components/SEO';
 
 function TermsOfService() {
     const { t, i18n } = useTranslation();
@@ -53,6 +54,11 @@ function TermsOfService() {
 
     return (
         <div className="landing-page">
+            <SEO
+                title="Conditions Générales d'Utilisation (CGU)"
+                description="Conditions générales d'utilisation de Stockman Pro : accès au service, abonnements, obligations de l'utilisateur et de l'éditeur, entreprise individuelle Youssoupha Saer Ba."
+                url="https://stockman.pro/terms"
+            />
             <nav className="navbar">
                 <div className="container">
                     <Link to="/" className="logo" style={{ textDecoration: 'none' }}>

@@ -12,7 +12,7 @@ const ld = index.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script
 assert.ok(ld, 'JSON-LD absent du HTML initial');
 const graph = JSON.parse(ld[1])['@graph'];
 const types = graph.map((item) => item['@type']);
-assert.deepStrictEqual(types, ['Organization', 'SoftwareApplication', 'WebSite']);
+assert.deepStrictEqual(types, ['Organization', 'SoftwareApplication', 'FAQPage', 'WebSite']);
 const app = graph.find((item) => item['@type'] === 'SoftwareApplication');
 assert.ok(app.downloadUrl.some((url) => url.includes('id6760587628')), 'lien App Store absent');
 assert.ok(app.downloadUrl.some((url) => url.includes('com.youssouphasba.stockman')), 'lien Play Store absent');
@@ -43,5 +43,38 @@ assert.ok(llms.includes('entreprise individuelle Youssoupha Saer Ba'), 'entrepri
 const org = graph.find((item) => item['@type'] === 'Organization');
 assert.strictEqual(org.legalName, 'Youssoupha Saer Ba');
 assert.strictEqual(org.taxID, '102 141 876');
+
+// Titre d'accueil : « vente » plutôt que « caisse » en texte visible.
+assert.ok(index.includes('<title>Stockman - Logiciel de gestion de stock, vente et app web Enterprise</title>'));
+assert.ok(!index.includes('caisse POS'), 'caisse POS encore dans le HTML initial');
+
+// FAQPage = questions réellement visibles sur l'accueil (faq.q1/q2).
+const faq = graph.find((item) => item['@type'] === 'FAQPage');
+assert.strictEqual(faq.mainEntity.length, 2);
+assert.ok(index.includes('Est-ce que ça marche sans internet ?'));
+
+// Prérendu : chaque URL du sitemap a sa page statique et sa rewrite Vercel,
+// les routes privées sont en noindex et hors sitemap.
+const prerender = fs.readFileSync(path.join(root, 'scripts', 'prerender-seo.mjs'), 'utf8');
+const vercel = fs.readFileSync(path.join(root, 'vercel.json'), 'utf8');
+const sitemapPaths = [...sitemap.matchAll(/<loc>https:\/\/stockman\.pro([^<]*)<\/loc>/g)]
+  .map((match) => match[1] || '/');
+assert.strictEqual(sitemapPaths.length, 21);
+for (const routePath of sitemapPaths) {
+  if (routePath === '/') continue;
+  assert.ok(
+    prerender.includes(`path: '${routePath}'`) ||
+      prerender.includes(`'${routePath.slice(1)}'`) ||
+      prerender.includes(routePath.split('/').pop()),
+    `route ${routePath} absente du prérendu`,
+  );
+  assert.ok(vercel.includes(`"source": "${routePath}"`), `rewrite ${routePath} absente`);
+  assert.ok(vercel.includes(`"destination": "${routePath}/index.html"`), `destination ${routePath} absente`);
+}
+for (const privatePath of ['/admin-leads', '/invite/supplier', '/delete-account']) {
+  assert.ok(prerender.includes(`path: '${privatePath}'`), `${privatePath} sans shell noindex`);
+  assert.ok(!sitemap.includes(privatePath), `${privatePath} dans le sitemap`);
+}
+assert.ok(prerender.includes("robots: 'noindex, nofollow'"), 'noindex privé absent du prérendu');
 
 console.log('seo-geo: OK');
