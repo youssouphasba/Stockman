@@ -33,16 +33,20 @@ DEMO_SETS: Dict[str, List[tuple]] = {
         ("Milkshake", "Boissons", 5.90), ("Soda", "Boissons", 2.50),
     ],
     "electronique": [
-        ("Smartphone", "Téléphones", 299.00), ("Écouteurs sans fil", "Audio", 49.90),
-        ("Chargeur rapide", "Accessoires", 19.90), ("Coque de protection", "Accessoires", 14.90),
-        ("Montre connectée", "Objets connectés", 129.00), ("Enceinte portable", "Audio", 59.90),
-        ("Tablette", "Tablettes", 249.00), ("Câble renforcé", "Accessoires", 9.90),
+        ("Smartphone", "Téléphones", 299.00), ("Casque audio", "Audio", 79.90),
+        ("Écouteurs sans fil", "Audio", 49.90), ("Montre connectée", "Objets connectés", 129.00),
+        ("Enceinte portable", "Audio", 59.90), ("Tablette", "Informatique", 249.00),
+        ("Ordinateur portable", "Informatique", 649.00), ("Appareil photo", "Photo", 399.00),
+        ("Console de jeu", "Gaming", 449.00), ("Clavier sans fil", "Informatique", 39.90),
+        ("Drone caméra", "Photo", 349.00), ("Téléviseur connecté", "Image et son", 499.00),
     ],
     "epicerie": [
-        ("Riz premium", "Alimentation", 4.90), ("Huile végétale", "Alimentation", 3.90),
-        ("Lait", "Boissons", 1.50), ("Pâtes", "Alimentation", 1.90),
-        ("Thé", "Boissons", 2.90), ("Panier de légumes", "Frais", 9.90),
-        ("Pain", "Boulangerie", 1.40), ("Fromage", "Frais", 4.90),
+        ("Panier de légumes", "Frais", 9.90), ("Pain de campagne", "Boulangerie", 2.40),
+        ("Fromage affiné", "Frais", 6.90), ("Café en grains", "Boissons", 8.90),
+        ("Pastèque", "Fruits", 4.90), ("Huile d'olive", "Épicerie fine", 9.90),
+        ("Fruits de saison", "Fruits", 7.90), ("Œufs fermiers", "Frais", 3.90),
+        ("Lait frais", "Frais", 1.50), ("Pâtes artisanales", "Alimentation", 2.90),
+        ("Riz premium", "Alimentation", 4.90), ("Épices du marché", "Épicerie fine", 5.90),
     ],
     "supermarche": [
         ("Panier de légumes", "Frais", 9.90), ("Pain", "Boulangerie", 1.40),
@@ -51,10 +55,12 @@ DEMO_SETS: Dict[str, List[tuple]] = {
         ("Café", "Boissons", 6.90), ("Chocolat", "Douceurs", 2.90),
     ],
     "vetements": [
-        ("Chemise", "Hauts", 39.90), ("Pantalon", "Bas", 49.90),
-        ("Robe", "Robes", 59.90), ("Veste", "Vestes", 79.90),
-        ("T-shirt", "Hauts", 19.90), ("Jean", "Bas", 54.90),
-        ("Tissu wax", "Couture · Tissus", 14.90), ("Retouche", "Couture · Services", 12.00),
+        ("Robe longue", "Robes", 59.90), ("Jean slim", "Bas", 54.90),
+        ("Veste en cuir", "Vestes", 129.00), ("T-shirt essentiel", "Hauts", 19.90),
+        ("Hoodie", "Hauts", 49.90), ("Sneakers", "Chaussures", 89.90),
+        ("Sac bandoulière", "Accessoires", 44.90), ("Casquette", "Accessoires", 24.90),
+        ("Sweat à col rond", "Hauts", 39.90), ("Bomber", "Vestes", 79.90),
+        ("Poncho tricoté", "Hauts", 64.90), ("Baskets montantes", "Chaussures", 109.00),
     ],
     "cosmetiques": [
         ("Crème hydratante", "Visage", 18.90), ("Huile corporelle", "Corps", 14.90),
@@ -147,10 +153,12 @@ DEMO_SETS: Dict[str, List[tuple]] = {
         ("Sculpture", "Décoration", 79.90), ("Coffret cadeau", "Coffrets", 44.90),
     ],
     "bambinerie": [
-        ("Body naissance", "Naissance · 0-3 mois", 12.90), ("Pyjama bébé", "Vêtements · 3-6 mois", 16.90),
-        ("Biberon anti-colique", "Puériculture", 9.90), ("Gigoteuse", "Sommeil", 34.90),
+        ("Combinaison bébé", "Naissance · 0-3 mois", 24.90), ("Ensemble enfant", "Vêtements · 2-4 ans", 29.90),
+        ("Peluche douce", "Cadeaux de naissance", 19.90), ("Circuit train en bois", "Éveil", 39.90),
+        ("Briques de construction", "Éveil", 24.90), ("Body naissance", "Naissance · 0-3 mois", 12.90),
         ("Doudou", "Cadeaux de naissance", 14.90), ("Tapis d'éveil", "Éveil", 39.90),
-        ("Puzzle en bois", "Enfants · Jouets", 18.90), ("Livre illustré", "Enfants · Lecture", 12.90),
+        ("Pyjama bébé", "Vêtements · 3-6 mois", 16.90), ("Gigoteuse", "Sommeil", 34.90),
+        ("Livre illustré", "Enfants · Lecture", 12.90), ("Sac à dos enfant", "Enfants · École", 24.90),
     ],
     "enfants": [
         ("Puzzle en bois", "Jouets · 3 ans et plus", 18.90), ("Voiture miniature", "Jouets", 9.90),
@@ -268,7 +276,7 @@ def demo_products(sector: str, currency: str, count: int) -> List[Dict[str, Any]
             "demo_price": True,
             "demo_stock": True,
             "unit": "piece",
-            "description": "Plat de démonstration : votre vraie description s'affichera ici.",
+            "description": "Produit de démonstration : votre vraie description s'affichera ici.",
             "image": None,
             "category": category,
             "reviews": {"count": 0, "average": None},
@@ -318,10 +326,10 @@ def _unsplash(photo_id: str, width: int = 1200) -> str:
 DEMO_IMAGES: Dict[str, List[str]] = {
     "restaurant": ["1517248135467-4c7edcad34c4", "1546833999-b9f581a1996d", "1568901346375-23c9450c58cd", "1512621776951-a57141f2eefd", "1473093295043-cdd812d0e601", "1555939594-58d7cb561ad1", "1551024506-0bccd828d307", "1414235077428-338989a2e8c0"],
     "fast_food": ["1568901346375-23c9450c58cd", "1565299624946-b28f40a0ae38", "1504674900247-0877df9cc836"],
-    "electronique": ["1498049794561-7780e7231661", "1511707171634-5f897ff02aa9", "1505740420928-5e560c06d30e", "1523275335684-37898b6baf30"],
-    "epicerie": ["1542838132-92c53300491e", "1540420773420-3366772f4999"],
-    "vetements": ["1441986300917-64674bd600d8", "1445205170230-053b83016050", "1434389677669-e08b4cac3105"],
-    "bambinerie": ["1519689680058-324335c77eba"],
+    "electronique": ["1511707171634-5f897ff02aa9", "1505740420928-5e560c06d30e", "1546868871-7041f2a55e12", "1608043152269-423dbba4e7e1", "1544244015-0df4b3ffc6b0", "1526170375885-4d8ecf77b99f", "1496181133206-80ce9b88a853", "1473968512647-3e447244af8f"],
+    "epicerie": ["1542838132-92c53300491e", "1610348725531-843dff563e2c", "1540420773420-3366772f4999", "1610832958506-aa56368176cf", "1509440159596-0249088772ff", "1596040033229-a9821ebd058d", "1486297678162-eb2a19b0a32d", "1474979266404-7eaacbcd87c5"],
+    "vetements": ["1445205170230-053b83016050", "1441986300917-64674bd600d8", "1595777457583-95e059d581b8", "1551028719-00167b16eac5", "1542272604-787c3835535d", "1549298916-b41d501d3772", "1521572163474-6864f9cf17ab", "1576871337622-98d48d1cf531"],
+    "bambinerie": ["1604467794349-0b74285de7e7", "1559454403-b8fb88521f11", "1515488042361-ee00e0ddd4e4", "1522771930-78848d9293e8", "1596461404969-9ae70f2830c1", "1519238263530-99bdd11df2ea", "1587654780291-39c9404d746b", "1519689680058-324335c77eba"],
     "cosmetiques": ["1596462502278-27bfdc403348", "1556228720-195a672e8a03", "1571781926291-c477ebfd024b"],
     "pharmacie": ["1576091160399-112ba8d25d1d", "1556228720-195a672e8a03", "1585435557343-3b092031a831", "1628771065518-0d82f1938462", "1587854692152-cbe660dbde88", "1631549916768-4119b2e5f926", "1471864190281-a93a3070b6de", "1584362917165-526a968579e8"],
     "quincaillerie": ["1504148455328-c376907d081c", "1530124566582-a618bc2615dc"],
@@ -363,7 +371,40 @@ DEMO_PRODUCT_IMAGES: Dict[str, Dict[str, str]] = {
         "Brosse à dents": "1628771065518-0d82f1938462",
         "Tisane": "1587854692152-cbe660dbde88",
     },
+    "electronique": {
+        "Smartphone": "1511707171634-5f897ff02aa9", "Casque audio": "1505740420928-5e560c06d30e",
+        "Écouteurs sans fil": "1590658268037-6bf12165a8df", "Montre connectée": "1546868871-7041f2a55e12",
+        "Enceinte portable": "1608043152269-423dbba4e7e1", "Tablette": "1544244015-0df4b3ffc6b0",
+        "Ordinateur portable": "1496181133206-80ce9b88a853", "Appareil photo": "1526170375885-4d8ecf77b99f",
+        "Console de jeu": "1606813907291-d86efa9b94db", "Clavier sans fil": "1587829741301-dc798b83add3",
+        "Drone caméra": "1473968512647-3e447244af8f", "Téléviseur connecté": "1593359677879-a4bb92f829d1",
+    },
+    "epicerie": {
+        "Panier de légumes": "1610348725531-843dff563e2c", "Pain de campagne": "1509440159596-0249088772ff",
+        "Fromage affiné": "1486297678162-eb2a19b0a32d", "Café en grains": "1447933601403-0c6688de566e",
+        "Pastèque": "1587049352846-4a222e784d38", "Huile d'olive": "1474979266404-7eaacbcd87c5",
+        "Fruits de saison": "1610832958506-aa56368176cf", "Œufs fermiers": "1582722872445-44dc5f7e3c8f",
+        "Lait frais": "1550583724-b2692b85b150", "Pâtes artisanales": "1621996346565-e3dbc646d9a9",
+        "Riz premium": "1586201375761-83865001e31c", "Épices du marché": "1596040033229-a9821ebd058d",
+    },
+    "vetements": {
+        "Robe longue": "1595777457583-95e059d581b8", "Jean slim": "1542272604-787c3835535d",
+        "Veste en cuir": "1551028719-00167b16eac5", "T-shirt essentiel": "1521572163474-6864f9cf17ab",
+        "Hoodie": "1556821840-3a63f95609a7", "Sneakers": "1549298916-b41d501d3772",
+        "Sac bandoulière": "1548036328-c9fa89d128fa", "Casquette": "1521369909029-2afed882baee",
+        "Sweat à col rond": "1620799140408-edc6dcb6d633", "Bomber": "1591047139829-d91aecb6caea",
+        "Poncho tricoté": "1434389677669-e08b4cac3105", "Baskets montantes": "1620138546344-7b2c38516edf",
+    },
+    "bambinerie": {
+        "Combinaison bébé": "1522771930-78848d9293e8", "Ensemble enfant": "1519238263530-99bdd11df2ea",
+        "Peluche douce": "1559454403-b8fb88521f11", "Circuit train en bois": "1596461404969-9ae70f2830c1",
+        "Briques de construction": "1587654780291-39c9404d746b", "Body naissance": "1604467794349-0b74285de7e7",
+        "Doudou": "1559454403-b8fb88521f11", "Tapis d'éveil": "1515488042361-ee00e0ddd4e4",
+        "Pyjama bébé": "1604467794349-0b74285de7e7", "Gigoteuse": "1522771930-78848d9293e8",
+        "Livre illustré": "1515488042361-ee00e0ddd4e4", "Sac à dos enfant": "1503919545889-aef636e10ad4",
+    },
 }
+
 
 DEMO_HERO_TEXT: Dict[str, tuple] = {
     "restaurant": ("Bienvenue à table", "Nos plats du moment, préparés avec soin."),
@@ -382,6 +423,58 @@ DEMO_HERO_TEXT: Dict[str, tuple] = {
     "traiteur": ("Vos événements, notre cuisine", "Plateaux, menus et plats à partager."),
 }
 DEMO_HERO_TEXT["autre"] = ("Bienvenue dans notre boutique", "Découvrez notre sélection.")
+
+
+# Textes de démonstration par métier : l'aperçu parle le langage du commerce
+# (garantie tech, fraîcheur du marché, tailles, âges), pas un texte générique.
+DEMO_MARQUEE: Dict[str, List[str]] = {
+    "electronique": ["Garantie incluse", "Retrait en boutique", "Paiement en plusieurs fois", "Nouveautés chaque semaine"],
+    "epicerie": ["Frais du marché", "Retrait en boutique", "Livraison de proximité", "Prix justes tous les jours"],
+    "vetements": ["Nouvelle collection", "Échange de taille", "Retrait en boutique", "Soldes en cours"],
+    "bambinerie": ["Naissance et éveil", "Cadeaux de naissance", "Échange facile", "Retrait en boutique"],
+}
+DEMO_FEATURES: Dict[str, List[tuple]] = {
+    "electronique": [("Garantie et SAV", "Vos appareils suivis après l'achat, en boutique."),
+                     ("Retrait rapide", "Commandez en ligne, retirez le jour même."),
+                     ("Conseil d'expert", "On vous aide à choisir selon votre usage.")],
+    "epicerie": [("Frais chaque matin", "Fruits, légumes et pain du jour."),
+                 ("Retrait ou livraison", "Vos courses prêtes quand vous arrivez."),
+                 ("Produits du coin", "Une sélection de producteurs proches.")],
+    "vetements": [("Échange de taille", "La taille ne va pas ? Échangez-la en boutique."),
+                  ("Retrait en boutique", "Commandez en ligne, essayez sur place."),
+                  ("Nouvelles pièces", "La collection se renouvelle chaque saison.")],
+    "bambinerie": [("Choisi pour les petits", "Matières douces et sûres, dès la naissance."),
+                   ("Liste de naissance", "Préparez vos cadeaux en toute simplicité."),
+                   ("Échange facile", "La taille grandit vite : échangez sans souci.")],
+}
+DEMO_FAQ: Dict[str, List[tuple]] = {
+    "electronique": [("La garantie est-elle incluse ?", "Oui, la durée réelle de garantie s'affichera ici. (Démonstration)"),
+                     ("Puis-je retirer en boutique ?", "Oui, dès que votre commande est prête. (Démonstration)")],
+    "epicerie": [("Les produits frais sont-ils du jour ?", "Oui, l'arrivage réel s'affichera ici. (Démonstration)"),
+                 ("Livrez-vous à domicile ?", "Selon la zone réelle de la boutique. (Démonstration)")],
+    "vetements": [("Puis-je échanger la taille ?", "Oui, selon les conditions réelles de la boutique. (Démonstration)"),
+                  ("Comment choisir ma taille ?", "Le guide des tailles réel s'affichera ici. (Démonstration)")],
+    "bambinerie": [("À partir de quel âge ?", "L'âge conseillé réel s'affichera sur chaque produit. (Démonstration)"),
+                   ("Puis-je faire une liste de naissance ?", "Oui, vos proches pourront réserver vos cadeaux. (Démonstration)")],
+}
+DEMO_HEADINGS: Dict[str, Dict[str, str]] = {
+    "electronique": {"category-list": "Nos univers", "featured-collection": "Les incontournables",
+                     "product-grid": "Le catalogue tech", "image-gallery": "La boutique en images",
+                     "features": "Garantie, retrait, conseil", "faq": "Questions fréquentes",
+                     "testimonials": "Ils ont acheté ici", "contact": "Nous trouver"},
+    "epicerie": {"category-list": "Nos rayons", "featured-collection": "Le marché du jour",
+                 "product-grid": "Tout le marché", "image-gallery": "L'étal en images",
+                 "features": "Frais, proche, juste", "faq": "Questions fréquentes",
+                 "testimonials": "Nos clients du quartier", "contact": "Nous trouver"},
+    "vetements": {"category-list": "Shopper par style", "featured-collection": "Les pièces du moment",
+                  "product-grid": "La collection", "image-gallery": "Lookbook",
+                  "features": "Essayage, échange, retrait", "faq": "Tailles et échanges",
+                  "testimonials": "Elles et ils portent la boutique", "contact": "Nous trouver"},
+    "bambinerie": {"category-list": "Par âge et par envie", "featured-collection": "Les préférés des parents",
+                   "product-grid": "Tout pour les petits", "image-gallery": "En images",
+                   "features": "Doux, sûr, pratique", "faq": "Questions des parents",
+                   "testimonials": "Les parents nous font confiance", "contact": "Nous trouver"},
+}
 
 
 def studio_thumbnail_demo(sector: str, variant_index: int = 0) -> Dict[str, Any]:
@@ -440,6 +533,15 @@ def enrich_preview_payload(payload: Dict[str, Any], *, business_type: Any = None
     """
     sector = preview_sector(business_type, model_category)
     images = DEMO_IMAGES.get(sector) or DEMO_IMAGES["autre"]
+    # Chaque style du métier montre une photo d'accueil différente dans
+    # l'aperçu : les cinq cartes ne se ressemblent pas.
+    model_id = str((payload.get("theme") or {}).get("model_id") or "")
+    # Rang du style dans son métier : les cinq styles ont cinq photos distinctes.
+    from ecommerce_themes import CONTRACT as _CONTRACT
+    _siblings = [mid for mid, m in _CONTRACT["models"].items()
+                 if (m.get("studio") or {}).get("category") == model_category]
+    offset = _siblings.index(model_id) % len(images) if model_id in _siblings else 0
+    images = images[offset:] + images[:offset]
     products = payload.get("products") or []
     demo_used = False
     for index, product in enumerate(products):
@@ -477,7 +579,7 @@ def enrich_preview_payload(payload: Dict[str, Any], *, business_type: Any = None
                         settings["layout"] = "overlay"
                     demo_used = True
             elif kind == "marquee":
-                texts = ["Démonstration", "Vos produits ici", "Commande en ligne", "Retrait en boutique"]
+                texts = DEMO_MARQUEE.get(sector) or ["Démonstration", "Vos produits ici", "Commande en ligne", "Retrait en boutique"]
                 for i, block in enumerate(blocks):
                     block_settings = block.setdefault("settings", {})
                     if not block_settings.get("text"):
@@ -506,10 +608,11 @@ def enrich_preview_payload(payload: Dict[str, Any], *, business_type: Any = None
                 if not settings.get("text"):
                     settings["text"] = subheading + " (Texte de démonstration, à personnaliser.)"
                     demo_used = True
-            elif kind == "features":
+            elif kind in ("features", "trust-bar"):
                 if not blocks:
-                    blocks.extend({"id": f"demo-feature-{i}", "type": "feature", "settings": {}} for i in range(3))
-                defaults = [("Qualité choisie", "Des produits sélectionnés avec soin."),
+                    block_type = "feature" if kind == "features" else "trust-item"
+                    blocks.extend({"id": f"demo-{kind}-{i}", "type": block_type, "settings": {}} for i in range(3))
+                defaults = DEMO_FEATURES.get(sector) or [("Qualité choisie", "Des produits sélectionnés avec soin."),
                             ("Commande simple", "Commandez en ligne en quelques gestes."),
                             ("Retrait ou livraison", "Selon les options de la boutique.")]
                 for i, block in enumerate(blocks):
@@ -518,7 +621,7 @@ def enrich_preview_payload(payload: Dict[str, Any], *, business_type: Any = None
                         block_settings["title"], block_settings["text"] = defaults[i % len(defaults)]
                         demo_used = True
             elif kind == "faq":
-                defaults = [("Comment commander ?", "Choisissez vos produits, puis validez votre commande. (Démonstration)"),
+                defaults = DEMO_FAQ.get(sector) or [("Comment commander ?", "Choisissez vos produits, puis validez votre commande. (Démonstration)"),
                             ("Quels sont les délais ?", "Les délais réels s'afficheront ici. (Démonstration)")]
                 for i, block in enumerate(blocks):
                     block_settings = block.setdefault("settings", {})
@@ -539,14 +642,14 @@ def enrich_preview_payload(payload: Dict[str, Any], *, business_type: Any = None
                 if not settings.get("text"):
                     settings["text"] = subheading + " (Texte de démonstration, à personnaliser.)"
                     demo_used = True
-            if kind in ("category-list", "featured-collection", "product-grid", "restaurant-menu",
+            if kind in ("category-list", "featured-collection", "product-grid", "restaurant-menu", "clothing-rack",
                         "image-gallery", "features", "faq", "testimonials", "contact") and not settings.get("heading"):
-                settings["heading"] = {
+                settings["heading"] = DEMO_HEADINGS.get(sector, {}).get(kind) or {
                     "category-list": "Nos rayons", "featured-collection": "Nos signatures",
                     "product-grid": "Le catalogue", "restaurant-menu": "La carte",
                     "image-gallery": "En images", "features": "Pourquoi nous choisir",
                     "faq": "Questions fréquentes", "testimonials": "Ils nous font confiance",
-                    "contact": "Nous trouver",
+                    "contact": "Nous trouver", "clothing-rack": "Le portant",
                 }[kind]
                 demo_used = True
             if kind == "image-banner":

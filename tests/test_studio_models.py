@@ -11,6 +11,8 @@ from ecommerce_theme_service import EcommerceThemeService, ThemeServiceError  # 
 from ecommerce_themes import CONTRACT, compute_theme_capabilities, instantiate_model, model_access, studio_catalog_state, theme_identity  # noqa: E402
 from fake_mongo import FakeDatabase  # noqa: E402
 from studio_preview_products import (  # noqa: E402
+    DEMO_IMAGES,
+    DEMO_PRODUCT_IMAGES,
     DEMO_SETS,
     STUDIO_PREVIEW_MIN_REAL_PRODUCTS,
     enrich_preview_payload,
@@ -272,9 +274,9 @@ class StudioPreviewProductTests(unittest.TestCase):
 
     def test_model_category_demo_sets_for_new_types(self):
         cases = {
-            "bambinerie": ("bambinerie", "Body naissance"),
-            "vetements": ("vetements", "Chemise"),
-            "epicerie": ("epicerie", "Riz"),
+            "bambinerie": ("bambinerie", "Combinaison bébé"),
+            "vetements": ("vetements", "Robe longue"),
+            "epicerie": ("epicerie", "Panier de légumes"),
             "electronique": ("electronique", "Smartphone"),
         }
         for category, (sector, expected) in cases.items():
@@ -343,6 +345,38 @@ class StudioPreviewEnrichTests(unittest.TestCase):
         payload = self.payload(supplemented["products"])
         enrich_preview_payload(payload, model_category="restaurant")
         self.assertTrue(all(product["image"] == "https://example.test/p.jpg" for product in payload["products"]))
+
+
+class StudioFourTypesReworkTests(unittest.TestCase):
+    """Refonte électronique, épicerie, mode, bambinerie au niveau prototype."""
+
+    CATEGORIES = ("electronique", "epicerie", "vetements", "bambinerie")
+
+    def test_demo_sets_have_twelve_products_with_coherent_photos(self):
+        for sector in self.CATEGORIES:
+            self.assertEqual(len(DEMO_SETS[sector]), 12, sector)
+            self.assertGreaterEqual(len(DEMO_IMAGES[sector]), 8, sector)
+            for name, _category, _price in DEMO_SETS[sector]:
+                self.assertIn(name, DEMO_PRODUCT_IMAGES[sector], f"{sector}: {name}")
+
+    def test_five_distinct_home_compositions_per_type(self):
+        for category in self.CATEGORIES:
+            models = [m for m in CONTRACT["models"].values()
+                      if m.get("studio", {}).get("category") == category]
+            self.assertEqual(len(models), 5, category)
+            signatures = {m["studio"]["style_signature"] for m in models}
+            self.assertEqual(len(signatures), 5, category)
+            homes = {tuple(s["type"] for s in next(p for p in m["pages"] if p["kind"] == "home")["sections"])
+                     for m in models}
+            self.assertEqual(len(homes), 5, category)
+            for model in models:
+                self.assertNotIn("brand_color", model.get("presets", [{}])[0].get("settings", {}))
+
+    def test_mode_rue_has_interactive_clothing_rack(self):
+        document = instantiate_model("mode-rue", {"site_name": "Boutique test"})
+        home = next(p for p in document["pages"] if p["kind"] == "home")
+        self.assertIn("clothing-rack", [s["type"] for s in home["sections"]])
+        self.assertIn("clothing-rack", CONTRACT["sections"])
 
 
 if __name__ == "__main__":

@@ -60,6 +60,7 @@ export const SECTION_DESCRIPTIONS: Record<string, string> = {
     'trust-bar': "Barre de réassurance : livraison, paiement sécurisé et service client.",
     'featured-product': "Mise en avant d'un produit phare avec ajout direct au panier.",
     'restaurant-menu': 'La carte du restaurant : plats réels, catégories, prix, disponibilité et ruptures selon le stock.',
+    'clothing-rack': 'Le portant : pièces réelles sur cintres, défilement au doigt, fiche produit au toucher.',
     contact: 'Vos coordonnées et un formulaire de contact.',
     catalog: 'Le catalogue complet avec recherche et filtres.',
 };
