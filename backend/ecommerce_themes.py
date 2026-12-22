@@ -212,9 +212,11 @@ def model_access(
     enabled = normalized["model_enabled"].get(model_id, True) or grandfathered
     plan_allowed = is_model_available(model_id, plan, normalized["model_plans"], contract)
     premium = studio["tier"] == "premium"
+    # Site déjà publié ou brouillon existant : affichage conservé même après
+    # downgrade, mais l'édition premium exige le plan et le droit premium.
     unlocked = bool(
         enabled and plan_allowed and (
-            not premium or grandfathered or entitlement_is_active(entitlement)
+            not premium or entitlement_is_active(entitlement)
         )
     )
     if not enabled:

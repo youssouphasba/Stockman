@@ -227,7 +227,9 @@ class ModelLifecycleTests(unittest.TestCase):
         run(self.db.ecommerce_theme_settings.insert_one({"_id": "catalog", "model_plans": {"atelier": ["enterprise"]}}))
         atelier = next(model for model in self.view()["models"] if model["id"] == "atelier")
         self.assertTrue(atelier["locked"])
-        self.assertEqual(atelier["next_step"], "change_stockman_plan")
+        # Aucun état interne côté commerçant : ni prix ni prochaine étape.
+        self.assertNotIn("next_step", atelier)
+        self.assertNotIn("price", atelier)
         self.assertTrue(atelier["can_preview"])
         self.assertFalse(atelier["can_choose"])
         with self.assertRaises(ThemeServiceError) as ctx:

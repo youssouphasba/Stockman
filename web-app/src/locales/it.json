@@ -1987,7 +1987,12 @@
     "restored_success": "Il tuo abbonamento è stato ripristinato.",
     "title": "Il mio Abbonamento",
     "trial_banner": "3 mesi di prova gratuita, poi {{price}}/mese. Senza impegno.",
-    "trial_remaining": "{{count}} giorni rimanenti di prova gratuita"
+    "trial_remaining": "{{count}} giorni rimanenti di prova gratuita",
+    "website_benefit": "Website included, basic templates",
+    "enterprise_benefits": {
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
+    }
   },
   "supplier": {
     "accept": "Accetta",

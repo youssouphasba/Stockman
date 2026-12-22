@@ -16,13 +16,15 @@ from constants.sectors import normalize_sector
 STUDIO_PREVIEW_MIN_REAL_PRODUCTS = 8
 
 # Nom, catégorie, prix de démonstration en euros (converti seulement pour
-# l'affichage XOF/XAF). Le préfixe « Démo · » est ajouté au nom servi.
+# l'affichage XOF/XAF). Le badge « Démonstration » signale ces produits.
 DEMO_SETS: Dict[str, List[tuple]] = {
     "restaurant": [
         ("Burger signature", "Burgers", 14.90), ("Poulet grillé", "Grillades", 16.50),
         ("Salade fraîche", "Entrées", 9.90), ("Frites maison", "Accompagnements", 5.50),
         ("Pâtes crémeuses", "Plats", 13.90), ("Poisson du jour", "Plats", 18.90),
-        ("Tiramisu", "Desserts", 7.90), ("Jus frais", "Boissons", 4.50),
+        ("Tiramisu", "Desserts", 7.90), ("Café gourmand", "Boissons", 4.50),
+        ("Brochettes marinées", "Grillades", 15.90), ("Riz parfumé", "Accompagnements", 6.90),
+        ("Soupe du moment", "Entrées", 8.90), ("Gâteau au chocolat", "Desserts", 8.50),
     ],
     "fast_food": [
         ("Burger classique", "Burgers", 9.90), ("Tacos poulet", "Tacos", 10.90),
@@ -249,14 +251,13 @@ def _demo_price(eur_price: float, currency: str) -> float:
 def demo_products(sector: str, currency: str, count: int) -> List[Dict[str, Any]]:
     items = DEMO_SETS.get(sector) or DEMO_SETS["autre"]
     result = []
-    for index, (name, category, price) in enumerate(items[:max(0, count)]):
+    for index in range(max(0, count)):
+        name, category, price = items[index % len(items)]
+        if index >= len(items):
+            name = f"{name} · sélection"
         result.append({
             "product_id": f"studio-demo-{sector}-{index + 1}",
-            "name": f"Démo · {name}",
-            "description": (
-                "Produit fictif de démonstration pour l'aperçu du Studio. "
-                "Prix fictif, aucun stock réel, non commandable."
-            ),
+            "name": name,
             "selling_price": _demo_price(price, currency),
             "compare_at_price": None,
             # Aucun faux stock : quantité nulle, indisponible, non commandable.
@@ -267,6 +268,7 @@ def demo_products(sector: str, currency: str, count: int) -> List[Dict[str, Any]
             "demo_price": True,
             "demo_stock": True,
             "unit": "piece",
+            "description": "Plat de démonstration : votre vraie description s'affichera ici.",
             "image": None,
             "category": category,
             "reviews": {"count": 0, "average": None},
@@ -285,7 +287,8 @@ def supplement_preview_products(
     """Vrais produits d'abord ; complément fictif seulement sous le seuil."""
     real = [dict(product) for product in real_products]
     sector = preview_sector(business_type, model_category)
-    missing = max(0, STUDIO_PREVIEW_MIN_REAL_PRODUCTS - len(real))
+    # Aperçu plein comme un vrai site : douze produits au total sous le seuil.
+    missing = max(0, 12 - len(real)) if len(real) < STUDIO_PREVIEW_MIN_REAL_PRODUCTS else 0
     demo = demo_products(sector, (currency or "EUR").upper(), missing)
     return {
         "products": real + demo,
@@ -298,8 +301,214 @@ def supplement_preview_products(
             "message": (
                 "Aperçu avec vos vrais produits."
                 if not demo else
-                "Aperçu complété par des produits fictifs de démonstration, "
-                "adaptés à votre type de commerce. Ils ne sont ni publiés ni commandables."
+"Produits de démonstration : ni publiés ni commandables."
             ),
         },
     }
+
+
+# Photos de démonstration par métier (Unsplash), uniquement dans l'aperçu
+# privé quand le commerçant n'a pas encore ses photos. Jamais publiées.
+def _unsplash(photo_id: str, width: int = 1200) -> str:
+    # Photos Unsplash servies par leur CDN stable, uniquement dans
+    # l'aperçu privé de démonstration.
+    return f"https://images.unsplash.com/photo-{photo_id}?auto=format&fit=crop&w={width}&q=80"
+
+
+DEMO_IMAGES: Dict[str, List[str]] = {
+    "restaurant": ["1517248135467-4c7edcad34c4", "1546833999-b9f581a1996d", "1568901346375-23c9450c58cd", "1512621776951-a57141f2eefd", "1473093295043-cdd812d0e601", "1555939594-58d7cb561ad1", "1551024506-0bccd828d307", "1414235077428-338989a2e8c0"],
+    "fast_food": ["1568901346375-23c9450c58cd", "1565299624946-b28f40a0ae38", "1504674900247-0877df9cc836"],
+    "electronique": ["1498049794561-7780e7231661", "1511707171634-5f897ff02aa9", "1505740420928-5e560c06d30e", "1523275335684-37898b6baf30"],
+    "epicerie": ["1542838132-92c53300491e", "1540420773420-3366772f4999"],
+    "vetements": ["1441986300917-64674bd600d8", "1445205170230-053b83016050", "1434389677669-e08b4cac3105"],
+    "bambinerie": ["1519689680058-324335c77eba"],
+    "cosmetiques": ["1596462502278-27bfdc403348", "1556228720-195a672e8a03", "1571781926291-c477ebfd024b"],
+    "pharmacie": ["1576091160399-112ba8d25d1d", "1556228720-195a672e8a03"],
+    "quincaillerie": ["1504148455328-c376907d081c", "1530124566582-a618bc2615dc"],
+    "automobile": ["1486262715619-67b85e0b08d3", "1487754180451-c456f719a1fc"],
+    "papeterie": ["1456735190827-d1262f71b8a3"],
+    "artisanat": ["1452860606245-08befc0ff44b", "1504148455328-c376907d081c"],
+    "boulangerie": ["1509440159596-0249088772ff", "1555507036-ab1f4038808a"],
+    "traiteur": ["1555244162-803834f70033", "1414235077428-338989a2e8c0", "1517248135467-4c7edcad34c4"],
+}
+DEMO_IMAGES["autre"] = DEMO_IMAGES["epicerie"]
+
+# Photo cohérente avec le produit de démonstration, par nom exact.
+DEMO_PRODUCT_IMAGES: Dict[str, Dict[str, str]] = {
+    "restaurant": {
+        "Burger signature": "1568901346375-23c9450c58cd",
+        "Poulet grillé": "1555939594-58d7cb561ad1",
+        "Brochettes marinées": "1555939594-58d7cb561ad1",
+        "Salade fraîche": "1512621776951-a57141f2eefd",
+        "Pâtes crémeuses": "1473093295043-cdd812d0e601",
+        "Poisson du jour": "1546833999-b9f581a1996d",
+        "Tiramisu": "1551024506-0bccd828d307",
+        "Gâteau au chocolat": "1551024506-0bccd828d307",
+        "Frites maison": "1504674900247-0877df9cc836",
+        "Riz parfumé": "1504674900247-0877df9cc836",
+        "Soupe du moment": "1512621776951-a57141f2eefd",
+        "Café gourmand": "1551024506-0bccd828d307",
+    },
+    "fast_food": {
+        "Burger classique": "1568901346375-23c9450c58cd",
+        "Pizza fromage": "1565299624946-b28f40a0ae38",
+    },
+}
+
+DEMO_HERO_TEXT: Dict[str, tuple] = {
+    "restaurant": ("Bienvenue à table", "Nos plats du moment, préparés avec soin."),
+    "fast_food": ("Commandez, c'est prêt", "Vos favoris, chauds et rapides."),
+    "electronique": ("La tech qui vous simplifie la vie", "Téléphones, audio et accessoires sélectionnés."),
+    "epicerie": ("Le marché près de chez vous", "Frais, essentiel et prix justes, tous les jours."),
+    "vetements": ("La nouvelle collection", "Des pièces à porter tous les jours."),
+    "bambinerie": ("Tout pour bébé et les enfants", "Naissance, éveil et cadeaux, en douceur."),
+    "cosmetiques": ("Prenez soin de vous", "Soins et beauté, choisis avec soin."),
+    "pharmacie": ("Votre santé au quotidien", "Soins, hygiène et bien-être."),
+    "quincaillerie": ("Tout pour vos travaux", "Outillage et matériaux, prêts à partir."),
+    "automobile": ("Votre auto entre de bonnes mains", "Pièces et entretien, sans attente."),
+    "papeterie": ("Prêt pour la rentrée et le bureau", "Papier, écriture et impression."),
+    "artisanat": ("Fait main, fait pour durer", "Des pièces uniques, créées dans l'atelier."),
+    "boulangerie": ("Le pain chaud du matin", "Fournées fraîches et douceurs du jour."),
+    "traiteur": ("Vos événements, notre cuisine", "Plateaux, menus et plats à partager."),
+}
+DEMO_HERO_TEXT["autre"] = ("Bienvenue dans notre boutique", "Découvrez notre sélection.")
+
+
+def _demo_media(photo_id: str, alt: str) -> Dict[str, Any]:
+    return {
+        "alt": alt, "width": 1600, "height": 1067,
+        "urls": {str(w): _unsplash(photo_id, w) for w in (640, 960, 1600)},
+    }
+
+
+def enrich_preview_payload(payload: Dict[str, Any], *, business_type: Any = None,
+                           model_category: Optional[str] = None) -> Dict[str, Any]:
+    """Rend l'aperçu privé riche comme un vrai site, même compte vide.
+
+    Complète uniquement ce qui est vide : photos des produits sans image,
+    hero, bandeau, galerie, points forts, questions et avis de démonstration
+    clairement marqués. Rien n'est écrit en base ni publié ; les vrais
+    produits et textes du commerçant restent prioritaires.
+    """
+    sector = preview_sector(business_type, model_category)
+    images = DEMO_IMAGES.get(sector) or DEMO_IMAGES["autre"]
+    products = payload.get("products") or []
+    demo_used = False
+    for index, product in enumerate(products):
+        if not product.get("image"):
+            named = DEMO_PRODUCT_IMAGES.get(sector, {}).get(str(product.get("name") or ""))
+            product["image"] = _unsplash(named or images[index % len(images)], 800)
+            product["image_demo"] = True
+            demo_used = True
+    theme = payload.get("theme") or {}
+    document = theme.get("document") or {}
+    media = theme.setdefault("media", {}) if theme else {}
+    heading, subheading = DEMO_HERO_TEXT.get(sector, DEMO_HERO_TEXT["autre"])
+    site_name = (payload.get("site") or {}).get("name")
+    for page in document.get("pages", []):
+        for section in page.get("sections", []):
+            settings = section.setdefault("settings", {})
+            blocks = section.setdefault("blocks", [])
+            kind = section.get("type")
+            if kind == "hero":
+                if not settings.get("heading"):
+                    settings["heading"] = site_name or heading
+                    demo_used = True
+                if not settings.get("subheading"):
+                    settings["subheading"] = subheading
+                    demo_used = True
+                if not settings.get("eyebrow"):
+                    settings["eyebrow"] = "Démonstration" if not site_name else ""
+                if not settings.get("button_label"):
+                    settings["button_label"] = "Découvrir"
+                    settings.setdefault("button_target", "catalog")
+                if not settings.get("image_asset_id"):
+                    media["demo-hero"] = _demo_media(images[0], "Photo de démonstration")
+                    settings["image_asset_id"] = "demo-hero"
+                    if settings.get("layout") is None:
+                        settings["layout"] = "overlay"
+                    demo_used = True
+            elif kind == "marquee":
+                texts = ["Démonstration", "Vos produits ici", "Commande en ligne", "Retrait en boutique"]
+                for i, block in enumerate(blocks):
+                    block_settings = block.setdefault("settings", {})
+                    if not block_settings.get("text"):
+                        block_settings["text"] = texts[i % len(texts)]
+                        demo_used = True
+            elif kind in ("image-banner", "image-gallery"):
+                if kind == "image-banner" and not settings.get("image_asset_id"):
+                    media["demo-banner"] = _demo_media(images[-1], "Photo de démonstration")
+                    settings["image_asset_id"] = "demo-banner"
+                    demo_used = True
+                for i, block in enumerate(blocks):
+                    block_settings = block.setdefault("settings", {})
+                    if not block_settings.get("image_asset_id"):
+                        media_id = f"demo-gallery-{i}"
+                        media[media_id] = _demo_media(images[i % len(images)], "Photo de démonstration")
+                        block_settings["image_asset_id"] = media_id
+                        demo_used = True
+            elif kind == "image-with-text":
+                if not settings.get("image_asset_id"):
+                    media["demo-story"] = _demo_media(images[1 % len(images)], "Photo de démonstration")
+                    settings["image_asset_id"] = "demo-story"
+                    demo_used = True
+                if not settings.get("heading"):
+                    settings["heading"] = heading
+                    demo_used = True
+                if not settings.get("text"):
+                    settings["text"] = subheading + " (Texte de démonstration, à personnaliser.)"
+                    demo_used = True
+            elif kind == "features":
+                if not blocks:
+                    blocks.extend({"id": f"demo-feature-{i}", "type": "feature", "settings": {}} for i in range(3))
+                defaults = [("Qualité choisie", "Des produits sélectionnés avec soin."),
+                            ("Commande simple", "Commandez en ligne en quelques gestes."),
+                            ("Retrait ou livraison", "Selon les options de la boutique.")]
+                for i, block in enumerate(blocks):
+                    block_settings = block.setdefault("settings", {})
+                    if not block_settings.get("title"):
+                        block_settings["title"], block_settings["text"] = defaults[i % len(defaults)]
+                        demo_used = True
+            elif kind == "faq":
+                defaults = [("Comment commander ?", "Choisissez vos produits, puis validez votre commande. (Démonstration)"),
+                            ("Quels sont les délais ?", "Les délais réels s'afficheront ici. (Démonstration)")]
+                for i, block in enumerate(blocks):
+                    block_settings = block.setdefault("settings", {})
+                    if not block_settings.get("question"):
+                        block_settings["question"], block_settings["answer"] = defaults[i % len(defaults)]
+                        demo_used = True
+            elif kind == "testimonials":
+                for block in blocks:
+                    block_settings = block.setdefault("settings", {})
+                    if not block_settings.get("quote"):
+                        block_settings["quote"] = "Avis de démonstration : remplacez-le par vos vrais avis clients."
+                        block_settings["author"] = "Cliente de démonstration"
+                        demo_used = True
+            elif kind == "rich-text":
+                if not settings.get("heading"):
+                    settings["heading"] = heading
+                    demo_used = True
+                if not settings.get("text"):
+                    settings["text"] = subheading + " (Texte de démonstration, à personnaliser.)"
+                    demo_used = True
+            if kind in ("category-list", "featured-collection", "product-grid", "restaurant-menu",
+                        "image-gallery", "features", "faq", "testimonials", "contact") and not settings.get("heading"):
+                settings["heading"] = {
+                    "category-list": "Nos rayons", "featured-collection": "Nos signatures",
+                    "product-grid": "Le catalogue", "restaurant-menu": "La carte",
+                    "image-gallery": "En images", "features": "Pourquoi nous choisir",
+                    "faq": "Questions fréquentes", "testimonials": "Ils nous font confiance",
+                    "contact": "Nous trouver",
+                }[kind]
+                demo_used = True
+            if kind == "image-banner":
+                if not settings.get("heading"):
+                    settings["heading"] = heading
+                    demo_used = True
+                if not settings.get("text"):
+                    settings["text"] = subheading
+                    demo_used = True
+            if kind == "contact" and not settings.get("text"):
+                settings["text"] = "Adresse, horaires et téléphone de votre boutique s'afficheront ici. (Démonstration)"
+                demo_used = True
+    return {"demo_content": demo_used, "sector": sector}

@@ -51,6 +51,8 @@ from ecommerce_themes import (
     validate_theme_document,
 )
 
+from studio_preview_products import preview_sector
+
 logger = logging.getLogger(__name__)
 
 PREVIEW_TTL = timedelta(hours=24)
@@ -382,13 +384,37 @@ class EcommerceThemeService:
             )
             if not access["enabled"]:
                 continue
+            # Surface commerçant : aucun état interne (prix, vente, prochaine
+            # étape) ne sort du serveur. Seuls le verrou et « bientôt
+            # disponible » sont visibles ; le détail reste dans l'admin Studio.
+            defaults = model.get("global_defaults") if isinstance(model.get("global_defaults"), Mapping) else {}
+            home = next((page for page in model.get("pages", []) if page.get("kind") == "home"), {})
             models.append({
                 "id": model_id,
                 "name": model["name"],
                 "description": model.get("description", ""),
                 "published": model_id == published_model,
                 "draft": model_id == draft_model,
-                **access,
+                "tier": access["tier"],
+                "category": access["category"],
+                "category_label": access["category_label"],
+                "style_family": access["style_family"],
+                "locked": access["locked"],
+                "unlocked": access["unlocked"],
+                "can_preview": access["can_preview"],
+                "can_choose": access["can_choose"],
+                "coming_soon": access["next_step"] == "price_to_be_defined",
+                "enterprise_only": access["tier"] == "premium" and not access["plan_allowed"],
+                # Miniature de galerie : vraies couleurs, typographie et
+                # sections du modèle, aucune image inventée.
+                "visual": {
+                    "brand_color": defaults.get("brand_color"),
+                    "secondary_color": defaults.get("secondary_color"),
+                    "color_scheme": defaults.get("color_scheme"),
+                    "font_pairing": defaults.get("font_pairing"),
+                    "corner_style": defaults.get("corner_style"),
+                    "sections": [section.get("type") for section in home.get("sections", [])],
+                },
             })
         return models
 
@@ -420,14 +446,9 @@ class EcommerceThemeService:
             return access
         if not access["can_choose"]:
             if access["tier"] == "premium" and access["plan_allowed"]:
-                message = (
-                    "Ce modèle premium est verrouillé. Aperçu possible ; "
-                    "déblocage par achat puis abonnement, prix à déterminer."
-                    if access["next_step"] == "price_to_be_defined"
-                    else "Ce modèle premium est verrouillé. Débloquez-le par achat puis abonnement pour l'utiliser."
-                )
+                message = "Ce modèle premium est bientôt disponible. Vous pouvez ouvrir son aperçu." 
                 raise ThemeServiceError(403, "studio_premium_locked", message, access=access)
-            raise ThemeServiceError(403, "model_unavailable", "Ce modèle n'est pas disponible pour votre abonnement.", access=access)
+            raise ThemeServiceError(403, "model_unavailable", "Ce modèle premium est réservé au plan Enterprise. Votre site actuel reste affiché.", access=access)
         return access
 
     async def _authorize(self, account_id: str, slug: str, capabilities: Mapping[str, bool], live_document: Mapping[str, Any], candidate: Any) -> Dict[str, Any]:
@@ -578,6 +599,7 @@ class EcommerceThemeService:
             "capabilities": {key: bool(value) for key, value in capabilities.items()},
             "model": {"id": model["id"], "name": model["name"], "version": model["version"]},
             "models": await self._catalog_models(live, plan, published_document["model_id"], draft["document"]["model_id"] if draft else None),
+            "merchant_category": preview_sector(live.get("business_type")) or None,
             "studio_categories": studio_catalog_state(self.contract),
             "fields": guided_field_descriptors(edited, self.contract),
             # Styles prêts à l'emploi du modèle : points de départ, ils ne touchent jamais aux couleurs du commerçant.

@@ -345,7 +345,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
         >
             <StorefrontMarketing payload={payload} preview={preview} />
             <a href="#sf-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-[var(--sf-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold">Aller au contenu</a>
-            {preview && !embedded && <PreviewBanner expiresAt={payload.preview?.expires_at} siteEnabled={payload.preview?.site_enabled} demoMessage={payload.preview?.demo_products?.demo_count ? payload.preview.demo_products.message : null} />}
+            {preview && !embedded && <PreviewBanner expiresAt={payload.preview?.expires_at} siteEnabled={payload.preview?.site_enabled} demoMessage={payload.preview?.demo_products?.message?.includes('démonstration') ? payload.preview.demo_products.message : null} />}
             <AnnouncementBar settings={settings} onNavigate={navigate} />
             <Header settings={settings} site={payload.site} logoUrl={logoUrl} items={navigation.header} collections={collections} currentPageId={currentPage?.id ?? null} cartCount={commerce.count} onNavigate={navigate} onSearch={search} onOpenCart={() => setCartOpen(true)} isHome={currentPage?.kind === 'home'} account={<AccountButton />} />
             <main id="sf-main">

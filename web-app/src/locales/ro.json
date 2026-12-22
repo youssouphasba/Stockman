@@ -1947,7 +1947,12 @@
     "restored_success": "Abonamentul dvs. a fost restaurat.",
     "title": "Abonamentul Meu",
     "trial_banner": "1 lună de probă gratuită, apoi {{price}}/lună. Fără angajament.",
-    "trial_remaining": "{{count}} zile rămase din perioada de probă gratuită"
+    "trial_remaining": "{{count}} zile rămase din perioada de probă gratuită",
+    "website_benefit": "Website included, basic templates",
+    "enterprise_benefits": {
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
+    }
   },
   "supplier": {
     "accept": "Acceptă",

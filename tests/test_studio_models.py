@@ -13,6 +13,7 @@ from fake_mongo import FakeDatabase  # noqa: E402
 from studio_preview_products import (  # noqa: E402
     DEMO_SETS,
     STUDIO_PREVIEW_MIN_REAL_PRODUCTS,
+    enrich_preview_payload,
     supplement_preview_products,
 )
 
@@ -49,18 +50,23 @@ class StudioAccessTests(unittest.TestCase):
         models = {model["id"]: model for model in self.view()["models"]}
         self.assertEqual(models["atelier"]["tier"], "basic")
         self.assertTrue(models["atelier"]["unlocked"])
-        self.assertEqual(models["atelier"]["price_status"], "included")
+        # Aucun état interne côté commerçant : ni prix, ni vente, ni prochaine étape.
+        for internal in ("price_status", "price", "commercial_model", "next_step", "premium_sales_open"):
+            self.assertNotIn(internal, models["atelier"])
         for model_id in ("restaurant-braise", "restaurant-table", "restaurant-comptoir"):
             model = models[model_id]
             self.assertEqual(model["tier"], "premium")
             self.assertEqual(model["category"], "restaurant")
-            self.assertEqual(model["commercial_model"], "purchase_then_subscription")
-            self.assertEqual(model["price_status"], "to_be_defined")
-            self.assertIsNone(model["price"])
+            for internal in ("price_status", "price", "commercial_model", "next_step", "premium_sales_open"):
+                self.assertNotIn(internal, model)
+            # Starter : aperçu oui, badge Enterprise, pas d'état interne.
+            self.assertTrue(model["enterprise_only"])
+            self.assertFalse(model["coming_soon"])
+            self.assertTrue(model["visual"]["brand_color"])
+            self.assertIn("hero", model["visual"]["sections"])
             self.assertTrue(model["locked"])
             self.assertTrue(model["can_preview"])
             self.assertFalse(model["can_choose"])
-            self.assertEqual(model["next_step"], "price_to_be_defined")
 
     def test_premium_preview_is_allowed_but_choose_is_refused(self):
         state = self.view()
@@ -77,20 +83,29 @@ class StudioAccessTests(unittest.TestCase):
                 expected_lock_version=state["lock_version"], capabilities=caps(),
                 plan="starter", author_id="owner_a",
             ))
-        self.assertEqual(ctx.exception.code, "studio_premium_locked")
-        self.assertIn("prix à déterminer", ctx.exception.message)
+        self.assertEqual(ctx.exception.code, "model_unavailable")
+        self.assertIn("Enterprise", ctx.exception.message)
+        with self.assertRaises(ThemeServiceError) as ctx2:
+            run(self.service.change_model(
+                ACCOUNT, SLUG, model_id="restaurant-braise",
+                expected_lock_version=state["lock_version"], capabilities=caps(),
+                plan="enterprise", author_id="owner_a",
+            ))
+        self.assertEqual(ctx2.exception.code, "studio_premium_locked")
+        self.assertIn("bientôt disponible", ctx2.exception.message)
+        self.assertNotIn("prix", ctx2.exception.message.lower())
 
     def test_purchase_then_subscription_and_admin_grant_unlock(self):
-        locked = model_access("restaurant-braise", "starter", {}, {
+        locked = model_access("restaurant-braise", "enterprise", {}, {
             "purchase_status": "completed", "subscription_status": "inactive",
         })
         self.assertTrue(locked["locked"])
         self.assertEqual(locked["next_step"], "activate_subscription")
-        unlocked = model_access("restaurant-braise", "starter", {}, {
+        unlocked = model_access("restaurant-braise", "enterprise", {}, {
             "purchase_status": "completed", "subscription_status": "active",
         })
         self.assertTrue(unlocked["unlocked"])
-        admin = model_access("restaurant-braise", "starter", {}, {
+        admin = model_access("restaurant-braise", "enterprise", {}, {
             "source": "admin", "status": "active",
         })
         self.assertTrue(admin["unlocked"])
@@ -107,8 +122,11 @@ class StudioAccessTests(unittest.TestCase):
             {"model_enabled": {"restaurant-braise": False}},
             grandfathered=True,
         )
+        # Affichage conservé après downgrade, édition premium bloquée.
         self.assertTrue(access["enabled"])
-        self.assertTrue(access["unlocked"])
+        self.assertFalse(access["unlocked"])
+        self.assertFalse(access["can_choose"])
+        self.assertTrue(access["can_preview"])
         self.assertTrue(access["grandfathered"])
 
     def test_contract_has_no_invented_premium_price(self):
@@ -192,7 +210,7 @@ class StudioPreviewProductTests(unittest.TestCase):
             self.real(3), business_type="electronique", currency="EUR",
         )
         self.assertEqual(result["demo_products"]["real_count"], 3)
-        self.assertEqual(result["demo_products"]["demo_count"], 5)
+        self.assertEqual(result["demo_products"]["demo_count"], 9)  # aperçu plein : 12 au total
         self.assertEqual(result["demo_products"]["sector"], "electronique")
         self.assertEqual([p["product_id"] for p in result["products"][:3]],
                          ["real-0", "real-1", "real-2"])
@@ -200,7 +218,7 @@ class StudioPreviewProductTests(unittest.TestCase):
         self.assertTrue(all(p["is_demo"] and p["demo_price"] and p["demo_stock"] for p in demo))
         self.assertTrue(all(p["available"] is False and p["orderable"] is False for p in demo))
         self.assertTrue(all(p["quantity"] == 0 for p in demo))
-        self.assertTrue(all(p["name"].startswith("Démo · ") for p in demo))
+        self.assertTrue(all(not p["name"].startswith("Démo ·") for p in demo))
         self.assertIn("Smartphone", demo[0]["name"])
 
     def test_restaurant_model_uses_restaurant_demo_set(self):
@@ -208,7 +226,7 @@ class StudioPreviewProductTests(unittest.TestCase):
             [], business_type="electronique", model_category="restaurant", currency="XOF",
         )
         self.assertEqual(result["demo_products"]["sector"], "restaurant")
-        self.assertEqual(result["demo_products"]["demo_count"], 8)
+        self.assertEqual(result["demo_products"]["demo_count"], 12)
         self.assertIn("Burger signature", result["products"][0]["name"])
         self.assertGreater(result["products"][0]["selling_price"], 1000)
 
@@ -239,7 +257,52 @@ class StudioPreviewProductTests(unittest.TestCase):
 
     def test_every_sector_has_a_demo_set(self):
         for sector, items in DEMO_SETS.items():
-            self.assertEqual(len(items), 8, sector)
+            self.assertGreaterEqual(len(items), 8, sector)
+
+
+class StudioPreviewEnrichTests(unittest.TestCase):
+    def payload(self, products):
+        return {
+            "site": {"name": None}, "products": products,
+            "theme": {"media": {}, "document": {"pages": [{"kind": "home", "sections": [
+                {"type": "hero", "settings": {}, "blocks": []},
+                {"type": "marquee", "settings": {}, "blocks": [{"id": "m1", "type": "marquee-item", "settings": {}}]},
+                {"type": "features", "settings": {}, "blocks": []},
+                {"type": "image-with-text", "settings": {}, "blocks": []},
+                {"type": "testimonials", "settings": {}, "blocks": [{"id": "t1", "type": "testimonial", "settings": {}}]},
+            ]}]}},
+        }
+
+    def test_empty_account_preview_is_full_and_marked_demo(self):
+        supplemented = supplement_preview_products([], model_category="restaurant", currency="EUR")
+        payload = self.payload(supplemented["products"])
+        result = enrich_preview_payload(payload, model_category="restaurant")
+        self.assertTrue(result["demo_content"])
+        self.assertEqual(len(payload["products"]), 12)
+        self.assertTrue(all(product["image"] for product in payload["products"]))
+        sections = {s["type"]: s for s in payload["theme"]["document"]["pages"][0]["sections"]}
+        self.assertTrue(sections["hero"]["settings"]["heading"])
+        self.assertEqual(sections["hero"]["settings"]["layout"], "overlay")
+        self.assertIn("demo-hero", payload["theme"]["media"])
+        self.assertEqual(len(sections["features"]["blocks"]), 3)
+        self.assertIn("démonstration", sections["testimonials"]["blocks"][0]["settings"]["quote"].lower())
+
+    def test_real_products_without_photos_get_preview_images_only(self):
+        real = [{"product_id": f"r{i}", "name": f"Plat {i}", "image": None, "available": True} for i in range(3)]
+        supplemented = supplement_preview_products(real, model_category="restaurant", currency="EUR")
+        payload = self.payload(supplemented["products"])
+        enrich_preview_payload(payload, model_category="restaurant")
+        self.assertTrue(all(product["image"] for product in payload["products"]))
+        self.assertTrue(payload["products"][0]["image_demo"])
+        self.assertNotIn("is_demo", payload["products"][0])
+
+    def test_eight_real_products_with_photos_stay_real_only(self):
+        real = [{"product_id": f"r{i}", "name": f"Plat {i}", "image": "https://example.test/p.jpg", "available": True} for i in range(8)]
+        supplemented = supplement_preview_products(real, model_category="restaurant", currency="EUR")
+        self.assertEqual(supplemented["demo_products"]["demo_count"], 0)
+        payload = self.payload(supplemented["products"])
+        enrich_preview_payload(payload, model_category="restaurant")
+        self.assertTrue(all(product["image"] == "https://example.test/p.jpg" for product in payload["products"]))
 
 
 if __name__ == "__main__":

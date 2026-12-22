@@ -1947,7 +1947,12 @@
     "restored_success": "Ihr Abonnement wurde wiederhergestellt.",
     "title": "Mein Abonnement",
     "trial_banner": "3 Monate kostenlose Testversion, dann {{price}}/Monat. Ohne Verpflichtung.",
-    "trial_remaining": "{{count}} Tage kostenlose Testversion verbleibend"
+    "trial_remaining": "{{count}} Tage kostenlose Testversion verbleibend",
+    "website_benefit": "Website included, basic templates",
+    "enterprise_benefits": {
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
+    }
   },
   "supplier": {
     "accept": "Annehmen",

@@ -1947,7 +1947,12 @@
     "restored_success": "Yaajgol maa artiraama.",
     "title": "Yaajgol am",
     "trial_banner": "3 lewru eeltugol alaa jaango, caggal ɗuum {{price}}/lewru. Alaa timmingol.",
-    "trial_remaining": "{{count}} ñalawma ngoodi e eeltugol alaa jaango"
+    "trial_remaining": "{{count}} ñalawma ngoodi e eeltugol alaa jaango",
+    "website_benefit": "Website included, basic templates",
+    "enterprise_benefits": {
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
+    }
   },
   "supplier": {
     "accept": "Accept",

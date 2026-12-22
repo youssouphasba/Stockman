@@ -38,13 +38,15 @@ export type ThemeProductItem = {
 // Style prêt à l'emploi : ambiance, typographie, forme et animations, jamais la couleur de marque.
 export type ThemePreset = { id: string; label: string; settings: Record<string, string> };
 
+export type ThemeModelVisual = {
+  brand_color?: string; secondary_color?: string; color_scheme?: string;
+  font_pairing?: string; corner_style?: string; sections?: string[];
+};
 export type ThemeModelSummary = {
   id: string; name: string; description: string; published: boolean; draft: boolean;
   tier?: 'basic' | 'premium'; category?: string; category_label?: string; style_signature?: string; style_family?: string;
-  commercial_model?: 'included' | 'purchase_then_subscription';
-  price_status?: 'included' | 'to_be_defined'; price?: null;
   locked?: boolean; unlocked?: boolean; can_preview?: boolean; can_choose?: boolean;
-  access_state?: string; next_step?: string; premium_sales_open?: boolean;
+  coming_soon?: boolean; enterprise_only?: boolean; visual?: ThemeModelVisual;
 };
 export type ThemeFieldGroup = { id: string; label: string; fields: ThemeField[] };
 
@@ -90,6 +92,7 @@ export type ThemeState = {
   capabilities: ThemeCapabilitySet;
   model: { id: string; name: string; version: string };
   models: ThemeModelSummary[];
+  merchant_category?: string | null;
   studio_categories?: Array<{ category: string; label: string; demo_sector: string; target_styles: number; delivered_styles: number; remaining_styles: number; complete: boolean }>;
   fields: ThemeField[];
   presets?: ThemePreset[];
@@ -586,4 +589,82 @@ export function createAppearanceController(api: AppearanceApi, update: (view: Ap
     getView: () => view,
     dispose: () => { disposed = true; },
   };
+}
+
+// ─── Catalogue Studio : galerie courte, métier du commerçant d'abord ─────────
+// Logique d'affichage partagée mobile/web. Le serveur reste l'autorité des droits.
+export type StudioTab = 'premium' | 'basic';
+export type StudioCatalogView = {
+  recommended: ThemeModelSummary[];
+  categories: Array<{ id: string; label: string; models: ThemeModelSummary[] }>;
+  basics: ThemeModelSummary[];
+  total: number;
+};
+
+const normalizeSearch = (text: string) =>
+  text.toLocaleLowerCase('fr').normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+export function studioCatalog(
+  models: ThemeModelSummary[],
+  options: { tab: StudioTab; query?: string; category?: string | null; merchantCategory?: string | null },
+): StudioCatalogView {
+  const query = normalizeSearch((options.query || '').trim());
+  const matches = (model: ThemeModelSummary) =>
+    !query || normalizeSearch(`${model.name} ${model.category_label || ''} ${model.description}`).includes(query);
+  const premium = models.filter((model) => model.tier === 'premium' && matches(model));
+  const basics = models.filter((model) => model.tier !== 'premium' && matches(model));
+  const byCategory = new Map<string, { id: string; label: string; models: ThemeModelSummary[] }>();
+  for (const model of premium) {
+    const id = model.category || 'general';
+    if (!byCategory.has(id)) byCategory.set(id, { id, label: model.category_label || id, models: [] });
+    byCategory.get(id)!.models.push(model);
+  }
+  let categories = [...byCategory.values()];
+  // Le métier du commerçant passe en premier ; les autres restent repliés côté écran.
+  if (options.merchantCategory) {
+    categories.sort((a, b) => Number(b.id === options.merchantCategory) - Number(a.id === options.merchantCategory));
+  }
+  if (options.category) categories = categories.filter((item) => item.id === options.category);
+  const recommended = options.merchantCategory
+    ? premium.filter((model) => model.category === options.merchantCategory)
+    : [];
+  return {
+    recommended: options.tab === 'premium' && !options.category ? recommended : [],
+    categories: options.tab === 'premium' ? categories : [],
+    basics: options.tab === 'basic' ? basics : [],
+    total: options.tab === 'premium' ? premium.length : basics.length,
+  };
+}
+
+// Trois points forts courts, tirés des vraies sections du modèle.
+const SECTION_HIGHLIGHTS: Record<string, string> = {
+  hero: 'Grande couverture',
+  marquee: 'Bandeau défilant',
+  'category-list': 'Rayons visibles',
+  'featured-collection': 'Sélection mise en avant',
+  'product-grid': 'Catalogue clair',
+  'restaurant-menu': 'Carte branchée au stock',
+  'featured-product': 'Produit vedette',
+  'image-banner': 'Grande image',
+  'image-gallery': 'Galerie photos',
+  features: 'Vos points forts',
+  testimonials: 'Avis clients',
+  faq: 'Questions fréquentes',
+  contact: 'Contact direct',
+  'rich-text': 'Votre histoire',
+  newsletter: 'Newsletter',
+};
+
+export function studioHighlights(model: ThemeModelSummary): string[] {
+  const seen = new Set<string>();
+  const highlights: string[] = [];
+  for (const section of model.visual?.sections || []) {
+    const label = SECTION_HIGHLIGHTS[section];
+    if (label && !seen.has(label)) {
+      seen.add(label);
+      highlights.push(label);
+    }
+    if (highlights.length === 3) break;
+  }
+  return highlights;
 }
