@@ -164,7 +164,6 @@ SECTOR_ALIASES = {
     "événementiel": "traiteur",
     "jus": "boissons",
     "glacerie": "boissons",
-    "brasserie": "boissons",
     "tailleur": "couture",
     "styliste": "couture",
     "confection": "couture",

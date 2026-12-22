@@ -225,7 +225,11 @@ class ModelLifecycleTests(unittest.TestCase):
 
     def test_server_configuration_can_restrict_a_model(self):
         run(self.db.ecommerce_theme_settings.insert_one({"_id": "catalog", "model_plans": {"atelier": ["enterprise"]}}))
-        self.assertNotIn("atelier", [model["id"] for model in self.view()["models"]])
+        atelier = next(model for model in self.view()["models"] if model["id"] == "atelier")
+        self.assertTrue(atelier["locked"])
+        self.assertEqual(atelier["next_step"], "change_stockman_plan")
+        self.assertTrue(atelier["can_preview"])
+        self.assertFalse(atelier["can_choose"])
         with self.assertRaises(ThemeServiceError) as ctx:
             self.change("atelier", self.view())
         self.assertEqual(ctx.exception.code, "model_unavailable")

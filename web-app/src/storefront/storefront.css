@@ -237,3 +237,69 @@
   from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
+
+/* Modèles restaurant premium : la taille des titres et l'identité du modèle sont réglables,
+   sans imposer les couleurs du commerçant. */
+.sf-root .sf-hero-title {
+  font-size: clamp(calc(2.35rem * var(--sf-heading-scale, 1)), calc(7vw * var(--sf-heading-scale, 1)), calc(5.4rem * var(--sf-heading-scale, 1)));
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.sf-root .sf-section-title {
+  font-size: clamp(calc(1.65rem * var(--sf-heading-scale, 1)), calc(3.4vw * var(--sf-heading-scale, 1)), calc(2.65rem * var(--sf-heading-scale, 1)));
+  line-height: 1.04;
+  text-wrap: balance;
+}
+.sf-root[data-model='restaurant-braise'] .sf-hero-title,
+.sf-root[data-model='restaurant-braise'] .sf-section-title,
+.sf-root[data-model='restaurant-comptoir'] .sf-hero-title {
+  text-transform: uppercase;
+}
+.sf-root[data-model='restaurant-braise'] .sf-marquee {
+  padding-block: 1rem;
+}
+.sf-root[data-model='restaurant-braise'] .sf-marquee-track {
+  font-size: clamp(1rem, 2.4vw, 1.65rem);
+  letter-spacing: 0.12em;
+}
+.sf-root[data-model='restaurant-table'] .sf-restaurant-menu article h3 {
+  font-weight: 600;
+}
+.sf-root[data-model='restaurant-comptoir'] .sf-marquee-track {
+  font-size: clamp(0.95rem, 2vw, 1.35rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .sf-root[data-motion='expressive'] .sf-parallax {
+      animation: sf-parallax linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 90vh;
+      will-change: transform;
+    }
+  }
+}
+@keyframes sf-parallax {
+  from { transform: translate3d(0, -3.5%, 0) scale(1.1); }
+  to { transform: translate3d(0, 3.5%, 0) scale(1.1); }
+}
+
+/* Familles de style Studio : la signature distingue chaque modèle, la famille
+   donne une grammaire visuelle (densité, titres, cartes) indépendante des
+   couleurs libres choisies par le commerçant. */
+.sf-root[data-style='immersive'] .sf-hero-title,
+.sf-root[data-style='immersive'] .sf-section-title { text-transform: uppercase; letter-spacing: -0.035em; }
+.sf-root[data-style='editorial'] .sf-section-title { font-weight: 550; letter-spacing: -0.015em; }
+.sf-root[data-style='compact'] .sf-section-title { letter-spacing: -0.02em; }
+.sf-root[data-style='catalogue'] .sf-section-title,
+.sf-root[data-style='technical'] .sf-section-title { text-transform: uppercase; letter-spacing: 0.04em; }
+.sf-root[data-style='gallery'] .sf-hero-title { letter-spacing: -0.04em; }
+.sf-root[data-style='market'] .sf-marquee-track { letter-spacing: 0.08em; text-transform: uppercase; }
+.sf-root[data-style='minimal'] .sf-section-title { font-weight: 500; letter-spacing: -0.03em; }
+.sf-root[data-style='heritage'] .sf-section-title { font-weight: 600; }
+.sf-root[data-style='playful'] .sf-hero-title,
+.sf-root[data-style='playful'] .sf-section-title { letter-spacing: -0.025em; }
+.sf-root[data-style='luxury'] .sf-hero-title,
+.sf-root[data-style='luxury'] .sf-section-title { letter-spacing: 0.02em; font-weight: 500; }
+.sf-root[data-style='service'] .sf-section-title { letter-spacing: -0.02em; }
+.sf-root[data-style='guide'] .sf-section-title { letter-spacing: -0.025em; font-weight: 650; }

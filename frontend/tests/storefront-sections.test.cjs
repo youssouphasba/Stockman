@@ -30,7 +30,7 @@ test('Section models use the engine and keep Basic as a fallback', () => {
   const contract = JSON.parse(read('backend/ecommerce_theme_contract.json'));
   const client = read('web-app/src/app/shop/[slug]/StorefrontClient.tsx');
   for (const model of Object.keys(contract.models).filter((id) => id !== 'legacy-v1')) {
-    assert.match(client, new RegExp(`\\b${model}: SectionStorefront,`), model);
+    assert.match(client, new RegExp(`['"]?${model}['"]?: SectionStorefront,`), model);
   }
   assert.match(client, /fallback=\{<StockmanBasicStorefront slug=\{slug\} previewToken=\{previewToken\} \/>\}/);
   assert.match(read('web-app/src/app/shop/[slug]/page.tsx'), /<StorefrontClient slug=\{slug\} modelId=\{payload\?\.site\?\.model_id\} \/>/);
@@ -162,4 +162,37 @@ test('Custom pages open with #/ and their address, and appear where the merchant
   const layout = read('web-app/src/storefront/layout.tsx');
   assert.match(layout, /\{items\.map\(\(item\) => \(/);
   assert.doesNotMatch(layout, /NAVIGATION/);
+});
+
+test('Restaurant premium models render a real menu with stock, categories and cart actions', () => {
+  const contract = JSON.parse(read('backend/ecommerce_theme_contract.json'));
+  assert.deepEqual(
+    ['restaurant-braise', 'restaurant-table', 'restaurant-comptoir'].map((id) => contract.models[id].name),
+    ['Restaurant · Braise', 'Restaurant · Table Claire', 'Restaurant · Comptoir'],
+  );
+  const sections = read('web-app/src/storefront/sections.tsx');
+  assert.match(sections, /function RestaurantMenuSection/);
+  assert.match(sections, /product\.available && product\.quantity > 0/);
+  assert.match(sections, /'Disponible' : 'Épuisé'/);
+  assert.match(sections, /aria-pressed=\{category === item\.name\}/);
+  assert.match(sections, /context\.commerce\.addToCart\(product, 1\)/);
+  assert.match(sections, /product\.variants && product\.variants\.length > 0\) context\.openProduct\(product\)/);
+  const tokens = loadTokens();
+  assert.equal(tokens.buildTokens({ heading_scale: 'extra-large' }, '#F97316').style['--sf-heading-scale'], '1.28');
+  assert.equal(tokens.buildTokens({ heading_scale: 'large' }, '#F97316').style['--sf-heading-scale'], '1.14');
+  assert.ok(tokens.FONT_PAIRINGS.includes('condensed'));
+  const css = read('web-app/src/storefront/storefront.css');
+  assert.match(css, /data-model='restaurant-braise'/);
+  assert.match(css, /sf-parallax/);
+  for (const id of ['restaurant-braise', 'restaurant-table', 'restaurant-comptoir']) {
+    assert.equal(contract.models[id].studio.tier, 'premium');
+    assert.equal(contract.models[id].studio.commercial_model, 'purchase_then_subscription');
+    assert.equal(contract.models[id].studio.price_status, 'to_be_defined');
+    assert.equal(contract.models[id].studio.price, null);
+  }
+  assert.equal(contract.models.atelier.studio.tier, 'basic');
+  assert.match(sections, /Démonstration · prix fictif/);
+  assert.match(read('web-app/src/storefront/commerce-ui.tsx'), /Prix de démonstration · non commandable/);
+  assert.match(read('web-app/src/components/EcommerceAppearancePanel.tsx'), /Premium verrouillé/);
+  assert.match(read('frontend/components/EcommerceAppearanceEditor.tsx'), /premium_verrouille/);
 });

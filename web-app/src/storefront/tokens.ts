@@ -81,6 +81,7 @@ export function buildTokens(settings: ThemeSettings, brandColor: string | null |
     const buttonStyle = enumSetting(settings, 'button_style', ['solid', 'outline', 'soft'] as const, 'solid');
     const spacing = enumSetting(settings, 'section_spacing', ['compact', 'normal', 'airy'] as const, 'normal');
     const cardRatio = enumSetting(settings, 'card_image_ratio', ['square', 'portrait', 'landscape'] as const, 'square');
+    const headingScale = enumSetting(settings, 'heading_scale', ['standard', 'large', 'extra-large'] as const, 'standard');
     const accentContrastOk = contrastRatio(accent, palette.bg) >= 3;
     const btnBg = buttonStyle === 'outline' ? 'transparent' : buttonStyle === 'soft' ? withAlpha(accent, isDarkScheme ? 0.24 : 0.14) : accent;
     const btnText = buttonStyle === 'solid' ? readableTextOn(accent) : (accentContrastOk ? accent : palette.text);
@@ -104,6 +105,7 @@ export function buildTokens(settings: ThemeSettings, brandColor: string | null |
         '--sf-btn-border': btnBorder,
         '--sf-section-py': SECTION_SPACING_MAP[spacing],
         '--sf-card-ratio': CARD_RATIO_MAP[cardRatio],
+        '--sf-heading-scale': headingScale === 'extra-large' ? '1.28' : headingScale === 'large' ? '1.14' : '1',
         '--sf-radius': square ? '2px' : '14px',
         '--sf-radius-lg': square ? '4px' : '24px',
         '--sf-radius-pill': square ? '2px' : '999px',
@@ -111,5 +113,5 @@ export function buildTokens(settings: ThemeSettings, brandColor: string | null |
     return { style, scheme, accent, onAccent: readableTextOn(accent), accentNeedsOutline: !accentContrastOk };
 }
 
-export const FONT_PAIRINGS = ['modern', 'editorial', 'friendly', 'technical'] as const;
+export const FONT_PAIRINGS = ['modern', 'editorial', 'friendly', 'technical', 'condensed'] as const;
 export type FontPairing = typeof FONT_PAIRINGS[number];

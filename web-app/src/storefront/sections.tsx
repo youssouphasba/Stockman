@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- les médias et photos de produits sont déjà optimisés par Stockman. */
 import React, { useMemo, useState } from 'react';
 import {
-    ArrowRight, Clock, CreditCard, Gift, ImageIcon, Leaf, Mail, MapPin, MessageCircle, MessagesSquare, Pause, Phone, Play, Quote, Search, Send, ShieldCheck, Sparkles, Store, Truck,
+    ArrowRight, Clock, Plus, CreditCard, Gift, ImageIcon, Leaf, Mail, MapPin, MessageCircle, MessagesSquare, Pause, Phone, Play, Quote, Search, Send, ShieldCheck, Sparkles, Store, Truck,
 } from 'lucide-react';
 import { THEME_CONTRACT } from '../lib/ecommerceThemes';
 import { accentButtonClass, ProductCard, ProductImage, unitLabel, type CardStyle } from './commerce-ui';
@@ -47,7 +47,7 @@ const DESKTOP_COLUMNS: Record<number, string> = { 2: 'lg:grid-cols-2', 3: 'lg:gr
 const PRODUCTS_PER_PAGE = 48;
 // Durée d'un tour pour environ huit messages : la vitesse reste la même quel que soit leur nombre.
 const MARQUEE_SECONDS = { slow: 48, normal: 32, fast: 20 } as const;
-const HEADING_CLASS = 'text-2xl font-semibold tracking-tight text-[var(--sf-text)] [font-family:var(--sf-font-heading)] sm:text-3xl';
+const HEADING_CLASS = 'sf-section-title text-2xl font-semibold tracking-tight text-[var(--sf-text)] [font-family:var(--sf-font-heading)] sm:text-3xl';
 
 // Décalage d'apparition des éléments d'une même rangée.
 function delay(index: number) {
@@ -169,17 +169,24 @@ function HeroSection({ section, context, first }: { section: ThemeSectionData; c
     // Hauteur plafonnée : une bannière haute reste confortable sur un grand écran vertical.
     const minHeight = { compact: 'min-h-[320px]', medium: 'min-h-[440px]', tall: 'min-h-[520px] lg:min-h-[min(72vh,760px)]' }[height];
     const tag = first ? 'h1' : 'h2';
-    const heading = (className: string) => <Text context={context} section={section} settingKey="heading" as={tag} fallback={context.site.name} className={className} />;
+    const heading = (className: string) => <Text context={context} section={section} settingKey="heading" as={tag} fallback={context.site.name} className={`sf-hero-title ${className}`} />;
+    const eyebrow = (className: string) => hasText(context, settings, 'eyebrow') && (
+        <span className={`mb-5 inline-flex w-fit items-center gap-3 text-xs font-bold uppercase tracking-[0.28em] ${className}`}>
+            <span aria-hidden="true" className="h-px w-10 bg-current opacity-70" />
+            <Text context={context} section={section} settingKey="eyebrow" />
+        </span>
+    );
     const subheading = (className: string) => hasText(context, settings, 'subheading') && <Text context={context} section={section} settingKey="subheading" as="p" className={`whitespace-pre-line ${className}`} />;
 
     if (layout === 'overlay' && media) {
         return (
             <section className={`relative isolate flex overflow-hidden ${minHeight}`}>
                 <div className="absolute inset-0 -z-10 overflow-hidden">
-                    <ResponsiveImage media={media} sizes="100vw" eager={first} className="sf-kenburns h-full w-full object-cover" />
+                    <ResponsiveImage media={media} sizes="100vw" eager={first} className="sf-kenburns sf-parallax h-full w-full object-cover" />
                 </div>
                 <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[rgba(0,0,0,0.7)] via-[rgba(0,0,0,0.34)] to-[rgba(0,0,0,0.12)]" aria-hidden="true" />
                 <Container className={`sf-hero-in flex w-full flex-col justify-end py-16 sm:py-24 ${centered ? 'items-center text-center' : ''}`}>
+                    {eyebrow('text-[rgba(255,255,255,0.92)]')}
                     {heading('block max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight text-[#FFFFFF] [font-family:var(--sf-font-heading)] sm:text-6xl lg:text-7xl')}
                     {subheading('mt-6 block max-w-2xl text-base leading-7 text-[rgba(255,255,255,0.9)] sm:text-lg')}
                     <div className="mt-9"><TargetButton context={context} section={section} inverted /></div>
@@ -192,6 +199,7 @@ function HeroSection({ section, context, first }: { section: ThemeSectionData; c
             <section className="overflow-hidden bg-[var(--sf-surface)]">
                 <Container className={`grid items-center gap-8 py-8 sm:py-12 lg:grid-cols-2 lg:gap-16 ${height === 'compact' ? 'lg:py-14' : 'lg:py-20'}`}>
                     <div className={`sf-hero-in ${centered ? 'text-center lg:text-left' : ''}`}>
+                        {eyebrow('text-[var(--sf-accent)]')}
                         {heading('block text-4xl font-semibold leading-[1.08] tracking-tight text-[var(--sf-text)] [font-family:var(--sf-font-heading)] sm:text-5xl lg:text-6xl')}
                         {subheading('mt-5 block max-w-xl text-base leading-7 text-[var(--sf-muted)] sm:text-lg')}
                         <div className="mt-8"><TargetButton context={context} section={section} /></div>
@@ -208,7 +216,7 @@ function HeroSection({ section, context, first }: { section: ThemeSectionData; c
             <div aria-hidden="true" className="sf-float pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[var(--sf-accent-soft)] blur-3xl sm:h-[28rem] sm:w-[28rem]" />
             <div aria-hidden="true" className="sf-float pointer-events-none absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-[var(--sf-accent-soft)] opacity-70 blur-3xl [animation-delay:-7s]" />
             <Container className={`sf-hero-in relative flex w-full flex-col justify-center py-14 ${centered ? 'items-center text-center' : ''}`}>
-                <span className="mb-6 h-1 w-12 rounded-full bg-[var(--sf-accent)]" aria-hidden="true" />
+                {eyebrow('text-[var(--sf-accent)]') || <span className="mb-6 h-1 w-12 rounded-full bg-[var(--sf-accent)]" aria-hidden="true" />}
                 {heading('block max-w-4xl text-4xl font-semibold leading-[1.05] tracking-tight text-[var(--sf-text)] [font-family:var(--sf-font-heading)] sm:text-6xl lg:text-7xl')}
                 {subheading('mt-6 block max-w-2xl text-base leading-7 text-[var(--sf-muted)] sm:text-lg')}
                 <div className="mt-8"><TargetButton context={context} section={section} /></div>
@@ -423,6 +431,136 @@ function FeaturedCollectionSection({ section, context }: { section: ThemeSection
     );
 }
 
+// Carte restaurant : plats, prix, photos et ruptures viennent du catalogue réel Stockman.
+// Le panier, les variantes et la commande restent ceux de la boutique.
+function RestaurantMenuSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
+    const settings = section.settings;
+    const layout = enumSetting(settings, 'layout', ['editorial', 'list', 'cards'] as const, 'editorial');
+    const sort = enumSetting(settings, 'sort', PRODUCT_SORTS, 'featured');
+    const max = numberSetting(settings, 'max_items', 4, 48, 24);
+    const showCategories = booleanSetting(settings, 'show_categories', true);
+    const showDescriptions = booleanSetting(settings, 'show_descriptions', true);
+    const showStock = booleanSetting(settings, 'show_stock', true);
+    const categories = useCategories(context.products);
+    const [category, setCategory] = useState<string | null>(null);
+    const products = useMemo(() => {
+        const filtered = category ? context.products.filter((product) => product.category === category) : context.products;
+        return sortProducts(filtered, sort, textSetting(settings, 'pinned_products')).slice(0, max);
+    }, [category, context.products, max, settings, sort]);
+    if (context.products.length === 0) {
+        return context.preview ? <EmptySectionFrame label="Carte du restaurant (ajoutez des plats publiés dans Stockman)" /> : null;
+    }
+    const add = (product: StorefrontProduct) => {
+        if (product.variants && product.variants.length > 0) context.openProduct(product);
+        else context.commerce.addToCart(product, 1);
+    };
+    const price = (product: StorefrontProduct) => (
+        <span className="shrink-0 text-right">
+            <span className="block text-base font-bold text-[var(--sf-text)] sm:text-lg">{formatAmount(product.selling_price, context.site.currency)}</span>
+            {product.compare_at_price != null && product.compare_at_price > product.selling_price && (
+                <span className="block text-xs text-[var(--sf-muted)] line-through">{formatAmount(product.compare_at_price, context.site.currency)}</span>
+            )}
+        </span>
+    );
+    const stock = (product: StorefrontProduct) => {
+        if (product.is_demo) {
+            return (
+                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#F59E0B] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#451A03]">
+                    Démonstration · prix fictif
+                </span>
+            );
+        }
+        const available = product.available && product.quantity > 0;
+        if (!showStock && available) return null;
+        return (
+            <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${available ? 'bg-[var(--sf-accent-soft)] text-[var(--sf-text)]' : 'bg-[var(--sf-surface)] text-[var(--sf-muted)]'}`}>
+                <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${available ? 'bg-[var(--sf-accent)]' : 'bg-[var(--sf-muted)]'}`} />
+                {available ? 'Disponible' : 'Épuisé'}
+            </span>
+        );
+    };
+    const addButton = (product: StorefrontProduct) => {
+        const available = product.available && product.quantity > 0;
+        return (
+            <button type="button" disabled={!available} onClick={() => add(product)}
+                aria-label={product.is_demo ? `${product.name} : démonstration non commandable` : available ? `Ajouter ${product.name} à la commande` : `${product.name} est épuisé`}
+                className={`${accentButtonClass(context.outline)} min-h-11 shrink-0 px-4`}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {product.is_demo ? 'Démo' : available ? 'Ajouter' : 'Épuisé'}
+            </button>
+        );
+    };
+    return (
+        <section className="sf-restaurant-menu py-[var(--sf-section-py,4rem)]">
+            <Container>
+                <div className="flex flex-wrap items-end justify-between gap-5">
+                    <div className="max-w-2xl">
+                        <SectionHeading context={context} section={section} fallback="La carte" />
+                        {hasText(context, settings, 'intro') && <LongText context={context} section={section} settingKey="intro" className="mt-4 text-base leading-7 text-[var(--sf-muted)]" />}
+                    </div>
+                    <SeeAll onClick={() => context.navigate('catalog')} label="Toute la carte" />
+                </div>
+                {showCategories && categories.length > 1 && (
+                    <div className="sf-scroller -mx-4 mt-7 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Catégories de la carte">
+                        <button type="button" aria-pressed={category === null} onClick={() => setCategory(null)}
+                            className={`min-h-11 shrink-0 rounded-[var(--sf-radius-pill)] border px-5 text-sm font-semibold transition ${category === null ? 'border-[var(--sf-accent)] bg-[var(--sf-accent)] text-[var(--sf-on-accent)]' : 'border-[var(--sf-border)] bg-[var(--sf-bg)] text-[var(--sf-text)] hover:border-[var(--sf-accent)]'}`}>
+                            Tout
+                        </button>
+                        {categories.map((item) => (
+                            <button key={item.name} type="button" aria-pressed={category === item.name} onClick={() => setCategory(item.name)}
+                                className={`min-h-11 shrink-0 rounded-[var(--sf-radius-pill)] border px-5 text-sm font-semibold transition ${category === item.name ? 'border-[var(--sf-accent)] bg-[var(--sf-accent)] text-[var(--sf-on-accent)]' : 'border-[var(--sf-border)] bg-[var(--sf-bg)] text-[var(--sf-text)] hover:border-[var(--sf-accent)]'}`}>
+                                {item.name}
+                            </button>
+                        ))}
+                    </div>
+                )}
+                {products.length === 0 ? (
+                    <p className="mt-10 rounded-[var(--sf-radius-lg)] border border-[var(--sf-border)] bg-[var(--sf-surface)] p-6 text-sm text-[var(--sf-muted)]">Aucun plat publié dans cette catégorie pour le moment.</p>
+                ) : layout === 'cards' ? (
+                    <div className="mt-9"><ProductList products={products} columns={3} cardStyle="bordered" context={context} /></div>
+                ) : (
+                    <div className={layout === 'editorial' ? 'mt-10 grid gap-x-10 gap-y-6 lg:grid-cols-2' : 'mt-8 divide-y divide-[var(--sf-border)] border-y border-[var(--sf-border)]'}>
+                        {products.map((product, index) => {
+                            const available = product.available && product.quantity > 0;
+                            return (
+                                <article key={product.product_id} data-sf-reveal style={delay(index % 6)}
+                                    className={layout === 'editorial'
+                                        ? 'sf-card group grid grid-cols-[112px_1fr] gap-4 overflow-hidden rounded-[var(--sf-radius-lg)] border border-[var(--sf-border)] bg-[var(--sf-surface)] p-3 sm:grid-cols-[168px_1fr] sm:gap-6 sm:p-4'
+                                        : 'group grid grid-cols-[76px_1fr] gap-4 py-5 sm:grid-cols-[104px_1fr] sm:gap-6'}>
+                                    <button type="button" onClick={() => context.openProduct(product)} aria-label={`Voir ${product.name}`}
+                                        className={`relative overflow-hidden rounded-[var(--sf-radius)] bg-[var(--sf-bg)] text-left ${layout === 'editorial' ? 'aspect-[4/5] sm:aspect-[4/3]' : 'aspect-square'}`}>
+                                        <ProductImage product={product} className={`transition duration-700 group-hover:scale-105 ${available ? '' : 'opacity-55 grayscale'}`} />
+                                        {product.is_demo
+                                            ? <span className="absolute inset-x-2 bottom-2 rounded-full bg-[#F59E0B] px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-[#451A03]">Démonstration</span>
+                                            : !available && <span className="absolute inset-x-2 bottom-2 rounded-full bg-[rgba(0,0,0,0.72)] px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-white">Épuisé</span>}
+                                    </button>
+                                    <div className="flex min-w-0 flex-col">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="min-w-0">
+                                                {product.category && <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--sf-muted)]">{product.category}</p>}
+                                                <h3 className="mt-1 text-lg font-bold leading-tight text-[var(--sf-text)] [font-family:var(--sf-font-heading)] sm:text-xl">
+                                                    <button type="button" onClick={() => context.openProduct(product)} className="text-left hover:underline hover:underline-offset-4">{product.name}</button>
+                                                </h3>
+                                            </div>
+                                            {price(product)}
+                                        </div>
+                                        {showDescriptions && product.description && <p className="mt-2 line-clamp-3 text-sm leading-6 text-[var(--sf-muted)]">{product.description}</p>}
+                                        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4">
+                                            {stock(product)}
+                                            {addButton(product)}
+                                        </div>
+                                    </div>
+                                </article>
+                            );
+                        })}
+                    </div>
+                )}
+            </Container>
+        </section>
+    );
+}
+
+
 function ImageBannerSection({ section, context }: { section: ThemeSectionData; context: SectionContext }) {
     const settings = section.settings;
     const media = mediaOf(context, settings);
@@ -435,7 +573,7 @@ function ImageBannerSection({ section, context }: { section: ThemeSectionData; c
             <Container>
                 <div data-sf-reveal className={`relative isolate flex overflow-hidden rounded-[var(--sf-radius-lg)] ${minHeight}`}>
                     <div className="absolute inset-0 -z-10 overflow-hidden">
-                        <ResponsiveImage media={media} sizes="(min-width: 1280px) 1216px, 100vw" className="sf-kenburns h-full w-full object-cover" />
+                        <ResponsiveImage media={media} sizes="(min-width: 1280px) 1216px, 100vw" className="sf-kenburns sf-parallax h-full w-full object-cover" />
                     </div>
                     <div className={`absolute inset-0 -z-10 ${centered ? 'bg-[rgba(0,0,0,0.45)]' : 'bg-gradient-to-r from-[rgba(0,0,0,0.7)] via-[rgba(0,0,0,0.4)] to-[rgba(0,0,0,0.1)]'}`} aria-hidden="true" />
                     <div className={`flex w-full flex-col justify-center p-8 sm:p-14 ${centered ? 'items-center text-center' : 'max-w-2xl'}`}>
@@ -938,7 +1076,7 @@ function FeaturedProductSection({ section, context }: { section: ThemeSectionDat
                             onClick={() => (product.variants && product.variants.length > 0 ? context.openProduct(product) : context.commerce.addToCart(product, 1))}
                             className={accentButtonClass(context.outline)}
                         >
-                            {product.available ? buttonLabel : 'Indisponible'}
+                            {product.is_demo ? 'Démonstration · non commandable' : product.available ? buttonLabel : 'Indisponible'}
                         </button>
                         <button
                             type="button"
@@ -965,6 +1103,7 @@ export function renderSection(section: ThemeSectionData, context: SectionContext
         case 'category-list': return <CategoryListSection key={section.id} section={section} context={context} />;
         case 'product-grid': return <ProductGridSection key={section.id} section={section} context={context} />;
         case 'featured-collection': return <FeaturedCollectionSection key={section.id} section={section} context={context} />;
+        case 'restaurant-menu': return <RestaurantMenuSection key={section.id} section={section} context={context} />;
         case 'image-banner': return <ImageBannerSection key={section.id} section={section} context={context} />;
         case 'image-with-text': return <ImageWithTextSection key={section.id} section={section} context={context} />;
         case 'rich-text': return <RichTextSection key={section.id} section={section} context={context} />;

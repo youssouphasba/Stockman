@@ -23,6 +23,7 @@ import { AccountButton, CustomerAccountProvider, ProductReviews } from './Custom
 import { collectionLinks, policyLinks, storefrontLinkBase } from './collections';
 import { hasCatalogSection, templatePage, templateSections } from './templates';
 import { usePathname } from 'next/navigation';
+import themeContract from '../lib/ecommerceThemeContract.json';
 
 const PREVIEW_UNAVAILABLE = "Cet aperçu a expiré ou n'existe pas. Créez-en un nouveau depuis Stockman.";
 const HEADING_SECTIONS = ['hero', 'catalog', 'contact'];
@@ -324,6 +325,7 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
         slug,
     };
     const name = siteDisplayName(settings, payload.site);
+    const modelStudio = (themeContract as { models?: Record<string, { studio?: { category?: string; style_signature?: string; style_family?: string } }> }).models?.[themeDocument.model_id]?.studio;
     const firstType = sections.find((section) => !section.hidden)?.type;
     const customTitle = currentPage?.kind === 'custom' && typeof currentPage.title === 'string' ? currentPage.title.trim() : '';
 
@@ -334,12 +336,16 @@ export default function ThemeStorefront({ slug, previewToken, initialPayload, fa
         <div
             ref={setRoot}
             data-motion={motion}
+            data-model={themeDocument.model_id}
+            data-category={modelStudio?.category || 'general'}
+            data-style={modelStudio?.style_family || 'basic'}
+            data-signature={modelStudio?.style_signature || 'basic'}
             className={`sf-root ${revealing ? 'sf-js' : ''} ${FONT_VARIABLES} min-h-screen bg-[var(--sf-bg)] text-[var(--sf-text)] antialiased [font-family:var(--sf-font-body)]`}
             style={{ ...tokens.style, ...fonts } as React.CSSProperties}
         >
             <StorefrontMarketing payload={payload} preview={preview} />
             <a href="#sf-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-[var(--sf-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold">Aller au contenu</a>
-            {preview && !embedded && <PreviewBanner expiresAt={payload.preview?.expires_at} siteEnabled={payload.preview?.site_enabled} />}
+            {preview && !embedded && <PreviewBanner expiresAt={payload.preview?.expires_at} siteEnabled={payload.preview?.site_enabled} demoMessage={payload.preview?.demo_products?.demo_count ? payload.preview.demo_products.message : null} />}
             <AnnouncementBar settings={settings} onNavigate={navigate} />
             <Header settings={settings} site={payload.site} logoUrl={logoUrl} items={navigation.header} collections={collections} currentPageId={currentPage?.id ?? null} cartCount={commerce.count} onNavigate={navigate} onSearch={search} onOpenCart={() => setCartOpen(true)} isHome={currentPage?.kind === 'home'} account={<AccountButton />} />
             <main id="sf-main">

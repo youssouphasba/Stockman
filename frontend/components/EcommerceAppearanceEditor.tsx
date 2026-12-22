@@ -38,6 +38,7 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
   // Images importées pendant la session, affichées avant même l'enregistrement du brouillon.
   const [mediaCache, setMediaCache] = useState<Record<string, ThemeMediaItem>>({});
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [modelQuery, setModelQuery] = useState('');
   // Saisie en cours d'une couleur personnalisée, appliquée dès qu'elle forme un code valide.
   const [hexDrafts, setHexDrafts] = useState<Record<string, string>>({});
   const publishedRef = useRef(onPublished);
@@ -319,39 +320,73 @@ export default function EcommerceAppearanceEditor({ styles, onPublished }: Props
         <View style={{ gap: Spacing.sm }}>
           {showGallery && (
             <View style={{ gap: Spacing.sm }}>
-              <Text style={[styles.settingLabel, { fontSize: FontSize.sm, fontWeight: '700' }]}>{t('ecommerce_appearance.modeles')}</Text>
-              {state.models.map((model) => {
-                const current = model.id === currentModel;
-                return (
-                  <View key={model.id} style={{ borderWidth: 1, borderColor: current ? colors.primary : colors.divider, borderRadius: BorderRadius.md, padding: Spacing.sm, gap: 6, backgroundColor: current ? colors.primary + '12' : 'transparent' }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                      <Text style={{ color: colors.text, fontSize: FontSize.md, fontWeight: '800' }}>{model.name}</Text>
-                      {model.published && <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>{t('ecommerce_appearance.en_ligne')}</Text>}
-                      {model.draft && <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>{t('ecommerce_appearance.brouillon')}</Text>}
-                    </View>
-                    <Text style={styles.settingDesc}>{model.description}</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
-                      {capabilities?.preview && (
-                        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ecommerce_appearance.preview_model', { name: model.name })} disabled={busy} onPress={() => { void controller.current?.previewModel(model.id).then(openUrl); }} style={[styles.outlineButton, { minHeight: 40 }, busy && { opacity: 0.5 }]}>
-                          <Ionicons name="eye-outline" size={16} color={colors.primary} />
-                          <Text style={styles.outlineButtonText}>{t('ecommerce_appearance.apercu')}</Text>
-                        </TouchableOpacity>
-                      )}
-                      {current ? (
-                        <Text style={[styles.settingDesc, { alignSelf: 'center', fontWeight: '700' }]}>{t('ecommerce_appearance.modele_en_cours')}</Text>
-                      ) : (
-                        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ecommerce_appearance.choose_model', { name: model.name })} disabled={busy} onPress={() => confirmModel(model)} style={[styles.outlineButton, { minHeight: 40 }, busy && { opacity: 0.5 }]}>
-                          <Ionicons name="swap-horizontal-outline" size={16} color={colors.primary} />
-                          <Text style={styles.outlineButtonText}>{view.busy === 'model' ? t('ecommerce_appearance.preparation') : t('ecommerce_appearance.choisir_ce_modele')}</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  </View>
-                );
-              })}
+              <Text style={[styles.settingLabel, { fontSize: FontSize.sm, fontWeight: '700' }]}>{t('ecommerce_appearance.studio_stockman')}</Text>
+              <Text style={styles.settingDesc}>{t('ecommerce_appearance.studio_premium_aide')}</Text>
+              <TextInput value={modelQuery} onChangeText={setModelQuery} placeholder={t('ecommerce_appearance.studio_recherche')} placeholderTextColor={colors.textSecondary || colors.text} accessibilityLabel={t('ecommerce_appearance.studio_recherche')} style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.md, padding: Spacing.sm, color: colors.text }} />
+              {(['basic', 'premium'] as const).map((tier) => (
+                <View key={tier} style={{ gap: Spacing.sm }}>
+                  <Text style={[styles.settingLabel, { fontSize: FontSize.xs, fontWeight: '800', textTransform: 'uppercase' }]}>
+                    {t(tier === 'premium' ? 'ecommerce_appearance.modeles_premium' : 'ecommerce_appearance.modeles_inclus')}
+                  </Text>
+                  {state.models.filter((model) => (model.tier || 'basic') === tier && (!modelQuery.trim() || `${model.name} ${model.category_label || ''} ${model.description}`.toLocaleLowerCase('fr').includes(modelQuery.trim().toLocaleLowerCase('fr')))).map((model, modelIndex, tierModels) => {
+                    const current = model.id === currentModel;
+                    const locked = model.locked === true || model.can_choose === false;
+                    return (
+                      <React.Fragment key={model.id}>
+                      {tier === 'premium' && (modelIndex === 0 || tierModels[modelIndex - 1].category !== model.category) && <Text style={[styles.settingLabel, { fontSize: FontSize.sm, fontWeight: '800', marginTop: Spacing.sm }]}>{model.category_label || model.category} · {tierModels.filter((item) => item.category === model.category).length} styles</Text>}
+                      <View style={{ borderWidth: 1, borderColor: current ? colors.primary : colors.divider, borderRadius: BorderRadius.md, padding: Spacing.sm, gap: 6, backgroundColor: current ? colors.primary + '12' : 'transparent' }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                          <Text style={{ color: colors.text, fontSize: FontSize.md, fontWeight: '800' }}>{model.name}</Text>
+                          <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '800' }}>
+                            {model.tier === 'premium'
+                              ? t(locked ? 'ecommerce_appearance.premium_verrouille' : 'ecommerce_appearance.premium_debloque')
+                              : t('ecommerce_appearance.inclus')}
+                          </Text>
+                          {model.category_label && <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>{model.category_label}</Text>}
+                          {model.published && <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>{t('ecommerce_appearance.en_ligne')}</Text>}
+                          {model.draft && <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>{t('ecommerce_appearance.brouillon')}</Text>}
+                        </View>
+                        <Text style={styles.settingDesc}>{model.description}</Text>
+                        {locked && (
+                          <Text style={[styles.settingDesc, { fontWeight: '700' }]}>
+                            {t(model.next_step === 'activate_subscription'
+                              ? 'ecommerce_appearance.prochaine_etape_abonnement'
+                              : model.next_step === 'purchase_then_subscription'
+                                ? 'ecommerce_appearance.prochaine_etape_achat'
+                                : model.next_step === 'change_stockman_plan'
+                                  ? 'ecommerce_appearance.prochaine_etape_forfait'
+                                  : 'ecommerce_appearance.prochaine_etape_prix')}
+                          </Text>
+                        )}
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
+                          {capabilities?.preview && model.can_preview !== false && (
+                            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ecommerce_appearance.preview_model', { name: model.name })} disabled={busy} onPress={() => { void controller.current?.previewModel(model.id).then(openUrl); }} style={[styles.outlineButton, { minHeight: 40 }, busy && { opacity: 0.5 }]}>
+                              <Ionicons name="eye-outline" size={16} color={colors.primary} />
+                              <Text style={styles.outlineButtonText}>{t(locked ? 'ecommerce_appearance.apercu_avant_achat' : 'ecommerce_appearance.apercu')}</Text>
+                            </TouchableOpacity>
+                          )}
+                          {current ? (
+                            <Text style={[styles.settingDesc, { alignSelf: 'center', fontWeight: '700' }]}>{t('ecommerce_appearance.modele_en_cours')}</Text>
+                          ) : locked ? (
+                            <View accessibilityLabel={t('ecommerce_appearance.premium_verrouille')} style={[styles.outlineButton, { minHeight: 40 }]}>
+                              <Ionicons name="lock-closed-outline" size={16} color={colors.primary} />
+                              <Text style={styles.outlineButtonText}>{t('ecommerce_appearance.verrouille')}</Text>
+                            </View>
+                          ) : (
+                            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ecommerce_appearance.choose_model', { name: model.name })} disabled={busy} onPress={() => confirmModel(model)} style={[styles.outlineButton, { minHeight: 40 }, busy && { opacity: 0.5 }]}>
+                              <Ionicons name="swap-horizontal-outline" size={16} color={colors.primary} />
+                              <Text style={styles.outlineButtonText}>{view.busy === 'model' ? t('ecommerce_appearance.preparation') : t('ecommerce_appearance.choisir_ce_modele')}</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      </View>
+                      </React.Fragment>
+                    );
+                  })}
+                </View>
+              ))}
             </View>
           )}
-
           <Text style={styles.settingDesc}>{hasDraft ? t('ecommerce_appearance.draft_model', { name: state.model.name }) : t('ecommerce_appearance.published_model', { name: state.model.name })}</Text>
           {!canEdit && <Text style={styles.settingDesc}>{t('ecommerce_appearance.l_apparence_ne_peut_pas_etre')}</Text>}
           {state.published.issues.length > 0 && (

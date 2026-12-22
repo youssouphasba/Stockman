@@ -4235,6 +4235,11 @@ export const admin = {
     getMarketingChannels: () => request<any>('/admin/marketing/channels'),
     setMarketingChannels: (channels: Record<string, boolean>) =>
         request<any>('/admin/marketing/channels', { method: 'PUT', body: { channels } }),
+    getStudioModels: () => request<any>('/admin/studio/models'),
+    setStudioModels: (data: { model_enabled: Record<string, boolean>; model_plans: Record<string, string[]>; premium_sales_open: boolean }) =>
+        request<any>('/admin/studio/models', { method: 'PUT', body: data }),
+    setStudioEntitlement: (data: { account_id: string; model_id: string; active: boolean }) =>
+        request<any>('/admin/studio/entitlements', { method: 'PUT', body: data }),
     getAdsConnectionsPolicy: () => request<any>('/admin/marketing/ads-connections'),
     setAdsConnectionsPolicy: (providers: Record<string, boolean>) =>
         request<any>('/admin/marketing/ads-connections', { method: 'PUT', body: { providers } }),

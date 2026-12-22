@@ -83,7 +83,7 @@ from enterprise_access import (
     user_can_access_store,
     user_has_operational_access as shared_user_has_operational_access,
 )
-from ecommerce_themes import LEGACY_MODEL_ID, LEGACY_MODEL_NAME, THEME_SCHEMA_VERSION, compute_theme_capabilities, legacy_theme_identity, resolve_model
+from ecommerce_themes import CONTRACT as THEME_CONTRACT, LEGACY_MODEL_ID, LEGACY_MODEL_NAME, THEME_SCHEMA_VERSION, compute_theme_capabilities, legacy_theme_identity, load_catalog_settings, model_studio, normalize_catalog_settings, resolve_model, studio_catalog_state
 from ecommerce_onboarding import EcommerceOnboarding, can_offer_setup
 from admin_message_links import AdminMessageActionLink, render_admin_message_email_actions
 from app_update_settings import (
@@ -107,6 +107,7 @@ import ai_health
 import fiscal_ledger
 import data_migration
 from ecommerce_theme_service import LEGACY_SETTINGS_TO_THEME, EcommerceThemeService, theme_error_response
+import studio_preview_products
 from ecommerce_media import EcommerceMediaLibrary
 from ecommerce_addresses import (
     SHOP_PREFIX_REDIRECT_DAYS, DomainInputError, active_previous_shop_slugs,
@@ -2317,6 +2318,20 @@ class AdminAdsConnectionsUpdate(BaseModel):
     providers: Dict[str, bool] = Field(default_factory=dict)
 
 
+class AdminStudioModelsUpdate(BaseModel):
+    # Pilotage du catalogue Studio. Aucun prix : le tarif premium sera défini
+    # séparément avant l'ouverture de la vente.
+    model_enabled: Dict[str, bool] = Field(default_factory=dict)
+    model_plans: Dict[str, List[str]] = Field(default_factory=dict)
+    premium_sales_open: bool = False
+
+
+class AdminStudioEntitlementUpdate(BaseModel):
+    account_id: str = Field(..., max_length=120)
+    model_id: str = Field(..., max_length=80)
+    active: bool
+
+
 class AdsCampaignDraftCreate(BaseModel):
     # Budget, durée et zone saisis par le commerçant : aucun défaut inventé.
     provider: str = Field(..., max_length=20)
@@ -2977,6 +2992,23 @@ async def get_public_ecommerce_preview(data: PublicEcommercePreviewRequest, resp
     try:
         account_doc, preview, theme = await ecommerce_theme_service.resolve_preview(data.token)
         payload = await build_public_ecommerce_payload(account_doc, theme=theme)
+        # Studio : vrais produits d'abord. Sous huit produits visibles, un
+        # complément fictif adapté au métier rend l'aperçu jugeable. Il reste
+        # dans cette réponse privée : jamais publié, jamais commandable.
+        business_type = account_doc.get("business_type")
+        if not business_type and account_doc.get("owner_user_id"):
+            owner = await db.users.find_one(
+                {"user_id": account_doc["owner_user_id"]}, {"_id": 0, "business_type": 1}) or {}
+            business_type = owner.get("business_type")
+        model_category = model_studio((theme or {}).get("model_id") or "", THEME_CONTRACT)["category"]
+        supplemented = studio_preview_products.supplement_preview_products(
+            payload.get("products") or [],
+            business_type=business_type,
+            model_category=model_category,
+            currency=(payload.get("site") or {}).get("currency") or "EUR",
+        )
+        payload["products"] = supplemented["products"]
+        preview = {**preview, "demo_products": supplemented["demo_products"]}
     except HTTPException as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail, headers=PRIVATE_PREVIEW_HEADERS)
     except Exception as exc:
@@ -26628,6 +26660,68 @@ async def admin_ads_connections_update(data: AdminAdsConnectionsUpdate,
     return {"providers": policy, "verified_at": ecommerce_ads_connections.VERIFIED_AT}
 
 
+def studio_catalog_admin_view(settings):
+    return {
+        "premium_sales_open": settings["premium_sales_open"],
+        "price_status": "to_be_defined",
+        "price": None,
+        "categories": studio_catalog_state(THEME_CONTRACT),
+        "models": [
+            {
+                "id": model_id,
+                "name": model["name"],
+                "description": model.get("description", ""),
+                "enabled": settings["model_enabled"].get(model_id, True),
+                "plans": settings["model_plans"].get(model_id, model.get("default_plans", [])),
+                **model_studio(model_id, THEME_CONTRACT),
+            }
+            for model_id, model in THEME_CONTRACT["models"].items()
+        ],
+    }
+
+
+@api_router.get("/admin/studio/models")
+async def admin_studio_models(admin: User = Depends(require_admin_access)):
+    """Catalogue Studio : basiques inclus, premium verrouillés, aucun prix."""
+    return studio_catalog_admin_view(await load_catalog_settings(db, THEME_CONTRACT))
+
+
+@api_router.put("/admin/studio/models", dependencies=[Depends(audit_admin_request)])
+async def admin_studio_models_update(data: AdminStudioModelsUpdate,
+                                     admin: User = Depends(require_admin_access)):
+    settings = normalize_catalog_settings(data.model_dump(), THEME_CONTRACT)
+    await db.ecommerce_theme_settings.update_one(
+        {"_id": "catalog"},
+        {"$set": {"_id": "catalog", **settings, "updated_by": admin.user_id,
+                  "updated_at": datetime.now(timezone.utc)}},
+        upsert=True)
+    return studio_catalog_admin_view(settings)
+
+
+@api_router.put("/admin/studio/entitlements", dependencies=[Depends(audit_admin_request)])
+async def admin_studio_entitlement_update(data: AdminStudioEntitlementUpdate,
+                                          admin: User = Depends(require_admin_access)):
+    """Accès pilote admin à un modèle premium, sans achat ni prix inventé."""
+    if data.model_id not in THEME_CONTRACT["models"] or model_studio(data.model_id, THEME_CONTRACT)["tier"] != "premium":
+        raise HTTPException(status_code=404, detail="Modèle premium introuvable.")
+    entitlement = {
+        "source": "admin",
+        "status": "active" if data.active else "revoked",
+        "purchase_status": "admin_granted" if data.active else "revoked",
+        "subscription_status": "admin_granted" if data.active else "revoked",
+        "updated_by": admin.user_id,
+        "updated_at": datetime.now(timezone.utc),
+    }
+    result = await db.business_accounts.update_one(
+        {"account_id": data.account_id},
+        {"$set": {f"studio_premium_entitlements.{data.model_id}": entitlement,
+                  "updated_at": datetime.now(timezone.utc)}})
+    if not result.matched_count:
+        raise HTTPException(status_code=404, detail="Compte commercial introuvable.")
+    return {"account_id": data.account_id, "model_id": data.model_id,
+            "active": data.active, "source": "admin", "price": None}
+
+
 
 # --- Brouillons de campagnes publicitaires guidées ---------------------------
 # Phase permissions : préparation, export et ouverture de la plateforme.
@@ -27061,7 +27155,7 @@ async def save_ecommerce_site_theme_draft(data: EcommerceThemeDraftSave, request
     account, site = await get_ecommerce_theme_context(user, data.site_slug)
     return await run_ecommerce_theme_operation(ecommerce_theme_service.save_draft(
         account, site["slug"], document=data.document, expected_lock_version=data.lock_version,
-        capabilities=ecommerce_theme_capabilities(user, request), author_id=user.user_id,
+        capabilities=ecommerce_theme_capabilities(user, request), author_id=user.user_id, plan=ecommerce_theme_plan(user),
     ))
 
 
@@ -27082,7 +27176,7 @@ async def publish_ecommerce_site_theme(data: EcommerceThemePublishRequest, reque
     return await run_ecommerce_theme_operation(ecommerce_theme_service.publish(
         account, site["slug"], revision_id=data.revision_id, expected_lock_version=data.lock_version,
         expected_published_fingerprint=data.published_fingerprint,
-        capabilities=ecommerce_theme_capabilities(user, request), author_id=user.user_id,
+        capabilities=ecommerce_theme_capabilities(user, request), author_id=user.user_id, plan=ecommerce_theme_plan(user),
     ))
 
 
@@ -27105,7 +27199,7 @@ async def restore_ecommerce_site_theme_revision(
     account, site = await get_ecommerce_theme_context(user, data.site_slug)
     return await run_ecommerce_theme_operation(ecommerce_theme_service.restore(
         account, site["slug"], revision_id=revision_id, expected_lock_version=data.lock_version,
-        capabilities=ecommerce_theme_capabilities(user, request), author_id=user.user_id,
+        capabilities=ecommerce_theme_capabilities(user, request), author_id=user.user_id, plan=ecommerce_theme_plan(user),
     ))
 
 
@@ -27205,6 +27299,14 @@ async def generate_ecommerce_site_theme_ai(
         preferred_model_id=data.preferred_model_id,
     )
 
+    selected_access = next((m for m in state.get("models", []) if m.get("id") == ai_plan["model_id"]), None)
+    if selected_access and not selected_access.get("can_choose"):
+        raise HTTPException(status_code=403, detail={
+            "code": "studio_premium_locked" if selected_access.get("tier") == "premium" else "model_unavailable",
+            "message": "Le modèle adapté à votre demande est premium et verrouillé. Ouvrez son aperçu dans le Studio ; déblocage par achat puis abonnement, prix à déterminer.",
+            "access": selected_access,
+        })
+
     base_doc = current_doc
     lock_version = int(state["lock_version"])
     if capabilities.get("change_model") and ai_plan["model_id"] != current_doc.get("model_id"):
@@ -27234,7 +27336,7 @@ async def generate_ecommerce_site_theme_ai(
             document=updated_doc,
             expected_lock_version=lock_version,
             capabilities=capabilities,
-            author_id=user.user_id,
+            author_id=user.user_id, plan=plan,
         )
     )
     updated_quota = await ecommerce_ai_theme_service.record_ai_theme_usage(db, owner_id, site["slug"], plan)

@@ -99,9 +99,150 @@ def normalize_catalog_overrides(raw: Any, contract: Mapping[str, Any] = CONTRACT
     return result
 
 
-async def load_catalog_overrides(db, contract: Mapping[str, Any] = CONTRACT) -> Dict[str, List[str]]:
+def normalize_catalog_settings(raw: Any, contract: Mapping[str, Any] = CONTRACT) -> Dict[str, Any]:
+    """Pilotage admin du catalogue Studio, sans prix.
+
+    ``model_enabled`` masque un modèle du catalogue (sauf site déjà publié ou
+    brouillon existant), ``model_plans`` restreint les forfaits Stockman et
+    ``premium_sales_open`` ouvre la vente premium seulement quand le prix et le
+    paiement auront été définis. Par défaut, la vente premium est fermée.
+    """
+    raw = raw if isinstance(raw, Mapping) else {}
+    enabled_raw = raw.get("model_enabled") if isinstance(raw.get("model_enabled"), Mapping) else {}
+    return {
+        "model_plans": normalize_catalog_overrides(raw.get("model_plans"), contract),
+        "model_enabled": {
+            model_id: enabled_raw.get(model_id) is not False
+            for model_id in contract["models"]
+        },
+        "premium_sales_open": raw.get("premium_sales_open") is True,
+    }
+
+
+async def load_catalog_settings(db, contract: Mapping[str, Any] = CONTRACT) -> Dict[str, Any]:
     doc = await db.ecommerce_theme_settings.find_one({"_id": "catalog"})
-    return normalize_catalog_overrides((doc or {}).get("model_plans"), contract)
+    return normalize_catalog_settings(doc or {}, contract)
+
+
+async def load_catalog_overrides(db, contract: Mapping[str, Any] = CONTRACT) -> Dict[str, List[str]]:
+    return (await load_catalog_settings(db, contract))["model_plans"]
+
+
+def model_studio(model_id: str, contract: Mapping[str, Any] = CONTRACT) -> Dict[str, Any]:
+    model = contract["models"].get(model_id) or {}
+    studio = model.get("studio") if isinstance(model.get("studio"), Mapping) else {}
+    premium = studio.get("tier") == "premium"
+    category = studio.get("category") or "general"
+    categories = contract.get("studio_categories") if isinstance(contract.get("studio_categories"), Mapping) else {}
+    category_spec = categories.get(category) if isinstance(categories.get(category), Mapping) else {}
+    return {
+        "tier": "premium" if premium else "basic",
+        "category": category,
+        "category_label": category_spec.get("label") or category,
+        "style_signature": studio.get("style_signature") or "basic",
+        "style_family": studio.get("style_family") or "basic",
+        "commercial_model": "purchase_then_subscription" if premium else "included",
+        "price_status": "to_be_defined" if premium else "included",
+        "price": None,
+    }
+
+
+def studio_catalog_state(contract: Mapping[str, Any] = CONTRACT) -> List[Dict[str, Any]]:
+    """État exact du Studio par type : cible de cinq styles premium distincts.
+
+    Une variante de couleur ou un preset ne compte jamais comme un modèle.
+    Seuls les modèles premium du contrat comptent dans ``delivered``.
+    """
+    categories = contract.get("studio_categories") if isinstance(contract.get("studio_categories"), Mapping) else {}
+    counts: Dict[str, int] = {}
+    for model in contract.get("models", {}).values():
+        studio = model.get("studio") if isinstance(model, Mapping) else None
+        if isinstance(studio, Mapping) and studio.get("tier") == "premium":
+            category = str(studio.get("category") or "general")
+            counts[category] = counts.get(category, 0) + 1
+    result = []
+    for category, spec in categories.items():
+        spec = spec if isinstance(spec, Mapping) else {}
+        target = int(spec.get("target_styles") or 5)
+        delivered = counts.get(category, 0)
+        result.append({
+            "id": category,
+            "category": category,
+            "label": spec.get("label") or category,
+            "demo_sector": spec.get("demo_sector") or category,
+            "target_styles": target,
+            "delivered_styles": delivered,
+            "remaining_styles": max(0, target - delivered),
+            "complete": delivered >= target,
+        })
+    return result
+
+
+def entitlement_is_active(entitlement: Any) -> bool:
+    """Premium débloqué : achat terminé puis abonnement actif, ou accès admin.
+
+    Aucun montant n'est lu ni inventé ici. Un futur paiement écrira ces deux
+    états après confirmation du prestataire ; l'admin peut aussi accorder un
+    accès pilote explicite.
+    """
+    if not isinstance(entitlement, Mapping):
+        return False
+    if entitlement.get("status") in ("revoked", "expired", "suspended"):
+        return False
+    if entitlement.get("source") == "admin" and entitlement.get("status") == "active":
+        return True
+    return (
+        entitlement.get("purchase_status") == "completed"
+        and entitlement.get("subscription_status") == "active"
+    )
+
+
+def model_access(
+    model_id: str,
+    plan: Optional[str],
+    settings: Optional[Mapping[str, Any]] = None,
+    entitlement: Any = None,
+    *,
+    grandfathered: bool = False,
+    contract: Mapping[str, Any] = CONTRACT,
+) -> Dict[str, Any]:
+    """État Studio vu par le commerçant et appliqué par le serveur."""
+    studio = model_studio(model_id, contract)
+    normalized = normalize_catalog_settings(settings or {}, contract)
+    enabled = normalized["model_enabled"].get(model_id, True) or grandfathered
+    plan_allowed = is_model_available(model_id, plan, normalized["model_plans"], contract)
+    premium = studio["tier"] == "premium"
+    unlocked = bool(
+        enabled and plan_allowed and (
+            not premium or grandfathered or entitlement_is_active(entitlement)
+        )
+    )
+    if not enabled:
+        state, next_step = "hidden", "unavailable"
+    elif not plan_allowed:
+        state, next_step = "locked", "change_stockman_plan"
+    elif unlocked:
+        state = "unlocked"
+        next_step = "choose_model"
+    elif isinstance(entitlement, Mapping) and entitlement.get("purchase_status") == "completed":
+        state, next_step = "locked", "activate_subscription"
+    elif normalized["premium_sales_open"]:
+        state, next_step = "locked", "purchase_then_subscription"
+    else:
+        state, next_step = "locked", "price_to_be_defined"
+    return {
+        **studio,
+        "enabled": enabled,
+        "plan_allowed": plan_allowed,
+        "locked": not unlocked,
+        "unlocked": unlocked,
+        "access_state": state,
+        "can_preview": enabled,
+        "can_choose": unlocked,
+        "next_step": next_step,
+        "premium_sales_open": normalized["premium_sales_open"],
+        "grandfathered": bool(grandfathered and premium),
+    }
 
 
 def is_model_available(
@@ -616,7 +757,9 @@ def theme_identity(document: Mapping[str, Any], account_doc: Mapping[str, Any]) 
     """Valeurs réelles du commerçant reprises lors d'un changement de modèle : aucun contenu inventé."""
     identity: Dict[str, Any] = {}
     global_settings = document.get("global_settings", {})
-    for key in ("site_name", "brand_color", "logo_asset_id"):
+    # Les couleurs sont libres pour chaque modèle : un changement de style ne
+    # remplace ni la couleur de marque ni la couleur secondaire du commerçant.
+    for key in ("site_name", "brand_color", "secondary_color", "logo_asset_id"):
         if global_settings.get(key):
             identity[key] = global_settings[key]
     legacy = _home_section(document, "legacy-storefront")
@@ -678,7 +821,7 @@ def instantiate_model(model_id: str, identity: Mapping[str, Any], contract: Mapp
         return validate_theme_document(document, contract)
 
     global_settings: Dict[str, Any] = copy.deepcopy(model.get("global_defaults", {}))
-    for key in ("site_name", "brand_color", "logo_asset_id"):
+    for key in ("site_name", "brand_color", "secondary_color", "logo_asset_id"):
         _put(global_settings, contract["global_settings"], key, identity.get(key))
     pages = []
     for page in model["pages"]:
