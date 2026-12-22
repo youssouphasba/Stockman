@@ -2655,7 +2655,12 @@
     "restored_success": "Votre abonnement a été restauré.",
     "title": "Mon Abonnement",
     "trial_banner": "1 mois d'essai gratuit, puis {{price}}/mois. Sans engagement.",
-    "trial_remaining": "{{count}} jours restants d'essai gratuit"
+    "trial_remaining": "{{count}} jours restants d'essai gratuit",
+    "website_benefit": "Site internet inclus, modèles basiques",
+    "enterprise_benefits": {
+      "website": "Site internet personnalisable inclus",
+      "studio_premium": "Modèles premium du Studio"
+    }
   },
   "supplier_experience": {
     "onboarding_title": "Pour bien démarrer",
@@ -3261,7 +3266,9 @@
       "f_audit": "Audit log des actions",
       "f_locations": "Emplacements de stock (web)",
       "unlimited": "Illimité",
-      "limited": "Limité"
+      "limited": "Limité",
+      "f_website": "Site internet personnalisable inclus",
+      "f_studio_premium": "Modèles premium du Studio"
     }
   },
   "settings_workspace": {

@@ -1948,7 +1948,12 @@
     "restored_success": "Ваша подписка восстановлена.",
     "title": "Моя подписка",
     "trial_banner": "1 месяц бесплатной пробной версии, затем {{price}}/месяц. Без обязательств.",
-    "trial_remaining": "{{count}} дней осталось бесплатного пробного периода"
+    "trial_remaining": "{{count}} дней осталось бесплатного пробного периода",
+    "website_benefit": "Website included, basic templates",
+    "enterprise_benefits": {
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
+    }
   },
   "supplier": {
     "accept": "Принять",

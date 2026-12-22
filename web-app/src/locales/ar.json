@@ -1948,7 +1948,12 @@
     "restored_success": "تمت استعادة اشتراكك.",
     "title": "اشتراكي",
     "trial_banner": "3 أشهر تجربة مجانية، ثم {{price}}/شهرياً. بدون التزام.",
-    "trial_remaining": "{{count}} أيام متبقية من التجربة المجانية"
+    "trial_remaining": "{{count}} أيام متبقية من التجربة المجانية",
+    "website_benefit": "Website included, basic templates",
+    "enterprise_benefits": {
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
+    }
   },
   "supplier": {
     "accept": "قبول",
