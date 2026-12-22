@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { LayoutChangeEvent, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Spacing } from '../constants/theme';
 
@@ -11,6 +11,7 @@ type EcommerceStepProps = {
   guide?: { todo: string; where: string; impact: string };
   open: boolean;
   onToggle: () => void;
+  onLayout?: (event: LayoutChangeEvent) => void;
   // Styles de l'écran Paramètres, pour garder la même apparence que les autres réglages.
   styles: Record<string, any>;
   colors: any;
@@ -19,11 +20,11 @@ type EcommerceStepProps = {
 
 // Rubrique repliable du site e-commerce : le résumé indique l'état actuel sans avoir à l'ouvrir.
 // Le contenu n'est monté qu'à la première ouverture, puis reste monté pour ne perdre aucune saisie.
-export default function EcommerceSettingsStep({ title, summary, icon, incomplete = false, guide, open, onToggle, styles, colors, children }: EcommerceStepProps) {
+export default function EcommerceSettingsStep({ title, summary, icon, incomplete = false, guide, open, onToggle, onLayout, styles, colors, children }: EcommerceStepProps) {
   const [mounted, setMounted] = useState(open);
   if (open && !mounted) setMounted(true);
   return (
-    <View style={{ borderTopWidth: 1, borderTopColor: colors.divider }}>
+    <View onLayout={onLayout} style={{ borderTopWidth: 1, borderTopColor: colors.divider }}>
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}

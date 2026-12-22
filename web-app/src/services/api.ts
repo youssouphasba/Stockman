@@ -2041,7 +2041,7 @@ export const auth = {
     setPassword: (data: { new_password: string }) =>
         request<{ message: string }>('/auth/set-password', { method: 'POST', body: data }),
     register: (data: {
-        email: string; password: string; name: string;
+        email: string; password: string; name: string; store_name?: string;
         role: string; phone?: string; business_type?: string; how_did_you_hear?: string;
         plan?: 'starter' | 'pro' | 'enterprise';
         currency?: string;

@@ -117,6 +117,7 @@ export default function RegisterScreen() {
   const [restaurantRegistration, setRestaurantRegistration] = useState<'checking' | 'enabled' | 'disabled' | 'unavailable'>('checking');
   const [selectedRole, setSelectedRole] = useState<SignupProfile>('shopkeeper');
   const [name, setName] = useState('');
+  const [storeName, setStoreName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -223,6 +224,10 @@ export default function RegisterScreen() {
       setError(authText.errorPasswordsMismatch);
       return;
     }
+    if (!storeName.trim()) {
+      setError(selectedRole === 'restaurant' ? "Veuillez indiquer le nom de votre établissement." : selectedRole === 'supplier' ? "Veuillez indiquer le nom de votre entreprise." : "Veuillez indiquer le nom de votre boutique.");
+      return;
+    }
     if (!acceptedTerms || !acceptedPrivacy) {
       setError(authText.errorTerms);
       return;
@@ -246,6 +251,7 @@ export default function RegisterScreen() {
         'mobile',
         '',
         formStartedAt,
+        storeName.trim(),
       );
 
       if (registeredUser.required_verification === 'email' && !registeredUser.can_access_app) {
@@ -503,6 +509,34 @@ export default function RegisterScreen() {
 
               {step === 'business' && (
                 <>
+                  <Field
+                    label={
+                      selectedRole === 'restaurant'
+                        ? "Nom de l'établissement"
+                        : selectedRole === 'supplier'
+                          ? "Nom de l'entreprise"
+                          : 'Nom de la boutique'
+                    }
+                    styles={styles}
+                  >
+                    <InputWrapper icon="storefront-outline" styles={styles} colors={colors}>
+                      <TextInput
+                        style={styles.input}
+                        placeholder={
+                          selectedRole === 'restaurant'
+                            ? 'Ex. Restaurant Le Teranga'
+                            : selectedRole === 'supplier'
+                              ? 'Ex. Distribution Diallo'
+                              : 'Ex. Boutique Ndiaye'
+                        }
+                        placeholderTextColor={colors.textMuted}
+                        value={storeName}
+                        onChangeText={setStoreName}
+                        maxLength={100}
+                      />
+                    </InputWrapper>
+                  </Field>
+
                   <Field label={authText.businessType} styles={styles}>
                     <TouchableOpacity style={styles.selector} onPress={() => setShowSectorModal(true)}>
                       <View style={styles.selectorLeft}>

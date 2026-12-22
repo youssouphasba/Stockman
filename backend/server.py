@@ -4846,6 +4846,7 @@ def default_dashboard_layout() -> Dict[str, bool]:
 class UserBase(BaseModel):
     email: str
     name: str
+    store_name: Optional[str] = None
     phone: Optional[str] = None
     picture: Optional[str] = None
 
@@ -23866,10 +23867,11 @@ async def register(request: Request, user_data: UserCreate, response: Response):
 
         # Create Default Store
         store_id = f"store_{uuid.uuid4().hex[:12]}"
+        resolved_store_name = (user_data.store_name or "").strip()[:100] or f"Magasin de {user_data.name}"
         store = Store(
             store_id=store_id,
             user_id=user_id,
-            name=f"Magasin de {user_data.name}"
+            name=resolved_store_name
         )
         await db.stores.insert_one(store.model_dump())
 
@@ -23982,7 +23984,7 @@ async def register(request: Request, user_data: UserCreate, response: Response):
             # 1) Auto-create supplier profile so they appear in marketplace
             profile = SupplierProfile(
                 user_id=user_id,
-                company_name=user_data.name,
+                company_name=(user_data.store_name or "").strip()[:100] or user_data.name,
                 phone=supplier_phone,
             )
             await db.supplier_profiles.insert_one(profile.model_dump())

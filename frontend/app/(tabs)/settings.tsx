@@ -348,6 +348,8 @@ export default function SettingsScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const loadVersionRef = useRef(0);
   const scrollRef = useRef<ScrollView>(null);
+  const ecommerceSectionYRef = useRef<number>(0);
+  const ecommerceStepYRef = useRef<Partial<Record<EcommerceStepId, number>>>({});
   // Réappuyer sur l'onglet actif remonte en haut de l'écran.
   useScrollToTop(scrollRef);
   const settingsContext = `${user?.user_id || ''}:${user?.active_store_id || ''}`;
@@ -987,6 +989,18 @@ export default function SettingsScreen() {
     : (ecommerceDraft.payment_instructions || '').trim() ? t('settings_screen.consignes_de_paiement_renseignees') : '';
   const ecommerceFieldLabel = { color: colors.text, fontSize: FontSize.sm, fontWeight: '600' as const, marginTop: Spacing.xs };
   const toggleEcommerceStep = (step: EcommerceStepId) => setEcommerceStep((current) => (current === step ? null : step));
+  const openAndScrollToEcommerceStep = (step: EcommerceStepId) => {
+    setEcommerceStep(step);
+    setTimeout(() => {
+      const stepY = ecommerceStepYRef.current[step];
+      if (typeof stepY === 'number') {
+        scrollRef.current?.scrollTo({
+          y: Math.max(0, ecommerceSectionYRef.current + stepY + 40),
+          animated: true,
+        });
+      }
+    }, 120);
+  };
 
   const ecommercePublicUrl = publicShopUrl(ecommerceSite);
   async function openEcommercePreview() {
@@ -1222,6 +1236,7 @@ export default function SettingsScreen() {
           </TouchableOpacity>
         )}
         {isOrgAdmin && (
+        <View onLayout={(e) => { ecommerceSectionYRef.current = e.nativeEvent.layout.y; }}>
         <SettingsAccordionSection
           title={t('settings_screen.site_e_commerce')}
           description={ecommerceSite
@@ -1268,7 +1283,7 @@ export default function SettingsScreen() {
                 const readiness = ecommerceSite.readiness;
                 if (value && !ecommerceSite.enabled && readiness && !readiness.ready) {
                   const firstMissing = readiness.items.find((item: any) => !item.done);
-                  if (firstMissing) setEcommerceStep(firstMissing.step as EcommerceStepId);
+                  if (firstMissing) openAndScrollToEcommerceStep(firstMissing.step as EcommerceStepId);
                   showFeedback(`Pas encore prête à vendre : il manque ${readiness.missing.join(', ')}. Complétez la liste ci-dessous, puis mettez en ligne.`, 'error');
                   return;
                 }
@@ -1322,7 +1337,7 @@ export default function SettingsScreen() {
                   </View>
                   {!item.done && (
                     <TouchableOpacity accessibilityRole="button" style={[styles.outlineButton, { minHeight: 40, paddingHorizontal: 12 }]}
-                      onPress={() => setEcommerceStep(item.step as EcommerceStepId)}>
+                      onPress={() => openAndScrollToEcommerceStep(item.step as EcommerceStepId)}>
                       <Text style={styles.outlineButtonText}>Compléter</Text>
                     </TouchableOpacity>
                   )}
@@ -1357,6 +1372,7 @@ export default function SettingsScreen() {
             icon="pricetags-outline"
             guide={{ todo: "Choisissez ce que vos clients voient.", where: "Page boutique et fiches produits.", impact: "Évite les commandes de produits indisponibles." }}
             open={ecommerceStep === 'products'}
+            onLayout={(e) => { ecommerceStepYRef.current.products = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('products')}
             styles={styles}
             colors={colors}
@@ -1418,6 +1434,7 @@ export default function SettingsScreen() {
             icon="color-palette-outline"
             guide={{ todo: "Personnalisez modèle, couleurs et textes.", where: "Page d'accueil de votre boutique.", impact: "Une boutique claire inspire confiance." }}
             open={ecommerceStep === 'appearance'}
+            onLayout={(e) => { ecommerceStepYRef.current.appearance = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('appearance')}
             styles={styles}
             colors={colors}
@@ -1444,6 +1461,7 @@ export default function SettingsScreen() {
             icon="call-outline"
             guide={{ todo: "Ajoutez e-mail, téléphone et adresse.", where: "Pied de page et page contact.", impact: "Vos clients peuvent vous joindre." }}
             open={ecommerceStep === 'contact'}
+            onLayout={(e) => { ecommerceStepYRef.current.contact = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('contact')}
             styles={styles}
             colors={colors}
@@ -1497,6 +1515,7 @@ export default function SettingsScreen() {
             icon="bicycle-outline"
             guide={{ todo: "Indiquez zones, délais et frais.", where: "Panier et commande.", impact: "Moins de questions et d'abandons." }}
             open={ecommerceStep === 'delivery'}
+            onLayout={(e) => { ecommerceStepYRef.current.delivery = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('delivery')}
             styles={styles}
             colors={colors}
@@ -1522,6 +1541,7 @@ export default function SettingsScreen() {
             icon="pricetag-outline"
             guide={{ todo: "Créez un code ou une remise.", where: "Panier et commande du client.", impact: "Donne une raison d'acheter maintenant." }}
             open={ecommerceStep === 'promotions'}
+            onLayout={(e) => { ecommerceStepYRef.current.promotions = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('promotions')}
             styles={styles}
             colors={colors}
@@ -1536,6 +1556,7 @@ export default function SettingsScreen() {
             icon="wallet-outline"
             guide={{ todo: "Activez les moyens que vous acceptez.", where: "Étape de paiement de la commande.", impact: "Vos clients paient sans vous appeler." }}
             open={ecommerceStep === 'payment'}
+            onLayout={(e) => { ecommerceStepYRef.current.payment = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('payment')}
             styles={styles}
             colors={colors}
@@ -1550,6 +1571,7 @@ export default function SettingsScreen() {
             icon="link-outline"
             guide={{ todo: "Gardez l'adresse Stockman ou connectez votre domaine.", where: "Adresse que vous partagez à vos clients.", impact: "Votre marque, facile à retenir." }}
             open={ecommerceStep === 'domain'}
+            onLayout={(e) => { ecommerceStepYRef.current.domain = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('domain')}
             styles={styles}
             colors={colors}
@@ -1563,6 +1585,7 @@ export default function SettingsScreen() {
             icon="albums-outline"
             guide={{ todo: "Regroupez vos produits ; écrivez vos conditions.", where: "Menu, pages collections, pied de page.", impact: "Navigation claire, règles visibles avant la commande." }}
             open={ecommerceStep === 'collections-policies'}
+            onLayout={(e) => { ecommerceStepYRef.current['collections-policies'] = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('collections-policies')}
             styles={styles}
             colors={colors}
@@ -1576,6 +1599,7 @@ export default function SettingsScreen() {
             icon="people-outline"
             guide={{ todo: "Activez les comptes ; modérez les avis.", where: "Compte client et fiches produits.", impact: "Fidélité et confiance, avis sous votre contrôle." }}
             open={ecommerceStep === 'customer-accounts'}
+            onLayout={(e) => { ecommerceStepYRef.current['customer-accounts'] = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('customer-accounts')}
             styles={styles}
             colors={colors}
@@ -1589,6 +1613,7 @@ export default function SettingsScreen() {
             icon="search-outline"
             guide={{ todo: "Laissez en automatique ou personnalisez.", where: "Google et aperçus WhatsApp/Facebook.", impact: "Votre boutique est plus facile à trouver." }}
             open={ecommerceStep === 'seo'}
+            onLayout={(e) => { ecommerceStepYRef.current.seo = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('seo')}
             styles={styles}
             colors={colors}
@@ -1628,6 +1653,7 @@ export default function SettingsScreen() {
             summary="Optionnel · vos comptes publicitaires"
             icon="megaphone-outline"
             open={ecommerceStep === 'marketing'}
+            onLayout={(e) => { ecommerceStepYRef.current.marketing = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('marketing')}
             styles={styles}
             colors={colors}
@@ -1663,6 +1689,7 @@ export default function SettingsScreen() {
           )}
           </>}
         </SettingsAccordionSection>
+        </View>
         )}
 
         <SettingsSlot sectionKey="identity">

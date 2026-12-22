@@ -63,6 +63,7 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
     publicSettings.getTrial().then(data => setTrialMonths(data.months)).catch(() => undefined);
   }, []);
   const [name, setName] = useState('');
+  const [storeName, setStoreName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -164,6 +165,10 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
       setError('Veuillez remplir tous les champs obligatoires.');
       return;
     }
+    if (!storeName.trim()) {
+      setError(profileCategory === 'restaurant' ? "Veuillez indiquer le nom de votre établissement." : "Veuillez indiquer le nom de votre boutique.");
+      return;
+    }
     if (!businessType) {
       setError("Veuillez sélectionner votre secteur d'activité.");
       return;
@@ -189,6 +194,7 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
     try {
       const response = await auth.register({
         name: name.trim(),
+        store_name: storeName.trim(),
         email: email.trim().toLowerCase(),
         password,
         phone: fullPhone,
@@ -299,6 +305,20 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* Store name */}
+              <div>
+                <label className={labelClass}>{profileCategory === 'restaurant' ? "Nom de l'établissement" : "Nom de la boutique"}</label>
+                <input
+                  type="text"
+                  value={storeName}
+                  onChange={(e) => setStoreName(e.target.value)}
+                  placeholder={profileCategory === 'restaurant' ? "Ex. Restaurant Le Teranga" : "Ex. Boutique Ndiaye"}
+                  required
+                  maxLength={100}
+                  className={inputClass}
+                />
               </div>
 
               {/* Name */}
