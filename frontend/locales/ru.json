@@ -3175,7 +3175,9 @@
       "stores": "Неограниченно магазинов и касс",
       "support": "Приоритетная поддержка и помощь с внедрением",
       "team": "Неограниченно пользователей и права по ролям",
-      "web": "Полное управление в веб-кабинете"
+      "web": "Полное управление в веб-кабинете",
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
     },
     "enterprise_ios_features": "Персональная поддержка, управление несколькими точками, расширенный веб-кабинет и помощь с внедрением.",
     "enterprise_not_here": "Тариф Enterprise нельзя оформить на этом экране.",
@@ -3199,7 +3201,8 @@
     "store_google_play": "Google Play",
     "trial_remaining_one": "Осталось дней пробного периода: {{count}}",
     "trial_remaining_other": "Осталось дней пробного периода: {{count}}",
-    "web_open_error": "Не удалось открыть управление подпиской."
+    "web_open_error": "Не удалось открыть управление подпиской.",
+    "website_benefit": "Website included, basic templates"
   },
   "supplier": {
     "accept": "Принять",

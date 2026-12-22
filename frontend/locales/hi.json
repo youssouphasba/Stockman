@@ -3215,7 +3215,9 @@
       "stores": "असीमित दुकानें और बिक्री केंद्र",
       "support": "प्राथमिक सहायता और शुरुआत में मदद",
       "team": "असीमित उपयोगकर्ता और भूमिका के अनुसार अनुमतियाँ",
-      "web": "वेब बैक ऑफ़िस में पूरा प्रबंधन"
+      "web": "वेब बैक ऑफ़िस में पूरा प्रबंधन",
+      "website": "Customisable website included",
+      "studio_premium": "Studio premium templates"
     },
     "enterprise_ios_features": "समर्पित सहायता, कई जगहों का प्रबंधन, उन्नत वेब बैक ऑफ़िस और शुरुआत में मदद।",
     "enterprise_not_here": "Enterprise प्लान इस स्क्रीन से नहीं लिया जा सकता।",
@@ -3239,7 +3241,8 @@
     "store_google_play": "Google Play",
     "trial_remaining_one": "मुफ़्त ट्रायल का {{count}} दिन बाकी",
     "trial_remaining_other": "मुफ़्त ट्रायल के {{count}} दिन बाकी",
-    "web_open_error": "सदस्यता प्रबंधन नहीं खुल सका।"
+    "web_open_error": "सदस्यता प्रबंधन नहीं खुल सका।",
+    "website_benefit": "Website included, basic templates"
   },
   "supplier": {
     "accept": "स्वीकार करें",
