@@ -4218,8 +4218,6 @@
       "description": "Restaurant premium sombre : photo plein écran, très grande typographie, bandeau défilant, signatures et carte animée branchée au stock.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -4773,8 +4771,6 @@
       "description": "Restaurant lumineux et éditorial : grande typographie élégante, carte lisible, photos généreuses et ambiance claire ou crème.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -5311,8 +5307,6 @@
       "description": "Fast-food et comptoir premium : couleurs franches, catégories immédiates, plats en cartes, commande rapide et animations expressives.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -5867,8 +5861,6 @@
       "description": "Terrasse lumineuse : hero partagé, galerie d'abord, carte en cartes et réservation/contact visibles.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -6410,8 +6402,6 @@
       "description": "Menu du chef épuré : texte d'abord, carte en liste fine, plat vedette et questions pratiques.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -6965,8 +6955,6 @@
       "description": "Volta immersif : hero sombre, produit vedette, catégories tech et catalogue premium.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -7521,8 +7509,6 @@
       "description": "Labo technique : recherche et catalogue dense d'abord, fiches comparables, services et FAQ.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -8056,8 +8042,6 @@
       "description": "Galerie éditoriale : grandes images portrait, nouveautés en collection et histoire de marque.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -8587,8 +8571,6 @@
       "description": "Marché Tech compact : promos défilantes, catégories en pastilles, prix et stock immédiats.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -9122,8 +9104,6 @@
       "description": "Service Plus rassurant : réparation, garantie et conseil avant le catalogue, contact direct.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -9655,8 +9635,6 @@
       "description": "Halle Verte : étal de marché plein écran, rayons frais, marché du jour et panier rapide.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -10201,8 +10179,6 @@
       "description": "Marché Soleil compact : promos, catégories en pastilles et courses rapides au meilleur prix.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -10736,8 +10712,6 @@
       "description": "Épicerie fine éditoriale : produits d'exception en portrait, histoire et sélection du chef.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -11267,8 +11241,6 @@
       "description": "Quartier pratique : recherche, catalogue complet d'abord, horaires et contact du magasin.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -11774,8 +11746,6 @@
       "description": "Panier hebdomadaire : abonnement courses, listes, produits récurrents et livraison programmée.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -12319,8 +12289,6 @@
       "description": "Podium immersif : campagne plein écran, nouvelle collection et lookbook éditorial.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -12865,8 +12833,6 @@
       "description": "Rue urbaine compacte : drops, catégories en pastilles, soldes et nouveautés rapides.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -13390,8 +13356,6 @@
       "description": "Minimal épuré : peu de pièces, grands blancs, collection capsule et guide des tailles.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -13893,8 +13857,6 @@
       "description": "Héritage éditorial : savoir-faire, matières, histoire et pièces intemporelles.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -14424,8 +14386,6 @@
       "description": "Capsule galerie : collections par univers, lookbook mosaïque et accessoires mis en avant.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -14953,8 +14913,6 @@
       "description": "Naissance douce : essentiels 0-3 mois, coffrets cadeaux, sécurité et conseils parents.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -15488,8 +15446,6 @@
       "description": "Cocon minimal : puériculture essentielle, sommeil, hygiène et peu de choix mais les bons.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -16021,8 +15977,6 @@
       "description": "Éveil joyeux : jouets par âge, tapis d'éveil, livres et cadeaux colorés en cartes.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -16586,8 +16540,6 @@
       "description": "Liste de naissance guidée : composer, partager via contact, cadeaux et essentiels par étape.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -17119,8 +17071,6 @@
       "description": "Petit Marché compact : couches, lait, vêtements par taille et promos parents pressés.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -17644,8 +17594,6 @@
       "description": "Atelier Technique : recherche par référence, familles de pièces et stock visible pour retrouver vite la bonne pièce.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -18223,8 +18171,6 @@
       "description": "Garage de Quartier : proximité, équipe et conseil, pièces et entretien présentés simplement.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -18816,8 +18762,6 @@
       "description": "Catalogue Pro : références, variantes, prix et disponibilités en catalogue dense pour comparer et réassortir.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -19384,8 +19328,6 @@
       "description": "Performance : accessoires et équipement en plein écran, pièce du moment et sélection du garage.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -19968,8 +19910,6 @@
       "description": "Entretien Simple : parcours par besoin, langage clair, produits d’entretien faciles à choisir.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -20534,8 +20474,6 @@
       "description": "Bureau Clair : papeterie et bureau épurés, catégories évidentes et achat rapide.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -21091,8 +21029,6 @@
       "description": "Atelier d’Impression : produits prêts à commander et impressions personnalisées sur devis, deux parcours clairs.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -21670,8 +21606,6 @@
       "description": "Papeterie Créative : carnets, encres et papiers en univers éditoriaux à découvrir par matière.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -22255,8 +22189,6 @@
       "description": "Fournitures Pro : catalogue dense, quantités et réassort pour entreprises, écoles et professionnels.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -22822,8 +22754,6 @@
       "description": "Rentrée et Listes : listes de fournitures à vérifier article par article, pour familles et écoles.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -23379,8 +23309,6 @@
       "description": "Atelier Signature : pièces finies et petites séries, récit du geste et collection actuelle.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -23960,8 +23888,6 @@
       "description": "Bois et Mesure : mobilier, variantes de finition et projets sur mesure sur devis.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -24541,8 +24467,6 @@
       "description": "Forge Brute : métal travaillé à la main, pièces forgées en plein écran contrasté.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -25158,8 +25082,6 @@
       "description": "Cave et Fermentation : boissons artisanales par saveur et format, de l’ingrédient à la bouteille.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -25739,8 +25661,6 @@
       "description": "Fabrique Locale : catalogue de fabrication, petites séries et vente directe de l’atelier.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -26339,8 +26259,6 @@
       "description": "Officine Claire : rayons santé et hygiène, conseil et contact d’abord, sans promesse médicale.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -26885,8 +26803,6 @@
       "description": "Para Essentielle : catalogue parapharmacie dense, recherche et stock immédiatement lisibles.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -27441,8 +27357,6 @@
       "description": "Bien-Être : gammes de soin et rituels du quotidien en présentation éditoriale douce.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -28012,8 +27926,6 @@
       "description": "Santé du Quotidien : parcours guidé par besoin pour toute la famille, langage clair.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -28567,8 +28479,6 @@
       "description": "Comptoir Para : promos et rayons parapharmacie en accès rapide, prix et stock immédiats.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -29128,8 +29038,6 @@
       "description": "Maison de Beauté : gammes premium, rituels et galerie en présentation haut de gamme.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -29699,8 +29607,6 @@
       "description": "Savon et Karité : savonnerie artisanale, ingrédients et fabrication présentés avec soin.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -30271,8 +30177,6 @@
       "description": "Routine : soins guidés par étape et par besoin, pour composer sa routine sans se tromper.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -30826,8 +30730,6 @@
       "description": "Galerie Beauté : nouveautés et textures en grand format, découverte visuelle des gammes.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -31412,8 +31314,6 @@
       "description": "Marché Beauté : rayons beauté compacts, offres et stock immédiats pour acheter vite.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -31973,8 +31873,6 @@
       "description": "Chantier : outillage et matériaux, références et stock visibles pour les professionnels.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -32541,8 +32439,6 @@
       "description": "Matériaux : catalogue dense par famille, quantités et disponibilités pour gros et petits travaux.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -33087,8 +32983,6 @@
       "description": "Maison et Travaux : parcours par projet pour particuliers, du petit bricolage à la rénovation.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -33644,8 +33538,6 @@
       "description": "Dépôt Pro : rayons et offres en accès rapide, prix dépôt et stock immédiats.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -34205,8 +34097,6 @@
       "description": "Atelier Maison : conseil, services et proximité, quincaillerie de quartier présentée humainement.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -34798,8 +34688,6 @@
       "description": "Snack Express : carte en cartes, catégories immédiates et commande rapide.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -35372,8 +35260,6 @@
       "description": "Burger Nuit : snack immersif sombre, signatures en plein écran et carte éditoriale.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -35943,8 +35829,6 @@
       "description": "Comptoir Midi : menus du midi et offres en accès rapide, carte en cartes.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -36491,8 +36375,6 @@
       "description": "Menu Familial : menus à partager et parcours guidé pour commander pour toute la famille.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -37039,8 +36921,6 @@
       "description": "Street Food : galerie d’abord, carte visuelle et nouveautés du comptoir.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -37602,8 +37482,6 @@
       "description": "Le Fournil : pains et viennoiseries, savoir-faire et fournées présentés avec chaleur.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -38160,8 +38038,6 @@
       "description": "Vitrine Dorée : pâtisserie éditoriale, pièces en galerie et carte en liste fine.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -38714,8 +38590,6 @@
       "description": "Pain du Matin : commande et retrait du quotidien, essentiels du petit déjeuner d’abord.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -39262,8 +39136,6 @@
       "description": "Pâtisserie Fine : pièces signature et gâteaux sur commande en présentation premium.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -39833,8 +39705,6 @@
       "description": "Fournée Express : vitrine compacte, offres du jour et commande rapide.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -40407,8 +40277,6 @@
       "description": "Banquet : menus d’événement premium, pièces en galerie et demande de devis.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -40990,8 +40858,6 @@
       "description": "Événement : parcours guidé de la demande au jour J, menus et plateaux par occasion.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -41537,8 +41403,6 @@
       "description": "Plateaux : plateaux et menus en commande rapide pour bureaux et réceptions.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -42111,8 +41975,6 @@
       "description": "Chef à Domicile : cuisine du chef, menus de saison et histoire éditoriale.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
@@ -42686,8 +42548,6 @@
       "description": "Devis et Menus : catalogue de menus par occasion, demande de devis structurée.",
       "version": "1.0.0",
       "default_plans": [
-        "starter",
-        "pro",
         "enterprise"
       ],
       "structure_editable": true,
