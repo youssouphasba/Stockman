@@ -5,7 +5,7 @@ import React, { useMemo, useState } from 'react';
 import {
     ArrowRight, Clock, Plus, CreditCard, Gift, ImageIcon, Leaf, Mail, MapPin, MessageCircle, MessagesSquare, Pause, Phone, Play, Quote, Search, Send, ShieldCheck, Sparkles, Store, Truck,
 } from 'lucide-react';
-import { THEME_CONTRACT } from '../lib/ecommerceThemes';
+import { STOREFRONT_SECTION_SPECS } from '../lib/ecommerceStorefrontMeta';
 import { accentButtonClass, ProductCard, ProductImage, unitLabel, type CardStyle } from './commerce-ui';
 import { EditableText, type InlineEdit } from './editable';
 import { EmptySectionFrame } from './layout';
@@ -41,7 +41,7 @@ export type SectionContext = {
 
 type TextSpec = { label?: string; max_length?: number; multiline?: boolean };
 type SectionSpecs = Record<string, { settings: Record<string, TextSpec>; blocks?: Record<string, { settings: Record<string, TextSpec> }> }>;
-const SECTION_SPECS = THEME_CONTRACT.sections as unknown as SectionSpecs;
+const SECTION_SPECS = STOREFRONT_SECTION_SPECS as unknown as SectionSpecs;
 const CARD_STYLES = ['minimal', 'bordered', 'portrait'] as const;
 const DESKTOP_COLUMNS: Record<number, string> = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5' };
 const PRODUCTS_PER_PAGE = 48;

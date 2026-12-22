@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { resolveEcommerceModel } from '../../../lib/ecommerceThemes';
+import { resolveStorefrontModel as resolveEcommerceModel } from '../../../lib/ecommerceStorefrontMeta';
 import ThemeStorefront from '../../../storefront/ThemeStorefront';
 import DenkmaDeliveryPicker, { useDenkmaDelivery } from '../../../storefront/DenkmaDelivery';
 import BoxtalDeliveryPicker, { useBoxtalDelivery } from '../../../storefront/BoxtalDelivery';

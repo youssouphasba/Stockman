@@ -752,7 +752,7 @@ class EcommerceThemeService:
         live_document, _ = await self._live_document(account_id, slug, live)
         # La référence est toujours la version publique actuelle, pas le dernier brouillon.
         validated = await self._authorize(account_id, slug, capabilities, live_document, document)
-        await self._require_model(live, slug, validated["model_id"], plan or "enterprise")
+        await self._require_model(live, slug, validated["model_id"], plan or "starter")
         await self._assert_media(account_id, slug, validated)
         await self.store.save_draft(account_id, slug, validated, author_id=author_id, expected_lock_version=expected_lock_version)
         return await self.view(account, slug, capabilities)
@@ -860,7 +860,7 @@ class EcommerceThemeService:
         # Les droits sont réévalués à la publication contre la version publique de référence :
         # un brouillon plus riche ne peut pas être publié par un canal limité à l'édition guidée.
         document = await self._authorize(account_id, slug, capabilities, live_document, revision["document"])
-        await self._require_model(live, slug, document["model_id"], plan or "enterprise")
+        await self._require_model(live, slug, document["model_id"], plan or "starter")
         await self._record_origin(account_id, slug, state, live, live_document)
         await self._publish_document(
             account_id, slug, live, document, revision_id,
@@ -876,7 +876,7 @@ class EcommerceThemeService:
         live = await self._load_account(account_id, slug)
         live_document, _ = await self._live_document(account_id, slug, live)
         validated = await self._authorize(account_id, slug, capabilities, live_document, source["document"])
-        await self._require_model(live, slug, validated["model_id"], plan or "enterprise")
+        await self._require_model(live, slug, validated["model_id"], plan or "starter")
         # Une version qui désigne une image supprimée depuis ne peut pas redevenir un brouillon.
         await self._assert_media(account_id, slug, validated)
         await self.store.restore(account_id, slug, revision_id=revision_id, author_id=author_id, expected_lock_version=expected_lock_version)
