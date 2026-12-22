@@ -375,4 +375,44 @@ test('Studio catalog puts the merchant trade first and folds the rest', () => {
   const search = plain(helper.studioCatalog(models, { tab: 'premium', query: 'braise', merchantCategory: 'restaurant' }));
   assert.equal(search.total, 1);
   assert.deepEqual(plain(helper.studioHighlights(models[2])), ['Grande couverture', 'Bandeau défilant', 'Carte branchée au stock']);
+  // Accordéon exclusif : déplier un métier replie « Pour votre commerce » et les autres.
+  let open = helper.STUDIO_RECOMMENDED;
+  open = helper.nextOpenStudioCategory(open, 'epicerie');
+  assert.equal(open, 'epicerie');
+  open = helper.nextOpenStudioCategory(open, 'restaurant');
+  assert.equal(open, 'restaurant');
+  open = helper.nextOpenStudioCategory(open, 'restaurant');
+  assert.equal(open, null);
+  open = helper.nextOpenStudioCategory(open, helper.STUDIO_RECOMMENDED);
+  assert.equal(open, helper.STUDIO_RECOMMENDED);
+});
+
+test('Studio thumbnail descriptor follows the real model layout', () => {
+  const helper = loadHelper();
+  const para = plain(helper.studioThumbnail({
+    id: 'pharmacie-para', name: 'Pharmacie · Para Essentielle', description: '', published: false, draft: false,
+    visual: {
+      brand_color: '#0369A1', secondary_color: '#10B981', color_scheme: 'light', font_pairing: 'technical',
+      corner_style: 'square', header_layout: 'logo-left', button_style: 'solid', section_spacing: 'compact',
+      card_image_ratio: 'square', show_search: true, hero_layout: 'text', hero_alignment: 'left',
+      sections: ['trust-bar', 'hero', 'category-list', 'catalog'],
+      top_sections: [
+        { type: 'trust-bar' }, { type: 'hero', layout: 'text' },
+        { type: 'category-list', style: 'chips' }, { type: 'catalog', columns: 4 },
+      ],
+      demo: { sector: 'pharmacie', hero_image: 'https://images.unsplash.com/photo-x', heading: 'Votre santé au quotidien', categories: ['Soin'], products: [] },
+    },
+  }));
+  assert.equal(para.shortName, 'Para Essentielle');
+  assert.equal(para.heroLayout, 'text');
+  assert.equal(para.topBar, 'trust-bar');
+  assert.equal(para.categoryStyle, 'chips');
+  assert.equal(para.columns, 4);
+  assert.equal(para.compact, true);
+  assert.equal(para.radius, 3);
+  assert.equal(para.demo.sector, 'pharmacie');
+  // Ancien serveur sans contenu de démonstration : repli propre, pas de crash.
+  const legacy = plain(helper.studioThumbnail({ id: 'atelier', name: 'Atelier', description: '', published: false, draft: false, visual: {} }));
+  assert.equal(legacy.demo, null);
+  assert.equal(legacy.heroLayout, 'split');
 });
