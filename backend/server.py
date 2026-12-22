@@ -3008,7 +3008,13 @@ async def get_public_ecommerce_preview(data: PublicEcommercePreviewRequest, resp
             currency=(payload.get("site") or {}).get("currency") or "EUR",
         )
         payload["products"] = supplemented["products"]
-        preview = {**preview, "demo_products": supplemented["demo_products"]}
+        enriched = studio_preview_products.enrich_preview_payload(
+            payload, business_type=business_type, model_category=model_category)
+        demo_info = dict(supplemented["demo_products"])
+        if enriched["demo_content"] and not demo_info["demo_count"]:
+            demo_info["message"] = (
+                "Contenus de démonstration : ni publiés ni commandables.")
+        preview = {**preview, "demo_products": demo_info}
     except HTTPException as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail, headers=PRIVATE_PREVIEW_HEADERS)
     except Exception as exc:
@@ -27303,7 +27309,7 @@ async def generate_ecommerce_site_theme_ai(
     if selected_access and not selected_access.get("can_choose"):
         raise HTTPException(status_code=403, detail={
             "code": "studio_premium_locked" if selected_access.get("tier") == "premium" else "model_unavailable",
-            "message": "Le modèle adapté à votre demande est premium et verrouillé. Ouvrez son aperçu dans le Studio ; déblocage par achat puis abonnement, prix à déterminer.",
+            "message": "Le modèle adapté à votre demande est premium et bientôt disponible. Ouvrez son aperçu dans le Studio.",
             "access": selected_access,
         })
 
