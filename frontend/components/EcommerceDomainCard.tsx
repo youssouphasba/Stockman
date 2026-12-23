@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Linking, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../contexts/ThemeContext';
@@ -170,6 +170,38 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
     );
   }
 
+  const dnsInstructionsText = (() => {
+    if (!records.length) return '';
+    const domainName = site.custom_domain || siteHost;
+    return [
+      `Bonjour, voici les réglages DNS à ajouter pour connecter le nom de domaine ${domainName} à ma boutique Stockman :`,
+      '',
+      ...records.map((r, i) => `${i + 1}. Type : ${r.type} | Nom : ${r.name} | Valeur : ${r.value} (${recordPurpose(r, site)})`),
+      '',
+      'Merci de supprimer les anciens enregistrements A, AAAA ou CNAME sur ces mêmes noms si présents.',
+    ].join('\n');
+  })();
+
+  async function shareDnsInstructions() {
+    if (!dnsInstructionsText) return;
+    try {
+      await Share.share({ message: dnsInstructionsText });
+    } catch {
+      await Clipboard.setStringAsync(dnsInstructionsText);
+      onFeedback('Instructions DNS copiées : vous pouvez les envoyer à votre technicien.', 'success');
+    }
+  }
+
+  async function shareDnsWhatsapp() {
+    if (!dnsInstructionsText) return;
+    const url = `https://wa.me/?text=${encodeURIComponent(dnsInstructionsText)}`;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      await shareDnsInstructions();
+    }
+  }
+
   const recordsBlock = (
     <View style={{ gap: Spacing.sm }}>
       {records.map((record) => (
@@ -288,6 +320,18 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
         <View style={{ gap: Spacing.sm }}>
           <Text style={[styles.settingLabel, { fontWeight: '700' }]}>{t('ecommerce_domain.enregistrements_a_creer_chez_votre_fournisseur')}</Text>
           {recordsBlock}
+          {records.length > 0 && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
+              <TouchableOpacity accessibilityRole="button" style={[styles.syncButton, { flex: 1, minHeight: 42 }]} onPress={() => void shareDnsWhatsapp()}>
+                <Ionicons name="logo-whatsapp" size={16} color={colors.success} />
+                <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>Envoyer par WhatsApp</Text>
+              </TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" style={[styles.syncButton, { flex: 1, minHeight: 42 }]} onPress={() => void shareDnsInstructions()}>
+                <Ionicons name="share-outline" size={16} color={colors.primary} />
+                <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>Partager au technicien</Text>
+              </TouchableOpacity>
+            </View>
+          )}
           <Text style={[styles.settingDesc, { fontWeight: '700', color: colors.text }]}>{t('ecommerce_domain.ou_faire_ces_reglages')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel={t('ecommerce_domain.fournisseur_du_domaine')}>
             {DNS_PROVIDERS.map((item) => {

@@ -268,7 +268,7 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
             <CheckCircle2 size={56} className="text-green-400" />
             <h2 className="text-2xl font-bold text-white">Compte créé</h2>
             <p className="text-slate-400 text-sm">
-              Votre compte Enterprise est créé. Vérifiez maintenant votre email pour débloquer l&apos;accès web.
+              Votre boutique Stockman est créée. Vérifiez maintenant votre email pour débloquer l&apos;accès web.
             </p>
             <button onClick={onClose} className="btn-primary w-full py-3 rounded-xl mt-2">
               Continuer
@@ -305,9 +305,9 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
               <span className="text-xs font-bold bg-primary/20 text-primary px-3 py-1 rounded-full">
                 {trialMonths === 1 ? '1 mois gratuit' : `${trialMonths} mois gratuits`} - sans carte bancaire
               </span>
-              <h2 className="text-xl font-bold text-white mt-3">Créer mon compte Enterprise</h2>
+              <h2 className="text-xl font-bold text-white mt-3">Créer ma boutique Stockman</h2>
               <p className="text-slate-400 text-sm mt-1">
-                Pilotez vos boutiques, vos équipes et vos indicateurs depuis le web.
+                Essai gratuit complet, sans carte bancaire. Choisissez votre formule (Starter, Pro ou Enterprise) quand vous voulez.
               </p>
             </div>
 
@@ -660,7 +660,7 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
                     <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     Création en cours...
                   </span>
-                ) : 'Créer mon compte Enterprise'}
+                ) : 'Créer ma boutique'}
               </button>
               <p className="text-xs text-slate-400 text-center leading-relaxed">En créant votre compte, vous recevrez sur WhatsApp les messages Stockman Pro liés à votre compte et à l’aide au démarrage. Répondez STOP à tout moment pour ne plus les recevoir.</p>
               <p className="text-xs text-slate-400 text-center pt-1">

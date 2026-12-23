@@ -4,7 +4,7 @@
 // Mêmes règles que la carte mobile (lib/ecommerceDomain.ts) ; le serveur vérifie chaque opération.
 import { useFeedback } from './ui/Feedback';
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Clock, Copy, ExternalLink, Globe, Info, Link2, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, Clock, Copy, ExternalLink, Globe, Info, Link2, MessageCircle, RefreshCw, Trash2 } from 'lucide-react';
 import { ecommerce as ecommerceApi, type EcommerceSite } from '../services/api';
 import DomainPurchasePanel from './DomainPurchasePanel';
 import {
@@ -144,6 +144,34 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
                 </div>
             </div>
         );
+    }
+
+    const dnsInstructionsText = (() => {
+        if (!records.length) return '';
+        const domainName = site.custom_domain || siteHost;
+        const lines = [
+            `Bonjour, voici les réglages DNS à ajouter pour connecter le nom de domaine ${domainName} à ma boutique Stockman :`,
+            '',
+            ...records.map((r, i) => `${i + 1}. Type : ${r.type} | Nom : ${r.name} | Valeur : ${r.value} (${recordPurpose(r, site)})`),
+            '',
+            'Merci de supprimer les anciens enregistrements A, AAAA ou CNAME sur ces mêmes noms si présents.',
+        ];
+        return lines.join('\n');
+    })();
+
+    async function copyDnsInstructions() {
+        if (!dnsInstructionsText) return;
+        try {
+            await navigator.clipboard.writeText(dnsInstructionsText);
+            onNotice('success', 'Instructions DNS copiées : vous pouvez les envoyer à votre technicien.');
+        } catch {
+            onNotice('error', 'Impossible de copier les instructions.');
+        }
+    }
+
+    function shareDnsWhatsapp() {
+        if (!dnsInstructionsText) return;
+        window.open(`https://wa.me/?text=${encodeURIComponent(dnsInstructionsText)}`, '_blank', 'noopener,noreferrer');
     }
 
     const recordTable = (
@@ -287,7 +315,19 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
 
             {state !== 'not_connected' && state !== 'active' && (
                 <div className="mt-5 space-y-4">
-                    <p className="text-sm font-black text-white">Enregistrements à créer chez votre fournisseur</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-black text-white">Enregistrements à créer chez votre fournisseur</p>
+                        {records.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                                <button type="button" className={smallButton} onClick={() => void copyDnsInstructions()}>
+                                    <Copy size={14} aria-hidden="true" />Copier pour mon technicien
+                                </button>
+                                <button type="button" className={smallButton} onClick={shareDnsWhatsapp}>
+                                    <MessageCircle size={14} aria-hidden="true" />Envoyer par WhatsApp
+                                </button>
+                            </div>
+                        )}
+                    </div>
                     {recordTable}
                     <div>
                         <p className="text-sm font-bold text-white">Où faire ces réglages ?</p>

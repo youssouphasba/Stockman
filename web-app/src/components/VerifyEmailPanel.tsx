@@ -19,6 +19,18 @@ export default function VerifyEmailPanel({ user, onVerified, onLogout }: Props) 
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [cooldown, setCooldown] = useState(0);
+  const [pendingDomain] = useState<{ kind: 'buy' | 'connect'; domain: string } | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const connect = (sessionStorage.getItem('stockman_connect_domain') || '').trim();
+      if (connect) return { kind: 'connect', domain: connect };
+      const buy = (sessionStorage.getItem('stockman_pending_domain') || '').trim();
+      if (buy) return { kind: 'buy', domain: buy };
+    } catch {
+      // Ignore storage errors
+    }
+    return null;
+  });
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -77,6 +89,17 @@ export default function VerifyEmailPanel({ user, onVerified, onLogout }: Props) 
           <p className="text-slate-400 text-sm leading-6">
             {t('verify_email_web.instructions', { email: user.email })}
           </p>
+          {pendingDomain && (
+            <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs text-slate-200 text-left">
+              <span className="font-semibold text-primary">
+                {pendingDomain.kind === 'connect' ? 'Domaine à connecter : ' : 'Domaine choisi : '}
+              </span>
+              <span className="font-bold text-white">{pendingDomain.domain}</span>
+              <span className="block mt-1 text-slate-300">
+                Plus qu&apos;une étape : validez votre code pour accéder directement à la configuration de votre domaine.
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="space-y-4">

@@ -11,13 +11,21 @@ L'adresse Stockman reste toujours active, même quand un nom de domaine est conn
 
 ## Connecter son propre nom de domaine
 
-Le commerçant doit d'abord posséder le domaine, acheté chez un fournisseur (OVHcloud, GoDaddy, Namecheap, Cloudflare ou autre). La carte du domaine se trouve dans Paramètres > Site e-commerce (Boutique en ligne sur mobile Starter), rubrique « Nom de domaine ». Tous les abonnements la gèrent depuis l'application mobile ; sur le web, la gestion est réservée à Enterprise, et Starter et Pro y voient seulement l'état du domaine.
+Le commerçant peut connecter un domaine qu'il possède déjà (acheté chez OVHcloud, GoDaddy, Namecheap, Cloudflare ou autre). La carte du domaine se trouve dans **Réglages > Boutique en ligne > Nom de domaine** (sur l'application mobile et sur `app.stockman.pro`). Tous les abonnements actifs (**Starter**, **Pro** et **Enterprise**) peuvent acheter, connecter, vérifier et retirer leur nom de domaine depuis l'application mobile **et** depuis le web.
 
-1. Saisir le domaine, sans `https://`, puis toucher « Connecter ce domaine ». Avec `senlab.com` (ou `www.senlab.com`), le site s'ouvrira sur `www.senlab.com` et `senlab.com` y redirigera. Un sous-domaine comme `boutique.senlab.com` est aussi accepté : il est alors connecté seul.
-2. Chez le fournisseur du domaine, dans la gestion DNS, créer les enregistrements affichés par Stockman. Pour `senlab.com`, il y en a deux : un CNAME nommé `www` vers la valeur indiquée, et un enregistrement A nommé `@` vers l'adresse IP indiquée. Chaque valeur se copie avec le bouton « Copier ». Il faut supprimer les anciens enregistrements A, AAAA ou CNAME sur ces mêmes noms. Certains fournisseurs demandent le nom complet (`www.senlab.com`) au lieu du nom court (`www`).
-3. Revenir dans Stockman et toucher « Vérifier maintenant ». La prise en compte des enregistrements prend en général quelques minutes, parfois jusqu'à 48 heures. Tant que le domaine attend, une vérification se fait aussi à chaque ouverture de la carte.
+1. Saisir le domaine, sans `https://`, puis cliquer sur **« Connecter ce domaine »** (ou **« Connecter automatiquement »** si le fournisseur supporte Domain Connect, pour un branchement en 1 clic sans saisir les DNS à la main). Avec `senlab.com` (ou `www.senlab.com`), le site s'ouvrira sur `www.senlab.com` et `senlab.com` y redirigera. Un sous-domaine comme `boutique.senlab.com` est aussi accepté : il est alors connecté seul.
+2. Si la connexion manuelle est utilisée, créer chez le fournisseur DNS les enregistrements affichés par Stockman. Pour `senlab.com`, il y en a deux : un CNAME nommé `www` vers la valeur indiquée, et un enregistrement A nommé `@` vers l'adresse IP indiquée. Chaque valeur se copie avec le bouton « Copier », et les boutons **« Envoyer par WhatsApp »** / **« Copier pour mon technicien »** permettent de transmettre en 1 clic l'ensemble des réglages à un informaticien. Il faut supprimer les anciens enregistrements A, AAAA ou CNAME sur ces mêmes noms. Certains fournisseurs demandent le nom complet (`www.senlab.com`) au lieu du nom court (`www`).
+3. Revenir dans Stockman et toucher **« Vérifier maintenant »**. La prise en compte des enregistrements prend en général quelques minutes, parfois jusqu'à 48 heures. Tant que le domaine attend, une vérification se fait aussi à chaque ouverture de la carte.
 
 Le site ne passe sur le domaine qu'une fois tout prêt ; jusque-là, il reste servi à l'adresse Stockman.
+
+## Acheter un nom de domaine directement dans Stockman
+
+Depuis `stockman.pro` (barre de recherche de domaine) ou directement dans **Réglages > Boutique en ligne > Nom de domaine** (mobile et web, pour Starter, Pro et Enterprise) :
+
+1. Rechercher un nom de domaine : Stockman affiche en temps réel l'adresse gratuite `.stockman.pro`, la disponibilité des extensions (`.com`, `.fr`, `.sn`, `.com.sn`, `.net`, `.org`, `.shop`) et des suggestions libres si le nom est déjà pris.
+2. Sur `stockman.pro`, un clic sur un domaine ouvre une fenêtre de choix : **« Oui, me connecter »** (pour un compte Starter, Pro ou Enterprise existant) ou **« Non, créer ma boutique »** (essai gratuit sans carte). Le domaine choisi est conservé automatiquement jusqu'à l'écran **Nom de domaine**.
+3. Lorsque la vente est ouverte pour le pays et l'extension, le prix transparent s'affiche dans la devise locale (FCFA au Sénégal et en zone UEMOA/CEMAC, EUR en Europe, USD aux États-Unis, etc.). Après confirmation des coordonnées du titulaire et paiement, Stockman enregistre le domaine au nom du commerçant, configure les DNS et active le certificat HTTPS automatiquement. Pour les extensions `.sn`, une validation de conformité est effectuée avant facturation.
 
 ## États affichés
 
