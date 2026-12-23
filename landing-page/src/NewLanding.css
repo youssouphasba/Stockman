@@ -314,3 +314,127 @@ body,
   background: #0d204a;
   color: #fff8ea !important;
 }
+.da button.da-domain-pick,
+.da button.da-domain-connect {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.da-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(13, 32, 74, 0.62);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.da-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  background: #fffdf8;
+  border: 1.5px solid rgba(13, 32, 74, 0.14);
+  border-radius: 24px;
+  padding: 28px 24px 24px;
+  box-shadow: 0 24px 60px rgba(13, 32, 74, 0.28);
+  color: #0d204a;
+}
+.da-modal-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(13, 32, 74, 0.15);
+  background: #fff8ea;
+  color: #0d204a;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.da-modal-close:hover {
+  background: #0d204a;
+  color: #fff8ea;
+}
+.da-modal-domain {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: #fff3d6;
+  border: 1px solid rgba(217, 155, 43, 0.45);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+.da-modal-domain span {
+  color: #6b4e16;
+  font-weight: 600;
+}
+.da-modal-domain strong {
+  color: #0d204a;
+  font-weight: 800;
+}
+.da-modal-card h3 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  line-height: 1.25;
+  color: #0d204a;
+}
+.da-modal-card p {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #475569;
+}
+.da-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.da a.da-modal-btn,
+.da-modal-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  text-align: center;
+  box-sizing: border-box;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.da a.da-modal-btn.is-primary,
+.da-modal-btn.is-primary {
+  background: #0d204a;
+  color: #fff8ea !important;
+  border: 1.5px solid #0d204a;
+}
+.da a.da-modal-btn.is-primary:hover,
+.da-modal-btn.is-primary:hover {
+  background: #1a356e;
+  color: #ffffff !important;
+}
+.da a.da-modal-btn.is-secondary,
+.da-modal-btn.is-secondary {
+  background: #e5a336;
+  color: #0d204a !important;
+  border: 1.5px solid #e5a336;
+}
+.da a.da-modal-btn.is-secondary:hover,
+.da-modal-btn.is-secondary:hover {
+  background: #d49022;
+  border-color: #d49022;
+  color: #0d204a !important;
+}

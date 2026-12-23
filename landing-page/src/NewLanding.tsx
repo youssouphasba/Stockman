@@ -52,6 +52,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
   const [domainResults, setDomainResults] = useState<PublicDomainResult[]>([]);
   const [domainLoading, setDomainLoading] = useState(false);
   const [domainError, setDomainError] = useState<string | null>(null);
+  const [domainChoice, setDomainChoice] = useState<{ domain: string; mode: 'buy' | 'connect' } | null>(null);
   const [type, setType] = useState('Épicerie');
   const [featureTab, setFeatureTab] = useState<'retail' | 'restaurant'>('retail');
   const [activeShot, setActiveShot] = useState<number>(0);
@@ -109,6 +110,15 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, [openModel, type]);
+
+  useEffect(() => {
+    if (!domainChoice) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDomainChoice(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [domainChoice]);
 
   useEffect(() => {
     if (openModel !== null && lightboxScrollRef.current) {
@@ -304,7 +314,6 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
                 : item.available === false
                   ? 'is-taken'
                   : 'is-unknown';
-            const signupHref = `${ENTERPRISE_SIGNUP_URL}&domain=${encodeURIComponent(item.domain)}`;
             return (
               <li key={item.domain} className={`da-domain-row ${stateClass}`}>
                 <div className="da-domain-name">
@@ -318,17 +327,24 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
                   {item.free ? (
                     <>
                       <span className="da-domain-status">{t('new_landing.domain.free_badge', 'Inclus gratuitement')}</span>
-                      <a className="da-domain-pick" href={signupHref}>{t('new_landing.domain.pick_free', 'Utiliser')}</a>
+                      <button
+                        type="button"
+                        className="da-domain-pick"
+                        onClick={() => setDomainChoice({ domain: item.domain, mode: 'buy' })}
+                      >
+                        {t('new_landing.domain.pick_free', 'Utiliser')}
+                      </button>
                     </>
                   ) : item.available === false ? (
                     <>
                       <span className="da-domain-status">{t('new_landing.domain.taken', 'Ce domaine n’est plus disponible.')}</span>
-                      <a
+                      <button
+                        type="button"
                         className="da-domain-connect"
-                        href={`${ENTERPRISE_SIGNUP_URL.split('?')[0]}?connect_domain=${encodeURIComponent(item.domain)}`}
+                        onClick={() => setDomainChoice({ domain: item.domain, mode: 'connect' })}
                       >
                         {t('new_landing.domain.connect_mine', 'Il vous appartient ? Connecter →')}
-                      </a>
+                      </button>
                     </>
                   ) : item.available === true ? (
                     <>
@@ -337,11 +353,15 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
                           ? `${formatDomainPrice(item.quote.total, item.quote.currency)} / ${t('new_landing.domain.year', 'an')}`
                           : t('new_landing.domain.available_soon', 'Disponible · bientôt achetable')}
                       </span>
-                      <a className="da-domain-pick" href={signupHref}>
+                      <button
+                        type="button"
+                        className="da-domain-pick"
+                        onClick={() => setDomainChoice({ domain: item.domain, mode: 'buy' })}
+                      >
                         {item.purchasable
                           ? t('new_landing.domain.pick_buy', 'Choisir')
                           : t('new_landing.domain.pick_reserve', 'Créer ma boutique')}
-                      </a>
+                      </button>
                     </>
                   ) : (
                     <span className="da-domain-status">{t('new_landing.domain.check_unavailable', 'Statut indisponible')}</span>
@@ -689,6 +709,59 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
       </section>
 
       <SiteFooter countryCode={normalizedCountry} onCountryChange={setCountryCode} />
+
+      {domainChoice && (() => {
+        const paramKey = domainChoice.mode === 'connect' ? 'connect_domain' : 'domain';
+        const encoded = encodeURIComponent(domainChoice.domain);
+        const appBase = ENTERPRISE_SIGNUP_URL.split('?')[0];
+        const loginHref = `${appBase}?${paramKey}=${encoded}`;
+        const signupHref = `${ENTERPRISE_SIGNUP_URL}&${paramKey}=${encoded}`;
+        return (
+          <div
+            className="da-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="da-domain-modal-title"
+            onClick={() => setDomainChoice(null)}
+          >
+            <div className="da-modal-card" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className="da-modal-close"
+                aria-label={t('new_landing.close', 'Fermer')}
+                onClick={() => setDomainChoice(null)}
+              >
+                ×
+              </button>
+              <div className="da-modal-domain">
+                <span>
+                  {domainChoice.mode === 'connect'
+                    ? t('new_landing.domain.modal_connect_label', 'Domaine à connecter')
+                    : t('new_landing.domain.modal_selected_label', 'Domaine choisi')}
+                </span>
+                <strong>{domainChoice.domain}</strong>
+              </div>
+              <h3 id="da-domain-modal-title">
+                {t('new_landing.domain.modal_title', 'Avez-vous déjà un compte Stockman ?')}
+              </h3>
+              <p>
+                {t(
+                  'new_landing.domain.modal_desc',
+                  'Choisissez comment continuer. Votre domaine sera conservé automatiquement après connexion ou inscription.'
+                )}
+              </p>
+              <div className="da-modal-actions">
+                <a className="da-modal-btn is-primary" href={loginHref}>
+                  {t('new_landing.domain.modal_login', 'Oui, me connecter')}
+                </a>
+                <a className="da-modal-btn is-secondary" href={signupHref}>
+                  {t('new_landing.domain.modal_signup', 'Non, créer ma boutique')}
+                </a>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
