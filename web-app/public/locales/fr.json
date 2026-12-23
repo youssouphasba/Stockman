@@ -3112,7 +3112,19 @@
     "languages": {
       "fr": "Français",
       "en": "English",
-      "wo": "Wolof"
+      "wo": "Wolof",
+      "es": "Español",
+      "pt": "Português",
+      "de": "Deutsch",
+      "it": "Italiano",
+      "ar": "العربية",
+      "ff": "Pulaar",
+      "tr": "Türkçe",
+      "ru": "Русский",
+      "zh": "中文",
+      "hi": "हिन्दी",
+      "pl": "Polski",
+      "ro": "Română"
     },
     "currencies": {
       "XOF": "XOF - CFA BCEAO",

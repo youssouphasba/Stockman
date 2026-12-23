@@ -14,6 +14,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import * as Localization from 'expo-localization';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../services/i18n';
@@ -127,7 +128,16 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
-  const [selectedCountry, setSelectedCountry] = useState<Country>(COUNTRIES[0]);
+  const [selectedCountry, setSelectedCountry] = useState<Country>(() => {
+    try {
+      const region = Localization.getLocales?.()?.[0]?.regionCode?.toUpperCase();
+      if (region) {
+        const match = COUNTRIES.find((c) => c.code.toUpperCase() === region);
+        if (match) return match;
+      }
+    } catch {}
+    return COUNTRIES[0];
+  });
   const [showCountryModal, setShowCountryModal] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
   const [businessType, setBusinessType] = useState('');
@@ -252,6 +262,7 @@ export default function RegisterScreen() {
         '',
         formStartedAt,
         storeName.trim(),
+        (i18n.language || 'fr').split('-')[0].toLowerCase(),
       );
 
       if (registeredUser.required_verification === 'email' && !registeredUser.can_access_app) {

@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Spacing, BorderRadius, FontSize } from '../constants/theme';
 import { useTheme } from '../contexts/ThemeContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { settings as settingsApi } from '../services/api';
 import KeyboardOverlay from './KeyboardOverlay';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -35,10 +36,10 @@ const LANGUAGES: Language[] = [
     { code: 'pl', name: 'Polski', badge: 'PL' },
     { code: 'ro', name: 'Română', badge: 'RO' },
     { code: 'tr', name: 'Türkçe', badge: 'TR' },
-    { code: 'ar', name: 'Arabe', badge: 'AR' },
-    { code: 'ru', name: 'Russe', badge: 'RU' },
-    { code: 'zh', name: 'Chinois', badge: 'ZH' },
-    { code: 'hi', name: 'Hindi', badge: 'HI' },
+    { code: 'ar', name: 'العربية', badge: 'AR' },
+    { code: 'ru', name: 'Русский', badge: 'RU' },
+    { code: 'zh', name: '中文', badge: 'ZH' },
+    { code: 'hi', name: 'हिन्दी', badge: 'HI' },
 ];
 
 interface LanguagePickerModalProps {
@@ -57,6 +58,7 @@ const LanguagePickerModal: React.FC<LanguagePickerModalProps> = ({ visible, onCl
             await i18n.changeLanguage(code);
             await AsyncStorage.setItem('user-language', code);
             await AsyncStorage.setItem('user-language-manual', 'true');
+            void settingsApi.update({ language: code }).catch(() => {});
         } catch (error) {
             console.error('Error saving manual language:', error);
         }

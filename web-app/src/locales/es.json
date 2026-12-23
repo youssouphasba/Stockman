@@ -2521,5 +2521,24 @@
     "state_cancelled": "Expédition annulée",
     "state_exception": "Incident de livraison : vérifiez le suivi",
     "state_returned": "Colis retourné"
+  },
+  "settings_workspace": {
+    "languages": {
+      "fr": "Français",
+      "en": "English",
+      "es": "Español",
+      "pt": "Português",
+      "de": "Deutsch",
+      "it": "Italiano",
+      "ar": "العربية",
+      "wo": "Wolof",
+      "ff": "Pulaar",
+      "tr": "Türkçe",
+      "ru": "Русский",
+      "zh": "中文",
+      "hi": "हिन्दी",
+      "pl": "Polski",
+      "ro": "Română"
+    }
   }
 }

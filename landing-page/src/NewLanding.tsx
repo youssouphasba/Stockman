@@ -1,12 +1,40 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import SEO from './components/SEO';
-import { detectBrowserCountryCode, fetchPublicPricing } from './utils/pricing';
+import { detectBrowserCountryCode, fetchPublicPricing, type PublicPricingResponse } from './utils/pricing';
 import { APP_LOGIN_URL, ENTERPRISE_SIGNUP_URL, LANDING_DEMO_PATH, MOBILE_APP_URL } from './data/marketing';
 import './NewLanding.css';
 
-type Country = 'FR' | 'SN';
 type LandingPageKind = 'home' | 'features' | 'site' | 'domains' | 'not-found';
+
+const LANDING_LANGUAGES = [
+  { code: 'fr', label: 'Français' },
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Español' },
+  { code: 'pt', label: 'Português' },
+  { code: 'de', label: 'Deutsch' },
+  { code: 'it', label: 'Italiano' },
+  { code: 'ar', label: 'العربية' },
+  { code: 'wo', label: 'Wolof' },
+  { code: 'ff', label: 'Pulaar' },
+  { code: 'tr', label: 'Türkçe' },
+  { code: 'ru', label: 'Русский' },
+  { code: 'zh', label: '中文' },
+  { code: 'hi', label: 'हिन्दी' },
+  { code: 'pl', label: 'Polski' },
+  { code: 'ro', label: 'Română' },
+] as const;
+
+const REGION_OPTIONS = [
+  { code: 'SN', label: 'Sénégal (FCFA)' },
+  { code: 'CI', label: 'Côte d’Ivoire (FCFA)' },
+  { code: 'CM', label: 'Cameroun (FCFA)' },
+  { code: 'GN', label: 'Guinée (GNF)' },
+  { code: 'FR', label: 'France (EUR)' },
+  { code: 'BE', label: 'Belgique (EUR)' },
+  { code: 'US', label: 'International (EUR)' },
+] as const;
 
 const MODELS: Record<string, [string, string][]> = {
   'Épicerie': [['Halle Verte', 'epicerie-halle'], ['Marché Soleil', 'epicerie-soleil'], ['Fine', 'epicerie-fine'], ['Quartier', 'epicerie-quartier'], ['Panier', 'epicerie-panier']],
@@ -25,97 +53,13 @@ const MODELS: Record<string, [string, string][]> = {
   'Traiteur': [['Banquet', 'traiteur-banquet'], ['Événement', 'traiteur-evenement'], ['Plateaux', 'traiteur-plateaux'], ['Chef à Domicile', 'traiteur-chef'], ['Devis et Menus', 'traiteur-devis']],
 };
 
-const PLAN_CATALOG = [
-  {
-    id: 'starter' as const,
-    name: 'Starter',
-    fallbackPrice: { FR: '6,99 €', SN: '2 500 FCFA' },
-    summary: 'Application mobile complète pour démarrer.',
-    perks: [
-      '1 point de vente',
-      '1 utilisateur',
-      'Stock, ventes et alertes',
-      'Site internet inclus, modèles basiques',
-    ],
-    href: '/app',
-    external: false,
-    cta: 'Démarrer sur mobile',
-  },
-  {
-    id: 'pro' as const,
-    name: 'Pro',
-    fallbackPrice: { FR: '9,99 €', SN: '4 900 FCFA' },
-    summary: 'En plus de Starter :',
-    perks: [
-      'Jusqu’à 2 boutiques',
-      'Site internet inclus, modèles basiques',
-      'Jusqu’à 5 utilisateurs avec permissions par rôle',
-      'Audit des doublons dans le catalogue existant',
-      'Détection des anomalies de gestion',
-    ],
-    href: '/app',
-    external: false,
-    cta: 'Essayer Pro sur mobile',
-  },
-  {
-    id: 'enterprise' as const,
-    name: 'Enterprise',
-    fallbackPrice: { FR: '14,99 €', SN: '9 900 FCFA' },
-    summary: 'Recommandé — en plus de Starter :',
-    perks: [
-      'Site internet personnalisable inclus',
-      'Modèles premium du Studio',
-      'Boutiques et points de vente illimités',
-      'Utilisateurs illimités et permissions par rôle',
-      'Gestion complète depuis le back-office web',
-      'CRM, suivi financier et analyses sur le web',
-      'Gestion des emplacements de stockage',
-      'Alertes de saisonnalité et suggestions de prix',
-      'Assistance prioritaire et accompagnement au déploiement',
-    ],
-    href: ENTERPRISE_SIGNUP_URL,
-    external: true,
-    cta: 'Découvrir Enterprise',
-  },
-] as const;
-
-const PAGE_SEO: Record<LandingPageKind, { title: string; description: string; url: string }> = {
-  home: {
-    title: 'Stockman - Maîtrisez votre commerce, stock, ventes et boutique',
-    description: 'Stockman gère stock, ventes, clients et dettes, même hors ligne, avec site boutique gratuit inclus. Essai gratuit sans carte bancaire.',
-    url: 'https://stockman.pro',
-  },
-  features: {
-    title: 'Fonctionnalités Stockman - Stock, Caisse, Factures, Restaurant & IA',
-    description: 'Découvrez toutes les fonctionnalités de Stockman : gestion de stock, caisse hors ligne, dettes clients, comptabilité, mode restaurant et boutique en ligne.',
-    url: 'https://stockman.pro/fonctionnalites',
-  },
-  site: {
-    title: 'Votre site e-commerce gratuit inclus - Modèles Stockman par métier',
-    description: 'Explorez nos modèles de boutique en ligne par métier (épicerie, mode, pharmacie, restaurant, électronique, bambinerie) synchronisés avec votre stock.',
-    url: 'https://stockman.pro/site-gratuit',
-  },
-  domains: {
-    title: 'Votre nom de domaine à votre nom - Stockman',
-    description: 'Adresse stockman.pro gratuite incluse, connexion de votre domaine existant et achat de domaine .com, .fr ou .sn avec branchement et HTTPS automatiques.',
-    url: 'https://stockman.pro/domaines',
-  },
-  'not-found': {
-    title: 'Page introuvable - Stockman',
-    description: 'La page demandée est introuvable. Revenez à l’accueil de Stockman.',
-    url: 'https://stockman.pro',
-  },
-};
-
-const FAQ_ITEMS = [
-  ['Est-ce que Stockman fonctionne vraiment sans connexion ?', 'Oui. Vous pouvez encaisser, gérer votre stock et enregistrer vos ventes hors ligne sur mobile ; tout se synchronise automatiquement dès que le réseau revient.'],
-  ['Le site de ma boutique est-il vraiment inclus ?', 'Oui. Chaque boutique dispose gratuitement de son adresse nom.stockman.pro synchronisée en temps réel avec son stock réel.'],
-  ['Puis-je utiliser mon propre nom de domaine ?', 'Oui. Vous pouvez brancher un domaine que vous possédez déjà (avec guide pas à pas) et bientôt acheter directement votre .com, .fr ou .sn à votre nom.'],
-  ['Faut-il une carte bancaire pour l’essai gratuit ?', 'Non. Vous testez librement sans carte bancaire et vous choisissez votre formule uniquement si Stockman vous convient.'],
-] as const;
+const WAEMU_COUNTRIES = new Set(['SN', 'CI', 'ML', 'BF', 'NE', 'TG', 'BJ', 'GW']);
+const EUROPE_COUNTRIES = new Set(['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'CH', 'GB']);
 
 export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }) {
-  const [country, setCountry] = useState<Country>(() => detectBrowserCountryCode() === 'SN' ? 'SN' : 'FR');
+  const { t, i18n } = useTranslation();
+  const [countryCode, setCountryCode] = useState<string>(() => detectBrowserCountryCode());
+  const [pricing, setPricing] = useState<PublicPricingResponse | null>(null);
   const [domain, setDomain] = useState('');
   const [searched, setSearched] = useState('');
   const [type, setType] = useState('Épicerie');
@@ -125,22 +69,18 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
   const [menuOpen, setMenuOpen] = useState(false);
   const lightboxScrollRef = useRef<HTMLDivElement>(null);
   const [trialMonths, setTrialMonths] = useState<number>(1);
-  const [livePrices, setLivePrices] = useState<Partial<Record<'starter' | 'pro' | 'enterprise', string>>>({});
+
+  const activeLang = (i18n.resolvedLanguage || i18n.language || 'fr').split('-')[0].toLowerCase();
 
   useEffect(() => {
     let active = true;
-    fetchPublicPricing(country)
-      .then((pricing) => {
-        if (!active || !pricing?.plans) return;
-        setLivePrices({
-          starter: pricing.plans.starter?.display_price,
-          pro: pricing.plans.pro?.display_price,
-          enterprise: pricing.plans.enterprise?.display_price,
-        });
+    fetchPublicPricing(countryCode)
+      .then((res) => {
+        if (active && res) setPricing(res);
       })
       .catch(() => undefined);
     return () => { active = false; };
-  }, [country]);
+  }, [countryCode]);
 
   useEffect(() => {
     let active = true;
@@ -200,28 +140,140 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
       .replace(/^-|-$/g, '');
   }, [searched]);
 
-  const fr = country === 'FR';
-  const trialLabel = trialMonths === 1 ? '1 mois' : `${trialMonths} mois`;
-  const seo = PAGE_SEO[page] || PAGE_SEO.home;
+  const normalizedCountry = (countryCode || 'FR').toUpperCase();
+  const isSenegal = normalizedCountry === 'SN';
+  const isWaemu = WAEMU_COUNTRIES.has(normalizedCountry);
+  const isEurope = EUROPE_COUNTRIES.has(normalizedCountry);
+  const trialLabel = trialMonths === 1
+    ? t('new_landing.trial_one_month', '1 mois')
+    : t('new_landing.trial_months', '{{count}} mois', { count: trialMonths });
+
+  const planCatalog = useMemo(() => ([
+    {
+      id: 'starter' as const,
+      name: 'Starter',
+      price: pricing?.plans?.starter?.display_price || (isWaemu ? '2 500 FCFA' : '6,99 €'),
+      summary: t('new_landing.plans.starter_summary', 'Application mobile complète pour démarrer.'),
+      perks: [
+        t('new_landing.plans.starter_p1', '1 point de vente'),
+        t('new_landing.plans.starter_p2', '1 utilisateur'),
+        t('new_landing.plans.starter_p3', 'Stock, ventes et alertes'),
+        t('new_landing.plans.starter_p4', 'Site internet inclus, modèles basiques'),
+      ],
+      href: '/app',
+      external: false,
+      cta: t('new_landing.plans.starter_cta', 'Démarrer sur mobile'),
+    },
+    {
+      id: 'pro' as const,
+      name: 'Pro',
+      price: pricing?.plans?.pro?.display_price || (isWaemu ? '4 900 FCFA' : '9,99 €'),
+      summary: t('new_landing.plans.pro_summary', 'En plus de Starter :'),
+      perks: [
+        t('new_landing.plans.pro_p1', 'Jusqu’à 2 boutiques'),
+        t('new_landing.plans.pro_p2', 'Site internet inclus, modèles basiques'),
+        t('new_landing.plans.pro_p3', 'Jusqu’à 5 utilisateurs avec permissions par rôle'),
+        t('new_landing.plans.pro_p4', 'Audit des doublons dans le catalogue existant'),
+        t('new_landing.plans.pro_p5', 'Détection des anomalies de gestion'),
+      ],
+      href: '/app',
+      external: false,
+      cta: t('new_landing.plans.pro_cta', 'Essayer Pro sur mobile'),
+    },
+    {
+      id: 'enterprise' as const,
+      name: 'Enterprise',
+      price: pricing?.plans?.enterprise?.display_price || (isWaemu ? '9 900 FCFA' : '14,99 €'),
+      summary: t('new_landing.plans.enterprise_summary', 'Recommandé — en plus de Starter :'),
+      perks: [
+        t('new_landing.plans.enterprise_p1', 'Site internet personnalisable inclus'),
+        t('new_landing.plans.enterprise_p2', 'Modèles premium du Studio'),
+        t('new_landing.plans.enterprise_p3', 'Boutiques et points de vente illimités'),
+        t('new_landing.plans.enterprise_p4', 'Utilisateurs illimités et permissions par rôle'),
+        t('new_landing.plans.enterprise_p5', 'Gestion complète depuis le back-office web'),
+        t('new_landing.plans.enterprise_p6', 'CRM, suivi financier et analyses sur le web'),
+        t('new_landing.plans.enterprise_p7', 'Gestion des emplacements de stockage'),
+        t('new_landing.plans.enterprise_p8', 'Alertes de saisonnalité et suggestions de prix'),
+        t('new_landing.plans.enterprise_p9', 'Assistance prioritaire et accompagnement au déploiement'),
+      ],
+      href: ENTERPRISE_SIGNUP_URL,
+      external: true,
+      cta: t('new_landing.plans.enterprise_cta', 'Découvrir Enterprise'),
+    },
+  ]), [isWaemu, pricing, t]);
+
+  const seoMap: Record<LandingPageKind, { title: string; description: string; url: string }> = {
+    home: {
+      title: t('new_landing.seo.home_title', 'Stockman - Maîtrisez votre commerce, stock, ventes et boutique'),
+      description: t('new_landing.seo.home_desc', 'Stockman gère stock, ventes, clients et dettes, même hors ligne, avec site boutique gratuit inclus. Essai gratuit sans carte bancaire.'),
+      url: 'https://stockman.pro',
+    },
+    features: {
+      title: t('new_landing.seo.features_title', 'Fonctionnalités Stockman - Stock, Caisse, Factures, Restaurant & IA'),
+      description: t('new_landing.seo.features_desc', 'Découvrez toutes les fonctionnalités de Stockman : gestion de stock, caisse hors ligne, dettes clients, comptabilité, mode restaurant et boutique en ligne.'),
+      url: 'https://stockman.pro/fonctionnalites',
+    },
+    site: {
+      title: t('new_landing.seo.site_title', 'Votre site e-commerce gratuit inclus - Modèles Stockman par métier'),
+      description: t('new_landing.seo.site_desc', 'Explorez nos modèles de boutique en ligne par métier synchronisés avec votre stock.'),
+      url: 'https://stockman.pro/site-gratuit',
+    },
+    domains: {
+      title: t('new_landing.seo.domains_title', 'Votre nom de domaine à votre nom - Stockman'),
+      description: t('new_landing.seo.domains_desc', 'Adresse stockman.pro gratuite incluse, connexion de votre domaine existant et achat de domaine avec branchement et HTTPS automatiques.'),
+      url: 'https://stockman.pro/domaines',
+    },
+    'not-found': {
+      title: t('new_landing.seo.not_found_title', 'Page introuvable - Stockman'),
+      description: t('new_landing.seo.not_found_desc', 'La page demandée est introuvable. Revenez à l’accueil de Stockman.'),
+      url: 'https://stockman.pro',
+    },
+  };
+
+  const faqItems: [string, string][] = [
+    [
+      t('new_landing.faq.q1', 'Est-ce que Stockman fonctionne vraiment sans connexion ?'),
+      t('new_landing.faq.a1', 'Oui. Vous pouvez encaisser, gérer votre stock et enregistrer vos ventes hors ligne sur mobile ; tout se synchronise automatiquement dès que le réseau revient.'),
+    ],
+    [
+      t('new_landing.faq.q2', 'Le site de ma boutique est-il vraiment inclus ?'),
+      t('new_landing.faq.a2', 'Oui. Chaque boutique dispose gratuitement de son adresse nom.stockman.pro synchronisée en temps réel avec son stock réel.'),
+    ],
+    [
+      t('new_landing.faq.q3', 'Puis-je utiliser mon propre nom de domaine ?'),
+      t('new_landing.faq.a3', 'Oui. Vous pouvez brancher un domaine que vous possédez déjà (avec guide pas à pas) et acheter directement votre nom de domaine selon les extensions ouvertes dans votre pays.'),
+    ],
+    [
+      t('new_landing.faq.q4', 'Faut-il une carte bancaire pour l’essai gratuit ?'),
+      t('new_landing.faq.a4', 'Non. Vous testez librement sans carte bancaire et vous choisissez votre formule uniquement si Stockman vous convient.'),
+    ],
+  ];
+
+  const seo = seoMap[page] || seoMap.home;
   const search = (e: React.FormEvent) => { e.preventDefault(); setSearched(domain); };
+
+  const localTld = isSenegal ? 'sn' : normalizedCountry === 'FR' ? 'fr' : 'com';
 
   const domainBox = (
     <form className="da-domain" onSubmit={search}>
-      <label htmlFor="da-domain-input">Votre boutique mérite son adresse</label>
+      <label htmlFor="da-domain-input">{t('new_landing.domain.label', 'Votre boutique mérite son adresse')}</label>
       <div>
         <input
           id="da-domain-input"
           value={domain}
           onChange={e => setDomain(e.target.value)}
-          placeholder="Ex. maboutique ou maboutique.fr"
-          aria-label="Votre nom de domaine ici"
+          placeholder={t('new_landing.domain.placeholder', 'Ex. maboutique ou maboutique.com')}
+          aria-label={t('new_landing.domain.aria', 'Votre nom de domaine ici')}
         />
-        <button type="submit">Chercher mon domaine</button>
+        <button type="submit">{t('new_landing.domain.cta', 'Chercher mon domaine')}</button>
       </div>
       {slug && (
         <p>
-          <strong>{slug}.stockman.pro</strong> est inclus gratuitement avec votre boutique.{' '}
-          <strong>{slug}.{fr ? 'fr' : 'sn'}</strong> et <strong>{slug}.com</strong> seront bientôt achetables ici, à votre nom, prix affiché avant paiement, branchement et HTTPS automatiques.
+          <strong>{slug}.stockman.pro</strong>{' '}
+          {t('new_landing.domain.result_free', 'est inclus gratuitement avec votre boutique.')}{' '}
+          <strong>{slug}.{localTld}</strong>
+          {localTld !== 'com' && (<> / <strong>{slug}.com</strong></>)}{' '}
+          {t('new_landing.domain.result_paid', '— prix transparent affiché avant paiement, branchement et HTTPS automatiques selon les extensions ouvertes dans votre pays.')}
         </p>
       )}
     </form>
@@ -229,89 +281,113 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
 
   const site = (
     <section className="da-section" id="site-gratuit">
-      <p className="da-eyebrow">Votre site gratuit</p>
-      {page === 'site' ? <h1>Choisissez votre métier. Voyez vos modèles.</h1> : <h2>Choisissez votre métier. Voyez vos modèles.</h2>}
-      <p>Obtenez gratuitement un site synchronisé avec votre stock réel pour recevoir des commandes en ligne.</p>
+      <p className="da-eyebrow">{t('new_landing.site.eyebrow', 'Votre site gratuit')}</p>
+      {page === 'site'
+        ? <h1>{t('new_landing.site.title', 'Choisissez votre métier. Voyez vos modèles.')}</h1>
+        : <h2>{t('new_landing.site.title', 'Choisissez votre métier. Voyez vos modèles.')}</h2>}
+      <p>{t('new_landing.site.subtitle', 'Obtenez gratuitement un site synchronisé avec votre stock réel pour recevoir des commandes en ligne.')}</p>
       <div className="da-chips">
-        {Object.keys(MODELS).map(t => (
-          <button key={t} type="button" className={t === type ? 'on' : ''} onClick={() => { setType(t); setOpenModel(null); }}>
-            {t}
+        {Object.keys(MODELS).map(category => (
+          <button key={category} type="button" className={category === type ? 'on' : ''} onClick={() => { setType(category); setOpenModel(null); }}>
+            {t(`new_landing.categories.${category}`, category)}
           </button>
         ))}
       </div>
       <div className="da-models">
         {MODELS[type].map(([m, img], i) => (
           <article key={img}>
-            <button type="button" className="da-model-open" onClick={() => setOpenModel(i)} aria-label={`Voir le modèle ${m} en grand`}>
+            <button type="button" className="da-model-open" onClick={() => setOpenModel(i)} aria-label={t('new_landing.site.open_model', 'Voir le modèle {{name}} en grand', { name: m })}>
               {modelImgs[img] ? (
-                <img src={modelImgs[img]} alt={`Modèle ${m} pour ${type}`} loading="lazy" />
+                <img src={modelImgs[img]} alt={`${m} — ${type}`} loading="lazy" />
               ) : (
                 <div className="da-model-skeleton" aria-hidden="true" />
               )}
               <h3>{m}</h3>
-              <span>Voir en grand</span>
+              <span>{t('new_landing.site.view_large', 'Voir en grand')}</span>
             </button>
           </article>
         ))}
       </div>
       {openModel !== null && (
-        <div className="da-lightbox" role="dialog" aria-modal="true" aria-label={`Modèle ${MODELS[type][openModel][0]}`} onClick={() => setOpenModel(null)}>
+        <div className="da-lightbox" role="dialog" aria-modal="true" aria-label={MODELS[type][openModel][0]} onClick={() => setOpenModel(null)}>
           <figure onClick={e => e.stopPropagation()}>
-            <div key={`${type}-${openModel}`} ref={lightboxScrollRef} className="da-lightbox-scroll" tabIndex={0} aria-label={`Page complète du modèle ${MODELS[type][openModel][0]}, faites défiler`}>
-              <img src={fullImgs[MODELS[type][openModel][1]] || modelImgs[MODELS[type][openModel][1]]} alt={`Page complète du modèle ${MODELS[type][openModel][0]} pour ${type}`} />
+            <div key={`${type}-${openModel}`} ref={lightboxScrollRef} className="da-lightbox-scroll" tabIndex={0}>
+              <img src={fullImgs[MODELS[type][openModel][1]] || modelImgs[MODELS[type][openModel][1]]} alt={`${MODELS[type][openModel][0]} — ${type}`} />
             </div>
-            <figcaption><strong>{MODELS[type][openModel][0]}</strong><span>{type} · {openModel + 1} sur {MODELS[type].length}</span></figcaption>
-            <button type="button" className="da-lightbox-close" onClick={() => setOpenModel(null)} aria-label="Fermer">×</button>
-            <button type="button" className="da-lightbox-prev" onClick={() => setOpenModel((openModel + MODELS[type].length - 1) % MODELS[type].length)} aria-label="Modèle précédent">‹</button>
-            <button type="button" className="da-lightbox-next" onClick={() => setOpenModel((openModel + 1) % MODELS[type].length)} aria-label="Modèle suivant">›</button>
+            <figcaption><strong>{MODELS[type][openModel][0]}</strong><span>{t(`new_landing.categories.${type}`, type)} · {openModel + 1} / {MODELS[type].length}</span></figcaption>
+            <button type="button" className="da-lightbox-close" onClick={() => setOpenModel(null)} aria-label={t('new_landing.common.close', 'Fermer')}>×</button>
+            <button type="button" className="da-lightbox-prev" onClick={() => setOpenModel((openModel + MODELS[type].length - 1) % MODELS[type].length)} aria-label={t('new_landing.common.prev', 'Précédent')}>‹</button>
+            <button type="button" className="da-lightbox-next" onClick={() => setOpenModel((openModel + 1) % MODELS[type].length)} aria-label={t('new_landing.common.next', 'Suivant')}>›</button>
           </figure>
         </div>
       )}
     </section>
   );
 
-  const payments = fr ? (
+  const paymentsText = isSenegal
+    ? t('new_landing.payments.sn', 'Wave et Orange Money sur vos propres comptes, si vous les avez configurés, et paiements carte Stripe. Livraison Denkma ou zones personnalisées avec suivi client par e-mail et WhatsApp.')
+    : isEurope
+      ? t('new_landing.payments.eu', 'Encaissez par carte avec votre compte Stripe, commission Stockman 0 %. Expédiez avec votre compte Boxtal ou vos propres zones de livraison : étiquettes, suivi client par e-mail et retours.')
+      : t('new_landing.payments.intl', 'Encaissez par carte avec votre compte Stripe (0 % de commission Stockman) ou en paiement à la livraison. Configurez vos propres zones de livraison, tarifs et retrait boutique dans 234 pays.');
+
+  const payments = (
     <section className="da-section da-dark">
-      <h2>Paiements intégrés. Livraison automatisée.</h2>
-      <p>Encaissez par carte avec votre compte Stripe, commission Stockman 0 %. Expédiez avec votre compte Boxtal : étiquettes, suivi client par e-mail et retours, selon votre pays et votre offre.</p>
-      <div className="da-actions"><a className="da-btn da-btn-light" href={ENTERPRISE_SIGNUP_URL}>Commencer mon essai gratuit</a></div>
-    </section>
-  ) : (
-    <section className="da-section da-dark">
-      <h2>Paiements intégrés. Livraison automatisée.</h2>
-      <p>Wave et Orange Money sur vos propres comptes, si vous les avez configurés. Livraison Denkma avec suivi client par e-mail et WhatsApp, selon votre pays et votre offre.</p>
-      <div className="da-actions"><a className="da-btn da-btn-light" href={ENTERPRISE_SIGNUP_URL}>Commencer mon essai gratuit</a></div>
+      <h2>{t('new_landing.payments.title', 'Paiements intégrés. Livraison automatisée.')}</h2>
+      <p>{paymentsText}</p>
+      <div className="da-actions">
+        <a className="da-btn da-btn-light" href={ENTERPRISE_SIGNUP_URL}>
+          {t('new_landing.payments.cta', 'Commencer mon essai gratuit')}
+        </a>
+      </div>
     </section>
   );
+
+  const handleLanguageChange = (nextLang: string) => {
+    void i18n.changeLanguage(nextLang);
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = nextLang;
+      document.documentElement.dir = nextLang === 'ar' ? 'rtl' : 'ltr';
+    }
+  };
 
   return (
     <div className="da">
       <SEO title={seo.title} description={seo.description} url={seo.url} />
       <header className="da-nav">
         <Link to="/" className="da-logo" onClick={() => setMenuOpen(false)}>
-          <img src="/assets/screenshots/stockman_official_mascot_logo_1771205543077.png" alt="Logo mascotte carton Stockman" />
+          <img src="/assets/screenshots/stockman_official_mascot_logo_1771205543077.png" alt="Stockman" />
           Stockman
         </Link>
         <button
           type="button"
           className="da-burger"
           aria-expanded={menuOpen}
-          aria-label="Ouvrir le menu"
+          aria-label={t('new_landing.nav.menu', 'Ouvrir le menu')}
           onClick={() => setMenuOpen((prev) => !prev)}
         >
           {menuOpen ? '✕' : '☰'}
         </button>
         <nav className={menuOpen ? 'open' : ''}>
-          <Link to="/fonctionnalites" onClick={() => setMenuOpen(false)}>Fonctionnalités</Link>
-          <Link to="/site-gratuit" onClick={() => setMenuOpen(false)}>Votre site gratuit</Link>
-          <Link to="/domaines" onClick={() => setMenuOpen(false)}>Domaines</Link>
-          <Link to="/business-types" onClick={() => setMenuOpen(false)}>Métiers</Link>
-          <Link to={LANDING_DEMO_PATH} onClick={() => setMenuOpen(false)}>Démo</Link>
-          <Link to="/help" onClick={() => setMenuOpen(false)}>Aide</Link>
+          <Link to="/fonctionnalites" onClick={() => setMenuOpen(false)}>{t('new_landing.nav.features', 'Fonctionnalités')}</Link>
+          <Link to="/site-gratuit" onClick={() => setMenuOpen(false)}>{t('new_landing.nav.site', 'Votre site gratuit')}</Link>
+          <Link to="/domaines" onClick={() => setMenuOpen(false)}>{t('new_landing.nav.domains', 'Domaines')}</Link>
+          <Link to="/business-types" onClick={() => setMenuOpen(false)}>{t('new_landing.nav.sectors', 'Métiers')}</Link>
+          <Link to={LANDING_DEMO_PATH} onClick={() => setMenuOpen(false)}>{t('new_landing.nav.demo', 'Démo')}</Link>
+          <Link to="/help" onClick={() => setMenuOpen(false)}>{t('new_landing.nav.help', 'Aide')}</Link>
         </nav>
         <div className={`da-nav-actions ${menuOpen ? 'open' : ''}`}>
-          <a className="da-login-link" href={APP_LOGIN_URL}>Se connecter</a>
-          <a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Essayer gratuitement</a>
+          <select
+            className="da-lang-select"
+            value={activeLang}
+            onChange={(e) => handleLanguageChange(e.target.value)}
+            aria-label={t('new_landing.nav.language', 'Langue')}
+          >
+            {LANDING_LANGUAGES.map((lang) => (
+              <option key={lang.code} value={lang.code}>{lang.label}</option>
+            ))}
+          </select>
+          <a className="da-login-link" href={APP_LOGIN_URL}>{t('new_landing.nav.login', 'Se connecter')}</a>
+          <a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>{t('new_landing.nav.try', 'Essayer gratuitement')}</a>
         </div>
       </header>
 
@@ -319,41 +395,52 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
         <>
           <section className="da-hero">
             <div>
-              <p className="da-eyebrow">Gestion de commerce &amp; restauration</p>
-              <h1>Maîtrisez votre commerce.</h1>
-              <p>Stock, ventes, clients et dettes, même sans connexion. Le site de votre boutique est inclus, en plus.</p>
+              <p className="da-eyebrow">{t('new_landing.hero.eyebrow', 'Gestion de commerce & restauration')}</p>
+              <h1>{t('new_landing.hero.title', 'Maîtrisez votre commerce.')}</h1>
+              <p>{t('new_landing.hero.subtitle', 'Stock, ventes, clients et dettes, même sans connexion. Le site de votre boutique est inclus, en plus.')}</p>
               <div className="da-actions">
-                <a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Essai gratuit {trialLabel}, sans carte</a>
-                <a href={MOBILE_APP_URL}>Télécharger l’application</a>
-                <Link to={LANDING_DEMO_PATH}>Tester la démo</Link>
+                <a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>
+                  {t('new_landing.hero.cta_trial', 'Essai gratuit {{trial}}, sans carte', { trial: trialLabel })}
+                </a>
+                <a href={MOBILE_APP_URL}>{t('new_landing.hero.cta_app', 'Télécharger l’application')}</a>
+                <Link to={LANDING_DEMO_PATH}>{t('new_landing.hero.cta_demo', 'Tester la démo')}</Link>
               </div>
               {domainBox}
             </div>
             <figure className="da-shot">
               <span className="crop crop-wide">
-                <img src="/assets/screenshots/enterprise-executive-dashboard.png" alt="Capture réelle du tableau de bord Stockman sur le web" />
+                <img src="/assets/screenshots/enterprise-executive-dashboard.png" alt={t('new_landing.hero.shot_alt', 'Tableau de bord Stockman sur le web')} />
               </span>
-              <figcaption>Le web app Stockman, en vrai.</figcaption>
+              <figcaption>{t('new_landing.hero.shot_caption', 'Le web app Stockman, en vrai.')}</figcaption>
             </figure>
           </section>
 
           <section className="da-three">
-            <article><h3>Votre stock, maîtrisé</h3><p>Alertes avant la rupture, inventaires simples et suivi des marges.</p></article>
-            <article><h3>Vos dettes, suivies</h3><p>Chaque client, chaque {fr ? 'euro' : 'franc'}, relances WhatsApp et e-mail.</p></article>
-            <article><h3>Même sans connexion</h3><p>Vendez hors ligne, tout se synchronise ensuite automatiquement.</p></article>
+            <article>
+              <h3>{t('new_landing.pillars.stock_title', 'Votre stock, maîtrisé')}</h3>
+              <p>{t('new_landing.pillars.stock_desc', 'Alertes avant la rupture, inventaires simples et suivi des marges.')}</p>
+            </article>
+            <article>
+              <h3>{t('new_landing.pillars.debts_title', 'Vos dettes, suivies')}</h3>
+              <p>{t('new_landing.pillars.debts_desc', 'Chaque client, chaque montant suivi au centime près, relances WhatsApp et e-mail.')}</p>
+            </article>
+            <article>
+              <h3>{t('new_landing.pillars.offline_title', 'Même sans connexion')}</h3>
+              <p>{t('new_landing.pillars.offline_desc', 'Vendez hors ligne, tout se synchronise ensuite automatiquement.')}</p>
+            </article>
           </section>
 
           <section className="da-section">
-            <p className="da-eyebrow">Le web app</p>
-            <h2>Voyez Stockman en vrai.</h2>
+            <p className="da-eyebrow">{t('new_landing.webapp.eyebrow', 'Le web app')}</p>
+            <h2>{t('new_landing.webapp.title', 'Voyez Stockman en vrai.')}</h2>
             <div className="da-shots">
-              <figure><span className="crop crop-pos"><img src="/assets/screenshots/enterprise-pos-overview.png" alt="Capture réelle de l’écran de vente Stockman sur le web" loading="lazy" /></span><figcaption>Vendre, vite et clair.</figcaption></figure>
-              <figure><span className="crop crop-wide"><img src="/assets/screenshots/enterprise-stock-overview.png" alt="Capture réelle de l’écran de stock Stockman sur le web" loading="lazy" /></span><figcaption>Le stock, sous contrôle.</figcaption></figure>
-              <figure><span className="crop crop-clients"><img src="/assets/screenshots/enterprise-crm-overview.png" alt="Capture réelle de l’écran clients Stockman sur le web" loading="lazy" /></span><figcaption>Clients et dettes suivis.</figcaption></figure>
+              <figure><span className="crop crop-pos"><img src="/assets/screenshots/enterprise-pos-overview.png" alt={t('new_landing.webapp.pos_alt', 'Écran de vente Stockman')} loading="lazy" /></span><figcaption>{t('new_landing.webapp.pos_caption', 'Vendre, vite et clair.')}</figcaption></figure>
+              <figure><span className="crop crop-wide"><img src="/assets/screenshots/enterprise-stock-overview.png" alt={t('new_landing.webapp.stock_alt', 'Écran de stock Stockman')} loading="lazy" /></span><figcaption>{t('new_landing.webapp.stock_caption', 'Le stock, sous contrôle.')}</figcaption></figure>
+              <figure><span className="crop crop-clients"><img src="/assets/screenshots/enterprise-crm-overview.png" alt={t('new_landing.webapp.crm_alt', 'Écran clients Stockman')} loading="lazy" /></span><figcaption>{t('new_landing.webapp.crm_caption', 'Clients et dettes suivis.')}</figcaption></figure>
             </div>
             <div className="da-actions">
-              <a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Créer ma boutique gratuitement</a>
-              <Link to="/fonctionnalites">Voir toutes les fonctionnalités</Link>
+              <a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>{t('new_landing.webapp.cta_create', 'Créer ma boutique gratuitement')}</a>
+              <Link to="/fonctionnalites">{t('new_landing.webapp.cta_features', 'Voir toutes les fonctionnalités')}</Link>
             </div>
           </section>
 
@@ -361,13 +448,25 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
           {payments}
 
           <section className="da-section" id="offres">
-            <h2>Des offres claires</h2>
+            <div className="da-offers-head">
+              <h2>{t('new_landing.plans.title', 'Des offres claires')}</h2>
+              <select
+                className="da-region-select"
+                value={REGION_OPTIONS.some((r) => r.code === normalizedCountry) ? normalizedCountry : 'US'}
+                onChange={(e) => setCountryCode(e.target.value)}
+                aria-label={t('new_landing.plans.region_aria', 'Pays et devise')}
+              >
+                {REGION_OPTIONS.map((r) => (
+                  <option key={r.code} value={r.code}>{r.label}</option>
+                ))}
+              </select>
+            </div>
             <div className="da-prices">
-              {PLAN_CATALOG.map((plan) => (
+              {planCatalog.map((plan) => (
                 <article key={plan.id} className={plan.id === 'enterprise' ? 'da-price-featured' : ''}>
                   <h3>{plan.name}</h3>
-                  <strong>{livePrices[plan.id] || plan.fallbackPrice[country]}</strong>
-                  <span>par mois</span>
+                  <strong>{plan.price}</strong>
+                  <span>{t('new_landing.plans.per_month', 'par mois')}</span>
                   <p>{plan.summary}</p>
                   <ul className="da-perks">
                     {plan.perks.map((perk) => <li key={perk}>{perk}</li>)}
@@ -380,14 +479,14 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
                 </article>
               ))}
             </div>
-            <p>Essai gratuit {trialLabel}, sans carte bancaire. Commerce et restauration disponibles dès Starter sur mobile.</p>
+            <p>{t('new_landing.plans.footnote', 'Essai gratuit {{trial}}, sans carte bancaire. Commerce et restauration disponibles dès Starter sur mobile.', { trial: trialLabel })}</p>
           </section>
 
           <section className="da-section" id="faq">
-            <p className="da-eyebrow">Questions fréquentes</p>
-            <h2>Tout savoir en 30 secondes.</h2>
+            <p className="da-eyebrow">{t('new_landing.faq.eyebrow', 'Questions fréquentes')}</p>
+            <h2>{t('new_landing.faq.title', 'Tout savoir en 30 secondes.')}</h2>
             <div className="da-faq">
-              {FAQ_ITEMS.map(([q, a]) => (
+              {faqItems.map(([q, a]) => (
                 <details key={q}>
                   <summary>{q}</summary>
                   <p>{a}</p>
@@ -400,20 +499,20 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
 
       {page === 'features' && (
         <section className="da-section">
-          <h1>Tout ce que Stockman fait pour votre commerce</h1>
+          <h1>{t('new_landing.features_page.title', 'Tout ce que Stockman fait pour votre commerce')}</h1>
           <div className="da-grid">
             {[
-              ['Stock et produits', 'Variantes, seuils d’alerte, inventaires et calcul de marge.'],
-              ['Vente', 'Encaissement rapide, tickets, remises et retours produits.'],
-              ['Restaurant & Fast-food', 'Tables, écran cuisine KDS, fiches techniques et service comptoir.'],
-              ['Clients et dettes', 'Historique, relances WhatsApp et e-mail adaptées à votre métier.'],
-              ['Achats et fournisseurs', fr ? 'Commandes et réceptions suivies.' : 'Approvisionnement et fournisseurs au Sénégal.'],
-              ['Comptabilité simplifiée', 'Vos chiffres et clôtures de caisse prêts chaque soir.'],
-              ['Factures conformes', 'Réglées selon votre pays, numérotées dans l’ordre avec avoirs.'],
-              ['Hors ligne complet', 'Le commerce continue sans connexion.'],
-              ['Intelligence artificielle', 'Assistant intégré et connexions Claude ou ChatGPT, selon votre offre.'],
-              ['Campagnes guidées', 'Facebook, Instagram, WhatsApp, Google et YouTube, chacun à sa place.'],
-            ].map(([t, d]) => <article key={t}><h3>{t}</h3><p>{d}</p></article>)}
+              [t('new_landing.features_page.f1_t', 'Stock et produits'), t('new_landing.features_page.f1_d', 'Variantes, seuils d’alerte, inventaires et calcul de marge.')],
+              [t('new_landing.features_page.f2_t', 'Vente'), t('new_landing.features_page.f2_d', 'Encaissement rapide, tickets, remises et retours produits.')],
+              [t('new_landing.features_page.f3_t', 'Restaurant & Fast-food'), t('new_landing.features_page.f3_d', 'Tables, écran cuisine KDS, fiches techniques et service comptoir.')],
+              [t('new_landing.features_page.f4_t', 'Clients et dettes'), t('new_landing.features_page.f4_d', 'Historique, relances WhatsApp et e-mail adaptées à votre métier.')],
+              [t('new_landing.features_page.f5_t', 'Achats et fournisseurs'), t('new_landing.features_page.f5_d', 'Commandes, réceptions et suivi fournisseurs adaptés à votre pays.')],
+              [t('new_landing.features_page.f6_t', 'Comptabilité simplifiée'), t('new_landing.features_page.f6_d', 'Vos chiffres et clôtures de caisse prêts chaque soir.')],
+              [t('new_landing.features_page.f7_t', 'Factures conformes'), t('new_landing.features_page.f7_d', 'Réglées selon votre pays, numérotées dans l’ordre avec avoirs.')],
+              [t('new_landing.features_page.f8_t', 'Hors ligne complet'), t('new_landing.features_page.f8_d', 'Le commerce continue sans connexion.')],
+              [t('new_landing.features_page.f9_t', 'Intelligence artificielle'), t('new_landing.features_page.f9_d', 'Assistant intégré et connexions Claude ou ChatGPT, selon votre offre.')],
+              [t('new_landing.features_page.f10_t', 'Campagnes guidées'), t('new_landing.features_page.f10_d', 'Facebook, Instagram, WhatsApp, Google et YouTube, chacun à sa place.')],
+            ].map(([title, desc]) => <article key={title}><h3>{title}</h3><p>{desc}</p></article>)}
           </div>
           {payments}
         </section>
@@ -423,52 +522,71 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
 
       {page === 'domains' && (
         <section className="da-section">
-          <h1>Votre nom de domaine, à votre nom</h1>
+          <h1>{t('new_landing.domains_page.title', 'Votre nom de domaine, à votre nom')}</h1>
           {domainBox}
           <div className="da-grid">
-            <article><h3>Adresse incluse</h3><p>Votre boutique sur son adresse stockman.pro, gratuite, toujours active.</p></article>
-            <article><h3>Acheter votre domaine</h3><p>Bientôt achetable ici, prix transparent affiché avant paiement, domaine enregistré à votre nom, branchement et HTTPS automatiques.</p></article>
-            <article><h3>Domaine existant</h3><p>Connectez le domaine que vous possédez déjà, guidé pas à pas, automatiquement quand votre fournisseur le permet.</p></article>
+            <article><h3>{t('new_landing.domains_page.c1_t', 'Adresse incluse')}</h3><p>{t('new_landing.domains_page.c1_d', 'Votre boutique sur son adresse stockman.pro, gratuite, toujours active.')}</p></article>
+            <article><h3>{t('new_landing.domains_page.c2_t', 'Acheter votre domaine')}</h3><p>{t('new_landing.domains_page.c2_d', 'Prix transparent affiché avant paiement, domaine enregistré à votre nom, branchement et HTTPS automatiques.')}</p></article>
+            <article><h3>{t('new_landing.domains_page.c3_t', 'Domaine existant')}</h3><p>{t('new_landing.domains_page.c3_d', 'Connectez le domaine que vous possédez déjà, guidé pas à pas, automatiquement quand votre fournisseur le permet.')}</p></article>
           </div>
-          <div className="da-actions"><a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Créer ma boutique et chercher mon domaine</a></div>
+          <div className="da-actions"><a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>{t('new_landing.domains_page.cta', 'Créer ma boutique et chercher mon domaine')}</a></div>
         </section>
       )}
 
       {page === 'not-found' && (
         <section className="da-section">
-          <p className="da-eyebrow">Erreur 404</p>
-          <h1>Cette page est introuvable.</h1>
-          <p>Le lien que vous avez suivi n’existe pas ou a été déplacé.</p>
+          <p className="da-eyebrow">{t('new_landing.not_found.eyebrow', 'Erreur 404')}</p>
+          <h1>{t('new_landing.not_found.title', 'Cette page est introuvable.')}</h1>
+          <p>{t('new_landing.not_found.desc', 'Le lien que vous avez suivi n’existe pas ou a été déplacé.')}</p>
           <div className="da-actions">
-            <Link className="da-btn" to="/">Retour à l’accueil</Link>
-            <Link to="/fonctionnalites">Voir les fonctionnalités</Link>
+            <Link className="da-btn" to="/">{t('new_landing.not_found.home', 'Retour à l’accueil')}</Link>
+            <Link to="/fonctionnalites">{t('new_landing.not_found.features', 'Voir les fonctionnalités')}</Link>
           </div>
         </section>
       )}
 
       <section className="da-section da-dark da-final">
-        <h2>Prêt à maîtriser votre commerce ?</h2>
-        <p>Essai gratuit {trialLabel}, sans carte bancaire. Site de votre boutique inclus.</p>
+        <h2>{t('new_landing.final.title', 'Prêt à maîtriser votre commerce ?')}</h2>
+        <p>{t('new_landing.final.desc', 'Essai gratuit {{trial}}, sans carte bancaire. Site de votre boutique inclus.', { trial: trialLabel })}</p>
         <div className="da-actions">
-          <a className="da-btn da-btn-light" href={ENTERPRISE_SIGNUP_URL}>Essayer gratuitement</a>
-          <Link to="/site-gratuit">Voir les modèles</Link>
-          <Link to="/domaines">Chercher mon domaine</Link>
+          <a className="da-btn da-btn-light" href={ENTERPRISE_SIGNUP_URL}>{t('new_landing.nav.try', 'Essayer gratuitement')}</a>
+          <Link to="/site-gratuit">{t('new_landing.final.models', 'Voir les modèles')}</Link>
+          <Link to="/domaines">{t('new_landing.domain.cta', 'Chercher mon domaine')}</Link>
         </div>
       </section>
 
       <footer className="da-footer">
-        <img src="/assets/screenshots/stockman_official_mascot_logo_1771205543077.png" alt="Logo mascotte carton Stockman" />
-        <p>Stockman, entreprise basée en France.</p>
-        <button type="button" onClick={() => setCountry(fr ? 'SN' : 'FR')}>
-          {fr ? 'Voir la version Sénégal' : 'Voir la version France'}
-        </button>
+        <img src="/assets/screenshots/stockman_official_mascot_logo_1771205543077.png" alt="Stockman" />
+        <p>{t('new_landing.footer.company', 'Stockman — disponible dans 234 pays et 15 langues.')}</p>
+        <div className="da-footer-controls">
+          <select
+            className="da-lang-select"
+            value={activeLang}
+            onChange={(e) => handleLanguageChange(e.target.value)}
+            aria-label={t('new_landing.nav.language', 'Langue')}
+          >
+            {LANDING_LANGUAGES.map((lang) => (
+              <option key={lang.code} value={lang.code}>{lang.label}</option>
+            ))}
+          </select>
+          <select
+            className="da-region-select"
+            value={REGION_OPTIONS.some((r) => r.code === normalizedCountry) ? normalizedCountry : 'US'}
+            onChange={(e) => setCountryCode(e.target.value)}
+            aria-label={t('new_landing.plans.region_aria', 'Pays et devise')}
+          >
+            {REGION_OPTIONS.map((r) => (
+              <option key={r.code} value={r.code}>{r.label}</option>
+            ))}
+          </select>
+        </div>
         <nav>
-          <Link to="/about">À propos</Link>
-          <Link to="/blog">Blog</Link>
-          <Link to={LANDING_DEMO_PATH}>Démo</Link>
-          <Link to="/privacy">Confidentialité</Link>
-          <Link to="/terms">Conditions</Link>
-          <Link to="/help">Aide</Link>
+          <Link to="/about">{t('new_landing.footer.about', 'À propos')}</Link>
+          <Link to="/blog">{t('new_landing.footer.blog', 'Blog')}</Link>
+          <Link to={LANDING_DEMO_PATH}>{t('new_landing.nav.demo', 'Démo')}</Link>
+          <Link to="/privacy">{t('new_landing.footer.privacy', 'Confidentialité')}</Link>
+          <Link to="/terms">{t('new_landing.footer.terms', 'Conditions')}</Link>
+          <Link to="/help">{t('new_landing.nav.help', 'Aide')}</Link>
         </nav>
       </footer>
     </div>

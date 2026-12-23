@@ -3,10 +3,12 @@
 // s'affichent que s'ils existent ; les devises sans subdivision (FCFA, yen…)
 // restent sans décimales.
 
+import { getActiveLocale } from '../services/i18n';
+
 export function moneyFractionDigits(amount: number, currency: string): number {
     let minorDigits = 2;
     try {
-        minorDigits = new Intl.NumberFormat('fr-FR', { style: 'currency', currency })
+        minorDigits = new Intl.NumberFormat(getActiveLocale(), { style: 'currency', currency })
             .resolvedOptions().maximumFractionDigits ?? 2;
     } catch {
         minorDigits = 2;
@@ -19,15 +21,16 @@ export function moneyFractionDigits(amount: number, currency: string): number {
 export function formatMoneyExact(amount: number, currency: string = 'XOF', locale?: string): string {
     const value = amount || 0;
     const digits = moneyFractionDigits(value, currency);
+    const activeLocale = locale || getActiveLocale();
     try {
-        return new Intl.NumberFormat(locale, {
+        return new Intl.NumberFormat(activeLocale, {
             style: 'currency',
             currency,
             minimumFractionDigits: digits,
             maximumFractionDigits: digits,
         }).format(value);
     } catch {
-        return `${value.toLocaleString('fr-FR', {
+        return `${value.toLocaleString(activeLocale, {
             minimumFractionDigits: digits,
             maximumFractionDigits: digits,
         })} ${currency}`;

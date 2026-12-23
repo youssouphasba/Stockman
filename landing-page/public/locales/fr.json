@@ -1,991 +1,1186 @@
 {
+  "nav": {
+    "features": "Fonctionnalités",
+    "resources": "Ressources",
+    "blog": "Blog",
+    "home": "Accueil",
+    "login": "Se connecter",
+    "free_trial": "Essai Gratuit",
+    "business_types": "Business types",
+    "enterprise": "Enterprise",
+    "demo": "Démo",
+    "web_app": "App web",
+    "try_enterprise": "Essayer Enterprise",
+    "paths": "Parcours",
+    "access": "Accès",
+    "view_web_app": "Voir l'app web",
+    "open_mobile_app": "Ouvrir l'app mobile",
+    "close": "Fermer"
+  },
+  "hero": {
+    "title_start": "Libérez le potentiel de votre",
+    "title_end": "commerce",
+    "subtitle": "La solution de gestion de stock intelligente dopée à l'IA pour automatiser votre commerce et maximiser vos profits.",
+    "cta": "Démarrer maintenant",
+    "see_pricing": "Voir les plans et tarifs"
+  },
+  "stats": {
+    "shops": "Commerces équipés",
+    "transactions": "Transactions / mois",
+    "satisfaction": "Clients satisfaits",
+    "support": "Support disponible"
+  },
+  "features": {
+    "title": "Vos outils quotidiens",
+    "subtitle": "Une suite complète d'onglets pour gérer chaque aspect de votre business.",
+    "dashboard": {
+      "title": "Accueil",
+      "desc": "Vue d'ensemble de votre activité, alertes de stock critiques et accès rapide à l'assistant IA."
+    },
+    "products": {
+      "title": "Produits",
+      "desc": "Gestion d'inventaire, scan code-barres, organisation par catégories et valorisation du stock."
+    },
+    "pos": {
+      "title": "Caisse",
+      "desc": "Encaissez vos clients rapidement, générez des reçus numériques et mettez à jour le stock en temps réel."
+    },
+    "suppliers": {
+      "title": "Fournisseurs",
+      "desc": "Annuaire fournisseurs, historique des commandes et accès à la Marketplace \"Bouton-à-Bouton\"."
+    },
+    "orders": {
+      "title": "Commandes",
+      "desc": "Suivi des commandes d'achat, réception des marchandises et mise à jour automatique des stocks."
+    },
+    "accounting": {
+      "title": "Comptabilité",
+      "desc": "Suivi précis des ventes, des dépenses et calcul automatique de la rentabilité par période."
+    },
+    "clients": {
+      "title": "Clients",
+      "desc": "Base de données clients, historique des achats et outils de fidélisation intégrés."
+    },
+    "settings": {
+      "title": "Réglages",
+      "desc": "Personnalisation de l'application, gestion des utilisateurs et configuration de votre boutique."
+    }
+  },
+  "showcase": {
+    "title": "L'interface qui change tout",
+    "subtitle": "Un design épuré, pensé pour vous faire gagner du temps.",
+    "app_interface": "Interface App"
+  },
+  "how_it_works": {
+    "title": "Démarrage rapide",
+    "subtitle": "Trois étapes simples pour transformer votre commerce.",
+    "step1": {
+      "title": "Créez votre compte",
+      "desc": "Téléchargez l'application et configurez votre boutique en moins de 2 minutes."
+    },
+    "step2": {
+      "title": "Scannez vos produits",
+      "desc": "Utilisez la caméra de votre téléphone pour ajouter rapidement votre stock."
+    },
+    "step3": {
+      "title": "Encaissez & Suivez",
+      "desc": "Faites vos premières ventes et regardez vos statistiques grimper en temps réel."
+    }
+  },
+  "testimonials": {
+    "title": "Ils nous font confiance",
+    "subtitle": "Découvrez comment Stockman aide les commerçants au quotidien.",
+    "t1": "Depuis que j'utilise Stockman, je ne perds plus d'argent à cause des ruptures de stock. L'IA me prévient toujours au bon moment !",
+    "t1_author": "Amadou Diallo",
+    "t1_job": "Boutique Électronique",
+    "t2": "L'application est tellement simple. Mes employés l'ont prise en main en 10 minutes. La gestion de caisse est parfaite.",
+    "t2_author": "Sarah Kouassi",
+    "t2_job": "Supermarché Express",
+    "t3": "J'adore la marketplace ! Je peux comparer les prix de mes fournisseurs et commander directement. Un gain de temps énorme.",
+    "t3_author": "Paul N'Goma",
+    "t3_job": "Pharmacie Centrale"
+  },
+  "pricing": {
+    "title": "Choisissez votre plan",
+    "subtitle": "Essai gratuit sur tous nos plans. Sans engagement.",
+    "month": "/mois",
+    "popular": "Populaire",
+    "starter": {
+      "name": "Starter",
+      "f1": "1 utilisateur",
+      "f2": "1 boutique",
+      "f3": "Accès complet à toutes les fonctionnalités",
+      "f4": "Essai gratuit inclus",
+      "cta": "Essai gratuit"
+    },
+    "business": {
+      "name": "Pro",
+      "f1": "Jusqu'à 5 utilisateurs",
+      "f2": "2 boutiques",
+      "f3": "Accès complet à toutes les fonctionnalités",
+      "f4": "Marketplace Bouton-à-Bouton",
+      "f5": "Essai gratuit inclus",
+      "cta": "Essai gratuit"
+    },
+    "enterprise": {
+      "name": "Enterprise",
+      "price": "Sur devis",
+      "f1": "boutiques & utilisateurs illimités",
+      "f2": "Back-office web complet inclus",
+      "f3": "Support dédié 24/7",
+      "f4": "IA personnalisée & intégrations API",
+      "f5": "Gestion multi-équipes",
+      "f6": "Application mobile incluse pour vos équipes terrain",
+      "cta": "Nous contacter",
+      "cta_start": "Démarrer l'essai Enterprise →",
+      "cta_discover": "Voir l'app web Enterprise",
+      "cta_signup": "Créer mon compte"
+    },
+    "starter_cta": "Démarrer sur mobile",
+    "pro_cta": "Continuer sur mobile",
+    "enterprise_title": "Enterprise pour piloter, mobile pour exécuter",
+    "enterprise_subtitle": "Enterprise ajoute un back-office web complet, tout en gardant l'application mobile pour les équipes sur le terrain.",
+    "currency_label": "Afficher les prix pour :"
+  },
+  "faq": {
+    "title": "Questions Fréquentes",
+    "q1": "Est-ce que ça marche sans internet ?",
+    "a1": "Oui, Stockman fonctionne en mode hors-ligne. Vos données sont synchronisées dès que vous retrouvez une connexion.",
+    "q2": "Mes données sont-elles sécurisées ?",
+    "a2": "Absolument. Nous utilisons un chiffrement de niveau bancaire pour protéger toutes vos informations commerciales."
+  },
+  "business_preview": {
+    "title": "Choisissez l'expérience qui correspond à votre activité",
+    "subtitle": "Commerce, restauration ou production légère : découvrez le bon parcours et les bons outils selon votre façon de travailler.",
+    "commerce_h3": "Pour vos boutiques et points de vente",
+    "restauration_h3": "Pour votre service et votre cuisine",
+    "production_h3": "Pour votre atelier et votre fabrication"
+  },
+  "download": {
+    "title": "Démarrez par le bon point d'entrée",
+    "subtitle": "Commencez sur mobile pour gérer votre boutique au quotidien, ou passez par Enterprise si vous avez besoin d'un poste de pilotage web pour votre organisation.",
+    "mobile_app": "App mobile",
+    "web_enterprise": "App web Enterprise",
+    "badge_mobile": "Mobile terrain",
+    "badge_web": "Web Enterprise",
+    "badge_business": "Business types couverts",
+    "app_store": "App Store",
+    "google_play": "Google Play",
+    "secure": "Paiements sécurisés",
+    "support": "Support Pro",
+    "updates": "Mise à jour continue"
+  },
+  "footer": {
+    "desc": "La solution tout-en-un pour les commerçants modernes en Afrique.",
+    "product": "Produit",
+    "support": "Support",
+    "legal": "Légal",
+    "help_center": "Centre d'aide",
+    "contact": "Contact",
+    "community": "Communauté",
+    "privacy": "Confidentialité",
+    "terms": "CGU",
+    "delete_account": "Supprimer mon compte",
+    "legal_notice": "Mentions légales",
+    "copyright": "© 2026 Stockman. Tous droits réservés."
+  },
+  "web_app": {
+    "title": "Découvrez Stockman Enterprise : La gestion intelligente augmentée par l'IA",
+    "subtitle": "Que vous soyez dans le commerce ou la logistique, simplifiez vos processus grâce à notre plateforme unifiée. Un site web puissant et une application mobile pour que vos équipes pilotent votre activité via des KPIs stratégiques. Des stocks aux ventes, gardez une visibilité totale à 360°.",
+    "f1_title": "Multi-plateforme",
+    "f1_desc": "Compatible Windows, Mac et tablettes via n'importe quel navigateur.",
+    "f2_title": "Installation PWA",
+    "f2_desc": "Installez Stockman comme une application native pour un accès rapide et une utilisation hors ligne.",
+    "f3_title": "Synchronisation Instantanée",
+    "f3_desc": "Toutes vos données sont synchronisées en temps réel entre votre téléphone et votre ordinateur.",
+    "f4_title": "Interface Optimisée",
+    "f4_desc": "Un tableau de bord complet avec des graphiques détaillés pour une vision 360° de votre business.",
+    "cta": "Accéder à l'App Web",
+    "secure": "Accès sécurisé ✨"
+  },
+  "delete_account": {
+    "title": "Suppression de Compte & Données",
+    "subtitle": "Conformément au Règlement Général sur la Protection des Données (RGPD) et au Droit à l'Oubli.",
+    "version": "Dernière mise à jour : 18 Février 2026",
+    "intro": "Vous avez le contrôle total de vos données. Si vous souhaitez cesser d'utiliser Stockman, vous pouvez supprimer votre compte et l'intégralité des données associées de deux manières.",
+    "method_app_title": "1. Via l'application (recommandé)",
+    "method_app_desc": "C'est la méthode la plus rapide et la plus sécurisée car elle valide votre identité instantanément.",
+    "method_app_steps": [
+      "Ouvrez l'application Stockman.",
+      "Allez dans l'onglet **Réglages**.",
+      "Faites défiler jusqu'à la section **Zone de danger**.",
+      "Appuyez sur **Supprimer mon compte**.",
+      "Confirmez en saisissant votre mot de passe."
+    ],
+    "method_web_title": "2. Via ce formulaire (sans l'application)",
+    "method_web_desc": "Si vous n'avez plus accès à l'application, vous pouvez nous envoyer une demande manuelle de suppression.",
+    "method_web_note": "Note : Pour des raisons de sécurité, nous devrons vérifier votre identité par email ou téléphone avant de procéder à la suppression.",
+    "data_erased_title": "Quelles données seront effacées ?",
+    "data_erased_desc": "La suppression de votre compte est **définitive** et irréversible. Les données suivantes seront immédiatement supprimées de nos serveurs de production :",
+    "data_erased_list": [
+      "Votre profil utilisateur et identifiants.",
+      "Toutes vos boutiques et points de vente.",
+      "L'intégralité de votre inventaire et catalogue produits.",
+      "Toutes vos transactions de vente et historiques comptables.",
+      "Vos listes de clients, fournisseurs et historiques d'achats.",
+      "Vos accès à l'Assistant IA et historiques de chat."
+    ],
+    "retention_title": "Délai de traitement",
+    "retention_desc": "Une fois la demande validée, vos données sont immédiatement marquées pour suppression. L'effacement complet de nos sauvegardes (backups) peut prendre jusqu'à 30 jours, pendant lesquels vos données restent inaccessibles et non traitées."
+  },
+  "newsletter": {
+    "title": "Devenez un expert du stock",
+    "desc": "Rejoignez 5000+ commerçants et recevez gratuitement notre guide : \"Les 10 erreurs qui tuent votre rentabilité\".",
+    "success": "Merci ! Surveillez votre boîte mail.",
+    "placeholder": "Votre email...",
+    "cta": "Recevoir le Guide",
+    "privacy": "Pas de spam. Désinscription en 1 clic."
+  },
+  "contact": {
+    "title": "Contactez-nous",
+    "subtitle": "Une question ? Un partenariat ? Écrivez-nous.",
+    "name": "Votre Nom",
+    "email": "Votre Email",
+    "message": "Votre Message",
+    "submit": "Envoyer le message",
+    "success_title": "Message envoyé !",
+    "success_desc": "Notre équipe vous répondra sous 24h.",
+    "send_another": "Envoyer un autre message"
+  },
+  "whatsapp": {
+    "message": "Bonjour, je souhaite en savoir plus sur Stockman !"
+  },
+  "cookie": {
+    "message": "Nous utilisons des cookies pour améliorer votre expérience. En continuant, vous acceptez notre politique de confidentialité.",
+    "accept": "Accepter"
+  },
+  "comparison": {
+    "title": "Pourquoi choisir Stockman ?",
+    "feature": "Fonctionnalité",
+    "notebook": "Cahier / Excel 📝",
+    "stock_mgmt": "Gestion de Stock",
+    "stock_yes": "✅ Automatique & Temps réel",
+    "stock_no": "❌ Manuel & Sujet aux erreurs",
+    "alerts": "Alertes Rupture",
+    "alerts_yes": "✅ Notifications IA",
+    "alerts_no": "❌ Aucune",
+    "pos": "Caisse (POS)",
+    "pos_yes": "✅ Intégrée & Rapide",
+    "pos_no": "❌ Calculatrice séparée",
+    "backup": "Sauvegarde",
+    "backup_yes": "✅ Cloud Sécurisé",
+    "backup_no": "❌ Risque de perte (vol, feu)",
+    "financial": "Bilan Financier",
+    "financial_yes": "✅ En 1 clic (P&L, Marge)",
+    "financial_no": "❌ Calculs longs et pénibles",
+    "marketplace": "Marketplace",
+    "marketplace_yes": "✅ Accès direct fournisseurs",
+    "marketplace_no": "❌ Démarchage physique"
+  },
+  "feature_pages": {
+    "back_home": "Retour à l'accueil",
+    "why_use": "Pourquoi utiliser {{title}} ?",
+    "discover_interface": "Découvrez l'interface en détail",
+    "cta_title": "Prêt à optimiser votre gestion ?",
+    "cta_button": "Commencer l'essai gratuit",
+    "dashboard": {
+      "title": "Tableau de Bord",
+      "subtitle": "Pilotez votre activité en un coup d'œil",
+      "description": "Le tableau de bord est votre tour de contrôle. Il ne se contente pas d'afficher des chiffres, il vous donne une vision claire et actionnable de la santé de votre entreprise. Grâce à l'intégration de l'IA, il analyse vos ventes en temps réel pour identifier les opportunités de croissance et les risques (ruptures, surstock). C'est ici que vous prenez les décisions qui comptent.",
+      "f1_title": "Statistiques en Temps Réel",
+      "f1_desc": "Suivez votre chiffre d'affaires, vos bénéfices et le nombre de ventes à la seconde près.",
+      "f2_title": "Alertes Intelligentes",
+      "f2_desc": "Soyez notifié immédiatement des produits en rupture de stock ou proches de la péremption.",
+      "f3_title": "Assistant IA",
+      "f3_desc": "Posez des questions à votre assistant business directement depuis l'accueil pour obtenir des analyses instantanées.",
+      "gallery": {
+        "kpi": {
+          "image": "/assets/screenshots/dashboard-kpi.jpg",
+          "title": "Vue d'ensemble et KPIs",
+          "description": "Suivez vos indicateurs clés de performance en temps réel dès l'ouverture de l'application."
+        },
+        "stats": {
+          "image": "/assets/screenshots/dashboard-stats.jpg",
+          "title": "Statistiques Globales",
+          "description": "Visualisez en un coup d'œil votre chiffre d'affaires, vos bénéfices et les tendances de vente."
+        },
+        "charts": {
+          "image": "/assets/screenshots/dashboard-sales-chart.jpg",
+          "title": "Graphiques de Performance",
+          "description": "Suivez l'évolution de la valeur de votre stock et analysez vos pics de vente."
+        },
+        "analysis": {
+          "image": "/assets/screenshots/dashboard-analysis.jpg",
+          "title": "Analyse ABC & Réapprovisionnement",
+          "description": "Identifiez vos produits les plus rentables et recevez des suggestions de commande."
+        },
+        "history": {
+          "image": "/assets/screenshots/dashboard-history.jpg",
+          "title": "Historique des Mouvements",
+          "description": "Gardez une trace de chaque entrée et sortie de stock avec une traçabilité totale."
+        }
+      }
+    },
+    "products": {
+      "title": "Gestion des Produits",
+      "subtitle": "Votre inventaire, parfaitement organisé",
+      "description": "Une gestion d'inventaire professionnelle, sans la complexité. Que vous ayez 10 ou 10 000 références, Stockman vous permet de les organiser avec précision. Le scanneur de code-barres intégré transforme votre téléphone en terminal d'inventaire ultra-rapide.",
+      "f1_title": "Scan Code-Barres",
+      "f1_desc": "Utilisez la caméra de votre téléphone pour ajouter des produits ou faire un inventaire rapide.",
+      "f2_title": "Organisation Flexible",
+      "f2_desc": "Créez des catégories, des marques et des variantes pour structurer votre catalogue.",
+      "f3_title": "Valorisation du Stock",
+      "f3_desc": "Connaissez à tout moment la valeur totale de votre inventaire (prix d'achat et prix de vente).",
+      "gallery": {
+        "list": {
+          "image": "/assets/screenshots/products-list.jpg",
+          "title": "Liste des Produits",
+          "description": "Accédez rapidement à tout votre catalogue avec recherche et filtres avancés."
+        },
+        "create": {
+          "image": "/assets/screenshots/products-create-1.jpg",
+          "title": "Création Simple",
+          "description": "Ajoutez un produit en quelques secondes avec toutes ses informations essentielles."
+        },
+        "variants": {
+          "image": "/assets/screenshots/products-create-2.jpg",
+          "title": "Détails & Variantes",
+          "description": "Gérez les tailles, couleurs et prix spécifiques pour chaque variante."
+        },
+        "thresholds": {
+          "image": "/assets/screenshots/products-create-3.jpg",
+          "title": "Stocks & Seuils",
+          "description": "Définissez des alertes de stock bas pour ne jamais manquer de marchandises."
+        }
+      }
+    },
+    "pos": {
+      "title": "Caisse Enregistreuse",
+      "subtitle": "Encaissez vos clients en toute simplicité",
+      "description": "Offrez une expérience d'encaissement fluide et moderne. Notre caisse tactile est conçue pour la rapidité : ajoutez des articles, gérez les remises et les multiples moyens de paiement en quelques secondes.",
+      "f1_title": "Panier Rapide",
+      "f1_desc": "Interface tactile optimisée pour ajouter des produits au panier en un clin d'œil.",
+      "f2_title": "Reçus Numériques",
+      "f2_desc": "Envoyez les reçus par WhatsApp, SMS ou Email directement à vos clients.",
+      "f3_title": "Multi-Paiements",
+      "f3_desc": "Acceptez les espèces, le Mobile Money ou la carte bancaire et suivez tout dans votre caisse.",
+      "gallery": {
+        "sale": {
+          "image": "/assets/screenshots/pos-overview.jpg",
+          "title": "Interface de Vente",
+          "description": "Ajoutez des produits au panier, gérez les quantités et les remises en toute fluidité."
+        },
+        "receipt": {
+          "image": "/assets/screenshots/pos-receipt-qr.jpg",
+          "title": "Reçu & QR Code",
+          "description": "Générez un reçu instantané avec un QR code que vos clients peuvent scanner."
+        }
+      }
+    },
+    "suppliers": {
+      "title": "Fournisseurs & Marketplace",
+      "subtitle": "Vos approvisionnements simplifiés",
+      "description": "Transformez vos approvisionnements en avantage concurrentiel. Stockman centralise vos fournisseurs et vous ouvre les portes de sa Marketplace exclusive. Comparez les prix en temps réel et passez commande directement.",
+      "f1_title": "Annuaire Fournisseurs",
+      "f1_desc": "Centralisez les contacts de tous vos fournisseurs et l'historique de vos échanges.",
+      "f2_title": "Commandes Automatisées",
+      "f2_desc": "Générez des bons de commande en un clic basés sur vos besoins en stock.",
+      "f3_title": "Comparateur de Prix",
+      "f3_desc": "Trouvez le fournisseur le moins cher pour chaque produit grâce à notre comparateur intégré.",
+      "gallery": {
+        "marketplace": {
+          "image": "/assets/screenshots/suppliers-marketplace.jpg",
+          "title": "Marketplace Intégrée",
+          "description": "Accédez à un large réseau de fournisseurs vérifiés et comparez les prix."
+        },
+        "catalog": {
+          "image": "/assets/screenshots/suppliers-details-catalog.jpg",
+          "title": "Catalogue Fournisseur",
+          "description": "Consultez les produits disponibles chez chaque fournisseur et leurs conditions."
+        },
+        "order": {
+          "image": "/assets/screenshots/suppliers-order-creation.jpg",
+          "title": "Passation de Commande",
+          "description": "Créez et envoyez vos commandes de réapprovisionnement en quelques clics."
+        }
+      }
+    },
+    "orders": {
+      "title": "Suivi des Commandes",
+      "subtitle": "De la commande à la réception",
+      "description": "Gardez le contrôle total sur votre chaîne d'approvisionnement. Du bon de commande à la réception en magasin, suivez chaque étape. Le stock est mis à jour automatiquement lors de la réception.",
+      "f1_title": "Suivi d'État",
+      "f1_desc": "Visualisez l'étape de chaque commande : En attente, Expédiée, Reçue ou Annulée.",
+      "f2_title": "Réception Facile",
+      "f2_desc": "Validez la réception des marchandises et mettez à jour les quantités en stock automatiquement.",
+      "f3_title": "Historique Complet",
+      "f3_desc": "Retrouvez toutes vos anciennes commandes pour faciliter le réassort.",
+      "gallery": {
+        "tracking": {
+          "image": "/assets/screenshots/orders-tracking.jpg",
+          "title": "Suivi en Temps Réel",
+          "description": "Visualisez l'état d'avancement de chaque commande fournisseur."
+        }
+      }
+    },
+    "accounting": {
+      "title": "Comptabilité Simplifiée",
+      "subtitle": "Vos finances sous contrôle",
+      "description": "Votre comptabilité se fait toute seule. Chaque vente, chaque dépense alimente automatiquement vos journaux comptables. Suivez votre flux de trésorerie et générez en un clic votre Compte de Résultat.",
+      "f1_title": "Compte de Résultat",
+      "f1_desc": "Visualisez vos revenus, vos coûts et votre bénéfice net sur la période de votre choix.",
+      "f2_title": "Suivi des Dépenses",
+      "f2_desc": "Enregistrez vos charges (loyer, électricité, salaires) pour un calcul précis de la rentabilité.",
+      "f3_title": "Export PDF/Excel",
+      "f3_desc": "Téléchargez vos données comptables pour votre comptable ou vos archives personnelles.",
+      "gallery": {
+        "overview": {
+          "image": "/assets/screenshots/accounting-overview.jpg",
+          "title": "Vue Comptable Globale",
+          "description": "Analysez votre rentabilité avec des indicateurs clairs et précis."
+        },
+        "expenses": {
+          "image": "/assets/screenshots/accounting-expense-create.jpg",
+          "title": "Gestion des Dépenses",
+          "description": "Ajoutez facilement vos charges fixes et variables."
+        },
+        "reports": {
+          "image": "/assets/screenshots/accounting-details-charts.jpg",
+          "title": "Rapports & Graphiques",
+          "description": "Visualisez l'évolution de vos finances sur la durée."
+        }
+      }
+    },
+    "clients": {
+      "title": "Gestion Clients (CRM)",
+      "subtitle": "Fidélisez votre clientèle",
+      "description": "Transformez vos clients occasionnels en habitués fidèles. Le CRM intégré enregistre chaque interaction et historique d'achat. Gérez les dettes et crédits pour ne plus jamais perdre d'argent sur les ardoises.",
+      "f1_title": "Fiches Clients",
+      "f1_desc": "Historique complet des achats, coordonnées et préférences de chaque client.",
+      "f2_title": "Dettes & Crédits",
+      "f2_desc": "Suivez les ardoises clients et sachez exactement qui vous doit de l'argent.",
+      "f3_title": "Marketing WhatsApp",
+      "f3_desc": "Envoyez des messages promotionnels ciblés directement sur WhatsApp.",
+      "gallery": {
+        "details": {
+          "image": "/assets/screenshots/clients-details.jpg",
+          "title": "Fiche Client Détaillée",
+          "description": "Toutes les infos clients, historique d'achats et soldes de crédit/dette."
+        },
+        "campaigns": {
+          "image": "/assets/screenshots/clients-campaign-whatsapp.jpg",
+          "title": "Campagnes WhatsApp",
+          "description": "Créez et envoyez des campagnes promotionnelles ciblées à vos groupes de clients."
+        }
+      }
+    },
+    "settings": {
+      "title": "Réglages & Configuration",
+      "subtitle": "Adaptez Stockman à vos besoins",
+      "description": "Configurez Stockman pour qu'il s'adapte à votre structure : gérez les droits d'accès de vos vendeurs, ajoutez de nouveaux points de vente et accédez à un support réactif.",
+      "f1_title": "Gestion Utilisateurs",
+      "f1_desc": "Créez des comptes pour vos employés et définissez leurs permissions (vendeur, manager, admin).",
+      "f2_title": "Multi-Boutiques",
+      "f2_desc": "Ajoutez et gérez plusieurs points de vente depuis un seul compte administrateur.",
+      "f3_title": "Personnalisation",
+      "f3_desc": "Changez la devise, la langue et les préférences d'affichage de l'application.",
+      "gallery": {
+        "team": {
+          "image": "/assets/screenshots/settings-employees.jpg",
+          "title": "Gestion d'Équipe",
+          "description": "Gérez vos employés, leurs rôles et leurs accès."
+        },
+        "notifications": {
+          "image": "/assets/screenshots/settings-notifications.jpg",
+          "title": "Centre de Notifications",
+          "description": "Configurez vos alertes de stock et rappels importants."
+        },
+        "security": {
+          "image": "/assets/screenshots/settings-support-security.jpg",
+          "title": "Support & Sécurité",
+          "description": "Accédez à l'aide en ligne et sécurisez votre compte."
+        },
+        "guide": {
+          "image": "/assets/screenshots/settings-guide.jpg",
+          "title": "Guide Complet",
+          "description": "Apprenez à maîtriser toutes les fonctionnalités de Stockman."
+        }
+      }
+    }
+  },
+  "about": {
+    "seo_title": "À Propos de Nous",
+    "seo_desc": "Découvrez l'équipe derrière Stockman et notre mission pour digitaliser le commerce en Afrique.",
+    "home": "Accueil",
+    "mission_start": "Notre Mission :",
+    "mission_highlight": "Digitaliser l'Afrique",
+    "mission_desc": "Nous croyons que chaque commerçant, petit ou grand, mérite les meilleurs outils pour réussir. Stockman n'est pas seulement un logiciel, c'est votre partenaire de croissance.",
+    "team_title": "L'Équipe",
+    "team_subtitle": "Des passionnés au service des entrepreneurs.",
+    "member1_image": "👨🏿‍💼",
+    "member1_name": "Jean-Marc Koffi",
+    "member1_role": "CEO & Co-Fondateur",
+    "member1_bio": "Ancien commerçant, il a créé Stockman pour résoudre ses propres problèmes de gestion.",
+    "member2_image": "👩🏾‍💻",
+    "member2_name": "Awa Diop",
+    "member2_role": "CTO & Tech Lead",
+    "member2_bio": "Ingénieure passionnée par l'IA et l'accessibilité numérique en Afrique.",
+    "member3_image": "🎧",
+    "member3_name": "David N'Guessan",
+    "member3_role": "Responsable Support",
+    "member3_bio": "Toujours à l'écoute pour accompagner nos utilisateurs vers le succès.",
+    "values_title": "Nos Valeurs",
+    "value1_title": "🔍 Simplicité",
+    "value1_desc": "La technologie doit être accessible à tous, sans formation complexe.",
+    "value2_title": "🤝 Proximité",
+    "value2_desc": "Nous sommes basés ici, nous comprenons vos réalités et vos défis.",
+    "value3_title": "🚀 Innovation",
+    "value3_desc": "Nous améliorons Stockman chaque jour grâce à vos retours."
+  },
+  "blog": {
+    "seo_title": "Blog & Ressources",
+    "seo_desc": "Conseils et astuces pour gérer votre commerce, optimiser votre stock et augmenter vos ventes.",
+    "page_title": "Centre de Ressources",
+    "page_subtitle": "Conseils d'experts pour les commerçants modernes.",
+    "read_more": "Lire la suite →",
+    "not_found": "Article non trouvé 😕",
+    "back_to_blog": "Retour au blog",
+    "back_to_articles": "← Retour aux articles",
+    "published_on": "PUBLIÉ LE",
+    "liked_article": "Vous avez aimé cet article ?",
+    "try_stockman": "Essayez Stockman pour mettre ces conseils en pratique.",
+    "start_trial": "Démarrer l'essai gratuit",
+    "posts": {
+      "abandonner-cahier-stock": {
+        "title": "Pourquoi abandonner le cahier pour la gestion de stock ?",
+        "excerpt": "Le cahier a ses limites. Découvrez comment le digital peut sauver votre commerce des erreurs de calcul et des pertes.",
+        "date": "12 Fév 2026",
+        "content": "<p>De nombreux commerçants continuent d'utiliser un cahier pour noter leurs ventes et leur stock. C'est une méthode traditionnelle, mais elle comporte de gros risques.</p><h3>1. Les erreurs de calcul</h3><p>Une simple erreur d'addition peut fausser toute votre comptabilité. Avec un logiciel comme Stockman, les calculs sont automatiques et sans erreur.</p><h3>2. La perte de données</h3><p>Un cahier peut être perdu, volé ou détruit par un incendie. Vos données sur Stockman sont sauvegardées dans le cloud et accessibles partout.</p><h3>3. Pas de vision globale</h3><p>Difficile de savoir quel produit se vend le mieux en feuilletant des pages. Stockman vous donne ces infos en un clic.</p><h3>Conclusion</h3><p>Passer au digital n'est pas une dépense, c'est un investissement qui vous fait gagner du temps et de l'argent dès le premier mois.</p>"
+      },
+      "eviter-ruptures-fetes": {
+        "title": "Comment éviter les ruptures de stock pendant les fêtes ?",
+        "excerpt": "Noël et Tabaski sont des périodes critiques. Préparez votre stock à l'avance grâce à nos conseils d'experts.",
+        "date": "10 Jan 2026",
+        "content": "<p>Les ruptures de stock pendant les fêtes signifient une perte directe de chiffre d'affaires. Voici comment les éviter.</p><h3>Anticipez la demande</h3><p>Utilisez l'historique de vos ventes de l'année dernière pour prévoir les quantités à commander.</p><h3>Commandez tôt</h3><p>Les fournisseurs sont souvent débordés. Passez vos commandes 2 à 3 semaines plus tôt que d'habitude.</p><h3>Utilisez les alertes de Stockman</h3><p>Configurez des seuils d'alerte pour être prévenu dès qu'un produit commence à manquer.</p>"
+      },
+      "augmenter-marge-2026": {
+        "title": "3 astuces pour augmenter votre marge en 2026",
+        "excerpt": "Le chiffre d'affaires c'est bien, la marge c'est mieux ! Apprenez à optimiser vos coûts et vos prix.",
+        "date": "05 Jan 2026",
+        "content": "<p>Augmenter ses prix n'est pas la seule façon de gagner plus. Voici comment travailler votre marge.</p><h3>1. Réduisez les pertes</h3><p>Les produits périmés ou volés coûtent cher. Un suivi rigoureux du stock permet de réduire ces pertes de 30%.</p><h3>2. Négociez avec vos fournisseurs</h3><p>En regroupant vos commandes via la Marketplace Stockman, vous pouvez obtenir de meilleurs tarifs.</p><h3>3. Fidélisez vos clients</h3><p>Un client fidèle coûte moins cher à acquérir qu'un nouveau. Utilisez le programme de fidélité pour les faire revenir.</p>"
+      }
+    }
+  },
+  "help": {
+    "hero_start": "Comment pouvons-nous vous",
+    "hero_highlight": "aider",
+    "search_placeholder": "Rechercher une réponse...",
+    "no_results": "Aucun résultat trouvé pour \"{{term}}\"",
+    "need_more": "Besoin d'aide supplémentaire ?",
+    "email_support": "✉️ Email Support",
+    "whatsapp_chat": "💬 Chat WhatsApp",
+    "getting_started": {
+      "title": "Démarrage",
+      "q1": "Comment créer un compte ?",
+      "a1": "Téléchargez l'application et suivez les instructions à l'écran. Cela prend moins de 2 minutes.",
+      "q2": "Puis-je utiliser l'application sans internet ?",
+      "a2": "Oui, Stockman fonctionne hors ligne et synchronise vos données dès que la connexion revient."
+    },
+    "account_billing": {
+      "title": "Compte & Facturation",
+      "q1": "Comment changer mon mot de passe ?",
+      "a1": "Allez dans Paramètres > Sécurité > Changer le mot de passe.",
+      "q2": "Comment fonctionne l'essai gratuit ?",
+      "a2": "Vous bénéficiez automatiquement d'un essai gratuit avec toutes les fonctionnalités premium débloquées dès l'inscription. Sa durée est indiquée au moment de l'inscription. Aucune carte bancaire n'est demandée."
+    },
+    "technical_support": {
+      "title": "Support Technique",
+      "q1": "L'application ne s'ouvre pas, que faire ?",
+      "a1": "Vérifiez votre connexion internet et assurez-vous d'avoir la dernière mise à jour. Si le problème persiste, réinstallez l'application.",
+      "q2": "Comment contacter le support ?",
+      "a2": "Vous pouvez nous écrire via le formulaire ci-dessous ou directement sur WhatsApp."
+    }
+  },
+  "terms": {
+    "title": "Conditions Générales d'Utilisation (CGU)",
+    "version": "Version 3.1 — Dernière mise à jour : 16 Février 2026",
+    "content": "<p>Bienvenue sur <strong>Stockman</strong>.<br/>Les présentes Conditions Générales d'Utilisation (ci-après « CGU ») constituent un contrat légal entre l'Utilisateur et l'Éditeur de la solution Stockman. En utilisant nos services, vous acceptez l'intégralité des présentes conditions.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE I — DISPOSITIONS GÉNÉRALES</h3><h4>Article 1 : Définitions</h4><ul><li><strong>Plateforme</strong> : L'ensemble de l'infrastructure logicielle Stockman, comprenant l'application mobile (iOS/Android), le site web stockman.pro et les API associées.</li><li><strong>Utilisateur</strong> : Toute personne physique ou morale utilisant les Services à des fins professionnelles ou commerciales.</li><li><strong>Éditeur</strong> : Stockman Pro, nom commercial de l’entreprise individuelle Youssoupha Saer Ba, immatriculée au RCS de Compiègne, SIREN 102 141 876, SIRET 102 141 876 00015, 19 Rue de Vez, 60800 Crépy-en-Valois, France. Contact : <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a> — Tél : +33 6 61 60 04 90.</li><li><strong>Boutique / Magasin</strong> : Instance logique créée par un Utilisateur au sein de la Plateforme pour gérer ses activités commerciales.</li><li><strong>Contenu Utilisateur</strong> : Toute donnée, texte, image ou information saisie par l'Utilisateur dans la Plateforme (fiches produits, données clients, transactions, etc.).</li><li><strong>Services</strong> : L'ensemble des fonctionnalités offertes par Stockman, selon le plan souscrit.</li></ul><h4>Article 2 : Objet des Services</h4><p>Stockman est une solution SaaS (Software as a Service) de gestion commerciale destinée aux commerçants, vendeurs indépendants et TPE/PME. Elle comprend : la gestion de stock en temps réel, un point de vente (POS), un module CRM (gestion de la relation client), une comptabilité simplifiée, un assistant IA, une marketplace fournisseurs, une messagerie intégrée et des outils d'analyse.</p><h4>Article 3 : Acceptation des Conditions</h4><p>L'accès et l'utilisation de la Plateforme sont subordonnés à l'acceptation pleine et entière des présentes CGU. Cette acceptation est matérialisée par la création d'un compte ou l'utilisation effective des Services. L'Utilisateur qui n'accepte pas les CGU doit cesser immédiatement d'utiliser la Plateforme.</p><h4>Article 4 : Capacité et Utilisation Professionnelle</h4><p>L'Utilisateur déclare être majeur et avoir la capacité juridique pour contracter. Stockman est un outil à usage professionnel. L'Utilisateur garantit qu'il utilise le Service dans le cadre de son activité commerciale, artisanale ou libérale, et non à des fins personnelles de consommation.</p><h4>Article 5 : Modification des CGU</h4><p>L'Éditeur se réserve le droit de modifier les présentes CGU à tout moment. Les Utilisateurs seront informés des modifications par notification dans l'application ou par email. L'utilisation continue des Services après notification vaut acceptation des nouvelles conditions. En cas de désaccord, l'Utilisateur peut résilier son compte conformément à l'Article 25.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE II — ACCÈS ET GESTION DES COMPTES</h3><h4>Article 6 : Inscription et Vérification</h4><p>Pour accéder aux Services, l'Utilisateur doit créer un compte en fournissant : un nom, une adresse email valide, un mot de passe et un numéro de téléphone. La vérification du numéro de téléphone par code OTP (SMS) est obligatoire pour activer le compte. L'Utilisateur s'engage à fournir des informations exactes et à les maintenir à jour.</p><h4>Article 7 : Sécurité des Identifiants</h4><p>L'Utilisateur est seul responsable de la confidentialité de ses identifiants de connexion (email, mot de passe, code PIN). Toute activité effectuée depuis son compte est réputée avoir été réalisée par lui. En cas de suspicion d'utilisation frauduleuse, l'Utilisateur doit immédiatement modifier son mot de passe et contacter le support à <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a>.</p><h4>Article 8 : Gestion du Profil et de la Boutique</h4><p>L'Utilisateur peut modifier ses informations personnelles et les paramètres de sa boutique (nom, devise, langue, catégories) depuis l'onglet Réglages. Le choix de la devise et du pays est effectué lors de la configuration initiale et peut être modifié ultérieurement.</p><h4>Article 9 : Comptes Employés (Staff)</h4><p>Le propriétaire d'un compte peut créer des comptes employés avec des accès limités. Le propriétaire assume l'entière responsabilité des actions effectuées par ses employés sur la Plateforme. Il est tenu de révoquer immédiatement l'accès d'un employé ayant quitté l'entreprise.</p><h4>Article 10 : Système de Permissions</h4><p>La Plateforme intègre un système de rôles et permissions granulaires (Administrateur, Manager, Vendeur, Préparateur). L'Utilisateur principal définit les droits de chaque membre de son équipe. Les modules accessibles dépendent à la fois du rôle attribué et du plan souscrit.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE III — OPÉRATIONS COMMERCIALES</h3><h4>Article 11 : Gestion des Produits</h4><p>L'Utilisateur est seul responsable de la création, la mise à jour et l'exactitude de ses fiches produits (désignation, prix d'achat, prix de vente, quantités, codes-barres, photos). L'Éditeur fournit des outils d'aide à la saisie (scan code-barres, import en masse) mais ne garantit pas l'exactitude des données saisies par l'Utilisateur.</p><h4>Article 12 : Gestion des Stocks</h4><p>Stockman fournit un état <strong>théorique</strong> du stock basé sur les mouvements enregistrés (ventes, achats, ajustements, transferts). L'Éditeur ne peut être tenu responsable des écarts entre le stock théorique et le stock physique réel. Il appartient à l'Utilisateur de procéder régulièrement à des inventaires physiques via l'outil dédié.</p><h4>Article 13 : Point de Vente (POS)</h4><p>Le module POS permet d'enregistrer des ventes, de générer des reçus numériques et de gérer les remises. Les reçus peuvent être partagés par WhatsApp, SMS ou email. Stockman n'est pas une caisse enregistreuse certifiée NF525. L'Utilisateur est responsable de la conformité de ses opérations avec la réglementation fiscale de son pays.</p><h4>Article 14 : Retours et Échanges</h4><p>L'Utilisateur peut enregistrer des retours de marchandises qui mettent automatiquement à jour le stock. La politique de retour appliquée aux clients finaux relève de la seule responsabilité de l'Utilisateur.</p><h4>Article 15 : Comptabilité</h4><p>Le module comptabilité fournit un suivi simplifié des revenus et dépenses. Les rapports générés (chiffre d'affaires, bénéfice net, marges) sont indicatifs et basés sur les données saisies. Ils ne se substituent pas à une comptabilité officielle tenue par un expert-comptable. L'Utilisateur reste seul responsable de ses obligations comptables et fiscales.</p><h4>Article 16 : CRM et Données Clients</h4><p>L'Utilisateur est responsable du traitement des données personnelles de ses propres clients qu'il saisit dans le module CRM. Il s'engage à respecter la réglementation applicable en matière de protection des données (RGPD, loi sur la protection des données personnelles du Sénégal, etc.) et à informer ses clients de ce traitement.</p><h4>Article 17 : Marketplace Fournisseurs</h4><p>La Marketplace permet de mettre en relation commerçants et fournisseurs. Stockman agit en tant qu'intermédiaire technique et n'est pas partie aux contrats de vente conclus entre commerçants et fournisseurs. L'Éditeur ne garantit pas la qualité, la disponibilité ou le prix des produits proposés par les fournisseurs.</p><h4>Article 18 : Messagerie</h4><p>La messagerie intégrée permet la communication entre commerçants et fournisseurs. L'Utilisateur s'interdit d'utiliser la messagerie pour envoyer du contenu illicite, du spam, du contenu à caractère discriminatoire ou tout message contraire à l'ordre public.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE IV — ABONNEMENTS ET PAIEMENTS</h3><h4>Article 19 : Plans et Tarification</h4><p>Stockman propose les plans suivants :</p><ul><li><strong>Starter</strong> : 2 500 FCFA/mois (Afrique) ou 6,99 EUR/mois (Europe) — 1 utilisateur, 1 boutique, fonctionnalités essentielles.</li><li><strong>Pro</strong> : 4 900 FCFA/mois (Afrique) ou 9,99 EUR/mois (Europe) — 2 boutiques, jusqu'à 5 utilisateurs, IA illimitée, CRM, Comptabilité, Marketplace.</li><li><strong>Enterprise</strong> : 9 900 FCFA/mois (Afrique) ou 14,99 EUR/mois (Europe) — Multi-boutiques, utilisateurs et produits illimités, toutes fonctionnalités, support prioritaire 24/7.</li></ul><p>Les prix sont susceptibles d'évoluer. Toute modification sera notifiée 30 jours avant son application.</p><h4>Article 20 : Essai Gratuit</h4><p>Tout nouvel Utilisateur bénéficie d'un essai gratuit avec accès complet aux fonctionnalités Premium. La durée de cet essai est indiquée lors de l'inscription. À l'issue de cette période, l'Utilisateur sera automatiquement basculé sur le plan Starter s'il ne souscrit pas à un abonnement payant. Aucune donnée n'est supprimée lors de cette transition.</p><h4>Article 21 : Moyens de Paiement</h4><p>Les paiements sont traités par des prestataires tiers sécurisés :</p><ul><li><strong>Google Play / App Store</strong> : Via RevenueCat pour les abonnements par carte bancaire ou solde store.</li><li><strong>Carte bancaire (application web)</strong> : Via Stripe pour les abonnements payés sur l'application web.</li></ul><p>L'Éditeur ne stocke aucune donnée bancaire ou de carte de paiement. Les renouvellements via les stores sont automatiques. Les paiements Mobile Money ne sont pas renouvelés automatiquement ; l'Utilisateur doit procéder manuellement au paiement chaque mois.</p><h4>Article 22 : Facturation et Remboursement</h4><p>Les abonnements sont facturés mensuellement, d'avance. Pour les abonnements stores (Google Play / App Store), les demandes de remboursement doivent être adressées directement à Google ou Apple conformément à leurs politiques respectives. Pour les paiements par carte bancaire sur l'application web (Stripe), les remboursements sont étudiés au cas par cas par l'Éditeur dans un délai de 14 jours sur demande à <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a>.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE V — INTELLIGENCE ARTIFICIELLE</h3><h4>Article 23 : Fonctionnalités IA</h4><p>Stockman intègre un assistant IA basé sur des modèles de langage tiers (Google Gemini). L'IA peut : répondre aux questions sur l'activité, fournir des prédictions de vente, suggérer des réapprovisionnements et analyser la rentabilité des produits.</p><h4>Article 24 : Limitations de l'IA</h4><p>L'Utilisateur reconnaît et accepte que :</p><ul><li>Les réponses de l'IA sont fournies <strong>à titre indicatif</strong> et ne constituent pas des conseils professionnels (financiers, juridiques, comptables).</li><li>L'IA peut produire des résultats <strong>inexacts ou incomplets</strong>. Il appartient à l'Utilisateur de vérifier les informations avant de prendre des décisions commerciales.</li><li>Les prédictions de vente sont des <strong>estimations statistiques</strong> basées sur l'historique et ne garantissent pas les résultats futurs.</li><li>L'Éditeur ne peut être tenu responsable des décisions prises sur la base des réponses de l'IA.</li></ul><h4>Article 24 bis : Limitation d'usage IA</h4><p>Le nombre de requêtes IA est limité selon le plan souscrit : 14 requêtes par semaine pour le plan Starter, illimité pour les plans Pro et Enterprise. L'Éditeur se réserve le droit de limiter temporairement l'accès à l'IA en cas d'usage abusif ou de surcharge technique.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE VI — DONNÉES ET PROPRIÉTÉ</h3><h4>Article 25 : Propriété des Données</h4><p>Le Contenu Utilisateur (produits, clients, transactions, rapports) reste la <strong>propriété exclusive</strong> de l'Utilisateur. L'Éditeur n'acquiert aucun droit de propriété sur ces données. L'Utilisateur accorde à l'Éditeur une licence limitée pour héberger, traiter et afficher ces données dans le seul but de fournir les Services.</p><h4>Article 26 : Propriété Intellectuelle</h4><p>La Plateforme Stockman (code source, design, marques, logos, textes, algorithmes) est la propriété exclusive de l'Éditeur, protégée par le droit d'auteur et les lois sur la propriété intellectuelle. Toute reproduction, modification, distribution ou utilisation non autorisée est strictement interdite.</p><h4>Article 27 : Sauvegarde et Export</h4><p>Les données sont sauvegardées quotidiennement sur des serveurs sécurisés (MongoDB Atlas). L'Utilisateur peut exporter ses données (produits, ventes, rapports) au format CSV ou PDF depuis l'application. En cas de suppression de compte, l'Utilisateur dispose d'un délai de 30 jours pour exporter ses données avant leur suppression définitive.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE VII — MODE HORS-LIGNE ET SYNCHRONISATION</h3><h4>Article 28 : Fonctionnement Hors-Ligne</h4><p>Stockman est conçu pour fonctionner sans connexion internet. Les données sont stockées localement sur l'appareil et synchronisées automatiquement lorsque la connexion est rétablie. En cas de conflit de synchronisation (modifications simultanées sur plusieurs appareils), la version la plus récente prévaudra.</p><h4>Article 29 : Responsabilité en Mode Hors-Ligne</h4><p>L'Éditeur ne peut être tenu responsable de la perte de données locales en cas de perte, vol ou destruction de l'appareil de l'Utilisateur avant la synchronisation avec les serveurs.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE VIII — RESPONSABILITÉ ET GARANTIES</h3><h4>Article 30 : Disponibilité du Service</h4><p>L'Éditeur s'engage à fournir un service disponible 99,5% du temps (hors maintenance programmée). Les maintenances sont annoncées au moins 24h à l'avance par notification. L'Éditeur ne peut être tenu responsable des interruptions dues aux prestataires tiers (hébergeur, API, stores).</p><h4>Article 31 : Limitation de Responsabilité</h4><p>La Plateforme est fournie « en l'état ». L'Éditeur ne garantit pas que le Service sera exempt d'erreurs ou d'interruptions. En aucun cas, la responsabilité de l'Éditeur ne pourra excéder le montant total des sommes versées par l'Utilisateur au cours des 12 derniers mois.</p><h4>Article 32 : Obligations de l'Utilisateur</h4><p>L'Utilisateur s'engage à :</p><ul><li>Ne pas utiliser la Plateforme à des fins illicites, frauduleuses ou contraires aux bonnes mœurs.</li><li>Ne pas tenter de contourner les limitations techniques de son plan (ingénierie inverse, piratage, etc.).</li><li>Ne pas perturber le fonctionnement de la Plateforme (attaques DDoS, injection de code, etc.).</li><li>Respecter les droits de propriété intellectuelle de l'Éditeur et des tiers.</li></ul><h3 style='margin-top:30px;color:var(--primary)'>TITRE IX — RÉSILIATION ET FIN DE SERVICE</h3><h4>Article 33 : Résiliation par l'Utilisateur</h4><p>L'Utilisateur peut résilier son abonnement à tout moment depuis les paramètres de l'application ou du store (Google Play / App Store). La résiliation prend effet à la fin de la période de facturation en cours. L'accès aux fonctionnalités Premium est maintenu jusqu'à cette date. Après résiliation, le compte bascule automatiquement sur le plan Starter.</p><h4>Article 34 : Résiliation par l'Éditeur</h4><p>L'Éditeur se réserve le droit de suspendre ou de résilier un compte en cas de : violation des présentes CGU, usage frauduleux, non-paiement persistant (après 2 relances), ou atteinte aux intérêts de l'Éditeur ou d'autres Utilisateurs. L'Utilisateur sera informé par email préalablement à toute suspension.</p><h4>Article 35 : Suppression de Compte</h4><p>L'Utilisateur peut demander la suppression définitive de son compte depuis l'onglet Paramètres > Zone de danger > Supprimer mon compte, ou par email à <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a>. La suppression entraîne l'effacement irréversible de toutes les données sous 30 jours.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE X — DISPOSITIONS FINALES</h3><h4>Article 36 : Droit Applicable</h4><p>Les présentes CGU sont soumises au droit français. Pour les Utilisateurs situés dans l'espace OHADA, les dispositions de l'Acte uniforme OHADA relatif au droit commercial s'appliquent en complément.</p><h4>Article 37 : Règlement des Litiges</h4><p>En cas de litige, les parties s'engagent à rechercher une solution amiable. À défaut d'accord dans un délai de 30 jours, le litige sera soumis aux tribunaux compétents du ressort de l’établissement principal de l’Éditeur, à Crépy-en-Valois (France).</p><h4>Article 38 : Divisibilité</h4><p>Si une clause des présentes CGU est déclarée nulle ou inapplicable, les autres clauses restent en vigueur.</p><h4>Article 39 : Contact</h4><p>Pour toute question relative aux présentes CGU :<br/><strong>Email</strong> : <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a><br/><strong>Site web</strong> : <a href='https://stockman.pro' style='color:var(--primary)'>stockman.pro</a></p>"
+  },
+  "privacy": {
+    "title": "Politique de Confidentialité",
+    "version": "Version 2.0 — Dernière mise à jour : 16 Février 2026",
+    "content": "<p>Chez <strong>Stockman</strong>, la protection de vos données personnelles est une priorité absolue. La présente Politique de Confidentialité décrit comment nous collectons, utilisons, stockons et protégeons vos informations lorsque vous utilisez notre application mobile et notre site web <a href='https://stockman.pro' style='color:var(--primary)'>stockman.pro</a>.</p><h3 style='margin-top:30px;color:var(--primary)'>1. Responsable du Traitement</h3><p>Le responsable du traitement des données est :<br/><strong>Stockman Pro</strong>, nom commercial de l’entreprise individuelle Youssoupha Saer Ba<br/>SIREN : 102 141 876 — SIRET : 102 141 876 00015 — RCS Compiègne<br/>19 Rue de Vez, 60800 Crépy-en-Valois, France<br/>Email : <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a><br/>Tél : +33 6 61 60 04 90</p><h3 style='margin-top:30px;color:var(--primary)'>2. Données Collectées</h3><h4>2.1 Données d'identification</h4><ul><li>Nom, prénom</li><li>Adresse email</li><li>Numéro de téléphone (vérifié par code OTP via Twilio)</li><li>Mot de passe (stocké sous forme de hash sécurisé, jamais en clair)</li></ul><h4>2.2 Données professionnelles</h4><ul><li>Nom et type de boutique/magasin</li><li>Fiches produits (nom, prix, quantités, codes-barres, photos)</li><li>Transactions de vente et historique</li><li>Données clients saisies dans le CRM</li><li>Données comptables (revenus, dépenses)</li><li>Commandes fournisseurs et messagerie</li></ul><h4>2.3 Données techniques</h4><ul><li>Adresse IP</li><li>Type d'appareil, système d'exploitation, version de l'application</li><li>Logs de connexion et d'activité</li><li>Identifiant unique d'appareil (pour les notifications push)</li><li>Données de crash et de performance</li></ul><h4>2.4 Données de paiement</h4><p>Les transactions de paiement sont traitées par nos prestataires sécurisés (RevenueCat, Google Play, Apple App Store). <strong>Stockman ne stocke jamais</strong> vos numéros de carte bancaire ni vos identifiants de portefeuille mobile.</p><h3 style='margin-top:30px;color:var(--primary)'>3. Finalités du Traitement</h3><p>Vos données sont utilisées exclusivement pour :</p><ul><li><strong>Fourniture des Services</strong> : Gestion de votre stock, ventes, comptabilité, CRM et tous les modules Stockman.</li><li><strong>Authentification et sécurité</strong> : Vérification de votre identité, protection de votre compte, détection des fraudes.</li><li><strong>Intelligence Artificielle</strong> : L'assistant IA accède à vos données commerciales (produits, ventes, stock) pour fournir des réponses personnalisées et des analyses. Ces données sont transmises à Google Gemini de manière sécurisée et ne sont pas utilisées pour entraîner des modèles tiers.</li><li><strong>Notifications</strong> : Alertes de stock bas, rappels, messages fournisseurs (via Expo Push Notifications).</li><li><strong>Amélioration du Service</strong> : Analyse anonymisée de l'utilisation pour améliorer l'expérience utilisateur.</li><li><strong>Communication</strong> : Emails de service (vérification, réinitialisation de mot de passe) et, avec votre consentement, newsletter.</li><li><strong>Obligations légales</strong> : Réponse aux réquisitions judiciaires ou obligations réglementaires.</li></ul><h3 style='margin-top:30px;color:var(--primary)'>4. Bases Légales du Traitement (RGPD)</h3><ul><li><strong>Exécution du contrat</strong> (Art. 6.1.b RGPD) : Fourniture des Services souscrits.</li><li><strong>Consentement</strong> (Art. 6.1.a RGPD) : Newsletter, cookies analytiques, notifications marketing.</li><li><strong>Intérêt légitime</strong> (Art. 6.1.f RGPD) : Amélioration du Service, sécurité, prévention de la fraude.</li><li><strong>Obligation légale</strong> (Art. 6.1.c RGPD) : Conservation des données de facturation.</li></ul><h3 style='margin-top:30px;color:var(--primary)'>5. Partage des Données</h3><p><strong>Nous ne vendons, ne louons et ne cédons jamais vos données personnelles à des tiers à des fins commerciales.</strong></p><p>Vos données peuvent être partagées uniquement avec :</p><ul><li><strong>MongoDB Atlas (MongoDB Inc.)</strong> : Hébergement de la base de données — serveurs sécurisés, chiffrement au repos.</li><li><strong>Railway</strong> : Hébergement de l'infrastructure backend.</li><li><strong>Google (Gemini API)</strong> : Traitement des requêtes IA — les données transmises ne sont pas conservées par Google au-delà du traitement de la requête.</li><li><strong>Twilio</strong> : Envoi des SMS de vérification (numéro de téléphone uniquement).</li><li><strong>RevenueCat</strong> : Gestion des abonnements stores (identifiant utilisateur uniquement).</li><li><strong>Stripe</strong> : Traitement des paiements par carte sur l'application web (données de transaction uniquement ; Stockman ne stocke aucune donnée de carte).</li><li><strong>Expo (Expo Push)</strong> : Envoi de notifications push (token d'appareil uniquement).</li><li><strong>Autorités compétentes</strong> : Si requis par la loi, une décision de justice ou une réquisition judiciaire.</li></ul><h3 style='margin-top:30px;color:var(--primary)'>6. Stockage et Sécurité</h3><h4>6.1 Localisation des données</h4><p>Vos données sont stockées sur les serveurs MongoDB Atlas (cloud) et Railway, situés dans des datacenters sécurisés. Les données hors-ligne sont stockées localement sur votre appareil (AsyncStorage) et synchronisées de manière chiffrée.</p><h4>6.2 Mesures de sécurité</h4><ul><li>Chiffrement des données en transit (HTTPS/TLS 1.3)</li><li>Chiffrement des données au repos sur MongoDB Atlas</li><li>Mots de passe hashés avec algorithme bcrypt</li><li>Authentification par tokens JWT avec expiration</li><li>Vérification téléphonique par code OTP</li><li>Code PIN optionnel pour l'accès à l'application</li><li>Sauvegardes quotidiennes automatisées</li><li>Journalisation des accès et des modifications</li></ul><h3 style='margin-top:30px;color:var(--primary)'>7. Durée de Conservation</h3><ul><li><strong>Données de compte</strong> : Conservées pendant toute la durée de l'abonnement + 30 jours après la suppression du compte.</li><li><strong>Données de transaction</strong> : Conservées 5 ans conformément aux obligations comptables légales.</li><li><strong>Logs techniques</strong> : Conservés 12 mois.</li><li><strong>Données de facturation</strong> : Conservées 10 ans conformément au droit fiscal.</li></ul><h3 style='margin-top:30px;color:var(--primary)'>8. Cookies et Technologies de Suivi</h3><p>Le site web stockman.pro utilise :</p><ul><li><strong>Cookies essentiels</strong> : Nécessaires au fonctionnement du site (préférences de langue, session).</li><li><strong>Cookies analytiques</strong> : Avec votre consentement, pour mesurer l'audience et améliorer le site.</li></ul><p>L'application mobile n'utilise pas de cookies. Les préférences sont stockées localement via AsyncStorage.</p><p>Vous pouvez gérer vos préférences de cookies via le bandeau affiché lors de votre première visite.</p><h3 style='margin-top:30px;color:var(--primary)'>9. Vos Droits</h3><p>Conformément au Règlement Général sur la Protection des Données (RGPD) et aux lois applicables, vous disposez des droits suivants :</p><ul><li><strong>Droit d'accès</strong> (Art. 15 RGPD) : Obtenir une copie de vos données personnelles.</li><li><strong>Droit de rectification</strong> (Art. 16 RGPD) : Corriger les données inexactes ou incomplètes.</li><li><strong>Droit à l'effacement</strong> (Art. 17 RGPD) : Demander la suppression de vos données (« droit à l'oubli »).</li><li><strong>Droit à la portabilité</strong> (Art. 20 RGPD) : Recevoir vos données dans un format structuré (CSV, PDF).</li><li><strong>Droit d'opposition</strong> (Art. 21 RGPD) : Vous opposer au traitement de vos données à des fins de prospection.</li><li><strong>Droit à la limitation</strong> (Art. 18 RGPD) : Demander la suspension du traitement de vos données.</li><li><strong>Droit de retirer votre consentement</strong> : À tout moment, sans affecter la licéité du traitement antérieur.</li></ul><p>Pour exercer ces droits :</p><ul><li>Depuis l'application : Paramètres > Zone de danger > Supprimer mon compte / Exporter mes données</li><li>Par email : <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a></li></ul><p>Nous nous engageons à répondre dans un délai de 30 jours. En cas de litige non résolu, vous pouvez introduire une réclamation auprès de la <strong>CNIL</strong> (Commission Nationale de l'Informatique et des Libertés) en France, ou de l'autorité de protection des données compétente dans votre pays.</p><h3 style='margin-top:30px;color:var(--primary)'>10. Protection des Mineurs</h3><p>Stockman est un service professionnel destiné aux personnes majeures. Nous ne collectons pas sciemment de données personnelles de mineurs de moins de 16 ans. Si nous apprenons qu'un mineur a créé un compte, celui-ci sera supprimé.</p><h3 style='margin-top:30px;color:var(--primary)'>11. Transferts Internationaux</h3><p>Certaines de vos données peuvent être transférées hors de l'Union Européenne (hébergement cloud, prestataires techniques). Dans ce cas, nous nous assurons que des garanties appropriées sont en place (clauses contractuelles types de la Commission Européenne, certification Privacy Shield ou équivalent).</p><h3 style='margin-top:30px;color:var(--primary)'>12. Modifications de la Politique</h3><p>Nous pouvons mettre à jour cette Politique de Confidentialité. Les modifications seront notifiées par email ou notification in-app. La date de mise à jour est indiquée en haut du document.</p><h3 style='margin-top:30px;color:var(--primary)'>13. Contact</h3><p>Pour toute question relative à la protection de vos données :<br/><strong>Email</strong> : <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a><br/><strong>Site web</strong> : <a href='https://stockman.pro' style='color:var(--primary)'>stockman.pro</a></p><p style='margin-top:30px;padding:20px;background:rgba(0,122,255,0.05);border-radius:12px;border:1px solid rgba(0,122,255,0.1)'>En utilisant Stockman, vous reconnaissez avoir lu et compris la présente Politique de Confidentialité.</p>"
+  },
+  "marketing_footer": {
+    "desc": "Logiciel de gestion de stock, caisse POS et back-office web pour commerces, restaurants et entreprises.",
+    "product": "Produit",
+    "access": "Accès",
+    "legal": "Légal",
+    "privacy": "Confidentialité",
+    "terms": "CGU",
+    "delete_account": "Supprimer mon compte",
+    "help": "Centre d'aide",
+    "mobile_app": "Application mobile",
+    "login": "Connexion",
+    "blog": "Blog",
+    "enterprise_link": "Enterprise",
+    "business_types_link": "Business types",
+    "web_app_link": "App web",
+    "copyright": "© 2026 Stockman. Tous droits réservés."
+  },
+  "marketing_hero": {
+    "choose_path": "Choisissez votre parcours",
+    "merchant_chip": "Mobile",
+    "merchant_title": "Je gère une boutique",
+    "merchant_desc": "Pour les commerces qui veulent aller vite au quotidien.",
+    "enterprise_chip": "Web + mobile",
+    "enterprise_title": "Je pilote une entreprise",
+    "enterprise_desc": "Pour les entreprises qui veulent piloter sur ordinateur avec un vrai back-office web.",
+    "merchant_h1": "Gérez votre boutique",
+    "merchant_h1_gradient": "plus simplement",
+    "merchant_subtitle": "Stock, ventes, caisse et suivi quotidien dans une application mobile pensée pour les commerces qui veulent gagner du temps.",
+    "merchant_download": "Télécharger l'app",
+    "merchant_demo": "Tester en mode Démo",
+    "merchant_mobile": "Application mobile",
+    "merchant_sectors": "Secteurs couverts",
+    "enterprise_h1": "Donnez à votre entreprise",
+    "enterprise_h1_gradient": "un vrai poste de pilotage",
+    "enterprise_subtitle": "L'app web Enterprise vous aide à suivre vos boutiques, vos équipes, votre stock, votre CRM et votre comptabilité sur ordinateur, pendant que le terrain reste sur mobile.",
+    "enterprise_discover": "Découvrir Enterprise",
+    "enterprise_demo": "Tester en mode Démo",
+    "enterprise_modules": "Modules Enterprise",
+    "enterprise_sectors": "Secteurs couverts"
+  },
+  "enterprise_page": {
+    "badge": "Pour les entreprises structurées",
+    "h1_pre": "L'application web",
+    "h1_gradient": "Enterprise",
+    "h1_post": "pour piloter votre activité",
+    "subtitle": "Stockman Enterprise donne à la direction un vrai back-office web, pendant que les équipes continuent à travailler sur mobile. C'est le bon modèle pour les comptes multi-boutiques, multi-équipes et les activités qui ont besoin d'analyses avancées sur ordinateur.",
+    "cta_web": "Voir l'app web Enterprise",
+    "cta_demo": "Tester la démo Enterprise",
+    "link_pricing": "Tarifs Enterprise",
+    "link_create": "Créer mon compte Enterprise",
+    "link_mobile": "Application mobile terrain",
+    "kpi1_title": "Web + mobile",
+    "kpi1_desc": "Direction sur ordinateur, équipes sur mobile",
+    "kpi2_title": "Multi-boutiques",
+    "kpi2_desc": "Permissions et pilotage par boutique",
+    "kpi3_title": "Business types",
+    "kpi3_desc": "Commerce, restauration et production",
+    "hero_alt": "Cockpit exécutif Stockman Enterprise",
+    "side_eyebrow": "Ce que voit un compte Enterprise",
+    "side_li": [
+      "Vue multi-boutiques et comparaison des points de vente",
+      "CRM, comptabilité, analytics et équipe sur le web",
+      "Staff terrain relié au même backend sur mobile"
+    ],
+    "showcase_title": "Des écrans Enterprise concrets",
+    "showcase_subtitle": "Visualisez le cockpit direction, le stock, la finance, les achats, le CRM et l'équipe dans une même expérience web.",
+    "showcase_cards": [
+      {
+        "eyebrow": "Stock & alertes",
+        "title": "Repérez vite les priorités stock",
+        "desc": "Cet écran montre immédiatement où vous perdez de l'argent ou du temps dans vos stocks.",
+        "points": [
+          "Priorisez les produits à réapprovisionner avant la rupture",
+          "Repérez les références dormantes qui immobilisent votre trésorerie",
+          "Donnez à vos managers une vue claire des actions à lancer"
+        ]
+      },
+      {
+        "eyebrow": "Finance",
+        "title": "Lisez votre rentabilité en un coup d'œil",
+        "desc": "La direction voit enfin les chiffres utiles sans attendre un export ou un tableur externe.",
+        "points": [
+          "Suivez vos marges et votre évolution financière sur la période",
+          "Comparez ventes, charges et rentabilité dans le même espace",
+          "Prenez des décisions plus vite sur les prix, les coûts et la performance"
+        ]
+      },
+      {
+        "eyebrow": "Achats",
+        "title": "Pilotez les fournisseurs et les commandes",
+        "desc": "Les achats ne se gèrent plus boutique par boutique sans coordination.",
+        "points": [
+          "Centralisez les besoins de plusieurs points de vente",
+          "Suivez les partenaires, les opportunités et les commandes ouvertes",
+          "Structurez un vrai pilotage achats pour gagner en contrôle"
+        ]
+      },
+      {
+        "eyebrow": "Équipe",
+        "title": "Contrôlez les rôles et les accès",
+        "desc": "Enterprise facilite la délégation sans perdre la maîtrise des accès.",
+        "points": [
+          "Vérifiez qui peut agir sur chaque module sensible",
+          "Répartissez les droits selon les rôles et les boutiques",
+          "Sécurisez l'organisation au fur et à mesure que l'équipe grandit"
+        ]
+      },
+      {
+        "eyebrow": "CRM",
+        "title": "Activez la fidélité et les segments client",
+        "desc": "Le web donne plus d'espace pour exploiter votre base client de façon plus stratégique.",
+        "points": [
+          "Identifiez les segments à forte valeur et les clients à relancer",
+          "Préparez vos campagnes et vos actions fidélité plus proprement",
+          "Transformez la donnée client en actions commerciales concrètes"
+        ]
+      },
+      {
+        "eyebrow": "Caisse web",
+        "title": "Gardez aussi un POS dans le back-office",
+        "desc": "Même sur ordinateur, le POS reste cohérent avec le reste de votre organisation.",
+        "points": [
+          "Encaissez depuis un poste fixe quand le contexte le demande",
+          "Gardez vos produits, vos prix et vos clients synchronisés",
+          "Assurez une continuité entre opérations terrain et supervision web"
+        ]
+      }
+    ],
+    "highlights_title": "Ce que Enterprise vous apporte au quotidien",
+    "highlights_subtitle": "Vos équipes travaillent vite sur mobile. Vous gardez une vision complète de l'activité depuis le web.",
+    "solution_title": "Une solution adaptée à votre activité",
+    "solution_subtitle": "Que vous gériez un commerce, un restaurant ou une activité de production, Stockman s'adapte à votre façon de travailler.",
+    "commerce_h3": "Supervisez vos boutiques avec plus de précision",
+    "restauration_h3": "Coordonnez le terrain, la salle et le pilotage",
+    "production_h3": "Gardez la main sur vos stocks et votre fabrication",
+    "cta_business_types": "Voir tous les business types",
+    "cta_modules": "Voir les modules Enterprise",
+    "funnel_title": "Comment démarrer avec Enterprise ?",
+    "funnel_subtitle": "En quelques étapes, vous voyez le produit, puis vous créez votre espace.",
+    "steps": [
+      {
+        "title": "1. Découvrez la solution",
+        "desc": "Consultez les cas d'usage, les activités couvertes et le plan adapté à votre entreprise."
+      },
+      {
+        "title": "2. Comprenez le mode Enterprise",
+        "desc": "Voyez comment le web sert la direction pendant que les équipes utilisent le mobile sur le terrain."
+      },
+      {
+        "title": "3. Explorez l'app web",
+        "desc": "Parcourez les modules concrets du back-office : stock, caisse, CRM, comptabilité et équipe."
+      },
+      {
+        "title": "4. Créez votre espace",
+        "desc": "Démarrez votre compte Enterprise ou connectez-vous directement à l'application web."
+      }
+    ]
+  },
+  "enterprise_highlights": [
+    {
+      "title": "Pilotez votre activité au même endroit",
+      "desc": "Retrouvez ventes, stock, CRM, comptabilité, alertes et équipe dans une interface web claire et centralisée."
+    },
+    {
+      "title": "Gardez le contrôle sur chaque boutique",
+      "desc": "Comparez vos points de vente, transférez du stock et donnez à chaque employé les bons accès selon sa boutique."
+    },
+    {
+      "title": "Vos équipes restent rapides sur le terrain",
+      "desc": "Les équipes encaissent et travaillent sur mobile pendant que vous suivez l'activité et les analyses depuis le web."
+    },
+    {
+      "title": "Une solution adaptée à votre métier",
+      "desc": "Commerce, restauration et production légère avec des modules et un parcours adaptés à chaque activité."
+    }
+  ],
+  "business_types_page": {
+    "badge": "Choisissez votre activité",
+    "h1": "Des parcours adaptés à chaque type d'activité",
+    "subtitle": "Retrouvez en un coup d'œil les activités couvertes, les cas d'usage et le parcours recommandé selon votre métier.",
+    "use_cases_title": "Cas d'usage",
+    "sectors_title": "Secteurs couverts",
+    "choose_path": "Choisissez le parcours qui vous convient",
+    "starter_h3": "Starter / Pro",
+    "starter_desc": "Vous gérez votre boutique depuis votre téléphone avec un démarrage simple, rapide et centré sur l'opérationnel.",
+    "cta_demo_mobile": "Tester la démo mobile",
+    "cta_app_mobile": "Ouvrir l'app mobile",
+    "enterprise_h3": "Enterprise",
+    "enterprise_desc": "Vous avez besoin de pilotage avancé, de plusieurs boutiques ou d'une équipe : Enterprise ajoute le web à votre organisation.",
+    "cta_demo_enterprise": "Tester la démo Enterprise",
+    "cta_app_web": "Voir l'app web",
+    "cta_create": "Créer mon compte Enterprise"
+  },
+  "business_types": {
+    "commerce": {
+      "title": "Commerce",
+      "overview": "Pour les épiceries, supermarchés, pharmacies, grossistes, quincailleries, boutiques de mode et points de vente multi-boutiques.",
+      "recommended_plan": "Starter / Pro sur mobile, Enterprise pour le back-office web",
+      "tags": [
+        "Épicerie",
+        "Supermarché",
+        "Pharmacie",
+        "Grossiste",
+        "Mode",
+        "Quincaillerie"
+      ],
+      "use_cases": [
+        "Suivre les stocks et les seuils en temps réel",
+        "Encaisser vite avec la caisse mobile ou web",
+        "Comparer les performances de plusieurs boutiques"
+      ]
+    },
+    "restauration": {
+      "title": "Restauration",
+      "overview": "Pour les restaurants, boulangeries, traiteurs et activités alimentaires qui ont besoin de salle, cuisine, réservations et pilotage.",
+      "recommended_plan": "Enterprise pour le web, mobile terrain pour les équipes",
+      "tags": [
+        "Restaurant",
+        "Boulangerie",
+        "Traiteur",
+        "Boissons",
+        "Snack"
+      ],
+      "use_cases": [
+        "Gérer réservations, arrivées et tables",
+        "Ouvrir et suivre les commandes jusqu'au paiement",
+        "Piloter la cuisine et la performance du service"
+      ]
+    },
+    "production": {
+      "title": "Production",
+      "overview": "Pour les ateliers et activités de fabrication légère : couture, savonnerie, menuiserie, imprimerie, artisanat et transformation.",
+      "recommended_plan": "Pro ou Enterprise selon l'équipe et le niveau de pilotage",
+      "tags": [
+        "Couture",
+        "Savonnerie",
+        "Menuiserie",
+        "Imprimerie",
+        "Artisanat"
+      ],
+      "use_cases": [
+        "Suivre les matières premières et les sorties de stock",
+        "Gérer les commandes clients et fournisseurs",
+        "Piloter les marges et la charge d'équipe"
+      ]
+    }
+  },
+  "demo_page": {
+    "badge": "Tester en mode Démo",
+    "h1": "Choisissez la démo qui montre vraiment votre réalité",
+    "subtitle": "Les commerces de terrain et les entreprises n'ont pas besoin de voir la même chose. Choisissez le bon parcours dès le départ pour tester la bonne promesse produit, surtout si vous cherchez un vrai outil de pilotage sur ordinateur pour un supermarché, un réseau de boutiques, une activité de distribution ou de logistique.",
+    "subtitle_short": "Choisissez le parcours qui correspond à votre activité et testez immédiatement.",
+    "instant_step1_title": "Choisissez votre parcours",
+    "instant_step1_desc": "Sélectionnez la démonstration la plus proche de votre activité : commerce, restaurant ou enterprise.",
+    "instant_step2_title": "La démo démarre tout de suite",
+    "instant_step2_desc": "La session s'ouvre immédiatement. L'email de suivi pourra être ajouté plus tard dans l'application.",
+    "instant_title": "La démo démarre immédiatement",
+    "instant_subtitle": "Choisissez un parcours et entrez directement dans l'expérience adaptée à votre activité.",
+    "instant_loading": "Préparation de la démo...",
+    "instant_submit": "Lancer la démo sélectionnée",
+    "instant_card_cta": "Choisir et lancer",
+    "step1_title": "Renseignez votre email",
+    "step1_desc": "On qualifie la bonne démo et on garde un point de contact propre.",
+    "step2_title": "Choisissez votre type d'activité",
+    "step2_desc": "Mobile terrain pour les opérations, web Enterprise sur ordinateur pour le pilotage avancé.",
+    "callout_title": "Pour qui est la démo Enterprise ?",
+    "callout_desc": "Supermarchés, entreprises de commerce, distribution, logistique, réseaux de boutiques, centrales d'achat, structures multi-équipes ou toute activité qui a besoin d'analytics, de consolidation et d'un vrai back-office web à utiliser de préférence sur ordinateur.",
+    "email_title": "Entrez votre email avant de commencer",
+    "email_subtitle": "Votre email nous permet de préparer la bonne expérience de démo, de relancer si la session expire et de vous orienter vers le bon parcours ensuite.",
+    "email_placeholder": "vous@entreprise.com",
+    "email_submit": "Recevoir cette démo",
+    "email_loading": "Enregistrement...",
+    "error_email": "Renseignez votre adresse email pour recevoir la bonne démo.",
+    "error_choice": "Choisissez d'abord le type de démo qui correspond à votre activité.",
+    "error_submit": "Impossible d'enregistrer la demande de démo pour le moment.",
+    "success_title": "Votre démo est prête",
+    "success_desc": "La démo {{title}} est prête. Si elle ne s'ouvre pas automatiquement, utilisez le bouton ci-dessous.",
+    "success_meta": "{{label}} · {{surface}} · expire le {{expiresAt}}",
+    "surface_web": "web",
+    "surface_mobile": "mobile",
+    "open_web": "Ouvrir la démo web",
+    "open_mobile": "Ouvrir la démo mobile",
+    "ideal_for": "Idéal pour",
+    "you_will_see": "Vous verrez",
+    "why_choose": "Pourquoi choisir ce parcours",
+    "btn_selected": "Sélectionnée",
+    "btn_choose": "Choisir cette démo",
+    "footer_title": "Une séparation claire entre terrain et pilotage",
+    "footer_desc": "Les démos mobiles montrent l'exécution rapide. La démo Enterprise montre la vision direction, la consolidation et les analyses avancées dans une expérience web pensée pour ordinateur.",
+    "cta_business_types": "Voir les business types",
+    "cta_enterprise": "Comprendre le plan Enterprise",
+    "choices": {
+      "commerce": {
+        "title": "Épicerie ou boutique",
+        "duration": "24h",
+        "surface": "Démo mobile",
+        "audience": "Pour les commerces de terrain",
+        "summary": "Une démo mobile centrée sur la caisse, le stock, les ventes et les opérations quotidiennes d'une boutique.",
+        "business_types": [
+          "Épicerie",
+          "Boutique",
+          "Quincaillerie",
+          "Pharmacie",
+          "Point de vente de quartier"
+        ],
+        "what_they_will_see": [
+          "une caisse mobile simple à utiliser",
+          "des produits, du stock et des mouvements préremplis",
+          "des clients, des dettes et des ventes déjà créées",
+          "des écrans pensés pour l'exécution rapide sur le terrain"
+        ],
+        "why_choose_it": [
+          "vous voulez voir comment vendre vite au quotidien",
+          "vous avez une seule boutique ou un usage très opérationnel",
+          "vous voulez comprendre l'app mobile avant tout"
+        ],
+        "link_1": "Voir les business types commerce",
+        "link_2": "Voir l'app mobile"
+      },
+      "restaurant": {
+        "title": "Restaurant",
+        "duration": "24h",
+        "surface": "Démo mobile",
+        "audience": "Pour le service et la cuisine",
+        "summary": "Une démo mobile orientée réservation, commande, service et encaissement pour les activités alimentaires.",
+        "business_types": [
+          "Restaurant",
+          "Fast-food",
+          "Boulangerie",
+          "Traiteur",
+          "Snack"
+        ],
+        "what_they_will_see": [
+          "des réservations et arrivées clients",
+          "des commandes ouvertes et le suivi de service",
+          "un parcours terrain pour salle et cuisine",
+          "des tickets et paiements déjà présents pour tester vite"
+        ],
+        "why_choose_it": [
+          "vous voulez voir un vrai flux restaurant sur mobile",
+          "vous travaillez avec réservations, salle ou cuisine",
+          "vous cherchez un outil terrain plutôt qu'un back-office web"
+        ],
+        "link_1": "Voir les activités restauration",
+        "link_2": "Voir l'app mobile"
+      },
+      "enterprise": {
+        "title": "Entreprise",
+        "duration": "48h",
+        "surface": "Démo web Enterprise sur ordinateur",
+        "audience": "Pour les supermarchés, réseaux de boutiques et équipes de pilotage",
+        "recommendation_badge": "Recommandé pour supermarchés, grandes surfaces, entreprises de commerce et entreprises logistiques",
+        "summary": "La démo Enterprise montre le vrai poste de pilotage web à utiliser de préférence sur ordinateur pour les supermarchés, entreprises de commerce, réseaux de boutiques, distribution, logistique et structures qui ont besoin d'analyses avancées.",
+        "business_types": [
+          "Supermarché",
+          "Réseau de boutiques",
+          "Distribution",
+          "Logistique",
+          "Commerce multi-boutiques",
+          "Centrale d'achat"
+        ],
+        "what_they_will_see": [
+          "le back-office web Enterprise complet à utiliser sur ordinateur",
+          "les analytics, rapports et comparaisons multi-boutiques",
+          "les fournisseurs, achats, CRM et comptabilité avancés",
+          "les réglages entreprise et le pilotage des équipes sur grand écran"
+        ],
+        "why_choose_it": [
+          "vous pilotez plusieurs boutiques, dépôts ou équipes",
+          "vous avez besoin de reporting, de contrôle, de consolidation ou de coordination inter-sites",
+          "vous voulez tester le vrai niveau Enterprise dès le début, sur ordinateur"
+        ],
+        "link_1": "Voir l'app web Enterprise",
+        "link_2": "Comprendre Enterprise"
+      }
+    }
+  },
+  "new_landing": {
+    "trial_one_month": "1 mois",
+    "trial_months": "{{count}} mois",
+    "common": {
+      "close": "Fermer",
+      "prev": "Précédent",
+      "next": "Suivant"
+    },
     "nav": {
-        "features": "Fonctionnalités",
-        "resources": "Ressources",
-        "blog": "Blog",
-        "home": "Accueil",
-        "login": "Se connecter",
-        "free_trial": "Essai Gratuit",
-        "business_types": "Business types",
-        "enterprise": "Enterprise",
-        "demo": "Démo",
-        "web_app": "App web",
-        "try_enterprise": "Essayer Enterprise",
-        "paths": "Parcours",
-        "access": "Accès",
-        "view_web_app": "Voir l'app web",
-        "open_mobile_app": "Ouvrir l'app mobile",
-        "close": "Fermer"
+      "menu": "Ouvrir le menu",
+      "features": "Fonctionnalités",
+      "site": "Votre site gratuit",
+      "domains": "Domaines",
+      "sectors": "Métiers",
+      "demo": "Démo",
+      "help": "Aide",
+      "language": "Langue",
+      "login": "Se connecter",
+      "try": "Essayer gratuitement"
+    },
+    "seo": {
+      "home_title": "Stockman - Maîtrisez votre commerce, stock, ventes et boutique",
+      "home_desc": "Stockman gère stock, ventes, clients et dettes, même hors ligne, avec site boutique gratuit inclus. Essai gratuit sans carte bancaire.",
+      "features_title": "Fonctionnalités Stockman - Stock, Caisse, Factures, Restaurant & IA",
+      "features_desc": "Découvrez toutes les fonctionnalités de Stockman : gestion de stock, caisse hors ligne, dettes clients, comptabilité, mode restaurant et boutique en ligne.",
+      "site_title": "Votre site e-commerce gratuit inclus - Modèles Stockman par métier",
+      "site_desc": "Explorez nos modèles de boutique en ligne par métier synchronisés avec votre stock.",
+      "domains_title": "Votre nom de domaine à votre nom - Stockman",
+      "domains_desc": "Adresse stockman.pro gratuite incluse, connexion de votre domaine existant et achat de domaine avec branchement et HTTPS automatiques.",
+      "not_found_title": "Page introuvable - Stockman",
+      "not_found_desc": "La page demandée est introuvable. Revenez à l’accueil de Stockman."
     },
     "hero": {
-        "title_start": "Libérez le potentiel de votre",
-        "title_end": "commerce",
-        "subtitle": "La solution de gestion de stock intelligente dopée à l'IA pour automatiser votre commerce et maximiser vos profits.",
-        "cta": "Démarrer maintenant",
-        "see_pricing": "Voir les plans et tarifs"
+      "eyebrow": "Gestion de commerce & restauration",
+      "title": "Maîtrisez votre commerce.",
+      "subtitle": "Stock, ventes, clients et dettes, même sans connexion. Le site de votre boutique est inclus, en plus.",
+      "cta_trial": "Essai gratuit {{trial}}, sans carte",
+      "cta_app": "Télécharger l’application",
+      "cta_demo": "Tester la démo",
+      "shot_alt": "Tableau de bord Stockman sur le web",
+      "shot_caption": "Le web app Stockman, en vrai."
     },
-    "stats": {
-        "shops": "Commerces équipés",
-        "transactions": "Transactions / mois",
-        "satisfaction": "Clients satisfaits",
-        "support": "Support disponible"
+    "domain": {
+      "label": "Votre boutique mérite son adresse",
+      "placeholder": "Ex. maboutique ou maboutique.com",
+      "aria": "Votre nom de domaine ici",
+      "cta": "Chercher mon domaine",
+      "result_free": "est inclus gratuitement avec votre boutique.",
+      "result_paid": "— prix transparent affiché avant paiement, branchement et HTTPS automatiques selon les extensions ouvertes dans votre pays."
     },
-    "features": {
-        "title": "Vos outils quotidiens",
-        "subtitle": "Une suite complète d'onglets pour gérer chaque aspect de votre business.",
-        "dashboard": {
-            "title": "Accueil",
-            "desc": "Vue d'ensemble de votre activité, alertes de stock critiques et accès rapide à l'assistant IA."
-        },
-        "products": {
-            "title": "Produits",
-            "desc": "Gestion d'inventaire, scan code-barres, organisation par catégories et valorisation du stock."
-        },
-        "pos": {
-            "title": "Caisse",
-            "desc": "Encaissez vos clients rapidement, générez des reçus numériques et mettez à jour le stock en temps réel."
-        },
-        "suppliers": {
-            "title": "Fournisseurs",
-            "desc": "Annuaire fournisseurs, historique des commandes et accès à la Marketplace \"Bouton-à-Bouton\"."
-        },
-        "orders": {
-            "title": "Commandes",
-            "desc": "Suivi des commandes d'achat, réception des marchandises et mise à jour automatique des stocks."
-        },
-        "accounting": {
-            "title": "Comptabilité",
-            "desc": "Suivi précis des ventes, des dépenses et calcul automatique de la rentabilité par période."
-        },
-        "clients": {
-            "title": "Clients",
-            "desc": "Base de données clients, historique des achats et outils de fidélisation intégrés."
-        },
-        "settings": {
-            "title": "Réglages",
-            "desc": "Personnalisation de l'application, gestion des utilisateurs et configuration de votre boutique."
-        }
+    "pillars": {
+      "stock_title": "Votre stock, maîtrisé",
+      "stock_desc": "Alertes avant la rupture, inventaires simples et suivi des marges.",
+      "debts_title": "Vos dettes, suivies",
+      "debts_desc": "Chaque client, chaque montant suivi au centime près, relances WhatsApp et e-mail.",
+      "offline_title": "Même sans connexion",
+      "offline_desc": "Vendez hors ligne, tout se synchronise ensuite automatiquement."
     },
-    "showcase": {
-        "title": "L'interface qui change tout",
-        "subtitle": "Un design épuré, pensé pour vous faire gagner du temps.",
-        "app_interface": "Interface App"
+    "webapp": {
+      "eyebrow": "Le web app",
+      "title": "Voyez Stockman en vrai.",
+      "pos_alt": "Écran de vente Stockman",
+      "pos_caption": "Vendre, vite et clair.",
+      "stock_alt": "Écran de stock Stockman",
+      "stock_caption": "Le stock, sous contrôle.",
+      "crm_alt": "Écran clients Stockman",
+      "crm_caption": "Clients et dettes suivis.",
+      "cta_create": "Créer ma boutique gratuitement",
+      "cta_features": "Voir toutes les fonctionnalités"
     },
-    "how_it_works": {
-        "title": "Démarrage rapide",
-        "subtitle": "Trois étapes simples pour transformer votre commerce.",
-        "step1": {
-            "title": "Créez votre compte",
-            "desc": "Téléchargez l'application et configurez votre boutique en moins de 2 minutes."
-        },
-        "step2": {
-            "title": "Scannez vos produits",
-            "desc": "Utilisez la caméra de votre téléphone pour ajouter rapidement votre stock."
-        },
-        "step3": {
-            "title": "Encaissez & Suivez",
-            "desc": "Faites vos premières ventes et regardez vos statistiques grimper en temps réel."
-        }
+    "site": {
+      "eyebrow": "Votre site gratuit",
+      "title": "Choisissez votre métier. Voyez vos modèles.",
+      "subtitle": "Obtenez gratuitement un site synchronisé avec votre stock réel pour recevoir des commandes en ligne.",
+      "open_model": "Voir le modèle {{name}} en grand",
+      "view_large": "Voir en grand"
     },
-    "testimonials": {
-        "title": "Ils nous font confiance",
-        "subtitle": "Découvrez comment Stockman aide les commerçants au quotidien.",
-        "t1": "Depuis que j'utilise Stockman, je ne perds plus d'argent à cause des ruptures de stock. L'IA me prévient toujours au bon moment !",
-        "t1_author": "Amadou Diallo",
-        "t1_job": "Boutique Électronique",
-        "t2": "L'application est tellement simple. Mes employés l'ont prise en main en 10 minutes. La gestion de caisse est parfaite.",
-        "t2_author": "Sarah Kouassi",
-        "t2_job": "Supermarché Express",
-        "t3": "J'adore la marketplace ! Je peux comparer les prix de mes fournisseurs et commander directement. Un gain de temps énorme.",
-        "t3_author": "Paul N'Goma",
-        "t3_job": "Pharmacie Centrale"
+    "categories": {
+      "Épicerie": "Épicerie",
+      "Pharmacie": "Pharmacie",
+      "Mode": "Mode",
+      "Bambinerie": "Bambinerie",
+      "Beauté": "Beauté",
+      "Électronique": "Électronique",
+      "Quincaillerie": "Quincaillerie",
+      "Pièces auto": "Pièces auto",
+      "Papeterie": "Papeterie",
+      "Artisanat": "Artisanat",
+      "Restaurant": "Restaurant",
+      "Fast-food": "Fast-food",
+      "Boulangerie": "Boulangerie",
+      "Traiteur": "Traiteur"
     },
-    "pricing": {
-        "title": "Choisissez votre plan",
-        "subtitle": "Essai gratuit sur tous nos plans. Sans engagement.",
-        "month": "/mois",
-        "popular": "Populaire",
-        "starter": {
-            "name": "Starter",
-            "f1": "1 utilisateur",
-            "f2": "1 boutique",
-            "f3": "Accès complet à toutes les fonctionnalités",
-            "f4": "Essai gratuit inclus",
-            "cta": "Essai gratuit"
-        },
-        "business": {
-            "name": "Pro",
-            "f1": "Jusqu'à 5 utilisateurs",
-            "f2": "2 boutiques",
-            "f3": "Accès complet à toutes les fonctionnalités",
-            "f4": "Marketplace Bouton-à-Bouton",
-            "f5": "Essai gratuit inclus",
-            "cta": "Essai gratuit"
-        },
-        "enterprise": {
-            "name": "Enterprise",
-            "price": "Sur devis",
-            "f1": "boutiques & utilisateurs illimités",
-            "f2": "Back-office web complet inclus",
-            "f3": "Support dédié 24/7",
-            "f4": "IA personnalisée & intégrations API",
-            "f5": "Gestion multi-équipes",
-            "f6": "Application mobile incluse pour vos équipes terrain",
-            "cta": "Nous contacter",
-            "cta_start": "Démarrer l'essai Enterprise →",
-            "cta_discover": "Voir l'app web Enterprise",
-            "cta_signup": "Créer mon compte"
-        },
-        "starter_cta": "Démarrer sur mobile",
-        "pro_cta": "Continuer sur mobile",
-        "enterprise_title": "Enterprise pour piloter, mobile pour exécuter",
-        "enterprise_subtitle": "Enterprise ajoute un back-office web complet, tout en gardant l'application mobile pour les équipes sur le terrain.",
-        "currency_label": "Afficher les prix pour :"
+    "payments": {
+      "title": "Paiements intégrés. Livraison automatisée.",
+      "sn": "Wave et Orange Money sur vos propres comptes, si vous les avez configurés, et paiements carte Stripe. Livraison Denkma ou zones personnalisées avec suivi client par e-mail et WhatsApp.",
+      "eu": "Encaissez par carte avec votre compte Stripe, commission Stockman 0 %. Expédiez avec votre compte Boxtal ou vos propres zones de livraison : étiquettes, suivi client par e-mail et retours.",
+      "intl": "Encaissez par carte avec votre compte Stripe (0 % de commission Stockman) ou en paiement à la livraison. Configurez vos propres zones de livraison, tarifs et retrait boutique dans 234 pays.",
+      "cta": "Commencer mon essai gratuit"
+    },
+    "plans": {
+      "title": "Des offres claires",
+      "region_aria": "Pays et devise",
+      "per_month": "par mois",
+      "starter_summary": "Application mobile complète pour démarrer.",
+      "starter_p1": "1 point de vente",
+      "starter_p2": "1 utilisateur",
+      "starter_p3": "Stock, ventes et alertes",
+      "starter_p4": "Site internet inclus, modèles basiques",
+      "starter_cta": "Démarrer sur mobile",
+      "pro_summary": "En plus de Starter :",
+      "pro_p1": "Jusqu’à 2 boutiques",
+      "pro_p2": "Site internet inclus, modèles basiques",
+      "pro_p3": "Jusqu’à 5 utilisateurs avec permissions par rôle",
+      "pro_p4": "Audit des doublons dans le catalogue existant",
+      "pro_p5": "Détection des anomalies de gestion",
+      "pro_cta": "Essayer Pro sur mobile",
+      "enterprise_summary": "Recommandé — en plus de Starter :",
+      "enterprise_p1": "Site internet personnalisable inclus",
+      "enterprise_p2": "Modèles premium du Studio",
+      "enterprise_p3": "Boutiques et points de vente illimités",
+      "enterprise_p4": "Utilisateurs illimités et permissions par rôle",
+      "enterprise_p5": "Gestion complète depuis le back-office web",
+      "enterprise_p6": "CRM, suivi financier et analyses sur le web",
+      "enterprise_p7": "Gestion des emplacements de stockage",
+      "enterprise_p8": "Alertes de saisonnalité et suggestions de prix",
+      "enterprise_p9": "Assistance prioritaire et accompagnement au déploiement",
+      "enterprise_cta": "Découvrir Enterprise",
+      "footnote": "Essai gratuit {{trial}}, sans carte bancaire. Commerce et restauration disponibles dès Starter sur mobile."
     },
     "faq": {
-        "title": "Questions Fréquentes",
-        "q1": "Est-ce que ça marche sans internet ?",
-        "a1": "Oui, Stockman fonctionne en mode hors-ligne. Vos données sont synchronisées dès que vous retrouvez une connexion.",
-        "q2": "Mes données sont-elles sécurisées ?",
-        "a2": "Absolument. Nous utilisons un chiffrement de niveau bancaire pour protéger toutes vos informations commerciales."
+      "eyebrow": "Questions fréquentes",
+      "title": "Tout savoir en 30 secondes.",
+      "q1": "Est-ce que Stockman fonctionne vraiment sans connexion ?",
+      "a1": "Oui. Vous pouvez encaisser, gérer votre stock et enregistrer vos ventes hors ligne sur mobile ; tout se synchronise automatiquement dès que le réseau revient.",
+      "q2": "Le site de ma boutique est-il vraiment inclus ?",
+      "a2": "Oui. Chaque boutique dispose gratuitement de son adresse nom.stockman.pro synchronisée en temps réel avec son stock réel.",
+      "q3": "Puis-je utiliser mon propre nom de domaine ?",
+      "a3": "Oui. Vous pouvez brancher un domaine que vous possédez déjà (avec guide pas à pas) et acheter directement votre nom de domaine selon les extensions ouvertes dans votre pays.",
+      "q4": "Faut-il une carte bancaire pour l’essai gratuit ?",
+      "a4": "Non. Vous testez librement sans carte bancaire et vous choisissez votre formule uniquement si Stockman vous convient."
     },
-    "business_preview": {
-        "title": "Choisissez l'expérience qui correspond à votre activité",
-        "subtitle": "Commerce, restauration ou production légère : découvrez le bon parcours et les bons outils selon votre façon de travailler.",
-        "commerce_h3": "Pour vos boutiques et points de vente",
-        "restauration_h3": "Pour votre service et votre cuisine",
-        "production_h3": "Pour votre atelier et votre fabrication"
+    "features_page": {
+      "title": "Tout ce que Stockman fait pour votre commerce",
+      "f1_t": "Stock et produits",
+      "f1_d": "Variantes, seuils d’alerte, inventaires et calcul de marge.",
+      "f2_t": "Vente",
+      "f2_d": "Encaissement rapide, tickets, remises et retours produits.",
+      "f3_t": "Restaurant & Fast-food",
+      "f3_d": "Tables, écran cuisine KDS, fiches techniques et service comptoir.",
+      "f4_t": "Clients et dettes",
+      "f4_d": "Historique, relances WhatsApp et e-mail adaptées à votre métier.",
+      "f5_t": "Achats et fournisseurs",
+      "f5_d": "Commandes, réceptions et suivi fournisseurs adaptés à votre pays.",
+      "f6_t": "Comptabilité simplifiée",
+      "f6_d": "Vos chiffres et clôtures de caisse prêts chaque soir.",
+      "f7_t": "Factures conformes",
+      "f7_d": "Réglées selon votre pays, numérotées dans l’ordre avec avoirs.",
+      "f8_t": "Hors ligne complet",
+      "f8_d": "Le commerce continue sans connexion.",
+      "f9_t": "Intelligence artificielle",
+      "f9_d": "Assistant intégré et connexions Claude ou ChatGPT, selon votre offre.",
+      "f10_t": "Campagnes guidées",
+      "f10_d": "Facebook, Instagram, WhatsApp, Google et YouTube, chacun à sa place."
     },
-    "download": {
-        "title": "Démarrez par le bon point d'entrée",
-        "subtitle": "Commencez sur mobile pour gérer votre boutique au quotidien, ou passez par Enterprise si vous avez besoin d'un poste de pilotage web pour votre organisation.",
-        "mobile_app": "App mobile",
-        "web_enterprise": "App web Enterprise",
-        "badge_mobile": "Mobile terrain",
-        "badge_web": "Web Enterprise",
-        "badge_business": "Business types couverts",
-        "app_store": "App Store",
-        "google_play": "Google Play",
-        "secure": "Paiements sécurisés",
-        "support": "Support Pro",
-        "updates": "Mise à jour continue"
+    "domains_page": {
+      "title": "Votre nom de domaine, à votre nom",
+      "c1_t": "Adresse incluse",
+      "c1_d": "Votre boutique sur son adresse stockman.pro, gratuite, toujours active.",
+      "c2_t": "Acheter votre domaine",
+      "c2_d": "Prix transparent affiché avant paiement, domaine enregistré à votre nom, branchement et HTTPS automatiques.",
+      "c3_t": "Domaine existant",
+      "c3_d": "Connectez le domaine que vous possédez déjà, guidé pas à pas, automatiquement quand votre fournisseur le permet.",
+      "cta": "Créer ma boutique et chercher mon domaine"
+    },
+    "not_found": {
+      "eyebrow": "Erreur 404",
+      "title": "Cette page est introuvable.",
+      "desc": "Le lien que vous avez suivi n’existe pas ou a été déplacé.",
+      "home": "Retour à l’accueil",
+      "features": "Voir les fonctionnalités"
+    },
+    "final": {
+      "title": "Prêt à maîtriser votre commerce ?",
+      "desc": "Essai gratuit {{trial}}, sans carte bancaire. Site de votre boutique inclus.",
+      "models": "Voir les modèles"
     },
     "footer": {
-        "desc": "La solution tout-en-un pour les commerçants modernes en Afrique.",
-        "product": "Produit",
-        "support": "Support",
-        "legal": "Légal",
-        "help_center": "Centre d'aide",
-        "contact": "Contact",
-        "community": "Communauté",
-        "privacy": "Confidentialité",
-        "terms": "CGU",
-        "delete_account": "Supprimer mon compte",
-        "legal_notice": "Mentions légales",
-        "copyright": "© 2026 Stockman. Tous droits réservés."
-    },
-    "web_app": {
-        "title": "Découvrez Stockman Enterprise : La gestion intelligente augmentée par l'IA",
-        "subtitle": "Que vous soyez dans le commerce ou la logistique, simplifiez vos processus grâce à notre plateforme unifiée. Un site web puissant et une application mobile pour que vos équipes pilotent votre activité via des KPIs stratégiques. Des stocks aux ventes, gardez une visibilité totale à 360°.",
-        "f1_title": "Multi-plateforme",
-        "f1_desc": "Compatible Windows, Mac et tablettes via n'importe quel navigateur.",
-        "f2_title": "Installation PWA",
-        "f2_desc": "Installez Stockman comme une application native pour un accès rapide et une utilisation hors ligne.",
-        "f3_title": "Synchronisation Instantanée",
-        "f3_desc": "Toutes vos données sont synchronisées en temps réel entre votre téléphone et votre ordinateur.",
-        "f4_title": "Interface Optimisée",
-        "f4_desc": "Un tableau de bord complet avec des graphiques détaillés pour une vision 360° de votre business.",
-        "cta": "Accéder à l'App Web",
-        "secure": "Accès sécurisé ✨"
-    },
-    "delete_account": {
-        "title": "Suppression de Compte & Données",
-        "subtitle": "Conformément au Règlement Général sur la Protection des Données (RGPD) et au Droit à l'Oubli.",
-        "version": "Dernière mise à jour : 18 Février 2026",
-        "intro": "Vous avez le contrôle total de vos données. Si vous souhaitez cesser d'utiliser Stockman, vous pouvez supprimer votre compte et l'intégralité des données associées de deux manières.",
-        "method_app_title": "1. Via l'application (recommandé)",
-        "method_app_desc": "C'est la méthode la plus rapide et la plus sécurisée car elle valide votre identité instantanément.",
-        "method_app_steps": [
-            "Ouvrez l'application Stockman.",
-            "Allez dans l'onglet **Réglages**.",
-            "Faites défiler jusqu'à la section **Zone de danger**.",
-            "Appuyez sur **Supprimer mon compte**.",
-            "Confirmez en saisissant votre mot de passe."
-        ],
-        "method_web_title": "2. Via ce formulaire (sans l'application)",
-        "method_web_desc": "Si vous n'avez plus accès à l'application, vous pouvez nous envoyer une demande manuelle de suppression.",
-        "method_web_note": "Note : Pour des raisons de sécurité, nous devrons vérifier votre identité par email ou téléphone avant de procéder à la suppression.",
-        "data_erased_title": "Quelles données seront effacées ?",
-        "data_erased_desc": "La suppression de votre compte est **définitive** et irréversible. Les données suivantes seront immédiatement supprimées de nos serveurs de production :",
-        "data_erased_list": [
-            "Votre profil utilisateur et identifiants.",
-            "Toutes vos boutiques et points de vente.",
-            "L'intégralité de votre inventaire et catalogue produits.",
-            "Toutes vos transactions de vente et historiques comptables.",
-            "Vos listes de clients, fournisseurs et historiques d'achats.",
-            "Vos accès à l'Assistant IA et historiques de chat."
-        ],
-        "retention_title": "Délai de traitement",
-        "retention_desc": "Une fois la demande validée, vos données sont immédiatement marquées pour suppression. L'effacement complet de nos sauvegardes (backups) peut prendre jusqu'à 30 jours, pendant lesquels vos données restent inaccessibles et non traitées."
-    },
-    "newsletter": {
-        "title": "Devenez un expert du stock",
-        "desc": "Rejoignez 5000+ commerçants et recevez gratuitement notre guide : \"Les 10 erreurs qui tuent votre rentabilité\".",
-        "success": "Merci ! Surveillez votre boîte mail.",
-        "placeholder": "Votre email...",
-        "cta": "Recevoir le Guide",
-        "privacy": "Pas de spam. Désinscription en 1 clic."
-    },
-    "contact": {
-        "title": "Contactez-nous",
-        "subtitle": "Une question ? Un partenariat ? Écrivez-nous.",
-        "name": "Votre Nom",
-        "email": "Votre Email",
-        "message": "Votre Message",
-        "submit": "Envoyer le message",
-        "success_title": "Message envoyé !",
-        "success_desc": "Notre équipe vous répondra sous 24h.",
-        "send_another": "Envoyer un autre message"
-    },
-    "whatsapp": {
-        "message": "Bonjour, je souhaite en savoir plus sur Stockman !"
-    },
-    "cookie": {
-        "message": "Nous utilisons des cookies pour améliorer votre expérience. En continuant, vous acceptez notre politique de confidentialité.",
-        "accept": "Accepter"
-    },
-    "comparison": {
-        "title": "Pourquoi choisir Stockman ?",
-        "feature": "Fonctionnalité",
-        "notebook": "Cahier / Excel 📝",
-        "stock_mgmt": "Gestion de Stock",
-        "stock_yes": "✅ Automatique & Temps réel",
-        "stock_no": "❌ Manuel & Sujet aux erreurs",
-        "alerts": "Alertes Rupture",
-        "alerts_yes": "✅ Notifications IA",
-        "alerts_no": "❌ Aucune",
-        "pos": "Caisse (POS)",
-        "pos_yes": "✅ Intégrée & Rapide",
-        "pos_no": "❌ Calculatrice séparée",
-        "backup": "Sauvegarde",
-        "backup_yes": "✅ Cloud Sécurisé",
-        "backup_no": "❌ Risque de perte (vol, feu)",
-        "financial": "Bilan Financier",
-        "financial_yes": "✅ En 1 clic (P&L, Marge)",
-        "financial_no": "❌ Calculs longs et pénibles",
-        "marketplace": "Marketplace",
-        "marketplace_yes": "✅ Accès direct fournisseurs",
-        "marketplace_no": "❌ Démarchage physique"
-    },
-    "feature_pages": {
-        "back_home": "Retour à l'accueil",
-        "why_use": "Pourquoi utiliser {{title}} ?",
-        "discover_interface": "Découvrez l'interface en détail",
-        "cta_title": "Prêt à optimiser votre gestion ?",
-        "cta_button": "Commencer l'essai gratuit",
-        "dashboard": {
-            "title": "Tableau de Bord",
-            "subtitle": "Pilotez votre activité en un coup d'œil",
-            "description": "Le tableau de bord est votre tour de contrôle. Il ne se contente pas d'afficher des chiffres, il vous donne une vision claire et actionnable de la santé de votre entreprise. Grâce à l'intégration de l'IA, il analyse vos ventes en temps réel pour identifier les opportunités de croissance et les risques (ruptures, surstock). C'est ici que vous prenez les décisions qui comptent.",
-            "f1_title": "Statistiques en Temps Réel",
-            "f1_desc": "Suivez votre chiffre d'affaires, vos bénéfices et le nombre de ventes à la seconde près.",
-            "f2_title": "Alertes Intelligentes",
-            "f2_desc": "Soyez notifié immédiatement des produits en rupture de stock ou proches de la péremption.",
-            "f3_title": "Assistant IA",
-            "f3_desc": "Posez des questions à votre assistant business directement depuis l'accueil pour obtenir des analyses instantanées.",
-            "gallery": {
-                "kpi": {
-                    "image": "/assets/screenshots/dashboard-kpi.jpg",
-                    "title": "Vue d'ensemble et KPIs",
-                    "description": "Suivez vos indicateurs clés de performance en temps réel dès l'ouverture de l'application."
-                },
-                "stats": {
-                    "image": "/assets/screenshots/dashboard-stats.jpg",
-                    "title": "Statistiques Globales",
-                    "description": "Visualisez en un coup d'œil votre chiffre d'affaires, vos bénéfices et les tendances de vente."
-                },
-                "charts": {
-                    "image": "/assets/screenshots/dashboard-sales-chart.jpg",
-                    "title": "Graphiques de Performance",
-                    "description": "Suivez l'évolution de la valeur de votre stock et analysez vos pics de vente."
-                },
-                "analysis": {
-                    "image": "/assets/screenshots/dashboard-analysis.jpg",
-                    "title": "Analyse ABC & Réapprovisionnement",
-                    "description": "Identifiez vos produits les plus rentables et recevez des suggestions de commande."
-                },
-                "history": {
-                    "image": "/assets/screenshots/dashboard-history.jpg",
-                    "title": "Historique des Mouvements",
-                    "description": "Gardez une trace de chaque entrée et sortie de stock avec une traçabilité totale."
-                }
-            }
-        },
-        "products": {
-            "title": "Gestion des Produits",
-            "subtitle": "Votre inventaire, parfaitement organisé",
-            "description": "Une gestion d'inventaire professionnelle, sans la complexité. Que vous ayez 10 ou 10 000 références, Stockman vous permet de les organiser avec précision. Le scanneur de code-barres intégré transforme votre téléphone en terminal d'inventaire ultra-rapide.",
-            "f1_title": "Scan Code-Barres",
-            "f1_desc": "Utilisez la caméra de votre téléphone pour ajouter des produits ou faire un inventaire rapide.",
-            "f2_title": "Organisation Flexible",
-            "f2_desc": "Créez des catégories, des marques et des variantes pour structurer votre catalogue.",
-            "f3_title": "Valorisation du Stock",
-            "f3_desc": "Connaissez à tout moment la valeur totale de votre inventaire (prix d'achat et prix de vente).",
-            "gallery": {
-                "list": {
-                    "image": "/assets/screenshots/products-list.jpg",
-                    "title": "Liste des Produits",
-                    "description": "Accédez rapidement à tout votre catalogue avec recherche et filtres avancés."
-                },
-                "create": {
-                    "image": "/assets/screenshots/products-create-1.jpg",
-                    "title": "Création Simple",
-                    "description": "Ajoutez un produit en quelques secondes avec toutes ses informations essentielles."
-                },
-                "variants": {
-                    "image": "/assets/screenshots/products-create-2.jpg",
-                    "title": "Détails & Variantes",
-                    "description": "Gérez les tailles, couleurs et prix spécifiques pour chaque variante."
-                },
-                "thresholds": {
-                    "image": "/assets/screenshots/products-create-3.jpg",
-                    "title": "Stocks & Seuils",
-                    "description": "Définissez des alertes de stock bas pour ne jamais manquer de marchandises."
-                }
-            }
-        },
-        "pos": {
-            "title": "Caisse Enregistreuse",
-            "subtitle": "Encaissez vos clients en toute simplicité",
-            "description": "Offrez une expérience d'encaissement fluide et moderne. Notre caisse tactile est conçue pour la rapidité : ajoutez des articles, gérez les remises et les multiples moyens de paiement en quelques secondes.",
-            "f1_title": "Panier Rapide",
-            "f1_desc": "Interface tactile optimisée pour ajouter des produits au panier en un clin d'œil.",
-            "f2_title": "Reçus Numériques",
-            "f2_desc": "Envoyez les reçus par WhatsApp, SMS ou Email directement à vos clients.",
-            "f3_title": "Multi-Paiements",
-            "f3_desc": "Acceptez les espèces, le Mobile Money ou la carte bancaire et suivez tout dans votre caisse.",
-            "gallery": {
-                "sale": {
-                    "image": "/assets/screenshots/pos-overview.jpg",
-                    "title": "Interface de Vente",
-                    "description": "Ajoutez des produits au panier, gérez les quantités et les remises en toute fluidité."
-                },
-                "receipt": {
-                    "image": "/assets/screenshots/pos-receipt-qr.jpg",
-                    "title": "Reçu & QR Code",
-                    "description": "Générez un reçu instantané avec un QR code que vos clients peuvent scanner."
-                }
-            }
-        },
-        "suppliers": {
-            "title": "Fournisseurs & Marketplace",
-            "subtitle": "Vos approvisionnements simplifiés",
-            "description": "Transformez vos approvisionnements en avantage concurrentiel. Stockman centralise vos fournisseurs et vous ouvre les portes de sa Marketplace exclusive. Comparez les prix en temps réel et passez commande directement.",
-            "f1_title": "Annuaire Fournisseurs",
-            "f1_desc": "Centralisez les contacts de tous vos fournisseurs et l'historique de vos échanges.",
-            "f2_title": "Commandes Automatisées",
-            "f2_desc": "Générez des bons de commande en un clic basés sur vos besoins en stock.",
-            "f3_title": "Comparateur de Prix",
-            "f3_desc": "Trouvez le fournisseur le moins cher pour chaque produit grâce à notre comparateur intégré.",
-            "gallery": {
-                "marketplace": {
-                    "image": "/assets/screenshots/suppliers-marketplace.jpg",
-                    "title": "Marketplace Intégrée",
-                    "description": "Accédez à un large réseau de fournisseurs vérifiés et comparez les prix."
-                },
-                "catalog": {
-                    "image": "/assets/screenshots/suppliers-details-catalog.jpg",
-                    "title": "Catalogue Fournisseur",
-                    "description": "Consultez les produits disponibles chez chaque fournisseur et leurs conditions."
-                },
-                "order": {
-                    "image": "/assets/screenshots/suppliers-order-creation.jpg",
-                    "title": "Passation de Commande",
-                    "description": "Créez et envoyez vos commandes de réapprovisionnement en quelques clics."
-                }
-            }
-        },
-        "orders": {
-            "title": "Suivi des Commandes",
-            "subtitle": "De la commande à la réception",
-            "description": "Gardez le contrôle total sur votre chaîne d'approvisionnement. Du bon de commande à la réception en magasin, suivez chaque étape. Le stock est mis à jour automatiquement lors de la réception.",
-            "f1_title": "Suivi d'État",
-            "f1_desc": "Visualisez l'étape de chaque commande : En attente, Expédiée, Reçue ou Annulée.",
-            "f2_title": "Réception Facile",
-            "f2_desc": "Validez la réception des marchandises et mettez à jour les quantités en stock automatiquement.",
-            "f3_title": "Historique Complet",
-            "f3_desc": "Retrouvez toutes vos anciennes commandes pour faciliter le réassort.",
-            "gallery": {
-                "tracking": {
-                    "image": "/assets/screenshots/orders-tracking.jpg",
-                    "title": "Suivi en Temps Réel",
-                    "description": "Visualisez l'état d'avancement de chaque commande fournisseur."
-                }
-            }
-        },
-        "accounting": {
-            "title": "Comptabilité Simplifiée",
-            "subtitle": "Vos finances sous contrôle",
-            "description": "Votre comptabilité se fait toute seule. Chaque vente, chaque dépense alimente automatiquement vos journaux comptables. Suivez votre flux de trésorerie et générez en un clic votre Compte de Résultat.",
-            "f1_title": "Compte de Résultat",
-            "f1_desc": "Visualisez vos revenus, vos coûts et votre bénéfice net sur la période de votre choix.",
-            "f2_title": "Suivi des Dépenses",
-            "f2_desc": "Enregistrez vos charges (loyer, électricité, salaires) pour un calcul précis de la rentabilité.",
-            "f3_title": "Export PDF/Excel",
-            "f3_desc": "Téléchargez vos données comptables pour votre comptable ou vos archives personnelles.",
-            "gallery": {
-                "overview": {
-                    "image": "/assets/screenshots/accounting-overview.jpg",
-                    "title": "Vue Comptable Globale",
-                    "description": "Analysez votre rentabilité avec des indicateurs clairs et précis."
-                },
-                "expenses": {
-                    "image": "/assets/screenshots/accounting-expense-create.jpg",
-                    "title": "Gestion des Dépenses",
-                    "description": "Ajoutez facilement vos charges fixes et variables."
-                },
-                "reports": {
-                    "image": "/assets/screenshots/accounting-details-charts.jpg",
-                    "title": "Rapports & Graphiques",
-                    "description": "Visualisez l'évolution de vos finances sur la durée."
-                }
-            }
-        },
-        "clients": {
-            "title": "Gestion Clients (CRM)",
-            "subtitle": "Fidélisez votre clientèle",
-            "description": "Transformez vos clients occasionnels en habitués fidèles. Le CRM intégré enregistre chaque interaction et historique d'achat. Gérez les dettes et crédits pour ne plus jamais perdre d'argent sur les ardoises.",
-            "f1_title": "Fiches Clients",
-            "f1_desc": "Historique complet des achats, coordonnées et préférences de chaque client.",
-            "f2_title": "Dettes & Crédits",
-            "f2_desc": "Suivez les ardoises clients et sachez exactement qui vous doit de l'argent.",
-            "f3_title": "Marketing WhatsApp",
-            "f3_desc": "Envoyez des messages promotionnels ciblés directement sur WhatsApp.",
-            "gallery": {
-                "details": {
-                    "image": "/assets/screenshots/clients-details.jpg",
-                    "title": "Fiche Client Détaillée",
-                    "description": "Toutes les infos clients, historique d'achats et soldes de crédit/dette."
-                },
-                "campaigns": {
-                    "image": "/assets/screenshots/clients-campaign-whatsapp.jpg",
-                    "title": "Campagnes WhatsApp",
-                    "description": "Créez et envoyez des campagnes promotionnelles ciblées à vos groupes de clients."
-                }
-            }
-        },
-        "settings": {
-            "title": "Réglages & Configuration",
-            "subtitle": "Adaptez Stockman à vos besoins",
-            "description": "Configurez Stockman pour qu'il s'adapte à votre structure : gérez les droits d'accès de vos vendeurs, ajoutez de nouveaux points de vente et accédez à un support réactif.",
-            "f1_title": "Gestion Utilisateurs",
-            "f1_desc": "Créez des comptes pour vos employés et définissez leurs permissions (vendeur, manager, admin).",
-            "f2_title": "Multi-Boutiques",
-            "f2_desc": "Ajoutez et gérez plusieurs points de vente depuis un seul compte administrateur.",
-            "f3_title": "Personnalisation",
-            "f3_desc": "Changez la devise, la langue et les préférences d'affichage de l'application.",
-            "gallery": {
-                "team": {
-                    "image": "/assets/screenshots/settings-employees.jpg",
-                    "title": "Gestion d'Équipe",
-                    "description": "Gérez vos employés, leurs rôles et leurs accès."
-                },
-                "notifications": {
-                    "image": "/assets/screenshots/settings-notifications.jpg",
-                    "title": "Centre de Notifications",
-                    "description": "Configurez vos alertes de stock et rappels importants."
-                },
-                "security": {
-                    "image": "/assets/screenshots/settings-support-security.jpg",
-                    "title": "Support & Sécurité",
-                    "description": "Accédez à l'aide en ligne et sécurisez votre compte."
-                },
-                "guide": {
-                    "image": "/assets/screenshots/settings-guide.jpg",
-                    "title": "Guide Complet",
-                    "description": "Apprenez à maîtriser toutes les fonctionnalités de Stockman."
-                }
-            }
-        }
-    },
-    "about": {
-        "seo_title": "À Propos de Nous",
-        "seo_desc": "Découvrez l'équipe derrière Stockman et notre mission pour digitaliser le commerce en Afrique.",
-        "home": "Accueil",
-        "mission_start": "Notre Mission :",
-        "mission_highlight": "Digitaliser l'Afrique",
-        "mission_desc": "Nous croyons que chaque commerçant, petit ou grand, mérite les meilleurs outils pour réussir. Stockman n'est pas seulement un logiciel, c'est votre partenaire de croissance.",
-        "team_title": "L'Équipe",
-        "team_subtitle": "Des passionnés au service des entrepreneurs.",
-        "member1_image": "👨🏿‍💼",
-        "member1_name": "Jean-Marc Koffi",
-        "member1_role": "CEO & Co-Fondateur",
-        "member1_bio": "Ancien commerçant, il a créé Stockman pour résoudre ses propres problèmes de gestion.",
-        "member2_image": "👩🏾‍💻",
-        "member2_name": "Awa Diop",
-        "member2_role": "CTO & Tech Lead",
-        "member2_bio": "Ingénieure passionnée par l'IA et l'accessibilité numérique en Afrique.",
-        "member3_image": "🎧",
-        "member3_name": "David N'Guessan",
-        "member3_role": "Responsable Support",
-        "member3_bio": "Toujours à l'écoute pour accompagner nos utilisateurs vers le succès.",
-        "values_title": "Nos Valeurs",
-        "value1_title": "🔍 Simplicité",
-        "value1_desc": "La technologie doit être accessible à tous, sans formation complexe.",
-        "value2_title": "🤝 Proximité",
-        "value2_desc": "Nous sommes basés ici, nous comprenons vos réalités et vos défis.",
-        "value3_title": "🚀 Innovation",
-        "value3_desc": "Nous améliorons Stockman chaque jour grâce à vos retours."
-    },
-    "blog": {
-        "seo_title": "Blog & Ressources",
-        "seo_desc": "Conseils et astuces pour gérer votre commerce, optimiser votre stock et augmenter vos ventes.",
-        "page_title": "Centre de Ressources",
-        "page_subtitle": "Conseils d'experts pour les commerçants modernes.",
-        "read_more": "Lire la suite →",
-        "not_found": "Article non trouvé 😕",
-        "back_to_blog": "Retour au blog",
-        "back_to_articles": "← Retour aux articles",
-        "published_on": "PUBLIÉ LE",
-        "liked_article": "Vous avez aimé cet article ?",
-        "try_stockman": "Essayez Stockman pour mettre ces conseils en pratique.",
-        "start_trial": "Démarrer l'essai gratuit",
-        "posts": {
-            "abandonner-cahier-stock": {
-                "title": "Pourquoi abandonner le cahier pour la gestion de stock ?",
-                "excerpt": "Le cahier a ses limites. Découvrez comment le digital peut sauver votre commerce des erreurs de calcul et des pertes.",
-                "date": "12 Fév 2026",
-                "content": "<p>De nombreux commerçants continuent d'utiliser un cahier pour noter leurs ventes et leur stock. C'est une méthode traditionnelle, mais elle comporte de gros risques.</p><h3>1. Les erreurs de calcul</h3><p>Une simple erreur d'addition peut fausser toute votre comptabilité. Avec un logiciel comme Stockman, les calculs sont automatiques et sans erreur.</p><h3>2. La perte de données</h3><p>Un cahier peut être perdu, volé ou détruit par un incendie. Vos données sur Stockman sont sauvegardées dans le cloud et accessibles partout.</p><h3>3. Pas de vision globale</h3><p>Difficile de savoir quel produit se vend le mieux en feuilletant des pages. Stockman vous donne ces infos en un clic.</p><h3>Conclusion</h3><p>Passer au digital n'est pas une dépense, c'est un investissement qui vous fait gagner du temps et de l'argent dès le premier mois.</p>"
-            },
-            "eviter-ruptures-fetes": {
-                "title": "Comment éviter les ruptures de stock pendant les fêtes ?",
-                "excerpt": "Noël et Tabaski sont des périodes critiques. Préparez votre stock à l'avance grâce à nos conseils d'experts.",
-                "date": "10 Jan 2026",
-                "content": "<p>Les ruptures de stock pendant les fêtes signifient une perte directe de chiffre d'affaires. Voici comment les éviter.</p><h3>Anticipez la demande</h3><p>Utilisez l'historique de vos ventes de l'année dernière pour prévoir les quantités à commander.</p><h3>Commandez tôt</h3><p>Les fournisseurs sont souvent débordés. Passez vos commandes 2 à 3 semaines plus tôt que d'habitude.</p><h3>Utilisez les alertes de Stockman</h3><p>Configurez des seuils d'alerte pour être prévenu dès qu'un produit commence à manquer.</p>"
-            },
-            "augmenter-marge-2026": {
-                "title": "3 astuces pour augmenter votre marge en 2026",
-                "excerpt": "Le chiffre d'affaires c'est bien, la marge c'est mieux ! Apprenez à optimiser vos coûts et vos prix.",
-                "date": "05 Jan 2026",
-                "content": "<p>Augmenter ses prix n'est pas la seule façon de gagner plus. Voici comment travailler votre marge.</p><h3>1. Réduisez les pertes</h3><p>Les produits périmés ou volés coûtent cher. Un suivi rigoureux du stock permet de réduire ces pertes de 30%.</p><h3>2. Négociez avec vos fournisseurs</h3><p>En regroupant vos commandes via la Marketplace Stockman, vous pouvez obtenir de meilleurs tarifs.</p><h3>3. Fidélisez vos clients</h3><p>Un client fidèle coûte moins cher à acquérir qu'un nouveau. Utilisez le programme de fidélité pour les faire revenir.</p>"
-            }
-        }
-    },
-    "help": {
-        "hero_start": "Comment pouvons-nous vous",
-        "hero_highlight": "aider",
-        "search_placeholder": "Rechercher une réponse...",
-        "no_results": "Aucun résultat trouvé pour \"{{term}}\"",
-        "need_more": "Besoin d'aide supplémentaire ?",
-        "email_support": "✉️ Email Support",
-        "whatsapp_chat": "💬 Chat WhatsApp",
-        "getting_started": {
-            "title": "Démarrage",
-            "q1": "Comment créer un compte ?",
-            "a1": "Téléchargez l'application et suivez les instructions à l'écran. Cela prend moins de 2 minutes.",
-            "q2": "Puis-je utiliser l'application sans internet ?",
-            "a2": "Oui, Stockman fonctionne hors ligne et synchronise vos données dès que la connexion revient."
-        },
-        "account_billing": {
-            "title": "Compte & Facturation",
-            "q1": "Comment changer mon mot de passe ?",
-            "a1": "Allez dans Paramètres > Sécurité > Changer le mot de passe.",
-            "q2": "Comment fonctionne l'essai gratuit ?",
-            "a2": "Vous bénéficiez automatiquement d'un essai gratuit avec toutes les fonctionnalités premium débloquées dès l'inscription. Sa durée est indiquée au moment de l'inscription. Aucune carte bancaire n'est demandée."
-        },
-        "technical_support": {
-            "title": "Support Technique",
-            "q1": "L'application ne s'ouvre pas, que faire ?",
-            "a1": "Vérifiez votre connexion internet et assurez-vous d'avoir la dernière mise à jour. Si le problème persiste, réinstallez l'application.",
-            "q2": "Comment contacter le support ?",
-            "a2": "Vous pouvez nous écrire via le formulaire ci-dessous ou directement sur WhatsApp."
-        }
-    },
-    "terms": {
-        "title": "Conditions Générales d'Utilisation (CGU)",
-        "version": "Version 3.1 — Dernière mise à jour : 16 Février 2026",
-        "content": "<p>Bienvenue sur <strong>Stockman</strong>.<br/>Les présentes Conditions Générales d'Utilisation (ci-après « CGU ») constituent un contrat légal entre l'Utilisateur et l'Éditeur de la solution Stockman. En utilisant nos services, vous acceptez l'intégralité des présentes conditions.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE I — DISPOSITIONS GÉNÉRALES</h3><h4>Article 1 : Définitions</h4><ul><li><strong>Plateforme</strong> : L'ensemble de l'infrastructure logicielle Stockman, comprenant l'application mobile (iOS/Android), le site web stockman.pro et les API associées.</li><li><strong>Utilisateur</strong> : Toute personne physique ou morale utilisant les Services à des fins professionnelles ou commerciales.</li><li><strong>Éditeur</strong> : Stockman Pro, nom commercial de l’entreprise individuelle Youssoupha Saer Ba, immatriculée au RCS de Compiègne, SIREN 102 141 876, SIRET 102 141 876 00015, 19 Rue de Vez, 60800 Crépy-en-Valois, France. Contact : <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a> — Tél : +33 6 61 60 04 90.</li><li><strong>Boutique / Magasin</strong> : Instance logique créée par un Utilisateur au sein de la Plateforme pour gérer ses activités commerciales.</li><li><strong>Contenu Utilisateur</strong> : Toute donnée, texte, image ou information saisie par l'Utilisateur dans la Plateforme (fiches produits, données clients, transactions, etc.).</li><li><strong>Services</strong> : L'ensemble des fonctionnalités offertes par Stockman, selon le plan souscrit.</li></ul><h4>Article 2 : Objet des Services</h4><p>Stockman est une solution SaaS (Software as a Service) de gestion commerciale destinée aux commerçants, vendeurs indépendants et TPE/PME. Elle comprend : la gestion de stock en temps réel, un point de vente (POS), un module CRM (gestion de la relation client), une comptabilité simplifiée, un assistant IA, une marketplace fournisseurs, une messagerie intégrée et des outils d'analyse.</p><h4>Article 3 : Acceptation des Conditions</h4><p>L'accès et l'utilisation de la Plateforme sont subordonnés à l'acceptation pleine et entière des présentes CGU. Cette acceptation est matérialisée par la création d'un compte ou l'utilisation effective des Services. L'Utilisateur qui n'accepte pas les CGU doit cesser immédiatement d'utiliser la Plateforme.</p><h4>Article 4 : Capacité et Utilisation Professionnelle</h4><p>L'Utilisateur déclare être majeur et avoir la capacité juridique pour contracter. Stockman est un outil à usage professionnel. L'Utilisateur garantit qu'il utilise le Service dans le cadre de son activité commerciale, artisanale ou libérale, et non à des fins personnelles de consommation.</p><h4>Article 5 : Modification des CGU</h4><p>L'Éditeur se réserve le droit de modifier les présentes CGU à tout moment. Les Utilisateurs seront informés des modifications par notification dans l'application ou par email. L'utilisation continue des Services après notification vaut acceptation des nouvelles conditions. En cas de désaccord, l'Utilisateur peut résilier son compte conformément à l'Article 25.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE II — ACCÈS ET GESTION DES COMPTES</h3><h4>Article 6 : Inscription et Vérification</h4><p>Pour accéder aux Services, l'Utilisateur doit créer un compte en fournissant : un nom, une adresse email valide, un mot de passe et un numéro de téléphone. La vérification du numéro de téléphone par code OTP (SMS) est obligatoire pour activer le compte. L'Utilisateur s'engage à fournir des informations exactes et à les maintenir à jour.</p><h4>Article 7 : Sécurité des Identifiants</h4><p>L'Utilisateur est seul responsable de la confidentialité de ses identifiants de connexion (email, mot de passe, code PIN). Toute activité effectuée depuis son compte est réputée avoir été réalisée par lui. En cas de suspicion d'utilisation frauduleuse, l'Utilisateur doit immédiatement modifier son mot de passe et contacter le support à <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a>.</p><h4>Article 8 : Gestion du Profil et de la Boutique</h4><p>L'Utilisateur peut modifier ses informations personnelles et les paramètres de sa boutique (nom, devise, langue, catégories) depuis l'onglet Réglages. Le choix de la devise et du pays est effectué lors de la configuration initiale et peut être modifié ultérieurement.</p><h4>Article 9 : Comptes Employés (Staff)</h4><p>Le propriétaire d'un compte peut créer des comptes employés avec des accès limités. Le propriétaire assume l'entière responsabilité des actions effectuées par ses employés sur la Plateforme. Il est tenu de révoquer immédiatement l'accès d'un employé ayant quitté l'entreprise.</p><h4>Article 10 : Système de Permissions</h4><p>La Plateforme intègre un système de rôles et permissions granulaires (Administrateur, Manager, Vendeur, Préparateur). L'Utilisateur principal définit les droits de chaque membre de son équipe. Les modules accessibles dépendent à la fois du rôle attribué et du plan souscrit.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE III — OPÉRATIONS COMMERCIALES</h3><h4>Article 11 : Gestion des Produits</h4><p>L'Utilisateur est seul responsable de la création, la mise à jour et l'exactitude de ses fiches produits (désignation, prix d'achat, prix de vente, quantités, codes-barres, photos). L'Éditeur fournit des outils d'aide à la saisie (scan code-barres, import en masse) mais ne garantit pas l'exactitude des données saisies par l'Utilisateur.</p><h4>Article 12 : Gestion des Stocks</h4><p>Stockman fournit un état <strong>théorique</strong> du stock basé sur les mouvements enregistrés (ventes, achats, ajustements, transferts). L'Éditeur ne peut être tenu responsable des écarts entre le stock théorique et le stock physique réel. Il appartient à l'Utilisateur de procéder régulièrement à des inventaires physiques via l'outil dédié.</p><h4>Article 13 : Point de Vente (POS)</h4><p>Le module POS permet d'enregistrer des ventes, de générer des reçus numériques et de gérer les remises. Les reçus peuvent être partagés par WhatsApp, SMS ou email. Stockman n'est pas une caisse enregistreuse certifiée NF525. L'Utilisateur est responsable de la conformité de ses opérations avec la réglementation fiscale de son pays.</p><h4>Article 14 : Retours et Échanges</h4><p>L'Utilisateur peut enregistrer des retours de marchandises qui mettent automatiquement à jour le stock. La politique de retour appliquée aux clients finaux relève de la seule responsabilité de l'Utilisateur.</p><h4>Article 15 : Comptabilité</h4><p>Le module comptabilité fournit un suivi simplifié des revenus et dépenses. Les rapports générés (chiffre d'affaires, bénéfice net, marges) sont indicatifs et basés sur les données saisies. Ils ne se substituent pas à une comptabilité officielle tenue par un expert-comptable. L'Utilisateur reste seul responsable de ses obligations comptables et fiscales.</p><h4>Article 16 : CRM et Données Clients</h4><p>L'Utilisateur est responsable du traitement des données personnelles de ses propres clients qu'il saisit dans le module CRM. Il s'engage à respecter la réglementation applicable en matière de protection des données (RGPD, loi sur la protection des données personnelles du Sénégal, etc.) et à informer ses clients de ce traitement.</p><h4>Article 17 : Marketplace Fournisseurs</h4><p>La Marketplace permet de mettre en relation commerçants et fournisseurs. Stockman agit en tant qu'intermédiaire technique et n'est pas partie aux contrats de vente conclus entre commerçants et fournisseurs. L'Éditeur ne garantit pas la qualité, la disponibilité ou le prix des produits proposés par les fournisseurs.</p><h4>Article 18 : Messagerie</h4><p>La messagerie intégrée permet la communication entre commerçants et fournisseurs. L'Utilisateur s'interdit d'utiliser la messagerie pour envoyer du contenu illicite, du spam, du contenu à caractère discriminatoire ou tout message contraire à l'ordre public.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE IV — ABONNEMENTS ET PAIEMENTS</h3><h4>Article 19 : Plans et Tarification</h4><p>Stockman propose les plans suivants :</p><ul><li><strong>Starter</strong> : 2 500 FCFA/mois (Afrique) ou 6,99 EUR/mois (Europe) — 1 utilisateur, 1 boutique, fonctionnalités essentielles.</li><li><strong>Pro</strong> : 4 900 FCFA/mois (Afrique) ou 9,99 EUR/mois (Europe) — 2 boutiques, jusqu'à 5 utilisateurs, IA illimitée, CRM, Comptabilité, Marketplace.</li><li><strong>Enterprise</strong> : 9 900 FCFA/mois (Afrique) ou 14,99 EUR/mois (Europe) — Multi-boutiques, utilisateurs et produits illimités, toutes fonctionnalités, support prioritaire 24/7.</li></ul><p>Les prix sont susceptibles d'évoluer. Toute modification sera notifiée 30 jours avant son application.</p><h4>Article 20 : Essai Gratuit</h4><p>Tout nouvel Utilisateur bénéficie d'un essai gratuit avec accès complet aux fonctionnalités Premium. La durée de cet essai est indiquée lors de l'inscription. À l'issue de cette période, l'Utilisateur sera automatiquement basculé sur le plan Starter s'il ne souscrit pas à un abonnement payant. Aucune donnée n'est supprimée lors de cette transition.</p><h4>Article 21 : Moyens de Paiement</h4><p>Les paiements sont traités par des prestataires tiers sécurisés :</p><ul><li><strong>Google Play / App Store</strong> : Via RevenueCat pour les abonnements par carte bancaire ou solde store.</li><li><strong>Carte bancaire (application web)</strong> : Via Stripe pour les abonnements payés sur l'application web.</li></ul><p>L'Éditeur ne stocke aucune donnée bancaire ou de carte de paiement. Les renouvellements via les stores sont automatiques. Les paiements Mobile Money ne sont pas renouvelés automatiquement ; l'Utilisateur doit procéder manuellement au paiement chaque mois.</p><h4>Article 22 : Facturation et Remboursement</h4><p>Les abonnements sont facturés mensuellement, d'avance. Pour les abonnements stores (Google Play / App Store), les demandes de remboursement doivent être adressées directement à Google ou Apple conformément à leurs politiques respectives. Pour les paiements par carte bancaire sur l'application web (Stripe), les remboursements sont étudiés au cas par cas par l'Éditeur dans un délai de 14 jours sur demande à <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a>.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE V — INTELLIGENCE ARTIFICIELLE</h3><h4>Article 23 : Fonctionnalités IA</h4><p>Stockman intègre un assistant IA basé sur des modèles de langage tiers (Google Gemini). L'IA peut : répondre aux questions sur l'activité, fournir des prédictions de vente, suggérer des réapprovisionnements et analyser la rentabilité des produits.</p><h4>Article 24 : Limitations de l'IA</h4><p>L'Utilisateur reconnaît et accepte que :</p><ul><li>Les réponses de l'IA sont fournies <strong>à titre indicatif</strong> et ne constituent pas des conseils professionnels (financiers, juridiques, comptables).</li><li>L'IA peut produire des résultats <strong>inexacts ou incomplets</strong>. Il appartient à l'Utilisateur de vérifier les informations avant de prendre des décisions commerciales.</li><li>Les prédictions de vente sont des <strong>estimations statistiques</strong> basées sur l'historique et ne garantissent pas les résultats futurs.</li><li>L'Éditeur ne peut être tenu responsable des décisions prises sur la base des réponses de l'IA.</li></ul><h4>Article 24 bis : Limitation d'usage IA</h4><p>Le nombre de requêtes IA est limité selon le plan souscrit : 14 requêtes par semaine pour le plan Starter, illimité pour les plans Pro et Enterprise. L'Éditeur se réserve le droit de limiter temporairement l'accès à l'IA en cas d'usage abusif ou de surcharge technique.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE VI — DONNÉES ET PROPRIÉTÉ</h3><h4>Article 25 : Propriété des Données</h4><p>Le Contenu Utilisateur (produits, clients, transactions, rapports) reste la <strong>propriété exclusive</strong> de l'Utilisateur. L'Éditeur n'acquiert aucun droit de propriété sur ces données. L'Utilisateur accorde à l'Éditeur une licence limitée pour héberger, traiter et afficher ces données dans le seul but de fournir les Services.</p><h4>Article 26 : Propriété Intellectuelle</h4><p>La Plateforme Stockman (code source, design, marques, logos, textes, algorithmes) est la propriété exclusive de l'Éditeur, protégée par le droit d'auteur et les lois sur la propriété intellectuelle. Toute reproduction, modification, distribution ou utilisation non autorisée est strictement interdite.</p><h4>Article 27 : Sauvegarde et Export</h4><p>Les données sont sauvegardées quotidiennement sur des serveurs sécurisés (MongoDB Atlas). L'Utilisateur peut exporter ses données (produits, ventes, rapports) au format CSV ou PDF depuis l'application. En cas de suppression de compte, l'Utilisateur dispose d'un délai de 30 jours pour exporter ses données avant leur suppression définitive.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE VII — MODE HORS-LIGNE ET SYNCHRONISATION</h3><h4>Article 28 : Fonctionnement Hors-Ligne</h4><p>Stockman est conçu pour fonctionner sans connexion internet. Les données sont stockées localement sur l'appareil et synchronisées automatiquement lorsque la connexion est rétablie. En cas de conflit de synchronisation (modifications simultanées sur plusieurs appareils), la version la plus récente prévaudra.</p><h4>Article 29 : Responsabilité en Mode Hors-Ligne</h4><p>L'Éditeur ne peut être tenu responsable de la perte de données locales en cas de perte, vol ou destruction de l'appareil de l'Utilisateur avant la synchronisation avec les serveurs.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE VIII — RESPONSABILITÉ ET GARANTIES</h3><h4>Article 30 : Disponibilité du Service</h4><p>L'Éditeur s'engage à fournir un service disponible 99,5% du temps (hors maintenance programmée). Les maintenances sont annoncées au moins 24h à l'avance par notification. L'Éditeur ne peut être tenu responsable des interruptions dues aux prestataires tiers (hébergeur, API, stores).</p><h4>Article 31 : Limitation de Responsabilité</h4><p>La Plateforme est fournie « en l'état ». L'Éditeur ne garantit pas que le Service sera exempt d'erreurs ou d'interruptions. En aucun cas, la responsabilité de l'Éditeur ne pourra excéder le montant total des sommes versées par l'Utilisateur au cours des 12 derniers mois.</p><h4>Article 32 : Obligations de l'Utilisateur</h4><p>L'Utilisateur s'engage à :</p><ul><li>Ne pas utiliser la Plateforme à des fins illicites, frauduleuses ou contraires aux bonnes mœurs.</li><li>Ne pas tenter de contourner les limitations techniques de son plan (ingénierie inverse, piratage, etc.).</li><li>Ne pas perturber le fonctionnement de la Plateforme (attaques DDoS, injection de code, etc.).</li><li>Respecter les droits de propriété intellectuelle de l'Éditeur et des tiers.</li></ul><h3 style='margin-top:30px;color:var(--primary)'>TITRE IX — RÉSILIATION ET FIN DE SERVICE</h3><h4>Article 33 : Résiliation par l'Utilisateur</h4><p>L'Utilisateur peut résilier son abonnement à tout moment depuis les paramètres de l'application ou du store (Google Play / App Store). La résiliation prend effet à la fin de la période de facturation en cours. L'accès aux fonctionnalités Premium est maintenu jusqu'à cette date. Après résiliation, le compte bascule automatiquement sur le plan Starter.</p><h4>Article 34 : Résiliation par l'Éditeur</h4><p>L'Éditeur se réserve le droit de suspendre ou de résilier un compte en cas de : violation des présentes CGU, usage frauduleux, non-paiement persistant (après 2 relances), ou atteinte aux intérêts de l'Éditeur ou d'autres Utilisateurs. L'Utilisateur sera informé par email préalablement à toute suspension.</p><h4>Article 35 : Suppression de Compte</h4><p>L'Utilisateur peut demander la suppression définitive de son compte depuis l'onglet Paramètres > Zone de danger > Supprimer mon compte, ou par email à <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a>. La suppression entraîne l'effacement irréversible de toutes les données sous 30 jours.</p><h3 style='margin-top:30px;color:var(--primary)'>TITRE X — DISPOSITIONS FINALES</h3><h4>Article 36 : Droit Applicable</h4><p>Les présentes CGU sont soumises au droit français. Pour les Utilisateurs situés dans l'espace OHADA, les dispositions de l'Acte uniforme OHADA relatif au droit commercial s'appliquent en complément.</p><h4>Article 37 : Règlement des Litiges</h4><p>En cas de litige, les parties s'engagent à rechercher une solution amiable. À défaut d'accord dans un délai de 30 jours, le litige sera soumis aux tribunaux compétents du ressort de l’établissement principal de l’Éditeur, à Crépy-en-Valois (France).</p><h4>Article 38 : Divisibilité</h4><p>Si une clause des présentes CGU est déclarée nulle ou inapplicable, les autres clauses restent en vigueur.</p><h4>Article 39 : Contact</h4><p>Pour toute question relative aux présentes CGU :<br/><strong>Email</strong> : <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a><br/><strong>Site web</strong> : <a href='https://stockman.pro' style='color:var(--primary)'>stockman.pro</a></p>"
-    },
-    "privacy": {
-        "title": "Politique de Confidentialité",
-        "version": "Version 2.0 — Dernière mise à jour : 16 Février 2026",
-        "content": "<p>Chez <strong>Stockman</strong>, la protection de vos données personnelles est une priorité absolue. La présente Politique de Confidentialité décrit comment nous collectons, utilisons, stockons et protégeons vos informations lorsque vous utilisez notre application mobile et notre site web <a href='https://stockman.pro' style='color:var(--primary)'>stockman.pro</a>.</p><h3 style='margin-top:30px;color:var(--primary)'>1. Responsable du Traitement</h3><p>Le responsable du traitement des données est :<br/><strong>Stockman Pro</strong>, nom commercial de l’entreprise individuelle Youssoupha Saer Ba<br/>SIREN : 102 141 876 — SIRET : 102 141 876 00015 — RCS Compiègne<br/>19 Rue de Vez, 60800 Crépy-en-Valois, France<br/>Email : <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a><br/>Tél : +33 6 61 60 04 90</p><h3 style='margin-top:30px;color:var(--primary)'>2. Données Collectées</h3><h4>2.1 Données d'identification</h4><ul><li>Nom, prénom</li><li>Adresse email</li><li>Numéro de téléphone (vérifié par code OTP via Twilio)</li><li>Mot de passe (stocké sous forme de hash sécurisé, jamais en clair)</li></ul><h4>2.2 Données professionnelles</h4><ul><li>Nom et type de boutique/magasin</li><li>Fiches produits (nom, prix, quantités, codes-barres, photos)</li><li>Transactions de vente et historique</li><li>Données clients saisies dans le CRM</li><li>Données comptables (revenus, dépenses)</li><li>Commandes fournisseurs et messagerie</li></ul><h4>2.3 Données techniques</h4><ul><li>Adresse IP</li><li>Type d'appareil, système d'exploitation, version de l'application</li><li>Logs de connexion et d'activité</li><li>Identifiant unique d'appareil (pour les notifications push)</li><li>Données de crash et de performance</li></ul><h4>2.4 Données de paiement</h4><p>Les transactions de paiement sont traitées par nos prestataires sécurisés (RevenueCat, Google Play, Apple App Store). <strong>Stockman ne stocke jamais</strong> vos numéros de carte bancaire ni vos identifiants de portefeuille mobile.</p><h3 style='margin-top:30px;color:var(--primary)'>3. Finalités du Traitement</h3><p>Vos données sont utilisées exclusivement pour :</p><ul><li><strong>Fourniture des Services</strong> : Gestion de votre stock, ventes, comptabilité, CRM et tous les modules Stockman.</li><li><strong>Authentification et sécurité</strong> : Vérification de votre identité, protection de votre compte, détection des fraudes.</li><li><strong>Intelligence Artificielle</strong> : L'assistant IA accède à vos données commerciales (produits, ventes, stock) pour fournir des réponses personnalisées et des analyses. Ces données sont transmises à Google Gemini de manière sécurisée et ne sont pas utilisées pour entraîner des modèles tiers.</li><li><strong>Notifications</strong> : Alertes de stock bas, rappels, messages fournisseurs (via Expo Push Notifications).</li><li><strong>Amélioration du Service</strong> : Analyse anonymisée de l'utilisation pour améliorer l'expérience utilisateur.</li><li><strong>Communication</strong> : Emails de service (vérification, réinitialisation de mot de passe) et, avec votre consentement, newsletter.</li><li><strong>Obligations légales</strong> : Réponse aux réquisitions judiciaires ou obligations réglementaires.</li></ul><h3 style='margin-top:30px;color:var(--primary)'>4. Bases Légales du Traitement (RGPD)</h3><ul><li><strong>Exécution du contrat</strong> (Art. 6.1.b RGPD) : Fourniture des Services souscrits.</li><li><strong>Consentement</strong> (Art. 6.1.a RGPD) : Newsletter, cookies analytiques, notifications marketing.</li><li><strong>Intérêt légitime</strong> (Art. 6.1.f RGPD) : Amélioration du Service, sécurité, prévention de la fraude.</li><li><strong>Obligation légale</strong> (Art. 6.1.c RGPD) : Conservation des données de facturation.</li></ul><h3 style='margin-top:30px;color:var(--primary)'>5. Partage des Données</h3><p><strong>Nous ne vendons, ne louons et ne cédons jamais vos données personnelles à des tiers à des fins commerciales.</strong></p><p>Vos données peuvent être partagées uniquement avec :</p><ul><li><strong>MongoDB Atlas (MongoDB Inc.)</strong> : Hébergement de la base de données — serveurs sécurisés, chiffrement au repos.</li><li><strong>Railway</strong> : Hébergement de l'infrastructure backend.</li><li><strong>Google (Gemini API)</strong> : Traitement des requêtes IA — les données transmises ne sont pas conservées par Google au-delà du traitement de la requête.</li><li><strong>Twilio</strong> : Envoi des SMS de vérification (numéro de téléphone uniquement).</li><li><strong>RevenueCat</strong> : Gestion des abonnements stores (identifiant utilisateur uniquement).</li><li><strong>Stripe</strong> : Traitement des paiements par carte sur l'application web (données de transaction uniquement ; Stockman ne stocke aucune donnée de carte).</li><li><strong>Expo (Expo Push)</strong> : Envoi de notifications push (token d'appareil uniquement).</li><li><strong>Autorités compétentes</strong> : Si requis par la loi, une décision de justice ou une réquisition judiciaire.</li></ul><h3 style='margin-top:30px;color:var(--primary)'>6. Stockage et Sécurité</h3><h4>6.1 Localisation des données</h4><p>Vos données sont stockées sur les serveurs MongoDB Atlas (cloud) et Railway, situés dans des datacenters sécurisés. Les données hors-ligne sont stockées localement sur votre appareil (AsyncStorage) et synchronisées de manière chiffrée.</p><h4>6.2 Mesures de sécurité</h4><ul><li>Chiffrement des données en transit (HTTPS/TLS 1.3)</li><li>Chiffrement des données au repos sur MongoDB Atlas</li><li>Mots de passe hashés avec algorithme bcrypt</li><li>Authentification par tokens JWT avec expiration</li><li>Vérification téléphonique par code OTP</li><li>Code PIN optionnel pour l'accès à l'application</li><li>Sauvegardes quotidiennes automatisées</li><li>Journalisation des accès et des modifications</li></ul><h3 style='margin-top:30px;color:var(--primary)'>7. Durée de Conservation</h3><ul><li><strong>Données de compte</strong> : Conservées pendant toute la durée de l'abonnement + 30 jours après la suppression du compte.</li><li><strong>Données de transaction</strong> : Conservées 5 ans conformément aux obligations comptables légales.</li><li><strong>Logs techniques</strong> : Conservés 12 mois.</li><li><strong>Données de facturation</strong> : Conservées 10 ans conformément au droit fiscal.</li></ul><h3 style='margin-top:30px;color:var(--primary)'>8. Cookies et Technologies de Suivi</h3><p>Le site web stockman.pro utilise :</p><ul><li><strong>Cookies essentiels</strong> : Nécessaires au fonctionnement du site (préférences de langue, session).</li><li><strong>Cookies analytiques</strong> : Avec votre consentement, pour mesurer l'audience et améliorer le site.</li></ul><p>L'application mobile n'utilise pas de cookies. Les préférences sont stockées localement via AsyncStorage.</p><p>Vous pouvez gérer vos préférences de cookies via le bandeau affiché lors de votre première visite.</p><h3 style='margin-top:30px;color:var(--primary)'>9. Vos Droits</h3><p>Conformément au Règlement Général sur la Protection des Données (RGPD) et aux lois applicables, vous disposez des droits suivants :</p><ul><li><strong>Droit d'accès</strong> (Art. 15 RGPD) : Obtenir une copie de vos données personnelles.</li><li><strong>Droit de rectification</strong> (Art. 16 RGPD) : Corriger les données inexactes ou incomplètes.</li><li><strong>Droit à l'effacement</strong> (Art. 17 RGPD) : Demander la suppression de vos données (« droit à l'oubli »).</li><li><strong>Droit à la portabilité</strong> (Art. 20 RGPD) : Recevoir vos données dans un format structuré (CSV, PDF).</li><li><strong>Droit d'opposition</strong> (Art. 21 RGPD) : Vous opposer au traitement de vos données à des fins de prospection.</li><li><strong>Droit à la limitation</strong> (Art. 18 RGPD) : Demander la suspension du traitement de vos données.</li><li><strong>Droit de retirer votre consentement</strong> : À tout moment, sans affecter la licéité du traitement antérieur.</li></ul><p>Pour exercer ces droits :</p><ul><li>Depuis l'application : Paramètres > Zone de danger > Supprimer mon compte / Exporter mes données</li><li>Par email : <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a></li></ul><p>Nous nous engageons à répondre dans un délai de 30 jours. En cas de litige non résolu, vous pouvez introduire une réclamation auprès de la <strong>CNIL</strong> (Commission Nationale de l'Informatique et des Libertés) en France, ou de l'autorité de protection des données compétente dans votre pays.</p><h3 style='margin-top:30px;color:var(--primary)'>10. Protection des Mineurs</h3><p>Stockman est un service professionnel destiné aux personnes majeures. Nous ne collectons pas sciemment de données personnelles de mineurs de moins de 16 ans. Si nous apprenons qu'un mineur a créé un compte, celui-ci sera supprimé.</p><h3 style='margin-top:30px;color:var(--primary)'>11. Transferts Internationaux</h3><p>Certaines de vos données peuvent être transférées hors de l'Union Européenne (hébergement cloud, prestataires techniques). Dans ce cas, nous nous assurons que des garanties appropriées sont en place (clauses contractuelles types de la Commission Européenne, certification Privacy Shield ou équivalent).</p><h3 style='margin-top:30px;color:var(--primary)'>12. Modifications de la Politique</h3><p>Nous pouvons mettre à jour cette Politique de Confidentialité. Les modifications seront notifiées par email ou notification in-app. La date de mise à jour est indiquée en haut du document.</p><h3 style='margin-top:30px;color:var(--primary)'>13. Contact</h3><p>Pour toute question relative à la protection de vos données :<br/><strong>Email</strong> : <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a><br/><strong>Site web</strong> : <a href='https://stockman.pro' style='color:var(--primary)'>stockman.pro</a></p><p style='margin-top:30px;padding:20px;background:rgba(0,122,255,0.05);border-radius:12px;border:1px solid rgba(0,122,255,0.1)'>En utilisant Stockman, vous reconnaissez avoir lu et compris la présente Politique de Confidentialité.</p>"
-    },
-    "marketing_footer": {
-        "desc": "Logiciel de gestion de stock, caisse POS et back-office web pour commerces, restaurants et entreprises.",
-        "product": "Produit",
-        "access": "Accès",
-        "legal": "Légal",
-        "privacy": "Confidentialité",
-        "terms": "CGU",
-        "delete_account": "Supprimer mon compte",
-        "help": "Centre d'aide",
-        "mobile_app": "Application mobile",
-        "login": "Connexion",
-        "blog": "Blog",
-        "enterprise_link": "Enterprise",
-        "business_types_link": "Business types",
-        "web_app_link": "App web",
-        "copyright": "© 2026 Stockman. Tous droits réservés."
-    },
-    "marketing_hero": {
-        "choose_path": "Choisissez votre parcours",
-        "merchant_chip": "Mobile",
-        "merchant_title": "Je gère une boutique",
-        "merchant_desc": "Pour les commerces qui veulent aller vite au quotidien.",
-        "enterprise_chip": "Web + mobile",
-        "enterprise_title": "Je pilote une entreprise",
-        "enterprise_desc": "Pour les entreprises qui veulent piloter sur ordinateur avec un vrai back-office web.",
-        "merchant_h1": "Gérez votre boutique",
-        "merchant_h1_gradient": "plus simplement",
-        "merchant_subtitle": "Stock, ventes, caisse et suivi quotidien dans une application mobile pensée pour les commerces qui veulent gagner du temps.",
-        "merchant_download": "Télécharger l'app",
-        "merchant_demo": "Tester en mode Démo",
-        "merchant_mobile": "Application mobile",
-        "merchant_sectors": "Secteurs couverts",
-        "enterprise_h1": "Donnez à votre entreprise",
-        "enterprise_h1_gradient": "un vrai poste de pilotage",
-        "enterprise_subtitle": "L'app web Enterprise vous aide à suivre vos boutiques, vos équipes, votre stock, votre CRM et votre comptabilité sur ordinateur, pendant que le terrain reste sur mobile.",
-        "enterprise_discover": "Découvrir Enterprise",
-        "enterprise_demo": "Tester en mode Démo",
-        "enterprise_modules": "Modules Enterprise",
-        "enterprise_sectors": "Secteurs couverts"
-    },
-    "enterprise_page": {
-        "badge": "Pour les entreprises structurées",
-        "h1_pre": "L'application web",
-        "h1_gradient": "Enterprise",
-        "h1_post": "pour piloter votre activité",
-        "subtitle": "Stockman Enterprise donne à la direction un vrai back-office web, pendant que les équipes continuent à travailler sur mobile. C'est le bon modèle pour les comptes multi-boutiques, multi-équipes et les activités qui ont besoin d'analyses avancées sur ordinateur.",
-        "cta_web": "Voir l'app web Enterprise",
-        "cta_demo": "Tester la démo Enterprise",
-        "link_pricing": "Tarifs Enterprise",
-        "link_create": "Créer mon compte Enterprise",
-        "link_mobile": "Application mobile terrain",
-        "kpi1_title": "Web + mobile",
-        "kpi1_desc": "Direction sur ordinateur, équipes sur mobile",
-        "kpi2_title": "Multi-boutiques",
-        "kpi2_desc": "Permissions et pilotage par boutique",
-        "kpi3_title": "Business types",
-        "kpi3_desc": "Commerce, restauration et production",
-        "hero_alt": "Cockpit exécutif Stockman Enterprise",
-        "side_eyebrow": "Ce que voit un compte Enterprise",
-        "side_li": [
-            "Vue multi-boutiques et comparaison des points de vente",
-            "CRM, comptabilité, analytics et équipe sur le web",
-            "Staff terrain relié au même backend sur mobile"
-        ],
-        "showcase_title": "Des écrans Enterprise concrets",
-        "showcase_subtitle": "Visualisez le cockpit direction, le stock, la finance, les achats, le CRM et l'équipe dans une même expérience web.",
-        "showcase_cards": [
-            {
-                "eyebrow": "Stock & alertes",
-                "title": "Repérez vite les priorités stock",
-                "desc": "Cet écran montre immédiatement où vous perdez de l'argent ou du temps dans vos stocks.",
-                "points": [
-                    "Priorisez les produits à réapprovisionner avant la rupture",
-                    "Repérez les références dormantes qui immobilisent votre trésorerie",
-                    "Donnez à vos managers une vue claire des actions à lancer"
-                ]
-            },
-            {
-                "eyebrow": "Finance",
-                "title": "Lisez votre rentabilité en un coup d'œil",
-                "desc": "La direction voit enfin les chiffres utiles sans attendre un export ou un tableur externe.",
-                "points": [
-                    "Suivez vos marges et votre évolution financière sur la période",
-                    "Comparez ventes, charges et rentabilité dans le même espace",
-                    "Prenez des décisions plus vite sur les prix, les coûts et la performance"
-                ]
-            },
-            {
-                "eyebrow": "Achats",
-                "title": "Pilotez les fournisseurs et les commandes",
-                "desc": "Les achats ne se gèrent plus boutique par boutique sans coordination.",
-                "points": [
-                    "Centralisez les besoins de plusieurs points de vente",
-                    "Suivez les partenaires, les opportunités et les commandes ouvertes",
-                    "Structurez un vrai pilotage achats pour gagner en contrôle"
-                ]
-            },
-            {
-                "eyebrow": "Équipe",
-                "title": "Contrôlez les rôles et les accès",
-                "desc": "Enterprise facilite la délégation sans perdre la maîtrise des accès.",
-                "points": [
-                    "Vérifiez qui peut agir sur chaque module sensible",
-                    "Répartissez les droits selon les rôles et les boutiques",
-                    "Sécurisez l'organisation au fur et à mesure que l'équipe grandit"
-                ]
-            },
-            {
-                "eyebrow": "CRM",
-                "title": "Activez la fidélité et les segments client",
-                "desc": "Le web donne plus d'espace pour exploiter votre base client de façon plus stratégique.",
-                "points": [
-                    "Identifiez les segments à forte valeur et les clients à relancer",
-                    "Préparez vos campagnes et vos actions fidélité plus proprement",
-                    "Transformez la donnée client en actions commerciales concrètes"
-                ]
-            },
-            {
-                "eyebrow": "Caisse web",
-                "title": "Gardez aussi un POS dans le back-office",
-                "desc": "Même sur ordinateur, le POS reste cohérent avec le reste de votre organisation.",
-                "points": [
-                    "Encaissez depuis un poste fixe quand le contexte le demande",
-                    "Gardez vos produits, vos prix et vos clients synchronisés",
-                    "Assurez une continuité entre opérations terrain et supervision web"
-                ]
-            }
-        ],
-        "highlights_title": "Ce que Enterprise vous apporte au quotidien",
-        "highlights_subtitle": "Vos équipes travaillent vite sur mobile. Vous gardez une vision complète de l'activité depuis le web.",
-        "solution_title": "Une solution adaptée à votre activité",
-        "solution_subtitle": "Que vous gériez un commerce, un restaurant ou une activité de production, Stockman s'adapte à votre façon de travailler.",
-        "commerce_h3": "Supervisez vos boutiques avec plus de précision",
-        "restauration_h3": "Coordonnez le terrain, la salle et le pilotage",
-        "production_h3": "Gardez la main sur vos stocks et votre fabrication",
-        "cta_business_types": "Voir tous les business types",
-        "cta_modules": "Voir les modules Enterprise",
-        "funnel_title": "Comment démarrer avec Enterprise ?",
-        "funnel_subtitle": "En quelques étapes, vous voyez le produit, puis vous créez votre espace.",
-        "steps": [
-            {
-                "title": "1. Découvrez la solution",
-                "desc": "Consultez les cas d'usage, les activités couvertes et le plan adapté à votre entreprise."
-            },
-            {
-                "title": "2. Comprenez le mode Enterprise",
-                "desc": "Voyez comment le web sert la direction pendant que les équipes utilisent le mobile sur le terrain."
-            },
-            {
-                "title": "3. Explorez l'app web",
-                "desc": "Parcourez les modules concrets du back-office : stock, caisse, CRM, comptabilité et équipe."
-            },
-            {
-                "title": "4. Créez votre espace",
-                "desc": "Démarrez votre compte Enterprise ou connectez-vous directement à l'application web."
-            }
-        ]
-    },
-    "enterprise_highlights": [
-        {
-            "title": "Pilotez votre activité au même endroit",
-            "desc": "Retrouvez ventes, stock, CRM, comptabilité, alertes et équipe dans une interface web claire et centralisée."
-        },
-        {
-            "title": "Gardez le contrôle sur chaque boutique",
-            "desc": "Comparez vos points de vente, transférez du stock et donnez à chaque employé les bons accès selon sa boutique."
-        },
-        {
-            "title": "Vos équipes restent rapides sur le terrain",
-            "desc": "Les équipes encaissent et travaillent sur mobile pendant que vous suivez l'activité et les analyses depuis le web."
-        },
-        {
-            "title": "Une solution adaptée à votre métier",
-            "desc": "Commerce, restauration et production légère avec des modules et un parcours adaptés à chaque activité."
-        }
-    ],
-    "business_types_page": {
-        "badge": "Choisissez votre activité",
-        "h1": "Des parcours adaptés à chaque type d'activité",
-        "subtitle": "Retrouvez en un coup d'œil les activités couvertes, les cas d'usage et le parcours recommandé selon votre métier.",
-        "use_cases_title": "Cas d'usage",
-        "sectors_title": "Secteurs couverts",
-        "choose_path": "Choisissez le parcours qui vous convient",
-        "starter_h3": "Starter / Pro",
-        "starter_desc": "Vous gérez votre boutique depuis votre téléphone avec un démarrage simple, rapide et centré sur l'opérationnel.",
-        "cta_demo_mobile": "Tester la démo mobile",
-        "cta_app_mobile": "Ouvrir l'app mobile",
-        "enterprise_h3": "Enterprise",
-        "enterprise_desc": "Vous avez besoin de pilotage avancé, de plusieurs boutiques ou d'une équipe : Enterprise ajoute le web à votre organisation.",
-        "cta_demo_enterprise": "Tester la démo Enterprise",
-        "cta_app_web": "Voir l'app web",
-        "cta_create": "Créer mon compte Enterprise"
-    },
-    "business_types": {
-        "commerce": {
-            "title": "Commerce",
-            "overview": "Pour les épiceries, supermarchés, pharmacies, grossistes, quincailleries, boutiques de mode et points de vente multi-boutiques.",
-            "recommended_plan": "Starter / Pro sur mobile, Enterprise pour le back-office web",
-            "tags": [
-                "Épicerie",
-                "Supermarché",
-                "Pharmacie",
-                "Grossiste",
-                "Mode",
-                "Quincaillerie"
-            ],
-            "use_cases": [
-                "Suivre les stocks et les seuils en temps réel",
-                "Encaisser vite avec la caisse mobile ou web",
-                "Comparer les performances de plusieurs boutiques"
-            ]
-        },
-        "restauration": {
-            "title": "Restauration",
-            "overview": "Pour les restaurants, boulangeries, traiteurs et activités alimentaires qui ont besoin de salle, cuisine, réservations et pilotage.",
-            "recommended_plan": "Enterprise pour le web, mobile terrain pour les équipes",
-            "tags": [
-                "Restaurant",
-                "Boulangerie",
-                "Traiteur",
-                "Boissons",
-                "Snack"
-            ],
-            "use_cases": [
-                "Gérer réservations, arrivées et tables",
-                "Ouvrir et suivre les commandes jusqu'au paiement",
-                "Piloter la cuisine et la performance du service"
-            ]
-        },
-        "production": {
-            "title": "Production",
-            "overview": "Pour les ateliers et activités de fabrication légère : couture, savonnerie, menuiserie, imprimerie, artisanat et transformation.",
-            "recommended_plan": "Pro ou Enterprise selon l'équipe et le niveau de pilotage",
-            "tags": [
-                "Couture",
-                "Savonnerie",
-                "Menuiserie",
-                "Imprimerie",
-                "Artisanat"
-            ],
-            "use_cases": [
-                "Suivre les matières premières et les sorties de stock",
-                "Gérer les commandes clients et fournisseurs",
-                "Piloter les marges et la charge d'équipe"
-            ]
-        }
-    },
-    "demo_page": {
-        "badge": "Tester en mode Démo",
-        "h1": "Choisissez la démo qui montre vraiment votre réalité",
-        "subtitle": "Les commerces de terrain et les entreprises n'ont pas besoin de voir la même chose. Choisissez le bon parcours dès le départ pour tester la bonne promesse produit, surtout si vous cherchez un vrai outil de pilotage sur ordinateur pour un supermarché, un réseau de boutiques, une activité de distribution ou de logistique.",
-        "subtitle_short": "Choisissez le parcours qui correspond à votre activité et testez immédiatement.",
-        "instant_step1_title": "Choisissez votre parcours",
-        "instant_step1_desc": "Sélectionnez la démonstration la plus proche de votre activité : commerce, restaurant ou enterprise.",
-        "instant_step2_title": "La démo démarre tout de suite",
-        "instant_step2_desc": "La session s'ouvre immédiatement. L'email de suivi pourra être ajouté plus tard dans l'application.",
-        "instant_title": "La démo démarre immédiatement",
-        "instant_subtitle": "Choisissez un parcours et entrez directement dans l'expérience adaptée à votre activité.",
-        "instant_loading": "Préparation de la démo...",
-        "instant_submit": "Lancer la démo sélectionnée",
-        "instant_card_cta": "Choisir et lancer",
-        "step1_title": "Renseignez votre email",
-        "step1_desc": "On qualifie la bonne démo et on garde un point de contact propre.",
-        "step2_title": "Choisissez votre type d'activité",
-        "step2_desc": "Mobile terrain pour les opérations, web Enterprise sur ordinateur pour le pilotage avancé.",
-        "callout_title": "Pour qui est la démo Enterprise ?",
-        "callout_desc": "Supermarchés, entreprises de commerce, distribution, logistique, réseaux de boutiques, centrales d'achat, structures multi-équipes ou toute activité qui a besoin d'analytics, de consolidation et d'un vrai back-office web à utiliser de préférence sur ordinateur.",
-        "email_title": "Entrez votre email avant de commencer",
-        "email_subtitle": "Votre email nous permet de préparer la bonne expérience de démo, de relancer si la session expire et de vous orienter vers le bon parcours ensuite.",
-        "email_placeholder": "vous@entreprise.com",
-        "email_submit": "Recevoir cette démo",
-        "email_loading": "Enregistrement...",
-        "error_email": "Renseignez votre adresse email pour recevoir la bonne démo.",
-        "error_choice": "Choisissez d'abord le type de démo qui correspond à votre activité.",
-        "error_submit": "Impossible d'enregistrer la demande de démo pour le moment.",
-        "success_title": "Votre démo est prête",
-        "success_desc": "La démo {{title}} est prête. Si elle ne s'ouvre pas automatiquement, utilisez le bouton ci-dessous.",
-        "success_meta": "{{label}} · {{surface}} · expire le {{expiresAt}}",
-        "surface_web": "web",
-        "surface_mobile": "mobile",
-        "open_web": "Ouvrir la démo web",
-        "open_mobile": "Ouvrir la démo mobile",
-        "ideal_for": "Idéal pour",
-        "you_will_see": "Vous verrez",
-        "why_choose": "Pourquoi choisir ce parcours",
-        "btn_selected": "Sélectionnée",
-        "btn_choose": "Choisir cette démo",
-        "footer_title": "Une séparation claire entre terrain et pilotage",
-        "footer_desc": "Les démos mobiles montrent l'exécution rapide. La démo Enterprise montre la vision direction, la consolidation et les analyses avancées dans une expérience web pensée pour ordinateur.",
-        "cta_business_types": "Voir les business types",
-        "cta_enterprise": "Comprendre le plan Enterprise",
-        "choices": {
-            "commerce": {
-                "title": "Épicerie ou boutique",
-                "duration": "24h",
-                "surface": "Démo mobile",
-                "audience": "Pour les commerces de terrain",
-                "summary": "Une démo mobile centrée sur la caisse, le stock, les ventes et les opérations quotidiennes d'une boutique.",
-                "business_types": [
-                    "Épicerie",
-                    "Boutique",
-                    "Quincaillerie",
-                    "Pharmacie",
-                    "Point de vente de quartier"
-                ],
-                "what_they_will_see": [
-                    "une caisse mobile simple à utiliser",
-                    "des produits, du stock et des mouvements préremplis",
-                    "des clients, des dettes et des ventes déjà créées",
-                    "des écrans pensés pour l'exécution rapide sur le terrain"
-                ],
-                "why_choose_it": [
-                    "vous voulez voir comment vendre vite au quotidien",
-                    "vous avez une seule boutique ou un usage très opérationnel",
-                    "vous voulez comprendre l'app mobile avant tout"
-                ],
-                "link_1": "Voir les business types commerce",
-                "link_2": "Voir l'app mobile"
-            },
-            "restaurant": {
-                "title": "Restaurant",
-                "duration": "24h",
-                "surface": "Démo mobile",
-                "audience": "Pour le service et la cuisine",
-                "summary": "Une démo mobile orientée réservation, commande, service et encaissement pour les activités alimentaires.",
-                "business_types": [
-                    "Restaurant",
-                    "Fast-food",
-                    "Boulangerie",
-                    "Traiteur",
-                    "Snack"
-                ],
-                "what_they_will_see": [
-                    "des réservations et arrivées clients",
-                    "des commandes ouvertes et le suivi de service",
-                    "un parcours terrain pour salle et cuisine",
-                    "des tickets et paiements déjà présents pour tester vite"
-                ],
-                "why_choose_it": [
-                    "vous voulez voir un vrai flux restaurant sur mobile",
-                    "vous travaillez avec réservations, salle ou cuisine",
-                    "vous cherchez un outil terrain plutôt qu'un back-office web"
-                ],
-                "link_1": "Voir les activités restauration",
-                "link_2": "Voir l'app mobile"
-            },
-            "enterprise": {
-                "title": "Entreprise",
-                "duration": "48h",
-                "surface": "Démo web Enterprise sur ordinateur",
-                "audience": "Pour les supermarchés, réseaux de boutiques et équipes de pilotage",
-                "recommendation_badge": "Recommandé pour supermarchés, grandes surfaces, entreprises de commerce et entreprises logistiques",
-                "summary": "La démo Enterprise montre le vrai poste de pilotage web à utiliser de préférence sur ordinateur pour les supermarchés, entreprises de commerce, réseaux de boutiques, distribution, logistique et structures qui ont besoin d'analyses avancées.",
-                "business_types": [
-                    "Supermarché",
-                    "Réseau de boutiques",
-                    "Distribution",
-                    "Logistique",
-                    "Commerce multi-boutiques",
-                    "Centrale d'achat"
-                ],
-                "what_they_will_see": [
-                    "le back-office web Enterprise complet à utiliser sur ordinateur",
-                    "les analytics, rapports et comparaisons multi-boutiques",
-                    "les fournisseurs, achats, CRM et comptabilité avancés",
-                    "les réglages entreprise et le pilotage des équipes sur grand écran"
-                ],
-                "why_choose_it": [
-                    "vous pilotez plusieurs boutiques, dépôts ou équipes",
-                    "vous avez besoin de reporting, de contrôle, de consolidation ou de coordination inter-sites",
-                    "vous voulez tester le vrai niveau Enterprise dès le début, sur ordinateur"
-                ],
-                "link_1": "Voir l'app web Enterprise",
-                "link_2": "Comprendre Enterprise"
-            }
-        }
+      "company": "Stockman — disponible dans 234 pays et 15 langues.",
+      "about": "À propos",
+      "blog": "Blog",
+      "privacy": "Confidentialité",
+      "terms": "Conditions"
     }
+  }
 }

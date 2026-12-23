@@ -7,6 +7,7 @@
 import ExcelJS from 'exceljs/dist/exceljs.min.js';
 import jsPDF from 'jspdf/dist/jspdf.es.min.js';
 import autoTable from 'jspdf-autotable';
+import { getActiveLocale } from '../services/i18n';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TYPES
@@ -117,7 +118,7 @@ function buildWorksheet(
 ): void {
     const { columns, data, summaryRows } = sheetConfig;
     const worksheet = workbook.addWorksheet(sheetConfig.name.substring(0, 31));
-    const today = new Date().toLocaleDateString('fr-FR');
+    const today = new Date().toLocaleDateString(getActiveLocale());
     const periodStr = meta.period ? `Periode : ${meta.period}` : `Genere le : ${today}`;
 
     worksheet.views = [{ state: 'frozen', ySplit: 4 }];
@@ -256,7 +257,7 @@ function drawPageHeader(doc: any, config: PDFConfig): void {
     if (config.storeName) metaParts.push(`Magasin : ${config.storeName}`);
     if (config.period) metaParts.push(`Période : ${config.period}`);
     const now = new Date();
-    metaParts.push(`Généré le ${now.toLocaleDateString('fr-FR')} à ${now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`);
+    metaParts.push(`Généré le ${now.toLocaleDateString(getActiveLocale())} à ${now.toLocaleTimeString(getActiveLocale(), { hour: '2-digit', minute: '2-digit' })}`);
 
     doc.text(metaParts.join('    |    '), 13, 40);
 }
@@ -346,10 +347,10 @@ export function exportToPDF(config: PDFConfig): void {
                     if (col.format) return String(col.format(val, item));
                     if (val === null || val === undefined) return '–';
                     if (col.type === 'date' && val) {
-                        try { return new Date(val).toLocaleDateString('fr-FR'); } catch { return String(val); }
+                        try { return new Date(val).toLocaleDateString(getActiveLocale()); } catch { return String(val); }
                     }
                     if ((col.type === 'number' || col.type === 'currency') && typeof val === 'number') {
-                        return val.toLocaleString('fr-FR');
+                        return val.toLocaleString(getActiveLocale());
                     }
                     return String(val);
                 })
@@ -482,7 +483,7 @@ export function exportInventory(
                     data: [],
                     kpiCards: [
                         { label: 'Total Produits', value: String(prepared.length) },
-                        { label: `Valeur du Stock`, value: `${totalValue.toLocaleString('fr-FR')} ${currency}` },
+                        { label: `Valeur du Stock`, value: `${totalValue.toLocaleString(getActiveLocale())} ${currency}` },
                         { label: 'Ruptures', value: String(outOfStock) },
                         { label: 'Stock Critique', value: String(critical) },
                     ],
@@ -567,8 +568,8 @@ export function exportCRM(
                     data: [],
                     kpiCards: [
                         { label: 'Total Clients', value: String(prepared.length) },
-                        { label: `CA Clients`, value: `${totalRevenue.toLocaleString('fr-FR')} ${currency}` },
-                        { label: `Dette Totale`, value: `${totalDebt.toLocaleString('fr-FR')} ${currency}` },
+                        { label: `CA Clients`, value: `${totalRevenue.toLocaleString(getActiveLocale())} ${currency}` },
+                        { label: `Dette Totale`, value: `${totalDebt.toLocaleString(getActiveLocale())} ${currency}` },
                         { label: 'Clients VIP', value: String(vipList.length) },
                     ],
                 },
@@ -682,10 +683,10 @@ export function exportAccounting(
                     columns: [],
                     data: [],
                     kpiCards: [
-                        { label: 'Chiffre d\'Affaires', value: `${totalRevenue.toLocaleString('fr-FR')} ${currency}` },
-                        { label: 'Marge Brute', value: `${grossProfit.toLocaleString('fr-FR')} ${currency}` },
-                        { label: 'Dépenses', value: `${totalExpenses.toLocaleString('fr-FR')} ${currency}` },
-                        { label: 'Bénéfice Net', value: `${netProfit.toLocaleString('fr-FR')} ${currency}` },
+                        { label: 'Chiffre d\'Affaires', value: `${totalRevenue.toLocaleString(getActiveLocale())} ${currency}` },
+                        { label: 'Marge Brute', value: `${grossProfit.toLocaleString(getActiveLocale())} ${currency}` },
+                        { label: 'Dépenses', value: `${totalExpenses.toLocaleString(getActiveLocale())} ${currency}` },
+                        { label: 'Bénéfice Net', value: `${netProfit.toLocaleString(getActiveLocale())} ${currency}` },
                     ],
                 },
                 {
@@ -777,7 +778,7 @@ export function exportOrders(
                     data: [],
                     kpiCards: [
                         { label: 'Total Commandes', value: String(prepared.length) },
-                        { label: `Montant Total`, value: `${totalAmount.toLocaleString('fr-FR')} ${currency}` },
+                        { label: `Montant Total`, value: `${totalAmount.toLocaleString(getActiveLocale())} ${currency}` },
                         { label: 'En Attente', value: String(pending) },
                         { label: 'Reçues', value: String(received) },
                     ],
@@ -823,7 +824,7 @@ export function exportActivity(
                     data: prepared,
                     summaryRows: [
                         ['TOTAL ENTRÉES', prepared.length],
-                        ['PÉRIODE', `${prepared.length > 0 ? new Date(prepared[prepared.length - 1].created_at).toLocaleDateString('fr-FR') : '–'} → ${prepared.length > 0 ? new Date(prepared[0].created_at).toLocaleDateString('fr-FR') : '–'}`],
+                        ['PÉRIODE', `${prepared.length > 0 ? new Date(prepared[prepared.length - 1].created_at).toLocaleDateString(getActiveLocale()) : '–'} → ${prepared.length > 0 ? new Date(prepared[0].created_at).toLocaleDateString(getActiveLocale()) : '–'}`],
                     ],
                 },
             ],
@@ -907,9 +908,9 @@ export function exportDashboard(
                 columns: [],
                 data: [],
                 kpiCards: [
-                    { label: 'CA Aujourd\'hui', value: `${(data?.today_revenue || 0).toLocaleString('fr-FR')} ${currency}` },
-                    { label: 'CA du Mois', value: `${(data?.month_revenue || 0).toLocaleString('fr-FR')} ${currency}` },
-                    { label: 'Valeur Stock', value: `${(data?.total_stock_value || 0).toLocaleString('fr-FR')} ${currency}` },
+                    { label: 'CA Aujourd\'hui', value: `${(data?.today_revenue || 0).toLocaleString(getActiveLocale())} ${currency}` },
+                    { label: 'CA du Mois', value: `${(data?.month_revenue || 0).toLocaleString(getActiveLocale())} ${currency}` },
+                    { label: 'Valeur Stock', value: `${(data?.total_stock_value || 0).toLocaleString(getActiveLocale())} ${currency}` },
                     { label: 'Ruptures', value: String(data?.out_of_stock_count || 0) },
                 ],
             },

@@ -26,13 +26,78 @@ function mergeTranslations(base: Record<string, unknown>, updates: Record<string
     }));
 }
 
+export const SUPPORTED_WEB_LANGUAGES = [
+    { code: 'fr', label: 'Français' },
+    { code: 'en', label: 'English' },
+    { code: 'es', label: 'Español' },
+    { code: 'pt', label: 'Português' },
+    { code: 'de', label: 'Deutsch' },
+    { code: 'it', label: 'Italiano' },
+    { code: 'ar', label: 'العربية' },
+    { code: 'wo', label: 'Wolof' },
+    { code: 'ff', label: 'Pulaar' },
+    { code: 'tr', label: 'Türkçe' },
+    { code: 'ru', label: 'Русский' },
+    { code: 'zh', label: '中文' },
+    { code: 'hi', label: 'हिन्दी' },
+    { code: 'pl', label: 'Polski' },
+    { code: 'ro', label: 'Română' },
+] as const;
+
+const SUPPORTED_CODE_SET = new Set<string>(SUPPORTED_WEB_LANGUAGES.map((item) => item.code));
+export const WEB_LANGUAGE_STORAGE_KEY = 'stockman_language';
+
+export function normalizeWebLanguage(raw?: string | null): string {
+    const cleaned = String(raw || '').trim().toLowerCase().replace('_', '-');
+    if (!cleaned) return 'fr';
+    const base = cleaned.split('-')[0];
+    return SUPPORTED_CODE_SET.has(base) ? base : 'fr';
+}
+
+function detectInitialWebLanguage(): string {
+    if (typeof window === 'undefined') return 'fr';
+    try {
+        const stored = window.localStorage.getItem(WEB_LANGUAGE_STORAGE_KEY);
+        if (stored && SUPPORTED_CODE_SET.has(stored.toLowerCase())) {
+            return stored.toLowerCase();
+        }
+    } catch {
+        // Ignore storage errors
+    }
+    const navLang = typeof navigator !== 'undefined' ? (navigator.languages?.[0] || navigator.language) : '';
+    return normalizeWebLanguage(navLang);
+}
+
+export function getActiveLocale(): string {
+    return i18n.resolvedLanguage || i18n.language || 'fr';
+}
+
+export async function applyWebLanguage(raw?: string | null): Promise<string> {
+    const next = normalizeWebLanguage(raw);
+    if (typeof window !== 'undefined') {
+        try {
+            window.localStorage.setItem(WEB_LANGUAGE_STORAGE_KEY, next);
+        } catch {
+            // Ignore storage errors
+        }
+        document.documentElement.lang = next;
+        document.documentElement.dir = next === 'ar' ? 'rtl' : 'ltr';
+    }
+    if (i18n.language !== next) {
+        await i18n.changeLanguage(next);
+    }
+    return next;
+}
+
 if (!i18n.isInitialized) {
+    const initialLng = detectInitialWebLanguage();
     i18n
         .use(HttpBackend)
         .use(initReactI18next)
         .init({
-            fallbackLng: 'en',
-            lng: 'fr',
+            fallbackLng: 'fr',
+            lng: initialLng,
+            supportedLngs: Array.from(SUPPORTED_CODE_SET),
             resources: {
                 fr: { translation: mergeTranslations(publicFr, fr) },
                 en: { translation: mergeTranslations(publicEn, en) },
@@ -48,6 +113,10 @@ if (!i18n.isInitialized) {
                 useSuspense: false, // Prevents issues during static generation
             },
         });
+    if (typeof window !== 'undefined') {
+        document.documentElement.lang = initialLng;
+        document.documentElement.dir = initialLng === 'ar' ? 'rtl' : 'ltr';
+    }
 }
 
 // Les modules partagés avec l'app mobile affichent leurs textes en français tant qu'aucun traducteur n'est enregistré.

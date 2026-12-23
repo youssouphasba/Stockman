@@ -3613,6 +3613,7 @@ async def _evaluate_promotions(account_doc: Dict[str, Any], promo_lines: List[Di
         result = ecommerce_promotions.evaluate(
             promotions, promo_lines, delivery_fee_cents=delivery_fee_cents, code=code,
             usage_totals=totals, usage_customer=per_customer, has_customer_identity=bool(key),
+            currency=account_doc.get("currency"),
         )
     except ecommerce_promotions.PromoError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
@@ -4908,6 +4909,7 @@ class UserCreate(BaseModel):
     business_type: Optional[str] = None  # e.g., "Boutique", "Quincaillerie", "Grossiste"
     how_did_you_hear: Optional[str] = None # Referral source
     country_code: Optional[str] = None
+    language: Optional[str] = None
     signup_surface: Optional[str] = None  # "mobile" | "web"
     plan: Optional[str] = None  # "starter", "pro", "enterprise" — choisi sur la landing page
     verification_channel: Optional[str] = None  # "email" | "phone"
@@ -24041,6 +24043,7 @@ async def register(request: Request, user_data: UserCreate, response: Response):
             "email_otp_attempts": 0,
             "auth_version": 1,
             "country_code": user_data.country_code or "SN",
+            "language": (user_data.language or "fr").strip().lower().split("-")[0][:10] or "fr",
             "phone_normalized": phone_digits or None,
             "signup_risk": signup_guard.risk_document(signup_assessment, ip=client_ip, user_agent=user_agent),
             "created_at": datetime.now(timezone.utc),
@@ -24072,7 +24075,7 @@ async def register(request: Request, user_data: UserCreate, response: Response):
         )
 
         # Create default settings
-        settings = UserSettings(user_id=user_id, account_id=user_doc.get("account_id"))
+        settings = UserSettings(user_id=user_id, account_id=user_doc.get("account_id"), language=user_doc.get("language", "fr"))
         await db.user_settings.insert_one(settings.model_dump())
         account_doc = await ensure_business_account_for_user_doc(user_doc)
         if account_doc:
@@ -25690,9 +25693,10 @@ async def netim_settings() -> Dict[str, Any]:
 async def domain_purchase_status(request: Request, user: User = Depends(require_auth)):
     owner_id, account_doc = await get_ecommerce_domain_context(user, request)
     settings = await netim_settings()
-    country = account_doc.get("country_code") or "FR"
+    country = (account_doc.get("country_code") or "").strip().upper()
+    pricing_country = ecommerce_netim.resolve_pricing_country(country)
     opened = [ext for ext in ecommerce_netim.EXTENSIONS
-              if settings["enabled"] and settings["opened"][ext].get(country)]
+              if settings["enabled"] and (settings["opened"].get(ext) or {}).get(pricing_country)]
     owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0}) or {}
     first_fallback, last_fallback = ecommerce_netim.split_full_name(owner_doc.get("name") or "")
     default_contact = {
@@ -25719,7 +25723,7 @@ async def domain_purchase_search(data: DomainPurchaseSearchRequest, request: Req
     try:
         results = await ecommerce_netim.search(
             ecommerce_netim.NetimClient.from_env(), settings, data.name,
-            account_doc.get("country_code") or "FR")
+            account_doc.get("country_code") or "")
     except ecommerce_netim.NetimError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
     return {"results": results}
@@ -25738,7 +25742,7 @@ async def domain_purchase(data: EcommerceDomainRequest, request: Request,
     """
     owner_id, account_doc = await get_ecommerce_domain_context(user, request)
     settings = await netim_settings()
-    country = account_doc.get("country_code") or "FR"
+    country = (account_doc.get("country_code") or "").strip().upper()
     try:
         domain = ecommerce_netim.clean_domain(data.domain)
         ecommerce_netim.guard_open(settings, domain, country)
@@ -26137,7 +26141,11 @@ async def get_ecommerce_promotions(request: Request, user: User = Depends(requir
 async def update_ecommerce_promotions(data: EcommercePromotionsRequest, request: Request, user: User = Depends(require_auth)):
     account_doc = await get_boxtal_account(user, request, write=True, label="les promotions de la boutique", restrict_web_write=True)
     try:
-        promotions = ecommerce_promotions.normalize_promotions(data.promotions)
+        promotions = ecommerce_promotions.normalize_promotions(
+            data.promotions,
+            default_currency=account_doc.get("currency"),
+            default_timezone=account_doc.get("timezone"),
+        )
     except ecommerce_promotions.PromoError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
     # Produits et catégories choisis : ils doivent exister dans cette boutique.

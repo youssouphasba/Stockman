@@ -304,9 +304,19 @@ export default function Home() {
     if (userData?.currency) {
       localStorage.setItem('user_currency', userData.currency);
     }
+    if (userData?.language) {
+      import('../services/i18n').then(({ applyWebLanguage }) => {
+        void applyWebLanguage(userData.language);
+      }).catch(() => { });
+    }
     import('../services/api').then(({ settings: settingsApi }) => {
       settingsApi.get().then((s: any) => {
         if (s?.currency) localStorage.setItem('user_currency', s.currency);
+        if (s?.language) {
+          import('../services/i18n').then(({ applyWebLanguage }) => {
+            void applyWebLanguage(s.language);
+          }).catch(() => { });
+        }
         if (s?.modules) setModules(s.modules);
       }).catch(() => { });
     });

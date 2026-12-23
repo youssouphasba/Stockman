@@ -35,10 +35,37 @@ const DEFAULT_FALLBACK: PublicPricingResponse = {
     },
 };
 
+const WAEMU_CEMAC_COUNTRIES = new Set([
+    'SN', 'CI', 'ML', 'BF', 'NE', 'TG', 'BJ', 'GW',
+    'CM', 'GA', 'CG', 'CF', 'TD', 'GQ',
+]);
+
+const EUROPE_COUNTRIES = new Set([
+    'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE',
+    'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT',
+    'RO', 'SK', 'SI', 'ES', 'SE', 'CH', 'GB',
+]);
+
 function buildLocalFallback(countryCode: string): PublicPricingResponse {
-    const normalized = countryCode.toUpperCase();
-    const europeCountries = new Set(['FR', 'BE', 'DE', 'IT', 'ES', 'PT', 'NL', 'LU', 'IE']);
-    if (europeCountries.has(normalized)) {
+    const normalized = (countryCode || 'FR').toUpperCase();
+    if (WAEMU_CEMAC_COUNTRIES.has(normalized)) {
+        return { ...DEFAULT_FALLBACK, country_code: normalized };
+    }
+    if (normalized === 'GN') {
+        return {
+            ...DEFAULT_FALLBACK,
+            country_code: 'GN',
+            currency: 'GNF',
+            display_currency: 'GNF',
+            pricing_region: 'guinea',
+            plans: {
+                starter: { plan: 'starter', currency: 'GNF', display_currency: 'GNF', amount: '25000', display_price: '25 000 GNF', provider: 'stripe' },
+                pro: { plan: 'pro', currency: 'GNF', display_currency: 'GNF', amount: '49000', display_price: '49 000 GNF', provider: 'stripe' },
+                enterprise: { plan: 'enterprise', currency: 'GNF', display_currency: 'GNF', amount: '99000', display_price: '99 000 GNF', provider: 'stripe' },
+            },
+        };
+    }
+    if (EUROPE_COUNTRIES.has(normalized)) {
         return {
             ...DEFAULT_FALLBACK,
             country_code: normalized,
@@ -53,7 +80,19 @@ function buildLocalFallback(countryCode: string): PublicPricingResponse {
             },
         };
     }
-    return { ...DEFAULT_FALLBACK, country_code: normalized || 'SN' };
+    return {
+        ...DEFAULT_FALLBACK,
+        country_code: normalized,
+        currency: 'EUR',
+        display_currency: 'EUR',
+        pricing_region: 'international',
+        recommended_checkout_provider: 'stripe',
+        plans: {
+            starter: { plan: 'starter', currency: 'EUR', display_currency: 'EUR', amount: '6.99', display_price: '6,99 €', provider: 'stripe' },
+            pro: { plan: 'pro', currency: 'EUR', display_currency: 'EUR', amount: '9.99', display_price: '9,99 €', provider: 'stripe' },
+            enterprise: { plan: 'enterprise', currency: 'EUR', display_currency: 'EUR', amount: '14.99', display_price: '14,99 €', provider: 'stripe' },
+        },
+    };
 }
 
 export function detectBrowserCountryCode(): string {

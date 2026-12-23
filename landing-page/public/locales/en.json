@@ -1,991 +1,1186 @@
 {
+  "nav": {
+    "features": "Features",
+    "resources": "Resources",
+    "blog": "Blog",
+    "home": "Home",
+    "login": "Log In",
+    "free_trial": "Free Trial",
+    "business_types": "Business Types",
+    "enterprise": "Enterprise",
+    "demo": "Demo",
+    "web_app": "Web App",
+    "try_enterprise": "Try Enterprise",
+    "paths": "Explore",
+    "access": "Access",
+    "view_web_app": "View Web App",
+    "open_mobile_app": "Open Mobile App",
+    "close": "Close"
+  },
+  "hero": {
+    "title_start": "Unleash the potential of your",
+    "title_end": "business",
+    "subtitle": "The AI-powered smart inventory management solution to automate your operation and maximize your profits.",
+    "cta": "Get Started Now",
+    "see_pricing": "See plans & pricing"
+  },
+  "stats": {
+    "shops": "Shops equipped",
+    "transactions": "Transactions / month",
+    "satisfaction": "Satisfied customers",
+    "support": "Support available"
+  },
+  "features": {
+    "title": "Your daily tools",
+    "subtitle": "A complete suite of tabs to manage every aspect of your business.",
+    "dashboard": {
+      "title": "Home",
+      "desc": "Overview of your activity, critical stock alerts and quick access to the AI assistant."
+    },
+    "products": {
+      "title": "Products",
+      "desc": "Inventory management, barcode scanning, category organization and stock valuation."
+    },
+    "pos": {
+      "title": "POS",
+      "desc": "Process customer payments quickly, generate digital receipts and update stock in real time."
+    },
+    "suppliers": {
+      "title": "Suppliers",
+      "desc": "Supplier directory, order history and access to the \"Bouton-à-Bouton\" Marketplace."
+    },
+    "orders": {
+      "title": "Orders",
+      "desc": "Purchase order tracking, goods reception and automatic stock updates."
+    },
+    "accounting": {
+      "title": "Accounting",
+      "desc": "Precise tracking of sales, expenses and automatic profitability calculation by period."
+    },
+    "clients": {
+      "title": "Customers",
+      "desc": "Customer database, purchase history and built-in loyalty tools."
+    },
+    "settings": {
+      "title": "Settings",
+      "desc": "App customization, user management and store configuration."
+    }
+  },
+  "showcase": {
+    "title": "The interface that changes everything",
+    "subtitle": "A clean design, built to save you time.",
+    "app_interface": "App Interface"
+  },
+  "how_it_works": {
+    "title": "Quick Start",
+    "subtitle": "Three simple steps to transform your business.",
+    "step1": {
+      "title": "Create your account",
+      "desc": "Download the app and set up your store in less than 2 minutes."
+    },
+    "step2": {
+      "title": "Scan your products",
+      "desc": "Use your phone camera to quickly add your stock."
+    },
+    "step3": {
+      "title": "Sell & Track",
+      "desc": "Make your first sales and watch your statistics grow in real time."
+    }
+  },
+  "testimonials": {
+    "title": "They trust us",
+    "subtitle": "Discover how Stockman helps merchants every day.",
+    "t1": "Since I started using Stockman, I no longer lose money due to stockouts. The AI always warns me at the right time!",
+    "t1_author": "Amadou Diallo",
+    "t1_job": "Electronics Shop",
+    "t2": "The app is so simple. My employees got the hang of it in 10 minutes. The POS management is perfect.",
+    "t2_author": "Sarah Kouassi",
+    "t2_job": "Express Supermarket",
+    "t3": "I love the marketplace! I can compare my supplier prices and order directly. A huge time saver.",
+    "t3_author": "Paul N'Goma",
+    "t3_job": "Central Pharmacy"
+  },
+  "pricing": {
+    "title": "Choose your plan",
+    "subtitle": "Free trial on all plans. No commitment.",
+    "month": "/month",
+    "popular": "Popular",
+    "starter": {
+      "name": "Starter",
+      "f1": "1 User",
+      "f2": "1 Store",
+      "f3": "Full access to all features",
+      "f4": "Free trial included",
+      "cta": "Free trial"
+    },
+    "business": {
+      "name": "Pro",
+      "f1": "Up to 5 Users",
+      "f2": "2 Stores",
+      "f3": "Full access to all features",
+      "f4": "Button-to-Button Marketplace",
+      "f5": "Free trial included",
+      "cta": "Free trial"
+    },
+    "enterprise": {
+      "name": "Enterprise",
+      "price": "Custom quote",
+      "f1": "Unlimited stores & users",
+      "f2": "Full web back-office included",
+      "f3": "Dedicated 24/7 support",
+      "f4": "Custom AI & API integrations",
+      "f5": "Multi-team management",
+      "f6": "Mobile app included for your teams",
+      "cta": "Contact Us",
+      "cta_start": "Start Enterprise Trial →",
+      "cta_discover": "View Enterprise Web App",
+      "cta_signup": "Create My Account"
+    },
+    "starter_cta": "Start on Mobile",
+    "pro_cta": "Continue on Mobile",
+    "enterprise_title": "Enterprise to manage, mobile to execute",
+    "enterprise_subtitle": "Enterprise adds a full web back-office, while keeping the mobile app for teams in the field.",
+    "currency_label": "Show prices for:"
+  },
+  "faq": {
+    "title": "Frequently Asked Questions",
+    "q1": "Does it work without internet?",
+    "a1": "Yes, Stockman works in offline mode. Your data is synced as soon as you regain a connection.",
+    "q2": "Is my data secure?",
+    "a2": "Absolutely. We use bank-level encryption to protect all your business information."
+  },
+  "business_preview": {
+    "title": "Choose the experience that fits your business",
+    "subtitle": "Retail, restaurants or light production: discover the right path and tools for your way of working.",
+    "commerce_h3": "For your shops and points of sale",
+    "restauration_h3": "For your restaurant and kitchen",
+    "production_h3": "For your workshop and manufacturing"
+  },
+  "download": {
+    "title": "Start from the right entry point",
+    "subtitle": "Begin on mobile to manage your shop daily, or go Enterprise if you need a web command center for your organization.",
+    "mobile_app": "Mobile App",
+    "web_enterprise": "Enterprise Web App",
+    "badge_mobile": "Field Mobile",
+    "badge_web": "Web Enterprise",
+    "badge_business": "Business types covered",
+    "app_store": "App Store",
+    "google_play": "Google Play",
+    "secure": "Secure Payments",
+    "support": "Pro Support",
+    "updates": "Continuous Updates"
+  },
+  "footer": {
+    "desc": "The all-in-one solution for modern merchants in Africa.",
+    "product": "Product",
+    "support": "Support",
+    "legal": "Legal",
+    "help_center": "Help Center",
+    "contact": "Contact",
+    "community": "Community",
+    "privacy": "Privacy",
+    "terms": "Terms of Use",
+    "delete_account": "Delete my account",
+    "legal_notice": "Legal Notice",
+    "copyright": "© 2026 Stockman. All rights reserved."
+  },
+  "web_app": {
+    "title": "Experience Stockman Enterprise: AI-Powered Intelligent Management",
+    "subtitle": "Whether you are in retail or logistics, simplify your operations with our unified platform. A powerful web dashboard and mobile app for your staff to monitor activities through essential KPIs. From inventory to sales, maintain total 360° visibility.",
+    "f1_title": "Multi-platform",
+    "f1_desc": "Compatible with Windows, Mac, and Tablets via any browser.",
+    "f2_title": "PWA Installation",
+    "f2_desc": "Install Stockman as a native app for fast access and offline use.",
+    "f3_title": "Instant Sync",
+    "f3_desc": "All your data is synchronized in real-time between your phone and your computer.",
+    "f4_title": "Optimized Interface",
+    "f4_desc": "A complete dashboard with detailed charts for a 360° view of your business.",
+    "cta": "Access Web App",
+    "secure": "Secure Access ✨"
+  },
+  "delete_account": {
+    "title": "Account & Data Deletion",
+    "subtitle": "In accordance with General Data Protection Regulation (GDPR) and the Right to be Forgotten.",
+    "version": "Last update: February 18, 2026",
+    "intro": "You have full control over your data. If you wish to stop using Stockman, you can delete your account and all associated data in two ways.",
+    "method_app_title": "1. Via the application (Recommended)",
+    "method_app_desc": "This is the fastest and most secure method because it validates your identity instantly.",
+    "method_app_steps": [
+      "Open the Stockman app.",
+      "Go to the **Settings** tab.",
+      "Scroll down to the **Danger Zone** section.",
+      "Tap **Delete my account**.",
+      "Confirm by entering your password."
+    ],
+    "method_web_title": "2. Via this form (Without the app)",
+    "method_web_desc": "If you no longer have access to the app, you can send us a manual deletion request.",
+    "method_web_note": "Note: For security reasons, we will need to verify your identity by email or phone before proceeding with the deletion.",
+    "data_erased_title": "What data will be erased?",
+    "data_erased_desc": "Deleting your account is **permanent** and irreversible. The following data will be immediately removed from our production servers:",
+    "data_erased_list": [
+      "Your user profile and credentials.",
+      "All your shops and points of sale.",
+      "Your entire inventory and product catalog.",
+      "All your sales transactions and accounting history.",
+      "Your customer lists, suppliers, and purchase histories.",
+      "Your AI Assistant access and chat history."
+    ],
+    "retention_title": "Processing time",
+    "retention_desc": "Once the request is validated, your data is immediately marked for deletion. Complete erasure from our backups can take up to 30 days, during which your data remains inaccessible and unprocessed."
+  },
+  "newsletter": {
+    "title": "Become a Stock Expert",
+    "desc": "Join 5,000+ merchants and receive our free guide: \"The 10 Mistakes That Kill Your Profitability\".",
+    "success": "Thank you! Check your inbox.",
+    "placeholder": "Your email...",
+    "cta": "Get the Guide",
+    "privacy": "No spam. Unsubscribe in 1 click."
+  },
+  "contact": {
+    "title": "Contact Us",
+    "subtitle": "Have a question? A partnership? Write to us.",
+    "name": "Your Name",
+    "email": "Your Email",
+    "message": "Your Message",
+    "submit": "Send Message",
+    "success_title": "Message sent!",
+    "success_desc": "Our team will get back to you within 24 hours.",
+    "send_another": "Send another message"
+  },
+  "whatsapp": {
+    "message": "Hello, I would like to learn more about Stockman!"
+  },
+  "cookie": {
+    "message": "We use cookies to improve your experience. By continuing, you accept our privacy policy.",
+    "accept": "Accept"
+  },
+  "comparison": {
+    "title": "Why choose Stockman?",
+    "feature": "Feature",
+    "notebook": "Notebook / Excel 📝",
+    "stock_mgmt": "Stock Management",
+    "stock_yes": "✅ Automatic & Real-time",
+    "stock_no": "❌ Manual & Error-prone",
+    "alerts": "Stockout Alerts",
+    "alerts_yes": "✅ AI Notifications",
+    "alerts_no": "❌ None",
+    "pos": "POS (Cash Register)",
+    "pos_yes": "✅ Built-in & Fast",
+    "pos_no": "❌ Separate calculator",
+    "backup": "Backup",
+    "backup_yes": "✅ Secure Cloud",
+    "backup_no": "❌ Risk of loss (theft, fire)",
+    "financial": "Financial Report",
+    "financial_yes": "✅ In 1 click (P&L, Margin)",
+    "financial_no": "❌ Long and tedious calculations",
+    "marketplace": "Marketplace",
+    "marketplace_yes": "✅ Direct supplier access",
+    "marketplace_no": "❌ Physical outreach"
+  },
+  "feature_pages": {
+    "back_home": "Back to Home",
+    "why_use": "Why use {{title}}?",
+    "discover_interface": "Discover the interface in detail",
+    "cta_title": "Ready to optimize your management?",
+    "cta_button": "Start the free trial",
+    "dashboard": {
+      "title": "Dashboard",
+      "subtitle": "Manage your activity at a glance",
+      "description": "The dashboard is your control tower. It doesn't just display numbers — it gives you a clear and actionable view of your business health. With AI integration, it analyzes your sales in real time to identify growth opportunities and risks (stockouts, overstock). This is where you make the decisions that matter.",
+      "f1_title": "Real-Time Statistics",
+      "f1_desc": "Track your revenue, profits and number of sales down to the second.",
+      "f2_title": "Smart Alerts",
+      "f2_desc": "Get notified immediately about out-of-stock products or items nearing expiration.",
+      "f3_title": "AI Assistant",
+      "f3_desc": "Ask your business assistant questions directly from the home screen for instant analysis.",
+      "gallery": {
+        "kpi": {
+          "image": "/assets/screenshots/dashboard-kpi.jpg",
+          "title": "Overview & KPIs",
+          "description": "Track your key performance indicators in real time as soon as you open the app."
+        },
+        "stats": {
+          "image": "/assets/screenshots/dashboard-stats.jpg",
+          "title": "Global Statistics",
+          "description": "See your revenue, profits and sales trends at a glance."
+        },
+        "charts": {
+          "image": "/assets/screenshots/dashboard-sales-chart.jpg",
+          "title": "Performance Charts",
+          "description": "Track the evolution of your stock value and analyze your sales peaks."
+        },
+        "analysis": {
+          "image": "/assets/screenshots/dashboard-analysis.jpg",
+          "title": "ABC Analysis & Restocking",
+          "description": "Identify your most profitable products and receive order suggestions."
+        },
+        "history": {
+          "image": "/assets/screenshots/dashboard-history.jpg",
+          "title": "Movement History",
+          "description": "Keep a record of every stock entry and exit with full traceability."
+        }
+      }
+    },
+    "products": {
+      "title": "Product Management",
+      "subtitle": "Your inventory, perfectly organized",
+      "description": "Professional inventory management without the complexity. Whether you have 10 or 10,000 items, Stockman lets you organize them with precision. The built-in barcode scanner turns your phone into an ultra-fast inventory terminal.",
+      "f1_title": "Barcode Scanning",
+      "f1_desc": "Use your phone camera to add products or do a quick inventory count.",
+      "f2_title": "Flexible Organization",
+      "f2_desc": "Create categories, brands and variants to structure your catalog.",
+      "f3_title": "Stock Valuation",
+      "f3_desc": "Know the total value of your inventory at any time (purchase price and selling price).",
+      "gallery": {
+        "list": {
+          "image": "/assets/screenshots/products-list.jpg",
+          "title": "Product List",
+          "description": "Quickly access your entire catalog with search and advanced filters."
+        },
+        "create": {
+          "image": "/assets/screenshots/products-create-1.jpg",
+          "title": "Simple Creation",
+          "description": "Add a product in seconds with all its essential information."
+        },
+        "variants": {
+          "image": "/assets/screenshots/products-create-2.jpg",
+          "title": "Details & Variants",
+          "description": "Manage sizes, colors and specific prices for each variant."
+        },
+        "thresholds": {
+          "image": "/assets/screenshots/products-create-3.jpg",
+          "title": "Stock & Thresholds",
+          "description": "Set low stock alerts so you never run out of goods."
+        }
+      }
+    },
+    "pos": {
+      "title": "Cash Register",
+      "subtitle": "Process customer payments with ease",
+      "description": "Deliver a smooth and modern checkout experience. Our touch-based POS is built for speed: add items, manage discounts and handle multiple payment methods in seconds.",
+      "f1_title": "Quick Cart",
+      "f1_desc": "Touch-optimized interface to add products to the cart in the blink of an eye.",
+      "f2_title": "Digital Receipts",
+      "f2_desc": "Send receipts via WhatsApp, SMS or Email directly to your customers.",
+      "f3_title": "Multi-Payment",
+      "f3_desc": "Accept cash, Mobile Money or card payments and track everything in your register.",
+      "gallery": {
+        "sale": {
+          "image": "/assets/screenshots/pos-overview.jpg",
+          "title": "Sales Interface",
+          "description": "Add products to the cart, manage quantities and discounts seamlessly."
+        },
+        "receipt": {
+          "image": "/assets/screenshots/pos-receipt-qr.jpg",
+          "title": "Receipt & QR Code",
+          "description": "Generate an instant receipt with a QR code your customers can scan."
+        }
+      }
+    },
+    "suppliers": {
+      "title": "Suppliers & Marketplace",
+      "subtitle": "Your procurement simplified",
+      "description": "Turn your procurement into a competitive advantage. Stockman centralizes your suppliers and opens the doors to its exclusive Marketplace. Compare prices in real time and place orders directly.",
+      "f1_title": "Supplier Directory",
+      "f1_desc": "Centralize contact details for all your suppliers and the history of your exchanges.",
+      "f2_title": "Automated Orders",
+      "f2_desc": "Generate purchase orders in one click based on your stock needs.",
+      "f3_title": "Price Comparator",
+      "f3_desc": "Find the cheapest supplier for each product with our built-in comparator.",
+      "gallery": {
+        "marketplace": {
+          "image": "/assets/screenshots/suppliers-marketplace.jpg",
+          "title": "Built-in Marketplace",
+          "description": "Access a wide network of verified suppliers and compare prices."
+        },
+        "catalog": {
+          "image": "/assets/screenshots/suppliers-details-catalog.jpg",
+          "title": "Supplier Catalog",
+          "description": "Browse available products from each supplier and their terms."
+        },
+        "order": {
+          "image": "/assets/screenshots/suppliers-order-creation.jpg",
+          "title": "Order Placement",
+          "description": "Create and send your restocking orders in just a few clicks."
+        }
+      }
+    },
+    "orders": {
+      "title": "Order Tracking",
+      "subtitle": "From order to delivery",
+      "description": "Keep full control over your supply chain. From the purchase order to in-store reception, track every step. Stock is automatically updated upon receipt.",
+      "f1_title": "Status Tracking",
+      "f1_desc": "View the status of each order: Pending, Shipped, Received or Cancelled.",
+      "f2_title": "Easy Reception",
+      "f2_desc": "Confirm goods reception and automatically update stock quantities.",
+      "f3_title": "Complete History",
+      "f3_desc": "Find all your past orders to simplify restocking.",
+      "gallery": {
+        "tracking": {
+          "image": "/assets/screenshots/orders-tracking.jpg",
+          "title": "Real-Time Tracking",
+          "description": "View the progress status of each supplier order."
+        }
+      }
+    },
+    "accounting": {
+      "title": "Simplified Accounting",
+      "subtitle": "Your finances under control",
+      "description": "Your accounting runs itself. Every sale, every expense automatically feeds your accounting journals. Track your cash flow and generate your Income Statement in one click.",
+      "f1_title": "Income Statement",
+      "f1_desc": "View your revenue, costs and net profit for any period you choose.",
+      "f2_title": "Expense Tracking",
+      "f2_desc": "Record your expenses (rent, electricity, salaries) for accurate profitability calculations.",
+      "f3_title": "PDF/Excel Export",
+      "f3_desc": "Download your accounting data for your accountant or personal archives.",
+      "gallery": {
+        "overview": {
+          "image": "/assets/screenshots/accounting-overview.jpg",
+          "title": "Global Accounting View",
+          "description": "Analyze your profitability with clear and precise indicators."
+        },
+        "expenses": {
+          "image": "/assets/screenshots/accounting-expense-create.jpg",
+          "title": "Expense Management",
+          "description": "Easily add your fixed and variable costs."
+        },
+        "reports": {
+          "image": "/assets/screenshots/accounting-details-charts.jpg",
+          "title": "Reports & Charts",
+          "description": "Visualize the evolution of your finances over time."
+        }
+      }
+    },
+    "clients": {
+      "title": "Customer Management (CRM)",
+      "subtitle": "Build customer loyalty",
+      "description": "Turn occasional customers into loyal regulars. The built-in CRM records every interaction and purchase history. Manage debts and credits so you never lose money on tabs again.",
+      "f1_title": "Customer Profiles",
+      "f1_desc": "Complete purchase history, contact details and preferences for each customer.",
+      "f2_title": "Debts & Credits",
+      "f2_desc": "Track customer tabs and know exactly who owes you money.",
+      "f3_title": "WhatsApp Marketing",
+      "f3_desc": "Send targeted promotional messages directly on WhatsApp.",
+      "gallery": {
+        "details": {
+          "image": "/assets/screenshots/clients-details.jpg",
+          "title": "Detailed Customer Profile",
+          "description": "All customer info, purchase history and credit/debt balances."
+        },
+        "campaigns": {
+          "image": "/assets/screenshots/clients-campaign-whatsapp.jpg",
+          "title": "WhatsApp Campaigns",
+          "description": "Create and send targeted promotional campaigns to your customer groups."
+        }
+      }
+    },
+    "settings": {
+      "title": "Settings & Configuration",
+      "subtitle": "Adapt Stockman to your needs",
+      "description": "Configure Stockman to fit your structure: manage access rights for your staff, add new points of sale and access responsive support.",
+      "f1_title": "User Management",
+      "f1_desc": "Create accounts for your employees and define their permissions (seller, manager, admin).",
+      "f2_title": "Multi-Store",
+      "f2_desc": "Add and manage multiple points of sale from a single admin account.",
+      "f3_title": "Customization",
+      "f3_desc": "Change the currency, language and display preferences of the app.",
+      "gallery": {
+        "team": {
+          "image": "/assets/screenshots/settings-employees.jpg",
+          "title": "Team Management",
+          "description": "Manage your employees, their roles and their access."
+        },
+        "notifications": {
+          "image": "/assets/screenshots/settings-notifications.jpg",
+          "title": "Notification Center",
+          "description": "Configure your stock alerts and important reminders."
+        },
+        "security": {
+          "image": "/assets/screenshots/settings-support-security.jpg",
+          "title": "Support & Security",
+          "description": "Access online help and secure your account."
+        },
+        "guide": {
+          "image": "/assets/screenshots/settings-guide.jpg",
+          "title": "Complete Guide",
+          "description": "Learn to master all the features of Stockman."
+        }
+      }
+    }
+  },
+  "about": {
+    "seo_title": "About Us",
+    "seo_desc": "Discover the team behind Stockman and our mission to digitalize commerce in Africa.",
+    "home": "Home",
+    "mission_start": "Our Mission:",
+    "mission_highlight": "Digitalize Africa",
+    "mission_desc": "We believe that every merchant, small or large, deserves the best tools to succeed. Stockman is not just software — it's your growth partner.",
+    "team_title": "The Team",
+    "team_subtitle": "Passionate people serving entrepreneurs.",
+    "member1_image": "👨🏿‍💼",
+    "member1_name": "Jean-Marc Koffi",
+    "member1_role": "CEO & Co-Founder",
+    "member1_bio": "A former merchant, he created Stockman to solve his own management challenges.",
+    "member2_image": "👩🏾‍💻",
+    "member2_name": "Awa Diop",
+    "member2_role": "CTO & Tech Lead",
+    "member2_bio": "An engineer passionate about AI and digital accessibility in Africa.",
+    "member3_image": "🎧",
+    "member3_name": "David N'Guessan",
+    "member3_role": "Support Manager",
+    "member3_bio": "Always listening to help our users achieve success.",
+    "values_title": "Our Values",
+    "value1_title": "🔍 Simplicity",
+    "value1_desc": "Technology should be accessible to everyone, without complex training.",
+    "value2_title": "🤝 Proximity",
+    "value2_desc": "We are based here — we understand your realities and challenges.",
+    "value3_title": "🚀 Innovation",
+    "value3_desc": "We improve Stockman every day thanks to your feedback."
+  },
+  "blog": {
+    "seo_title": "Blog & Resources",
+    "seo_desc": "Tips and tricks to manage your business, optimize your stock and increase your sales.",
+    "page_title": "Resource Center",
+    "page_subtitle": "Expert advice for modern merchants.",
+    "read_more": "Read more →",
+    "not_found": "Article not found 😕",
+    "back_to_blog": "Back to blog",
+    "back_to_articles": "← Back to articles",
+    "published_on": "PUBLISHED ON",
+    "liked_article": "Did you enjoy this article?",
+    "try_stockman": "Try Stockman to put these tips into practice.",
+    "start_trial": "Start the free trial",
+    "posts": {
+      "abandonner-cahier-stock": {
+        "title": "Why ditch the notebook for stock management?",
+        "excerpt": "The notebook has its limits. Discover how going digital can save your business from calculation errors and losses.",
+        "date": "12 Feb 2026",
+        "content": "<p>Many merchants still use a notebook to record their sales and stock. It's a traditional method, but it carries serious risks.</p><h3>1. Calculation errors</h3><p>A simple addition mistake can throw off your entire accounting. With software like Stockman, calculations are automatic and error-free.</p><h3>2. Data loss</h3><p>A notebook can be lost, stolen or destroyed by fire. Your data on Stockman is backed up in the cloud and accessible anywhere.</p><h3>3. No big picture</h3><p>It's hard to know which product sells best by flipping through pages. Stockman gives you this information in one click.</p><h3>Conclusion</h3><p>Going digital is not an expense — it's an investment that saves you time and money from the very first month.</p>"
+      },
+      "eviter-ruptures-fetes": {
+        "title": "How to avoid stockouts during the holidays?",
+        "excerpt": "Christmas and Tabaski are critical periods. Prepare your stock in advance with our expert tips.",
+        "date": "10 Jan 2026",
+        "content": "<p>Stockouts during the holidays mean a direct loss of revenue. Here's how to avoid them.</p><h3>Anticipate demand</h3><p>Use last year's sales history to forecast the quantities you need to order.</p><h3>Order early</h3><p>Suppliers are often overwhelmed. Place your orders 2 to 3 weeks earlier than usual.</p><h3>Use Stockman alerts</h3><p>Set up alert thresholds to be notified as soon as a product starts running low.</p>"
+      },
+      "augmenter-marge-2026": {
+        "title": "3 tips to increase your margin in 2026",
+        "excerpt": "Revenue is good, but margin is better! Learn how to optimize your costs and prices.",
+        "date": "05 Jan 2026",
+        "content": "<p>Raising prices isn't the only way to earn more. Here's how to work on your margin.</p><h3>1. Reduce losses</h3><p>Expired or stolen products are costly. Rigorous stock tracking can reduce these losses by 30%.</p><h3>2. Negotiate with your suppliers</h3><p>By consolidating your orders through the Stockman Marketplace, you can get better rates.</p><h3>3. Build customer loyalty</h3><p>A loyal customer costs less to acquire than a new one. Use the loyalty program to keep them coming back.</p>"
+      }
+    }
+  },
+  "help": {
+    "hero_start": "How can we",
+    "hero_highlight": "help you",
+    "search_placeholder": "Search for an answer...",
+    "no_results": "No results found for \"{{term}}\"",
+    "need_more": "Need more help?",
+    "email_support": "✉️ Email Support",
+    "whatsapp_chat": "💬 WhatsApp Chat",
+    "getting_started": {
+      "title": "Getting Started",
+      "q1": "How do I create an account?",
+      "a1": "Download the app and follow the on-screen instructions. It takes less than 2 minutes.",
+      "q2": "Can I use the app without internet?",
+      "a2": "Yes, Stockman works offline and syncs your data as soon as the connection is back."
+    },
+    "account_billing": {
+      "title": "Account & Billing",
+      "q1": "How do I change my password?",
+      "a1": "Go to Settings > Security > Change Password.",
+      "q2": "How does the free trial work?",
+      "a2": "You automatically get a free trial with all features unlocked as soon as you sign up. Its length is shown when you sign up. No credit card is required."
+    },
+    "technical_support": {
+      "title": "Technical Support",
+      "q1": "The app won't open, what should I do?",
+      "a1": "Check your internet connection and make sure you have the latest update. If the problem persists, reinstall the app.",
+      "q2": "How do I contact support?",
+      "a2": "You can write to us via the form below or directly on WhatsApp."
+    }
+  },
+  "terms": {
+    "title": "Terms and Conditions of Use",
+    "version": "\"Ultimate\" Version 3.0 - Last updated: February 13, 2026",
+    "content": "<p>Welcome to <strong>Stockman</strong>.<br/>These Terms and Conditions of Use (hereinafter \"Terms\") constitute a binding legal framework between the User and the Publisher of the Stockman solution.</p><h3 style='margin-top:30px;color:var(--primary)'>TITLE I: GENERAL PROVISIONS</h3><h4>Article 1: Definitions</h4><ul><li><strong>Platform</strong>: Refers to the complete Stockman software infrastructure.</li><li><strong>User</strong>: Entity or individual using the services for professional purposes.</li><li><strong>Publisher</strong>: Stockman Inc., owner and operator of Stockman.</li><li><strong>Shop / Store</strong>: Logical instance created by a User to manage their activities.</li></ul><h4>Article 2: Purpose of Services</h4><p>Stockman is an ERP solution specialized in stock management, point of sale and customer relations. It is provided as a service (SaaS).</p><h4>Article 3: Acceptance of Terms</h4><p>Access to the Platform is conditional upon full and complete acceptance of these Terms.</p><h4>Article 4: Capacity and Professional Use</h4><p>Stockman is a strictly professional tool. The User warrants that they use the service for their commercial activity.</p><h4>Article 5: Modification of Terms</h4><p>The Publisher reserves the right to modify these Terms at any time. Continued use of the Service after modification constitutes acceptance.</p><h3 style='margin-top:30px;color:var(--primary)'>TITLE II: ACCESS AND ACCOUNT MANAGEMENT</h3><h4>Article 6: Registration</h4><p>The User agrees to provide truthful data during registration.</p><h4>Article 7: Credential Security</h4><p>The User is responsible for safeguarding their password.</p><h4>Article 8: Profile Management</h4><p>The User may modify their information. This data must remain professional.</p><h4>Article 9: Staff Accounts</h4><p>The Owner may create access for their employees and assumes responsibility for their actions.</p><h4>Article 10: Permissions</h4><p>The User accepts the role system (Admin, Seller, Manager).</p><h3 style='margin-top:30px;color:var(--primary)'>TITLE III: COMMERCIAL OPERATIONS</h3><h4>Articles 11-18</h4><p>The User is responsible for creating their product listings, inventory, sales and returns. Stockman provides a theoretical stock status. The Publisher is not responsible for discrepancies.</p><h3 style='margin-top:30px;color:var(--primary)'>TITLES IV-IX: DATA, AI, SECURITY</h3><p>AI may produce errors. Predictions are probabilities. Data is backed up daily. The Publisher guarantees the exercise of GDPR rights. Any dispute shall be subject to the law of the Publisher's registered office.</p>"
+  },
+  "privacy": {
+    "title": "Privacy Policy",
+    "version": "Last updated: February 13, 2026",
+    "content": "<p>Welcome to Stockman. Protecting your personal data is a priority for us.</p><h3>1. Data Collection</h3><p>We collect: identification information (name, email, phone), professional data (store, inventory, transactions), technical data (IP, device, logs).</p><h3>2. Data Usage</h3><p>Your data is used exclusively for: managing your stock and sales, securing your account, improving our services and complying with our legal obligations.</p><h3>3. Storage and Security</h3><p>Your data is stored on secure servers (MongoDB Atlas) and encrypted at rest. We use the HTTPS protocol for all transfers.</p><h3>4. Data Sharing</h3><p>We do not sell or rent your data. It may only be shared with our technical service providers and authorities if required by law.</p><h3>5. Your Rights (GDPR)</h3><p>You have the rights of access, rectification, erasure and portability. Exercise these rights from the Settings tab of the app.</p><h3>6. Contact</h3><p>For any questions, contact us through the app or at <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a>.</p>"
+  },
+  "marketing_footer": {
+    "desc": "Stock management software, POS register and web back-office for shops, restaurants and businesses.",
+    "product": "Product",
+    "access": "Access",
+    "legal": "Legal",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Use",
+    "delete_account": "Delete my account",
+    "help": "Help Center",
+    "mobile_app": "Mobile App",
+    "login": "Login",
+    "blog": "Blog",
+    "enterprise_link": "Enterprise",
+    "business_types_link": "Business types",
+    "web_app_link": "Web App",
+    "copyright": "© 2026 Stockman. All rights reserved."
+  },
+  "marketing_hero": {
+    "choose_path": "Choose your path",
+    "merchant_chip": "Mobile",
+    "merchant_title": "I manage a shop",
+    "merchant_desc": "For merchants who want to move fast every day.",
+    "enterprise_chip": "Web + mobile",
+    "enterprise_title": "I manage a company",
+    "enterprise_desc": "For businesses that want to manage on a computer with a real web back-office.",
+    "merchant_h1": "Manage your shop",
+    "merchant_h1_gradient": "more simply",
+    "merchant_subtitle": "Stock, sales, POS, and daily tracking in a mobile app built for merchants who want to save time.",
+    "merchant_download": "Download the app",
+    "merchant_demo": "Try in Demo mode",
+    "merchant_mobile": "Mobile app",
+    "merchant_sectors": "Sectors covered",
+    "enterprise_h1": "Give your company",
+    "enterprise_h1_gradient": "a real control center",
+    "enterprise_subtitle": "The Enterprise web app helps you track your shops, teams, stock, CRM, and accounting on a computer, while your field teams stay on mobile.",
+    "enterprise_discover": "Discover Enterprise",
+    "enterprise_demo": "Try in Demo mode",
+    "enterprise_modules": "Enterprise modules",
+    "enterprise_sectors": "Sectors covered"
+  },
+  "enterprise_page": {
+    "badge": "For structured businesses",
+    "h1_pre": "The",
+    "h1_gradient": "Enterprise",
+    "h1_post": "web app to manage your business",
+    "subtitle": "Stockman Enterprise gives management a real web back-office, while teams continue working on mobile. It's the right model for multi-shop, multi-team accounts and businesses that need advanced analytics on a computer.",
+    "cta_web": "View the Enterprise web app",
+    "cta_demo": "Try the Enterprise demo",
+    "link_pricing": "Enterprise pricing",
+    "link_create": "Create my Enterprise account",
+    "link_mobile": "Mobile field app",
+    "kpi1_title": "Web + mobile",
+    "kpi1_desc": "Management on computer, teams on mobile",
+    "kpi2_title": "Multi-shops",
+    "kpi2_desc": "Permissions and management per shop",
+    "kpi3_title": "Business types",
+    "kpi3_desc": "Commerce, food service, and production",
+    "hero_alt": "Stockman Enterprise executive cockpit",
+    "side_eyebrow": "What an Enterprise account sees",
+    "side_li": [
+      "Multi-shop view and point-of-sale comparison",
+      "CRM, accounting, analytics, and team on the web",
+      "Field staff linked to the same backend on mobile"
+    ],
+    "showcase_title": "Real Enterprise screens",
+    "showcase_subtitle": "See the executive cockpit, stock, finance, procurement, CRM, and team tools inside one web experience.",
+    "showcase_cards": [
+      {
+        "eyebrow": "Stock & alerts",
+        "title": "Spot stock priorities quickly",
+        "desc": "This screen shows where stock is costing you money or time right away.",
+        "points": [
+          "Prioritise replenishment before stock-outs happen",
+          "Spot dormant references that tie up cash",
+          "Give managers a clear list of actions to launch"
+        ]
+      },
+      {
+        "eyebrow": "Finance",
+        "title": "Read profitability at a glance",
+        "desc": "Leadership finally sees the numbers that matter without relying on spreadsheets.",
+        "points": [
+          "Track margins and financial trends over time",
+          "Compare sales, costs, and profitability in one place",
+          "Make faster decisions on pricing, cost control, and performance"
+        ]
+      },
+      {
+        "eyebrow": "Procurement",
+        "title": "Manage suppliers and purchase flows",
+        "desc": "Purchasing no longer has to be managed store by store without coordination.",
+        "points": [
+          "Centralise needs from multiple points of sale",
+          "Follow partners, opportunities, and open orders",
+          "Build a more controlled procurement process"
+        ]
+      },
+      {
+        "eyebrow": "Team",
+        "title": "Control roles and permissions",
+        "desc": "Enterprise helps you delegate without losing control of access rights.",
+        "points": [
+          "See who can act on each sensitive module",
+          "Assign permissions by role and by store",
+          "Keep the organisation secure as the team grows"
+        ]
+      },
+      {
+        "eyebrow": "CRM",
+        "title": "Work on loyalty and customer segments",
+        "desc": "The web app gives more room to use customer data strategically.",
+        "points": [
+          "Identify high-value segments and customers to reactivate",
+          "Prepare campaigns and loyalty actions more cleanly",
+          "Turn customer data into concrete commercial actions"
+        ]
+      },
+      {
+        "eyebrow": "Web POS",
+        "title": "Keep a POS inside the back-office",
+        "desc": "Even on desktop, the POS stays aligned with the rest of your organisation.",
+        "points": [
+          "Sell from a fixed workstation when needed",
+          "Keep products, pricing, and customers synchronised",
+          "Maintain continuity between field operations and web supervision"
+        ]
+      }
+    ],
+    "highlights_title": "What Enterprise brings you every day",
+    "highlights_subtitle": "Your teams work fast on mobile. You keep a complete view of the business from the web.",
+    "solution_title": "A solution adapted to your business",
+    "solution_subtitle": "Whether you manage a shop, restaurant, or production facility, Stockman adapts to your way of working.",
+    "commerce_h3": "Supervise your shops with more precision",
+    "restauration_h3": "Coordinate field work, the floor, and management",
+    "production_h3": "Keep control of your stocks and production",
+    "cta_business_types": "See all business types",
+    "cta_modules": "See Enterprise modules",
+    "funnel_title": "How to get started with Enterprise?",
+    "funnel_subtitle": "In a few steps, you see the product, then create your workspace.",
+    "steps": [
+      {
+        "title": "1. Discover the solution",
+        "desc": "Browse use cases, covered activities, and the plan suited to your business."
+      },
+      {
+        "title": "2. Understand Enterprise mode",
+        "desc": "See how the web serves management while teams use mobile in the field."
+      },
+      {
+        "title": "3. Explore the web app",
+        "desc": "Browse the concrete back-office modules: stock, POS, CRM, accounting, and team."
+      },
+      {
+        "title": "4. Create your workspace",
+        "desc": "Start your Enterprise account or log in directly to the web app."
+      }
+    ]
+  },
+  "enterprise_highlights": [
+    {
+      "title": "Manage your business in one place",
+      "desc": "Access sales, stock, CRM, accounting, alerts, and team in a clear, centralized web interface."
+    },
+    {
+      "title": "Keep control of every shop",
+      "desc": "Compare your points of sale, transfer stock, and give each employee the right access per shop."
+    },
+    {
+      "title": "Your teams stay fast in the field",
+      "desc": "Teams check out and work on mobile while you follow activity and analytics from the web."
+    },
+    {
+      "title": "A solution adapted to your business",
+      "desc": "Commerce, food service, and light production with modules and a path adapted to each activity."
+    }
+  ],
+  "business_types_page": {
+    "badge": "Choose your activity",
+    "h1": "Paths adapted to each type of business",
+    "subtitle": "Find at a glance the covered activities, use cases, and recommended path for your trade.",
+    "use_cases_title": "Use cases",
+    "sectors_title": "Sectors covered",
+    "choose_path": "Choose the path that suits you",
+    "starter_h3": "Starter / Pro",
+    "starter_desc": "You manage your shop from your phone with a simple, fast setup centered on operations.",
+    "cta_demo_mobile": "Try the mobile demo",
+    "cta_app_mobile": "Open the mobile app",
+    "enterprise_h3": "Enterprise",
+    "enterprise_desc": "You need advanced management, multiple shops, or a team: Enterprise adds the web to your organization.",
+    "cta_demo_enterprise": "Try the Enterprise demo",
+    "cta_app_web": "View the web app",
+    "cta_create": "Create my Enterprise account"
+  },
+  "business_types": {
+    "commerce": {
+      "title": "Commerce",
+      "overview": "For grocery stores, supermarkets, pharmacies, wholesalers, hardware stores, fashion boutiques, and multi-shop points of sale.",
+      "recommended_plan": "Starter / Pro on mobile, Enterprise for the web back-office",
+      "tags": [
+        "Grocery",
+        "Supermarket",
+        "Pharmacy",
+        "Wholesaler",
+        "Fashion",
+        "Hardware"
+      ],
+      "use_cases": [
+        "Track stock levels and thresholds in real time",
+        "Check out quickly with the mobile or web POS",
+        "Compare the performance of multiple shops"
+      ]
+    },
+    "restauration": {
+      "title": "Food service",
+      "overview": "For restaurants, bakeries, caterers, and food businesses that need seating, kitchen, reservations, and management.",
+      "recommended_plan": "Enterprise for web, mobile for field teams",
+      "tags": [
+        "Restaurant",
+        "Bakery",
+        "Caterer",
+        "Beverages",
+        "Snack"
+      ],
+      "use_cases": [
+        "Manage reservations, arrivals, and tables",
+        "Open and track orders through to payment",
+        "Manage the kitchen and service performance"
+      ]
+    },
+    "production": {
+      "title": "Production",
+      "overview": "For workshops and light manufacturing activities: tailoring, soap-making, carpentry, printing, crafts, and transformation.",
+      "recommended_plan": "Pro or Enterprise depending on team size and management needs",
+      "tags": [
+        "Tailoring",
+        "Soap-making",
+        "Carpentry",
+        "Printing",
+        "Crafts"
+      ],
+      "use_cases": [
+        "Track raw materials and stock movements",
+        "Manage client and supplier orders",
+        "Monitor margins and team workload"
+      ]
+    }
+  },
+  "demo_page": {
+    "badge": "Try in Demo mode",
+    "h1": "Choose the demo that truly shows your reality",
+    "subtitle": "Field merchants and businesses don't need to see the same thing. Choose the right path from the start to test the right product promise, especially if you're looking for a real management tool on a computer for a supermarket, shop network, distribution, or logistics activity.",
+    "subtitle_short": "Pick the path that matches your business and start testing right away.",
+    "instant_step1_title": "Choose your path",
+    "instant_step1_desc": "Pick the demo that matches your activity best: commerce, restaurant, or enterprise.",
+    "instant_step2_title": "The demo starts right away",
+    "instant_step2_desc": "The session opens immediately. A follow-up email can be added later inside the app.",
+    "instant_title": "The demo starts immediately",
+    "instant_subtitle": "Choose a path and go straight into the experience that fits your business.",
+    "instant_loading": "Preparing the demo...",
+    "instant_submit": "Launch the selected demo",
+    "instant_card_cta": "Choose and launch",
+    "step1_title": "Enter your email",
+    "step1_desc": "We qualify the right demo and keep a clean point of contact.",
+    "step2_title": "Choose your type of activity",
+    "step2_desc": "Mobile for field operations, Enterprise web on computer for advanced management.",
+    "callout_title": "Who is the Enterprise demo for?",
+    "callout_desc": "Supermarkets, commerce companies, distribution, logistics, shop networks, purchasing hubs, multi-team structures, or any activity that needs analytics, consolidation, and a real web back-office to use on a computer.",
+    "email_title": "Enter your email before starting",
+    "email_subtitle": "Your email lets us prepare the right demo experience, follow up if the session expires, and guide you to the right path.",
+    "email_placeholder": "you@company.com",
+    "email_submit": "Receive this demo",
+    "email_loading": "Saving...",
+    "error_email": "Please enter your email address to receive the right demo.",
+    "error_choice": "First choose the type of demo that matches your activity.",
+    "error_submit": "Unable to register the demo request at the moment.",
+    "success_title": "Your demo is ready",
+    "success_desc": "The {{title}} demo is ready. If it does not open automatically, use the button below.",
+    "success_meta": "{{label}} · {{surface}} · expires on {{expiresAt}}",
+    "surface_web": "web",
+    "surface_mobile": "mobile",
+    "open_web": "Open web demo",
+    "open_mobile": "Open mobile demo",
+    "ideal_for": "Ideal for",
+    "you_will_see": "You will see",
+    "why_choose": "Why choose this path",
+    "btn_selected": "Selected",
+    "btn_choose": "Choose this demo",
+    "footer_title": "A clear separation between field and management",
+    "footer_desc": "Mobile demos show fast execution. The Enterprise demo shows the management vision, consolidation, and advanced analytics in a web experience designed for computers.",
+    "cta_business_types": "See business types",
+    "cta_enterprise": "Understand the Enterprise plan",
+    "choices": {
+      "commerce": {
+        "title": "Grocery or shop",
+        "duration": "24h",
+        "surface": "Mobile demo",
+        "audience": "For field merchants",
+        "summary": "A mobile demo focused on the POS, stock, sales, and daily operations of a shop.",
+        "business_types": [
+          "Grocery",
+          "Shop",
+          "Hardware",
+          "Pharmacy",
+          "Neighborhood store"
+        ],
+        "what_they_will_see": [
+          "a simple-to-use mobile POS",
+          "pre-filled products, stock, and movements",
+          "pre-created clients, debts, and sales",
+          "screens designed for fast field execution"
+        ],
+        "why_choose_it": [
+          "you want to see how to sell fast every day",
+          "you have one shop or a very operational setup",
+          "you want to understand the mobile app first"
+        ],
+        "link_1": "See commerce business types",
+        "link_2": "View the mobile app"
+      },
+      "restaurant": {
+        "title": "Restaurant",
+        "duration": "24h",
+        "surface": "Mobile demo",
+        "audience": "For service and kitchen",
+        "summary": "A mobile demo oriented toward reservations, orders, service, and checkout for food businesses.",
+        "business_types": [
+          "Restaurant",
+          "Fast-food",
+          "Bakery",
+          "Caterer",
+          "Snack"
+        ],
+        "what_they_will_see": [
+          "customer reservations and arrivals",
+          "open orders and service tracking",
+          "a field path for floor and kitchen",
+          "pre-filled tickets and payments for fast testing"
+        ],
+        "why_choose_it": [
+          "you want to see a real restaurant flow on mobile",
+          "you work with reservations, floor, or kitchen",
+          "you're looking for a field tool rather than a web back-office"
+        ],
+        "link_1": "See food service business types",
+        "link_2": "View the mobile app"
+      },
+      "enterprise": {
+        "title": "Enterprise",
+        "duration": "48h",
+        "surface": "Enterprise web demo on computer",
+        "audience": "For supermarkets, shop networks, and management teams",
+        "recommendation_badge": "Recommended for supermarkets, large stores, commerce companies, and logistics businesses",
+        "summary": "The Enterprise demo shows the real web management platform best used on a computer for supermarkets, commerce companies, shop networks, distribution, logistics, and structures that need advanced analytics.",
+        "business_types": [
+          "Supermarket",
+          "Shop network",
+          "Distribution",
+          "Logistics",
+          "Multi-shop commerce",
+          "Purchasing hub"
+        ],
+        "what_they_will_see": [
+          "the complete Enterprise web back-office on a computer",
+          "analytics, reports, and multi-shop comparisons",
+          "suppliers, purchases, advanced CRM and accounting",
+          "enterprise settings and team management on a large screen"
+        ],
+        "why_choose_it": [
+          "you manage multiple shops, warehouses, or teams",
+          "you need reporting, control, consolidation, or inter-site coordination",
+          "you want to test the full Enterprise level from the start, on a computer"
+        ],
+        "link_1": "View the Enterprise web app",
+        "link_2": "Understand Enterprise"
+      }
+    }
+  },
+  "new_landing": {
+    "trial_one_month": "1 month",
+    "trial_months": "{{count}} months",
+    "common": {
+      "close": "Close",
+      "prev": "Previous",
+      "next": "Next"
+    },
     "nav": {
-        "features": "Features",
-        "resources": "Resources",
-        "blog": "Blog",
-        "home": "Home",
-        "login": "Log In",
-        "free_trial": "Free Trial",
-        "business_types": "Business Types",
-        "enterprise": "Enterprise",
-        "demo": "Demo",
-        "web_app": "Web App",
-        "try_enterprise": "Try Enterprise",
-        "paths": "Explore",
-        "access": "Access",
-        "view_web_app": "View Web App",
-        "open_mobile_app": "Open Mobile App",
-        "close": "Close"
+      "menu": "Open menu",
+      "features": "Features",
+      "site": "Your free store",
+      "domains": "Domains",
+      "sectors": "Industries",
+      "demo": "Demo",
+      "help": "Help",
+      "language": "Language",
+      "login": "Sign in",
+      "try": "Start free trial"
+    },
+    "seo": {
+      "home_title": "Stockman - Master your store, inventory, sales and online shop",
+      "home_desc": "Stockman manages inventory, sales, customers and credit—even offline—with a free online store included. Free trial, no credit card required.",
+      "features_title": "Stockman Features - Inventory, POS, Invoicing, Restaurant & AI",
+      "features_desc": "Discover all Stockman features: inventory management, offline POS, customer credit, accounting, restaurant mode and online store.",
+      "site_title": "Your free e-commerce store included - Stockman templates by industry",
+      "site_desc": "Explore our online store templates by industry, synced in real time with your inventory.",
+      "domains_title": "Your own custom domain name - Stockman",
+      "domains_desc": "Free stockman.pro address included, connect an existing domain or register a new one with automatic DNS and HTTPS.",
+      "not_found_title": "Page not found - Stockman",
+      "not_found_desc": "The requested page could not be found. Return to the Stockman homepage."
     },
     "hero": {
-        "title_start": "Unleash the potential of your",
-        "title_end": "business",
-        "subtitle": "The AI-powered smart inventory management solution to automate your operation and maximize your profits.",
-        "cta": "Get Started Now",
-        "see_pricing": "See plans & pricing"
+      "eyebrow": "Retail & Restaurant Management",
+      "title": "Master your business.",
+      "subtitle": "Inventory, sales, customers and credit—even offline. Your online store is included too.",
+      "cta_trial": "Free {{trial}} trial, no card needed",
+      "cta_app": "Download the app",
+      "cta_demo": "Try the demo",
+      "shot_alt": "Stockman web dashboard",
+      "shot_caption": "The real Stockman web app."
     },
-    "stats": {
-        "shops": "Shops equipped",
-        "transactions": "Transactions / month",
-        "satisfaction": "Satisfied customers",
-        "support": "Support available"
+    "domain": {
+      "label": "Your store deserves its own address",
+      "placeholder": "e.g. mystore or mystore.com",
+      "aria": "Enter your domain name",
+      "cta": "Search my domain",
+      "result_free": "is included free with your store.",
+      "result_paid": "— transparent pricing shown before checkout, automatic DNS and HTTPS according to extensions open in your country."
     },
-    "features": {
-        "title": "Your daily tools",
-        "subtitle": "A complete suite of tabs to manage every aspect of your business.",
-        "dashboard": {
-            "title": "Home",
-            "desc": "Overview of your activity, critical stock alerts and quick access to the AI assistant."
-        },
-        "products": {
-            "title": "Products",
-            "desc": "Inventory management, barcode scanning, category organization and stock valuation."
-        },
-        "pos": {
-            "title": "POS",
-            "desc": "Process customer payments quickly, generate digital receipts and update stock in real time."
-        },
-        "suppliers": {
-            "title": "Suppliers",
-            "desc": "Supplier directory, order history and access to the \"Bouton-à-Bouton\" Marketplace."
-        },
-        "orders": {
-            "title": "Orders",
-            "desc": "Purchase order tracking, goods reception and automatic stock updates."
-        },
-        "accounting": {
-            "title": "Accounting",
-            "desc": "Precise tracking of sales, expenses and automatic profitability calculation by period."
-        },
-        "clients": {
-            "title": "Customers",
-            "desc": "Customer database, purchase history and built-in loyalty tools."
-        },
-        "settings": {
-            "title": "Settings",
-            "desc": "App customization, user management and store configuration."
-        }
+    "pillars": {
+      "stock_title": "Your stock, under control",
+      "stock_desc": "Low-stock alerts before you run out, simple stocktakes and margin tracking.",
+      "debts_title": "Your credit, tracked",
+      "debts_desc": "Every customer and every amount tracked accurately, with WhatsApp and email reminders.",
+      "offline_title": "Even offline",
+      "offline_desc": "Keep selling without internet; everything syncs automatically once back online."
     },
-    "showcase": {
-        "title": "The interface that changes everything",
-        "subtitle": "A clean design, built to save you time.",
-        "app_interface": "App Interface"
+    "webapp": {
+      "eyebrow": "The web app",
+      "title": "See Stockman in action.",
+      "pos_alt": "Stockman POS screen",
+      "pos_caption": "Sell fast and clearly.",
+      "stock_alt": "Stockman inventory screen",
+      "stock_caption": "Stock under control.",
+      "crm_alt": "Stockman customer screen",
+      "crm_caption": "Customers and balances tracked.",
+      "cta_create": "Create my store for free",
+      "cta_features": "See all features"
     },
-    "how_it_works": {
-        "title": "Quick Start",
-        "subtitle": "Three simple steps to transform your business.",
-        "step1": {
-            "title": "Create your account",
-            "desc": "Download the app and set up your store in less than 2 minutes."
-        },
-        "step2": {
-            "title": "Scan your products",
-            "desc": "Use your phone camera to quickly add your stock."
-        },
-        "step3": {
-            "title": "Sell & Track",
-            "desc": "Make your first sales and watch your statistics grow in real time."
-        }
+    "site": {
+      "eyebrow": "Your free website",
+      "title": "Pick your industry. Preview your templates.",
+      "subtitle": "Get a free website synced with your real inventory to receive online orders.",
+      "open_model": "Preview {{name}} full screen",
+      "view_large": "Preview"
     },
-    "testimonials": {
-        "title": "They trust us",
-        "subtitle": "Discover how Stockman helps merchants every day.",
-        "t1": "Since I started using Stockman, I no longer lose money due to stockouts. The AI always warns me at the right time!",
-        "t1_author": "Amadou Diallo",
-        "t1_job": "Electronics Shop",
-        "t2": "The app is so simple. My employees got the hang of it in 10 minutes. The POS management is perfect.",
-        "t2_author": "Sarah Kouassi",
-        "t2_job": "Express Supermarket",
-        "t3": "I love the marketplace! I can compare my supplier prices and order directly. A huge time saver.",
-        "t3_author": "Paul N'Goma",
-        "t3_job": "Central Pharmacy"
+    "categories": {
+      "Épicerie": "Grocery",
+      "Pharmacie": "Pharmacy",
+      "Mode": "Fashion",
+      "Bambinerie": "Baby & Kids",
+      "Beauté": "Beauty",
+      "Électronique": "Electronics",
+      "Quincaillerie": "Hardware",
+      "Pièces auto": "Auto Parts",
+      "Papeterie": "Stationery",
+      "Artisanat": "Crafts",
+      "Restaurant": "Restaurant",
+      "Fast-food": "Fast Food",
+      "Boulangerie": "Bakery",
+      "Traiteur": "Catering"
     },
-    "pricing": {
-        "title": "Choose your plan",
-        "subtitle": "Free trial on all plans. No commitment.",
-        "month": "/month",
-        "popular": "Popular",
-        "starter": {
-            "name": "Starter",
-            "f1": "1 User",
-            "f2": "1 Store",
-            "f3": "Full access to all features",
-            "f4": "Free trial included",
-            "cta": "Free trial"
-        },
-        "business": {
-            "name": "Pro",
-            "f1": "Up to 5 Users",
-            "f2": "2 Stores",
-            "f3": "Full access to all features",
-            "f4": "Button-to-Button Marketplace",
-            "f5": "Free trial included",
-            "cta": "Free trial"
-        },
-        "enterprise": {
-            "name": "Enterprise",
-            "price": "Custom quote",
-            "f1": "Unlimited stores & users",
-            "f2": "Full web back-office included",
-            "f3": "Dedicated 24/7 support",
-            "f4": "Custom AI & API integrations",
-            "f5": "Multi-team management",
-            "f6": "Mobile app included for your teams",
-            "cta": "Contact Us",
-            "cta_start": "Start Enterprise Trial →",
-            "cta_discover": "View Enterprise Web App",
-            "cta_signup": "Create My Account"
-        },
-        "starter_cta": "Start on Mobile",
-        "pro_cta": "Continue on Mobile",
-        "enterprise_title": "Enterprise to manage, mobile to execute",
-        "enterprise_subtitle": "Enterprise adds a full web back-office, while keeping the mobile app for teams in the field.",
-        "currency_label": "Show prices for:"
+    "payments": {
+      "title": "Built-in payments. Automated delivery.",
+      "sn": "Wave and Orange Money on your own merchant accounts, plus Stripe cards. Denkma delivery or custom zones with email and WhatsApp tracking.",
+      "eu": "Accept cards with your Stripe account (0% Stockman fee). Ship with Boxtal or your own delivery zones: labels, email tracking and returns.",
+      "intl": "Accept cards with your Stripe account (0% Stockman fee) or cash on delivery. Configure your own delivery zones, rates and store pickup across 234 countries.",
+      "cta": "Start my free trial"
+    },
+    "plans": {
+      "title": "Clear pricing",
+      "region_aria": "Country and currency",
+      "per_month": "per month",
+      "starter_summary": "Complete mobile app to get started.",
+      "starter_p1": "1 point of sale",
+      "starter_p2": "1 user",
+      "starter_p3": "Inventory, sales and alerts",
+      "starter_p4": "Free website included, basic templates",
+      "starter_cta": "Start on mobile",
+      "pro_summary": "Everything in Starter, plus:",
+      "pro_p1": "Up to 2 stores",
+      "pro_p2": "Free website included, basic templates",
+      "pro_p3": "Up to 5 users with role-based permissions",
+      "pro_p4": "Duplicate audit in your existing catalog",
+      "pro_p5": "Business anomaly detection",
+      "pro_cta": "Try Pro on mobile",
+      "enterprise_summary": "Recommended — everything in Starter, plus:",
+      "enterprise_p1": "Customizable website included",
+      "enterprise_p2": "Premium Studio templates",
+      "enterprise_p3": "Unlimited stores and points of sale",
+      "enterprise_p4": "Unlimited users with role permissions",
+      "enterprise_p5": "Full management from the web back-office",
+      "enterprise_p6": "CRM, financial tracking and analytics on the web",
+      "enterprise_p7": "Storage location management",
+      "enterprise_p8": "Seasonality alerts and price suggestions",
+      "enterprise_p9": "Priority support and onboarding assistance",
+      "enterprise_cta": "Discover Enterprise",
+      "footnote": "Free {{trial}} trial, no credit card required. Retail and restaurant modes included from Starter on mobile."
     },
     "faq": {
-        "title": "Frequently Asked Questions",
-        "q1": "Does it work without internet?",
-        "a1": "Yes, Stockman works in offline mode. Your data is synced as soon as you regain a connection.",
-        "q2": "Is my data secure?",
-        "a2": "Absolutely. We use bank-level encryption to protect all your business information."
+      "eyebrow": "Frequently asked questions",
+      "title": "Everything in 30 seconds.",
+      "q1": "Does Stockman really work offline?",
+      "a1": "Yes. You can ring up sales, manage stock and record orders offline on mobile; everything syncs automatically when connectivity returns.",
+      "q2": "Is my online store really included?",
+      "a2": "Yes. Every store gets a free name.stockman.pro website synced in real time with your actual stock.",
+      "q3": "Can I use my own domain name?",
+      "a3": "Yes. You can connect a domain you already own (with a step-by-step guide) or register one directly according to extensions open in your country.",
+      "q4": "Do I need a credit card for the free trial?",
+      "a4": "No. Try Stockman freely without a card and choose a plan only if it fits your business."
     },
-    "business_preview": {
-        "title": "Choose the experience that fits your business",
-        "subtitle": "Retail, restaurants or light production: discover the right path and tools for your way of working.",
-        "commerce_h3": "For your shops and points of sale",
-        "restauration_h3": "For your restaurant and kitchen",
-        "production_h3": "For your workshop and manufacturing"
+    "features_page": {
+      "title": "Everything Stockman does for your business",
+      "f1_t": "Inventory & products",
+      "f1_d": "Variants, low-stock thresholds, stocktakes and margin tracking.",
+      "f2_t": "Point of sale",
+      "f2_d": "Fast checkout, receipts, discounts and returns.",
+      "f3_t": "Restaurant & Fast-food",
+      "f3_d": "Tables, kitchen display (KDS), recipes and counter service.",
+      "f4_t": "Customers & credit",
+      "f4_d": "History, WhatsApp and email reminders tailored to your business.",
+      "f5_t": "Purchasing & suppliers",
+      "f5_d": "Orders, receiving and supplier tracking adapted to your country.",
+      "f6_t": "Simplified accounting",
+      "f6_d": "Your figures and daily cash register closings ready every evening.",
+      "f7_t": "Compliant invoicing",
+      "f7_d": "Configured for your country, sequential numbering and credit notes.",
+      "f8_t": "Full offline mode",
+      "f8_d": "Your store keeps running even without internet.",
+      "f9_t": "Artificial intelligence",
+      "f9_d": "Built-in assistant and Claude or ChatGPT connections depending on your plan.",
+      "f10_t": "Guided campaigns",
+      "f10_d": "Facebook, Instagram, WhatsApp, Google and YouTube in one place."
     },
-    "download": {
-        "title": "Start from the right entry point",
-        "subtitle": "Begin on mobile to manage your shop daily, or go Enterprise if you need a web command center for your organization.",
-        "mobile_app": "Mobile App",
-        "web_enterprise": "Enterprise Web App",
-        "badge_mobile": "Field Mobile",
-        "badge_web": "Web Enterprise",
-        "badge_business": "Business types covered",
-        "app_store": "App Store",
-        "google_play": "Google Play",
-        "secure": "Secure Payments",
-        "support": "Pro Support",
-        "updates": "Continuous Updates"
+    "domains_page": {
+      "title": "Your domain name, in your name",
+      "c1_t": "Included address",
+      "c1_d": "Your store on its stockman.pro address—free and always active.",
+      "c2_t": "Register your domain",
+      "c2_d": "Transparent pricing shown before payment, registered in your name, automatic DNS and HTTPS.",
+      "c3_t": "Existing domain",
+      "c3_d": "Connect a domain you already own, step by step or automatically when supported by your registrar.",
+      "cta": "Create my store and search my domain"
+    },
+    "not_found": {
+      "eyebrow": "404 Error",
+      "title": "This page could not be found.",
+      "desc": "The link you followed does not exist or has been moved.",
+      "home": "Back to home",
+      "features": "See features"
+    },
+    "final": {
+      "title": "Ready to master your business?",
+      "desc": "Free {{trial}} trial, no credit card required. Online store included.",
+      "models": "Preview templates"
     },
     "footer": {
-        "desc": "The all-in-one solution for modern merchants in Africa.",
-        "product": "Product",
-        "support": "Support",
-        "legal": "Legal",
-        "help_center": "Help Center",
-        "contact": "Contact",
-        "community": "Community",
-        "privacy": "Privacy",
-        "terms": "Terms of Use",
-        "delete_account": "Delete my account",
-        "legal_notice": "Legal Notice",
-        "copyright": "© 2026 Stockman. All rights reserved."
-    },
-    "web_app": {
-        "title": "Experience Stockman Enterprise: AI-Powered Intelligent Management",
-        "subtitle": "Whether you are in retail or logistics, simplify your operations with our unified platform. A powerful web dashboard and mobile app for your staff to monitor activities through essential KPIs. From inventory to sales, maintain total 360° visibility.",
-        "f1_title": "Multi-platform",
-        "f1_desc": "Compatible with Windows, Mac, and Tablets via any browser.",
-        "f2_title": "PWA Installation",
-        "f2_desc": "Install Stockman as a native app for fast access and offline use.",
-        "f3_title": "Instant Sync",
-        "f3_desc": "All your data is synchronized in real-time between your phone and your computer.",
-        "f4_title": "Optimized Interface",
-        "f4_desc": "A complete dashboard with detailed charts for a 360° view of your business.",
-        "cta": "Access Web App",
-        "secure": "Secure Access ✨"
-    },
-    "delete_account": {
-        "title": "Account & Data Deletion",
-        "subtitle": "In accordance with General Data Protection Regulation (GDPR) and the Right to be Forgotten.",
-        "version": "Last update: February 18, 2026",
-        "intro": "You have full control over your data. If you wish to stop using Stockman, you can delete your account and all associated data in two ways.",
-        "method_app_title": "1. Via the application (Recommended)",
-        "method_app_desc": "This is the fastest and most secure method because it validates your identity instantly.",
-        "method_app_steps": [
-            "Open the Stockman app.",
-            "Go to the **Settings** tab.",
-            "Scroll down to the **Danger Zone** section.",
-            "Tap **Delete my account**.",
-            "Confirm by entering your password."
-        ],
-        "method_web_title": "2. Via this form (Without the app)",
-        "method_web_desc": "If you no longer have access to the app, you can send us a manual deletion request.",
-        "method_web_note": "Note: For security reasons, we will need to verify your identity by email or phone before proceeding with the deletion.",
-        "data_erased_title": "What data will be erased?",
-        "data_erased_desc": "Deleting your account is **permanent** and irreversible. The following data will be immediately removed from our production servers:",
-        "data_erased_list": [
-            "Your user profile and credentials.",
-            "All your shops and points of sale.",
-            "Your entire inventory and product catalog.",
-            "All your sales transactions and accounting history.",
-            "Your customer lists, suppliers, and purchase histories.",
-            "Your AI Assistant access and chat history."
-        ],
-        "retention_title": "Processing time",
-        "retention_desc": "Once the request is validated, your data is immediately marked for deletion. Complete erasure from our backups can take up to 30 days, during which your data remains inaccessible and unprocessed."
-    },
-    "newsletter": {
-        "title": "Become a Stock Expert",
-        "desc": "Join 5,000+ merchants and receive our free guide: \"The 10 Mistakes That Kill Your Profitability\".",
-        "success": "Thank you! Check your inbox.",
-        "placeholder": "Your email...",
-        "cta": "Get the Guide",
-        "privacy": "No spam. Unsubscribe in 1 click."
-    },
-    "contact": {
-        "title": "Contact Us",
-        "subtitle": "Have a question? A partnership? Write to us.",
-        "name": "Your Name",
-        "email": "Your Email",
-        "message": "Your Message",
-        "submit": "Send Message",
-        "success_title": "Message sent!",
-        "success_desc": "Our team will get back to you within 24 hours.",
-        "send_another": "Send another message"
-    },
-    "whatsapp": {
-        "message": "Hello, I would like to learn more about Stockman!"
-    },
-    "cookie": {
-        "message": "We use cookies to improve your experience. By continuing, you accept our privacy policy.",
-        "accept": "Accept"
-    },
-    "comparison": {
-        "title": "Why choose Stockman?",
-        "feature": "Feature",
-        "notebook": "Notebook / Excel 📝",
-        "stock_mgmt": "Stock Management",
-        "stock_yes": "✅ Automatic & Real-time",
-        "stock_no": "❌ Manual & Error-prone",
-        "alerts": "Stockout Alerts",
-        "alerts_yes": "✅ AI Notifications",
-        "alerts_no": "❌ None",
-        "pos": "POS (Cash Register)",
-        "pos_yes": "✅ Built-in & Fast",
-        "pos_no": "❌ Separate calculator",
-        "backup": "Backup",
-        "backup_yes": "✅ Secure Cloud",
-        "backup_no": "❌ Risk of loss (theft, fire)",
-        "financial": "Financial Report",
-        "financial_yes": "✅ In 1 click (P&L, Margin)",
-        "financial_no": "❌ Long and tedious calculations",
-        "marketplace": "Marketplace",
-        "marketplace_yes": "✅ Direct supplier access",
-        "marketplace_no": "❌ Physical outreach"
-    },
-    "feature_pages": {
-        "back_home": "Back to Home",
-        "why_use": "Why use {{title}}?",
-        "discover_interface": "Discover the interface in detail",
-        "cta_title": "Ready to optimize your management?",
-        "cta_button": "Start the free trial",
-        "dashboard": {
-            "title": "Dashboard",
-            "subtitle": "Manage your activity at a glance",
-            "description": "The dashboard is your control tower. It doesn't just display numbers — it gives you a clear and actionable view of your business health. With AI integration, it analyzes your sales in real time to identify growth opportunities and risks (stockouts, overstock). This is where you make the decisions that matter.",
-            "f1_title": "Real-Time Statistics",
-            "f1_desc": "Track your revenue, profits and number of sales down to the second.",
-            "f2_title": "Smart Alerts",
-            "f2_desc": "Get notified immediately about out-of-stock products or items nearing expiration.",
-            "f3_title": "AI Assistant",
-            "f3_desc": "Ask your business assistant questions directly from the home screen for instant analysis.",
-            "gallery": {
-                "kpi": {
-                    "image": "/assets/screenshots/dashboard-kpi.jpg",
-                    "title": "Overview & KPIs",
-                    "description": "Track your key performance indicators in real time as soon as you open the app."
-                },
-                "stats": {
-                    "image": "/assets/screenshots/dashboard-stats.jpg",
-                    "title": "Global Statistics",
-                    "description": "See your revenue, profits and sales trends at a glance."
-                },
-                "charts": {
-                    "image": "/assets/screenshots/dashboard-sales-chart.jpg",
-                    "title": "Performance Charts",
-                    "description": "Track the evolution of your stock value and analyze your sales peaks."
-                },
-                "analysis": {
-                    "image": "/assets/screenshots/dashboard-analysis.jpg",
-                    "title": "ABC Analysis & Restocking",
-                    "description": "Identify your most profitable products and receive order suggestions."
-                },
-                "history": {
-                    "image": "/assets/screenshots/dashboard-history.jpg",
-                    "title": "Movement History",
-                    "description": "Keep a record of every stock entry and exit with full traceability."
-                }
-            }
-        },
-        "products": {
-            "title": "Product Management",
-            "subtitle": "Your inventory, perfectly organized",
-            "description": "Professional inventory management without the complexity. Whether you have 10 or 10,000 items, Stockman lets you organize them with precision. The built-in barcode scanner turns your phone into an ultra-fast inventory terminal.",
-            "f1_title": "Barcode Scanning",
-            "f1_desc": "Use your phone camera to add products or do a quick inventory count.",
-            "f2_title": "Flexible Organization",
-            "f2_desc": "Create categories, brands and variants to structure your catalog.",
-            "f3_title": "Stock Valuation",
-            "f3_desc": "Know the total value of your inventory at any time (purchase price and selling price).",
-            "gallery": {
-                "list": {
-                    "image": "/assets/screenshots/products-list.jpg",
-                    "title": "Product List",
-                    "description": "Quickly access your entire catalog with search and advanced filters."
-                },
-                "create": {
-                    "image": "/assets/screenshots/products-create-1.jpg",
-                    "title": "Simple Creation",
-                    "description": "Add a product in seconds with all its essential information."
-                },
-                "variants": {
-                    "image": "/assets/screenshots/products-create-2.jpg",
-                    "title": "Details & Variants",
-                    "description": "Manage sizes, colors and specific prices for each variant."
-                },
-                "thresholds": {
-                    "image": "/assets/screenshots/products-create-3.jpg",
-                    "title": "Stock & Thresholds",
-                    "description": "Set low stock alerts so you never run out of goods."
-                }
-            }
-        },
-        "pos": {
-            "title": "Cash Register",
-            "subtitle": "Process customer payments with ease",
-            "description": "Deliver a smooth and modern checkout experience. Our touch-based POS is built for speed: add items, manage discounts and handle multiple payment methods in seconds.",
-            "f1_title": "Quick Cart",
-            "f1_desc": "Touch-optimized interface to add products to the cart in the blink of an eye.",
-            "f2_title": "Digital Receipts",
-            "f2_desc": "Send receipts via WhatsApp, SMS or Email directly to your customers.",
-            "f3_title": "Multi-Payment",
-            "f3_desc": "Accept cash, Mobile Money or card payments and track everything in your register.",
-            "gallery": {
-                "sale": {
-                    "image": "/assets/screenshots/pos-overview.jpg",
-                    "title": "Sales Interface",
-                    "description": "Add products to the cart, manage quantities and discounts seamlessly."
-                },
-                "receipt": {
-                    "image": "/assets/screenshots/pos-receipt-qr.jpg",
-                    "title": "Receipt & QR Code",
-                    "description": "Generate an instant receipt with a QR code your customers can scan."
-                }
-            }
-        },
-        "suppliers": {
-            "title": "Suppliers & Marketplace",
-            "subtitle": "Your procurement simplified",
-            "description": "Turn your procurement into a competitive advantage. Stockman centralizes your suppliers and opens the doors to its exclusive Marketplace. Compare prices in real time and place orders directly.",
-            "f1_title": "Supplier Directory",
-            "f1_desc": "Centralize contact details for all your suppliers and the history of your exchanges.",
-            "f2_title": "Automated Orders",
-            "f2_desc": "Generate purchase orders in one click based on your stock needs.",
-            "f3_title": "Price Comparator",
-            "f3_desc": "Find the cheapest supplier for each product with our built-in comparator.",
-            "gallery": {
-                "marketplace": {
-                    "image": "/assets/screenshots/suppliers-marketplace.jpg",
-                    "title": "Built-in Marketplace",
-                    "description": "Access a wide network of verified suppliers and compare prices."
-                },
-                "catalog": {
-                    "image": "/assets/screenshots/suppliers-details-catalog.jpg",
-                    "title": "Supplier Catalog",
-                    "description": "Browse available products from each supplier and their terms."
-                },
-                "order": {
-                    "image": "/assets/screenshots/suppliers-order-creation.jpg",
-                    "title": "Order Placement",
-                    "description": "Create and send your restocking orders in just a few clicks."
-                }
-            }
-        },
-        "orders": {
-            "title": "Order Tracking",
-            "subtitle": "From order to delivery",
-            "description": "Keep full control over your supply chain. From the purchase order to in-store reception, track every step. Stock is automatically updated upon receipt.",
-            "f1_title": "Status Tracking",
-            "f1_desc": "View the status of each order: Pending, Shipped, Received or Cancelled.",
-            "f2_title": "Easy Reception",
-            "f2_desc": "Confirm goods reception and automatically update stock quantities.",
-            "f3_title": "Complete History",
-            "f3_desc": "Find all your past orders to simplify restocking.",
-            "gallery": {
-                "tracking": {
-                    "image": "/assets/screenshots/orders-tracking.jpg",
-                    "title": "Real-Time Tracking",
-                    "description": "View the progress status of each supplier order."
-                }
-            }
-        },
-        "accounting": {
-            "title": "Simplified Accounting",
-            "subtitle": "Your finances under control",
-            "description": "Your accounting runs itself. Every sale, every expense automatically feeds your accounting journals. Track your cash flow and generate your Income Statement in one click.",
-            "f1_title": "Income Statement",
-            "f1_desc": "View your revenue, costs and net profit for any period you choose.",
-            "f2_title": "Expense Tracking",
-            "f2_desc": "Record your expenses (rent, electricity, salaries) for accurate profitability calculations.",
-            "f3_title": "PDF/Excel Export",
-            "f3_desc": "Download your accounting data for your accountant or personal archives.",
-            "gallery": {
-                "overview": {
-                    "image": "/assets/screenshots/accounting-overview.jpg",
-                    "title": "Global Accounting View",
-                    "description": "Analyze your profitability with clear and precise indicators."
-                },
-                "expenses": {
-                    "image": "/assets/screenshots/accounting-expense-create.jpg",
-                    "title": "Expense Management",
-                    "description": "Easily add your fixed and variable costs."
-                },
-                "reports": {
-                    "image": "/assets/screenshots/accounting-details-charts.jpg",
-                    "title": "Reports & Charts",
-                    "description": "Visualize the evolution of your finances over time."
-                }
-            }
-        },
-        "clients": {
-            "title": "Customer Management (CRM)",
-            "subtitle": "Build customer loyalty",
-            "description": "Turn occasional customers into loyal regulars. The built-in CRM records every interaction and purchase history. Manage debts and credits so you never lose money on tabs again.",
-            "f1_title": "Customer Profiles",
-            "f1_desc": "Complete purchase history, contact details and preferences for each customer.",
-            "f2_title": "Debts & Credits",
-            "f2_desc": "Track customer tabs and know exactly who owes you money.",
-            "f3_title": "WhatsApp Marketing",
-            "f3_desc": "Send targeted promotional messages directly on WhatsApp.",
-            "gallery": {
-                "details": {
-                    "image": "/assets/screenshots/clients-details.jpg",
-                    "title": "Detailed Customer Profile",
-                    "description": "All customer info, purchase history and credit/debt balances."
-                },
-                "campaigns": {
-                    "image": "/assets/screenshots/clients-campaign-whatsapp.jpg",
-                    "title": "WhatsApp Campaigns",
-                    "description": "Create and send targeted promotional campaigns to your customer groups."
-                }
-            }
-        },
-        "settings": {
-            "title": "Settings & Configuration",
-            "subtitle": "Adapt Stockman to your needs",
-            "description": "Configure Stockman to fit your structure: manage access rights for your staff, add new points of sale and access responsive support.",
-            "f1_title": "User Management",
-            "f1_desc": "Create accounts for your employees and define their permissions (seller, manager, admin).",
-            "f2_title": "Multi-Store",
-            "f2_desc": "Add and manage multiple points of sale from a single admin account.",
-            "f3_title": "Customization",
-            "f3_desc": "Change the currency, language and display preferences of the app.",
-            "gallery": {
-                "team": {
-                    "image": "/assets/screenshots/settings-employees.jpg",
-                    "title": "Team Management",
-                    "description": "Manage your employees, their roles and their access."
-                },
-                "notifications": {
-                    "image": "/assets/screenshots/settings-notifications.jpg",
-                    "title": "Notification Center",
-                    "description": "Configure your stock alerts and important reminders."
-                },
-                "security": {
-                    "image": "/assets/screenshots/settings-support-security.jpg",
-                    "title": "Support & Security",
-                    "description": "Access online help and secure your account."
-                },
-                "guide": {
-                    "image": "/assets/screenshots/settings-guide.jpg",
-                    "title": "Complete Guide",
-                    "description": "Learn to master all the features of Stockman."
-                }
-            }
-        }
-    },
-    "about": {
-        "seo_title": "About Us",
-        "seo_desc": "Discover the team behind Stockman and our mission to digitalize commerce in Africa.",
-        "home": "Home",
-        "mission_start": "Our Mission:",
-        "mission_highlight": "Digitalize Africa",
-        "mission_desc": "We believe that every merchant, small or large, deserves the best tools to succeed. Stockman is not just software — it's your growth partner.",
-        "team_title": "The Team",
-        "team_subtitle": "Passionate people serving entrepreneurs.",
-        "member1_image": "👨🏿‍💼",
-        "member1_name": "Jean-Marc Koffi",
-        "member1_role": "CEO & Co-Founder",
-        "member1_bio": "A former merchant, he created Stockman to solve his own management challenges.",
-        "member2_image": "👩🏾‍💻",
-        "member2_name": "Awa Diop",
-        "member2_role": "CTO & Tech Lead",
-        "member2_bio": "An engineer passionate about AI and digital accessibility in Africa.",
-        "member3_image": "🎧",
-        "member3_name": "David N'Guessan",
-        "member3_role": "Support Manager",
-        "member3_bio": "Always listening to help our users achieve success.",
-        "values_title": "Our Values",
-        "value1_title": "🔍 Simplicity",
-        "value1_desc": "Technology should be accessible to everyone, without complex training.",
-        "value2_title": "🤝 Proximity",
-        "value2_desc": "We are based here — we understand your realities and challenges.",
-        "value3_title": "🚀 Innovation",
-        "value3_desc": "We improve Stockman every day thanks to your feedback."
-    },
-    "blog": {
-        "seo_title": "Blog & Resources",
-        "seo_desc": "Tips and tricks to manage your business, optimize your stock and increase your sales.",
-        "page_title": "Resource Center",
-        "page_subtitle": "Expert advice for modern merchants.",
-        "read_more": "Read more →",
-        "not_found": "Article not found 😕",
-        "back_to_blog": "Back to blog",
-        "back_to_articles": "← Back to articles",
-        "published_on": "PUBLISHED ON",
-        "liked_article": "Did you enjoy this article?",
-        "try_stockman": "Try Stockman to put these tips into practice.",
-        "start_trial": "Start the free trial",
-        "posts": {
-            "abandonner-cahier-stock": {
-                "title": "Why ditch the notebook for stock management?",
-                "excerpt": "The notebook has its limits. Discover how going digital can save your business from calculation errors and losses.",
-                "date": "12 Feb 2026",
-                "content": "<p>Many merchants still use a notebook to record their sales and stock. It's a traditional method, but it carries serious risks.</p><h3>1. Calculation errors</h3><p>A simple addition mistake can throw off your entire accounting. With software like Stockman, calculations are automatic and error-free.</p><h3>2. Data loss</h3><p>A notebook can be lost, stolen or destroyed by fire. Your data on Stockman is backed up in the cloud and accessible anywhere.</p><h3>3. No big picture</h3><p>It's hard to know which product sells best by flipping through pages. Stockman gives you this information in one click.</p><h3>Conclusion</h3><p>Going digital is not an expense — it's an investment that saves you time and money from the very first month.</p>"
-            },
-            "eviter-ruptures-fetes": {
-                "title": "How to avoid stockouts during the holidays?",
-                "excerpt": "Christmas and Tabaski are critical periods. Prepare your stock in advance with our expert tips.",
-                "date": "10 Jan 2026",
-                "content": "<p>Stockouts during the holidays mean a direct loss of revenue. Here's how to avoid them.</p><h3>Anticipate demand</h3><p>Use last year's sales history to forecast the quantities you need to order.</p><h3>Order early</h3><p>Suppliers are often overwhelmed. Place your orders 2 to 3 weeks earlier than usual.</p><h3>Use Stockman alerts</h3><p>Set up alert thresholds to be notified as soon as a product starts running low.</p>"
-            },
-            "augmenter-marge-2026": {
-                "title": "3 tips to increase your margin in 2026",
-                "excerpt": "Revenue is good, but margin is better! Learn how to optimize your costs and prices.",
-                "date": "05 Jan 2026",
-                "content": "<p>Raising prices isn't the only way to earn more. Here's how to work on your margin.</p><h3>1. Reduce losses</h3><p>Expired or stolen products are costly. Rigorous stock tracking can reduce these losses by 30%.</p><h3>2. Negotiate with your suppliers</h3><p>By consolidating your orders through the Stockman Marketplace, you can get better rates.</p><h3>3. Build customer loyalty</h3><p>A loyal customer costs less to acquire than a new one. Use the loyalty program to keep them coming back.</p>"
-            }
-        }
-    },
-    "help": {
-        "hero_start": "How can we",
-        "hero_highlight": "help you",
-        "search_placeholder": "Search for an answer...",
-        "no_results": "No results found for \"{{term}}\"",
-        "need_more": "Need more help?",
-        "email_support": "✉️ Email Support",
-        "whatsapp_chat": "💬 WhatsApp Chat",
-        "getting_started": {
-            "title": "Getting Started",
-            "q1": "How do I create an account?",
-            "a1": "Download the app and follow the on-screen instructions. It takes less than 2 minutes.",
-            "q2": "Can I use the app without internet?",
-            "a2": "Yes, Stockman works offline and syncs your data as soon as the connection is back."
-        },
-        "account_billing": {
-            "title": "Account & Billing",
-            "q1": "How do I change my password?",
-            "a1": "Go to Settings > Security > Change Password.",
-            "q2": "How does the free trial work?",
-            "a2": "You automatically get a free trial with all features unlocked as soon as you sign up. Its length is shown when you sign up. No credit card is required."
-        },
-        "technical_support": {
-            "title": "Technical Support",
-            "q1": "The app won't open, what should I do?",
-            "a1": "Check your internet connection and make sure you have the latest update. If the problem persists, reinstall the app.",
-            "q2": "How do I contact support?",
-            "a2": "You can write to us via the form below or directly on WhatsApp."
-        }
-    },
-    "terms": {
-        "title": "Terms and Conditions of Use",
-        "version": "\"Ultimate\" Version 3.0 - Last updated: February 13, 2026",
-        "content": "<p>Welcome to <strong>Stockman</strong>.<br/>These Terms and Conditions of Use (hereinafter \"Terms\") constitute a binding legal framework between the User and the Publisher of the Stockman solution.</p><h3 style='margin-top:30px;color:var(--primary)'>TITLE I: GENERAL PROVISIONS</h3><h4>Article 1: Definitions</h4><ul><li><strong>Platform</strong>: Refers to the complete Stockman software infrastructure.</li><li><strong>User</strong>: Entity or individual using the services for professional purposes.</li><li><strong>Publisher</strong>: Stockman Inc., owner and operator of Stockman.</li><li><strong>Shop / Store</strong>: Logical instance created by a User to manage their activities.</li></ul><h4>Article 2: Purpose of Services</h4><p>Stockman is an ERP solution specialized in stock management, point of sale and customer relations. It is provided as a service (SaaS).</p><h4>Article 3: Acceptance of Terms</h4><p>Access to the Platform is conditional upon full and complete acceptance of these Terms.</p><h4>Article 4: Capacity and Professional Use</h4><p>Stockman is a strictly professional tool. The User warrants that they use the service for their commercial activity.</p><h4>Article 5: Modification of Terms</h4><p>The Publisher reserves the right to modify these Terms at any time. Continued use of the Service after modification constitutes acceptance.</p><h3 style='margin-top:30px;color:var(--primary)'>TITLE II: ACCESS AND ACCOUNT MANAGEMENT</h3><h4>Article 6: Registration</h4><p>The User agrees to provide truthful data during registration.</p><h4>Article 7: Credential Security</h4><p>The User is responsible for safeguarding their password.</p><h4>Article 8: Profile Management</h4><p>The User may modify their information. This data must remain professional.</p><h4>Article 9: Staff Accounts</h4><p>The Owner may create access for their employees and assumes responsibility for their actions.</p><h4>Article 10: Permissions</h4><p>The User accepts the role system (Admin, Seller, Manager).</p><h3 style='margin-top:30px;color:var(--primary)'>TITLE III: COMMERCIAL OPERATIONS</h3><h4>Articles 11-18</h4><p>The User is responsible for creating their product listings, inventory, sales and returns. Stockman provides a theoretical stock status. The Publisher is not responsible for discrepancies.</p><h3 style='margin-top:30px;color:var(--primary)'>TITLES IV-IX: DATA, AI, SECURITY</h3><p>AI may produce errors. Predictions are probabilities. Data is backed up daily. The Publisher guarantees the exercise of GDPR rights. Any dispute shall be subject to the law of the Publisher's registered office.</p>"
-    },
-    "privacy": {
-        "title": "Privacy Policy",
-        "version": "Last updated: February 13, 2026",
-        "content": "<p>Welcome to Stockman. Protecting your personal data is a priority for us.</p><h3>1. Data Collection</h3><p>We collect: identification information (name, email, phone), professional data (store, inventory, transactions), technical data (IP, device, logs).</p><h3>2. Data Usage</h3><p>Your data is used exclusively for: managing your stock and sales, securing your account, improving our services and complying with our legal obligations.</p><h3>3. Storage and Security</h3><p>Your data is stored on secure servers (MongoDB Atlas) and encrypted at rest. We use the HTTPS protocol for all transfers.</p><h3>4. Data Sharing</h3><p>We do not sell or rent your data. It may only be shared with our technical service providers and authorities if required by law.</p><h3>5. Your Rights (GDPR)</h3><p>You have the rights of access, rectification, erasure and portability. Exercise these rights from the Settings tab of the app.</p><h3>6. Contact</h3><p>For any questions, contact us through the app or at <a href='mailto:contact@stockman.pro' style='color:var(--primary)'>contact@stockman.pro</a>.</p>"
-    },
-    "marketing_footer": {
-        "desc": "Stock management software, POS register and web back-office for shops, restaurants and businesses.",
-        "product": "Product",
-        "access": "Access",
-        "legal": "Legal",
-        "privacy": "Privacy Policy",
-        "terms": "Terms of Use",
-        "delete_account": "Delete my account",
-        "help": "Help Center",
-        "mobile_app": "Mobile App",
-        "login": "Login",
-        "blog": "Blog",
-        "enterprise_link": "Enterprise",
-        "business_types_link": "Business types",
-        "web_app_link": "Web App",
-        "copyright": "© 2026 Stockman. All rights reserved."
-    },
-    "marketing_hero": {
-        "choose_path": "Choose your path",
-        "merchant_chip": "Mobile",
-        "merchant_title": "I manage a shop",
-        "merchant_desc": "For merchants who want to move fast every day.",
-        "enterprise_chip": "Web + mobile",
-        "enterprise_title": "I manage a company",
-        "enterprise_desc": "For businesses that want to manage on a computer with a real web back-office.",
-        "merchant_h1": "Manage your shop",
-        "merchant_h1_gradient": "more simply",
-        "merchant_subtitle": "Stock, sales, POS, and daily tracking in a mobile app built for merchants who want to save time.",
-        "merchant_download": "Download the app",
-        "merchant_demo": "Try in Demo mode",
-        "merchant_mobile": "Mobile app",
-        "merchant_sectors": "Sectors covered",
-        "enterprise_h1": "Give your company",
-        "enterprise_h1_gradient": "a real control center",
-        "enterprise_subtitle": "The Enterprise web app helps you track your shops, teams, stock, CRM, and accounting on a computer, while your field teams stay on mobile.",
-        "enterprise_discover": "Discover Enterprise",
-        "enterprise_demo": "Try in Demo mode",
-        "enterprise_modules": "Enterprise modules",
-        "enterprise_sectors": "Sectors covered"
-    },
-    "enterprise_page": {
-        "badge": "For structured businesses",
-        "h1_pre": "The",
-        "h1_gradient": "Enterprise",
-        "h1_post": "web app to manage your business",
-        "subtitle": "Stockman Enterprise gives management a real web back-office, while teams continue working on mobile. It's the right model for multi-shop, multi-team accounts and businesses that need advanced analytics on a computer.",
-        "cta_web": "View the Enterprise web app",
-        "cta_demo": "Try the Enterprise demo",
-        "link_pricing": "Enterprise pricing",
-        "link_create": "Create my Enterprise account",
-        "link_mobile": "Mobile field app",
-        "kpi1_title": "Web + mobile",
-        "kpi1_desc": "Management on computer, teams on mobile",
-        "kpi2_title": "Multi-shops",
-        "kpi2_desc": "Permissions and management per shop",
-        "kpi3_title": "Business types",
-        "kpi3_desc": "Commerce, food service, and production",
-        "hero_alt": "Stockman Enterprise executive cockpit",
-        "side_eyebrow": "What an Enterprise account sees",
-        "side_li": [
-            "Multi-shop view and point-of-sale comparison",
-            "CRM, accounting, analytics, and team on the web",
-            "Field staff linked to the same backend on mobile"
-        ],
-        "showcase_title": "Real Enterprise screens",
-        "showcase_subtitle": "See the executive cockpit, stock, finance, procurement, CRM, and team tools inside one web experience.",
-        "showcase_cards": [
-            {
-                "eyebrow": "Stock & alerts",
-                "title": "Spot stock priorities quickly",
-                "desc": "This screen shows where stock is costing you money or time right away.",
-                "points": [
-                    "Prioritise replenishment before stock-outs happen",
-                    "Spot dormant references that tie up cash",
-                    "Give managers a clear list of actions to launch"
-                ]
-            },
-            {
-                "eyebrow": "Finance",
-                "title": "Read profitability at a glance",
-                "desc": "Leadership finally sees the numbers that matter without relying on spreadsheets.",
-                "points": [
-                    "Track margins and financial trends over time",
-                    "Compare sales, costs, and profitability in one place",
-                    "Make faster decisions on pricing, cost control, and performance"
-                ]
-            },
-            {
-                "eyebrow": "Procurement",
-                "title": "Manage suppliers and purchase flows",
-                "desc": "Purchasing no longer has to be managed store by store without coordination.",
-                "points": [
-                    "Centralise needs from multiple points of sale",
-                    "Follow partners, opportunities, and open orders",
-                    "Build a more controlled procurement process"
-                ]
-            },
-            {
-                "eyebrow": "Team",
-                "title": "Control roles and permissions",
-                "desc": "Enterprise helps you delegate without losing control of access rights.",
-                "points": [
-                    "See who can act on each sensitive module",
-                    "Assign permissions by role and by store",
-                    "Keep the organisation secure as the team grows"
-                ]
-            },
-            {
-                "eyebrow": "CRM",
-                "title": "Work on loyalty and customer segments",
-                "desc": "The web app gives more room to use customer data strategically.",
-                "points": [
-                    "Identify high-value segments and customers to reactivate",
-                    "Prepare campaigns and loyalty actions more cleanly",
-                    "Turn customer data into concrete commercial actions"
-                ]
-            },
-            {
-                "eyebrow": "Web POS",
-                "title": "Keep a POS inside the back-office",
-                "desc": "Even on desktop, the POS stays aligned with the rest of your organisation.",
-                "points": [
-                    "Sell from a fixed workstation when needed",
-                    "Keep products, pricing, and customers synchronised",
-                    "Maintain continuity between field operations and web supervision"
-                ]
-            }
-        ],
-        "highlights_title": "What Enterprise brings you every day",
-        "highlights_subtitle": "Your teams work fast on mobile. You keep a complete view of the business from the web.",
-        "solution_title": "A solution adapted to your business",
-        "solution_subtitle": "Whether you manage a shop, restaurant, or production facility, Stockman adapts to your way of working.",
-        "commerce_h3": "Supervise your shops with more precision",
-        "restauration_h3": "Coordinate field work, the floor, and management",
-        "production_h3": "Keep control of your stocks and production",
-        "cta_business_types": "See all business types",
-        "cta_modules": "See Enterprise modules",
-        "funnel_title": "How to get started with Enterprise?",
-        "funnel_subtitle": "In a few steps, you see the product, then create your workspace.",
-        "steps": [
-            {
-                "title": "1. Discover the solution",
-                "desc": "Browse use cases, covered activities, and the plan suited to your business."
-            },
-            {
-                "title": "2. Understand Enterprise mode",
-                "desc": "See how the web serves management while teams use mobile in the field."
-            },
-            {
-                "title": "3. Explore the web app",
-                "desc": "Browse the concrete back-office modules: stock, POS, CRM, accounting, and team."
-            },
-            {
-                "title": "4. Create your workspace",
-                "desc": "Start your Enterprise account or log in directly to the web app."
-            }
-        ]
-    },
-    "enterprise_highlights": [
-        {
-            "title": "Manage your business in one place",
-            "desc": "Access sales, stock, CRM, accounting, alerts, and team in a clear, centralized web interface."
-        },
-        {
-            "title": "Keep control of every shop",
-            "desc": "Compare your points of sale, transfer stock, and give each employee the right access per shop."
-        },
-        {
-            "title": "Your teams stay fast in the field",
-            "desc": "Teams check out and work on mobile while you follow activity and analytics from the web."
-        },
-        {
-            "title": "A solution adapted to your business",
-            "desc": "Commerce, food service, and light production with modules and a path adapted to each activity."
-        }
-    ],
-    "business_types_page": {
-        "badge": "Choose your activity",
-        "h1": "Paths adapted to each type of business",
-        "subtitle": "Find at a glance the covered activities, use cases, and recommended path for your trade.",
-        "use_cases_title": "Use cases",
-        "sectors_title": "Sectors covered",
-        "choose_path": "Choose the path that suits you",
-        "starter_h3": "Starter / Pro",
-        "starter_desc": "You manage your shop from your phone with a simple, fast setup centered on operations.",
-        "cta_demo_mobile": "Try the mobile demo",
-        "cta_app_mobile": "Open the mobile app",
-        "enterprise_h3": "Enterprise",
-        "enterprise_desc": "You need advanced management, multiple shops, or a team: Enterprise adds the web to your organization.",
-        "cta_demo_enterprise": "Try the Enterprise demo",
-        "cta_app_web": "View the web app",
-        "cta_create": "Create my Enterprise account"
-    },
-    "business_types": {
-        "commerce": {
-            "title": "Commerce",
-            "overview": "For grocery stores, supermarkets, pharmacies, wholesalers, hardware stores, fashion boutiques, and multi-shop points of sale.",
-            "recommended_plan": "Starter / Pro on mobile, Enterprise for the web back-office",
-            "tags": [
-                "Grocery",
-                "Supermarket",
-                "Pharmacy",
-                "Wholesaler",
-                "Fashion",
-                "Hardware"
-            ],
-            "use_cases": [
-                "Track stock levels and thresholds in real time",
-                "Check out quickly with the mobile or web POS",
-                "Compare the performance of multiple shops"
-            ]
-        },
-        "restauration": {
-            "title": "Food service",
-            "overview": "For restaurants, bakeries, caterers, and food businesses that need seating, kitchen, reservations, and management.",
-            "recommended_plan": "Enterprise for web, mobile for field teams",
-            "tags": [
-                "Restaurant",
-                "Bakery",
-                "Caterer",
-                "Beverages",
-                "Snack"
-            ],
-            "use_cases": [
-                "Manage reservations, arrivals, and tables",
-                "Open and track orders through to payment",
-                "Manage the kitchen and service performance"
-            ]
-        },
-        "production": {
-            "title": "Production",
-            "overview": "For workshops and light manufacturing activities: tailoring, soap-making, carpentry, printing, crafts, and transformation.",
-            "recommended_plan": "Pro or Enterprise depending on team size and management needs",
-            "tags": [
-                "Tailoring",
-                "Soap-making",
-                "Carpentry",
-                "Printing",
-                "Crafts"
-            ],
-            "use_cases": [
-                "Track raw materials and stock movements",
-                "Manage client and supplier orders",
-                "Monitor margins and team workload"
-            ]
-        }
-    },
-    "demo_page": {
-        "badge": "Try in Demo mode",
-        "h1": "Choose the demo that truly shows your reality",
-        "subtitle": "Field merchants and businesses don't need to see the same thing. Choose the right path from the start to test the right product promise, especially if you're looking for a real management tool on a computer for a supermarket, shop network, distribution, or logistics activity.",
-        "subtitle_short": "Pick the path that matches your business and start testing right away.",
-        "instant_step1_title": "Choose your path",
-        "instant_step1_desc": "Pick the demo that matches your activity best: commerce, restaurant, or enterprise.",
-        "instant_step2_title": "The demo starts right away",
-        "instant_step2_desc": "The session opens immediately. A follow-up email can be added later inside the app.",
-        "instant_title": "The demo starts immediately",
-        "instant_subtitle": "Choose a path and go straight into the experience that fits your business.",
-        "instant_loading": "Preparing the demo...",
-        "instant_submit": "Launch the selected demo",
-        "instant_card_cta": "Choose and launch",
-        "step1_title": "Enter your email",
-        "step1_desc": "We qualify the right demo and keep a clean point of contact.",
-        "step2_title": "Choose your type of activity",
-        "step2_desc": "Mobile for field operations, Enterprise web on computer for advanced management.",
-        "callout_title": "Who is the Enterprise demo for?",
-        "callout_desc": "Supermarkets, commerce companies, distribution, logistics, shop networks, purchasing hubs, multi-team structures, or any activity that needs analytics, consolidation, and a real web back-office to use on a computer.",
-        "email_title": "Enter your email before starting",
-        "email_subtitle": "Your email lets us prepare the right demo experience, follow up if the session expires, and guide you to the right path.",
-        "email_placeholder": "you@company.com",
-        "email_submit": "Receive this demo",
-        "email_loading": "Saving...",
-        "error_email": "Please enter your email address to receive the right demo.",
-        "error_choice": "First choose the type of demo that matches your activity.",
-        "error_submit": "Unable to register the demo request at the moment.",
-        "success_title": "Your demo is ready",
-        "success_desc": "The {{title}} demo is ready. If it does not open automatically, use the button below.",
-        "success_meta": "{{label}} · {{surface}} · expires on {{expiresAt}}",
-        "surface_web": "web",
-        "surface_mobile": "mobile",
-        "open_web": "Open web demo",
-        "open_mobile": "Open mobile demo",
-        "ideal_for": "Ideal for",
-        "you_will_see": "You will see",
-        "why_choose": "Why choose this path",
-        "btn_selected": "Selected",
-        "btn_choose": "Choose this demo",
-        "footer_title": "A clear separation between field and management",
-        "footer_desc": "Mobile demos show fast execution. The Enterprise demo shows the management vision, consolidation, and advanced analytics in a web experience designed for computers.",
-        "cta_business_types": "See business types",
-        "cta_enterprise": "Understand the Enterprise plan",
-        "choices": {
-            "commerce": {
-                "title": "Grocery or shop",
-                "duration": "24h",
-                "surface": "Mobile demo",
-                "audience": "For field merchants",
-                "summary": "A mobile demo focused on the POS, stock, sales, and daily operations of a shop.",
-                "business_types": [
-                    "Grocery",
-                    "Shop",
-                    "Hardware",
-                    "Pharmacy",
-                    "Neighborhood store"
-                ],
-                "what_they_will_see": [
-                    "a simple-to-use mobile POS",
-                    "pre-filled products, stock, and movements",
-                    "pre-created clients, debts, and sales",
-                    "screens designed for fast field execution"
-                ],
-                "why_choose_it": [
-                    "you want to see how to sell fast every day",
-                    "you have one shop or a very operational setup",
-                    "you want to understand the mobile app first"
-                ],
-                "link_1": "See commerce business types",
-                "link_2": "View the mobile app"
-            },
-            "restaurant": {
-                "title": "Restaurant",
-                "duration": "24h",
-                "surface": "Mobile demo",
-                "audience": "For service and kitchen",
-                "summary": "A mobile demo oriented toward reservations, orders, service, and checkout for food businesses.",
-                "business_types": [
-                    "Restaurant",
-                    "Fast-food",
-                    "Bakery",
-                    "Caterer",
-                    "Snack"
-                ],
-                "what_they_will_see": [
-                    "customer reservations and arrivals",
-                    "open orders and service tracking",
-                    "a field path for floor and kitchen",
-                    "pre-filled tickets and payments for fast testing"
-                ],
-                "why_choose_it": [
-                    "you want to see a real restaurant flow on mobile",
-                    "you work with reservations, floor, or kitchen",
-                    "you're looking for a field tool rather than a web back-office"
-                ],
-                "link_1": "See food service business types",
-                "link_2": "View the mobile app"
-            },
-            "enterprise": {
-                "title": "Enterprise",
-                "duration": "48h",
-                "surface": "Enterprise web demo on computer",
-                "audience": "For supermarkets, shop networks, and management teams",
-                "recommendation_badge": "Recommended for supermarkets, large stores, commerce companies, and logistics businesses",
-                "summary": "The Enterprise demo shows the real web management platform best used on a computer for supermarkets, commerce companies, shop networks, distribution, logistics, and structures that need advanced analytics.",
-                "business_types": [
-                    "Supermarket",
-                    "Shop network",
-                    "Distribution",
-                    "Logistics",
-                    "Multi-shop commerce",
-                    "Purchasing hub"
-                ],
-                "what_they_will_see": [
-                    "the complete Enterprise web back-office on a computer",
-                    "analytics, reports, and multi-shop comparisons",
-                    "suppliers, purchases, advanced CRM and accounting",
-                    "enterprise settings and team management on a large screen"
-                ],
-                "why_choose_it": [
-                    "you manage multiple shops, warehouses, or teams",
-                    "you need reporting, control, consolidation, or inter-site coordination",
-                    "you want to test the full Enterprise level from the start, on a computer"
-                ],
-                "link_1": "View the Enterprise web app",
-                "link_2": "Understand Enterprise"
-            }
-        }
+      "company": "Stockman — available in 234 countries and 15 languages.",
+      "about": "About",
+      "blog": "Blog",
+      "privacy": "Privacy",
+      "terms": "Terms"
     }
+  }
 }

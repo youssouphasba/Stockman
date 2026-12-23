@@ -25,15 +25,16 @@ export const PREVIEW_ORDER_DISABLED = 'Aperçu privé : les commandes sont désa
 export const PREVIEW_CONTACT_DISABLED = "Aperçu privé : l'envoi de messages est désactivé.";
 const IDLE: SubmitState = { submitting: false, error: null, success: null };
 
-export function formatAmount(value: number, currency: string) {
+export function formatAmount(value: number, currency: string, locale?: string) {
+    const activeLocale = locale || (typeof navigator !== 'undefined' ? navigator.language : undefined);
     try {
-        return new Intl.NumberFormat('fr-FR', {
+        return new Intl.NumberFormat(activeLocale, {
             style: 'currency',
             currency: currency || 'XOF',
-            maximumFractionDigits: currency === 'XOF' ? 0 : 2,
+            maximumFractionDigits: currency === 'XOF' || currency === 'XAF' ? 0 : 2,
         }).format(value || 0);
     } catch {
-        return `${new Intl.NumberFormat('fr-FR').format(value || 0)} ${currency || ''}`.trim();
+        return `${new Intl.NumberFormat(activeLocale).format(value || 0)} ${currency || ''}`.trim();
     }
 }
 

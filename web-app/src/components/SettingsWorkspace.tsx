@@ -4,6 +4,7 @@ import Field, { inputClass, selectClass, textareaClass } from './ui/Field';
 import Button from './ui/Button';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { applyWebLanguage, SUPPORTED_WEB_LANGUAGES } from '../services/i18n';
 import {
     Bell,
     Bot,
@@ -727,9 +728,11 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                                 <Field label={t('settings_workspace.account.regional.language_label')} hint={t('settings_workspace.account.regional.language_hint')}>
                                     <select value={language} onChange={(event) => setLanguage(event.target.value)} className={selectClass}>
-                                        <option value="fr">{t('settings_workspace.languages.fr')}</option>
-                                        <option value="en">{t('settings_workspace.languages.en')}</option>
-                                        <option value="wo">{t('settings_workspace.languages.wo')}</option>
+                                        {SUPPORTED_WEB_LANGUAGES.map((langOption) => (
+                                            <option key={langOption.code} value={langOption.code}>
+                                                {t(`settings_workspace.languages.${langOption.code}`, { defaultValue: langOption.label })}
+                                            </option>
+                                        ))}
                                     </select>
                                 </Field>
                                 <Field label={t('settings_workspace.account.regional.currency_label')} hint={t('settings_workspace.account.regional.currency_hint')}>
@@ -745,8 +748,9 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 onClick={() => void runSave('regional', async () => {
                                     const updated = await settingsApi.update({ language });
                                     syncFromSettings(updated);
+                                    await applyWebLanguage(language);
                                     await authApi.updateProfile({ currency });
-                                    setSettings((current: any) => ({ ...current, currency }));
+                                    setSettings((current: any) => ({ ...current, currency, language }));
                                     localStorage.setItem('user_currency', currency);
                                 }, t('settings_workspace.feedback.regional_saved'))}
                                 disabled={savingKey === 'regional'}

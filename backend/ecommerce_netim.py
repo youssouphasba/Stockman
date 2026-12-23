@@ -31,8 +31,16 @@ DEFAULT_BASE_URL = "https://rest.netim.com/1.0"
 # répond en HTTPS (vérifié le 23 décembre 2026), on reste donc en HTTPS.
 OTE_BASE_URL = "https://oterest.netim.com/1.0"
 DEFAULT_NAMESERVERS = ("ns1.netim.net", "ns2.netim.net")
-EXTENSIONS = ("com", "fr", "sn", "com.sn")
-COUNTRIES = ("FR", "SN")
+EXTENSIONS = ("com", "fr", "sn", "com.sn", "net", "org", "shop")
+COUNTRIES = ("FR", "SN", "INTL")
+
+
+def resolve_pricing_country(country: Optional[str]) -> str:
+    """Associe FR/SN à leur grille dédiée et tout autre pays à INTL (sans repli silencieux vers FR)."""
+    code = (country or "").strip().upper()
+    if code in ("FR", "SN"):
+        return code
+    return "INTL"
 DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$")
 
 
@@ -82,7 +90,7 @@ def normalize_settings(doc: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
 
 def extension_of(domain: str) -> Optional[str]:
     domain = (domain or "").strip().lower().rstrip(".")
-    for ext in ("com.sn", "com", "fr", "sn"):
+    for ext in sorted(EXTENSIONS, key=len, reverse=True):
         if domain.endswith("." + ext) and len(domain) > len(ext) + 1:
             return ext
     return None
@@ -100,15 +108,16 @@ def quote(domain: str, country: str, registrar_cost: float, settings: Mapping[st
           *, renewal_cost: Optional[float] = None) -> Dict[str, Any]:
     """Prix transparent : coût registrar et frais de service séparés, renouvellement affiché."""
     ext = extension_of(domain)
-    country = country if country in COUNTRIES else "FR"
-    fee = float(settings["service_fees"][ext][country])
+    pricing_country = resolve_pricing_country(country)
+    merchant_country = (country or "").strip().upper()[:2] or pricing_country
+    fee = float((settings["service_fees"].get(ext) or {}).get(pricing_country, 0.0))
     cost = float(Decimal(str(registrar_cost)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
     total = float(Decimal(str(cost + fee)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
     renewal = None
     if renewal_cost is not None:
         renewal = float(Decimal(str(renewal_cost + fee)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
     return {
-        "domain": domain, "extension": ext, "country": country, "currency": "EUR",
+        "domain": domain, "extension": ext, "country": merchant_country, "pricing_country": pricing_country, "currency": "EUR",
         "registrar_cost": cost, "service_fee": fee, "total": total,
         "renewal_total": renewal, "duration_years": 1,
         "validation_required": ext == "sn",
@@ -117,8 +126,8 @@ def quote(domain: str, country: str, registrar_cost: float, settings: Mapping[st
 
 def guard_open(settings: Mapping[str, Any], domain: str, country: str) -> None:
     ext = extension_of(domain)
-    country = country if country in COUNTRIES else "FR"
-    if not settings.get("enabled") or not settings["opened"][ext][country]:
+    pricing_country = resolve_pricing_country(country)
+    if not settings.get("enabled") or not (settings["opened"].get(ext) or {}).get(pricing_country):
         raise CLOSED
 
 
@@ -555,14 +564,14 @@ async def search(client: Optional[NetimClient], settings: Mapping[str, Any],
     """Recherche par extension ouverte pour le pays. Fermé : liste vide, aucun appel."""
     if not settings.get("enabled") or client is None:
         return []
-    country = country if country in COUNTRIES else "FR"
-    base = re.sub(r"\.(com\.sn|com|fr|sn)$", "", (name or "").strip().lower())
+    pricing_country = resolve_pricing_country(country)
+    base = re.sub(r"\.(com\.sn|com|fr|sn|net|org|shop)$", "", (name or "").strip().lower())
     base = re.sub(r"[^a-z0-9-]", "-", base).strip("-")
     if not base:
         raise NetimError(400, "invalid_domain", "Saisissez le nom souhaité, par exemple maboutique.")
     results = []
     for ext in EXTENSIONS:
-        if not settings["opened"][ext][country]:
+        if not (settings["opened"].get(ext) or {}).get(pricing_country):
             continue
         domain = f"{base}.{ext}"
         available = await client.check(domain)

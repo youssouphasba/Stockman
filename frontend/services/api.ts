@@ -683,7 +683,8 @@ export const auth = {
     signup_surface?: 'mobile' | 'web',
     website?: string,
     form_started_at?: number,
-    store_name?: string
+    store_name?: string,
+    language?: string
   ) =>
     request<AuthResponse>('/auth/register', {
       method: 'POST',
@@ -702,6 +703,7 @@ export const auth = {
         website,
         form_started_at,
         store_name: store_name?.trim() || undefined,
+        language: language?.trim() || undefined,
       },
     }),
   verifyPhone: (firebaseIdToken: string) =>

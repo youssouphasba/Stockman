@@ -135,11 +135,12 @@ function shortText(value: string | null | undefined, max = 200) {
     return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
-export function formatPrice(value: number, currency: string) {
+export function formatPrice(value: number, currency: string, locale?: string) {
+    const activeLocale = locale || undefined;
     try {
-        return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: currency || 'XOF', maximumFractionDigits: currency === 'XOF' ? 0 : 2 }).format(value || 0);
+        return new Intl.NumberFormat(activeLocale, { style: 'currency', currency: currency || 'XOF', maximumFractionDigits: currency === 'XOF' || currency === 'XAF' ? 0 : 2 }).format(value || 0);
     } catch {
-        return `${new Intl.NumberFormat('fr-FR').format(value || 0)} ${currency || ''}`.trim();
+        return `${new Intl.NumberFormat(activeLocale).format(value || 0)} ${currency || ''}`.trim();
     }
 }
 

@@ -54,3 +54,28 @@
 .da-lightbox-scroll{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;width:100%;max-height:calc(100dvh - 118px);border-radius:24px;background:#fff8ea;scrollbar-width:thin;box-sizing:border-box}
 .da-lightbox-scroll img{width:100%;max-width:100%;height:auto;display:block}
 @media(max-width:760px){.da-lightbox{padding:10px}.da-lightbox figure{width:min(94vw,520px)}.da-lightbox-scroll{max-height:calc(100dvh - 104px);border-radius:20px}.da-lightbox figcaption{padding:0 60px;min-height:48px}.da-lightbox figcaption strong{font-size:21px}.da-lightbox-prev,.da-lightbox-next{width:48px;height:48px}}
+
+.da-lang-select,
+.da-region-select {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #161614;
+  background: #fff;
+  border: 1px solid #d4d4ce;
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.da-offers-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.da-footer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
