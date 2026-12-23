@@ -1,6 +1,6 @@
 # Stockman Pro
 
-> Stockman Pro est une application de gestion de commerce pour les commerçants, boutiques, restaurants et boulangeries : stock, caisse, ventes, clients, dettes, fournisseurs, comptabilité simplifiée et boutique en ligne. Elle fonctionne sur mobile, même hors ligne, avec synchronisation au retour de la connexion, et sur le web pour la gestion avancée. Stockman Pro est le nom commercial de l’entreprise individuelle Youssoupha Saer Ba, immatriculée au RCS de Compiègne (SIREN 102 141 876), 19 Rue de Vez, 60800 Crépy-en-Valois, France. Essai gratuit sans carte bancaire, durée indiquée à l'inscription.
+> Stockman Pro est une application de gestion de commerce pour les commerçants, boutiques, restaurants et boulangeries : stock, ventes, clients, dettes, fournisseurs, comptabilité simplifiée et boutique en ligne. Elle fonctionne sur mobile, même hors ligne, avec synchronisation au retour de la connexion, et sur le web pour la gestion avancée. Stockman Pro est le nom commercial de l’entreprise individuelle Youssoupha Saer Ba, immatriculée au RCS de Compiègne (SIREN 102 141 876), 19 Rue de Vez, 60800 Crépy-en-Valois, France. Essai gratuit sans carte bancaire, durée indiquée à l'inscription.
 
 ## Faits vérifiables
 
@@ -16,7 +16,7 @@
 ## Fonctions réelles
 
 - Stock : produits, variantes, codes-barres, alertes de stock bas et de rupture, inventaire.
-- Caisse : ventes, reçus, dettes clients, fonctionnement hors ligne.
+- Vente : encaissement, reçus, dettes clients, fonctionnement hors ligne.
 - Clients et fournisseurs : fiches, historique, commandes et dettes.
 - Comptabilité simplifiée : recettes, dépenses et rapports, sans remplacer un expert-comptable.
 - Boutique en ligne : vitrine publique sur sous-domaine, catalogue, commandes.
@@ -32,6 +32,9 @@
 ## Pages
 
 - [Présentation](https://stockman.pro/) : fonctions, plans et questions fréquentes.
+- [Fonctionnalités](https://stockman.pro/fonctionnalites) : stock, ventes, clients, dettes, hors ligne, paiements et livraison.
+- [Votre site gratuit](https://stockman.pro/site-gratuit) : site boutique inclus, modèles par type de commerce.
+- [Domaines](https://stockman.pro/domaines) : adresse incluse, domaine à son nom, branchement automatique.
 - [Types de commerce](https://stockman.pro/business-types) : commerce, restauration, boulangerie, production légère.
 - [Enterprise web](https://stockman.pro/enterprise) : gestion web avancée, multi-boutiques et équipe.
 - [Application mobile](https://stockman.pro/app) : liens App Store et Google Play.
