@@ -1,0 +1,392 @@
+"""Achat de noms de domaine via le compte revendeur Netim de Stockman.
+
+Modèle décidé : le commerçant paie le coût registrar plus des frais de service
+Stockman affichés séparément, le domaine est créé à son nom après paiement,
+aucun stock de domaines. L'interrupteur admin est fermé par défaut : tant
+qu'il est fermé, aucun appel d'achat ni de renouvellement n'est possible.
+
+Variables d'environnement (jamais de secret dans le code) :
+- NETIM_RESELLER_ID : identifiant revendeur (Préférences > API - DAS - OTE).
+- NETIM_API_PASSWORD : mot de passe API/DAS du compte revendeur.
+- NETIM_API_BASE_URL : défaut https://rest.netim.com/1.0 ; pour l'OTE,
+  l'URL fournie par Netim dans NETIM Direct. Une URL http n'est acceptée que
+  si NETIM_ALLOW_HTTP_OTE=1 (environnement de test documenté par Netim).
+- NETIM_ENVIRONMENT : "ote" ou "production" (défaut "ote").
+"""
+
+import base64
+import logging
+import os
+import re
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_BASE_URL = "https://rest.netim.com/1.0"
+EXTENSIONS = ("com", "fr", "sn", "com.sn")
+COUNTRIES = ("FR", "SN")
+DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$")
+
+
+class NetimError(Exception):
+    def __init__(self, status: int, code: str, message: str):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+CLOSED = NetimError(403, "domain_purchase_closed",
+                    "L'achat de domaine n'est pas encore ouvert par Stockman.")
+UNAVAILABLE = NetimError(503, "netim_unavailable",
+                         "Le service de domaines ne répond pas pour le moment. Réessayez dans quelques minutes.")
+
+
+def normalize_settings(doc: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    """Réglages admin, fermés par défaut, frais de service par extension et pays."""
+    raw = doc if isinstance(doc, Mapping) else {}
+    fees_raw = raw.get("service_fees") if isinstance(raw.get("service_fees"), Mapping) else {}
+    fees: Dict[str, Dict[str, float]] = {}
+    for ext in EXTENSIONS:
+        per_country = fees_raw.get(ext) if isinstance(fees_raw.get(ext), Mapping) else {}
+        fees[ext] = {}
+        for country in COUNTRIES:
+            try:
+                value = float(per_country.get(country) or 0)
+            except (TypeError, ValueError):
+                value = 0.0
+            fees[ext][country] = max(0.0, round(value, 2))
+    opened_raw = raw.get("opened") if isinstance(raw.get("opened"), Mapping) else {}
+    opened = {ext: {c: bool((opened_raw.get(ext) or {}).get(c)) if isinstance(opened_raw.get(ext), Mapping) else False
+                    for c in COUNTRIES} for ext in EXTENSIONS}
+    try:
+        threshold = float(raw.get("low_balance_threshold") or 0)
+    except (TypeError, ValueError):
+        threshold = 0.0
+    return {
+        "enabled": bool(raw.get("enabled")),
+        "opened": opened,
+        "service_fees": fees,
+        "low_balance_threshold": max(0.0, round(threshold, 2)),
+        "currency": "EUR",
+    }
+
+
+def extension_of(domain: str) -> Optional[str]:
+    domain = (domain or "").strip().lower().rstrip(".")
+    for ext in ("com.sn", "com", "fr", "sn"):
+        if domain.endswith("." + ext) and len(domain) > len(ext) + 1:
+            return ext
+    return None
+
+
+def clean_domain(value: str) -> str:
+    domain = (value or "").strip().lower().rstrip(".")
+    if not DOMAIN_RE.match(domain) or extension_of(domain) is None:
+        raise NetimError(400, "invalid_domain",
+                         "Saisissez un nom de domaine complet, par exemple maboutique.com, .fr ou .sn.")
+    return domain
+
+
+def quote(domain: str, country: str, registrar_cost: float, settings: Mapping[str, Any],
+          *, renewal_cost: Optional[float] = None) -> Dict[str, Any]:
+    """Prix transparent : coût registrar et frais de service séparés, renouvellement affiché."""
+    ext = extension_of(domain)
+    country = country if country in COUNTRIES else "FR"
+    fee = float(settings["service_fees"][ext][country])
+    cost = float(Decimal(str(registrar_cost)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    total = float(Decimal(str(cost + fee)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    renewal = None
+    if renewal_cost is not None:
+        renewal = float(Decimal(str(renewal_cost + fee)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    return {
+        "domain": domain, "extension": ext, "country": country, "currency": "EUR",
+        "registrar_cost": cost, "service_fee": fee, "total": total,
+        "renewal_total": renewal, "duration_years": 1,
+        "validation_required": ext == "sn",
+    }
+
+
+def guard_open(settings: Mapping[str, Any], domain: str, country: str) -> None:
+    ext = extension_of(domain)
+    country = country if country in COUNTRIES else "FR"
+    if not settings.get("enabled") or not settings["opened"][ext][country]:
+        raise CLOSED
+
+
+def low_balance_alert(balance: Optional[float], settings: Mapping[str, Any]) -> bool:
+    threshold = float(settings.get("low_balance_threshold") or 0)
+    return balance is not None and threshold > 0 and balance < threshold
+
+
+def _http_client(**kwargs: Any) -> Any:
+    import httpx
+    return httpx.AsyncClient(**kwargs)
+
+
+class NetimClient:
+    """Client REST 1.0 Netim : session Basic, puis Bearer. Aucun secret journalisé."""
+
+    def __init__(self, reseller_id: str, api_password: str, *, base_url: str = DEFAULT_BASE_URL,
+                 environment: str = "ote", client_factory: Callable[..., Any] = _http_client,
+                 timeout: float = 20.0):
+        self.reseller_id = reseller_id
+        self._password = api_password
+        self.base_url = base_url.rstrip("/")
+        self.environment = environment
+        self.client_factory = client_factory
+        self.timeout = timeout
+        self._session: Optional[str] = None
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] = os.environ) -> Optional["NetimClient"]:
+        reseller_id = (env.get("NETIM_RESELLER_ID") or "").strip()
+        password = (env.get("NETIM_API_PASSWORD") or "").strip()
+        if not reseller_id or not password:
+            return None
+        base_url = (env.get("NETIM_API_BASE_URL") or DEFAULT_BASE_URL).strip()
+        if base_url.startswith("http://") and env.get("NETIM_ALLOW_HTTP_OTE") != "1":
+            logger.warning("Netim base URL http refusée sans NETIM_ALLOW_HTTP_OTE=1")
+            return None
+        environment = (env.get("NETIM_ENVIRONMENT") or "ote").strip().lower()
+        return cls(reseller_id, password, base_url=base_url,
+                   environment=environment if environment in ("ote", "production") else "ote")
+
+    async def _session_id(self) -> str:
+        if self._session:
+            return self._session
+        basic = base64.b64encode(f"{self.reseller_id}:{self._password}".encode()).decode()
+        data = await self._raw("POST", "/session/", headers={"Authorization": f"Basic {basic}"})
+        token = data.get("access_token") or data.get("idSession") or data.get("session")
+        if not token:
+            raise UNAVAILABLE
+        self._session = str(token)
+        return self._session
+
+    async def _raw(self, method: str, path: str, *, body: Optional[Dict[str, Any]] = None,
+                   headers: Optional[Dict[str, str]] = None) -> Any:
+        merged = {"Content-Type": "application/json", "Accept-Language": "FR", **(headers or {})}
+        try:
+            async with self.client_factory(base_url=self.base_url, timeout=self.timeout) as client:
+                response = await client.request(method, path, json=body, headers=merged)
+        except Exception as exc:
+            logger.warning("Netim unreachable %s %s: %s", method, path, type(exc).__name__)
+            raise UNAVAILABLE from exc
+        try:
+            data = response.json() if response.content else {}
+        except ValueError:
+            data = {}
+        if response.status_code >= 300:
+            logger.warning("Netim error %s %s: %s", method, path, response.status_code)
+            raise NetimError(502, "netim_error",
+                             "Le service de domaines a refusé l'opération. Réessayez ou contactez l'assistance.")
+        return data
+
+    async def _call(self, method: str, path: str, *, body: Optional[Dict[str, Any]] = None) -> Any:
+        token = await self._session_id()
+        return await self._raw(method, path, body=body,
+                               headers={"Authorization": f"Bearer {token}"})
+
+    async def check(self, domain: str) -> bool:
+        data = await self._call("GET", f"/domain/{domain}/check/")
+        rows = data if isinstance(data, list) else [data]
+        for row in rows:
+            if isinstance(row, Mapping):
+                result = str(row.get("result") or row.get("Result") or "").lower()
+                if result in ("available", "free", "1", "true"):
+                    return True
+                if result in ("unavailable", "taken", "0", "false"):
+                    return False
+        return False
+
+    async def price(self, domain: str) -> Dict[str, float]:
+        data = await self._call("GET", f"/domain/{domain}/price/")
+        row = data[0] if isinstance(data, list) and data else data
+        row = row if isinstance(row, Mapping) else {}
+        def pick(*keys: str) -> float:
+            for key in keys:
+                if row.get(key) is not None:
+                    return float(row[key])
+            return 0.0
+        return {
+            "registration": pick("Fee4Registration", "domainCreate", "registration"),
+            "renewal": pick("Fee4Renewal", "domainRenew", "renewal"),
+        }
+
+    async def create_contact(self, contact: Mapping[str, Any], *, owner: bool) -> str:
+        body = dict(contact)
+        body["isOwner"] = 1 if owner else 0
+        data = await self._call("POST", "/contact/", body=body)
+        contact_id = data.get("idContact") or data.get("id") if isinstance(data, Mapping) else None
+        if not contact_id:
+            raise UNAVAILABLE
+        return str(contact_id)
+
+    async def register(self, domain: str, *, owner_id: str, admin_id: str,
+                       nameservers: Optional[List[str]] = None, duration: int = 1) -> Any:
+        return await self._call("POST", f"/domain/{domain}/", body={
+            "idOwner": owner_id, "idAdmin": admin_id, "idTech": admin_id,
+            "idBilling": admin_id, "duration": duration,
+            "nameservers": nameservers or [],
+        })
+
+    async def renew(self, domain: str, *, duration: int = 1) -> Any:
+        return await self._call("PATCH", f"/domain/{domain}/renew/", body={"duration": duration})
+
+
+async def search(client: Optional[NetimClient], settings: Mapping[str, Any],
+                 name: str, country: str) -> List[Dict[str, Any]]:
+    """Recherche par extension ouverte pour le pays. Fermé : liste vide, aucun appel."""
+    if not settings.get("enabled") or client is None:
+        return []
+    country = country if country in COUNTRIES else "FR"
+    base = re.sub(r"\.(com\.sn|com|fr|sn)$", "", (name or "").strip().lower())
+    base = re.sub(r"[^a-z0-9-]", "-", base).strip("-")
+    if not base:
+        raise NetimError(400, "invalid_domain", "Saisissez le nom souhaité, par exemple maboutique.")
+    results = []
+    for ext in EXTENSIONS:
+        if not settings["opened"][ext][country]:
+            continue
+        domain = f"{base}.{ext}"
+        available = await client.check(domain)
+        item: Dict[str, Any] = {"domain": domain, "extension": ext, "available": available,
+                                "validation_required": ext == "sn"}
+        if available:
+            prices = await client.price(domain)
+            item["quote"] = quote(domain, country, prices["registration"], settings,
+                                  renewal_cost=prices["renewal"] or None)
+        results.append(item)
+    return results
+
+
+async def purchase(client: NetimClient, settings: Mapping[str, Any], *, domain: str, country: str,
+                   contact: Mapping[str, Any],
+                   capture_payment: Callable[[Dict[str, Any]], Awaitable[str]],
+                   refund_payment: Callable[[str, Dict[str, Any]], Awaitable[None]],
+                   nameservers: Optional[List[str]] = None) -> Dict[str, Any]:
+    """Paiement d'abord, enregistrement ensuite, remboursement automatique si échec.
+
+    .sn : pas d'enregistrement direct, retour en file de validation avec justificatif.
+    """
+    domain = clean_domain(domain)
+    guard_open(settings, domain, country)
+    if extension_of(domain) == "sn":
+        return {"domain": domain, "status": "validation_pending",
+                "message": "Les domaines .sn demandent un justificatif. Votre demande part en validation, aucun paiement n'est prélevé avant accord."}
+    if not await client.check(domain):
+        raise NetimError(409, "domain_unavailable", "Ce nom de domaine vient d'être pris. Choisissez-en un autre.")
+    prices = await client.price(domain)
+    offer = quote(domain, country, prices["registration"], settings,
+                  renewal_cost=prices["renewal"] or None)
+    payment_ref = await capture_payment(offer)
+    try:
+        owner_id = await client.create_contact(contact, owner=True)
+        admin_id = await client.create_contact(contact, owner=False)
+        await client.register(domain, owner_id=owner_id, admin_id=admin_id, nameservers=nameservers)
+    except Exception:
+        await refund_payment(payment_ref, offer)
+        raise NetimError(502, "registration_failed_refunded",
+                         "L'enregistrement a échoué après le paiement : vous êtes remboursé automatiquement. Votre adresse Stockman reste active.")
+    return {"domain": domain, "status": "registered", "quote": offer,
+            "payment_ref": payment_ref, "owner_contact_id": owner_id}
+
+
+async def renew(client: NetimClient, settings: Mapping[str, Any], *, domain: str, country: str,
+                capture_payment: Callable[[Dict[str, Any]], Awaitable[str]],
+                refund_payment: Callable[[str, Dict[str, Any]], Awaitable[None]]) -> Dict[str, Any]:
+    domain = clean_domain(domain)
+    guard_open(settings, domain, country)
+    prices = await client.price(domain)
+    offer = quote(domain, country, prices["renewal"], settings,
+                  renewal_cost=prices["renewal"] or None)
+    payment_ref = await capture_payment(offer)
+    try:
+        await client.renew(domain)
+    except Exception:
+        await refund_payment(payment_ref, offer)
+        raise NetimError(502, "renewal_failed_refunded",
+                         "Le renouvellement a échoué après le paiement : vous êtes remboursé automatiquement.")
+    return {"domain": domain, "status": "renewed", "quote": offer, "payment_ref": payment_ref}
+
+
+# --- Commandes, rappels, facture, CGV, Domain Connect -----------------------
+
+from datetime import datetime, timedelta, timezone
+from urllib.parse import quote as _urlquote
+
+CGV_CLAUSE = (
+    "Achat de nom de domaine — Stockman agit comme intermédiaire technique : "
+    "le domaine est enregistré au nom du commerçant auprès du registrar Netim, "
+    "au coût du registrar majoré de frais de service Stockman affichés séparément "
+    "avant le paiement. Le prix de renouvellement est affiché dès l'achat. "
+    "Après un enregistrement réussi, le domaine appartient au commerçant et n'est "
+    "pas remboursable ; si l'enregistrement échoue après le paiement, le montant "
+    "est remboursé automatiquement sur le moyen de paiement d'origine. "
+    "Les domaines .sn sont soumis à validation avec justificatif, sans paiement "
+    "avant accord. À expiration sans renouvellement, le site reste accessible à "
+    "son adresse Stockman gratuite. Le transfert sortant reste libre (code EPP "
+    "fourni sur demande). Texte à valider avant ouverture de la vente."
+)
+
+REMINDER_DAYS = (60, 30, 7)
+
+
+def reminders_due(expires_at: Optional[datetime], now: Optional[datetime] = None,
+                  already_sent: Optional[List[int]] = None) -> List[int]:
+    """Rappels de renouvellement dus : 60, 30 et 7 jours avant expiration."""
+    if expires_at is None:
+        return []
+    now = now or datetime.now(timezone.utc)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    sent = set(already_sent or [])
+    return [d for d in REMINDER_DAYS
+            if d not in sent and now >= expires_at - timedelta(days=d) and now < expires_at]
+
+
+def invoice_payload(order: Mapping[str, Any]) -> Dict[str, Any]:
+    """Facture détaillée prévue : coût registrar et frais de service séparés."""
+    offer = order.get("quote") or {}
+    return {
+        "number": order.get("invoice_number"),
+        "domain": order.get("domain"),
+        "currency": offer.get("currency", "EUR"),
+        "lines": [
+            {"label": f"Enregistrement du domaine {order.get('domain')} (1 an, coût registrar)",
+             "amount": offer.get("registrar_cost")},
+            {"label": "Frais de service Stockman (branchement, HTTPS, renouvellement géré)",
+             "amount": offer.get("service_fee")},
+        ],
+        "total": offer.get("total"),
+        "renewal_total": offer.get("renewal_total"),
+        "status": order.get("status"),
+        "note": "Facture émise après enregistrement réussi ; TVA selon pays à valider par le comptable.",
+    }
+
+
+def parse_domainconnect_txt(answers: Any) -> Optional[str]:
+    """Extrait l'hôte Domain Connect d'une réponse DNS TXT _domainconnect."""
+    rows = answers if isinstance(answers, list) else []
+    for row in rows:
+        data = str((row or {}).get("data") or "").strip().strip('"')
+        if data and "." in data and " " not in data:
+            return data.rstrip(".")
+    return None
+
+
+def domain_connect_apply_url(provider_host: str, domain: str,
+                             service_id: Optional[str] = None) -> Optional[str]:
+    """URL d'application Domain Connect, seulement si le service Stockman est déclaré.
+
+    Sans identifiant de service déclaré auprès des fournisseurs (variable
+    DOMAIN_CONNECT_SERVICE_ID), aucun lien n'est fabriqué : repli sur les
+    enregistrements à copier avec guide par fournisseur.
+    """
+    service_id = (service_id or os.environ.get("DOMAIN_CONNECT_SERVICE_ID") or "").strip()
+    if not provider_host or not service_id:
+        return None
+    return (f"https://{provider_host}/v2/domainTemplates/providers/stockman.pro"
+            f"/services/{_urlquote(service_id, safe='')}/apply"
+            f"?domain={_urlquote(domain, safe='')}")

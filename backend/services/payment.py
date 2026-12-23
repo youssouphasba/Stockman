@@ -88,3 +88,47 @@ def verify_revenuecat_webhook(auth_header: str) -> bool:
         logger.warning("REVENUECAT_WEBHOOK_SECRET not set, skipping verification")
         return True
     return auth_header == f"Bearer {REVENUECAT_WEBHOOK_SECRET}"
+
+
+async def create_domain_stripe_session(user: dict, order: dict) -> dict:
+    """Session Stripe Checkout ponctuelle pour un achat de domaine.
+
+    Le montant vient du devis transparent (coût registrar + frais séparés),
+    jamais d'un prix codé en dur. La capture est confirmée par le webhook
+    checkout.session.completed avec metadata kind=domain_purchase.
+    """
+    stripe_lib.api_key = STRIPE_SECRET_KEY
+    offer = order["quote"]
+    amount_cents = int(round(float(offer["total"]) * 100))
+    metadata = {"kind": "domain_purchase", "order_id": order["order_id"],
+                "user_id": user["user_id"], "domain": order["domain"]}
+    if user.get("account_id"):
+        metadata["account_id"] = user["account_id"]
+
+    def _create():
+        return stripe_lib.checkout.Session.create(
+            line_items=[{
+                "price_data": {
+                    "currency": (offer.get("currency") or "EUR").lower(),
+                    "unit_amount": amount_cents,
+                    "product_data": {"name": f"Nom de domaine {order['domain']} (1 an)"},
+                },
+                "quantity": 1,
+            }],
+            mode="payment",
+            success_url=f"{BASE_URL}/api/payment/success?session_id={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{BASE_URL}/api/payment/cancel",
+            customer_email=user.get("email") or None,
+            metadata=metadata,
+            payment_intent_data={"metadata": metadata},
+        )
+
+    session = await asyncio.to_thread(_create)
+    return {"checkout_url": session.url, "session_id": session.id}
+
+
+async def refund_domain_payment(payment_intent_id: str) -> None:
+    """Remboursement automatique sur le moyen d'origine si l'enregistrement échoue."""
+    stripe_lib.api_key = STRIPE_SECRET_KEY
+    await asyncio.to_thread(
+        lambda: stripe_lib.Refund.create(payment_intent=payment_intent_id))

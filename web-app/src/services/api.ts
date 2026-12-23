@@ -2256,6 +2256,12 @@ export const products = {
     getStats: (id: string) => request<any>(`/products/${id}/stats`),
 };
 
+export type DomainPurchaseQuote = { domain: string; extension: string; currency: string; registrar_cost: number; service_fee: number; total: number; renewal_total: number | null; validation_required: boolean };
+export type DomainPurchaseResult = { domain: string; extension: string; available: boolean; validation_required: boolean; quote?: DomainPurchaseQuote };
+export type DomainPurchaseStatus = { enabled: boolean; extensions: string[]; country: string; message: string | null };
+export type DomainPurchaseOrder = { status: string; order_id: string; domain?: string; quote?: DomainPurchaseQuote; checkout_url?: string; message?: string; cgv_clause?: string; expires_at?: string | null; reminders_due?: number[]; invoice?: { number: string | null; lines: Array<{ label: string; amount: number | null }>; total: number | null; renewal_total: number | null } };
+export type AdminNetimSettings = { enabled: boolean; opened: Record<string, Record<string, boolean>>; service_fees: Record<string, Record<string, number>>; low_balance_threshold: number; currency?: string; configured?: boolean; environment?: string };
+export type DomainConnectAuto = { domain: string; domain_connect_detected: boolean; automatic: boolean; connect_url: string | null; message: string };
 export type EcommerceSite = {
     model_id?: string;
     model_name?: string;
@@ -2563,6 +2569,16 @@ export const ecommerce = {
         request<EcommerceSite>('/ecommerce/site/domain/check', { method: 'POST' }),
     disconnectDomain: () =>
         request<EcommerceSite>('/ecommerce/site/domain', { method: 'DELETE' }),
+    domainPurchaseStatus: () =>
+        request<DomainPurchaseStatus>('/ecommerce/site/domain/purchase'),
+    searchDomainPurchase: (name: string) =>
+        request<{ results: DomainPurchaseResult[] }>('/ecommerce/site/domain/purchase/search', { method: 'POST', body: { name } }),
+    purchaseDomain: (domain: string) =>
+        request<DomainPurchaseOrder>('/ecommerce/site/domain/purchase', { method: 'POST', body: { domain } }),
+    domainPurchaseOrders: () =>
+        request<{ orders: DomainPurchaseOrder[]; cgv_clause: string }>('/ecommerce/site/domain/purchase/orders'),
+    connectDomainAuto: (domain: string) =>
+        request<DomainConnectAuto>('/ecommerce/site/domain/connect-auto', { method: 'POST', body: { domain } }),
     // Livraison Denkma Pro : connexion de la boutique, puis expédition des commandes en un geste.
     getDenkma: () =>
         request<DenkmaConnection>('/ecommerce/denkma'),
@@ -4229,6 +4245,10 @@ export const admin = {
     getSignupTrial: () => request<{ months: number; days: number }>('/admin/trial-settings'),
     setSignupTrial: (months: number) => request<{ months: number; days: number }>('/admin/trial-settings', { method: 'PUT', body: { months } }),
     getStripePlatformMethods: () => request<StripePlatformPaymentMethods>('/admin/stripe-connect/payment-methods'),
+    getNetimSettings: () => request<AdminNetimSettings>('/admin/domains/netim'),
+    setNetimSettings: (data: AdminNetimSettings) => request<AdminNetimSettings>('/admin/domains/netim', { method: 'PUT', body: data }),
+    getNetimOrders: () => request<{ orders: DomainPurchaseOrder[]; validation_queue: DomainPurchaseOrder[]; reminders_due: DomainPurchaseOrder[] }>('/admin/domains/netim/orders'),
+    decideNetimValidation: (orderId: string, approved: boolean) => request<{ order_id: string; status: string }>(`/admin/domains/netim/orders/${encodeURIComponent(orderId)}/validation`, { method: 'POST', body: { approved } }),
     setStripePlatformMethod: (method: string, enabled: boolean) => request<StripePlatformPaymentMethods>(`/admin/stripe-connect/payment-methods/${encodeURIComponent(method)}`, { method: 'PUT', body: { enabled } }),
     getBoxtalPlatformOffers: () => request<BoxtalPlatformOffers>('/admin/boxtal/offers'),
     setBoxtalPlatformOffer: (code: string, enabled: boolean) => request<BoxtalPlatformOffers>(`/admin/boxtal/offers/${encodeURIComponent(code)}`, { method: 'PUT', body: { enabled } }),

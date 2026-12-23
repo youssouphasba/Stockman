@@ -952,6 +952,11 @@ export const products = {
 
 export const productsApi = products;
 
+export type DomainPurchaseQuote = { domain: string; extension: string; currency: string; registrar_cost: number; service_fee: number; total: number; renewal_total: number | null; validation_required: boolean };
+export type DomainPurchaseResult = { domain: string; extension: string; available: boolean; validation_required: boolean; quote?: DomainPurchaseQuote };
+export type DomainPurchaseStatus = { enabled: boolean; extensions: string[]; country: string; message: string | null };
+export type DomainPurchaseOrder = { status: string; order_id: string; domain?: string; quote?: DomainPurchaseQuote; checkout_url?: string; message?: string; cgv_clause?: string; expires_at?: string | null; reminders_due?: number[]; invoice?: { number: string | null; lines: Array<{ label: string; amount: number | null }>; total: number | null; renewal_total: number | null } };
+export type DomainConnectAuto = { domain: string; domain_connect_detected: boolean; automatic: boolean; connect_url: string | null; message: string };
 export type EcommerceSite = {
   model_id?: string;
   model_name?: string;
@@ -1229,6 +1234,16 @@ export const ecommerce = {
     request<EcommerceSite>('/ecommerce/site/domain/check', { method: 'POST' }),
   disconnectDomain: () =>
     request<EcommerceSite>('/ecommerce/site/domain', { method: 'DELETE' }),
+  domainPurchaseStatus: () =>
+    request<DomainPurchaseStatus>('/ecommerce/site/domain/purchase'),
+  searchDomainPurchase: (name: string) =>
+    request<{ results: DomainPurchaseResult[] }>('/ecommerce/site/domain/purchase/search', { method: 'POST', body: { name } }),
+  purchaseDomain: (domain: string) =>
+    request<DomainPurchaseOrder>('/ecommerce/site/domain/purchase', { method: 'POST', body: { domain } }),
+  domainPurchaseOrders: () =>
+    request<{ orders: DomainPurchaseOrder[]; cgv_clause: string }>('/ecommerce/site/domain/purchase/orders'),
+  connectDomainAuto: (domain: string) =>
+    request<DomainConnectAuto>('/ecommerce/site/domain/connect-auto', { method: 'POST', body: { domain } }),
   // Livraison Denkma Pro : connexion de la boutique, puis expédition des commandes en un geste.
   getDenkma: () =>
     request<DenkmaConnection>('/ecommerce/denkma'),
