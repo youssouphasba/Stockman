@@ -45,7 +45,7 @@ assert.strictEqual(org.legalName, 'Youssoupha Saer Ba');
 assert.strictEqual(org.taxID, '102 141 876');
 
 // Titre d'accueil : « vente » plutôt que « caisse » en texte visible.
-assert.ok(index.includes('<title>Stockman - Logiciel de gestion de stock, vente et app web Enterprise</title>'));
+assert.ok(index.includes('<title>Stockman - Maîtrisez votre commerce, stock, ventes et boutique</title>'));
 assert.ok(!index.includes('caisse POS'), 'caisse POS encore dans le HTML initial');
 
 // FAQPage = questions réellement visibles sur l'accueil (faq.q1/q2).

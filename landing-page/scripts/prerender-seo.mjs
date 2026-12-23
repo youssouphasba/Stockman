@@ -100,9 +100,9 @@ const helpPairs = ['getting_started', 'account_billing', 'technical_support'].fl
 const routes = [
   {
     path: '/',
-    title: 'Stockman - Logiciel de gestion de stock, vente et app web Enterprise',
+    title: 'Stockman - Maîtrisez votre commerce, stock, ventes et boutique',
     description: "Stockman relie application mobile terrain, vente et back-office web Enterprise pour le commerce, la restauration, la boulangerie et la production légère.",
-    h1: `${fr.marketing_hero.merchant_h1} ${fr.marketing_hero.merchant_h1_gradient}`,
+    h1: 'Maîtrisez votre commerce.',
     keepGraph: true, // Organization + SoftwareApplication + WebSite + FAQPage déjà dans index.html
     body:
       para(fr.marketing_hero.merchant_subtitle) +

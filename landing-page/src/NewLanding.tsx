@@ -58,14 +58,14 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
       <p>Wave et Orange Money sur vos propres comptes, si vous les avez configurés. Livraison Denkma avec suivi client par e-mail et WhatsApp, selon votre pays et votre offre.</p><div className="da-actions"><a className="da-btn da-btn-light" href={ENTERPRISE_SIGNUP_URL}>Commencer mon essai gratuit</a></div></section>
   );
   return <div className="da">
-    <SEO title="Stockman - Gérez votre commerce, stock, ventes et boutique" description="Stockman gère stock, ventes, clients et dettes, même hors ligne, avec site boutique gratuit inclus. Essai gratuit 1 mois sans carte." url="https://stockman.pro" />
+    <SEO title="Stockman - Maîtrisez votre commerce, stock, ventes et boutique" description="Stockman gère stock, ventes, clients et dettes, même hors ligne, avec site boutique gratuit inclus. Essai gratuit 1 mois sans carte." url="https://stockman.pro" />
     <header className="da-nav"><Link to="/" className="da-logo"><img src="/assets/screenshots/stockman_official_mascot_logo_1771205543077.png" alt="Logo mascotte carton Stockman" />Stockman</Link>
       <nav><Link to="/fonctionnalites">Fonctionnalités</Link><Link to="/site-gratuit">Votre site gratuit</Link><Link to="/domaines">Domaines</Link><Link to="/business-types">Métiers</Link><Link to="/help">Aide</Link></nav>
       <a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Essayer gratuitement</a></header>
 
     {page === 'home' && <>
       <section className="da-hero"><div><p className="da-eyebrow">Gestion de commerce</p>
-        <h1>Votre commerce, clair chaque soir.</h1>
+        <h1>Maîtrisez votre commerce.</h1>
         <p>Stock, ventes, clients et dettes, même sans connexion. Le site de votre boutique est inclus, en plus.</p>
         <div className="da-actions"><a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Essai gratuit 1 mois, sans carte</a><a href={MOBILE_APP_URL}>Télécharger l’application</a></div>
         {domainBox}</div>
