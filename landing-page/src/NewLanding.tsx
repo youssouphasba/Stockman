@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEO from './components/SEO';
 import { detectBrowserCountryCode, fetchPublicPricing } from './utils/pricing';
@@ -123,6 +123,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
   const [openModel, setOpenModel] = useState<number | null>(null);
   const [fullImgs, setFullImgs] = useState<Record<string, string>>({});
   const [menuOpen, setMenuOpen] = useState(false);
+  const lightboxScrollRef = useRef<HTMLDivElement>(null);
   const [trialMonths, setTrialMonths] = useState<number>(1);
   const [livePrices, setLivePrices] = useState<Partial<Record<'starter' | 'pro' | 'enterprise', string>>>({});
 
@@ -177,6 +178,13 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, [openModel, type]);
+
+  useEffect(() => {
+    if (openModel !== null && lightboxScrollRef.current) {
+      lightboxScrollRef.current.scrollTop = 0;
+      lightboxScrollRef.current.scrollLeft = 0;
+    }
+  }, [openModel, type, fullImgs]);
 
   const slug = useMemo(() => {
     const cleaned = searched
@@ -249,7 +257,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
       {openModel !== null && (
         <div className="da-lightbox" role="dialog" aria-modal="true" aria-label={`Modèle ${MODELS[type][openModel][0]}`} onClick={() => setOpenModel(null)}>
           <figure onClick={e => e.stopPropagation()}>
-            <div className="da-lightbox-scroll" tabIndex={0} aria-label={`Page complète du modèle ${MODELS[type][openModel][0]}, faites défiler`}>
+            <div key={`${type}-${openModel}`} ref={lightboxScrollRef} className="da-lightbox-scroll" tabIndex={0} aria-label={`Page complète du modèle ${MODELS[type][openModel][0]}, faites défiler`}>
               <img src={fullImgs[MODELS[type][openModel][1]] || modelImgs[MODELS[type][openModel][1]]} alt={`Page complète du modèle ${MODELS[type][openModel][0]} pour ${type}`} />
             </div>
             <figcaption><strong>{MODELS[type][openModel][0]}</strong><span>{type} · {openModel + 1} sur {MODELS[type].length}</span></figcaption>
