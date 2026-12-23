@@ -348,7 +348,8 @@
       "reply": "Reply",
       "save_cgu": "Save the terms of use",
       "save_privacy": "Save the privacy policy",
-      "send": "Send"
+      "send": "Send",
+      "broadcast": "Broadcast"
     },
     "alerts": {
       "title": "Alerts",
@@ -408,7 +409,8 @@
       "plan_pro": "Pro",
       "plan_starter": "Starter",
       "signups_today": "Sign-ups today",
-      "trials_expiring": "Trials ending (7 days)"
+      "trials_expiring": "Trials ending (7 days)",
+      "plan_trial": "Trial"
     },
     "health": {
       "title": "System Health",
@@ -752,7 +754,12 @@
       "continue": "Continue",
       "selectBusinessType": "Choose a sector",
       "trialNote": "{{days}} days free • No credit card required",
-      "emailPlaceholder": "your@email.com"
+      "emailPlaceholder": "your@email.com",
+      "backToRole": "Back",
+      "choosePlan": "Choose your plan",
+      "choosePlanSubtitle": "You will test this plan during your 30-day free trial",
+      "continueToPlan": "Continue",
+      "planSelected": "Selected"
     },
     "verifyPhone": {
       "title": "Phone verification",
@@ -776,7 +783,9 @@
       "errorIncorrect": "Incorrect or expired code",
       "resendTip": "Resend feature coming soon",
       "switchError": "Unable to switch to SMS verification right now.",
-      "switchSuccess": "SMS verification enabled."
+      "switchSuccess": "SMS verification enabled.",
+      "sendCode": "Send code",
+      "resendError": "Failed to resend code"
     },
     "session_expired_title": "Session expired",
     "session_expired_message": "Your session is no longer valid. Sign in again to continue.",
@@ -800,7 +809,15 @@
       "errorIncorrect": "The email code is incorrect.",
       "resendError": "Unable to resend the verification email.",
       "resendSuccess": "A new code has been sent.",
-      "switchError": "Unable to switch to email verification right now."
+      "switchError": "Unable to switch to email verification right now.",
+      "title": "Verify your email",
+      "subtitle": "We sent a 6-digit code to {{email}}.",
+      "label": "Email code",
+      "placeholder": "000000",
+      "verify": "Verify my email",
+      "resend": "Resend code",
+      "usePhone": "Receive code via SMS",
+      "switchSuccess": "Email verification enabled."
     },
     "sectors": {
       "epicerie": "Grocery / Mini-market / Supermarket",
@@ -1076,7 +1093,9 @@
     "unit_price": "Unit price",
     "unit_price_short": "Unit price",
     "unknown": "Unknown",
-    "warning": "Warning"
+    "warning": "Warning",
+    "other": "Other",
+    "new": "New"
   },
   "crm": {
     "customers_unavailable": "Could not load customers.",
@@ -1363,7 +1382,8 @@
     "sales_forecast": "Sales forecast",
     "tips_title": "Tips for now",
     "total_revenue_kpi": "Total revenue",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "products_count": "Products Count"
   },
   "delivery": {
     "ai_analysis": "AI product analysis...",
@@ -1491,6 +1511,26 @@
       "q24": {
         "q": "How do Stripe online payments work?",
         "a": "In your online store settings, under Payment, connect your Stripe Express account: sign-up and identity verification happen on Stripe’s secure site. You then choose your payment methods, grouped with the essentials first (Visa/Mastercard card, French CB network for a store in France, wallets; the rest is folded by group, SEPA and Klarna optional), your customers pay on Stripe’s secure page and the money goes directly to your Stripe account and Stockman takes 0% commission (Stripe charges its own fees). Refunds, partial or full, are made from the order; disputes are handled in your Stripe dashboard. Disconnecting Stripe from Stockman does not close your Stripe account."
+      },
+      "q18_service_settings": {
+        "q": "How do I configure service rules, kitchen stations, and recipes for restaurants?",
+        "a": "In Settings > Service Settings (web and mobile), the owner configures the service mode (Table, Counter, Hybrid), automatic packaging fees, orange/red kitchen thresholds, unified kitchen stations (used on Menu and KDS), out-of-stock behavior (warn or block), table status after payment, and manager PIN security for voids and discounts. Recipes with ingredients can be created and edited on web and mobile, and bill splitting (equal shares, by item, or custom amounts) works identically on both."
+      },
+      "q18_kds_tables": {
+        "question": "How do I manage out-of-stock items (86), kitchen recalls, and table bills?",
+        "answer": "In the Floor view (mobile and web), click or tap a table to open its order at the register. An occupied table shows the assigned server and can switch to 'Bill requested' before cleaning. On the Kitchen Display (KDS), the '86' button immediately marks a dish as sold out to block it at the register, and the 'Recall' button in the Ready tab sends a ticket back to preparation if needed."
+      },
+      "q18_restaurant_ui": {
+        "question": "How are Service, Management, Menu, and Ingredients screens organized for restaurants?",
+        "answer": "Navigation automatically adapts to your service mode (Table, Counter, or Hybrid): Service screens (Floor, Counter/POS, Kitchen, Reservations) are grouped for direct access, separate from Management (Dashboard, Accounting, Team, Settings). At the register, order lines show their status (To send or In kitchen) without retail-only tools (barcode scanner hidden). In Menu & Ingredients, dedicated tabs separate dishes/drinks (with one-tap 86 sold-out toggle), raw ingredients, and recipes."
+      },
+      "q18_z_closure_food_cost": {
+        "question": "How do I open the register, issue a Z-closure, and track Food Cost %?",
+        "answer": "In the Accounting tab (mobile and web), open your shift (Lunch, Dinner, or Full Day) with your opening cash float. During service, the X-read displays live revenue, covers, Food Cost %, payment breakdown (Cash, Wave, Orange Money, Card, Tab), tips, discounts, and voids. At closing, enter counted cash to issue an immutable Z-closure (Z-YYYY-0001) with automatic variance calculation. The immutable fiscal ledger is also active for restaurants, with dedicated expense categories (Market & Ingredients, Gas, Staff & Extras, Waste/Breakage, Delivery fees, Wave/OM fees)."
+      },
+      "q18_service_flow": {
+        "question": "How do I take cash with change calculation, accept Wave, or recall a single kitchen line?",
+        "answer": "In mobile restaurant mode, the banner at the top of the bill always shows the table, covers, and channel (Dine-in, Takeaway, or Delivery). The Cash button opens a calculator with quick bills and shows change due before confirming. The Mobile button offers Wave, Orange Money QR, and other providers. On the KDS, tapping an item marked 'Ready' sends just that item back to preparation without affecting the rest of the ticket. In Reservations, notes are visible, only relevant status buttons appear, and the phone number lets you call or open WhatsApp in one tap."
       }
     },
     "faq_title": "FREQUENT QUESTIONS",
@@ -2097,7 +2137,8 @@
     "no_results": "No results for \"{{query}}\"",
     "results": "RESULTS",
     "search_placeholder": "Search a feature...",
-    "title": "Help Center"
+    "title": "Help Center",
+    "features_count": "Features Count"
   },
   "planner": {
     "badge": "Personal organisation",
@@ -2389,7 +2430,14 @@
     "kpi_pending": "Pending",
     "kpi_total_amount": "Total Amount",
     "kpi_total_orders": "Total Orders",
-    "marketplace": "Marketplace",
+    "marketplace": {
+      "catalog": "Catalog",
+      "delivery": "delivery",
+      "filters": "Filters",
+      "no_products_in_catalog": "No products in the catalog",
+      "products": "products",
+      "see_more_products": "View {{count}} more products"
+    },
     "my_suppliers": "My Suppliers",
     "new_order": "New Order",
     "new_return": "New Return",
@@ -2486,7 +2534,8 @@
     "no_returns_search_desc": "Try another keyword or change the status filter.",
     "purchase_order": "Purchase order",
     "search_orders_placeholder": "Search an order, supplier or product",
-    "search_returns_placeholder": "Search a return, supplier or product"
+    "search_returns_placeholder": "Search a return, supplier or product",
+    "items_detected": "Items Detected"
   },
   "pin": {
     "confirm_title": "Confirm your PIN",
@@ -2630,7 +2679,8 @@
     "voice_btn": "Voice",
     "voice_checkout": "Voice checkout",
     "voice_choose_hint": "Tap the right product to add it.",
-    "voice_choose_title": "For “{{said}}”, which product?"
+    "voice_choose_title": "For “{{said}}”, which product?",
+    "add_product": "Add product"
   },
   "restaurant": {
     "menu_category": "Menu category",
@@ -2714,7 +2764,8 @@
       "occupied": "Occupied",
       "reserved": "Reserved",
       "subtitle": "Tap a table to move it to the next status.",
-      "update_error": "Unable to update the table."
+      "update_error": "Unable to update the table.",
+      "bill_requested": "Bill requested"
     }
   },
   "premium": {
@@ -3138,7 +3189,23 @@
     "supply_section_title": "Supply",
     "tap_for_details": "Tap for details",
     "trash": "Trash",
-    "uploading": "Uploading…"
+    "uploading": "Uploading…",
+    "bulk_stock_save": "Save stock",
+    "bulk_stock_current_value": "Current stock: {{quantity}}",
+    "bulk_stock_delta_value": "Variance: {{delta}}",
+    "bulk_stock_edit_cta": "Edit stock",
+    "bulk_stock_modal_title": "Edit stock",
+    "bulk_stock_error": "Unable to update stock right now.",
+    "bulk_stock_modal_subtitle": "{{count}} product(s) selected. Enter actual stock: Stockman only records differences.",
+    "bulk_stock_no_changes": "No stock changes to save.",
+    "bulk_stock_offline_queued": "{{count}} stock movement(s) will sync as soon as connectivity returns.",
+    "bulk_stock_partial_success": "{{updated}} stock(s) updated. {{failed}} line(s) failed. First error: {{name}} - {{error}}",
+    "bulk_stock_success": "{{count}} stock(s) updated successfully.",
+    "unit_pièce": "Piece",
+    "unit_pièces": "Pieces",
+    "unit_m²": "m²",
+    "unit_m³": "m³",
+    "success_deleted": "Product deleted."
   },
   "reminders": {
     "birthdays_desc": "Notification for upcoming customer birthdays",
@@ -3471,7 +3538,20 @@
       "consultation": "View only",
       "full_management": "Full management",
       "email_24h": "Email (24h)",
-      "whatsapp_2h": "Priority WhatsApp (2h)"
+      "whatsapp_2h": "Priority WhatsApp (2h)",
+      "products_desc": "Manage your full catalog: add, edit, barcodes, photos, categories, and purchase/selling price tracking.",
+      "stores_desc": "Manage one or more stores with independent stock and separate performance tracking for each location.",
+      "users_desc": "Add team members (cashiers, managers) with custom roles and permissions for each staff member.",
+      "web_access": "Web Access",
+      "pos_desc": "Touch POS: barcode scanning, cart, payment methods, digital receipts, and customer credit sales.",
+      "pdf_receipts_desc": "Generate professional PDF receipts and invoices shareable via WhatsApp or email, with your logo and details.",
+      "reports_desc": "Detailed dashboards: revenue, margins, best-sellers, ABC analysis, trends, and CSV/PDF export.",
+      "ai_assistant_desc": "Ask questions in plain language: restocking suggestions, sales analysis, stock forecasts, and business advice.",
+      "suppliers_orders_desc": "Complete supplier directory, purchase orders, delivery tracking, returns and credit notes, and message history.",
+      "csv_import_export_desc": "Import your catalog from CSV and export your data (products, sales, customers) in one click.",
+      "crm_loyalty_desc": "Customer database with purchase history, loyalty points, Bronze/Silver/Gold/Platinum tiers, promotions, and campaigns.",
+      "sms_alerts_desc": "Receive automatic alerts for low stock, slow-moving items, or upcoming expiry. Real-time push notifications.",
+      "support_desc": "Support to solve issues and get the most out of Stockman."
     },
     "free_trial": "Free trial",
     "iap_not_available": "In-app purchases are not available on this device right now.",
@@ -3564,7 +3644,8 @@
     "payment_store_error": "Temporary Google Play or App Store error. Try again in a moment.",
     "see_plans": "See plans",
     "unlock_to_access": "Unlock access",
-    "website_benefit": "Website included, basic templates"
+    "website_benefit": "Website included, basic templates",
+    "google_play_test_hint": "For Google Play internal testing, use an account added to License Testing and the testers list."
   },
   "supplier_experience": {
     "onboarding_title": "Getting started",
@@ -4628,7 +4709,12 @@
     "choose_model_message": "A draft is created with your texts, logo and color. The public site only changes when you publish.",
     "custom_color_label": "{{label}}: custom color in #RRGGBB format",
     "preview_model": "Preview the {{name}} template",
-    "choose_model": "Choose the {{name}} template"
+    "choose_model": "Choose the {{name}} template",
+    "de": "of",
+    "du_brouillon": "of draft",
+    "publie": "published",
+    "une_valeur_publiee_n_est_pas": "A published value is not compatible with the current format:",
+    "corrigez_le_champ_concerne_avant_d": ". Fix the affected field before saving."
   },
   "ecommerce_domain": {
     "modifier_le_prefixe": "Change your shop prefix",
@@ -4693,7 +4779,9 @@
     "purchase_validation_note": " · supporting document required, no payment before approval",
     "purchase_request_validation": "Request validation",
     "purchase_buy": "Buy",
-    "purchase_taken": "Already taken"
+    "purchase_taken": "Already taken",
+    "supprimez_les_anciens_enregistrements_a_aaaa": "Delete old A, AAAA, or CNAME records on these same names. Some providers require the full name (for example",
+    "au_lieu_du_nom_court": ") instead of the short name."
   },
   "ecommerce_media": {
     "annuler": "Cancel",
@@ -4715,7 +4803,11 @@
     "utilisee_sur_le_site": " · used on the site",
     "library_usage": "Site library: {{count}} image(s) out of {{limit}}.",
     "library_usage_one": "Site library: {{count}} image out of {{limit}}.",
-    "library_usage_other": "Site library: {{count}} images out of {{limit}}."
+    "library_usage_other": "Site library: {{count}} images out of {{limit}}.",
+    "bibliotheque_du_site": "Site library:",
+    "image": "image",
+    "sur": "of",
+    "possibles": "allowed."
   },
   "ecommerce_payment": {
     "accepter_le_paiement_a_la_livraison": "Accept payment on delivery",
@@ -5026,7 +5118,9 @@
     "in_cart": "x{{qty}} in cart",
     "recognized_count": "{{count}} product(s) recognized",
     "recognized_count_one": "{{count}} product recognized",
-    "recognized_count_other": "{{count}} products recognized"
+    "recognized_count_other": "{{count}} products recognized",
+    "dans_le_panier": "in cart",
+    "produit_s_reconnu_s": "product(s) recognized"
   },
   "crm_screen": {
     "1_client_ou_mouvement_de_compte": "1 customer or account movement is waiting to sync.",
@@ -5072,7 +5166,9 @@
     "location_note": "Location updated from the product sheet",
     "supplier_unlink_failed": "Unable to remove {{name}}.",
     "supplier_link_failed": "Unable to link {{name}}.",
-    "supplier_update_failed": "Unable to update {{name}}."
+    "supplier_update_failed": "Unable to update {{name}}.",
+    "prix_et_stock_geres_au": "Price and stock managed per",
+    "minimum_conseille": ". Recommended minimum:"
   },
   "dashboard_screen": {
     "du_ca": "% of revenue",
@@ -5113,7 +5209,9 @@
     "cash_invalid_date": "Invalid date: use the DD/MM/YYYY format.",
     "cash_save_error": "The opening balance could not be saved.",
     "cash_delete": "Delete the opening balance",
-    "cash_delete_confirm": "Available money will no longer be estimated until a new opening balance is entered."
+    "cash_delete_confirm": "Available money will no longer be estimated until a new opening balance is entered.",
+    "facture_s_et": "invoice(s) and",
+    "depense_s_attendent_encore_la_synchronisation": "expense(s) are still waiting to sync. Totals above reflect the last confirmed cache."
   },
   "alerts_screen": {
     "annuler": "Cancel",
@@ -5352,7 +5450,9 @@
     "access_phase_notice": "Your account is currently in the {{phase}} phase. You can keep using the app without losing your data, then settle the payment as soon as possible.",
     "phase_grace": "grace",
     "phase_restricted": "restricted",
-    "phase_read_only": "read-only"
+    "phase_read_only": "read-only",
+    "votre_compte_est_actuellement_en_phase": "Your account is currently in",
+    "vous_pouvez_continuer_a_utiliser_l": ". You can continue using the app without losing data, then settle the payment as soon as possible."
   },
   "offline_banner": {
     "offline": "Offline mode",
@@ -7779,5 +7879,8 @@
     "policies_saved": "Policy pages saved.",
     "product_template": "Product page template",
     "product_template_help": "Online shop product page: default or alternate template, composed in the visual site editor."
+  },
+  "staff": {
+    "module_kitchen": "👨‍🍳 Kitchen / KDS"
   }
 }

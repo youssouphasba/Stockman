@@ -223,7 +223,13 @@
     "view_ecommerce": "ई-कॉमर्स",
     "view_overview": "सारांश",
     "view_physical": "भौतिक दुकान",
-    "view_treasury": "नकदी प्रवाह"
+    "view_treasury": "नकदी प्रवाह",
+    "ecommerce_ordered": "ऑर्डर किया गया",
+    "ecommerce_delivered": "डिलीवर किया गया (राजस्व)",
+    "ecommerce_to_collect": "वसूलने योग्य",
+    "cancelling_sale": "रद्द किया जा रहा है...",
+    "info_avg_basket": "प्रति लेनदेन औसत राशि: राजस्व को बिक्री की संख्या से विभाजित किया गया।",
+    "info_stock_selling": "यदि सारा स्टॉक वर्तमान बिक्री कीमतों पर बेचा जाए तो संभावित मूल्य।"
   },
   "activity": {
     "no_activity": "कोई गतिविधि दर्ज नहीं की गई",
@@ -250,7 +256,8 @@
       "invalidLinkButton": "बटन का टेक्स्ट और मान्य HTTPS पता दर्ज करें।",
       "linkButton": "लिंक बटन",
       "linkOpenError": "यह लिंक नहीं खुल सकता।",
-      "removeLinkButton": "लिंक बटन हटाएँ"
+      "removeLinkButton": "लिंक बटन हटाएँ",
+      "broadcast": "प्रसारण"
     },
     "alerts": {
       "title": "अलर्ट",
@@ -492,7 +499,11 @@
     "voice_to_text_error": "Unable to transcribe audio",
     "voice_to_text_prompt": "Transcribe exactly what this person says. Main language is {lang_name}. Answer ONLY with the transcription.",
     "ai_analysis": "एआई विश्लेषण",
-    "error_summarizing": "सारांश नहीं बन सका।"
+    "error_summarizing": "सारांश नहीं बन सका।",
+    "summary_role_restaurant": "आप किसी रेस्टोरेंट के लिए Stockman के AI संचालन सहायक हैं। आप फ़्लोर मैनेजर, रसोई प्रमुख, सामग्री स्टॉक प्रबंधक और मार्जिन विश्लेषक के दृष्टिकोण को जोड़ते हैं।",
+    "summary_goal_restaurant": "रेस्टोरेंट के वास्तविक संचालन डेटा का विश्लेषण करें। केवल प्रश्नों के उत्तर देने से आगे बढ़ें: डाइनिंग रूम का तनाव, रसोई की देरी, बिना रेसिपी वाले मेनू आइटम, सामग्री स्टॉक जोखिम का पता लगाएं और मेनू, तैयारी तथा सर्विस में तुरंत कार्रवाई की सिफारिश करें।",
+    "summary_tone_restaurant": "सीधे, व्यावहारिक और सर्विस-केंद्रित रहें। ठोस संख्याओं का उपयोग करें। डाइनिंग रूम प्रवाह, रसोई निष्पादन, रिज़र्वेशन, टेबल और सामग्री के लिए संक्षिप्त, कार्रवाई योग्य सुझाव दें।",
+    "support_instruction_restaurant": "जब व्यवसाय एक रेस्टोरेंट हो, तो सबसे पहले मेनू आइटम, रेसिपी, सामग्री, तैयारी उत्पादन, रसोई टिकट, टेबल, रिज़र्वेशन और बिल के संदर्भ में सोचें। यदि उपयोगकर्ता किसी व्यंजन का उल्लेख करता है, तो उसे सामान्य रिटेल उत्पाद की तरह न समझें।"
   },
   "alerts": {
     "ai_anomaly_detection": "AI विसंगति पहचान",
@@ -522,7 +533,8 @@
         "desc": "30 दिनों से कोई गतिविधि न होने पर अलर्ट"
       },
       "late_delivery": {
-        "desc": "आपूर्तिकर्ता की डिलीवरी देर होने पर अलर्ट"
+        "desc": "आपूर्तिकर्ता की डिलीवरी देर होने पर अलर्ट",
+        "label": "विलंबित डिलीवरी"
       }
     },
     "detect_anomalies": "AI विसंगति पहचान",
@@ -595,7 +607,8 @@
       "orContinue": "या इससे जारी रखें",
       "socialError": "सोशल लॉगिन अभी उपलब्ध नहीं है।",
       "socialMissingToken": "लॉगिन टोकन मौजूद नहीं है।",
-      "tryDemo": "मुफ़्त डेमो आज़माएँ"
+      "tryDemo": "मुफ़्त डेमो आज़माएँ",
+      "continueApple": "Apple के साथ जारी रखें"
     },
     "logout_btn": "Log out",
     "logout_confirm": "Are you sure you want to log out?",
@@ -646,7 +659,15 @@
       "errorSelectSector": "इंटरफ़ेस सेट करने के लिए अपना व्यवसाय क्षेत्र चुनें",
       "selectBusinessType": "क्षेत्र चुनें",
       "supplierAvailabilityUnavailable": "उपलब्धता अभी अज्ञात",
-      "supplierComingSoon": "जल्द आ रहा है"
+      "supplierComingSoon": "जल्द आ रहा है",
+      "sectorOnboardingTitle": "आपके क्षेत्र के अनुरूप इंटरफ़ेस",
+      "sectorOnboardingSubtitle": "मार्गदर्शिकाएं, मॉड्यूल और शुरुआती सुझाव आपके व्यवसाय के अनुसार समायोजित हो जाएंगे।",
+      "sectorOnboardingHint": "आप बाद में भी मॉड्यूल और सेटिंग्स को समायोजित कर पाएंगे।",
+      "restaurantOnboardingTitle": "रेस्टोरेंट यात्रा सक्षम",
+      "restaurantOnboardingSubtitle": "आपका कार्यक्षेत्र मेनू, टेबल, रिज़र्वेशन, रसोई और चेकआउट के इर्द-गिर्द व्यवस्थित किया जाएगा।",
+      "restaurantOnboardingItem1": "- मेनू बनाएं और सर्विस रेसिपी लिंक करें",
+      "restaurantOnboardingItem2": "- पूर्ण टेबल -> रसोई -> सर्विस -> भुगतान प्रवाह का उपयोग करें",
+      "restaurantOnboardingItem3": "- रेस्टोरेंट-विशिष्ट मार्गदर्शिकाएं और FAQ प्राप्त करें"
     },
     "verifyPhone": {
       "title": "सत्यापन",
@@ -671,7 +692,8 @@
       "sendError": "हम SMS से कोड नहीं भेज सके। आप कोड ईमेल पर पा सकते हैं।",
       "sendingTo": "{{phone}} पर कोड भेजा जा रहा है…",
       "subtitle": "अपना फ़ोन नंबर पुष्टि करें।",
-      "useEmail": "कोड ईमेल पर पाएँ"
+      "useEmail": "कोड ईमेल पर पाएँ",
+      "sendCode": "कोड भेजें"
     },
     "completeSocialProfile": {
       "businessHint": "यह विकल्प आपकी शुरुआती सेटिंग्स तय करता है।",
@@ -693,7 +715,15 @@
       "errorIncorrect": "ईमेल कोड गलत है।",
       "resendError": "सत्यापन ईमेल दोबारा नहीं भेजा जा सका।",
       "resendSuccess": "नया कोड भेज दिया गया है।",
-      "switchError": "अभी ईमेल सत्यापन पर नहीं जा सकते।"
+      "switchError": "अभी ईमेल सत्यापन पर नहीं जा सकते।",
+      "title": "अपना ईमेल सत्यापित करें",
+      "subtitle": "हमने {{email}} पर 6 अंकों का कोड भेजा है।",
+      "label": "ईमेल कोड",
+      "placeholder": "000000",
+      "verify": "मेरा ईमेल सत्यापित करें",
+      "resend": "कोड पुनः भेजें",
+      "usePhone": "SMS द्वारा कोड प्राप्त करें",
+      "switchSuccess": "ईमेल सत्यापन सक्षम।"
     },
     "session_expired_message": "आपका सत्र अब मान्य नहीं है। जारी रखने के लिए फिर से लॉगिन करें।",
     "session_expired_title": "सत्र समाप्त",
@@ -718,7 +748,8 @@
       "imprimerie": "प्रिंटिंग",
       "forge": "लोहार",
       "artisanat": "हस्तशिल्प",
-      "autre": "अन्य"
+      "autre": "अन्य",
+      "bambinerie": "शिशु और बच्चे"
     }
   },
   "batch_scan": {
@@ -812,7 +843,23 @@
     "search_placeholder": "उत्पाद खोजें...",
     "stock_available": "उपलब्ध स्टॉक",
     "title": "मेरा कैटलॉग",
-    "unit_placeholder": "इकाई"
+    "unit_placeholder": "इकाई",
+    "sku": "संदर्भ / SKU",
+    "sku_placeholder": "उदा.: PRD-001",
+    "barcode": "बारकोड",
+    "barcode_placeholder": "उदा.: 6001234567890",
+    "brand": "ब्रांड",
+    "brand_placeholder": "उदा.: Nestlé, Samsung...",
+    "origin": "उत्पत्ति / स्रोत",
+    "origin_placeholder": "उदा.: सेनेगल, फ़्रांस...",
+    "weight": "वजन",
+    "weight_placeholder": "0",
+    "weight_unit": "वजन इकाई",
+    "delivery_time": "डिलीवरी समय",
+    "delivery_time_placeholder": "उदा.: 2-3 दिन",
+    "section_identification": "पहचान",
+    "section_pricing": "मूल्य निर्धारण और स्टॉक",
+    "section_logistics": "लॉजिस्टिक्स"
   },
   "common": {
     "add": "जोड़ें",
@@ -954,7 +1001,9 @@
     "product": "उत्पाद",
     "stay": "रुकें",
     "unsaved_changes_message": "आपके बदलाव सहेजे नहीं गए। बिना सहेजे बाहर जाएँ?",
-    "unsaved_changes_title": "बिना सहेजे बदलाव"
+    "unsaved_changes_title": "बिना सहेजे बदलाव",
+    "other": "अन्य",
+    "new": "नया"
   },
   "crm": {
     "active_30d": "सक्रिय (30दि)",
@@ -1241,7 +1290,8 @@
     "info_month_revenue": "चालू महीने की 1 तारीख़ से कुल राजस्व।",
     "info_stock_value": "सभी उत्पादों के ख़रीद मूल्य पर आपके स्टॉक का कुल मूल्य।",
     "info_today_revenue": "आज मिली कुल बिक्री, सभी भुगतान तरीके।",
-    "info_today_sales": "आज काउंटर पर हुए लेन-देन।"
+    "info_today_sales": "आज काउंटर पर हुए लेन-देन।",
+    "products_count": "उत्पादों की संख्या"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -1365,6 +1415,30 @@
       "q23": {
         "q": "एक साथ कई उत्पादों का स्टॉक कैसे बदलें?",
         "a": "मोबाइल पर, उत्पाद में चयन चालू करें, उत्पाद चुनें और फिर स्टॉक संपादित करें पर टैप करें। वेब पर, स्टॉक खोलें और फिर त्वरित स्टॉक संपादन चुनें। दोनों मामलों में वास्तविक स्टॉक दर्ज करें: Stockman अपने आप केवल अंतर को इन या आउट मूवमेंट के रूप में दर्ज करता है।"
+      },
+      "q18_service_settings": {
+        "q": "रेस्टोरेंट में सर्विस के नियम, रसोई स्टेशन और तकनीकी रेसिपी शीट कैसे सेट करें?",
+        "a": "सेटिंग्स > सर्विस सेटिंग्स (वेब और मोबाइल) में, मालिक सर्विस मोड (डाइन-इन, काउंटर, हाइब्रिड), ऑटोमैटिक पैकेजिंग, नारंगी/लाल समय सीमा, एकीकृत रसोई स्टेशन (मेनू और KDS दोनों पर उपयोग किए जाने वाले), स्टॉक खत्म होने पर व्यवहार (चेतावनी देना या ब्लॉक करना), भुगतान के बाद टेबल की स्थिति और रद्दीकरण व छूट के लिए मैनेजर PIN सुरक्षा सेट करता है। सामग्री सहित तकनीकी रेसिपी शीट वेब और मोबाइल दोनों पर बनाई और संपादित की जा सकती हैं, और बिल विभाजन (बराबर हिस्सों में, व्यंजनों के अनुसार या मनचाही राशि से) मोबाइल और वेब पर एक समान है।"
+      },
+      "q18_kds_tables": {
+        "question": "समाप्त व्यंजन (86), रसोई रिकॉल और टेबल बिल का प्रबंधन कैसे करें?",
+        "answer": "डाइनिंग रूम (मोबाइल और वेब) में, कैशियर में उसका ऑर्डर खोलने के लिए सीधे किसी टेबल पर क्लिक या टैप करें। भरी हुई टेबल जिम्मेदार वेटर को दिखाती है और सफ़ाई से पहले “बिल मांगा गया” स्थिति में जा सकती है। रसोई स्क्रीन (KDS) पर, “86” बटन तुरंत किसी व्यंजन को समाप्त चिह्नित करता है ताकि कैशियर में उसकी बिक्री रोकी जा सके, और तैयार ऑर्डर टैब में “रिकॉल” बटन गलती होने पर टिकट को वापस तैयारी में भेज देता है।"
+      },
+      "q18_restaurant_ui": {
+        "question": "रेस्टोरेंट में सर्विस, प्रबंधन, मेनू और सामग्री स्क्रीन कैसे व्यवस्थित हैं?",
+        "answer": "नेविगेशन आपके सर्विस मोड (टेबल सर्विस, काउंटर या हाइब्रिड) के अनुसार स्वतः ढल जाता है: सर्विस स्क्रीन (डाइनिंग रूम, काउंटर/POS, रसोई, रिज़र्वेशन) सीधे एक्सेस के लिए एक साथ समूहीकृत हैं, और प्रबंधन क्षेत्र (डैशबोर्ड, लेखांकन, टीम, सेटिंग्स) से अलग हैं। POS में, आपकी पंक्तियाँ बिना दुकान टूल्स के (बारकोड स्कैनर छिपा रहता है) अपनी स्थिति (भेजने के लिए या रसोई में) दिखाती हैं। मेनू और सामग्री में, समर्पित टैब आपके व्यंजन/पेय (एक क्लिक में 86 समाप्त टॉगल के साथ), आपकी सामग्री/कच्चे माल और आपकी तकनीकी रेसिपी शीट को अलग रखते हैं।"
+      },
+      "q18_z_closure_food_cost": {
+        "question": "कैश ड्रॉअर खोलना, सर्विस क्लोज़िंग (Z) करना और फ़ूड कॉस्ट % ट्रैक करना कैसे करें?",
+        "answer": "लेखांकन टैब (मोबाइल और वेब) में, शुरुआती कैश फ्लोट दर्ज करके अपनी सर्विस (लंच, डिनर या पूरा दिन) खोलें। सर्विस के दौरान, X रीडिंग लाइव राजस्व, कवर, फ़ूड कॉस्ट %, भुगतान विधि के अनुसार विभाजन (नकद, Wave, Orange Money, कार्ड, खाता), टिप, छूट और रद्दीकरण दिखाती है। सर्विस के अंत में, नकद अंतर की स्वतः गणना के साथ अपरिवर्तनीय Z क्लोज़िंग (Z-YYYY-0001) जारी करने के लिए दराज में गिनी गई नकदी दर्ज करें। रेस्टोरेंट प्रतिष्ठानों के लिए अपरिवर्तनीय कर रजिस्टर भी सक्रिय है, और खर्चों में समर्पित श्रेणियाँ उपलब्ध हैं (बाज़ार और सामग्री, गैस, वेतन और अतिरिक्त, नुकसान/टूट-फूट, डिलीवरी कमीशन, Wave/OM शुल्क)।"
+      },
+      "q18_service_flow": {
+        "question": "खुल्ले पैसे लौटाकर नकद भुगतान कैसे लें, Wave से भुगतान कैसे करें या रसोई में एक ही पंक्ति कैसे वापस बुलाएं?",
+        "answer": "मोबाइल पर रेस्टोरेंट मोड में, बिल के ऊपर वाला बैनर हमेशा टेबल, कवर और चैनल (डाइन-इन, टेकअवे या डिलीवरी) दिखाता है। नकद बटन त्वरित FCFA नोटों (सटीक राशि, 2 000, 5 000, 10 000, 20 000) के साथ कैलकुलेटर खोलता है और पुष्टि से पहले लौटाने वाले खुल्ले पैसे दिखाता है। मोबाइल बटन Wave, Orange Money QR और अन्य ऑपरेटर प्रदान करता है। रसोई (KDS) में, पहले से “तैयार” चिह्नित किसी पंक्ति को छूने पर बाकी टिकट को छेड़े बिना वह तुरंत तैयारी में वापस चली जाती है। रिज़र्वेशन में, नोट्स दिखाई देते हैं, स्थिति के अनुसार केवल प्रासंगिक बटन दिखते हैं, और नंबर से एक टैप में कॉल या WhatsApp खोला जा सकता है।"
+      },
+      "q24": {
+        "q": "Stripe ऑनलाइन भुगतान कैसे काम करते हैं?",
+        "a": "अपनी ऑनलाइन दुकान की सेटिंग्स में, भुगतान के अंतर्गत, अपना Stripe Express खाता कनेक्ट करें: साइन-अप और पहचान सत्यापन Stripe की सुरक्षित साइट पर होता है। इसके बाद आप अपनी भुगतान विधियाँ चुनते हैं, जिनमें अनिवार्य विधियाँ पहले समूहीकृत हैं (Visa/Mastercard कार्ड, फ़्रांस में स्थित दुकान के लिए फ़्रांसीसी CB नेटवर्क, वॉलेट; बाकी समूह के अनुसार फ़ोल्ड हैं, SEPA और Klarna वैकल्पिक), आपके ग्राहक Stripe के सुरक्षित पेज पर भुगतान करते हैं और पैसा सीधे आपके Stripe खाते में जाता है तथा Stockman 0% कमीशन लेता है (Stripe अपने शुल्क लेता है)। आंशिक या पूर्ण रिफ़ंड ऑर्डर से ही किए जाते हैं; विवाद आपके Stripe डैशबोर्ड में संभाले जाते हैं। Stockman से Stripe को डिस्कनेक्ट करने से आपका Stripe खाता बंद नहीं होता।"
       }
     },
     "faq_title": "सामान्य प्रश्न",
@@ -1676,7 +1750,8 @@
           "t": "एआई द्वारा पकड़ी विसंगतियाँ"
         },
         "f6": {
-          "t": "पुश सूचनाएँ"
+          "t": "पुश सूचनाएँ",
+          "d": "जब कोई उत्पाद स्टॉक से बाहर हो जाए या कम स्टॉक पर पहुंचे तो अपने फ़ोन पर तुरंत सूचना प्राप्त करें।"
         }
       },
       "activity": {
@@ -1742,6 +1817,26 @@
         "f10": {
           "d": "ऐप खुलने या वापस आने पर Stockman, Android पर Google Play और iOS पर App Store से नया संस्करण पूछता है। सूचना तभी दिखती है जब स्टोर इंस्टॉल योग्य अपडेट की पुष्टि करे। स्टोर उपलब्ध न हो तो Stockman चलता रहता है। अपडेट ज़रूरी करने के लिए न्यूनतम संस्करण भी तय किया जा सकता है।",
           "t": "ऐप अपडेट"
+        },
+        "f5": {
+          "t": "भाषा",
+          "d": "15 भाषाएं उपलब्ध हैं: फ़्रेंच, अंग्रेज़ी, वोलोफ़, फ़ुला, अरबी, स्पेनिश, पुर्तगाली, जर्मन, इतालवी, और अन्य।"
+        },
+        "f6": {
+          "t": "बिक्री दस्तावेज़",
+          "d": "अपनी रसीदों (दुकान का नाम, फ़ुटर) और इनवॉइस (कंपनी का नाम, उपसर्ग, कानूनी विवरण) को अनुकूलित करें।"
+        },
+        "f7": {
+          "t": "कर और VAT",
+          "d": "VAT सक्षम करें, डिफ़ॉल्ट दर और अपने इनवॉइस पर प्रदर्शित कानूनी विवरण सेट करें।"
+        },
+        "f8": {
+          "t": "सुरक्षा PIN और बायोमेट्रिक्स",
+          "d": "लॉन्च होने पर ऐप को लॉक करने के लिए PIN कोड सक्षम करें। त्वरित एक्सेस के लिए बायोमेट्रिक्स (फ़िंगरप्रिंट, Face ID) जोड़ें।"
+        },
+        "f9": {
+          "t": "डेटा और GDPR",
+          "d": "अपना सारा डेटा JSON के रूप में निर्यात करें (GDPR अधिकार)। खाता हटाना स्थायी और अपरिवर्तनीय है।"
         }
       },
       "supplierDashboard": {
@@ -1950,7 +2045,8 @@
     "no_results": "\"{{query}}\" के लिए कोई परिणाम नहीं",
     "results": "परिणाम",
     "search_placeholder": "एक सुविधा खोजें...",
-    "title": "सहायता केंद्र"
+    "title": "सहायता केंद्र",
+    "features_count": "विशेषताओं की संख्या"
   },
   "invoice": {
     "add_line": "पंक्ति जोड़ें",
@@ -2282,7 +2378,8 @@
     "load_more_one": "और ऑर्डर दिखाएँ ({{count}} बाकी)",
     "load_more_other": "और ऑर्डर दिखाएँ ({{count}} बाकी)",
     "supplier_entry_hint": "क्रय आदेश, प्राप्ति, वापसी और क्रेडिट नोट",
-    "supplier_title": "आपूर्तिकर्ता ऑर्डर"
+    "supplier_title": "आपूर्तिकर्ता ऑर्डर",
+    "items_detected": "पहचाने गए आइटम"
   },
   "pin": {
     "confirm_title": "अपने पिन की पुष्टि करें",
@@ -2417,7 +2514,17 @@
     "voice_failed": "आवाज़ पहचान विफल रही। कृपया फिर कोशिश करें।",
     "voice_no_recording": "कोई उपयोगी आवाज़ रिकॉर्डिंग नहीं मिली। कृपया फिर कोशिश करें।",
     "voice_not_configured": "आवाज़ सेवा अभी सेट नहीं है।",
-    "voice_transcription_failed": "आवाज़ का लिप्यंतरण विफल रहा। कनेक्शन जाँचकर फिर कोशिश करें।"
+    "voice_transcription_failed": "आवाज़ का लिप्यंतरण विफल रहा। कनेक्शन जाँचकर फिर कोशिश करें।",
+    "confirm_action": "पुष्टि करें",
+    "cancel_sale_confirm": "इस बिक्री को रद्द करें और स्टॉक बहाल करें?",
+    "cancel_sale_error": "अभी इस बिक्री को रद्द करने में असमर्थ।",
+    "discount_label": "छूट",
+    "return_last_sale": "अंतिम बिक्री रद्द करें",
+    "cancel_sale_success": "बिक्री रद्द कर दी गई और स्टॉक बहाल हो गया।",
+    "terminal_label": "रजिस्टर",
+    "ai_suggest": "AI सुझाव",
+    "add_product": "उत्पाद जोड़ें",
+    "scan_cta": "स्कैन"
   },
   "premium": {
     "features": {
@@ -2812,7 +2919,54 @@
     "wac_go_to_stock_in": "स्टॉक प्रविष्टि बनाएँ",
     "wac_locked_alert": "ख़रीद लागत सीधे नहीं बदली जा सकती।",
     "wac_locked_hint": "भारित औसत लागत दोबारा निकालने के लिए नई लागत के साथ स्टॉक प्रविष्टि करें।",
-    "wac_updated_toast": "औसत लागत अपडेट: {{old}} → {{new}}"
+    "wac_updated_toast": "औसत लागत अपडेट: {{old}} → {{new}}",
+    "reverse_movement": "इस गतिविधि को उलटें",
+    "wac_label": "भारित औसत लागत (WAC)",
+    "wac_view_history": "मूल्य इतिहास देखें",
+    "bulk_stock_save": "स्टॉक सहेजें",
+    "bulk_price_no_changes": "सहेजने के लिए कोई मूल्य परिवर्तन नहीं।",
+    "bulk_price_partial_success": "{{updated}} उत्पाद अपडेट हुए। {{failed}} पंक्ति(याँ) विफल: {{error}}",
+    "bulk_price_success": "{{count}} उत्पाद सफलतापूर्वक अपडेट हुए।",
+    "trash_label": "ट्रैश",
+    "bulk_price_current_value": "वर्तमान कीमत: {{value}}",
+    "bulk_price_edit_cta": "बिक्री मूल्य संपादित करें",
+    "bulk_price_modal_title": "बिक्री मूल्य संपादित करें",
+    "bulk_price_error": "फ़िलहाल बिक्री मूल्य अपडेट करने में असमर्थ।",
+    "bulk_price_modal_subtitle": "{{count}} चयनित उत्पाद। एक-एक करके कीमतें संपादित करें, फिर सहेजें।",
+    "bulk_price_offline_queued": "नेटवर्क वापस आते ही {{count}} मूल्य अपडेट सिंक हो जाएंगे।",
+    "bulk_price_partial_error": "कुछ पंक्तियाँ अपडेट नहीं की जा सकीं।",
+    "bulk_stock_current_value": "वर्तमान स्टॉक: {{quantity}}",
+    "bulk_stock_delta_value": "अंतर: {{delta}}",
+    "bulk_stock_edit_cta": "स्टॉक संपादित करें",
+    "bulk_stock_modal_title": "स्टॉक संपादित करें",
+    "bulk_stock_error": "फ़िलहाल स्टॉक संपादित करने में असमर्थ।",
+    "bulk_stock_modal_subtitle": "{{count}} चयनित उत्पाद। वास्तविक स्टॉक दर्ज करें: Stockman केवल अंतर सहेजता है।",
+    "bulk_stock_no_changes": "सहेजने के लिए कोई स्टॉक परिवर्तन नहीं।",
+    "bulk_stock_offline_queued": "नेटवर्क वापस आते ही {{count}} स्टॉक गतिविधि(याँ) सिंक हो जाएंगी।",
+    "bulk_stock_partial_success": "{{updated}} स्टॉक अपडेट हुए। {{failed}} पंक्ति(याँ) विफल रहीं। पहली विफलता: {{name}} - {{error}}",
+    "bulk_stock_success": "{{count}} स्टॉक सफलतापूर्वक अपडेट हुए।",
+    "wac_help": "प्रत्येक स्टॉक प्रविष्टि पर खरीद लागत स्वतः पुनः परिकलित होती है।",
+    "product_type_label": "उत्पाद प्रकार",
+    "product_type_standard": "उत्पाद / व्यंजन",
+    "product_type_raw_material": "सामग्री",
+    "unit_pièce": "नग",
+    "unit_pièces": "नग",
+    "unit_kg": "किग्रा",
+    "unit_g": "ग्राम",
+    "unit_l": "लीटर",
+    "unit_cl": "सेंटीलीटर",
+    "unit_ml": "मिलीलीटर",
+    "unit_m": "मीटर",
+    "unit_m²": "वर्ग मीटर",
+    "unit_m³": "घन मीटर",
+    "unit_paquet": "पैक",
+    "unit_boite": "बॉक्स",
+    "unit_bouteille": "बोतल",
+    "unit_sac": "बैग",
+    "unit_carton": "कार्टन",
+    "unit_palette": "पैलेट",
+    "unit_lot": "बैच",
+    "success_deleted": "उत्पाद हटाया गया।"
   },
   "reminders": {
     "birthdays_desc": "Notification for upcoming customer birthdays",
@@ -3077,7 +3231,14 @@
     "test_push_error": "परीक्षण सूचना नहीं भेजी जा सकी।",
     "test_push_error_title": "परीक्षण पुश विफल",
     "test_push_sent": "एक परीक्षण सूचना भेजी गई।",
-    "test_push_title": "परीक्षण पुश भेजा गया"
+    "test_push_title": "परीक्षण पुश भेजा गया",
+    "tax_title": "VAT / कर",
+    "tax_mode": "मूल्य मोड",
+    "tax_mode_desc": "आपकी कीमतें कैसे दर्ज की जाती हैं?",
+    "tax_mode_ttc": "कर सहित",
+    "tax_mode_ht": "कर रहित",
+    "simple_mode": "सरल मोड",
+    "simple_mode_desc": "नए उपयोगकर्ताओं के लिए सरल इंटरफ़ेस"
   },
   "stock": {
     "reasons": {
@@ -3091,7 +3252,8 @@
       "pos_sale": "POS Sale",
       "inventory_adjustment": "Inventory Adjustment",
       "supplier_reception": "Supplier Reception",
-      "loss_damage": "Loss or Damage"
+      "loss_damage": "Loss or Damage",
+      "sale_cancelled": "बिक्री रद्द की गई"
     }
   },
   "store_selector": {
@@ -3149,7 +3311,8 @@
       "csv_import_export_desc": "Importez votre catalogue depuis un fichier CSV et exportez vos données (produits, ventes, clients) en un clic.",
       "crm_loyalty_desc": "Base clients avec historique d'achats, système de points de fidélité, niveaux Bronze/Argent/Or/Platine, promotions et campagnes marketing.",
       "sms_alerts_desc": "Recevez des alertes automatiques en cas de rupture de stock, produit dormant ou péremption imminente. Notifications push en temps réel.",
-      "support_desc": "Assistance pour résoudre vos problèmes et optimiser votre utilisation de Stockman."
+      "support_desc": "Assistance pour résoudre vos problèmes et optimiser votre utilisation de Stockman.",
+      "web_access": "वेब एक्सेस"
     },
     "free_trial": "मुफ्त परीक्षण",
     "iap_not_available": "इन-ऐप खरीदारी उपलब्ध नहीं है। Mobile Money का उपयोग करें।",
@@ -3242,7 +3405,8 @@
     "trial_remaining_one": "मुफ़्त ट्रायल का {{count}} दिन बाकी",
     "trial_remaining_other": "मुफ़्त ट्रायल के {{count}} दिन बाकी",
     "web_open_error": "सदस्यता प्रबंधन नहीं खुल सका।",
-    "website_benefit": "Website included, basic templates"
+    "website_benefit": "Website included, basic templates",
+    "google_play_test_hint": "Google Play के आंतरिक परीक्षण में, लाइसेंस परीक्षण और परीक्षक सूची में जोड़े गए खाते का उपयोग करें।"
   },
   "supplier": {
     "accept": "स्वीकार करें",
@@ -3325,7 +3489,14 @@
     "tab_messages": "संदेश",
     "tab_orders": "ऑर्डर",
     "tab_settings": "सेटिंग",
-    "write_message": "संदेश लिखें…"
+    "write_message": "संदेश लिखें…",
+    "invoice_status_paid": "भुगतान किया गया",
+    "generate_from_order": "ऑर्डर से बनाएं",
+    "invoice_status_unpaid": "अदत्त",
+    "invoice_status_partial": "आंशिक",
+    "invoice_created": "इनवॉइस बनाया गया",
+    "no_invoiceable_orders": "कोई इनवॉइस योग्य ऑर्डर नहीं",
+    "invoice_client": "ग्राहक"
   },
   "supplier_old": {
     "active_clients": "सक्रिय ग्राहक",
@@ -3544,7 +3715,20 @@
     "share_invite_text": "नमस्ते {{name}}, हमारे ऑर्डर संभालने के लिए आपको Stockman में आमंत्रित करता हूँ। यहाँ साइन अप करें: {{link}}",
     "share_whatsapp": "WhatsApp से साझा करें",
     "suggestion_missing_supplier_desc": "{{product}} से अभी कोई आपूर्तिकर्ता नहीं जुड़ा। ऑर्डर बनाने से पहले उत्पाद रिकॉर्ड खोलकर आपूर्तिकर्ता जोड़ें।",
-    "suggestion_missing_supplier_title": "आपूर्तिकर्ता नहीं"
+    "suggestion_missing_supplier_title": "आपूर्तिकर्ता नहीं",
+    "notifications_title": "सूचनाएं",
+    "invitation_state_none": "अभी तक आमंत्रित नहीं",
+    "invitation_state_sent": "निमंत्रण भेजा गया",
+    "invitation_state_pending_verification": "निमंत्रण स्वीकार किया गया, खाता सत्यापित हो रहा है",
+    "invitation_state_accepted": "आपूर्तिकर्ता जुड़ा हुआ है",
+    "invitation_state_expired": "निमंत्रण समाप्त हो गया, कृपया पुनः भेजें",
+    "invitation_pending_consent": "एक सत्यापित आपूर्तिकर्ता खाता इस रिकॉर्ड से मेल खाता है: उनकी स्वीकृति की प्रतीक्षा है",
+    "invitation_expires": "लिंक {{date}} तक मान्य",
+    "link_requests_title": "लिंक अनुरोध",
+    "link_requests_desc": "इन दुकानदारों ने आपको आपूर्तिकर्ता के रूप में जोड़ा है। अपने खाते में उनके ऑर्डर प्राप्त करने के लिए स्वीकार करें।",
+    "link_request_accept": "लिंक स्वीकार करें",
+    "link_request_decline": "अस्वीकार करें",
+    "no_supplier_linked": "इस उत्पाद से कोई आपूर्तिकर्ता जुड़ा नहीं है। पहले उत्पाद में एक आपूर्तिकर्ता जोड़ें।"
   },
   "tabs": {
     "accounting": "लेखांकन",
@@ -3566,7 +3750,8 @@
     "restaurant": "रेस्टोरेंट",
     "tables": "टेबल",
     "locations": "स्थान",
-    "production": "उत्पादन"
+    "production": "उत्पादन",
+    "projects": "परियोजनाएं"
   },
   "tips": {
     "accounting_01_desc": "Générez des rapports comptables mensuels pour suivre votre rentabilité.",
@@ -3919,7 +4104,8 @@
       "occupied": "भरी हुई",
       "reserved": "आरक्षित",
       "subtitle": "स्थिति आगे बढ़ाने के लिए टेबल पर टैप करें।",
-      "update_error": "टेबल अपडेट नहीं हो सकी।"
+      "update_error": "टेबल अपडेट नहीं हो सकी।",
+      "bill_requested": "बिल मांगा गया"
     },
     "add_dish": "व्यंजन जोड़ें",
     "covers": "मेहमान",
@@ -4011,7 +4197,9 @@
     "title": "बिक्री रजिस्टर",
     "verify": "अखंडता जाँचें",
     "verify_ok": "रजिस्टर सुरक्षित: {{count}} प्रविष्टियाँ जाँचीं, कोई समस्या नहीं।",
-    "verify_problems": "मिली समस्याएँ: {{count}}"
+    "verify_problems": "मिली समस्याएँ: {{count}}",
+    "last_entry": "अंतिम प्रविष्टि",
+    "verifying": "जांच जारी…"
   },
   "planner": {
     "active_items": "सक्रिय आइटम",
@@ -4060,7 +4248,23 @@
     "title_placeholder": "बाद में ढूँढने में मदद मिले तो शीर्षक जोड़ें",
     "untitled_item": "बिना शीर्षक का रिमाइंडर",
     "untitled_note": "बिना शीर्षक का नोट",
-    "updated_label": "अपडेट: {{value}}"
+    "updated_label": "अपडेट: {{value}}",
+    "completed_items": "पूर्ण",
+    "status_completed": "पूर्ण",
+    "channel_in_app": "इन-ऐप",
+    "status_active": "सक्रिय",
+    "subtitle": "व्यक्तिगत नोट्स बनाएं, रिमाइंडर शेड्यूल करें और उन्हें मासिक कैलेंडर में देखें।",
+    "new_item": "नया आइटम",
+    "more_items_count": "+{{count}} और",
+    "clear_day_filter": "दिन फ़िल्टर साफ़ करें",
+    "empty_title": "इस दृश्य में कोई नोट नहीं",
+    "empty_desc": "Stockman के भीतर अपना व्यक्तिगत फ़ॉलो-अप व्यवस्थित करना शुरू करने के लिए एक नोट या रिमाइंडर जोड़ें।",
+    "no_reminder": "कोई रिमाइंडर नहीं",
+    "channel_push": "पुश",
+    "channel_email": "ईमेल",
+    "date_placeholder": "YYYY-MM-DD",
+    "time_placeholder": "HH:MM",
+    "title_required": "शीर्षक आवश्यक है।"
   },
   "production": {
     "actual_output": "वास्तविक उत्पादन मात्रा",
@@ -4188,7 +4392,9 @@
       "stats_description": "आँकड़ों में चुनी गई अवधि के कुल और लंबित ऑर्डर, ऑनलाइन बिक्री राजस्व, औसत ऑर्डर मूल्य, विज़िट और रूपांतरण दर देखें।",
       "stats_title": "ऑनलाइन बिक्री पर नज़र",
       "boxtal_title": "Livraison Boxtal",
-      "boxtal_description": "Ouvrez la rubrique « Livraison » des réglages du site, puis suivez les étapes Boxtal : créez votre compte Boxtal gratuit, activez le paiement différé par prélèvement (obligatoire pour l’API), créez une application API v3 dans l’espace développeur et collez vos clés dans Stockman. Renseignez ensuite votre adresse d’expédition, votre colis habituel, les offres en point relais ou à domicile activées par Stockman et vos frais de livraison, puis activez la livraison. Les frais de transport sont prélevés sur votre compte Boxtal. Pour chaque commande, créez l’étiquette depuis la commande, imprimez-la, déposez le colis et suivez sa livraison ; une étiquette retour peut aussi être créée. À côté de chaque offre, le coût Boxtal HT indicatif par tranche de poids est affiché quand il est public (« tarif Boxtal non public » sinon) ; si vos frais client sont inférieurs au coût estimé d’une offre choisie, un avertissement non bloquant signale la différence à votre charge."
+      "boxtal_description": "Ouvrez la rubrique « Livraison » des réglages du site, puis suivez les étapes Boxtal : créez votre compte Boxtal gratuit, activez le paiement différé par prélèvement (obligatoire pour l’API), créez une application API v3 dans l’espace développeur et collez vos clés dans Stockman. Renseignez ensuite votre adresse d’expédition, votre colis habituel, les offres en point relais ou à domicile activées par Stockman et vos frais de livraison, puis activez la livraison. Les frais de transport sont prélevés sur votre compte Boxtal. Pour chaque commande, créez l’étiquette depuis la commande, imprimez-la, déposez le colis et suivez sa livraison ; une étiquette retour peut aussi être créée. À côté de chaque offre, le coût Boxtal HT indicatif par tranche de poids est affiché quand il est public (« tarif Boxtal non public » sinon) ; si vos frais client sont inférieurs au coût estimé d’une offre choisie, un avertissement non bloquant signale la différence à votre charge.",
+      "stripe_title": "Stripe ऑनलाइन भुगतान",
+      "stripe_description": "यूरो क्षेत्र में स्थित और यूरो में बेचने वाली दुकानों के लिए, भुगतान के अंतर्गत साइट सेटिंग्स खोलें, फिर अपना Stripe Express खाता कनेक्ट करें और अपनी भुगतान विधियाँ चुनें, जिनमें अनिवार्य विधियाँ पहले समूहीकृत हैं (Visa/Mastercard कार्ड, फ़्रांस में फ़्रांसीसी CB नेटवर्क, वॉलेट; बाकी समूह के अनुसार फ़ोल्ड की हुई, SEPA और Klarna वैकल्पिक)। ग्राहकों का पैसा सीधे आपके Stripe खाते में जाता है, Stockman 0% कमीशन लेता है और Stripe उपयोग की गई विधि के अनुसार अपने शुल्क लेता है। भुगतान पुष्टि स्वतः होती है, SEPA डायरेक्ट डेबिट के लिए कभी-कभी कई दिनों की देरी होती है: हाथ से कुछ भी पुष्टि नहीं करनी है, और पुष्टि से पहले शिप न करें। ऑनलाइन भुगतान किए गए ऑर्डर से आप पूरी या आंशिक राशि रिफ़ंड कर सकते हैं; यदि कोई विवाद खुलता है, तो अपने Stripe डैशबोर्ड में उत्तर दें।"
     },
     "finish": "हो गया",
     "help_answer": "कदम बदलने के लिए पीछे वाला तीर या अगला इस्तेमाल करें, या आड़ा स्वाइप करें। लंबे कदम पढ़ने के लिए ऊपर-नीचे स्क्रॉल करें। कभी भी बंद बटन से बाहर निकलें।",
@@ -4247,7 +4453,20 @@
     "failed_description": "ये कार्रवाइयाँ कई कोशिशों के बाद विफल रहीं। ये डिवाइस पर सहेजी हैं और खोएँगी नहीं।",
     "failed_title": "सिंक न हुई कार्रवाइयाँ",
     "pending_count": "{{count}} कार्रवाइयाँ सिंक का इंतज़ार कर रही हैं",
-    "retry_all": "सब फिर से कोशिश करें"
+    "retry_all": "सब फिर से कोशिश करें",
+    "entity_product": "उत्पाद",
+    "entity_stock": "स्टॉक गतिविधि",
+    "entity_supplier": "आपूर्तिकर्ता",
+    "type_delete": "हटाएं",
+    "entity_settings": "सेटिंग्स",
+    "type_create": "बनाएं",
+    "type_update": "अपडेट करें",
+    "entity_sale": "बिक्री",
+    "entity_order": "ऑर्डर",
+    "entity_customer": "ग्राहक",
+    "entity_expense": "खर्च",
+    "entity_alert_rule": "अलर्ट नियम",
+    "entity_notification": "सूचना"
   },
   "trial": {
     "banner": "मुफ़्त ट्रायल के {{days}} दिन बाकी",
@@ -4369,7 +4588,30 @@
     "wallet_expected": "{{wallet}} भुगतान अपेक्षित",
     "wallet_expected_hint": "ग्राहक ने आपका {{wallet}} नंबर और देय राशि देखी।",
     "step_prepare": "तैयारी शुरू",
-    "step_prepare_hint": "जब आप ऑर्डर की तैयारी शुरू करें, तब «तैयारी शुरू» दबाएँ।"
+    "step_prepare_hint": "जब आप ऑर्डर की तैयारी शुरू करें, तब «तैयारी शुरू» दबाएँ।",
+    "stripe_paid": "ऑनलाइन भुगतान किया गया",
+    "stripe_expected": "ऑनलाइन भुगतान अपेक्षित",
+    "stripe_expected_hint": "ग्राहक Stripe के सुरक्षित पेज पर भुगतान करता है। पुष्टि यहाँ स्वतः आ जाएगी: हाथ से कुछ भी पुष्टि करने की आवश्यकता नहीं है।",
+    "stripe_paid_hint": "Stripe द्वारा भुगतान की पुष्टि हो गई। पैसा Stripe के भुगतान शेड्यूल के अनुसार सीधे आपके Stripe खाते में जाता है।",
+    "stripe_refunded_partial": "आंशिक रूप से रिफ़ंड किया गया",
+    "stripe_refunded_partial_hint": "ग्राहक को Stripe के माध्यम से पहले ही {{amount}} रिफ़ंड किया जा चुका है।",
+    "stripe_refunded_partial_remaining_hint": "ग्राहक को Stripe के माध्यम से पहले ही {{amount}} रिफ़ंड किया जा चुका है। {{remaining}} अभी भी रिफ़ंड किया जा सकता है।",
+    "stripe_refunded_full": "पूर्ण रिफ़ंड किया गया",
+    "stripe_refunded_full_hint": "ग्राहक को Stripe के माध्यम से {{amount}} उनकी भुगतान विधि पर वापस रिफ़ंड कर दिया गया।",
+    "stripe_dispute": "विवाद प्रगति पर है",
+    "stripe_dispute_hint": "ग्राहक अपने बैंक के साथ इस भुगतान पर विवाद कर रहा है। Stripe द्वारा दिखाई गई समय-सीमा से पहले अपने साक्ष्य (डिलीवरी प्रमाण, संदेश) के साथ अपने Stripe डैशबोर्ड में उत्तर दें।",
+    "stripe_dispute_review_hint": "ग्राहक अपने बैंक के साथ इस भुगतान पर विवाद कर रहा है। Stripe मामले की समीक्षा कर रहा है: इसे अपने Stripe डैशबोर्ड में फ़ॉलो करें।",
+    "unpaid_ready_stripe": "ग्राहक ने अभी तक ऑनलाइन भुगतान नहीं किया है। फिर भी ऑर्डर को तैयार चिह्नित करें?",
+    "unpaid_ready_stripe_denkma": "ग्राहक ने अभी तक ऑनलाइन भुगतान नहीं किया है। फिर भी Denkma कूरियर का अनुरोध करें?",
+    "step_confirm_stripe_hint": "ग्राहक ने अभी तक ऑनलाइन भुगतान नहीं किया है: Stripe की पुष्टि स्वतः आ जाएगी। केवल तभी पुष्टि करें जब आप भुगतान से पहले ऑर्डर तैयार करने को स्वीकार करते हों।",
+    "reservation_expired": "अवैतनिक समाप्त",
+    "reservation_expired_hint": "भुगतान समय पर नहीं आया: ऑर्डर स्वतः रद्द हो गया और उसका स्टॉक फिर से उपलब्ध है।",
+    "reservation_none": "स्टॉक आरक्षित नहीं",
+    "reservation_none_hint": "इस ऑर्डर के आइटम अभी भी काउंटर पर और दुकान में बेचे जा सकते हैं। ऑर्डर देते ही उन्हें अलग रखने के लिए भुगतान सेटिंग्स में आरक्षण चालू करें।",
+    "reservation_until": "{{when}} तक स्टॉक आरक्षित",
+    "reservation_until_hint": "इस समय-सीमा से पहले पुष्ट भुगतान न होने पर, ऑर्डर रद्द कर दिया जाएगा और स्टॉक वापस बिक्री के लिए उपलब्ध हो जाएगा। इसे अधिक समय तक रखने के लिए ऑर्डर की पुष्टि करें।",
+    "reservation_held": "स्टॉक आरक्षित",
+    "reservation_held_hint": "इस ग्राहक के लिए आइटम अलग रख दिए गए हैं: उन्हें अब काउंटर या दुकान में नहीं बेचा जा सकता, और डिलीवरी पर वे स्थायी रूप से स्टॉक से निकल जाएंगे।"
   },
   "ecommerce_appearance": {
     "abandonner_le_brouillon": "ड्राफ़्ट छोड़ें?",
@@ -4425,7 +4667,30 @@
     "choose_model_message": "आपके टेक्स्ट, लोगो और रंग के साथ ड्राफ़्ट बनता है। सार्वजनिक साइट केवल प्रकाशित करने पर बदलती है।",
     "custom_color_label": "{{label}}: #RRGGBB प्रारूप में कस्टम रंग",
     "preview_model": "{{name}} टेम्पलेट का पूर्वावलोकन",
-    "choose_model": "{{name}} टेम्पलेट चुनें"
+    "choose_model": "{{name}} टेम्पलेट चुनें",
+    "fermer": "बंद करें",
+    "de": "में से",
+    "premium": "प्रीमियम",
+    "bientot_disponible": "जल्द आ रहा है",
+    "pour_votre_commerce": "आपके व्यवसाय के लिए",
+    "tous_les_metiers": "सभी व्यवसाय",
+    "studio_recherche": "कोई व्यवसाय या शैली खोजें",
+    "aucun_modele": "आपकी खोज से कोई टेम्पलेट मेल नहीं खाता।",
+    "apercu_mes_produits": "मेरे उत्पादों के साथ पूर्वावलोकन करें",
+    "couleurs_libres": "मुफ़्त रंग: अपने रंग रखें",
+    "studio_stockman": "Stockman स्टूडियो",
+    "modeles_inclus": "Stockman के साथ शामिल",
+    "modeles_premium": "व्यवसाय के अनुसार प्रीमियम",
+    "inclus": "शामिल",
+    "premium_verrouille": "प्रीमियम लॉक है",
+    "premium_debloque": "प्रीमियम अनलॉक है",
+    "verrouille": "लॉक है",
+    "apercu_avant_achat": "खरीदने से पहले पूर्वावलोकन करें",
+    "studio_premium_aide": "बुनियादी टेम्पलेट शामिल हैं। व्यवसाय के अनुसार प्रीमियम: प्रति प्रकार 5 अलग शैलियाँ, हर टेम्पलेट के लिए मुफ़्त रंग, आपके वास्तविक उत्पादों के साथ पूर्वावलोकन।",
+    "du_brouillon": "ड्राफ़्ट का",
+    "publie": "प्रकाशित",
+    "une_valeur_publiee_n_est_pas": "प्रकाशित मान वर्तमान प्रारूप के अनुकूल नहीं है:",
+    "corrigez_le_champ_concerne_avant_d": ". सहेजने से पहले संबंधित फ़ील्ड को सुधारें।"
   },
   "ecommerce_domain": {
     "ajoutez_chez_votre_fournisseur_les_enregistremen": "Stockman द्वारा बताए गए रिकॉर्ड अपने प्रदाता के पास जोड़ें।",
@@ -4467,7 +4732,32 @@
     "votredomaine_com": "yourdomain.com",
     "remove_old_records": "इन्हीं नामों पर पुराने A, AAAA या CNAME रिकॉर्ड हटाएँ। कुछ प्रदाता छोटे नाम की जगह पूरा नाम (जैसे {{host}}) माँगते हैं।",
     "connecting": "जुड़ रहा है…",
-    "connect_domain": "यह डोमेन जोड़ें"
+    "connect_domain": "यह डोमेन जोड़ें",
+    "saving": "सहेजा जा रहा है...",
+    "modifier_le_prefixe": "अपना दुकान उपसर्ग बदलें",
+    "modifier": "बदलें",
+    "prefix_help": "यह आपके Stockman पते की शुरुआत है। पुराना पता 90 दिनों तक नए पते पर रीडायरेक्ट करेगा। हर 30 दिनों में एक बदलाव।",
+    "prefix_change_warning": "पुराना पता 90 दिनों तक नए पते पर रीडायरेक्ट करेगा। आप 30 दिनों में फिर से उपसर्ग बदल सकते हैं।",
+    "prefix_preview": "नया पता: https://{{prefix}}.stockman.pro",
+    "prefix_locked_until": "आप {{date}} से उपसर्ग बदल सकते हैं।",
+    "prefix_updated": "दुकान उपसर्ग अपडेट किया गया।",
+    "prefix_update_failed": "फ़िलहाल उपसर्ग बदलने में असमर्थ।",
+    "supprimez_les_anciens_enregistrements_a_aaaa": "इन्हीं नामों पर पुराने A, AAAA या CNAME रिकॉर्ड हटाएं। कुछ प्रदाता पूरा नाम मांगते हैं (उदाहरण के लिए",
+    "au_lieu_du_nom_court": ") छोटे नाम के बजाय।",
+    "purchase_title": "अभी तक कोई डोमेन नहीं? यहाँ अपना खरीदें",
+    "purchase_help": "आपके नाम पर डोमेन, स्वचालित कनेक्शन और HTTPS। खरीदने से पहले नवीनीकरण मूल्य दिखाया जाता है।",
+    "purchase_name": "वांछित डोमेन नाम",
+    "purchase_search": "मेरा डोमेन खोजें",
+    "purchase_searching": "खोजा जा रहा है...",
+    "purchase_not_open": "आपके देश के लिए डोमेन खोज अभी खुली नहीं है।",
+    "purchase_search_failed": "खोज अभी अनुपलब्ध है।",
+    "purchase_validation_sent": "सत्यापन के लिए अनुरोध भेजा गया, कोई भुगतान नहीं लिया गया।",
+    "purchase_failed": "खरीद शुरू नहीं हो सकी। कोई राशि नहीं काटी गई।",
+    "purchase_price": "रजिस्ट्रार लागत {{cost}} + सेवा शुल्क {{fee}} = {{total}} / वर्ष · नवीनीकरण {{renewal}} / वर्ष",
+    "purchase_validation_note": " · सहायक दस्तावेज़ आवश्यक, स्वीकृति से पहले कोई भुगतान नहीं",
+    "purchase_request_validation": "सत्यापन का अनुरोध करें",
+    "purchase_buy": "खरीदें",
+    "purchase_taken": "पहले से लिया जा चुका है"
   },
   "ecommerce_media": {
     "annuler": "रद्द करें",
@@ -4489,7 +4779,11 @@
     "utilisee_sur_le_site": " · साइट पर इस्तेमाल",
     "library_usage": "साइट लाइब्रेरी: {{limit}} में से {{count}} चित्र।",
     "library_usage_one": "साइट लाइब्रेरी: {{limit}} में से {{count}} चित्र।",
-    "library_usage_other": "साइट लाइब्रेरी: {{limit}} में से {{count}} चित्र।"
+    "library_usage_other": "साइट लाइब्रेरी: {{limit}} में से {{count}} चित्र।",
+    "bibliotheque_du_site": "साइट लाइब्रेरी:",
+    "image": "छवि",
+    "sur": "में से",
+    "possibles": "संभव।"
   },
   "ecommerce_payment": {
     "accepter_le_paiement_a_la_livraison": "डिलीवरी पर भुगतान स्वीकार करें",
@@ -4511,7 +4805,11 @@
     "votre_numero_orange_money": "आपका Orange Money नंबर",
     "votre_numero_orange_money_77_123": "आपका Orange Money नंबर: 77 123 45 67",
     "votre_numero_wave": "आपका Wave नंबर",
-    "votre_numero_wave_77_123_45": "आपका Wave नंबर: 77 123 45 67"
+    "votre_numero_wave_77_123_45": "आपका Wave नंबर: 77 123 45 67",
+    "reserver_le_stock_des_la_commande": "ऑर्डर देते ही स्टॉक आरक्षित करें",
+    "les_articles_sont_mis_de_cote": "ग्राहक द्वारा ऑर्डर करते ही आइटम अलग रख दिए जाते हैं: उन्हें अब काउंटर पर या दुकान में नहीं बेचा जा सकता।",
+    "delai_de_paiement_heures": "रद्दीकरण से पहले भुगतान की समय-सीमा (घंटे)",
+    "passe_ce_delai_sans_paiement": "पुष्ट भुगतान के बिना इस देरी के बाद, ऑर्डर रद्द हो जाता है और स्टॉक वापस बिक्री के लिए उपलब्ध हो जाता है। डिलीवरी पर भुगतान, ग्राहक द्वारा घोषित भुगतान और आपके द्वारा पुष्ट किए गए ऑर्डर कभी समाप्त नहीं होते। Stripe के साथ, समय-सीमा अधिकतम 2 घंटे है।"
   },
   "ecommerce_overview": {
     "chargement_des_statistiques_e_com": "ऑनलाइन दुकान के आँकड़े लोड हो रहे हैं",
@@ -4731,7 +5029,18 @@
     "ota_error": "त्रुटि: {{message}}।",
     "ota_check": "अपडेट खोजें",
     "contact_count_one": "4 में से {{count}} भरा",
-    "contact_count_other": "4 में से {{count}} भरे"
+    "contact_count_other": "4 में से {{count}} भरे",
+    "seo_titre": "Google शीर्षक",
+    "seo_description": "Google विवरण",
+    "afficher_nombre_pieces_stock": "स्टॉक में आइटम की संख्या दिखाएं",
+    "nombre_pieces_stock_description": "बंद: ग्राहकों को सटीक संख्या के बिना केवल “उपलब्ध” दिखाई देता है।",
+    "stock_affiche": "स्टॉक प्रदर्शित",
+    "stock_masque": "स्टॉक छिपा हुआ",
+    "referencement_google": "Google रैंकिंग",
+    "seo_automatique": "आपकी दुकान से स्वचालित शीर्षक और विवरण",
+    "seo_explication": "यह शीर्षक और विवरण Google पर और आपकी दुकान के WhatsApp/Facebook पूर्वावलोकन में दिखाई देता है। अपनी दुकान का नाम और स्वागत टेक्स्ट स्वतः उपयोग करने के लिए खाली छोड़ दें। प्रत्येक प्रकाशित उत्पाद का भी उसकी कीमत और उपलब्धता के साथ अपना अनुक्रमित पेज होता है।",
+    "seo_titre_placeholder": "मेरी दुकान का नाम",
+    "seo_description_placeholder": "ऑनलाइन कैटलॉग, अद्यतन कीमतें और उपलब्धता, ऑनलाइन ऑर्डर।"
   },
   "tabs_layout": {
     "aucun_ajout_au_panier_sur_la": "इस अवधि में कार्ट में कुछ नहीं जोड़ा गया।",
@@ -4785,7 +5094,9 @@
     "in_cart": "कार्ट में x{{qty}}",
     "recognized_count": "{{count}} उत्पाद पहचाने गए",
     "recognized_count_one": "{{count}} उत्पाद पहचाना गया",
-    "recognized_count_other": "{{count}} उत्पाद पहचाने गए"
+    "recognized_count_other": "{{count}} उत्पाद पहचाने गए",
+    "dans_le_panier": "कार्ट में",
+    "produit_s_reconnu_s": "पहचाने गए उत्पाद"
   },
   "crm_screen": {
     "1_client_ou_mouvement_de_compte": "1 ग्राहक या खाता गतिविधि सिंक का इंतज़ार कर रही है।",
@@ -4831,7 +5142,9 @@
     "location_note": "उत्पाद जानकारी से स्थान अपडेट हुआ",
     "supplier_unlink_failed": "{{name}} को हटाया नहीं जा सका।",
     "supplier_link_failed": "{{name}} को जोड़ा नहीं जा सका।",
-    "supplier_update_failed": "{{name}} अपडेट नहीं हो सका।"
+    "supplier_update_failed": "{{name}} अपडेट नहीं हो सका।",
+    "prix_et_stock_geres_au": "कीमत और स्टॉक का प्रबंधन यहां किया जाता है:",
+    "minimum_conseille": ". अनुशंसित न्यूनतम:"
   },
   "dashboard_screen": {
     "du_ca": "राजस्व का %",
@@ -4872,7 +5185,9 @@
     "cash_invalid_date": "अमान्य तारीख: DD/MM/YYYY प्रारूप इस्तेमाल करें।",
     "cash_save_error": "प्रारंभिक शेष सहेजा नहीं जा सका।",
     "cash_delete": "प्रारंभिक शेष हटाएँ",
-    "cash_delete_confirm": "नया प्रारंभिक शेष दर्ज होने तक उपलब्ध पैसे का अनुमान नहीं लगाया जाएगा।"
+    "cash_delete_confirm": "नया प्रारंभिक शेष दर्ज होने तक उपलब्ध पैसे का अनुमान नहीं लगाया जाएगा।",
+    "facture_s_et": "इनवॉइस और",
+    "depense_s_attendent_encore_la_synchronisation": "खर्च अभी भी सिंक होने की प्रतीक्षा में हैं। ऊपर दिए गए कुल योग अंतिम पुष्टि किए गए कैश के हैं।"
   },
   "alerts_screen": {
     "annuler": "रद्द करें",
@@ -5111,7 +5426,9 @@
     "access_phase_notice": "आपका खाता अभी {{phase}} चरण में है। आप डेटा खोए बिना ऐप चलाते रह सकते हैं, फिर जल्द से जल्द भुगतान करें।",
     "phase_grace": "छूट",
     "phase_restricted": "सीमित",
-    "phase_read_only": "केवल पढ़ने"
+    "phase_read_only": "केवल पढ़ने",
+    "votre_compte_est_actuellement_en_phase": "आपका खाता वर्तमान में इस चरण में है:",
+    "vous_pouvez_continuer_a_utiliser_l": ". आप अपना डेटा खोए बिना ऐप का उपयोग जारी रख सकते हैं, और फिर जल्द से जल्द भुगतान पूरा कर सकते हैं।"
   },
   "offline_banner": {
     "offline": "ऑफ़लाइन मोड",
@@ -6170,6 +6487,10 @@
       "s6": {
         "t": "सप्लायर इनवॉइस",
         "d": "खरीद इतिहास को साफ़ रखने और क्या प्राप्त हुआ या भुगतान किया गया इसे आसानी से खोजने के लिए सप्लायर या ऑर्डर से जुड़ा इनवॉइस जोड़ें।"
+      },
+      "s7": {
+        "t": "साझा ऋण",
+        "d": "हर ऑर्डर दोनों पक्षों में एक ही ऋण दिखाता है: इनवॉइस, देय तिथि, भुगतान की गई राशि, उपयोग किए गए क्रेडिट नोट और शेष राशि। प्रत्येक आंशिक भुगतान को उसकी राशि और विधि के साथ दर्ज करें, या सटीक शेष राशि की पुष्टि करके ऑर्डर को भुगतान किया गया चिह्नित करें। Wave और Orange Money केवल सेनेगल में उपलब्ध हैं, यदि आपूर्तिकर्ता ने अपने खाते कॉन्फ़िगर किए हों। इकाई मूल्य केवल दूसरे पक्ष की दर्ज सहमति से ही बदलता है, शिपिंग और चालान से पहले।"
       }
     },
     "onlineOrders": {
@@ -6947,6 +7268,10 @@
       "f14": {
         "t": "Stockman Academy (प्रमाणपत्र प्रशिक्षण)",
         "d": "दुकान प्रबंधन के 5 व्यावहारिक मॉड्यूल (कैटलॉग और मार्जिन, कैश काउंटर, स्टॉक और औसत लागत, ग्राहक और उधार, लाभप्रदता और नकदी प्रवाह) पूरे करें, अपनी दुकान में वास्तविक मिशन पूरा करें और ऑनलाइन सत्यापित होने वाले QR कोड के साथ PDF प्रमाणपत्र पाने के लिए समयबद्ध परीक्षा पास करें। Starter, Pro और Enterprise में उपलब्ध।"
+      },
+      "f15": {
+        "t": "ग्राहक खाते और उत्पाद समीक्षाएं",
+        "d": "ऑनलाइन स्टोर सेटिंग्स में, “ग्राहक खाते और समीक्षाएं” चरण: आपके ग्राहक बिना पासवर्ड के ईमेल कोड से आपके स्टोर में साइन इन करते हैं, और अपने ऑर्डर, पते व पसंदीदा पाते हैं। वे आपके उत्पादों पर समीक्षा (1 से 5 स्टार) छोड़ सकते हैं; आपकी स्वीकृति के बिना कोई समीक्षा प्रकाशित नहीं होती, सिवाय सत्यापित खरीद (डिलीवर किया गया ऑर्डर) के यदि आप उनके लिए स्वचालित प्रकाशन सक्षम करते हैं। आप समीक्षाओं को सत्यापित खरीद तक सीमित भी कर सकते हैं, किसी समीक्षा पर सार्वजनिक उत्तर दे सकते हैं, किसी समीक्षा को अप्रकाशित कर सकते हैं, या ग्राहक खातों और समीक्षाओं को बंद कर सकते हैं। समीक्षाओं में आपके ग्राहकों के ईमेल पते कभी नहीं दिखाए जाते।"
       }
     },
     "subscription": {
@@ -7092,7 +7417,22 @@
     "setup_missing": "Éléments encore attendus par le serveur : {{items}}",
     "state_not_connected": "Connectez votre compte Boxtal",
     "state_not_connected_desc": "Suivez les quatre étapes ci-dessous : la connexion prend quelques minutes.",
-    "loading": "Chargement de la livraison Boxtal…"
+    "loading": "Chargement de la livraison Boxtal…",
+    "sandbox_pilot_note": "पायलट मोड: केवल टेस्ट (सैंडबॉक्स) कनेक्शन, कोई वास्तविक लेबल नहीं बनाया जाएगा।",
+    "summary_title": "आपकी सेटिंग्स का सारांश",
+    "summary_selected": "{{relay}} पिकअप पॉइंट · {{home}} होम डिलीवरी",
+    "summary_none": "अभी तक कोई ऑफ़र चयनित नहीं",
+    "category_search": "कोई श्रेणी खोजें (कपड़े, किताबें…)",
+    "category_more": "{{count}} और श्रेणियाँ: उन्हें देखने के लिए अपनी खोज को और सटीक करें।",
+    "category_none": "इस खोज से कोई श्रेणी मेल नहीं खाती।",
+    "offers_selected_count": "{{selected}}/{{total}} चयनित",
+    "offers_locked_show": "Stockman द्वारा सक्षम न किए गए {{count}} ऑफ़र दिखाएं",
+    "offers_locked_hide": "उन ऑफ़र को छिपाएं जो सक्षम नहीं हैं",
+    "costs_selected_only": "आपके चयनित ऑफ़र की लागतें",
+    "costs_show_all": "Stockman द्वारा सक्षम सभी ऑफ़र दिखाएं",
+    "costs_show_selected": "केवल अपने चयनित ऑफ़र दिखाएं",
+    "section_open": "खोलें",
+    "section_close": "संकुचित करें"
   },
   "boxtal_ship": {
     "title": "Livraison Boxtal",
@@ -7131,7 +7471,8 @@
     "cancelled": "L’expédition Boxtal est annulée.",
     "label_created": "Étiquette Boxtal créée : imprimez-la et déposez le colis.",
     "return_created": "Étiquette retour Boxtal créée.",
-    "open_link_error": "Impossible d’ouvrir ce lien pour le moment."
+    "open_link_error": "Impossible d’ouvrir ce lien pour le moment.",
+    "customer_tracking_email": "ग्राहक को ईमेल द्वारा ट्रैकिंग नंबर और लिंक प्राप्त होता है।"
   },
   "boxtal_shipping": {
     "relay_point": "Point relais : {{name}}",
@@ -7151,5 +7492,399 @@
     "state_cancelled": "Expédition annulée",
     "state_exception": "Incident de livraison : vérifiez le suivi",
     "state_returned": "Colis retourné"
+  },
+  "collections_policies": {
+    "saving": "सहेजा जा रहा है...",
+    "step_title": "संग्रह और नीतियाँ",
+    "step_summary": "वैकल्पिक · उपयोगी हो तो बनाएं",
+    "loading": "संग्रह और नीतियाँ लोड हो रही हैं...",
+    "load_error": "संग्रह और नीतियाँ लोड नहीं हो सकीं।",
+    "save_error": "सहेजा नहीं जा सका। अपना कनेक्शन जांचें और पुनः प्रयास करें।",
+    "collections_title": "संग्रह",
+    "collections_summary": "{{count}} संग्रह, {{enabled}} प्रदर्शित",
+    "collections_none": "कोई संग्रह नहीं",
+    "collections_help": "संग्रह आपकी दुकान के मेनू में ग्राहकों के लिए उत्पादों को समूहीकृत करता है (उदा. नए आगमन, प्रचार)। यह श्रेणी नहीं है: श्रेणी आपके स्टॉक में उत्पाद को वर्गीकृत करती है; संग्रह में चुने हुए उत्पाद या पूरी श्रेणियाँ शामिल हो सकती हैं।",
+    "add_collection": "संग्रह जोड़ें",
+    "remove_collection": "संग्रह हटाएं",
+    "collection_untitled": "शीर्षकहीन संग्रह",
+    "collection_summary": "{{products}} उत्पाद · {{categories}} श्रेणी(याँ) · {{template}} टेम्पलेट",
+    "collection_enabled": "दुकान में प्रदर्शित",
+    "policy_enabled": "दुकान में प्रदर्शित",
+    "collection_disabled": "छिपा हुआ",
+    "title": "शीर्षक",
+    "slug": "पेज पता (स्लग)",
+    "slug_help": "बिना मात्राओं/एक्सेंट के छोटे अक्षर, अंक और डैश। यह संग्रह के पते में दिखाई देता है।",
+    "description": "विवरण",
+    "image_url": "छवि (URL)",
+    "image_help": "किसी छवि का Https पता। पहले उत्पाद फ़ोटो का उपयोग करने के लिए खाली छोड़ दें।",
+    "seo_title": "Google शीर्षक",
+    "seo_description": "Google विवरण",
+    "template": "पेज टेम्पलेट",
+    "template_default": "डिफ़ॉल्ट",
+    "template_alternate": "वैकल्पिक",
+    "template_help": "टेम्पलेट विज़ुअल साइट संपादक (संग्रह और उत्पाद पेज) में तैयार किए जाते हैं।",
+    "move_up": "ऊपर ले जाएं",
+    "move_down": "नीचे ले जाएं",
+    "products": "हाथ से चुने गए उत्पाद",
+    "products_help": "कोई उत्पाद खोजें और उसे जोड़ने या हटाने के लिए टैप करें। नीचे दिया गया क्रम प्रदर्शन क्रम है।",
+    "product_search": "उत्पाद खोजें",
+    "product_search_placeholder": "उत्पाद का नाम",
+    "no_product_found": "इस खोज के लिए कोई उत्पाद नहीं मिला।",
+    "selected_products": "संग्रह में उत्पाद ({{count}})",
+    "no_selected_product": "कोई उत्पाद नहीं चुना गया: संग्रह नीचे दी गई श्रेणियों का भी अनुसरण कर सकता है।",
+    "remove_product": "उत्पाद हटाएं",
+    "categories": "पूरी श्रेणियाँ",
+    "categories_help": "इन श्रेणियों का प्रत्येक उत्पाद स्वतः संग्रह में जुड़ जाता है।",
+    "no_category": "कैटलॉग में अभी तक कोई श्रेणी नहीं।",
+    "save_collections": "संग्रह सहेजें",
+    "collections_saved": "संग्रह सहेजे गए।",
+    "problem_title": "सहेजने से पहले प्रत्येक संग्रह को एक शीर्षक दें।",
+    "problem_slug": "संग्रह का पता अमान्य है: बिना एक्सेंट के छोटे अक्षर, अंक और डैश उपयोग करें।",
+    "problem_slug_taken": "दो संग्रह एक ही पते का उपयोग कर रहे हैं। उनमें से एक को बदलें।",
+    "problem_image_url": "संग्रह की छवि एक पूर्ण http या https पता होनी चाहिए, या खाली रहनी चाहिए।",
+    "policies_title": "नीति पेज",
+    "policies_summary": "{{count}} पेज प्रदर्शित",
+    "policies_none": "कोई पेज प्रदर्शित नहीं",
+    "policies_help": "जब पेज सक्षम होता है तो दुकान के फ़ुटर में दिखाया जाता है। अपना स्वयं का टेक्स्ट लिखें।",
+    "policy_terms": "बिक्री की शर्तें",
+    "policy_privacy": "गोपनीयता",
+    "policy_returns": "वापसी और रिफ़ंड",
+    "policy_shipping": "शिपिंग",
+    "policy_legal": "कानूनी सूचना",
+    "policy_contact": "हमसे संपर्क करें",
+    "policy_starter": "मार्गदर्शक प्रश्नों से शुरू करें",
+    "policy_starter_help": "अपने देश और व्यापार के लिए अपनी शर्तों के साथ पूरे करने हेतु प्रश्न। यह कानूनी पाठ नहीं है: इसे दिखाने से पहले समीक्षा करें और अनुकूलित करें।",
+    "policy_title": "प्रदर्शित शीर्षक",
+    "policy_body": "पेज टेक्स्ट",
+    "policy_updated": "अंतिम अद्यतन: {{date}}",
+    "save_policies": "नीतियाँ सहेजें",
+    "policies_saved": "नीति पेज सहेजे गए।",
+    "product_template": "उत्पाद पेज टेम्पलेट",
+    "product_template_help": "ऑनलाइन दुकान उत्पाद पेज: डिफ़ॉल्ट या वैकल्पिक टेम्पलेट, विज़ुअल साइट संपादक में तैयार किया गया।"
+  },
+  "shipping_promos": {
+    "saving": "सहेजा जा रहा है…",
+    "address": "पता",
+    "loading": "लोड हो रहा है…",
+    "load_error": "शिपिंग और प्रचार लोड नहीं हो सके।",
+    "save_error": "सहेजा नहीं जा सका।",
+    "shipping_title": "दुकान शिपिंग (ज़ोन, पिकअप, स्थानीय)",
+    "shipping_summary_on": "चालू · {{zones}} ज़ोन, {{rates}} दर(दरें)",
+    "off": "बंद",
+    "none": "कोई नहीं",
+    "shipping_enabled": "ग्राहकों को मेरी अपनी शिपिंग प्रदान करें",
+    "shipping_help": "देश, क्षेत्र, शहर या पिन कोड उपसर्ग के अनुसार ज़ोन: सबसे विशिष्ट ज़ोन प्राथमिकता पाता है (देश से पहले पिन कोड और शहर)। फ्लैट, वजन-आधारित (प्रत्येक उत्पाद पर दर्ज वजन) या कार्ट-आधारित दरें। मुफ़्त शिपिंग तभी लागू होती है जब आप कोई सीमा दर्ज करते हैं। Boxtal और Denkma के साथ काम करता है: ग्राहक चुनता है।",
+    "zone_name": "ज़ोन का नाम",
+    "remove_zone": "ज़ोन हटाएं",
+    "countries": "देश (कोड, अल्पविराम से अलग)",
+    "regions": "क्षेत्र",
+    "cities": "शहर",
+    "postal_prefixes": "पिन कोड उपसर्ग",
+    "rate_name": "दर का नाम",
+    "rate_kind": "दर प्रकार",
+    "kind_flat": "फ्लैट दर",
+    "kind_weight": "वजन के अनुसार",
+    "kind_cart": "कार्ट राशि के अनुसार",
+    "remove_rate": "दर हटाएं",
+    "price": "कीमत",
+    "free_over": "मुफ़्त शिपिंग इससे अधिक पर (खाली: कभी नहीं)",
+    "min_weight": "न्यूनतम वजन (किग्रा)",
+    "max_weight": "अधिकतम वजन (किग्रा)",
+    "min_cart": "न्यूनतम कार्ट",
+    "min_subtotal": "न्यूनतम कार्ट",
+    "max_cart": "अधिकतम कार्ट",
+    "estimate": "डिलीवरी अनुमान (मुक्त टेक्स्ट)",
+    "rate_enabled": "सक्रिय",
+    "add_rate": "दर जोड़ें",
+    "add_zone": "ज़ोन जोड़ें",
+    "pickup": "दुकान से पिकअप",
+    "local": "स्थानीय डिलीवरी",
+    "display_name": "ग्राहकों को दिखाया जाने वाला नाम",
+    "fee": "शुल्क (मुफ़्त होने पर 0)",
+    "instructions": "निर्देश",
+    "save_shipping": "शिपिंग सहेजें",
+    "shipping_saved": "शिपिंग सहेजी गई।",
+    "promotions_title": "प्रचार और छूट कोड",
+    "promotions_summary": "{{count}} प्रचार",
+    "promotions_help": "कोड या स्वचालित छूट (सीमा, मात्रा)। सर्वर तिथियाँ, सीमाएं और संयोजन जांचता है: डिफ़ॉल्ट रूप से कोई प्रचार अन्य के साथ नहीं जुड़ता, अनुमति देने के लिए “संयोज्य” पर टिक करें। तुलनात्मक कीमत उत्पाद पेज पर दर्ज की जाती है।",
+    "promo_title": "ग्राहकों को दिखाया जाने वाला शीर्षक",
+    "remove_promotion": "प्रचार हटाएं",
+    "promo_kind": "छूट प्रकार",
+    "promo_percent": "प्रतिशत",
+    "promo_fixed": "निश्चित राशि",
+    "promo_free_shipping": "मुफ़्त शिपिंग",
+    "percent": "प्रतिशत (%)",
+    "amount": "राशि",
+    "automatic": "स्वचालित (बिना कोड)",
+    "code": "छूट कोड",
+    "starts_at": "प्रारंभ (ISO तिथि, खाली: अभी)",
+    "ends_at": "समाप्ति (ISO तिथि, खाली: कोई समाप्ति नहीं)",
+    "min_quantity": "न्यूनतम मात्रा",
+    "usage_limit_total": "कुल उपयोग सीमा",
+    "usage_limit_customer": "प्रति ग्राहक सीमा",
+    "product_ids": "संबंधित उत्पाद (ID, खाली: सभी)",
+    "category_ids": "संबंधित श्रेणियाँ (ID, खाली: सभी)",
+    "combinable": "अन्य प्रचारों के साथ संयोज्य",
+    "usage_count": "{{count}} बार उपयोग किया गया",
+    "add_promotion": "प्रचार जोड़ें",
+    "save_promotions": "प्रचार सहेजें",
+    "promotions_saved": "प्रचार सहेजे गए।",
+    "stats_title": "ट्रैकिंग",
+    "stats_line": "{{orders}} ऑर्डर, प्रचार के साथ {{promoOrders}}, कुल छूट {{discount}}, औसत कार्ट {{average}}, प्रचार के साथ औसत कार्ट {{averagePromo}}।"
+  },
+  "stripe_connect": {
+    "cancel": "रद्द करें",
+    "disconnect_confirm": "डिस्कनेक्ट करें",
+    "retry": "पुनः प्रयास करें",
+    "title": "ऑनलाइन भुगतान (Stripe)",
+    "disconnect_title": "Stripe को डिस्कनेक्ट करें?",
+    "open_dashboard": "मेरा Stripe डैशबोर्ड खोलें",
+    "test_pilot_note": "पायलट मोड: केवल Stripe टेस्ट-मोड कनेक्शन, कोई वास्तविक भुगतान नहीं लिया जा सकता।",
+    "test_pilot_not_configured_title": "टेस्ट पायलट मोड: Stripe टेस्ट कुंजी गायब है",
+    "state_test_pilot_not_configured": "टेस्ट पायलट मोड: Stripe टेस्ट कुंजी गायब है",
+    "test_pilot_not_configured_text": "यह दुकान Stripe टेस्ट पायलट के लिए अधिकृत है, लेकिन Stockman सर्वर पर Stripe टेस्ट कुंजी अभी तक कॉन्फ़िगर नहीं की गई है। Stockman से संपर्क करें: पायलट मोड में कोई वास्तविक भुगतान संभव नहीं होगा।",
+    "state_test_pilot_not_configured_desc": "यह दुकान Stripe टेस्ट पायलट के लिए अधिकृत है, लेकिन Stockman सर्वर पर Stripe टेस्ट कुंजी अभी तक कॉन्फ़िगर नहीं की गई है। Stockman से संपर्क करें: पायलट मोड में कोई वास्तविक भुगतान संभव नहीं होगा।",
+    "state_test_pilot_account": "Stripe टेस्ट खाता (पायलट)",
+    "state_test_pilot_account_desc": "यह Stripe खाता पायलट के दौरान बनाया गया एक टेस्ट खाता है: यह वास्तविक भुगतान नहीं ले सकता। अपने ग्राहकों को ऑनलाइन भुगतान देने के लिए वास्तविक Stripe खाता कनेक्ट करें।",
+    "state_live_account_exists": "वास्तविक Stripe खाता पहले से कनेक्ट है",
+    "state_live_account_exists_desc": "इस दुकान के लिए एक वास्तविक Stripe खाता पहले से मौजूद है: टेस्ट पायलट मोड इसे बदल नहीं सकता।",
+    "methods_title": "आपके ग्राहकों को दी जाने वाली भुगतान विधियाँ",
+    "methods_hint": "चुनें कि आपके ग्राहक Stripe भुगतान पेज पर कौन-सी विधियाँ देखते हैं। Stripe प्रत्येक विधि के शुल्क आपकी कमाई से काटता है; Stockman 0% लेता है।",
+    "methods_summary": "आपके ग्राहकों के लिए सक्षम: {{methods}}",
+    "group_essentials": "अनिवार्य",
+    "group_deferred": "किश्तें या विलंबित भुगतान",
+    "group_bank": "बैंक ट्रांसफ़र और डायरेक्ट डेबिट",
+    "group_local": "अन्य देशों की स्थानीय विधियाँ",
+    "group_other": "अन्य विधियाँ",
+    "method_label_card": "बैंक कार्ड (Visa, Mastercard…)",
+    "method_label_cartes_bancaires": "Cartes Bancaires (फ़्रांसीसी CB नेटवर्क)",
+    "method_help_card": "Visa, Mastercard और अन्य अंतर्राष्ट्रीय कार्ड।",
+    "method_help_cartes_bancaires": "फ़्रांसीसी नेटवर्क: अधिकांश फ़्रांसीसी कार्ड में CB और Visa या Mastercard दोनों होते हैं, और ग्राहक चेकआउट पर नेटवर्क चुनता है। Stripe कम CB शुल्क का वादा नहीं करता।",
+    "method_country": "देश: {{country}}",
+    "open_dashboard_shop": "मेरा Stripe स्थान खोलें — {{shop}}",
+    "dashboard_choose_hint": "Stripe हेडर प्लेटफ़ॉर्म के रूप में Stockman दिखाता है: यह फिर भी आपकी दुकान का ही स्थान है। यदि Stripe आपसे खाता चुनने को कहे, तो अपनी दुकान चुनें, Stockman नहीं।",
+    "methods_loading": "आपकी भुगतान विधियाँ लोड हो रही हैं…",
+    "methods_error": "फ़िलहाल आपकी भुगतान विधियाँ लोड नहीं हो सकीं।",
+    "methods_save_error": "फ़िलहाल इस भुगतान विधि को बदला नहीं जा सका।",
+    "method_enabled": "अब यह भुगतान विधि आपके ग्राहकों को दी जा रही है।",
+    "method_disabled": "अब यह भुगतान विधि आपके ग्राहकों को नहीं दी जा रही है।",
+    "method_locked": "प्लेटफ़ॉर्म स्तर पर सेट, यहाँ बदला नहीं जा सकता।",
+    "method_platform_disabled": "Stockman द्वारा अक्षम।",
+    "method_pending": "चालू किया गया, Stripe सक्रियण की प्रतीक्षा में: आपके ग्राहक इसे अभी नहीं देख रहे हैं।",
+    "method_warning_sepa_debit": "पुष्टि में कई दिन लगते हैं: Stripe की पुष्टि के बाद ही ऑर्डर “भुगतान किया गया” बनता है, और बाद में भी डेबिट अस्वीकार किया जा सकता है। पुष्टि से पहले शिप न करें।",
+    "method_warning_klarna": "Klarna की लागत कार्ड से बहुत अधिक है: Stripe हर ऑर्डर से इसके शुल्क काटता है। इसे तभी चालू करें जब आपके ग्राहक इसकी मांग करें।",
+    "state_platform_disabled": "जल्द आ रहा है",
+    "state_not_configured": "जल्द आ रहा है",
+    "subtitle": "आपके ग्राहक Stripe के सुरक्षित पेज पर ऑनलाइन भुगतान करते हैं। पैसा सीधे आपके Stripe खाते में जाता है: Stockman इसे कभी प्राप्त नहीं करता और 0% कमीशन लेता है। Stripe प्रत्येक लेनदेन पर अपना भुगतान शुल्क लेता है।",
+    "responsibility": "रिफ़ंड और विवाद (ग्राहक के बैंक के साथ चार्जबैक) आपकी ज़िम्मेदारी बने रहते हैं, ठीक वैसे ही जैसे आपके अपने कार्ड टर्मिनल के साथ होता है। आप Stockman से रिफ़ंड और अपने Stripe डैशबोर्ड में विवाद संभालते हैं।",
+    "loading": "आपकी Stripe स्थिति लोड हो रही है…",
+    "load_error": "फ़िलहाल आपके Stripe खाते की स्थिति लोड नहीं की जा सकी।",
+    "refresh": "स्थिति रिफ़्रेश करें",
+    "opening": "खुल रहा है…",
+    "test_mode": "Stripe टेस्ट मोड: कोई वास्तविक भुगतान नहीं लिया जा सकता।",
+    "read_only": "आप यह स्थिति देख सकते हैं, लेकिन केवल दुकान व्यवस्थापक ही ऑनलाइन भुगतान बदल सकता है।",
+    "state_not_eligible": "इस दुकान के लिए उपलब्ध नहीं",
+    "state_not_eligible_desc": "Stripe ऑनलाइन भुगतान यूरो क्षेत्र में स्थित उन दुकानों के लिए उपलब्ध हैं जो यूरो में बेचती हैं। आपकी दुकान अभी इन शर्तों को पूरा नहीं करती है।",
+    "state_platform_disabled_desc": "Stockman में ऑनलाइन भुगतान अभी चालू नहीं किए गए हैं। जैसे ही ये खुलेंगे, हर प्लान पर यहाँ उपलब्ध कराए जाएंगे।",
+    "state_not_configured_desc": "Stockman की ओर से ऑनलाइन भुगतान सेट अप किए जा रहे हैं। कृपया कुछ समय बाद वापस आएं।",
+    "state_not_connected": "Stripe खाता कनेक्ट नहीं है",
+    "state_not_connected_desc": "अपने ग्राहकों को ऑनलाइन भुगतान देने के लिए अपना Stripe Express खाता बनाएं, या अपनी दुकान का खाता फिर से शुरू करें। साइन-अप Stripe की सुरक्षित साइट पर होता है, जो आपकी पहचान और बैंक विवरण सत्यापित करेगी।",
+    "state_disconnected": "Stripe खाता डिस्कनेक्ट है",
+    "state_disconnected_desc": "अब आपके ग्राहकों को ऑनलाइन भुगतान नहीं दिया जाता। आप जब चाहें अपना Stripe खाता पुनः कनेक्ट कर सकते हैं।",
+    "state_closed": "Stripe खाता बंद है",
+    "state_closed_desc": "Stripe रिपोर्ट करता है कि यह खाता बंद है। अब इस खाते के साथ ऑनलाइन भुगतान की पेशकश नहीं की जा सकती।",
+    "state_rejected": "Stripe द्वारा खाता अस्वीकृत",
+    "state_rejected_desc": "Stripe ने ऑनलाइन भुगतान के लिए इस खाते को अस्वीकार कर दिया है। कारण और अपने विकल्प देखने के लिए अपना Stripe डैशबोर्ड खोलें।",
+    "state_unsupported": "ऑनलाइन भुगतान समर्थित नहीं",
+    "state_unsupported_desc": "Stripe इस खाते के लिए ऑनलाइन भुगतान का समर्थन नहीं करता। अधिक जानने के लिए अपना Stripe डैशबोर्ड खोलें।",
+    "state_action_required": "Stripe पर कार्रवाई आवश्यक",
+    "state_action_required_desc": "Stripe आपसे जानकारी या दस्तावेज़ों की प्रतीक्षा कर रहा है। तब तक, ऑनलाइन भुगतान अवरुद्ध रहते हैं।",
+    "state_restricted": "Stripe द्वारा खाता प्रतिबंधित",
+    "state_restricted_desc": "Stripe ने इस खाते को प्रतिबंधित कर दिया है: ऑनलाइन भुगतान अवरुद्ध हैं। क्या मांगा जा रहा है यह देखने के लिए अपना Stripe डैशबोर्ड खोलें।",
+    "state_onboarding_incomplete": "साइन-अप पूरा करना बाकी",
+    "state_onboarding_incomplete_desc": "आपका Stripe साइन-अप पूरा नहीं हुआ है। ऑनलाइन भुगतान लेने के लिए जहाँ छोड़ा था वहीं से जारी रखें।",
+    "state_verification_pending": "Stripe पर सत्यापन प्रगति पर",
+    "state_verification_pending_desc": "Stripe आपकी जानकारी सत्यापित कर रहा है। सत्यापन पूरा होने के बाद, आपके ग्राहकों को ऑनलाइन भुगतान दिया जा सकता है।",
+    "state_disabled_by_merchant": "ऑनलाइन भुगतान बंद हैं",
+    "state_disabled_by_merchant_desc": "आपका Stripe खाता तैयार है, लेकिन आपने ऑनलाइन भुगतान बंद कर दिए हैं: आपके ग्राहक उन्हें आपकी दुकान में नहीं देखते।",
+    "state_active": "ऑनलाइन भुगतान सक्रिय",
+    "state_active_desc": "आपके ग्राहक ऑनलाइन भुगतान कर सकते हैं। यह यूरो क्षेत्र में आपकी दुकान में दी जाने वाली पहली भुगतान विधि है।",
+    "state_pending": "Stripe खाता सेट अप किया जा रहा है",
+    "state_pending_desc": "आपका Stripe खाता सेट अप किया जा रहा है। कुछ क्षण बाद स्थिति रिफ़्रेश करें।",
+    "connect": "मेरा Stripe खाता बनाएं या कनेक्ट करें",
+    "continue_onboarding": "मेरा Stripe साइन-अप जारी रखें",
+    "enable_label": "ऑनलाइन भुगतान उपलब्ध कराएं",
+    "enable_hint": "जब यह चालू होता है, तो आपके ग्राहक आपकी दुकान में सबसे पहले ऑनलाइन भुगतान देखते हैं।",
+    "enabled_on": "अब आपके ग्राहकों को ऑनलाइन भुगतान दिया जा रहा है।",
+    "enabled_off": "अब आपके ग्राहकों को ऑनलाइन भुगतान नहीं दिया जा रहा है।",
+    "disconnect": "Stockman से Stripe डिस्कनेक्ट करें",
+    "disconnect_desc": "आपके ग्राहक अब आपकी दुकान में ऑनलाइन भुगतान नहीं कर पाएंगे। आपका Stripe खाता खुला रहता है और आपका पैसा वहीं रहता है: डिस्कनेक्ट करने से आपका Stripe खाता बंद नहीं होता और न ही प्राप्त भुगतान या प्रगति पर चल रहे रिफ़ंड और विवाद रद्द होते हैं।",
+    "disconnected": "Stockman से Stripe डिस्कनेक्ट हो गया है। आपका Stripe खाता खुला रहता है।",
+    "account_error": "फ़िलहाल Stripe खाता बनाया या पुनः शुरू नहीं किया जा सका।",
+    "open_error": "फ़िलहाल Stripe पेज नहीं खोला जा सका।",
+    "save_error": "फ़िलहाल यह सेटिंग सहेजी नहीं जा सकी।",
+    "disconnect_error": "फ़िलहाल Stripe को डिस्कनेक्ट नहीं किया जा सका।",
+    "sync_error": "Stripe के साथ अंतिम जांच विफल रही: दिखाई गई स्थिति पुरानी हो सकती है। स्थिति रिफ़्रेश करें।",
+    "payouts_active": "आपके बैंक में पेआउट: सक्रिय।",
+    "payouts_pending": "आपके बैंक में पेआउट: Stripe की स्वीकृति की प्रतीक्षा में।"
+  },
+  "stripe_refund": {
+    "cancel": "रद्द करें",
+    "invalid_amount": "यूरो में राशि दर्ज करें, अधिकतम दो दशमलव स्थानों के साथ, उदाहरण के लिए 12.34।",
+    "button": "Stripe के माध्यम से रिफ़ंड करें",
+    "amount_label": "रिफ़ंड की जाने वाली राशि (यूरो में)",
+    "confirm_button": "{{amount}} रिफ़ंड करें",
+    "stay": "वापस",
+    "title": "ग्राहक को रिफ़ंड करें",
+    "desc": "रिफ़ंड आपके Stripe खाते से निकलता है और उनके बैंक की समय-सीमा के अनुसार ग्राहक के कार्ड पर वापस जाता है। Stockman रिफ़ंड पर कोई कमीशन नहीं लेता; मूल लेनदेन पर Stripe के शुल्क आमतौर पर वापस नहीं किए जाते।",
+    "paid": "ऑनलाइन भुगतान किया गया: {{amount}}",
+    "already_refunded": "पहले से रिफ़ंड किया गया: {{amount}}",
+    "remaining": "अभी भी रिफ़ंड योग्य: {{amount}}",
+    "amount_placeholder": "उदा. 12.34",
+    "shortcut_remaining": "जो शेष है वह सब ({{amount}})",
+    "shortcut_total": "कुल भुगतान किया गया ({{amount}})",
+    "exceeds": "यह राशि अभी भी रिफ़ंड की जा सकने वाली राशि ({{amount}}) से अधिक है।",
+    "confirm_title": "रिफ़ंड की पुष्टि करें?",
+    "confirm_desc": "आप अपने Stripe खाते से ग्राहक को उनकी भुगतान विधि पर {{amount}} रिफ़ंड करने जा रहे हैं। इसे पूर्ववत नहीं किया जा सकता।",
+    "processing": "रिफ़ंड प्रगति पर…",
+    "success": "Stripe के माध्यम से {{amount}} का रिफ़ंड भेजा गया। ग्राहक को अपने बैंक की समय-सीमा के अनुसार अपनी भुगतान विधि पर यह दिखाई देगा।",
+    "error": "रिफ़ंड पूरा नहीं हो सका। आप पुनः प्रयास कर सकते हैं: दोहरे रिफ़ंड के जोखिम के बिना वही प्रयास पुनः शुरू किया जाएगा।",
+    "cancel_blocked_title": "ऑर्डर का ऑनलाइन भुगतान किया गया",
+    "cancel_blocked_desc": "इस ऑर्डर का भुगतान ऑनलाइन किया गया था। इसे रद्द करने से पहले Stripe के माध्यम से ग्राहक को पूरा रिफ़ंड करें, अन्यथा उन्होंने उस ऑर्डर के लिए भुगतान किया होगा जो अब मौजूद नहीं है।",
+    "cancel_blocked_refund": "पहले रिफ़ंड करें"
+  },
+  "customer_accounts": {
+    "pending": "लंबित",
+    "all": "सभी",
+    "rejected": "अस्वीकृत",
+    "title": "ग्राहक खाते और समीक्षाएं",
+    "summary": "ईमेल-कोड साइन-इन, ऑर्डर, पते, मॉडरेटेड समीक्षाएं",
+    "enabled": "ग्राहक खाते",
+    "reviews_enabled": "उत्पाद समीक्षाएं",
+    "reviews_require_verified": "समीक्षाएं केवल सत्यापित खरीद तक सीमित",
+    "reviews_auto_approve_verified": "सत्यापित खरीद को स्वतः प्रकाशित करें",
+    "save_settings": "सेटिंग्स सहेजें",
+    "settings_saved": "ग्राहक खाता और समीक्षा सेटिंग्स सहेजी गईं।",
+    "approved": "प्रकाशित",
+    "verified_purchase": "सत्यापित खरीद",
+    "approve": "स्वीकृत करें और प्रकाशित करें",
+    "reject": "अस्वीकार करें",
+    "unpublish": "दुकान से हटाएं",
+    "reply": "इस समीक्षा पर सार्वजनिक रूप से उत्तर दें",
+    "save_reply": "उत्तर सहेजें",
+    "no_reviews": "इस सूची में कोई समीक्षा नहीं।"
+  },
+  "ai_connections": {
+    "intro_cards": "आप पहले से जिस AI सहायक का उपयोग करते हैं उसे कनेक्ट करें। यह आपकी चुनी हुई अनुमतियों के साथ केवल एक दुकान पर काम करेगा। इसके साथ कोई पासवर्ड या भुगतान कुंजी साझा नहीं की जाती, और आप इसे कभी भी डिस्कनेक्ट कर सकते हैं।",
+    "closed_note_cards": "Stockman पर AI कनेक्शन अभी खुले नहीं हैं: प्रोडक्शन जांच के बाद कनेक्ट बटन चालू हो जाएंगे।",
+    "connected": "कनेक्टेड",
+    "not_connected": "कनेक्ट नहीं है",
+    "connect": "कनेक्ट करें",
+    "connect_another": "दूसरी दुकान कनेक्ट करें",
+    "disconnect": "डिस्कनेक्ट करें",
+    "disconnect_title": "{{client}} को डिस्कनेक्ट करें?",
+    "disconnected": "AI कनेक्शन डिस्कनेक्ट हो गया।",
+    "permissions": "अनुमतियाँ: {{list}}",
+    "permissions_label": "अनुमतियाँ",
+    "claude_use": "Claude से अपने उत्पाद, स्टॉक और बिक्री देखने और आपके बदलाव तैयार करने के लिए कहें।",
+    "chatgpt_use": "ChatGPT से अपने उत्पाद, स्टॉक और बिक्री देखने और आपके बदलाव तैयार करने के लिए कहें।",
+    "other_name": "अन्य AI",
+    "other_use": "किसी अन्य AI सहायक के लिए, या यदि आपकी मदद करने वाला व्यक्ति तकनीकी पता मांगता है।",
+    "claude_step1": "नीचे दिए गए बटन का उपयोग करें: हम Stockman पता कॉपी करते हैं और Claude खोलते हैं। Claude में, Add चुनें, फिर Custom connector चुनें।",
+    "claude_step2": "पता पेस्ट करें, कनेक्टर का नाम “Stockman” रखें, Claude द्वारा पहचानी गई सेटिंग्स को बनाए रखें (यदि Claude पूछे कि यह अपनी पहचान कैसे करे, तो “Register automatically” चुनें), फिर Add और Connect करें।",
+    "claude_step3": "Stockman खुलता है: अपनी दुकान और दी गई अनुमतियाँ चुनें, फिर अधिकृत करें। यहाँ वापस आएं और Claude कार्ड “कनेक्टेड” दिखाएगा।",
+    "claude_note": "निःशुल्क Claude खाता: केवल एक कस्टम कनेक्टर। Team या Enterprise खाता: किसी संगठन स्वामी को पहले Stockman जोड़ना होगा, फिर आप कनेक्ट कर सकते हैं।",
+    "chatgpt_step1": "नीचे दिए गए बटन का उपयोग करें: हम Stockman पता कॉपी करते हैं और वेब पर ChatGPT खोलते हैं। Plugins खोलें, + चुनें, फिर “Add custom MCP server” चुनें।",
+    "chatgpt_step2": "इसे “Stockman” नाम दें, “Server URL” में पता पेस्ट करें, अपने Stockman खाते (OAuth) से साइन-इन बनाए रखें, ChatGPT की चेतावनी स्वीकार करें, फिर “Create as a plugin” चुनें।",
+    "chatgpt_step3": "Stockman खुलता है: अपनी दुकान और दी गई अनुमतियाँ चुनें, फिर अधिकृत करें। यहाँ वापस आएं और ChatGPT कार्ड “कनेक्टेड” दिखाएगा।",
+    "chatgpt_note": "ChatGPT यह कनेक्शन केवल वेब पर स्वीकार करता है, अपने मोबाइल ऐप में नहीं। आपके ChatGPT खाते के आधार पर यह केवल-पठन (Pro) हो सकता है या व्यवस्थापकों (Business, Enterprise) तक सीमित हो सकता है; यदि “Add custom MCP server” दिखाई नहीं देता है, तो आपका खाता इसकी अनुमति नहीं देता।",
+    "other_step": "नीचे दिया गया पता अपने AI सहायक को दें। यह आपको दुकान और दी गई अनुमतियाँ चुनने के लिए Stockman पर भेजेगा।",
+    "guide_open_claude": "पता कॉपी करें और Claude खोलें",
+    "guide_open_chatgpt": "पता कॉपी करें और ChatGPT खोलें",
+    "copied_open": "Stockman पता कॉपी हो गया: खुलने वाले पेज में इसे पेस्ट करें।",
+    "advanced_address": "कनेक्टर पता (उन्नत उपयोगकर्ता)",
+    "api_note": "उन सहायकों के लिए समतुल्य API जो MCP नहीं समझते: GET /api/ai-connector/tools और POST /api/ai-connector/tools/{tool}, उसी अधिकृत Stockman खाते के साथ।",
+    "refresh_after": "हो गया, कनेक्शन जांचें",
+    "revoked_list": "डिस्कनेक्ट किए गए कनेक्शन",
+    "title": "AI कनेक्शन",
+    "description": "Claude या किसी अन्य AI क्लाइंट को अलग-अलग पढ़ने और लिखने की अनुमतियों के साथ केवल एक दुकान पर काम करने की अनुमति दें।",
+    "action_hint": "किसी भी समय तुरंत निरस्त करें।",
+    "loading": "AI कनेक्शन लोड हो रहे हैं…",
+    "load_error": "AI कनेक्शन अभी अनुपलब्ध हैं।",
+    "retry": "पुनः प्रयास करें",
+    "open": "Stockman द्वारा कनेक्टर खोला गया",
+    "closed": "Stockman द्वारा कनेक्टर अभी तक नहीं खोला गया",
+    "intro": "यह पता अपने AI क्लाइंट, उदाहरण के लिए Claude को दें। यह आपसे दुकान और दी गई अनुमतियाँ चुनने के लिए कहेगा। इसके साथ कोई पासवर्ड या भुगतान कुंजी साझा नहीं की जाती।",
+    "copy": "कॉपी करें",
+    "copied": "कनेक्टर पता कॉपी किया गया।",
+    "copy_error": "कॉपी विफल: पता मैन्युअल रूप से चुनें।",
+    "closed_note": "पता तैयार है, लेकिन कोई AI क्लाइंट अभी कनेक्ट नहीं हो सकता। प्रोडक्शन जांच के बाद Stockman इसे खोलेगा।",
+    "connections": "स्वीकृत कनेक्शन",
+    "none": "आपकी दुकान से कोई AI क्लाइंट कनेक्ट नहीं है।",
+    "active": "सक्रिय",
+    "revoked_status": "निरस्त",
+    "created": "{{date}} को बनाया गया",
+    "last_used": "अंतिम कॉल: {{date}}",
+    "this_store": "यह दुकान",
+    "revoke": "निरस्त करें",
+    "revoke_title": "क्या इस AI कनेक्शन को निरस्त करें?",
+    "revoke_message": "{{client}} अब {{store}} को एक्सेस नहीं कर पाएगा। निरस्तीकरण तुरंत लागू होता है।",
+    "revoked": "AI कनेक्शन निरस्त कर दिया गया।",
+    "revoke_error": "निरस्तीकरण विफल रहा।",
+    "activity": "नवीनतम कॉल",
+    "no_activity": "अभी तक कोई कॉल नहीं।",
+    "write": "लिखें",
+    "success": "सफल",
+    "denied": "अस्वीकृत",
+    "failed": "विफल",
+    "login_title": "Stockman में साइन इन करें",
+    "login_text": "दुकान के मालिक या व्यवस्थापक खाते से साइन इन करें। इसके बाद आप इस प्राधिकरण अनुरोध पर लौट आएंगे।",
+    "login": "साइन इन करें",
+    "consent_title": "किसी AI क्लाइंट को अधिकृत करें",
+    "consent_load_error": "प्राधिकरण अनुरोध पढ़ा नहीं जा सका।",
+    "consent_error": "प्राधिकरण विफल रहा।",
+    "client": "एक AI क्लाइंट",
+    "consent_heading": "{{client}} आपकी दुकान तक पहुंच का अनुरोध कर रहा है",
+    "consent_intro": "दुकान और दी गई अनुमतियाँ चुनें। आप सेटिंग्स, सुरक्षा, AI कनेक्शन में जाकर किसी भी समय इस कनेक्शन को निरस्त कर सकते हैं। कोई पासवर्ड या भुगतान कुंजी साझा नहीं की जाएगी।",
+    "store": "अधिकृत दुकान",
+    "scopes": "अनुरोधित अनुमतियाँ",
+    "write_scope": "लिखना: AI क्लाइंट को हर बदलाव से पहले आपकी पुष्टि लेनी होगी।",
+    "read_scope": "केवल पढ़ने के लिए।",
+    "unavailable_scope": "इस दुकान के लिए अनुपलब्ध।",
+    "refuse": "मना करें",
+    "authorize": "अधिकृत करें",
+    "redirect_note": "आपकी पसंद के बाद, आपको यहां वापस भेजा जाएगा: {{url}}",
+    "share": "साझा करें"
+  },
+  "staff": {
+    "module_kitchen": "👨‍🍳 रसोई / KDS"
+  },
+  "supplier_experience": {
+    "onboarding_title": "शुरुआत करना",
+    "onboarding_progress": "{{total}} में से {{done}} चरण",
+    "onboarding_done": "आपका आपूर्तिकर्ता स्थान तैयार है।",
+    "actions_title": "अभी करने के लिए",
+    "delivery_title": "डिलीवरी",
+    "delivery_address": "डिलीवरी पता",
+    "delivery_phone": "डिलीवरी फ़ोन",
+    "delivery_contact": "डिलीवरी संपर्क",
+    "delivery_missing": "पूरा करने के लिए: {{fields}}। दुकानदार से डिलीवरी विवरण निर्दिष्ट करने के लिए कहें।",
+    "next_step": "अगला चरण",
+    "old_pending_badge": "{{days}} दिन(दिनों) से प्रतीक्षा में",
+    "photo_label": "उत्पाद फ़ोटो (छवि लिंक)",
+    "photo_hint": "उत्पाद की फ़ोटो का लिंक पेस्ट करें ताकि दुकानदार उसे पहचान सके।",
+    "catalog_essentials": "ज़रूरी जानकारी: नाम, FCFA में कीमत, स्टॉक, इकाई और फ़ोटो। बाकी वैकल्पिक है।",
+    "settings_essentials": "ज़रूरी जानकारी: कंपनी का नाम, फ़ोन, शहर और सेनेगल में डिलीवरी क्षेत्र। कीमतें FCFA में।",
+    "senegal_fcfa": "सेनेगल · कीमतें FCFA में",
+    "purchase_order_send": "क्रय आदेश भेजें",
+    "purchase_order_title": "क्रय आदेश",
+    "duplicates_title": "संभावित डुप्लिकेट",
+    "duplicates_merge": "एक ही रिकॉर्ड में मर्ज करें",
+    "duplicates_merged": "रिकॉर्ड मर्ज हुए: एकल आपूर्तिकर्ता रिकॉर्ड रखा गया।",
+    "messages_title": "संदेश",
+    "import_title": "कैटलॉग आयात करें",
+    "invoices_title": "इनवॉइस",
+    "settings_title": "सेटिंग्स",
+    "edit_supplier": "आपूर्तिकर्ता रिकॉर्ड संपादित करें"
   }
 }

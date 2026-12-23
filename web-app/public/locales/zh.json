@@ -100,7 +100,58 @@
     "title": "财务",
     "total_expenses": "总支出",
     "total_expenses_kpi": "总支出",
-    "total_revenue_kpi": "总营收"
+    "total_revenue_kpi": "总营收",
+    "sale_status_cancelled": "已取消",
+    "view_overview": "概览",
+    "view_physical": "线下门店",
+    "channel_physical": "线下门店",
+    "view_ecommerce": "电子商务",
+    "channel_ecommerce": "电子商务",
+    "view_treasury": "现金流",
+    "treasury_title": "现金流",
+    "channels_title": "按渠道划分",
+    "channels_subtitle": "已完成销售的营业额。电子商务仅统计已送达订单，不含配送费。",
+    "channels_bar_label": "各渠道占营业额的比例",
+    "channel_detail": "{{count}} 笔销售 · 毛利 {{margin}}",
+    "orders_count": "{{count}} 笔订单",
+    "ecommerce_flow_title": "线上订单流转",
+    "ecommerce_flow_subtitle": "已排除取消的订单。Denkma 配送费绝不计入营业额。",
+    "ecommerce_ordered": "已下单",
+    "ecommerce_delivered": "已送达（营业额）",
+    "ecommerce_collected": "已收款",
+    "treasury_collected": "已收款",
+    "ecommerce_to_collect": "待收款",
+    "ecommerce_open": "进行中",
+    "info_ecommerce_collected": "统计期内已送达线上订单实际收到的款项。尚未结清的赊销不计入。",
+    "info_ecommerce_open": "已下单但尚未送达或取消的订单（无论下单日期）。一旦送达即计入营业额。",
+    "info_ecommerce_cancelled": "统计期内已取消或被拒绝的订单。不计入营业额，也不计入其他卡片统计。",
+    "info_delivery_transit": "统计期内客户支付的 Denkma 配送费。这笔款项需转付给 Denkma，不属于您的营业额。已取消的 Denkma 配送不计入。",
+    "ecommerce_cancelled": "已取消或拒绝",
+    "delivery_transit": "在途代收配送费",
+    "delivery_transit_hint": "客户已支付、需转付给 Denkma 的费用",
+    "treasury_subtitle": "统计期内实际收到的款项、未结应收账款以及需转付的配送费。",
+    "treasury_collected_hint": "销售额：{{sales}} · 欠款回款：{{repayments}}",
+    "treasury_receivables": "客户应收账款",
+    "treasury_receivables_hint": "{{customers}} 位客户 · 含电子商务：{{ecommerce}}（{{orders}} 笔订单）",
+    "treasury_transit_hint": "{{count}} 笔订单 · 需转付给 Denkma，不计入营业额",
+    "treasury_by_method": "按支付方式统计已收款销售",
+    "treasury_no_payment": "本期内暂无已收款记录。",
+    "treasury_credit_sales": "本期赊销金额：{{amount}}",
+    "physical_note": "店内（收银台）已收款销售。支出与库存损耗不按渠道拆分：请在“概览”中查看。",
+    "payment_online": "在线支付",
+    "confirm_delete_expense": "确认删除这笔支出吗？此操作无法撤销。",
+    "cat_rent": "房租",
+    "cat_salaries": "工资",
+    "cat_transport": "交通",
+    "cat_utilities": "水电费",
+    "cat_purchases": "采购",
+    "cat_other": "其他",
+    "cancel_sale": "取消销售",
+    "cancel_sale_confirm": "确认取消这笔销售并恢复库存吗？",
+    "cancel_sale_error": "暂时无法取消这笔销售。",
+    "cancelling_sale": "正在取消...",
+    "sale_status_completed": "已完成",
+    "cancelled_on": "已于 {{date}} 取消"
   },
   "activity": {
     "no_activity": "未记录任何活动",
@@ -276,7 +327,10 @@
       }
     },
     "voice_to_text_error": "Unable to transcribe audio",
-    "voice_to_text_prompt": "Transcribe exactly what this person says. Main language is {lang_name}. Answer ONLY with the transcription."
+    "voice_to_text_prompt": "Transcribe exactly what this person says. Main language is {lang_name}. Answer ONLY with the transcription.",
+    "chat_welcome": "您好！我是您的 Stockman AI 助手。欢迎随时向我咨询库存、销售、会计或门店运营问题。",
+    "chat_welcome_restaurant": "您好！我是您的 Stockman 餐饮助手。我可以协助处理菜品、配方、后厨流程、桌台、预订和前厅服务。",
+    "chat_welcome_sector": "您好！我是服务于{{sector}}行业的 Stockman 助手。我可以协助您管理产品、销售、库存和日常决策。"
   },
   "alerts": {
     "ai_anomaly_detection": "人工智能异常检测",
@@ -549,7 +603,13 @@
     "weeks_ago": "{{count}} 周前",
     "years_ago": "{{count}} 年前",
     "yes": "是",
-    "yesterday": "昨天"
+    "yesterday": "昨天",
+    "unsaved_changes_title": "有未保存的更改",
+    "general": "常规",
+    "search_placeholder": "搜索...",
+    "unsaved_changes_message": "您有未保存的更改，确定不保存直接离开吗？",
+    "leave_without_saving": "不保存并离开",
+    "stay": "留下"
   },
   "crm": {
     "active_30d": "活跃 (30天)",
@@ -695,7 +755,11 @@
     "whatsapp_campaign": "WhatsApp 营销",
     "whatsapp_campaign_title": "新 WhatsApp 营销活动",
     "whatsapp_default_msg": "您好 {{name}}，我们为您准备了优惠！",
-    "yesterday": "昨天"
+    "yesterday": "昨天",
+    "cancel_payment": "取消",
+    "payment_cancelled": "已成功取消付款",
+    "confirm_cancel_payment": "确认取消这笔 {{amount}} 的付款吗？客户欠款将恢复。",
+    "cancel_payment_error": "取消付款时出错"
   },
   "dashboard": {
     "abc_analysis": "ABC Analysis (Priorities)",
@@ -821,7 +885,23 @@
     "widget_reorder": "Réapprovisionnement",
     "widget_smart_reminders": "Rappels intelligents",
     "widget_stock_chart": "Évolution valeur stock",
-    "widget_stock_status": "Statut des stocks"
+    "widget_stock_status": "Statut des stocks",
+    "restaurant_confirmed": "已确认",
+    "restaurant_arrived": "已到店",
+    "restaurant_guide_welcome_title": "欢迎来到餐厅控制台",
+    "restaurant_guide_welcome_content": "在一处统一掌控营业服务、就餐人数、后厨流转与预订情况。",
+    "restaurant_guide_kpi_title": "营业关键指标",
+    "restaurant_guide_kpi_content": "随时关注当日营业额、服务客数、平均客单价及占用桌台。",
+    "restaurant_guide_sales_title": "营业高峰时段",
+    "restaurant_guide_sales_content": "分时段营业额有助于识别客流高峰并更合理地安排排班。",
+    "restaurant_guide_reservations_title": "预订与餐厅大堂",
+    "restaurant_guide_reservations_content": "开餐前查看今日预订情况及后厨工作负荷。",
+    "restaurant_no_service": "暂无营业记录。",
+    "restaurant_top_dishes": "今日热门菜品",
+    "restaurant_no_dishes": "今日暂未售出菜品。",
+    "restaurant_reservations": "今日预订",
+    "restaurant_no_reservations": "今日暂无预订安排。",
+    "restaurant_covers": "{{count}} 位客人"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -899,6 +979,26 @@
       "q12": {
         "q": "忠诚度计划如何运作？",
         "a": "在“设置 > 忠诚度”中启用该程序。定义积分比例（例如：固定金额对应 1 积分）。积分在每次销售时累积，客户会自动提升等级。"
+      },
+      "q18_service_settings": {
+        "q": "如何在餐饮模式中配置服务规则、后厨工位和菜品配方卡？",
+        "a": "在“设置 > 服务设置”（网页端和移动端）中，店主可配置服务模式（堂食、吧台、混合）、自动打包、橙色/红色超时阈值、统一后厨工位（同步用于菜单和 KDS）、缺货处理方式（提醒或拦截）、结账后的桌台状态以及取消与折扣的店长 PIN 码保护。包含原料的菜品配方卡可在网页端和移动端创建和编辑，且账单拆分方式（均摊、按菜品或自由金额）在移动端和网页端完全一致。"
+      },
+      "q18_kds_tables": {
+        "question": "如何管理沽清菜品（86）、后厨重做提醒和桌台账单？",
+        "answer": "在餐厅前厅界面（移动端和网页端），直接点击或轻触桌台即可在收银台打开对应订单。已占用桌台会显示负责服务员，并可在清台前切换为“已请求买单”状态。在后厨屏幕（KDS）上，“86”按钮可立即将菜品标记为沽清并拦截收银台点单；“已出餐”标签页中的“撤回”按钮可在误操作时将工单重新退回制作中。"
+      },
+      "q18_restaurant_ui": {
+        "question": "餐饮模式下的服务、管理、菜单和原料页面是如何组织的？",
+        "answer": "导航栏会根据您的服务模式（堂食桌台、吧台或混合模式）自动适配：前厅服务页面（大堂、吧台/收银、后厨、预订）集中提供快捷入口，与管理空间（仪表盘、会计、团队、设置）相互分离。在收银台，订单行会显示其状态（待发送或制作中），并隐藏零售工具（条码扫描器）。在“菜单与原料”中，专用标签页分别管理菜品/饮品（支持一键切换 86 沽清）、原料/原材料和配方卡。"
+      },
+      "q18_z_closure_food_cost": {
+        "question": "如何进行开班收银、交班结账（Z 报表）以及跟踪食材成本率（Food Cost %）？",
+        "answer": "在“会计”标签页（移动端和网页端）中，输入初始备用金即可开启班次（午市、晚市或全天）。营业期间，X 报表会实时显示营业额、就餐人数、食材成本率（Food Cost %）、按支付方式（现金、Wave、Orange Money、银行卡、挂账）的明细以及小费、折扣和取消记录。营业结束时，输入钱箱清点现金即可生成不可篡改的 Z 结账单（Z-AAAA-0001）并自动计算现金溢缺。餐饮门店同样启用不可篡改的税务流水账，且费用支持餐饮专用类别（采购与原料、燃气、工资与兼职、损耗/破损、外卖佣金、Wave/OM 手续费）。"
+      },
+      "q18_service_flow": {
+        "question": "如何在移动端进行现金找零收款、使用 Wave 支付或退回后厨单行菜品？",
+        "answer": "在移动端餐厅模式下，账单顶部横幅会持续显示桌号、就餐人数和渠道（堂食、外带或外送）。点击“现金”按钮会打开带 FCFA 快捷面额按钮（整数刚好、2 000、5 000、10 000、20 000）的计算器，并在确认前显示应找零金额。“移动支付”按钮支持 Wave、Orange Money 二维码及其他运营商。在后厨（KDS）中，轻触已标记为“已出餐”的单行菜品即可立即将其退回制作中，而不影响整张工单的其他菜品。在“预订”中，备注直接可见，系统仅显示与当前状态相关的按钮，点击电话号码即可一键拨号或打开 WhatsApp。"
       }
     },
     "faq_title": "常见问题",
@@ -1223,6 +1323,25 @@
           "t": "筛选与历史",
           "d": "按状态（待处理、已确认、已发货、已送达）或按期间筛选以查找您的订单。"
         }
+      },
+      "planner": {
+        "title": "笔记、日历与提醒",
+        "f1": {
+          "t": "个人笔记",
+          "d": "每位企业版用户都有专属的个人笔记和提醒，同事无法查看您的个人内容。"
+        },
+        "f2": {
+          "t": "月度日历",
+          "d": "日历会高亮标记含有一条或多条提醒的日期。轻触某一天即可立即筛选当天列表。"
+        },
+        "f3": {
+          "t": "提醒渠道",
+          "d": "选择通过应用内、手机推送、电子邮件或同时通过多种渠道接收提醒。"
+        },
+        "f4": {
+          "t": "任务跟进",
+          "d": "将事项标记为已完成，如后续需要再次处理可随时重新打开。"
+        }
       }
     },
     "modules_title": "按模块划分的功能",
@@ -1477,7 +1596,40 @@
     "updated_at": "更新于",
     "validate_receipt": "确认收货",
     "validate_reception": "确认收货",
-    "view_detailed_history": "查看详细历史记录"
+    "view_detailed_history": "查看详细历史记录",
+    "online_title": "客户订单",
+    "online_subtitle": "来自您线上商城的订单。供应商采购订单请在“供应商”页面查看。",
+    "cancel_order_confirm": "确认取消此订单吗？",
+    "stripe_refund_amount_invalid": "请输入欧元金额，最多两位小数，例如 12.34。",
+    "stripe_refund_amount_too_high": "该金额超过了当前仍可退款的上限（{{remaining}}）。",
+    "stripe_refund_pending": "正在通过 Stripe 处理 {{amount}} 退款。客户将在其发卡银行规定时间内收到款项。",
+    "stripe_refund_done": "Stripe 已将 {{amount}} 退款原路退回至客户支付账户。",
+    "stripe_refund_error": "Stripe 无法处理该笔退款。请检查订单后重试。",
+    "stripe_card_title": "在线支付 (Stripe)",
+    "stripe_paid_amount": "客户已支付：{{amount}}",
+    "stripe_refunded_amount": "已退款：{{amount}}",
+    "stripe_refund_remaining": "仍可退款：{{amount}}",
+    "stripe_refunded_full_note": "该订单已全额原路退回至客户支付账户。",
+    "stripe_dispute_label": "Stripe 争议：{{status}}",
+    "stripe_dispute_action": "请在截止日期前登录您的 Stripe 控制台提交证据。",
+    "stripe_cancel_blocked_note": "在通过 Stripe 向客户全额退款之前，无法取消此订单。",
+    "stripe_refund_button": "通过 Stripe 退款",
+    "stripe_refund_title": "通过 Stripe 退款",
+    "stripe_refund_intro": "资金将通过 Stripe 直接原路退回客户支付方式。退款一旦发出便无法撤销。",
+    "stripe_paid_label": "线上已付",
+    "stripe_already_refunded_label": "已退款",
+    "stripe_remaining_label": "仍可退款",
+    "stripe_refund_amount_label": "退款金额（欧元）",
+    "stripe_refund_all": "全额退款",
+    "stripe_refund_amount_hint_total": "留空则退还全额款项。",
+    "stripe_refund_amount_hint": "如需部分退款（例如退还单件商品），请修改金额。",
+    "stripe_refund_reason_label": "原因",
+    "stripe_refund_reason_customer": "客户要求退款",
+    "stripe_refund_reason_duplicate": "重复付款",
+    "stripe_refund_reason_fraudulent": "欺诈交易",
+    "stripe_refund_submit_total": "全额退款（{{amount}}）",
+    "stripe_refund_submit": "退款 {{amount}}",
+    "stripe_refund_submit_total_plain": "全额退款"
   },
   "pin": {
     "confirm_title": "确认您的 PIN 码",
@@ -1541,7 +1693,51 @@
     "total": "Total",
     "unknown": "Inconnu",
     "unknown_product_msg": "No product found with SKU: {{sku}}",
-    "unknown_product_title": "Unknown product"
+    "unknown_product_title": "Unknown product",
+    "confirm_action": "确认",
+    "cancel_action": "取消",
+    "cancel_sale_confirm": "确认取消这笔销售并恢复库存吗？",
+    "cancel_sale_error": "暂时无法取消这笔销售。",
+    "production_mode_prepped": "提前备制",
+    "production_mode_on_demand": "现点现做",
+    "production_mode_hybrid": "混合模式",
+    "guide_welcome_title": "欢迎使用 POS 收银台",
+    "guide_welcome_content": "您可以在此快速完成收银结账。",
+    "guide_search_title": "搜索与扫码",
+    "guide_search_content": "按名称搜索产品或使用条码扫描器加快结账速度。",
+    "guide_cart_title": "购物车管理",
+    "guide_cart_content": "已选商品显示在这里，您可以调整数量或移除商品。",
+    "guide_checkout_title": "付款与确认",
+    "guide_checkout_content": "选择支付方式以完成本笔销售。",
+    "guide_restaurant_welcome_title": "欢迎使用餐厅收银台",
+    "guide_restaurant_welcome_content": "在此页面统一管理桌台、后厨传菜和结账收款。",
+    "guide_restaurant_menu_title": "菜单与桌台",
+    "guide_restaurant_menu_content": "选择菜单菜品，然后将订单关联至桌台或外带。",
+    "guide_restaurant_cart_title": "未结订单流转",
+    "guide_restaurant_cart_content": "已发送的菜品行保持锁定状态，确保服务记录清晰准确。",
+    "guide_restaurant_checkout_title": "后厨与收款",
+    "guide_restaurant_checkout_content": "营业期间将菜品发送至后厨，用餐结束后完成结账收款。",
+    "restaurant_options": "餐厅选项",
+    "table_label": "桌台",
+    "open_order_linked": "未结订单",
+    "loading_open_order": "正在加载订单…",
+    "kitchen_notes_label": "后厨备注",
+    "kitchen_notes_placeholder": "无麸质、花生过敏...",
+    "subtotal_label": "小计",
+    "service_label": "服务费",
+    "tip_label": "小费",
+    "final_total": "最终总计",
+    "discount_label": "折扣",
+    "return_last_sale": "取消上一笔销售",
+    "cancel_sale_success": "销售已取消，库存已恢复。",
+    "send_to_kitchen": "发送至后厨",
+    "add_to_open_order": "添加到订单",
+    "menu_stock_label": "有现货",
+    "made_to_order_stock_label": "现点现做",
+    "anonymous_client": "匿名客户",
+    "no_table": "无桌台",
+    "terminal_label": "收银台",
+    "ai_suggest": "AI 建议"
   },
   "premium": {
     "features": {
@@ -1736,7 +1932,14 @@
     "validate_in": "确认入库",
     "validate_out": "确认出库",
     "variant_name_placeholder": "变体名称 (例如：XL, 红色...)",
-    "variants": "变体"
+    "variants": "变体",
+    "confirm_reverse_movement": "确认冲销这笔 {{qty}}（{{type}}）的库存变动吗？系统将创建一条反向变动记录。",
+    "reverse_movement_error": "冲销变动时出错",
+    "reverse_movement": "冲销此变动",
+    "all_products_loaded": "已显示全部产品（{{total}}）",
+    "all_search_results_loaded": "已显示 {{count}} 条结果",
+    "load_more": "加载更多（{{loaded}} / {{total}}）",
+    "loading_more": "正在加载..."
   },
   "reminders": {
     "birthdays_desc": "Notification for upcoming customer birthdays",
@@ -1844,7 +2047,15 @@
     "terms": "使用条款 (CGU)",
     "users_permissions": "用户与权限",
     "users_permissions_desc": "管理员工访问权限",
-    "version": "版本"
+    "version": "版本",
+    "tax_title": "增值税 / 税费",
+    "tax_enabled": "启用增值税",
+    "tax_enabled_desc": "对销售应用增值税",
+    "tax_rate": "增值税率 (%)",
+    "tax_mode": "价格模式",
+    "tax_mode_desc": "您的价格是如何录入的？",
+    "tax_mode_ttc": "含税价",
+    "tax_mode_ht": "不含税价"
   },
   "sidebar": {
     "abc_analysis": "ABC Analysis",
@@ -1858,14 +2069,22 @@
     "stock_inventory": "Stock & Inventory",
     "supplier_portal": "Supplier Portal",
     "system": "System",
-    "system_history": "System History"
+    "system_history": "System History",
+    "tables": "桌台",
+    "reservations": "预订",
+    "kitchen": "后厨",
+    "recipes": "配方",
+    "reports": "报表",
+    "notifications": "通知",
+    "support": "支持"
   },
   "stock": {
     "reasons": {
       "pos_sale": "POS Sale",
       "inventory_adjustment": "Inventory Adjustment",
       "supplier_reception": "Supplier Reception",
-      "loss_damage": "Loss or Damage"
+      "loss_damage": "Loss or Damage",
+      "sale_cancelled": "销售已取消"
     }
   },
   "store_selector": {
@@ -2172,7 +2391,15 @@
     "whatsapp_log": "通过 WhatsApp 发起对话",
     "whatsapp_not_installed": "此设备上未安装 WhatsApp",
     "with_email": "有电子邮件",
-    "with_phone": "有电话"
+    "with_phone": "有电话",
+    "copy_error": "复制时出错",
+    "copy_invite_link": "复制邀请链接",
+    "invitation_sent_email": "邀请已通过邮件发送！",
+    "invite_stockman_desc": "邀请此供应商加入 Stockman，一起协同管理订单。",
+    "invite_to_stockman": "邀请加入 Stockman",
+    "link_copied": "链接已复制！",
+    "send_by_email": "通过邮件发送",
+    "send_error": "发送时出错"
   },
   "tabs": {
     "accounting": "会计",
@@ -2262,7 +2489,8 @@
     "whatsapp_invite_msg": "您好 {{name}} ！\n\n这是您的 Stockman 应用访问权限：\n📧 电子邮件：{{email}}\n🔑 密码：{{password}}\n\n您可以在此处访问应用：{{url}}\n\n祝工作愉快！",
     "whatsapp_invite_prompt": "您想通过 WhatsApp 发送访问权限吗？",
     "whatsapp_invite_send": "发送",
-    "whatsapp_not_installed": "此设备上未安装 WhatsApp。"
+    "whatsapp_not_installed": "此设备上未安装 WhatsApp。",
+    "subtitle_empty": "管理您的员工及其对各模块的访问权限。"
   },
   "catalog_picker": {
     "title": "从目录中选择",
@@ -2276,7 +2504,18 @@
     "load_error": "无法加载目录。",
     "hint": "商品添加后库存和价格为零：请稍后补充。",
     "submit": "添加 {{count}} 个商品",
-    "after_import": "请记得填写价格和库存。"
+    "after_import": "请记得填写价格和库存。",
+    "count_one": "{{count}} 个可用产品",
+    "count_other": "{{count}} 个可用产品",
+    "submit_one": "添加 {{count}} 个产品",
+    "submit_other": "添加 {{count}} 个产品",
+    "import_error": "无法添加这些产品。",
+    "load_more": "显示更多产品",
+    "imported": "已从目录添加 {{count}} 个产品。",
+    "imported_other": "已从目录添加 {{count}} 个产品。",
+    "imported_one": "已从目录添加 {{count}} 个产品。",
+    "menu_title": "从目录中添加",
+    "menu_subtitle": "选择要添加到您业务中的产品。"
   },
   "data_migration": {
     "imported_badge": "已导入",
@@ -2430,7 +2669,30 @@
     "wallet_expected": "待 {{wallet}} 付款",
     "wallet_expected_hint": "客户已看到您的 {{wallet}} 号码和应付金额。",
     "step_prepare": "开始备货",
-    "step_prepare_hint": "开始准备订单时，点击“开始备货”。"
+    "step_prepare_hint": "开始准备订单时，点击“开始备货”。",
+    "stripe_paid": "线上已付",
+    "stripe_expected": "等待在线支付",
+    "stripe_expected_hint": "客户在 Stripe 安全页面完成支付。确认信息将自动回传至此：无需手动确认。",
+    "stripe_paid_hint": "Stripe 已确认付款。款项将按 Stripe 的结算周期直接转入您的 Stripe 账户。",
+    "stripe_refunded_partial": "部分退款",
+    "stripe_refunded_partial_hint": "已通过 Stripe 向客户退款 {{amount}}。",
+    "stripe_refunded_partial_remaining_hint": "已通过 Stripe 向客户退款 {{amount}}。仍可退款 {{remaining}}。",
+    "stripe_refunded_full": "已全额退款",
+    "stripe_refunded_full_hint": "已通过 Stripe 将 {{amount}} 退回至客户的原支付方式。",
+    "stripe_dispute": "争议处理中",
+    "stripe_dispute_hint": "客户正在向其发卡银行发起交易争议。请在 Stripe 规定的截止日期前，登录您的 Stripe 控制台提交证据（发货凭证、沟通记录）。",
+    "stripe_dispute_review_hint": "客户正在向其发卡银行发起交易争议。Stripe 正在审核此案：请在您的 Stripe 控制台中跟进。",
+    "unpaid_ready_stripe": "客户尚未在线付款。仍要将订单标记为就绪吗？",
+    "unpaid_ready_stripe_denkma": "客户尚未在线付款。仍要呼叫 Denkma 骑手吗？",
+    "step_confirm_stripe_hint": "客户尚未在线付款：Stripe 的确认将自动到达。仅在您同意先备货后收款时再确认。",
+    "reservation_expired": "超时未付已失效",
+    "reservation_expired_hint": "付款未能及时到账：订单已自动取消，对应库存已恢复可售。",
+    "reservation_none": "库存未预留",
+    "reservation_none_hint": "此订单的商品仍可在收银台和网店中售卖。请在支付设置中开启库存预留，以便客户下单时即刻锁定库存。",
+    "reservation_until": "库存已预留至 {{when}}",
+    "reservation_until_hint": "若在此截止时间前未确认付款，订单将被取消，库存将重新上架。确认订单可延长保留时间。",
+    "reservation_held": "库存已预留",
+    "reservation_held_hint": "商品已为该客户留存：无法再在收银台或网店售卖，并在送达后正式扣减库存。"
   },
   "denkma_shipping": {
     "relay_point": "自提点：{{name}}",
@@ -2664,7 +2926,8 @@
     "setup_missing": "Éléments encore attendus par le serveur : {{items}}",
     "state_not_connected": "Connectez votre compte Boxtal",
     "state_not_connected_desc": "Suivez les quatre étapes ci-dessous : la connexion prend quelques minutes.",
-    "loading": "Chargement de la livraison Boxtal…"
+    "loading": "Chargement de la livraison Boxtal…",
+    "sandbox_pilot_note": "试点模式：仅限测试（沙盒）连接，不会生成真实物流面单。"
   },
   "boxtal_ship": {
     "title": "Livraison Boxtal",
@@ -2739,6 +3002,1036 @@
       "hi": "हिन्दी",
       "pl": "Polski",
       "ro": "Română"
+    },
+    "actions": {
+      "saving": "正在保存..."
+    },
+    "scopes": {
+      "store": "门店",
+      "user": "用户",
+      "account": "账户",
+      "stock": "库存",
+      "organization": "组织"
+    },
+    "summary": {
+      "store": {
+        "label": "当前门店",
+        "empty": "无当前门店",
+        "description": "门店设置将在此处生效。"
+      },
+      "account": {
+        "label": "个人账户",
+        "empty_name": "用户",
+        "description": "个人资料、语言、货币与个人通知。"
+      },
+      "organization": {
+        "label": "组织",
+        "editable": "可编辑",
+        "read_only": "只读",
+        "description": "账户共享的模块、单据与预警设置。"
+      }
+    },
+    "modules": {
+      "history": "历史记录",
+      "reservations": "预订",
+      "accounting": "会计",
+      "orders": "订单",
+      "suppliers": "供应商",
+      "alerts": "预警",
+      "stock_management": "库存管理",
+      "statistics": "数据统计",
+      "rules": "规则",
+      "export": "导出",
+      "crm": "客户 CRM",
+      "kitchen": "后厨 / KDS"
+    },
+    "tabs": {
+      "notifications": {
+        "label": "通知",
+        "description": "个人通知渠道与预警接收人。"
+      },
+      "stores": {
+        "label": "门店数量",
+        "description": "库位与门店专属设置。"
+      },
+      "organization": {
+        "label": "组织",
+        "description": "账户的全局模块与规则。"
+      },
+      "account": {
+        "label": "账户",
+        "description": "个人资料、语言及个人偏好。"
+      },
+      "documents": {
+        "label": "单据",
+        "description": "小票、发票、税费与收银终端。"
+      },
+      "security": {
+        "label": "安全",
+        "description": "密码与当前会话。"
+      }
+    },
+    "header": {
+      "title": "设置",
+      "subtitle": "在按使用场景划分的工作区中管理您的账户、单据和预警。",
+      "guide_title": "设置的组织方式",
+      "guide_body": "每个版块按类别汇总相应设置，方便您更快查找并更新正确信息。"
+    },
+    "security": {
+      "logout": {
+        "title": "退出登录",
+        "submit": "退出登录",
+        "description": "离开此设备或希望开启全新会话时可使用此操作。",
+        "action_hint": "关闭您在此浏览器中的当前会话。"
+      },
+      "password": {
+        "title": "更改我的密码",
+        "submit": "更改我的密码",
+        "description": "输入您的当前密码，然后设置新的安全密码。",
+        "action_hint": "保存您的新密码。",
+        "current_label": "当前密码",
+        "current_hint": "用于确认此操作。",
+        "new_label": "新密码",
+        "new_hint": "至少 8 个字符。",
+        "confirm_label": "确认密码",
+        "confirm_hint": "必须与新密码完全一致。"
+      }
+    },
+    "notification_groups": {
+      "crm": {
+        "label": "CRM",
+        "description": "客户跟进与销售预警。"
+      },
+      "stock": {
+        "label": "库存",
+        "description": "缺货、低库存、积压与滞销产品。"
+      },
+      "default": {
+        "label": "默认接收人",
+        "description": "未指定更具体分组时使用。"
+      },
+      "procurement": {
+        "label": "采购",
+        "description": "供应商延误、订单与交付。"
+      },
+      "finance": {
+        "label": "财务",
+        "description": "支出、账目差异与现金流预警。"
+      },
+      "operations": {
+        "label": "运营",
+        "description": "跨部门异常与常规预警。"
+      },
+      "billing": {
+        "label": "计费",
+        "description": "订阅、付款与合同相关事项。"
+      }
+    },
+    "currencies": {
+      "XOF": "XOF - 西非法郎",
+      "XAF": "XAF - 中非法郎",
+      "EUR": "EUR - 欧元",
+      "USD": "USD - 美元",
+      "GHS": "GHS - 加纳塞地",
+      "NGN": "NGN - 尼日利亚奈拉",
+      "MAD": "MAD - 摩洛哥迪拉姆",
+      "TND": "TND - 突尼斯第纳尔",
+      "DZD": "DZD - 阿尔及利亚第纳尔",
+      "EGP": "EGP - 埃及镑",
+      "KES": "KES - 肯尼亚先令",
+      "ZAR": "ZAR - 南非兰特"
+    },
+    "feedback": {
+      "load_error": "无法加载设置。",
+      "generic_error": "发生错误。",
+      "profile_saved": "您的个人资料已更新。",
+      "regional_saved": "语言和货币已保存。",
+      "billing_saved": "账单联系人已更新。",
+      "taxes_saved": "税费设置已保存。",
+      "terminals_saved": "收银终端已保存。",
+      "location_deleted": "库位已移除。",
+      "location_added": "新库位已添加。",
+      "store_saved": "门店信息已更新。",
+      "receipt_saved": "默认小票模板已更新。",
+      "invoice_saved": "发票模板已更新。",
+      "org_recipients_saved": "组织接收人已保存。",
+      "store_recipients_saved": "当前门店接收人已保存。",
+      "modules_saved": "模块可见性已更新。",
+      "reminders_saved": "智能提醒已更新。",
+      "personal_notifications_saved": "您的通知偏好已保存。",
+      "password_mismatch": "确认密码与新密码不一致。",
+      "password_saved": "您的密码已更新。"
+    },
+    "account": {
+      "profile": {
+        "title": "个人资料",
+        "description": "这些信息用于在应用中识别您的身份。",
+        "action_hint": "保存您的个人资料。",
+        "full_name_label": "全名",
+        "full_name_hint": "显示在您的个人资料和活动日志中。",
+        "login_email_label": "登录邮箱",
+        "login_email_hint": "此处仅展示该邮箱供参考。",
+        "submit": "更新我的资料"
+      },
+      "regional": {
+        "title": "语言与货币",
+        "description": "选择界面语言以及报表的参考货币。",
+        "action_hint": "保存语言和货币设置。",
+        "language_label": "控制台语言",
+        "language_hint": "更改网页界面的标签和文案语言。",
+        "currency_label": "主要货币",
+        "currency_hint": "用作财务仪表盘中的基准货币。",
+        "submit": "保存语言与货币"
+      },
+      "billing": {
+        "title": "账单联系人",
+        "description": "此联系人将接收订阅、付款和合同信息。",
+        "action_hint": "保存账单联系人。",
+        "contact_name_label": "联系人姓名",
+        "contact_name_hint": "订阅事务的联系人员或团队。",
+        "contact_email_label": "账单邮箱",
+        "contact_email_hint": "接收付款与合同通知的邮箱地址。",
+        "submit": "更新账单信息"
+      },
+      "billing_notice": {
+        "title": "账单由您的组织统一管理",
+        "text": "仅账单管理员可编辑此版块。"
+      }
+    },
+    "documents": {
+      "tax_and_terminals": {
+        "title": "税费与收银终端",
+        "description": "设置当前门店使用的增值税、计价模式和收银终端列表。",
+        "action_hint": "每个子版块保存一项特定设置。"
+      },
+      "tax": {
+        "title": "启用税费 / 增值税",
+        "description": "对当前门店的销售应用税费计算。",
+        "rate_label": "税率",
+        "rate_hint": "启用税费后适用的百分比。",
+        "mode_label": "计价模式",
+        "mode_hint": "含增值税或不含税。",
+        "mode_ttc": "含税价",
+        "mode_ht": "不含税价",
+        "submit": "保存税费设置"
+      },
+      "terminals": {
+        "title": "收银台 / 终端",
+        "description": "保存列表前可添加或移除终端。",
+        "placeholder": "例如：收银台 1",
+        "submit": "保存终端"
+      },
+      "receipt": {
+        "title": "默认小票",
+        "description": "自定义小票上显示的名称和页脚信息。",
+        "action_hint": "保存小票模板。",
+        "business_name_label": "商户名称",
+        "business_name_hint": "显示在当前门店小票顶部。",
+        "footer_label": "小票页脚",
+        "footer_hint": "显示在小票底部的文字。",
+        "submit": "保存小票"
+      },
+      "invoice": {
+        "title": "默认发票",
+        "description": "管理发票上使用的名称、单据标签、地址和页脚。",
+        "action_hint": "保存发票模板。",
+        "document_default": "发票",
+        "business_name_label": "发票抬头名称",
+        "business_name_hint": "显示在发票页眉中。",
+        "document_label_label": "单据标签",
+        "document_label_hint": "例如：发票、形式发票或送货单。",
+        "prefix_label": "前缀",
+        "prefix_hint": "发票编号前使用的前缀。",
+        "payment_terms_label": "付款条款",
+        "payment_terms_hint": "例如：见票即付或 15 天内结清。",
+        "address_label": "账单地址",
+        "address_hint": "显示在发票上的地址。",
+        "footer_label": "发票页脚",
+        "footer_hint": "显示在单据底部的结束语。",
+        "submit": "保存发票"
+      },
+      "notice": {
+        "title": "单据仅限管理员管理",
+        "text": "默认小票与发票由运营管理员统一管理。"
+      }
+    },
+    "stores": {
+      "locations": {
+        "title": "库存库位",
+        "description": "管理货架、仓库及收货区。",
+        "action_hint": "为您的库存结构添加或移除库位。",
+        "placeholder": "例如：A 通道、北区仓库",
+        "types": {
+          "shelf": "货架",
+          "warehouse": "仓库",
+          "dock": "收货区"
+        }
+      },
+      "profile": {
+        "title": "门店资料",
+        "description": "在此编辑每家门店的名称和地址。",
+        "action_hint": "保存当前打开的门店资料。",
+        "empty_address": "未设置地址",
+        "store_name_label": "门店名称",
+        "store_name_hint": "显示在列表和门店单据中的名称。",
+        "address_label": "地址",
+        "address_hint": "该门店的地址或地标位置。",
+        "submit": "保存此门店"
+      }
+    },
+    "notifications": {
+      "organization": {
+        "title": "组织接收人",
+        "description": "按主题选择接收预警的人员。可输入多个邮箱并用逗号分隔。",
+        "action_hint": "保存组织接收人。",
+        "placeholder": "例如：ops@company.com, stock@company.com",
+        "submit": "保存接收人"
+      },
+      "store": {
+        "title": "当前门店接收邮箱：{{store}}",
+        "description": "除全局账户接收人外，这些邮箱也会接收当前门店的预警。",
+        "action_hint": "保存当前门店接收人。",
+        "placeholder": "例如：plateau-store@company.com",
+        "submit": "保存当前门店"
+      },
+      "personal": {
+        "title": "我的通知",
+        "description": "选择您的个人通知渠道以及各渠道的最低预警级别。",
+        "action_hint": "保存您的个人通知偏好。",
+        "channels": {
+          "in_app": {
+            "label": "应用内",
+            "description": "始终显示在通知中心内。"
+          },
+          "push": {
+            "label": "手机推送",
+            "description": "适用于需要快速响应的预警。"
+          },
+          "email": {
+            "label": "个人邮箱",
+            "description": "同时在您的收件箱接收摘要。"
+          }
+        },
+        "push_severity_label": "推送通知最低级别",
+        "push_severity_hint": "选择何时在手机上接收提醒。",
+        "email_severity_label": "邮件通知最低级别",
+        "email_severity_hint": "选择何时同时发送邮件提醒。",
+        "severity": {
+          "info": "信息",
+          "warning": "警告",
+          "critical": "严重"
+        },
+        "submit": "保存我的通知"
+      }
+    },
+    "organization": {
+      "modules": {
+        "title": "可见模块",
+        "description": "隐藏不使用的模块，且不删除任何数据。",
+        "action_hint": "保存模块可见性。",
+        "submit": "保存可见模块"
+      },
+      "reminders": {
+        "title": "智能提醒",
+        "description": "设置触发智能预警的阈值。",
+        "action_hint": "保存提醒规则。",
+        "submit": "保存提醒"
+      },
+      "notice": {
+        "title": "组织处于只读模式",
+        "text": "共享模块和智能提醒仅限运营管理员修改。"
+      }
     }
+  },
+  "inventory": {
+    "quick_price_editor_product": "产品",
+    "quick_price_editor_cancel": "取消",
+    "bulk_delete_confirm": "确定要将 {{count}} 个产品移入回收站吗？",
+    "bulk_delete_error": "暂时无法将所选项移入回收站。",
+    "bulk_delete_selected": "删除",
+    "bulk_delete_success": "已将 {{count}} 个产品移入回收站。",
+    "bulk_share_catalog": "分享目录",
+    "quick_price_editor": "快速价格编辑器",
+    "quick_price_editor_title": "快速价格编辑器",
+    "quick_price_editor_changes": "已更改 {{count}} 行",
+    "quick_price_editor_error": "暂时无法保存价格。",
+    "quick_price_editor_invalid": "为 {{name}} 输入的价格无效。",
+    "quick_price_editor_no_changes": "没有需要保存的价格更改。",
+    "quick_price_editor_partial": "已更新 {{updated}} 个产品。{{failed}} 行失败：{{error}}",
+    "quick_price_editor_purchase": "采购价",
+    "quick_price_editor_save": "保存更改",
+    "quick_price_editor_selling": "销售价",
+    "quick_price_editor_sku": "SKU",
+    "quick_price_editor_subtitle": "当前显示 {{count}} 个产品。仅修改需要调整的单元格，然后批量保存。",
+    "quick_price_editor_success": "已成功更新 {{count}} 个产品。",
+    "selection_count": "已选择 {{count}} 个产品",
+    "selection_mode": "已选项目",
+    "selection_mode_close": "取消选择",
+    "selection_required": "请至少选择一个产品以继续。",
+    "selection_select_page": "全选当前视图（{{count}}）",
+    "share_selection_error": "暂时无法分享所选项目。",
+    "share_selection_success": "已有 {{count}} 个产品准备好分享。",
+    "transfer_history": "调拨历史",
+    "no_transfers": "暂无调拨记录",
+    "confirm_reverse_transfer": "确认撤销 {{qty}}x {{product}} 的调拨（{{from}} → {{to}}）吗？库存将调回原处。",
+    "reverse_transfer_error": "撤销调拨时出错",
+    "reverse_transfer": "撤销此调拨",
+    "batch_scan_camera_error": "无法启用摄像头。请检查浏览器权限以及网站的权限策略。",
+    "trash_button": "回收站",
+    "trash_count": "回收站中有 {{count}} 个产品",
+    "trash_delete_confirm": "确认永久删除“{{name}}”吗？",
+    "trash_delete_error": "无法永久删除此产品。",
+    "trash_delete_forever": "永久删除",
+    "trash_deleted_at": "删除于 {{date}}",
+    "trash_deleted_unknown": "删除日期不可用",
+    "trash_empty": "回收站为空。",
+    "trash_load_error": "暂时无法加载回收站。",
+    "trash_restore": "恢复",
+    "trash_restore_error": "无法恢复此产品。",
+    "trash_subtitle": "从网页端或移动端库存中删除的产品。",
+    "trash_title": "库存回收站"
+  },
+  "admin_app_updates": {
+    "eyebrow": "移动应用",
+    "nav_label": "移动端更新",
+    "title": "应用更新",
+    "description": "应用打开时会比较当前安装版本与商店提供的版本。此操作会向所选平台已注册的安装设备发送推送通知。",
+    "platform": "平台",
+    "android": "Android",
+    "ios": "iOS",
+    "notification_title": "通知标题",
+    "message": "消息内容",
+    "sending": "正在发送…",
+    "send": "发送通知",
+    "accepted": "共 {{unique}} 台安装设备，推送服务已接收 {{accepted}} 条通知。",
+    "failed": "{{count}} 条通知被拒绝。",
+    "send_error": "无法发送该通知。",
+    "announce_title": "推送新版本提示",
+    "announce_description": "更新弹窗会自动显示：1.0.26 及以上版本会检查应用商店，旧版本则由服务器检测最新版本。如果尚未检测到某版本，可在此手动发布公告：所有旧版本设备下次打开应用时都会看到更新弹窗。",
+    "detected_store": "自动检测到：{{version}}（App Store）",
+    "detected_devices": "自动检测到：{{version}}（已在 {{count}} 台设备上打开）",
+    "detected_none": "尚未检测到（至少需要 {{count}} 台团队外的设备）",
+    "announce_current": "手动公告：{{version}}",
+    "announce_none": "无手动公告",
+    "announce_withdraw": "撤回",
+    "announce_version": "新版本",
+    "announce_message": "弹窗提示消息（可选）",
+    "announce_message_placeholder": "Stockman 新版本已在您的应用商店上线。",
+    "announce_message_hint": "若留空，将显示默认提示消息。Android 和 iOS 共用此消息。",
+    "announce_send": "显示更新弹窗",
+    "announce_sending": "正在保存…",
+    "announce_done": "已发布版本 {{version}} 公告：旧版本设备下次打开应用时将看到更新弹窗。",
+    "announce_error": "无法保存该公告。",
+    "announce_current_required": "手动公告：{{version}}（强制更新）",
+    "announce_required": "强制更新",
+    "announce_required_hint": "旧版本设备将显示仅含“更新”按钮的拦截界面：在安装更新前无法使用应用。请仅在所有用户都能在商店下载到该版本（分阶段发布完成后）再勾选此项。"
+  },
+  "planner": {
+    "discover_enterprise": "了解企业版",
+    "saving": "正在保存...",
+    "filter_all": "全部",
+    "completed_items": "已完成",
+    "filter_completed": "已完成",
+    "status_completed": "已完成",
+    "channel_in_app": "应用内",
+    "filter_active": "启用",
+    "status_active": "启用",
+    "title": "笔记、日历与提醒",
+    "channels_title": "提醒渠道",
+    "badge": "个人事务管理",
+    "subtitle": "创建个人笔记、安排提醒并在月度日历中统一查看。",
+    "subtitle_short": "轻触某个日期即可在几秒钟内创建提醒或添加一条快速个人笔记。",
+    "new_item": "新建事项",
+    "new_note": "新建笔记",
+    "new_reminder": "新建提醒",
+    "active_items": "进行中事项",
+    "due_today": "今日到期",
+    "calendar_title": "提醒日历",
+    "calendar_hint": "轻触某一天即可直接在该日期上创建提醒。",
+    "reminders_section": "本月提醒",
+    "reminders_section_hint": "所选月份的所有带日期提醒都会在此显示。",
+    "notes_section": "笔记",
+    "notes_section_hint": "在此保存您未设定日期的个人笔记。",
+    "tap_to_add": "添加",
+    "more_items_count": "还有 +{{count}} 条",
+    "clear_day_filter": "清除日期筛选",
+    "empty_title": "此视图中暂无笔记",
+    "empty_desc": "添加一条笔记或提醒，开始在 Stockman 内安排您的个人跟进事项。",
+    "no_reminder": "暂无提醒",
+    "no_reminders_this_month": "当前筛选条件下本月暂无已安排的提醒。",
+    "no_notes_yet": "暂无个人笔记。",
+    "channel_push": "推送通知",
+    "channel_email": "邮件",
+    "edit_item": "编辑事项",
+    "untitled_item": "未命名提醒",
+    "untitled_note": "未命名笔记",
+    "updated_label": "更新时间：{{value}}",
+    "title_optional": "标题（可选）",
+    "title_placeholder": "添加一个标题，方便日后快速查找此事项",
+    "note_or_action": "笔记或待办事项内容",
+    "content_placeholder": "写下您的笔记、提醒或重要背景信息...",
+    "date_placeholder": "YYYY-MM-DD",
+    "time_placeholder": "HH:MM",
+    "selected_date": "已选日期",
+    "choose_date": "选择日期",
+    "date_picker_hint": "先选择一天，然后回来编写您的提醒。",
+    "time_title": "提醒时间",
+    "reminder_toggle_title": "添加提醒",
+    "add_reminder": "添加提醒",
+    "reminder_enabled_hint": "此提醒将在所选日期和时间发送。",
+    "reminder_disabled_hint": "保持关闭状态则仅保存为普通个人笔记。",
+    "reminder_enabled": "已启用提醒",
+    "composer_hint_reminder": "日期已设定。请填写您的笔记，然后选择时间。",
+    "composer_hint_note": "写一条自由笔记。需要时可随时为其添加提醒。",
+    "content_required": "请至少输入一条笔记或提醒。",
+    "title_required": "标题为必填项。",
+    "save_error": "暂时无法保存此事项。",
+    "delete_error": "暂时无法删除此事项。",
+    "load_error": "暂时无法加载您的笔记和提醒。",
+    "enterprise_only_title": "企业版专属模块",
+    "enterprise_only_desc": "升级至企业版即可在 Stockman 内使用个人笔记、日历和提醒功能。"
+  },
+  "home": {
+    "login": {
+      "create_account_link": "创建我的企业版账户",
+      "title": "登录",
+      "btn_login": "登录",
+      "open_mobile": "打开移动应用",
+      "subtitle": "进入您的企业版专业工作区",
+      "email_label": "工作邮箱",
+      "email_placeholder": "name@store.com",
+      "password_label": "密码",
+      "forgot_password": "忘记密码？",
+      "btn_loading": "正在登录...",
+      "or_continue": "或使用以下方式继续",
+      "continue_google": "Google",
+      "social_error": "第三方社交登录失败。",
+      "create_account": "需要企业版网页端账户？",
+      "compare_plans": "对比方案"
+    },
+    "business_groups": {
+      "restauration": {
+        "title": "餐饮服务",
+        "description": "提供前厅服务或轻工生产的餐厅、烘焙店、宴会餐饮及食品商户。"
+      },
+      "production": {
+        "title": "生产制造",
+        "description": "裁缝、制皂、木工、印刷、手工艺及生产工坊。"
+      },
+      "commerce": {
+        "title": "零售商业",
+        "description": "杂货店、超市、药店、五金店、服装、数码及批发业务。"
+      }
+    },
+    "modules": {
+      "settings": {
+        "name": "设置",
+        "tagline": "全面个性化定制",
+        "f1": "库存库位：A区货架、储藏室、仓库…",
+        "f2": "单店多终端：收银台 1、外带窗口…",
+        "f3": "小票定制（徽标、页眉、页脚）",
+        "f4": "按门店设置货币（XOF、EUR、USD、GHS…）",
+        "f5": "提醒规则与自动通知"
+      },
+      "dashboard": {
+        "name": "仪表盘",
+        "tagline": "实时经营管理",
+        "f1": "即时 KPI：营业额、销售额、净利润率",
+        "f2": "营业额趋势图：7天 / 30天 / 90天",
+        "f3": "低库存与效期预警一目了然",
+        "f4": "每日 AI 经营动态摘要",
+        "f5": "自动跨周期环比/同比对比"
+      },
+      "inventory": {
+        "name": "库存",
+        "tagline": "全方位库存管理",
+        "f1": "通过 CSV 或 Excel 批量导入",
+        "f2": "浏览器内置条码扫描器",
+        "f3": "按库位、类别、供应商筛选",
+        "f4": "管理批次、序列号和保质期",
+        "f5": "财务盘点与引导式实物盘点",
+        "f6": "ABC 分析（A/B/C 产品分级）"
+      },
+      "pos": {
+        "name": "POS（收银台）",
+        "tagline": "专业销售终端",
+        "f1": "支持产品搜索的极速结账界面",
+        "f2": "百分比或固定金额折扣，服务端校验",
+        "f3": "组合支付：现金 + 移动支付 + 银行卡",
+        "f4": "多终端：收银台 1、收银台 2… 自由切换",
+        "f5": "退货并自动生成贷项凭证",
+        "f6": "个性化小票：徽标、店名、页脚信息"
+      },
+      "accounting": {
+        "name": "会计",
+        "tagline": "财务与高级报表",
+        "f1": "损益表 (P&L)：营业额、成本、利润",
+        "f2": "按类别管理并编辑支出费用",
+        "f3": "按成本价与售价统计库存价值",
+        "f4": "标签页：收款、损耗/报废、费用",
+        "f5": "最赚钱产品排行榜",
+        "f6": "支持按筛选条件导出财务 CSV 数据"
+      },
+      "crm": {
+        "name": "CRM",
+        "tagline": "客户忠诚度与营销",
+        "f1": "自动分级：铜牌 / 银牌 / 金牌客户",
+        "f2": "客户生日提醒横幅（未来 7 天）",
+        "f3": "每位客户的完整购买历史",
+        "f4": "仪表盘：平均客单价、沉睡客户",
+        "f5": "会员营销活动与积分计划",
+        "f6": "按当前筛选导出客户列表为 CSV"
+      },
+      "orders": {
+        "name": "订单",
+        "tagline": "智能补货",
+        "f1": "创建供应商采购订单",
+        "f2": "自动补货建议",
+        "f3": "状态追踪：草稿 → 已发送 → 已收货",
+        "f4": "部分收货并自动更新库存",
+        "f5": "订单历史记录支持下载 PDF"
+      },
+      "suppliers": {
+        "name": "供应商",
+        "tagline": "专属供应商门户",
+        "f1": "完整的供应商档案（联系人、付款条件）",
+        "f2": "每位供应商拥有安全网页门户",
+        "f3": "在线查阅目录与供应商报价",
+        "f4": "往来沟通记录与共享文档",
+        "f5": "与采购订单直接联动"
+      },
+      "alerts": {
+        "name": "预警",
+        "tagline": "主动监控",
+        "f1": "按产品配置低库存预警",
+        "f2": "效期预警：到期前 7天、14天、30天提醒",
+        "f3": "包含完整历史记录的预警日志",
+        "f4": "按单品或类别自定义阈值",
+        "f5": "移动端推送通知（Pro + 企业版）"
+      },
+      "staff": {
+        "name": "团队",
+        "tagline": "员工管理与角色",
+        "f1": "6 个细粒度权限模块（无权限/只读/可写）",
+        "f2": "角色模板：收银员、会计、店长…",
+        "f3": "权限下放：店长可管理团队",
+        "f4": "防越权机制：无法创建超级管理员",
+        "f5": "所有团队操作的完整审计日志"
+      },
+      "multi_stores": {
+        "name": "多门店",
+        "tagline": "合并视图与调拨",
+        "f1": "合并仪表盘：全部门店总营业额",
+        "f2": "按门店对比业绩表现的表格",
+        "f3": "门店间一键库存调拨",
+        "f4": "独立门店设置（货币、小票格式）",
+        "f5": "门店之间秒级切换",
+        "f6": "不限门店数量（Starter 限 1 家，Pro 限 2 家）"
+      },
+      "history": {
+        "name": "历史与分析",
+        "tagline": "全链路可追溯",
+        "f1": "完整的库存变动历史",
+        "f2": "ABC 分析：聚焦核心 A 类商品",
+        "f3": "损耗与盘点调整报表",
+        "f4": "高级筛选：日期、产品、员工、门店",
+        "f5": "支持财务审计的全量导出"
+      }
+    },
+    "recovery": {
+      "badge": "访问受限",
+      "title": "您的 {{plan}} 订阅需要处理",
+      "desc": "您的数据依然安全，您仍可结清订阅费用而不会丢失工作成果。在付款问题解决前，完整后台访问权限暂时受限。",
+      "phase": "阶段",
+      "grace_end": "宽限期结束时间",
+      "read_only": "此后转为只读模式",
+      "can_do": "您现在仍可执行的操作",
+      "can_do_1": "查看您的订阅并重新发起付款",
+      "can_do_2": "保留您的数据及所属公司关联",
+      "can_do_3": "如有需要，请联系技术支持或账单管理员",
+      "cta_regularize": "结清订阅费用",
+      "cta_logout": "退出登录"
+    },
+    "upsell": {
+      "badge": "当前方案：{{plan}} — 仅限移动端访问",
+      "h1": "您的专业级后台管理，",
+      "h1_gradient": "随时随地通过网页访问",
+      "subtitle": "企业版方案解锁 Stockman 完整网页应用 — 12 个强大模块，助您从任意电脑、平板或屏幕管理企业或餐厅。",
+      "mobile_note_title": "Starter 和 Pro 保持在移动端运行",
+      "mobile_note_desc": "继续通过移动应用管理您的门店。当您需要网页后台、高级数据分析和多门店管理时，再切换至企业版。",
+      "cta_mobile": "打开移动应用",
+      "cta_upgrade": "立即切换至企业版",
+      "cta_logout": "退出登录",
+      "modules_eyebrow": "您将获得",
+      "modules_title": "内含 12 个专业模块",
+      "modules_subtitle": "每个模块均专为希望更进一步的企业与餐厅打造。",
+      "compare_eyebrow": "方案对比",
+      "compare_title": "全部包含",
+      "cta_final_title": "准备好迈向更高阶段了吗？",
+      "cta_final_desc": "加入众多使用企业版网页后台来高效管理运营、团队与服务的商业和餐饮企业。",
+      "cta_final_btn": "查看企业版价格",
+      "mobile_remains": "在此期间，您的 {{plan}} 移动应用仍可照常使用。"
+    },
+    "limited_access": {
+      "title": "网页端访问受限",
+      "desc": "您的企业版账户已关联至公司，但尚未分配任何网页模块权限。请联系运营管理员或账单管理员更新您的权限。"
+    },
+    "brand": {
+      "h2": "面向一线的 Stockman，",
+      "h2_gradient": "一切尽在掌握，全面优化。",
+      "subtitle": "Starter 和 Pro 在移动端管理；企业版则为商铺、餐厅、烘焙店、批发商和生产制造企业增添网页端后台。",
+      "business_label": "支持的行业",
+      "mobile_note": "移动应用覆盖日常一线作业，网页端服务于企业版后台管理、高级分析及多门店统筹。",
+      "feature_1": "深度仪表盘",
+      "feature_2": "AI 分析与预测",
+      "feature_3": "销售与 CRM 一体化",
+      "feature_4": "安全且实时同步"
+    },
+    "ai_assistant": "AI 助手",
+    "compare": {
+      "col_feature": "功能",
+      "current_plan": "当前方案",
+      "recommended": "推荐",
+      "f_mobile_app": "完整移动应用",
+      "f_stores": "门店数量",
+      "f_users": "用户 / 员工",
+      "f_team": "团队与权限管理",
+      "f_ai": "AI（Stockman 助手）",
+      "f_push": "低库存推送预警",
+      "f_web": "网页端后台应用",
+      "f_dashboard": "网页端仪表盘与报表",
+      "f_pos": "网页端多终端 POS 收银",
+      "f_pl": "网页端损益会计 (P&L)",
+      "f_crm": "网页端高级 CRM 与生日提醒",
+      "f_orders": "网页端供应商订单",
+      "f_multi": "多门店合并视图",
+      "f_transfers": "门店间库存调拨",
+      "f_audit": "操作审计日志",
+      "f_locations": "库存库位（网页端）",
+      "unlimited": "无限制",
+      "limited": "有限"
+    }
+  },
+  "demo_lead": {
+    "contact_placeholder": "you@company.com",
+    "saving": "正在保存...",
+    "badge": "演示进行中",
+    "title": "继续探索，只需留下联系方式",
+    "description": "您的演示已处于激活状态。如果您希望我们的团队在试用后跟进联系，请留下邮箱。不填写也可继续探索 Stockman。",
+    "default_label": "Stockman 演示",
+    "expires_at": "有效期至 {{value}}",
+    "contact_label": "跟进联系邮箱",
+    "later": "以后再说",
+    "save": "保存我的邮箱",
+    "required": "填写您的邮箱，以便我们的团队为您跟进服务。",
+    "save_error": "暂时无法保存您的邮箱。",
+    "not_available": "不可用"
+  },
+  "support": {
+    "messageLabel": "消息内容",
+    "newTicket": "新订单",
+    "statusOpen": "待处理",
+    "title": "支持",
+    "myTickets": "我的工单",
+    "noTickets": "暂无工单",
+    "createFirst": "创建工单",
+    "subjectLabel": "主题",
+    "subjectPlaceholder": "例如：打印问题、功能建议...",
+    "messagePlaceholder": "请详细描述您的问题...",
+    "send": "发送",
+    "createError": "创建工单时出错。",
+    "replyError": "发送回复时出错。",
+    "replyPlaceholder": "您的回复...",
+    "statusPending": "已回复",
+    "statusClosed": "已关闭",
+    "replied": "收到回复",
+    "you": "您",
+    "back": "返回",
+    "remoteBtn": "请求远程协助",
+    "remoteDesc": "附带您的账户、套餐和当前界面信息创建一条支持请求。",
+    "remoteSubject": "远程协助请求",
+    "remoteMessage": "远程协助请求。\n姓名：{{name}}\n邮箱：{{email}}\n用户 ID：{{id}}\n套餐：{{plan}}\n界面：{{surface}}\n需求：配置协助或故障诊断。",
+    "remoteSuccess": "请求已发送。技术支持将回复您接下来的处理步骤。"
+  },
+  "production": {
+    "status_cancelled": "已取消",
+    "status_completed": "已完成",
+    "status_planned": "已计划",
+    "status_in_progress": "进行中"
+  },
+  "inventory_counting": {
+    "pending": "待处理",
+    "title": "循环盘点",
+    "subtitle": "随机抽查，确保库存准确无误。",
+    "generate_tasks": "生成今日盘点任务",
+    "analyzing": "正在分析库存...",
+    "all_done": "全部已完成！",
+    "all_done_desc": "所有盘点任务均已完成。请明天再来或生成新任务。",
+    "restart_cycle": "重新开始盘点周期",
+    "expected_qty": "账面数量",
+    "submit_count": "输入实盘数量",
+    "enter_count": "请输入实际盘点数量（账面：{{expected}}）："
+  },
+  "projects": {
+    "corps_autre": "其他",
+    "corps_gros_oeuvre": "主体结构工程",
+    "corps_plomberie": "给排水工程",
+    "corps_electricite": "电气工程",
+    "corps_peinture": "油漆粉刷",
+    "corps_carrelage": "瓷砖铺贴",
+    "corps_menuiserie": "木工工程",
+    "corps_toiture": "屋面工程",
+    "corps_ferronnerie": "金属/铁艺工程",
+    "corps_etancheite": "防水工程",
+    "tab_quotes": "报价单",
+    "tab_journal": "日志",
+    "tab_subcontractors": "分包商",
+    "tab_planning": "排期计划"
+  },
+  "ai_connections": {
+    "intro_cards": "连接您正在使用的 AI 助手。它将仅在单个店铺中工作，并遵循您选择的权限。不会共享任何密码或支付密钥，且您可随时断开连接。",
+    "closed_note_cards": "Stockman 暂未开放 AI 连接功能：生产环境检查完成后，“连接”按钮将自动开启。",
+    "connected": "已连接",
+    "not_connected": "未连接",
+    "connect": "连接",
+    "connect_another": "连接另一家店铺",
+    "disconnect": "断开连接",
+    "disconnect_title": "确认断开 {{client}} 吗？",
+    "disconnected": "已断开 AI 连接。",
+    "permissions": "权限：{{list}}",
+    "permissions_label": "权限",
+    "claude_use": "让 Claude 查看您的产品、库存和销售数据，并协助准备修改。",
+    "chatgpt_use": "让 ChatGPT 查看您的产品、库存和销售数据，并协助准备修改。",
+    "other_name": "其他 AI",
+    "other_use": "适用于其他 AI 助手，或协助您配置的人员索要技术连接地址时使用。",
+    "claude_step1": "点击下方按钮：我们会复制 Stockman 地址并打开 Claude。在 Claude 中选择“Add”，然后选择“Custom connector”。",
+    "claude_step2": "粘贴地址，将连接器命名为“Stockman”，保留 Claude 检测到的设置（如果 Claude 询问如何验证身份，请选择“Register automatically”），然后点击“Add”和“Connect”。",
+    "claude_step3": "Stockman 将会打开：选择您的店铺并授予相应权限，然后确认授权。回到此页面后，Claude 卡片将显示“已连接”。",
+    "claude_note": "免费版 Claude 账户仅支持一个自定义连接器。Team 或 Enterprise 账户需先由组织所有者添加 Stockman，您随后才能连接。",
+    "chatgpt_step1": "点击下方按钮：我们会复制 Stockman 地址并在网页端打开 ChatGPT。打开“Plugins”，点击“+”，然后选择“Add custom MCP server”。",
+    "chatgpt_step2": "将其命名为“Stockman”，在“Server URL”中粘贴地址，保留使用 Stockman 账户登录（OAuth），确认 ChatGPT 的提示，然后点击“Create as a plugin”。",
+    "chatgpt_step3": "Stockman 将会打开：选择您的店铺并授予相应权限，然后确认授权。回到此页面后，ChatGPT 卡片将显示“已连接”。",
+    "chatgpt_note": "ChatGPT 仅支持在网页端使用此连接，不支持其移动应用。根据您的 ChatGPT 账户类型，它可能为只读（Pro）或仅限管理员使用（Business、Enterprise）；如果未看到“Add custom MCP server”，说明您的账户暂不支持该功能。",
+    "other_step": "将下方地址提供给您的 AI 助手。它将引导您前往 Stockman 选择店铺和授予的权限。",
+    "guide_open_claude": "复制地址并打开 Claude",
+    "guide_open_chatgpt": "复制地址并打开 ChatGPT",
+    "copied_open": "已复制 Stockman 地址：请将其粘贴到刚打开的页面中。",
+    "advanced_address": "连接器地址（高级用户）",
+    "api_note": "适用于不支持 MCP 协议助手的等效 API：使用同一已授权 Stockman 账户调用 GET /api/ai-connector/tools 和 POST /api/ai-connector/tools/{tool}。",
+    "refresh_after": "完成，检查连接状态",
+    "revoked_list": "已断开的连接",
+    "title": "AI 连接",
+    "description": "允许 Claude 或其他 AI 客户端仅访问单个店铺，并分别控制读写权限。",
+    "action_hint": "可随时立即撤销。",
+    "loading": "正在加载 AI 连接…",
+    "load_error": "AI 连接功能暂不可用。",
+    "retry": "重试",
+    "open": "Stockman 已开放连接器",
+    "closed": "Stockman 尚未开放连接器",
+    "intro": "将此地址提供给您的 AI 客户端（例如 Claude）。系统会要求您选择店铺并授予权限，不会共享任何密码或支付密钥。",
+    "copy": "复制",
+    "copied": "已复制连接器地址。",
+    "copy_error": "复制失败：请手动选中并复制地址。",
+    "closed_note": "地址已准备就绪，但目前尚无 AI 客户端可连接。Stockman 将在生产检查后开放。",
+    "connections": "已授权连接",
+    "none": "目前没有 AI 客户端连接到您的店铺。",
+    "active": "有效",
+    "revoked_status": "已撤销",
+    "created": "创建于 {{date}}",
+    "last_used": "最近调用：{{date}}",
+    "this_store": "当前店铺",
+    "revoke": "撤销",
+    "revoke_title": "确认撤销此 AI 连接吗？",
+    "revoke_message": "{{client}} 将无法再访问 {{store}}。撤销将立即生效。",
+    "revoked": "已撤销 AI 连接。",
+    "revoke_error": "撤销失败。",
+    "activity": "最近调用记录",
+    "no_activity": "暂无调用记录。",
+    "write": "写入",
+    "success": "成功",
+    "denied": "已拒绝",
+    "failed": "失败",
+    "login_title": "登录 Stockman",
+    "login_text": "请使用店铺所有者或管理员账户登录。登录后您将返回到此授权请求。",
+    "login": "登录",
+    "consent_title": "授权 AI 客户端",
+    "consent_load_error": "无法读取授权请求。",
+    "consent_error": "授权失败。",
+    "client": "某个 AI 客户端",
+    "consent_heading": "{{client}} 正在请求访问您的店铺",
+    "consent_intro": "请选择店铺及授予的权限。您可以随时在“设置 > 安全 > AI 连接”中撤销此连接。不会共享任何密码或支付密钥。",
+    "store": "已授权店铺",
+    "scopes": "请求的权限",
+    "write_scope": "写入：AI 客户端在执行每项更改前必须先征得您的确认。",
+    "read_scope": "只读。",
+    "unavailable_scope": "此店铺暂不可用。",
+    "refuse": "拒绝",
+    "authorize": "授权",
+    "redirect_note": "选择完成后，您将返回至：{{url}}"
+  },
+  "stripe_connect": {
+    "disconnect_confirm": "断开连接",
+    "retry": "重试",
+    "title": "在线支付 (Stripe)",
+    "intro": "您的客户在 Stripe 安全页面在线支付。资金直接进入您的 Stripe 账户，随后结算至您的银行账户：Stockman 从不经手资金，且收取 0% 佣金。",
+    "refresh": "刷新",
+    "loading": "正在读取在线支付状态…",
+    "load_error": "暂时无法读取在线支付状态。",
+    "link_invalid": "Stripe 未返回安全链接。请稍后再试。",
+    "popup_blocked": "您的浏览器拦截了 Stripe 页面的打开。请允许本网站弹出窗口后重试。",
+    "link_error": "暂时无法打开 Stripe 页面。",
+    "enabled_notice": "现已向您的客户提供在线支付。",
+    "disabled_notice": "已停止向您的客户提供在线支付。",
+    "enabled_error": "暂时无法更改此设置。",
+    "disconnect_title": "确定断开 Stripe 连接吗？",
+    "disconnect_message": "在线支付将从您的网店中移除，客户将无法再在线付款。您的 Stripe 账户、资金及历史记录仍保留在 Stripe，已支付的订单仍可在 Stockman 中退款。您之后可随时重新连接同一账户。",
+    "disconnected_notice": "Stripe 已断开连接：您的网店不再提供在线支付。",
+    "disconnect_error": "暂时无法断开 Stripe 连接。",
+    "connect": "连接 Stripe",
+    "reconnect": "重新连接我的 Stripe 账户",
+    "continue_onboarding": "继续 Stripe 注册",
+    "dashboard": "打开我的 Stripe 控制台",
+    "disconnect": "断开 Stripe",
+    "test_mode": "测试模式",
+    "test_pilot_note": "试点模式：仅限 Stripe 测试模式连接，无法收取真实付款。",
+    "test_pilot_not_configured_title": "测试试点模式：缺少 Stripe 测试密钥",
+    "state_test_pilot_not_configured": "测试试点模式：缺少 Stripe 测试密钥",
+    "test_pilot_not_configured_text": "此网店已获准参加 Stripe 测试试点，但 Stockman 服务器尚未配置 Stripe 测试密钥。请联系 Stockman：试点模式下无法进行真实收款。",
+    "state_test_pilot_not_configured_desc": "此网店已获准参加 Stripe 测试试点，但 Stockman 服务器尚未配置 Stripe 测试密钥。请联系 Stockman：试点模式下无法进行真实收款。",
+    "state_test_pilot_account": "Stripe 测试账户（试点）",
+    "state_test_pilot_account_desc": "此 Stripe 账户为试点期间创建的测试账户：无法收取真实付款。请连接真实的 Stripe 账户以向客户提供在线支付。",
+    "state_live_account_exists": "已连接真实 Stripe 账户",
+    "state_live_account_exists_desc": "此网店已存在真实的 Stripe 账户：测试试点模式无法将其替换。",
+    "not_eligible_title": "在线支付：仅限欧元区及以欧元计价的店铺",
+    "not_eligible_text": "Stripe 在线支付目前仅面向位于欧元区且以欧元计价的店铺开放。您的店铺暂不符合上述条件；其他支付方式保持不变。",
+    "not_open_title": "在线支付即将推出",
+    "not_open_text": "Stockman 尚未开放 Stripe 在线支付。您目前无需任何操作：开放后即可在此处连接您的账户。",
+    "closed_title": "您的 Stripe 账户已关闭",
+    "closed_text": "Stripe 已关闭此账户：不再向您的客户提供在线支付。开设新账户前请联系 Stockman 支持团队。",
+    "rejected_title": "Stripe 无法为此账户启用在线支付",
+    "rejected_text": "经审核，Stripe 不允许此账户使用在线支付功能。请打开您的 Stripe 控制台查看原因，并在可行时进行修正。",
+    "active_title": "您的客户已可使用在线支付",
+    "active_text": "您的网店已提供在线支付。Stripe 会按其结算周期将资金直接转入您的银行账户。",
+    "active_no_payout_text": "您的网店已提供在线支付，但银行账户打款尚未激活：请检查您的 Stripe 控制台。",
+    "paused_title": "在线支付已就绪，但尚未向客户展示",
+    "paused_text": "您的 Stripe 账户已可接收在线支付，但您已从网店中移除了此支付方式。您可以随时重新开启。",
+    "action_required_title": "Stripe 正在等待您提交信息",
+    "action_required_count_text": "还需向 Stripe 补充 {{count}} 项信息以启用或维持在线支付。请继续完成注册并提交。",
+    "action_required_text": "请继续 Stripe 注册流程，提供所需信息以启用在线支付。",
+    "verification_title": "Stripe 正在审核您的账户",
+    "verification_text": "您的注册资料已提交：Stripe 正在核验您的信息。请稍后再回来查看，状态会自动更新。",
+    "incomplete_title": "完成您的 Stripe 注册",
+    "incomplete_text": "您的 Stripe 账户已创建，但注册尚未完成：仅在 Stripe 确认激活后，才会向您的客户提供在线支付。",
+    "not_connected_title": "在线收款，资金直达您的账户",
+    "not_connected_text": "只需几分钟即可连接 Stripe Express 账户：您的客户将在 Stripe 安全页面完成在线支付，款项直接进入您的账户，不经过 Stockman。",
+    "sync_error": "上次与 Stripe 同步失败（{{error}}）。当前显示状态可能已过期，请稍后刷新。",
+    "last_synced": "上次与 Stripe 同步：{{date}}",
+    "toggle_label": "在我的网店提供在线支付",
+    "toggle_on_hint": "客户下单时会优先看到在线支付选项。",
+    "toggle_off_hint": "已从您的网店移除在线支付；您的 Stripe 账户保持连接状态。",
+    "money_title": "资金流向与费用说明",
+    "money_direct": "每一笔在线付款都直接进入您的 Stripe 账户：Stockman 从不接收、持有或转付这些资金。",
+    "money_commission": "Stockman 佣金：0%。您只需支付 Stripe 的交易手续费，由 Stripe 按现行费率从您的收款中直接扣除。",
+    "money_responsibility": "您仍是商品的销售方：退款、客户争议、增值税以及销售相关的法律义务均由您承担。退款操作可在 Stockman 的订单界面直接发起。",
+    "methods_title": "向客户提供的支付方式",
+    "methods_hint": "选择客户在 Stripe 支付页面看到的支付方式。Stripe 会从收款中扣除各支付方式对应的手续费；Stockman 收取 0% 佣金。",
+    "methods_summary": "已为您的客户启用：{{methods}}",
+    "group_essentials": "核心方式",
+    "group_deferred": "分期或延期付款",
+    "group_bank": "银行转账与直接借记",
+    "group_local": "其他国家/地区本地方式",
+    "group_other": "其他方式",
+    "method_label_card": "银行卡（Visa、Mastercard…）",
+    "method_label_cartes_bancaires": "Cartes Bancaires（法国 CB 银行卡网络）",
+    "method_help_card": "Visa、Mastercard 及其他国际银行卡。",
+    "method_help_cartes_bancaires": "法国本地网络：大多数法国银行卡同时带有 CB 与 Visa 或 Mastercard 标识，客户结账时可自行选择网络。Stripe 不保证 CB 手续费更低。",
+    "method_country": "国家/地区：{{country}}",
+    "open_dashboard_shop": "打开我的 Stripe 空间 — {{shop}}",
+    "dashboard_choose_hint": "Stripe 页眉会显示平台名称 Stockman：这依然是您自己店铺的专属空间。如果 Stripe 提示选择账户，请选择您的店铺，而非 Stockman。",
+    "methods_loading": "正在加载您的支付方式…",
+    "methods_error": "暂时无法加载您的支付方式。",
+    "methods_save_error": "暂时无法更改此支付方式。",
+    "method_enabled": "现已向您的客户提供此支付方式。",
+    "method_disabled": "已停止向您的客户提供此支付方式。",
+    "method_locked": "已在平台层级设定，无法在此处更改。",
+    "method_platform_disabled": "已被 Stockman 禁用。",
+    "method_pending": "已开启，等待 Stripe 激活：您的客户暂不可见。",
+    "method_warning_sepa_debit": "确认可能需要数天时间：只有在 Stripe 确认后订单才会变为“已支付”，且直接借记事后仍可能被退回。未确认到账前请勿发货。",
+    "method_warning_klarna": "Klarna 的费率远高于银行卡：Stripe 会从每笔订单中扣除相应手续费。建议仅在客户有明确需求时开启。"
+  },
+  "staff": {
+    "module_pos": "🧾 销售 (POS)",
+    "module_stock": "📦 库存",
+    "role_stock": "📦 库存",
+    "module_accounting": "💼 会计",
+    "module_crm": "👥 客户 (CRM)",
+    "module_suppliers": "🚚 供应商",
+    "module_team": "🏪 团队管理",
+    "role_cashier": "🧾 收银员",
+    "role_accountant": "💼 会计",
+    "role_manager": "🏪 店长",
+    "role_crm": "👥 CRM / 客户",
+    "module_kitchen": "👨‍🍳 后厨 / KDS",
+    "module_dashboard": "📊 仪表盘"
+  },
+  "expiry": {
+    "title": "效期预警",
+    "subtitle": "跟踪产品过期日期，避免库存损耗。",
+    "no_alerts": "未发现预警",
+    "all_good": "您的所有产品状态良好，过期日期还很远。",
+    "expired": "已过期",
+    "days_remaining": "剩余 {{count}} 天",
+    "delete_alert": "删除预警",
+    "lot": "批次",
+    "expiry_date": "过期日期",
+    "stock_quantity": "库存数量",
+    "manage_withdrawal": "管理下架"
+  },
+  "guide": {
+    "orders": {
+      "online_refund": "通过 Stripe 退款",
+      "online_cancel_desc": "释放该订单预留的库存。已在线支付的订单需先通过 Stripe 全额退款后才能取消。",
+      "online_refund_desc": "对于在线支付的订单，您可以全额或部分退款：资金将原路退回客户的支付方式。在线支付的到账确认完全来自 Stripe，绝不通过手动操作确认。"
+    }
+  },
+  "restaurant": {
+    "recipe_linked": "已关联配方",
+    "station_label": "工位",
+    "walkin_order": "吧台订单",
+    "covers": "就餐人数",
+    "service_charge": "服务费",
+    "tables": {
+      "bill_requested": "已请求买单",
+      "subtitle": "轻触桌台以打开其订单，或使用大堂操作。"
+    }
+  },
+  "notifications": {
+    "title": "通知",
+    "unread": "未读",
+    "markAllRead": "全部标为已读",
+    "empty": "暂无通知"
+  },
+  "fiscal": {
+    "title": "销售台账",
+    "subtitle": "每笔销售和每笔取消都会被防篡改记录：按编号顺序链式串联，并每日、每月、每年结账封存。",
+    "entries": "记录条数",
+    "cumulative": "累计总额",
+    "last_entry": "最新记录",
+    "not_started": "台账将从下一笔销售开始记录。",
+    "verify": "校验完整性",
+    "verifying": "正在校验…",
+    "verify_ok": "台账完整无误：已校验 {{count}} 条记录，未发现异常。",
+    "verify_problems": "发现异常：{{count}} 处",
+    "closures": "结账封存",
+    "period_day": "日结",
+    "period_month": "月结",
+    "period_year": "年结",
+    "no_closures": "暂无已结账周期。首笔销售次日将生成首次日结。",
+    "sales_count": "销售：{{count}}",
+    "cancellations": "取消：{{count}}",
+    "tax": "增值税",
+    "download": "归档",
+    "download_error": "无法下载归档文件。",
+    "load_error": "无法加载台账。"
   }
 }

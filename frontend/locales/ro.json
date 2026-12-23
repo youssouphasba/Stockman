@@ -223,7 +223,13 @@
     "view_ecommerce": "E-commerce",
     "view_overview": "Prezentare generală",
     "view_physical": "Magazin fizic",
-    "view_treasury": "Trezorerie"
+    "view_treasury": "Trezorerie",
+    "ecommerce_ordered": "Comandat",
+    "ecommerce_delivered": "Livrat (venituri)",
+    "ecommerce_to_collect": "De încasat",
+    "cancelling_sale": "Se anulează...",
+    "info_avg_basket": "Suma medie per tranzacție: veniturile împărțite la numărul de vânzări.",
+    "info_stock_selling": "Valoarea potențială dacă tot stocul ar fi vândut la prețurile actuale de vânzare."
   },
   "activity": {
     "no_activity": "No activity recorded",
@@ -250,7 +256,8 @@
       "invalidLinkButton": "Introduceți textul butonului și o adresă HTTPS validă.",
       "linkButton": "Buton cu link",
       "linkOpenError": "Linkul nu poate fi deschis.",
-      "removeLinkButton": "Elimină butonul cu link"
+      "removeLinkButton": "Elimină butonul cu link",
+      "broadcast": "Difuzare"
     },
     "alerts": {
       "title": "Alerts",
@@ -492,7 +499,11 @@
     "voice_to_text_error": "Unable to transcribe audio",
     "voice_to_text_prompt": "Transcribe exactly what this person says. Main language is {lang_name}. Answer ONLY with the transcription.",
     "ai_analysis": "Analiză AI",
-    "error_summarizing": "Rezumatul nu a putut fi generat."
+    "error_summarizing": "Rezumatul nu a putut fi generat.",
+    "summary_role_restaurant": "Sunteți asistentul IA de operațiuni al Stockman pentru un restaurant. Combinați perspectiva unui șef de sală, a unui bucătar-șef, a unui gestionar de stocuri de ingrediente și a unui analist de marjă.",
+    "summary_goal_restaurant": "Analizați datele operaționale reale ale restaurantului. Faceți mai mult decât să răspundeți la întrebări: detectați tensiunile din sală, întârzierile din bucătărie, preparatele fără rețete, riscurile de stoc pentru ingrediente și recomandați acțiuni imediate pentru meniu, pregătire și servire.",
+    "summary_tone_restaurant": "Fiți direct, operațional și orientat către servire. Folosiți cifre concrete. Oferiți recomandări scurte și aplicabile pentru fluxul din sală, execuția în bucătărie, rezervări, mese și ingrediente.",
+    "support_instruction_restaurant": "Când afacerea este un restaurant, raționați mai întâi în termeni de preparate din meniu, rețete, ingrediente, producție de pregătire, bonuri de bucătărie, mese, rezervări și note de plată. Dacă utilizatorul menționează un preparat, nu îl tratați ca pe un produs generic de comerț cu amănuntul."
   },
   "alerts": {
     "ai_anomaly_detection": "Détection d'aLast Namealies IA",
@@ -522,7 +533,8 @@
         "desc": "Alert when a product hasn't moved for 30 days"
       },
       "late_delivery": {
-        "desc": "Alertă când o livrare de la furnizor întârzie"
+        "desc": "Alertă când o livrare de la furnizor întârzie",
+        "label": "Livrare întârziată"
       }
     },
     "detect_anomalies": "AI ALast Namealy Detection",
@@ -595,7 +607,8 @@
       "orContinue": "Sau continuați cu",
       "socialError": "Conectarea socială nu este disponibilă momentan.",
       "socialMissingToken": "Lipsește tokenul de conectare.",
-      "tryDemo": "Încercați demonstrația gratuită"
+      "tryDemo": "Încercați demonstrația gratuită",
+      "continueApple": "Continuă cu Apple"
     },
     "logout_btn": "Log out",
     "logout_confirm": "Are you sure you want to log out?",
@@ -646,7 +659,15 @@
       "errorSelectSector": "Selectați domeniul de activitate pentru a configura interfața",
       "selectBusinessType": "Alegeți un domeniu",
       "supplierAvailabilityUnavailable": "Disponibilitate momentan necunoscută",
-      "supplierComingSoon": "În curând"
+      "supplierComingSoon": "În curând",
+      "sectorOnboardingTitle": "Interfață adaptată sectorului dumneavoastră",
+      "sectorOnboardingSubtitle": "Ghidurile, modulele și sfaturile de început se vor adapta afacerii dumneavoastră.",
+      "sectorOnboardingHint": "Veți putea ajusta în continuare modulele și setările mai târziu.",
+      "restaurantOnboardingTitle": "Parcurs restaurant activat",
+      "restaurantOnboardingSubtitle": "Spațiul dumneavoastră de lucru va fi organizat în jurul meniului, meselor, rezervărilor, bucătăriei și casei.",
+      "restaurantOnboardingItem1": "- Construiți meniul și asociați rețetele de servire",
+      "restaurantOnboardingItem2": "- Utilizați fluxul complet masă -> bucătărie -> servire -> plată",
+      "restaurantOnboardingItem3": "- Obțineți ghiduri și întrebări frecvente specifice restaurantelor"
     },
     "verifyPhone": {
       "title": "Verification",
@@ -671,7 +692,8 @@
       "sendError": "Nu am putut trimite codul prin SMS. Îl puteți primi pe e-mail.",
       "sendingTo": "Se trimite codul la {{phone}}…",
       "subtitle": "Confirmați numărul de telefon.",
-      "useEmail": "Primiți codul pe e-mail"
+      "useEmail": "Primiți codul pe e-mail",
+      "sendCode": "Trimite codul"
     },
     "completeSocialProfile": {
       "businessHint": "Această alegere adaptează setările inițiale.",
@@ -693,7 +715,15 @@
       "errorIncorrect": "Codul din e-mail este incorect.",
       "resendError": "E-mailul de verificare nu a putut fi retrimis.",
       "resendSuccess": "Un cod nou a fost trimis.",
-      "switchError": "Nu se poate trece la verificarea prin e-mail momentan."
+      "switchError": "Nu se poate trece la verificarea prin e-mail momentan.",
+      "title": "Verificați-vă emailul",
+      "subtitle": "Am trimis un cod de 6 cifre la {{email}}.",
+      "label": "Cod email",
+      "placeholder": "000000",
+      "verify": "Verifică emailul meu",
+      "resend": "Retrimite codul",
+      "usePhone": "Primește codul prin SMS",
+      "switchSuccess": "Verificarea prin email a fost activată."
     },
     "session_expired_message": "Sesiunea nu mai este validă. Conectați-vă din nou pentru a continua.",
     "session_expired_title": "Sesiune expirată",
@@ -718,7 +748,8 @@
       "imprimerie": "Tipografie",
       "forge": "Fierărie",
       "artisanat": "Artizanat",
-      "autre": "Altul"
+      "autre": "Altul",
+      "bambinerie": "Bebeluși și copii"
     }
   },
   "batch_scan": {
@@ -812,7 +843,23 @@
     "search_placeholder": "Search product...",
     "stock_available": "Stock available",
     "title": "My Catalog",
-    "unit_placeholder": "unit"
+    "unit_placeholder": "unit",
+    "sku": "Referință / SKU",
+    "sku_placeholder": "Ex.: PRD-001",
+    "barcode": "Cod de bare",
+    "barcode_placeholder": "Ex.: 6001234567890",
+    "brand": "Marcă",
+    "brand_placeholder": "Ex.: Nestlé, Samsung...",
+    "origin": "Origine / Proveniență",
+    "origin_placeholder": "Ex.: Senegal, Franța...",
+    "weight": "Greutate",
+    "weight_placeholder": "0",
+    "weight_unit": "Unitate de greutate",
+    "delivery_time": "Termen de livrare",
+    "delivery_time_placeholder": "Ex.: 2-3 zile",
+    "section_identification": "Identificare",
+    "section_pricing": "Prețuri și Stoc",
+    "section_logistics": "Logistică"
   },
   "common": {
     "add": "Add",
@@ -954,7 +1001,9 @@
     "product": "Produs",
     "stay": "Rămâneți",
     "unsaved_changes_message": "Aveți modificări nesalvate. Ieșiți fără a salva?",
-    "unsaved_changes_title": "Modificări nesalvate"
+    "unsaved_changes_title": "Modificări nesalvate",
+    "other": "Altele",
+    "new": "Nou"
   },
   "crm": {
     "active_30d": "Active (30d)",
@@ -1241,7 +1290,8 @@
     "info_month_revenue": "Cifra de afaceri cumulată de la 1 ale lunii curente.",
     "info_stock_value": "Valoarea totală a stocului după prețurile de achiziție ale tuturor produselor.",
     "info_today_revenue": "Totalul vânzărilor încasate azi, toate metodele de plată.",
-    "info_today_sales": "Numărul de tranzacții efectuate azi la casă."
+    "info_today_sales": "Numărul de tranzacții efectuate azi la casă.",
+    "products_count": "Număr de produse"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -1365,6 +1415,30 @@
       "q23": {
         "q": "Cum modific stocul mai multor produse în același timp?",
         "a": "Pe mobil, activați Selecție în Produse, alegeți produsele și atingeți Modifică stocul. Pe web, deschideți Stoc apoi Editare rapidă a stocului. În ambele cazuri, introduceți stocul real: Stockman înregistrează automat doar diferențele ca mișcări de intrare sau ieșire."
+      },
+      "q18_service_settings": {
+        "q": "Cum se configurează regulile de servire, stațiile de bucătărie și fișele tehnice în alimentația publică?",
+        "a": "În Setări > Setări de servire (web și mobil), proprietarul configurează modul (Sală, Tejgea, Hibrid), ambalarea automată, termenele portocaliu/roșu, stațiile de bucătărie unificate (folosite în Meniu și KDS), comportamentul la epuizarea stocului (avertizare sau blocare), statusul mesei după încasare și securitatea PIN de manager pentru anulări și reduceri. Fișele tehnice cu ingrediente se creează și se modifică pe web și mobil, iar împărțirea notei de plată (părți egale, pe preparate sau sume libere) este identică pe mobil și web."
+      },
+      "q18_kds_tables": {
+        "question": "Cum se gestionează preparatele epuizate (86), rechemarea în bucătărie și notele de masă?",
+        "answer": "În sală (mobil și web), faceți clic sau atingeți direct o masă pentru a-i deschide comanda în casă. O masă ocupată afișează ospătarul responsabil și poate trece la statusul «Notă solicitată» înainte de curățare. Pe ecranul de bucătărie (KDS), butonul «86» marchează imediat un preparat ca epuizat pentru a-i bloca vânzarea la casă, iar butonul «Rechemare» din fila comenzilor gata permite retrimiterea unui bon în preparare în caz de eroare."
+      },
+      "q18_restaurant_ui": {
+        "question": "Cum sunt organizate ecranele Servire, Gestionare, Meniu și Ingrediente în alimentația publică?",
+        "answer": "Navigarea se adaptează automat la modul dumneavoastră de servire (La masă, La tejghea sau Hibrid): ecranele de servire (Sală, Tejghea/Casă, Bucătărie, Rezervări) sunt grupate în acces direct, separate de spațiul Gestionare (Tablou de bord, Contabilitate, Echipă, Setări). La casă, liniile afișează statusul lor (De trimis sau În bucătărie) fără instrumentele de magazin (scanerul de coduri de bare este ascuns). În Meniu și Ingrediente, file dedicate separă preparatele/băuturile (cu comutator Epuizat 86 dintr-un clic), ingredientele/materiile prime și fișele tehnice."
+      },
+      "q18_z_closure_food_cost": {
+        "question": "Cum se face deschiderea casei, închiderea de tură (Z) și urmărirea Food Cost %?",
+        "answer": "În fila Contabilitate (mobil și web), deschideți tura (Prânz, Seară sau Zi) indicând fondul de casă inițial. În timpul servirii, citirea X afișează în direct cifra de afaceri, numărul de clienți, Food Cost %, defalcarea pe metode de plată (Numerar, Wave, Orange Money, Card, Pe credit), bacșișurile, reducerile și anulările. La finalul turei, introduceți numerarul numărat în sertar pentru a emite o închidere Z inalterabilă (Z-AAAA-0001) cu calculul automat al diferenței de casă. Registrul fiscal inalterabil este de asemenea activ pentru unitățile de alimentație publică, iar cheltuielile oferă categorii dedicate (Piață și Ingrediente, Gaz, Salarii și Extra, Pierderi/Spargeri, Comisioane livrare, Taxe Wave/OM)."
+      },
+      "q18_service_flow": {
+        "question": "Cum se încasează în numerar cu calcularea restului, cum se plătește cu Wave sau cum se recheamă o singură linie în bucătărie?",
+        "answer": "În modul restaurant pe mobil, banda din partea de sus a notei afișează permanent masa, numărul de persoane și canalul (Pe loc, La pachet sau Livrare). Butonul Numerar deschide calculatorul cu bancnote rapide FCFA (Sumă exactă, 2 000, 5 000, 10 000, 20 000) și afișează restul de dat înainte de validare. Butonul Mobil oferă Wave, QR Orange Money și ceilalți operatori. În bucătărie (KDS), atingerea unei linii marcate deja «Gata» o trimite imediat înapoi în preparare fără a afecta restul bonului. În Rezervări, notele sunt afișate, apar doar butoanele relevante în funcție de status, iar numărul permite apelarea sau deschiderea WhatsApp dintr-un singur gest."
+      },
+      "q24": {
+        "q": "Cum funcționează plățile online Stripe?",
+        "a": "În setările magazinului dumneavoastră online, la secțiunea Plată, conectați contul Stripe Express: înregistrarea și verificarea identității au loc pe site-ul securizat Stripe. Alegeți apoi metodele de plată, grupate cu cele esențiale primele (card Visa/Mastercard, rețea franceză CB pentru un magazin din Franța, portofele electronice; restul este pliat pe grupuri, SEPA și Klarna opționale), clienții plătesc pe pagina securizată Stripe, banii intră direct în contul dumneavoastră Stripe, iar Stockman percepe 0% comision (Stripe percepe propriile comisioane). Rambursările, parțiale sau integrale, se fac din comandă; contestațiile sunt gestionate în tabloul de bord Stripe. Deconectarea Stripe de la Stockman nu vă închide contul Stripe."
       }
     },
     "faq_title": "FREQUENT QUESTIONS",
@@ -1676,7 +1750,8 @@
           "t": "Anomalii detectate de AI"
         },
         "f6": {
-          "t": "Notificări push"
+          "t": "Notificări push",
+          "d": "Primiți o notificare instantanee pe telefon când un produs ajunge la stoc zero sau la stoc redus."
         }
       },
       "activity": {
@@ -1742,6 +1817,26 @@
         "f10": {
           "d": "La deschiderea aplicației sau la revenirea în prim-plan, Stockman verifică în Google Play pe Android sau în App Store pe iOS dacă există o versiune mai nouă. Mesajul apare doar când magazinul confirmă o actualizare instalabilă. Dacă magazinul nu e disponibil, Stockman funcționează în continuare. Se poate impune și o versiune minimă.",
           "t": "Actualizările aplicației"
+        },
+        "f5": {
+          "t": "Limbă",
+          "d": "15 limbi disponibile: franceză, engleză, wolof, pulaar, arabă, spaniolă, portugheză, germană, italiană și altele."
+        },
+        "f6": {
+          "t": "Documente de vânzare",
+          "d": "Personalizați bonurile (nume magazin, subsol) și facturile (nume companie, prefix, mențiuni legale)."
+        },
+        "f7": {
+          "t": "Taxe și TVA",
+          "d": "Activați TVA-ul, setați cota implicită și mențiunea legală afișată pe facturi."
+        },
+        "f8": {
+          "t": "PIN de securitate și Biometrie",
+          "d": "Activați codul PIN pentru a bloca aplicația la lansare. Adăugați biometria (amprentă, Face ID) pentru acces rapid."
+        },
+        "f9": {
+          "t": "Date și GDPR",
+          "d": "Exportați toate datele în format JSON (drept GDPR). Ștergerea contului este definitivă și ireversibilă."
         }
       },
       "supplierDashboard": {
@@ -1950,7 +2045,8 @@
     "no_results": "No results for \"{{query}}\"",
     "results": "RESULTS",
     "search_placeholder": "Search a feature...",
-    "title": "Help Center"
+    "title": "Help Center",
+    "features_count": "Număr de funcționalități"
   },
   "invoice": {
     "add_line": "Adaugă linie",
@@ -2282,7 +2378,8 @@
     "load_more_one": "Arată mai multe comenzi (mai rămâne {{count}})",
     "load_more_other": "Arată mai multe comenzi (mai rămân {{count}})",
     "supplier_entry_hint": "Comenzi, recepții, retururi și note de credit",
-    "supplier_title": "Comenzi către furnizori"
+    "supplier_title": "Comenzi către furnizori",
+    "items_detected": "Articole detectate"
   },
   "pin": {
     "confirm_title": "Confirm your PIN",
@@ -2417,7 +2514,17 @@
     "voice_failed": "Recunoașterea vocală a eșuat. Reîncercați.",
     "voice_no_recording": "Nu s-a detectat nicio înregistrare vocală utilizabilă. Reîncercați.",
     "voice_not_configured": "Serviciul vocal nu este configurat momentan.",
-    "voice_transcription_failed": "Transcrierea vocală a eșuat. Verificați conexiunea și reîncercați."
+    "voice_transcription_failed": "Transcrierea vocală a eșuat. Verificați conexiunea și reîncercați.",
+    "confirm_action": "Confirmă",
+    "cancel_sale_confirm": "Anulați această vânzare și restabiliți stocul?",
+    "cancel_sale_error": "Nu se poate anula această vânzare în acest moment.",
+    "discount_label": "Reducere",
+    "return_last_sale": "Anulează ultima vânzare",
+    "cancel_sale_success": "Vânzarea a fost anulată și stocul a fost restabilit.",
+    "terminal_label": "Casă",
+    "ai_suggest": "Sugestie IA",
+    "add_product": "Adaugă produs",
+    "scan_cta": "Scanare"
   },
   "premium": {
     "features": {
@@ -2812,7 +2919,54 @@
     "wac_go_to_stock_in": "Creează o intrare în stoc",
     "wac_locked_alert": "Costul de achiziție nu poate fi modificat direct.",
     "wac_locked_hint": "Folosiți o intrare în stoc cu noul cost pentru a recalcula costul mediu ponderat.",
-    "wac_updated_toast": "Cost mediu actualizat: {{old}} → {{new}}"
+    "wac_updated_toast": "Cost mediu actualizat: {{old}} → {{new}}",
+    "reverse_movement": "Stornează această mișcare",
+    "wac_label": "Cost Mediu Ponderat (CMP)",
+    "wac_view_history": "Vezi istoricul prețurilor",
+    "bulk_stock_save": "Salvează stocurile",
+    "bulk_price_no_changes": "Nicio modificare de preț de salvat.",
+    "bulk_price_partial_success": "{{updated}} produs(e) actualizat(e). {{failed}} rând(uri) au eșuat: {{error}}",
+    "bulk_price_success": "{{count}} produs(e) actualizat(e) cu succes.",
+    "trash_label": "Coș de gunoi",
+    "bulk_price_current_value": "Preț actual: {{value}}",
+    "bulk_price_edit_cta": "Modifică prețul de vânzare",
+    "bulk_price_modal_title": "Modifică prețul de vânzare",
+    "bulk_price_error": "Nu se pot actualiza prețurile de vânzare în acest moment.",
+    "bulk_price_modal_subtitle": "{{count}} produs(e) selectat(e). Editați prețurile unul câte unul, apoi salvați.",
+    "bulk_price_offline_queued": "{{count}} actualizare(ări) de preț se va(vor) sincroniza imediat ce revine rețeaua.",
+    "bulk_price_partial_error": "Unele rânduri nu au putut fi actualizate.",
+    "bulk_stock_current_value": "Stoc actual: {{quantity}}",
+    "bulk_stock_delta_value": "Diferență: {{delta}}",
+    "bulk_stock_edit_cta": "Modifică stocul",
+    "bulk_stock_modal_title": "Modifică stocul",
+    "bulk_stock_error": "Nu se pot modifica stocurile în acest moment.",
+    "bulk_stock_modal_subtitle": "{{count}} produs(e) selectat(e). Introduceți stocul real: Stockman înregistrează doar diferențele.",
+    "bulk_stock_no_changes": "Nicio modificare de stoc de înregistrat.",
+    "bulk_stock_offline_queued": "{{count}} mișcare(ări) de stoc se va(vor) sincroniza imediat ce revine rețeaua.",
+    "bulk_stock_partial_success": "{{updated}} stoc(uri) actualizat(e). {{failed}} rând(uri) au eșuat. Primul eșec: {{name}} - {{error}}",
+    "bulk_stock_success": "{{count}} stoc(uri) actualizat(e) cu succes.",
+    "wac_help": "Costul de achiziție este recalculat automat la fiecare intrare în stoc.",
+    "product_type_label": "Tip de produs",
+    "product_type_standard": "Produs / Preparat",
+    "product_type_raw_material": "Ingredient",
+    "unit_pièce": "Bucată",
+    "unit_pièces": "Bucăți",
+    "unit_kg": "Kg",
+    "unit_g": "g",
+    "unit_l": "L",
+    "unit_cl": "cL",
+    "unit_ml": "mL",
+    "unit_m": "m",
+    "unit_m²": "m²",
+    "unit_m³": "m³",
+    "unit_paquet": "Pachet",
+    "unit_boite": "Cutie",
+    "unit_bouteille": "Sticlă",
+    "unit_sac": "Sac",
+    "unit_carton": "Carton",
+    "unit_palette": "Palet",
+    "unit_lot": "Lot",
+    "success_deleted": "Produs șters."
   },
   "reminders": {
     "birthdays_desc": "Notification for upcoming customer birthdays",
@@ -3077,7 +3231,14 @@
     "test_push_error": "Notificarea de test nu a putut fi trimisă.",
     "test_push_error_title": "Testul push a eșuat",
     "test_push_sent": "A fost trimisă o notificare de test.",
-    "test_push_title": "Notificare de test trimisă"
+    "test_push_title": "Notificare de test trimisă",
+    "tax_title": "TVA / Taxe",
+    "tax_mode": "Mod prețuri",
+    "tax_mode_desc": "Cum sunt introduse prețurile dumneavoastră?",
+    "tax_mode_ttc": "Cu TVA inclus",
+    "tax_mode_ht": "Fără TVA",
+    "simple_mode": "Mod Simplu",
+    "simple_mode_desc": "Interfață simplificată pentru începători"
   },
   "stock": {
     "reasons": {
@@ -3091,7 +3252,8 @@
       "pos_sale": "POS Sale",
       "inventory_adjustment": "Ajustare stoc",
       "supplier_reception": "Recepție furnizor",
-      "loss_damage": "Pierdere sau deteriorare"
+      "loss_damage": "Pierdere sau deteriorare",
+      "sale_cancelled": "Vânzare anulată"
     }
   },
   "store_selector": {
@@ -3149,7 +3311,8 @@
       "csv_import_export_desc": "Importez votre catalogue depuis un fichier CSV et exportez vos données (produits, ventes, clients) en un clic.",
       "crm_loyalty_desc": "Base clients avec historique d'achats, système de points de fidélité, niveaux Bronze/Argent/Or/Platine, promotions et campagnes marketing.",
       "sms_alerts_desc": "Recevez des alertes automatiques en cas de rupture de stock, produit dormant ou péremption imminente. Notifications push en temps réel.",
-      "support_desc": "Assistance pour résoudre vos problèmes et optimiser votre utilisation de Stockman."
+      "support_desc": "Assistance pour résoudre vos problèmes et optimiser votre utilisation de Stockman.",
+      "web_access": "Acces Web"
     },
     "free_trial": "Perioadă de probă gratuită",
     "iap_not_available": "Achizițiile în aplicație nu sunt disponibile. Folosiți Mobile Money.",
@@ -3242,7 +3405,8 @@
     "trial_remaining_one": "Mai rămâne {{count}} zi de probă gratuită",
     "trial_remaining_other": "Mai rămân {{count}} zile de probă gratuită",
     "web_open_error": "Gestionarea abonamentului nu a putut fi deschisă.",
-    "website_benefit": "Website included, basic templates"
+    "website_benefit": "Website included, basic templates",
+    "google_play_test_hint": "În testarea internă Google Play, utilizați un cont adăugat în Testare licențe și în lista de testeri."
   },
   "supplier": {
     "accept": "Acceptă",
@@ -3325,7 +3489,14 @@
     "tab_messages": "Mesaje",
     "tab_orders": "Comenzi",
     "tab_settings": "Setări",
-    "write_message": "Scrieți un mesaj…"
+    "write_message": "Scrieți un mesaj…",
+    "invoice_status_paid": "Plătit",
+    "generate_from_order": "Generează din comandă",
+    "invoice_status_unpaid": "Neplătită",
+    "invoice_status_partial": "Parțială",
+    "invoice_created": "Factură creată",
+    "no_invoiceable_orders": "Nicio comandă facturabilă",
+    "invoice_client": "Client"
   },
   "supplier_old": {
     "active_clients": "Active Clients",
@@ -3544,7 +3715,20 @@
     "share_invite_text": "Bună, {{name}}, vă invit în Stockman pentru a gestiona comenzile noastre. Înscrieți-vă aici: {{link}}",
     "share_whatsapp": "Distribuiți pe WhatsApp",
     "suggestion_missing_supplier_desc": "{{product}} nu are încă un furnizor asociat. Deschideți fișa produsului pentru a asocia unul înainte de comandă.",
-    "suggestion_missing_supplier_title": "Lipsește furnizorul"
+    "suggestion_missing_supplier_title": "Lipsește furnizorul",
+    "notifications_title": "Notificări",
+    "invitation_state_none": "Neinvitat încă",
+    "invitation_state_sent": "Invitație trimisă",
+    "invitation_state_pending_verification": "Invitație acceptată, cont în curs de verificare",
+    "invitation_state_accepted": "Furnizor conectat",
+    "invitation_state_expired": "Invitație expirată, vă rugăm să retrimiteți",
+    "invitation_pending_consent": "Un cont de furnizor verificat corespunde acestei fișe: se așteaptă aprobarea acestuia",
+    "invitation_expires": "Link valabil până la {{date}}",
+    "link_requests_title": "Cereri de asociere",
+    "link_requests_desc": "Acești comercianți v-au adăugat ca furnizor. Acceptați pentru a le primi comenzile în contul dumneavoastră.",
+    "link_request_accept": "Acceptă asocierea",
+    "link_request_decline": "Refuză",
+    "no_supplier_linked": "Acest produs nu are un furnizor asociat. Adăugați mai întâi un furnizor produsului."
   },
   "tabs": {
     "accounting": "Accounting",
@@ -3566,7 +3750,8 @@
     "restaurant": "Restaurant",
     "tables": "Mese",
     "locations": "Locații",
-    "production": "Producție"
+    "production": "Producție",
+    "projects": "Proiecte"
   },
   "tips": {
     "accounting_01_desc": "Générez des rapports comptables mensuels pour suivre votre rentabilité.",
@@ -3919,7 +4104,8 @@
       "occupied": "Ocupată",
       "reserved": "Rezervată",
       "subtitle": "Atingeți o masă pentru a-i avansa starea.",
-      "update_error": "Masa nu a putut fi actualizată."
+      "update_error": "Masa nu a putut fi actualizată.",
+      "bill_requested": "Notă solicitată"
     },
     "add_dish": "Adaugă un preparat",
     "covers": "Persoane",
@@ -4011,7 +4197,9 @@
     "title": "Registrul vânzărilor",
     "verify": "Verifică integritatea",
     "verify_ok": "Registru intact: {{count}} înregistrări verificate, nicio problemă.",
-    "verify_problems": "Probleme detectate: {{count}}"
+    "verify_problems": "Probleme detectate: {{count}}",
+    "last_entry": "Ultima înregistrare",
+    "verifying": "Se verifică…"
   },
   "planner": {
     "active_items": "Elemente active",
@@ -4060,7 +4248,23 @@
     "title_placeholder": "Adăugați un titlu dacă vă ajută să regăsiți elementul",
     "untitled_item": "Memento fără titlu",
     "untitled_note": "Notă fără titlu",
-    "updated_label": "Actualizat: {{value}}"
+    "updated_label": "Actualizat: {{value}}",
+    "completed_items": "Finalizată",
+    "status_completed": "Finalizată",
+    "channel_in_app": "În aplicație",
+    "status_active": "Activ",
+    "subtitle": "Creați note personale, programați mementouri și consultați-le într-un calendar lunar.",
+    "new_item": "Element nou",
+    "more_items_count": "+{{count}} în plus",
+    "clear_day_filter": "Șterge filtrul de zi",
+    "empty_title": "Nicio notă în această vizualizare",
+    "empty_desc": "Adăugați o notă sau un memento pentru a începe să vă organizați urmărirea personală în Stockman.",
+    "no_reminder": "Niciun memento",
+    "channel_push": "Push",
+    "channel_email": "Email",
+    "date_placeholder": "AAAA-LL-ZZ",
+    "time_placeholder": "OO:MM",
+    "title_required": "Titlul este obligatoriu."
   },
   "production": {
     "actual_output": "Cantitate produsă reală",
@@ -4188,7 +4392,9 @@
       "stats_description": "În Statistici, vedeți comenzile totale și în așteptare, cifra de afaceri online, valoarea medie a comenzii, vizitele și rata de conversie pentru perioada aleasă.",
       "stats_title": "Urmăriți vânzările online",
       "boxtal_title": "Livraison Boxtal",
-      "boxtal_description": "Ouvrez la rubrique « Livraison » des réglages du site, puis suivez les étapes Boxtal : créez votre compte Boxtal gratuit, activez le paiement différé par prélèvement (obligatoire pour l’API), créez une application API v3 dans l’espace développeur et collez vos clés dans Stockman. Renseignez ensuite votre adresse d’expédition, votre colis habituel, les offres en point relais ou à domicile activées par Stockman et vos frais de livraison, puis activez la livraison. Les frais de transport sont prélevés sur votre compte Boxtal. Pour chaque commande, créez l’étiquette depuis la commande, imprimez-la, déposez le colis et suivez sa livraison ; une étiquette retour peut aussi être créée. À côté de chaque offre, le coût Boxtal HT indicatif par tranche de poids est affiché quand il est public (« tarif Boxtal non public » sinon) ; si vos frais client sont inférieurs au coût estimé d’une offre choisie, un avertissement non bloquant signale la différence à votre charge."
+      "boxtal_description": "Ouvrez la rubrique « Livraison » des réglages du site, puis suivez les étapes Boxtal : créez votre compte Boxtal gratuit, activez le paiement différé par prélèvement (obligatoire pour l’API), créez une application API v3 dans l’espace développeur et collez vos clés dans Stockman. Renseignez ensuite votre adresse d’expédition, votre colis habituel, les offres en point relais ou à domicile activées par Stockman et vos frais de livraison, puis activez la livraison. Les frais de transport sont prélevés sur votre compte Boxtal. Pour chaque commande, créez l’étiquette depuis la commande, imprimez-la, déposez le colis et suivez sa livraison ; une étiquette retour peut aussi être créée. À côté de chaque offre, le coût Boxtal HT indicatif par tranche de poids est affiché quand il est public (« tarif Boxtal non public » sinon) ; si vos frais client sont inférieurs au coût estimé d’une offre choisie, un avertissement non bloquant signale la différence à votre charge.",
+      "stripe_title": "Plăți online Stripe",
+      "stripe_description": "Pentru magazinele situate în zona euro care vând în euro, deschideți setările site-ului la secțiunea Plată, apoi conectați contul dumneavoastră Stripe Express și alegeți metodele de plată, grupate cu cele esențiale primele (card Visa/Mastercard, rețeaua franceză CB în Franța, portofele electronice; restul pliate pe grupuri, SEPA și Klarna opționale). Banii clienților merg direct în contul dumneavoastră Stripe, Stockman percepe 0% comision, iar Stripe își aplică propriile comisioane în funcție de metoda utilizată. Confirmarea plății este automată, uneori întârziată cu câteva zile pentru debitarea directă SEPA: nu trebuie să confirmați nimic manual și nu expediați înainte de confirmare. Dintr-o comandă plătită online, puteți rambursa toată suma sau o parte din ea; dacă se deschide o contestație, răspundeți în tabloul de bord Stripe."
     },
     "finish": "Gata",
     "help_answer": "Folosiți săgeata înapoi sau Următorul pentru a schimba pasul ori glisați orizontal. Derulați vertical pentru pașii lungi. Atingeți butonul de închidere pentru a ieși oricând.",
@@ -4247,7 +4453,20 @@
     "failed_description": "Aceste acțiuni au eșuat după mai multe încercări. Sunt salvate local și nu se vor pierde.",
     "failed_title": "Acțiuni nesincronizate",
     "pending_count": "{{count}} acțiune(i) în așteptarea sincronizării",
-    "retry_all": "Reîncearcă tot"
+    "retry_all": "Reîncearcă tot",
+    "entity_product": "Produs",
+    "entity_stock": "Mișcare de stoc",
+    "entity_supplier": "Furnizor",
+    "type_delete": "Șterge",
+    "entity_settings": "Setări",
+    "type_create": "Creează",
+    "type_update": "Actualizează",
+    "entity_sale": "Vânzare",
+    "entity_order": "Comandă",
+    "entity_customer": "Client",
+    "entity_expense": "Cheltuială",
+    "entity_alert_rule": "Regulă de alertă",
+    "entity_notification": "Notificare"
   },
   "trial": {
     "banner": "Mai rămân {{days}} zile de probă gratuită",
@@ -4369,7 +4588,30 @@
     "wallet_expected": "Plată {{wallet}} așteptată",
     "wallet_expected_hint": "Clientul a văzut numărul dvs. {{wallet}} și suma de plată.",
     "step_prepare": "În pregătire",
-    "step_prepare_hint": "Când începeți să pregătiți comanda, atingeți „În pregătire”."
+    "step_prepare_hint": "Când începeți să pregătiți comanda, atingeți „În pregătire”.",
+    "stripe_paid": "Plătit online",
+    "stripe_expected": "Plată online așteptată",
+    "stripe_expected_hint": "Clientul plătește pe pagina securizată Stripe. Confirmarea va sosi aici automat: nu trebuie să confirmați nimic manual.",
+    "stripe_paid_hint": "Plată confirmată de Stripe. Banii merg direct în contul dumneavoastră Stripe, conform calendarului de plăți Stripe.",
+    "stripe_refunded_partial": "Rambursată parțial",
+    "stripe_refunded_partial_hint": "Clientul a primit deja o rambursare de {{amount}} prin Stripe.",
+    "stripe_refunded_partial_remaining_hint": "Clientul a primit deja o rambursare de {{amount}} prin Stripe. {{remaining}} mai pot fi rambursați.",
+    "stripe_refunded_full": "Rambursată integral",
+    "stripe_refunded_full_hint": "Clientului i-au fost rambursați {{amount}} prin Stripe, înapoi pe metoda sa de plată.",
+    "stripe_dispute": "Contestație în curs",
+    "stripe_dispute_hint": "Clientul contestă această plată la banca sa. Răspundeți în tabloul de bord Stripe cu dovezile dumneavoastră (dovadă de livrare, mesaje) înainte de termenul limită afișat de Stripe.",
+    "stripe_dispute_review_hint": "Clientul contestă această plată la banca sa. Stripe analizează cazul: urmăriți-l în tabloul de bord Stripe.",
+    "unpaid_ready_stripe": "Clientul nu a plătit încă online. Marcați comanda ca pregătită oricum?",
+    "unpaid_ready_stripe_denkma": "Clientul nu a plătit încă online. Solicitați curierul Denkma oricum?",
+    "step_confirm_stripe_hint": "Clientul nu a plătit încă online: confirmarea Stripe va sosi automat. Confirmați doar dacă acceptați să pregătiți comanda înainte de plată.",
+    "reservation_expired": "Expirată neplătită",
+    "reservation_expired_hint": "Plata nu a sosit la timp: comanda a fost anulată automat, iar stocul ei este din nou disponibil.",
+    "reservation_none": "Stoc nerezervat",
+    "reservation_none_hint": "Articolele acestei comenzi pot fi încă vândute la casă și în magazin. Activați rezervarea în setările de plată pentru a le pune deoparte imediat ce comanda este plasată.",
+    "reservation_until": "Stoc rezervat până la {{when}}",
+    "reservation_until_hint": "Fără o plată confirmată înainte de acest termen, comanda va fi anulată și stocul va fi repus la vânzare. Confirmați comanda pentru a o păstra mai mult timp.",
+    "reservation_held": "Stoc rezervat",
+    "reservation_held_hint": "Articolele sunt puse deoparte pentru acest client: nu mai pot fi vândute la casă sau în magazin și vor ieși definitiv din stoc la livrare."
   },
   "ecommerce_appearance": {
     "abandonner_le_brouillon": "Renunțați la ciornă?",
@@ -4425,7 +4667,30 @@
     "choose_model_message": "Se creează o ciornă cu textele, logo-ul și culoarea dvs. Site-ul public se schimbă doar la publicare.",
     "custom_color_label": "{{label}}: culoare personalizată în format #RRGGBB",
     "preview_model": "Previzualizare model {{name}}",
-    "choose_model": "Alege modelul {{name}}"
+    "choose_model": "Alege modelul {{name}}",
+    "fermer": "Închide",
+    "de": "din",
+    "premium": "Premium",
+    "bientot_disponible": "În curând",
+    "pour_votre_commerce": "Pentru afacerea dumneavoastră",
+    "tous_les_metiers": "Toate domeniile",
+    "studio_recherche": "Căutați un domeniu sau un stil",
+    "aucun_modele": "Niciun șablon nu corespunde căutării dumneavoastră.",
+    "apercu_mes_produits": "Previzualizează cu produsele mele",
+    "couleurs_libres": "Culori gratuite: păstrați-le pe ale dumneavoastră",
+    "studio_stockman": "Stockman Studio",
+    "modeles_inclus": "Inclus cu Stockman",
+    "modeles_premium": "Premium pe domeniu",
+    "inclus": "Inclus",
+    "premium_verrouille": "Premium blocat",
+    "premium_debloque": "Premium deblocat",
+    "verrouille": "Blocat",
+    "apercu_avant_achat": "Previzualizare înainte de cumpărare",
+    "studio_premium_aide": "Șabloane de bază incluse. Premium pe domeniu: 5 stiluri distincte per tip, culori gratuite pentru fiecare șablon, previzualizare cu produsele dumneavoastră reale.",
+    "du_brouillon": "din ciornă",
+    "publie": "publicat",
+    "une_valeur_publiee_n_est_pas": "O valoare publicată nu este compatibilă cu formatul actual:",
+    "corrigez_le_champ_concerne_avant_d": ". Corectați câmpul respectiv înainte de a salva."
   },
   "ecommerce_domain": {
     "ajoutez_chez_votre_fournisseur_les_enregistremen": "Adăugați la furnizor înregistrările indicate de Stockman.",
@@ -4467,7 +4732,32 @@
     "votredomaine_com": "domeniuldvs.ro",
     "remove_old_records": "Ștergeți vechile înregistrări A, AAAA sau CNAME pe aceleași nume. Unii furnizori cer numele complet (de exemplu {{host}}) în loc de numele scurt.",
     "connecting": "Se conectează…",
-    "connect_domain": "Conectează acest domeniu"
+    "connect_domain": "Conectează acest domeniu",
+    "saving": "Se salvează...",
+    "modifier_le_prefixe": "Schimbați prefixul magazinului",
+    "modifier": "Schimbă",
+    "prefix_help": "Acesta este începutul adresei dumneavoastră Stockman. Vechea adresă va redirecționa către cea nouă timp de 90 de zile. O schimbare la fiecare 30 de zile.",
+    "prefix_change_warning": "Vechea adresă va redirecționa către cea nouă timp de 90 de zile. Puteți schimba din nou prefixul peste 30 de zile.",
+    "prefix_preview": "Adresă nouă: https://{{prefix}}.stockman.pro",
+    "prefix_locked_until": "Puteți schimba prefixul începând cu {{date}}.",
+    "prefix_updated": "Prefixul magazinului a fost actualizat.",
+    "prefix_update_failed": "Nu se poate schimba prefixul în acest moment.",
+    "supprimez_les_anciens_enregistrements_a_aaaa": "Ștergeți vechile înregistrări A, AAAA sau CNAME de pe aceleași nume. Unii furnizori cer numele complet (de exemplu",
+    "au_lieu_du_nom_court": ") în locul numelui scurt.",
+    "purchase_title": "Nu aveți încă un domeniu? Cumpărați-l aici",
+    "purchase_help": "Domeniu pe numele dumneavoastră, conectare automată și HTTPS. Prețul de reînnoire este afișat înainte de cumpărare.",
+    "purchase_name": "Nume de domeniu dorit",
+    "purchase_search": "Caută domeniul meu",
+    "purchase_searching": "Se caută...",
+    "purchase_not_open": "Căutarea de domenii nu este deschisă încă pentru țara dumneavoastră.",
+    "purchase_search_failed": "Căutarea este indisponibilă în acest moment.",
+    "purchase_validation_sent": "Solicitare trimisă spre validare, nicio plată nu a fost efectuată.",
+    "purchase_failed": "Achiziția nu a putut începe. Nicio sumă nu a fost debitată.",
+    "purchase_price": "Cost registrar {{cost}} + comision de serviciu {{fee}} = {{total}} / an · reînnoire {{renewal}} / an",
+    "purchase_validation_note": " · document justificativ necesar, nicio plată înainte de aprobare",
+    "purchase_request_validation": "Solicită validarea",
+    "purchase_buy": "Cumpără",
+    "purchase_taken": "Deja ocupat"
   },
   "ecommerce_media": {
     "annuler": "Anulează",
@@ -4489,7 +4779,11 @@
     "utilisee_sur_le_site": " · folosită pe site",
     "library_usage": "Biblioteca site-ului: {{count}} imagine(i) din {{limit}} posibile.",
     "library_usage_one": "Biblioteca site-ului: {{count}} imagine din {{limit}} posibile.",
-    "library_usage_other": "Biblioteca site-ului: {{count}} imagini din {{limit}} posibile."
+    "library_usage_other": "Biblioteca site-ului: {{count}} imagini din {{limit}} posibile.",
+    "bibliotheque_du_site": "Biblioteca site-ului:",
+    "image": "imagine",
+    "sur": "din",
+    "possibles": "posibile."
   },
   "ecommerce_payment": {
     "accepter_le_paiement_a_la_livraison": "Acceptă plata la livrare",
@@ -4511,7 +4805,11 @@
     "votre_numero_orange_money": "Numărul dvs. Orange Money",
     "votre_numero_orange_money_77_123": "Numărul dvs. Orange Money: 77 123 45 67",
     "votre_numero_wave": "Numărul dvs. Wave",
-    "votre_numero_wave_77_123_45": "Numărul dvs. Wave: 77 123 45 67"
+    "votre_numero_wave_77_123_45": "Numărul dvs. Wave: 77 123 45 67",
+    "reserver_le_stock_des_la_commande": "Rezervă stocul imediat ce comanda este plasată",
+    "les_articles_sont_mis_de_cote": "Articolele sunt puse deoparte pentru client imediat ce comandă: nu mai pot fi vândute la casă sau în magazin.",
+    "delai_de_paiement_heures": "Termen de plată înainte de anulare (ore)",
+    "passe_ce_delai_sans_paiement": "După acest interval fără plată confirmată, comanda este anulată și stocul revine la vânzare. Plata la livrare, o plată anunțată de client și o comandă confirmată de dumneavoastră nu expiră niciodată. Cu Stripe, termenul este de cel mult 2 ore."
   },
   "ecommerce_overview": {
     "chargement_des_statistiques_e_com": "Se încarcă statisticile magazinului online",
@@ -4731,7 +5029,18 @@
     "ota_error": "Eroare: {{message}}.",
     "ota_check": "Caută o actualizare",
     "contact_count_one": "{{count}} din 4 completat",
-    "contact_count_other": "{{count}} din 4 completate"
+    "contact_count_other": "{{count}} din 4 completate",
+    "seo_titre": "Titlu Google",
+    "seo_description": "Descriere Google",
+    "afficher_nombre_pieces_stock": "Afișează numărul de articole în stoc",
+    "nombre_pieces_stock_description": "Dezactivat: clienții văd doar „Disponibil”, fără numărul exact.",
+    "stock_affiche": "stoc afișat",
+    "stock_masque": "stoc ascuns",
+    "referencement_google": "Indexare Google",
+    "seo_automatique": "Titlu și descriere automate din magazinul dumneavoastră",
+    "seo_explication": "Acest titlu și această descriere apar pe Google și în previzualizările WhatsApp/Facebook ale magazinului dumneavoastră. Lăsați gol pentru a folosi automat numele magazinului și textul de bun venit. Fiecare produs publicat are, de asemenea, propria pagină indexată, cu prețul și disponibilitatea sa.",
+    "seo_titre_placeholder": "Numele magazinului meu",
+    "seo_description_placeholder": "Catalog online, prețuri și disponibilitate actualizate, comandă online."
   },
   "tabs_layout": {
     "aucun_ajout_au_panier_sur_la": "Nicio adăugare în coș în perioadă.",
@@ -4785,7 +5094,9 @@
     "in_cart": "x{{qty}} în coș",
     "recognized_count": "{{count}} produs(e) recunoscut(e)",
     "recognized_count_one": "{{count}} produs recunoscut",
-    "recognized_count_other": "{{count}} produse recunoscute"
+    "recognized_count_other": "{{count}} produse recunoscute",
+    "dans_le_panier": "în coș",
+    "produit_s_reconnu_s": "produs(e) recunoscut(e)"
   },
   "crm_screen": {
     "1_client_ou_mouvement_de_compte": "1 client sau mișcare de cont așteaptă sincronizarea.",
@@ -4831,7 +5142,9 @@
     "location_note": "Locație actualizată din fișa produsului",
     "supplier_unlink_failed": "{{name}} nu a putut fi eliminat.",
     "supplier_link_failed": "{{name}} nu a putut fi asociat.",
-    "supplier_update_failed": "{{name}} nu a putut fi actualizat."
+    "supplier_update_failed": "{{name}} nu a putut fi actualizat.",
+    "prix_et_stock_geres_au": "Preț și stoc gestionate la",
+    "minimum_conseille": ". Minim recomandat:"
   },
   "dashboard_screen": {
     "du_ca": "% din cifra de afaceri",
@@ -4872,7 +5185,9 @@
     "cash_invalid_date": "Dată invalidă: folosiți formatul ZZ/LL/AAAA.",
     "cash_save_error": "Soldul inițial nu a putut fi salvat.",
     "cash_delete": "Ștergeți soldul inițial",
-    "cash_delete_confirm": "Banii disponibili nu vor mai fi estimați până la introducerea unui nou sold inițial."
+    "cash_delete_confirm": "Banii disponibili nu vor mai fi estimați până la introducerea unui nou sold inițial.",
+    "facture_s_et": "factură(i) și",
+    "depense_s_attendent_encore_la_synchronisation": "cheltuială(i) încă așteaptă sincronizarea. Totalurile de mai sus rămân cele din ultimul cache confirmat."
   },
   "alerts_screen": {
     "annuler": "Anulează",
@@ -5111,7 +5426,9 @@
     "access_phase_notice": "Contul dvs. este acum în faza {{phase}}. Puteți folosi în continuare aplicația fără să pierdeți datele, apoi regularizați plata cât mai curând.",
     "phase_grace": "de grație",
     "phase_restricted": "restricționată",
-    "phase_read_only": "doar citire"
+    "phase_read_only": "doar citire",
+    "votre_compte_est_actuellement_en_phase": "Contul dumneavoastră este în prezent în faza",
+    "vous_pouvez_continuer_a_utiliser_l": ". Puteți continua să utilizați aplicația fără a vă pierde datele, apoi să regularizați plata cât mai curând posibil."
   },
   "offline_banner": {
     "offline": "Mod offline",
@@ -6170,6 +6487,10 @@
       "s6": {
         "t": "Facturi de la furnizori",
         "d": "Adăugați o factură asociată furnizorului sau unei comenzi pentru a păstra un istoric de achiziții mai ordonat și a găsi mai ușor ce a fost recepționat sau achitat."
+      },
+      "s7": {
+        "t": "Datorie partajată",
+        "d": "Fiecare comandă afișează aceeași datorie pe ambele părți: factură, scadență, sumă plătită, note de credit utilizate și sold rămas. Înregistrați fiecare plată parțială cu suma și metoda ei, sau marcați comanda ca plătită confirmând soldul exact. Wave și Orange Money sunt oferite doar în Senegal, dacă furnizorul și-a configurat conturile. Un preț unitar se schimbă doar cu acordul înregistrat al celeilalte părți, înainte de expediere și facturare."
       }
     },
     "onlineOrders": {
@@ -6947,6 +7268,10 @@
       "f14": {
         "t": "Stockman Academy (formare certificată)",
         "d": "Parcurgeți cele 5 module practice de management comercial (catalog și marje, casă, stoc și CMP, clienți și credit, rentabilitate și trezorerie), finalizați misiunile reale în magazin și promovați examenul cronometrat pentru a obține certificatul PDF cu cod QR verificabil online. Disponibil în Starter, Pro și Enterprise."
+      },
+      "f15": {
+        "t": "Conturi de clienți și recenzii produse",
+        "d": "În setările magazinului online, la pasul „Conturi de clienți și recenzii”: clienții dumneavoastră se autentifică în magazin cu un cod pe email, fără parolă, și își găsesc comenzile, adresele și favoritele. Pot lăsa o recenzie (de la 1 la 5 stele) pentru produsele dumneavoastră; nicio recenzie nu este publicată fără aprobarea dumneavoastră, cu excepția achizițiilor verificate (comandă livrată) dacă activați publicarea automată pentru acestea. De asemenea, puteți limita recenziile la achizițiile verificate, răspunde public la o recenzie, anula publicarea unei recenzii sau dezactiva conturile de clienți și recenziile. Adresele de email ale clienților nu sunt afișate niciodată în recenzii."
       }
     },
     "subscription": {
@@ -7092,7 +7417,22 @@
     "setup_missing": "Éléments encore attendus par le serveur : {{items}}",
     "state_not_connected": "Connectez votre compte Boxtal",
     "state_not_connected_desc": "Suivez les quatre étapes ci-dessous : la connexion prend quelques minutes.",
-    "loading": "Chargement de la livraison Boxtal…"
+    "loading": "Chargement de la livraison Boxtal…",
+    "sandbox_pilot_note": "Mod pilot: doar conexiune de test (sandbox), nu se va crea nicio etichetă reală.",
+    "summary_title": "Rezumatul setărilor dumneavoastră",
+    "summary_selected": "{{relay}} punct de ridicare · {{home}} livrare la domiciliu",
+    "summary_none": "Nicio ofertă selectată încă",
+    "category_search": "Căutați o categorie (îmbrăcăminte, cărți…)",
+    "category_more": "Încă {{count}} categorii: rafinați căutarea pentru a le vedea.",
+    "category_none": "Nicio categorie nu corespunde acestei căutări.",
+    "offers_selected_count": "{{selected}}/{{total}} selectate",
+    "offers_locked_show": "Afișează cele {{count}} oferte neactivate de Stockman",
+    "offers_locked_hide": "Ascunde ofertele care nu sunt activate",
+    "costs_selected_only": "Costurile ofertelor selectate",
+    "costs_show_all": "Afișează toate ofertele activate de Stockman",
+    "costs_show_selected": "Afișează doar ofertele selectate",
+    "section_open": "Deschide",
+    "section_close": "Restrânge"
   },
   "boxtal_ship": {
     "title": "Livraison Boxtal",
@@ -7131,7 +7471,8 @@
     "cancelled": "L’expédition Boxtal est annulée.",
     "label_created": "Étiquette Boxtal créée : imprimez-la et déposez le colis.",
     "return_created": "Étiquette retour Boxtal créée.",
-    "open_link_error": "Impossible d’ouvrir ce lien pour le moment."
+    "open_link_error": "Impossible d’ouvrir ce lien pour le moment.",
+    "customer_tracking_email": "Clientul primește numărul și linkul de urmărire prin email."
   },
   "boxtal_shipping": {
     "relay_point": "Point relais : {{name}}",
@@ -7151,5 +7492,399 @@
     "state_cancelled": "Expédition annulée",
     "state_exception": "Incident de livraison : vérifiez le suivi",
     "state_returned": "Colis retourné"
+  },
+  "collections_policies": {
+    "saving": "Se salvează...",
+    "step_title": "Colecții și politici",
+    "step_summary": "Opțional · creați dacă este util",
+    "loading": "Se încarcă colecțiile și politicile...",
+    "load_error": "Nu s-au putut încărca colecțiile și politicile.",
+    "save_error": "Nu s-a putut salva. Verificați conexiunea și încercați din nou.",
+    "collections_title": "Colecții",
+    "collections_summary": "{{count}} colecție(i), {{enabled}} afișată(e)",
+    "collections_none": "Nicio colecție",
+    "collections_help": "O colecție grupează produse pentru clienții dumneavoastră în meniul magazinului (ex. Noutăți, Promoții). Nu este o categorie: o categorie clasifică un produs în stoc; o colecție poate include produse alese sau categorii întregi.",
+    "add_collection": "Adaugă o colecție",
+    "remove_collection": "Șterge colecția",
+    "collection_untitled": "Colecție fără titlu",
+    "collection_summary": "{{products}} produs(e) · {{categories}} categorie(i) · șablon {{template}}",
+    "collection_enabled": "Afișată în magazin",
+    "policy_enabled": "Afișată în magazin",
+    "collection_disabled": "Ascunsă",
+    "title": "Titlu",
+    "slug": "Adresă pagină (slug)",
+    "slug_help": "Litere mici fără diacritice, cifre și cratime. Apare în adresa colecției.",
+    "description": "Descriere",
+    "image_url": "Imagine (URL)",
+    "image_help": "Adresă https a unei imagini. Lăsați gol pentru a folosi fotografia primului produs.",
+    "seo_title": "Titlu Google",
+    "seo_description": "Descriere Google",
+    "template": "Șablon pagină",
+    "template_default": "Implicit",
+    "template_alternate": "Alternativ",
+    "template_help": "Șabloanele sunt compuse în editorul vizual al site-ului (paginile Colecție și Produs).",
+    "move_up": "Mută mai sus",
+    "move_down": "Mută mai jos",
+    "products": "Produse selectate manual",
+    "products_help": "Căutați un produs și atingeți-l pentru a-l adăuga sau elimina. Ordinea de mai jos este ordinea de afișare.",
+    "product_search": "Caută un produs",
+    "product_search_placeholder": "Numele produsului",
+    "no_product_found": "Niciun produs găsit pentru această căutare.",
+    "selected_products": "Produse în colecție ({{count}})",
+    "no_selected_product": "Niciun produs ales: colecția poate urmări și categoriile de mai jos.",
+    "remove_product": "Elimină produsul",
+    "categories": "Categorii întregi",
+    "categories_help": "Fiecare produs din aceste categorii intră automat în colecție.",
+    "no_category": "Nicio categorie în catalog încă.",
+    "save_collections": "Salvează colecțiile",
+    "collections_saved": "Colecții salvate.",
+    "problem_title": "Dați un titlu fiecărei colecții înainte de a salva.",
+    "problem_slug": "Adresa unei colecții este invalidă: litere mici fără diacritice, cifre și cratime.",
+    "problem_slug_taken": "Două colecții folosesc aceeași adresă. Schimbați una dintre ele.",
+    "problem_image_url": "Imaginea unei colecții trebuie să fie o adresă completă http sau https, sau să rămână goală.",
+    "policies_title": "Pagini de politici",
+    "policies_summary": "{{count}} pagină(i) afișată(e)",
+    "policies_none": "Nicio pagină afișată",
+    "policies_help": "Afișate în subsolul magazinului când pagina este activată. Scrieți propriile texte.",
+    "policy_terms": "Condiții de vânzare",
+    "policy_privacy": "Confidențialitate",
+    "policy_returns": "Retururi și rambursări",
+    "policy_shipping": "Livrare",
+    "policy_legal": "Informații legale",
+    "policy_contact": "Contactați-ne",
+    "policy_starter": "Începeți cu întrebări orientative",
+    "policy_starter_help": "Întrebări de completat cu propriile condiții, pentru țara și domeniul dumneavoastră. Acesta nu este un text juridic: revizuiți și adaptați înainte de afișare.",
+    "policy_title": "Titlu afișat",
+    "policy_body": "Textul paginii",
+    "policy_updated": "Ultima actualizare: {{date}}",
+    "save_policies": "Salvează politicile",
+    "policies_saved": "Paginile de politici au fost salvate.",
+    "product_template": "Șablon pagină produs",
+    "product_template_help": "Pagina de produs a magazinului online: șablon implicit sau alternativ, compus în editorul vizual al site-ului."
+  },
+  "shipping_promos": {
+    "saving": "Se salvează…",
+    "address": "Adresă",
+    "loading": "Se încarcă…",
+    "load_error": "Nu s-au putut încărca livrarea și promoțiile.",
+    "save_error": "Nu s-a putut salva.",
+    "shipping_title": "Livrare magazin (zone, ridicare, local)",
+    "shipping_summary_on": "Activat · {{zones}} zonă(e), {{rates}} tarif(e)",
+    "off": "Dezactivat",
+    "none": "Niciunul",
+    "shipping_enabled": "Oferă propria mea livrare clienților",
+    "shipping_help": "Zone după țară, regiune, oraș sau prefix de cod poștal: cea mai specifică zonă câștigă (cod poștal și oraș înaintea țării). Tarife fixe, în funcție de greutate (greutatea introdusă pe fiecare produs) sau în funcție de valoarea coșului. Livrarea gratuită există doar dacă introduceți un prag. Funcționează alături de Boxtal și Denkma: clientul alege.",
+    "zone_name": "Nume zonă",
+    "remove_zone": "Elimină zona",
+    "countries": "Țări (coduri, separate prin virgulă)",
+    "regions": "Regiuni",
+    "cities": "Orașe",
+    "postal_prefixes": "Prefixe cod poștal",
+    "rate_name": "Nume tarif",
+    "rate_kind": "Tip tarif",
+    "kind_flat": "Tarif fix",
+    "kind_weight": "După greutate",
+    "kind_cart": "După valoarea coșului",
+    "remove_rate": "Elimină tariful",
+    "price": "Preț",
+    "free_over": "Livrare gratuită de la (gol: niciodată)",
+    "min_weight": "Greutate minimă (kg)",
+    "max_weight": "Greutate maximă (kg)",
+    "min_cart": "Coș minim",
+    "min_subtotal": "Coș minim",
+    "max_cart": "Coș maxim",
+    "estimate": "Estimare livrare (text liber)",
+    "rate_enabled": "Activ",
+    "add_rate": "Adaugă un tarif",
+    "add_zone": "Adaugă o zonă",
+    "pickup": "Ridicare din magazin",
+    "local": "Livrare locală",
+    "display_name": "Nume afișat clienților",
+    "fee": "Taxă (0 dacă gratuit)",
+    "instructions": "Instrucțiuni",
+    "save_shipping": "Salvează livrarea",
+    "shipping_saved": "Livrare salvată.",
+    "promotions_title": "Promoții și coduri de reducere",
+    "promotions_summary": "{{count}} promoție(i)",
+    "promotions_help": "Coduri sau reduceri automate (prag, cantitate). Serverul verifică datele, limitele și cumularea: implicit o promoție nu se cumulează, bifați „Cumulabilă” pentru a o permite. Prețul tăiat se introduce pe fișa produsului.",
+    "promo_title": "Titlu afișat clienților",
+    "remove_promotion": "Elimină promoția",
+    "promo_kind": "Tip reducere",
+    "promo_percent": "Procent",
+    "promo_fixed": "Sumă fixă",
+    "promo_free_shipping": "Livrare gratuită",
+    "percent": "Procent (%)",
+    "amount": "Sumă",
+    "automatic": "Automată (fără cod)",
+    "code": "Cod de reducere",
+    "starts_at": "Început (dată ISO, gol: acum)",
+    "ends_at": "Sfârșit (dată ISO, gol: fără sfârșit)",
+    "min_quantity": "Cantitate minimă",
+    "usage_limit_total": "Limită totală de utilizare",
+    "usage_limit_customer": "Limită per client",
+    "product_ids": "Produse vizate (ID-uri, gol: toate)",
+    "category_ids": "Categorii vizate (ID-uri, gol: toate)",
+    "combinable": "Cumulabilă cu alte promoții",
+    "usage_count": "Utilizată de {{count}} ori",
+    "add_promotion": "Adaugă o promoție",
+    "save_promotions": "Salvează promoțiile",
+    "promotions_saved": "Promoții salvate.",
+    "stats_title": "Urmărire",
+    "stats_line": "{{orders}} comandă(zi), {{promoOrders}} cu o promoție, reduceri totale {{discount}}, coș mediu {{average}}, coș mediu cu promoție {{averagePromo}}."
+  },
+  "stripe_connect": {
+    "cancel": "Anulează",
+    "disconnect_confirm": "Deconectează",
+    "retry": "Încearcă din nou",
+    "title": "Plăți online (Stripe)",
+    "disconnect_title": "Deconectați Stripe?",
+    "open_dashboard": "Deschide tabloul de bord Stripe",
+    "test_pilot_note": "Mod pilot: doar conexiune în modul de test Stripe, nu se poate încasa nicio plată reală.",
+    "test_pilot_not_configured_title": "Mod pilot de test: cheia de test Stripe lipsește",
+    "state_test_pilot_not_configured": "Mod pilot de test: cheia de test Stripe lipsește",
+    "test_pilot_not_configured_text": "Acest magazin este autorizat pentru pilotul de test Stripe, dar cheia de test Stripe nu este încă configurată pe serverul Stockman. Contactați Stockman: nicio plată reală nu va fi posibilă în modul pilot.",
+    "state_test_pilot_not_configured_desc": "Acest magazin este autorizat pentru pilotul de test Stripe, dar cheia de test Stripe nu este încă configurată pe serverul Stockman. Contactați Stockman: nicio plată reală nu va fi posibilă în modul pilot.",
+    "state_test_pilot_account": "Cont de test Stripe (pilot)",
+    "state_test_pilot_account_desc": "Acest cont Stripe este un cont de test creat în timpul pilotului: nu poate încasa plăți reale. Conectați un cont Stripe real pentru a oferi plata online clienților dumneavoastră.",
+    "state_live_account_exists": "Cont Stripe real deja conectat",
+    "state_live_account_exists_desc": "Un cont Stripe real există deja pentru acest magazin: modul pilot de test nu îl poate înlocui.",
+    "methods_title": "Metode de plată oferite clienților dumneavoastră",
+    "methods_hint": "Alegeți ce metode văd clienții pe pagina de plată Stripe. Stripe deduce comisioanele fiecărei metode din încasări; Stockman percepe 0%.",
+    "methods_summary": "Activate pentru clienții dumneavoastră: {{methods}}",
+    "group_essentials": "Esențiale",
+    "group_deferred": "Plată în rate sau amânată",
+    "group_bank": "Transfer bancar și debit direct",
+    "group_local": "Metode locale din alte țări",
+    "group_other": "Alte metode",
+    "method_label_card": "Card bancar (Visa, Mastercard…)",
+    "method_label_cartes_bancaires": "Cartes Bancaires (rețeaua franceză CB)",
+    "method_help_card": "Visa, Mastercard și alte carduri internaționale.",
+    "method_help_cartes_bancaires": "Rețea franceză: majoritatea cardurilor franceze au atât CB, cât și Visa sau Mastercard, iar clientul alege rețeaua la plată. Stripe nu garantează comisioane CB mai mici.",
+    "method_country": "Țară: {{country}}",
+    "open_dashboard_shop": "Deschide spațiul meu Stripe — {{shop}}",
+    "dashboard_choose_hint": "Antetul Stripe afișează Stockman, platforma: acesta este totuși spațiul magazinului dumneavoastră. Dacă Stripe vă cere să alegeți un cont, alegeți magazinul dumneavoastră, nu Stockman.",
+    "methods_loading": "Se încarcă metodele dumneavoastră de plată…",
+    "methods_error": "Nu s-au putut încărca metodele dumneavoastră de plată în acest moment.",
+    "methods_save_error": "Nu s-a putut modifica această metodă de plată în acest moment.",
+    "method_enabled": "Această metodă de plată este acum oferită clienților dumneavoastră.",
+    "method_disabled": "Această metodă de plată nu mai este oferită clienților dumneavoastră.",
+    "method_locked": "Setat la nivelul platformei, nu poate fi modificat aici.",
+    "method_platform_disabled": "Dezactivat de Stockman.",
+    "method_pending": "Activat, în așteptarea activării Stripe: clienții dumneavoastră nu îl văd încă.",
+    "method_warning_sepa_debit": "Confirmarea durează câteva zile: comanda devine „plătită” abia după confirmarea Stripe, iar o debitare poate fi respinsă ulterior. Nu expediați înainte de confirmare.",
+    "method_warning_klarna": "Klarna costă mult mai mult decât cardul: Stripe își deduce comisioanele din fiecare comandă. Activați-l doar dacă clienții dumneavoastră îl cer.",
+    "state_platform_disabled": "În curând",
+    "state_not_configured": "În curând",
+    "subtitle": "Clienții dumneavoastră plătesc online pe pagina securizată Stripe. Banii merg direct în contul dumneavoastră Stripe: Stockman nu îi primește niciodată și nu percepe niciun comision (0%). Stripe își percepe propriile comisioane de plată la fiecare tranzacție.",
+    "responsibility": "Rambursările și contestațiile (refuzurile de plată la banca clientului) rămân responsabilitatea dumneavoastră, la fel ca în cazul propriului terminal de card. Gestionați rambursările din Stockman și contestațiile în tabloul de bord Stripe.",
+    "loading": "Se încarcă statusul Stripe…",
+    "load_error": "Statusul contului dumneavoastră Stripe nu a putut fi încărcat în acest moment.",
+    "refresh": "Reîmprospătează statusul",
+    "opening": "Se deschide…",
+    "test_mode": "Mod de test Stripe: nu se poate încasa nicio plată reală.",
+    "read_only": "Puteți vizualiza acest status, dar doar un administrator al magazinului poate modifica plățile online.",
+    "state_not_eligible": "Indisponibil pentru acest magazin",
+    "state_not_eligible_desc": "Plățile online Stripe sunt oferite magazinelor situate în zona euro care vând în euro. Magazinul dumneavoastră nu îndeplinește încă aceste condiții.",
+    "state_platform_disabled_desc": "Plățile online nu sunt activate încă în Stockman. Vor fi oferite aici imediat ce se deschid, în fiecare plan.",
+    "state_not_configured_desc": "Plățile online sunt în curs de configurare din partea Stockman. Reveniți puțin mai târziu.",
+    "state_not_connected": "Cont Stripe neconectat",
+    "state_not_connected_desc": "Creați-vă contul Stripe Express sau reluați contul magazinului pentru a oferi plăți online clienților dumneavoastră. Înregistrarea se face pe site-ul securizat Stripe, care vă va verifica identitatea și datele bancare.",
+    "state_disconnected": "Cont Stripe deconectat",
+    "state_disconnected_desc": "Plățile online nu mai sunt oferite clienților dumneavoastră. Vă puteți reconecta contul Stripe oricând doriți.",
+    "state_closed": "Cont Stripe închis",
+    "state_closed_desc": "Stripe raportează că acest cont este închis. Plățile online nu mai pot fi oferite cu acest cont.",
+    "state_rejected": "Cont respins de Stripe",
+    "state_rejected_desc": "Stripe a respins acest cont pentru plăți online. Deschideți tabloul de bord Stripe pentru a vedea motivul și opțiunile dumneavoastră.",
+    "state_unsupported": "Plăți online nesuportate",
+    "state_unsupported_desc": "Stripe nu suportă plățile online pentru acest cont. Deschideți tabloul de bord Stripe pentru a afla mai multe.",
+    "state_action_required": "Acțiune necesară la Stripe",
+    "state_action_required_desc": "Stripe așteaptă informații sau documente de la dumneavoastră. Până atunci, plățile online rămân blocate.",
+    "state_restricted": "Cont restricționat de Stripe",
+    "state_restricted_desc": "Stripe a restricționat acest cont: plățile online sunt blocate. Deschideți tabloul de bord Stripe pentru a vedea ce se solicită.",
+    "state_onboarding_incomplete": "Înregistrare de finalizat",
+    "state_onboarding_incomplete_desc": "Înregistrarea dumneavoastră Stripe nu este finalizată. Reluați de unde ați rămas pentru a putea încasa plăți online.",
+    "state_verification_pending": "Verificare în curs la Stripe",
+    "state_verification_pending_desc": "Stripe vă verifică informațiile. Odată ce verificarea este completă, plățile online vor putea fi oferite clienților dumneavoastră.",
+    "state_disabled_by_merchant": "Plăți online dezactivate",
+    "state_disabled_by_merchant_desc": "Contul dumneavoastră Stripe este pregătit, dar ați dezactivat plățile online: clienții dumneavoastră nu le văd în magazin.",
+    "state_active": "Plăți online active",
+    "state_active_desc": "Clienții dumneavoastră pot plăti online. Este prima metodă de plată oferită în magazinul dumneavoastră în zona euro.",
+    "state_pending": "Cont Stripe în curs de configurare",
+    "state_pending_desc": "Contul dumneavoastră Stripe este în curs de configurare. Reîmprospătați statusul într-un moment.",
+    "connect": "Creează sau conectează contul meu Stripe",
+    "continue_onboarding": "Continuă înregistrarea mea Stripe",
+    "enable_label": "Oferă plăți online",
+    "enable_hint": "Când această opțiune este activată, clienții dumneavoastră văd plata online prima în magazin.",
+    "enabled_on": "Plățile online sunt acum oferite clienților dumneavoastră.",
+    "enabled_off": "Plățile online nu mai sunt oferite clienților dumneavoastră.",
+    "disconnect": "Deconectează Stripe de la Stockman",
+    "disconnect_desc": "Clienții dumneavoastră nu vor mai putea plăti online în magazin. Contul dumneavoastră Stripe rămâne deschis și banii dumneavoastră rămân acolo: deconectarea nu închide contul Stripe și nu anulează plățile primite sau rambursările și contestațiile în curs.",
+    "disconnected": "Stripe este deconectat de la Stockman. Contul dumneavoastră Stripe rămâne deschis.",
+    "account_error": "Contul Stripe nu a putut fi creat sau reluat în acest moment.",
+    "open_error": "Pagina Stripe nu a putut fi deschisă în acest moment.",
+    "save_error": "Această setare nu a putut fi salvată în acest moment.",
+    "disconnect_error": "Stripe nu a putut fi deconectat în acest moment.",
+    "sync_error": "Ultima verificare cu Stripe a eșuat: statusul afișat poate fi neactualizat. Reîmprospătați statusul.",
+    "payouts_active": "Viramente către banca dumneavoastră: active.",
+    "payouts_pending": "Viramente către banca dumneavoastră: în așteptarea aprobării Stripe."
+  },
+  "stripe_refund": {
+    "cancel": "Anulează",
+    "invalid_amount": "Introduceți o sumă în euro, cu cel mult două zecimale, de exemplu 12.34.",
+    "button": "Rambursează prin Stripe",
+    "amount_label": "Sumă de rambursat (în euro)",
+    "confirm_button": "Rambursează {{amount}}",
+    "stay": "Înapoi",
+    "title": "Rambursează clientul",
+    "desc": "Rambursarea pleacă din contul dumneavoastră Stripe și revine pe cardul clientului, conform termenelor băncii sale. Stockman nu percepe niciun comision la rambursări; comisioanele Stripe pentru tranzacția inițială nu sunt, în general, returnate.",
+    "paid": "Plătit online: {{amount}}",
+    "already_refunded": "Deja rambursat: {{amount}}",
+    "remaining": "Încă rambursabil: {{amount}}",
+    "amount_placeholder": "Ex. 12.34",
+    "shortcut_remaining": "Tot ce a rămas ({{amount}})",
+    "shortcut_total": "Total plătit ({{amount}})",
+    "exceeds": "Această sumă este mai mare decât ceea ce mai poate fi rambursat ({{amount}}).",
+    "confirm_title": "Confirmați rambursarea?",
+    "confirm_desc": "Sunteți pe cale să rambursați {{amount}} clientului, din contul dumneavoastră Stripe, înapoi pe metoda sa de plată. Această acțiune nu poate fi anulată.",
+    "processing": "Rambursare în curs…",
+    "success": "Rambursare de {{amount}} trimisă prin Stripe. Clientul o va vedea pe metoda sa de plată conform termenelor băncii sale.",
+    "error": "Rambursarea nu a trecut. Puteți încerca din nou: aceeași încercare va fi reluată, fără risc de rambursare dublă.",
+    "cancel_blocked_title": "Comandă plătită online",
+    "cancel_blocked_desc": "Această comandă a fost plătită online. Rambursați clientul integral prin Stripe înainte de a o anula, altfel ar fi plătit pentru o comandă care nu mai există.",
+    "cancel_blocked_refund": "Rambursează mai întâi"
+  },
+  "customer_accounts": {
+    "pending": "În așteptare",
+    "all": "Toate",
+    "rejected": "Respinsă",
+    "title": "Conturi de clienți și recenzii",
+    "summary": "Autentificare prin cod email, comenzi, adrese, recenzii moderate",
+    "enabled": "Conturi de clienți",
+    "reviews_enabled": "Recenzii produse",
+    "reviews_require_verified": "Recenzii limitate la achizițiile verificate",
+    "reviews_auto_approve_verified": "Publică automat achizițiile verificate",
+    "save_settings": "Salvează setările",
+    "settings_saved": "Setările pentru conturile de clienți și recenzii au fost salvate.",
+    "approved": "Publicată",
+    "verified_purchase": "Achiziție verificată",
+    "approve": "Aprobă și publică",
+    "reject": "Respinge",
+    "unpublish": "Elimină din magazin",
+    "reply": "Răspunde public la această recenzie",
+    "save_reply": "Salvează răspunsul",
+    "no_reviews": "Nicio recenzie în această listă."
+  },
+  "ai_connections": {
+    "intro_cards": "Conectați asistentul IA pe care îl folosiți deja. Va funcționa pe un singur magazin, cu permisiunile pe care le alegeți. Nicio parolă sau cheie de plată nu este partajată cu acesta și îl puteți deconecta oricând.",
+    "closed_note_cards": "Conexiunile IA nu sunt încă deschise pe Stockman: butoanele Conectează se vor activa după verificările de producție.",
+    "connected": "Conectat",
+    "not_connected": "Neconectat",
+    "connect": "Conectează",
+    "connect_another": "Conectează un alt magazin",
+    "disconnect": "Deconectează",
+    "disconnect_title": "Deconectați {{client}}?",
+    "disconnected": "Conexiunea IA a fost deconectată.",
+    "permissions": "Permisiuni: {{list}}",
+    "permissions_label": "Permisiuni",
+    "claude_use": "Cereți-i lui Claude să vă consulte produsele, stocul și vânzările și să vă pregătească modificările.",
+    "chatgpt_use": "Cereți-i lui ChatGPT să vă consulte produsele, stocul și vânzările și să vă pregătească modificările.",
+    "other_name": "Altă IA",
+    "other_use": "Pentru un alt asistent IA sau dacă persoana care vă ajută solicită adresa tehnică.",
+    "claude_step1": "Folosiți butonul de mai jos: copiem adresa Stockman și deschidem Claude. În Claude, alegeți Add, apoi Custom connector.",
+    "claude_step2": "Lipiți adresa, denumiți conectorul „Stockman”, păstrați setările detectate de Claude (dacă Claude întreabă cum se identifică, alegeți „Register automatically”), apoi Add și Connect.",
+    "claude_step3": "Stockman se deschide: alegeți magazinul și permisiunile acordate, apoi autorizați. Reveniți aici și cardul Claude va afișa „Conectat”.",
+    "claude_note": "Cont Claude gratuit: un singur conector personalizat. Cont Team sau Enterprise: un administrator al organizației trebuie să adauge Stockman mai întâi, apoi vă puteți conecta.",
+    "chatgpt_step1": "Folosiți butonul de mai jos: copiem adresa Stockman și deschidem ChatGPT pe web. Deschideți Plugins, alegeți +, apoi „Add custom MCP server”.",
+    "chatgpt_step2": "Denumiți-l „Stockman”, lipiți adresa la „Server URL”, păstrați autentificarea cu contul dumneavoastră Stockman (OAuth), acceptați avertismentul ChatGPT, apoi „Create as a plugin”.",
+    "chatgpt_step3": "Stockman se deschide: alegeți magazinul și permisiunile acordate, apoi autorizați. Reveniți aici și cardul ChatGPT va afișa „Conectat”.",
+    "chatgpt_note": "ChatGPT acceptă această conexiune doar pe web, nu și în aplicația sa mobilă. În funcție de contul dumneavoastră ChatGPT, poate fi doar citire (Pro) sau limitată la administratori (Business, Enterprise); dacă „Add custom MCP server” nu apare, contul dumneavoastră nu o permite.",
+    "other_step": "Oferiți adresa de mai jos asistentului dumneavoastră IA. Acesta vă va redirecționa către Stockman pentru a alege un magazin și permisiunile acordate.",
+    "guide_open_claude": "Copiază adresa și deschide Claude",
+    "guide_open_chatgpt": "Copiază adresa și deschide ChatGPT",
+    "copied_open": "Adresa Stockman a fost copiată: lipiți-o în pagina care se deschide.",
+    "advanced_address": "Adresă conector (utilizatori avansați)",
+    "api_note": "API echivalent pentru asistenții care nu folosesc MCP: GET /api/ai-connector/tools și POST /api/ai-connector/tools/{tool}, cu același cont Stockman autorizat.",
+    "refresh_after": "Gata, verifică conexiunea",
+    "revoked_list": "Conexiuni deconectate",
+    "title": "Conexiuni IA",
+    "description": "Permiteți lui Claude sau altui client IA să lucreze pe un singur magazin, cu permisiuni separate de citire și scriere.",
+    "action_hint": "Revocați imediat oricând.",
+    "loading": "Se încarcă conexiunile IA…",
+    "load_error": "Conexiunile IA sunt indisponibile în acest moment.",
+    "retry": "Încearcă din nou",
+    "open": "Conector deschis de Stockman",
+    "closed": "Conector nedeschis încă de Stockman",
+    "intro": "Oferiți această adresă clientului dumneavoastră IA, de exemplu Claude. Acesta vă va cere să alegeți un magazin și permisiunile acordate. Nicio parolă sau cheie de plată nu este partajată cu acesta.",
+    "copy": "Copiază",
+    "copied": "Adresa conectorului a fost copiată.",
+    "copy_error": "Copierea a eșuat: selectați adresa manual.",
+    "closed_note": "Adresa este pregătită, dar niciun client IA nu se poate conecta încă. Stockman o va deschide după verificările de producție.",
+    "connections": "Conexiuni acordate",
+    "none": "Niciun client IA nu este conectat la magazinul dumneavoastră.",
+    "active": "activ",
+    "revoked_status": "revocat",
+    "created": "creat la {{date}}",
+    "last_used": "ultimul apel: {{date}}",
+    "this_store": "acest magazin",
+    "revoke": "Revocă",
+    "revoke_title": "Revocați această conexiune IA?",
+    "revoke_message": "{{client}} nu va mai putea accesa {{store}}. Revocarea este imediată.",
+    "revoked": "Conexiunea IA a fost revocată.",
+    "revoke_error": "Revocarea a eșuat.",
+    "activity": "Ultimele apeluri",
+    "no_activity": "Niciun apel încă.",
+    "write": "scriere",
+    "success": "reușit",
+    "denied": "refuzat",
+    "failed": "eșuat",
+    "login_title": "Conectați-vă la Stockman",
+    "login_text": "Conectați-vă cu contul de proprietar sau administrator al magazinului. Veți reveni apoi la această cerere de autorizare.",
+    "login": "Conectare",
+    "consent_title": "Autorizează un client IA",
+    "consent_load_error": "Cererea de autorizare nu a putut fi citită.",
+    "consent_error": "Autorizarea a eșuat.",
+    "client": "Un client IA",
+    "consent_heading": "{{client}} solicită acces la magazinul dumneavoastră",
+    "consent_intro": "Alegeți magazinul și permisiunile acordate. Puteți revoca această conexiune oricând în Setări, Securitate, Conexiuni IA. Nicio parolă sau cheie de plată nu va fi partajată.",
+    "store": "Magazin autorizat",
+    "scopes": "Permisiuni solicitate",
+    "write_scope": "Scriere: clientul IA trebuie să vă ceară confirmarea înainte de fiecare modificare.",
+    "read_scope": "Doar citire.",
+    "unavailable_scope": "Indisponibil pentru acest magazin.",
+    "refuse": "Refuză",
+    "authorize": "Autorizează",
+    "redirect_note": "După alegerea dumneavoastră, veți fi redirecționat către: {{url}}",
+    "share": "Partajează"
+  },
+  "staff": {
+    "module_kitchen": "👨‍🍳 Bucătărie / KDS"
+  },
+  "supplier_experience": {
+    "onboarding_title": "Primii pași",
+    "onboarding_progress": "{{done}} din {{total}} pași",
+    "onboarding_done": "Spațiul dumneavoastră de furnizor este pregătit.",
+    "actions_title": "De făcut acum",
+    "delivery_title": "Livrare",
+    "delivery_address": "Adresă de livrare",
+    "delivery_phone": "Telefon de livrare",
+    "delivery_contact": "Contact de livrare",
+    "delivery_missing": "De completat: {{fields}}. Rugați comerciantul să specifice detaliile de livrare.",
+    "next_step": "Pasul următor",
+    "old_pending_badge": "În așteptare de {{days}} zi(le)",
+    "photo_label": "Fotografie produs (link imagine)",
+    "photo_hint": "Lipiți un link către fotografia unui produs pentru ca comerciantul să îl recunoască.",
+    "catalog_essentials": "Esențialul: nume, preț în FCFA, stoc, unitate și fotografie. Restul este opțional.",
+    "settings_essentials": "Esențialul: numele companiei, telefon, oraș și zone de livrare în Senegal. Prețuri în FCFA.",
+    "senegal_fcfa": "Senegal · prețuri în FCFA",
+    "purchase_order_send": "Trimite comanda de achiziție",
+    "purchase_order_title": "Comandă de achiziție",
+    "duplicates_title": "Posibile duplicate",
+    "duplicates_merge": "Îmbină într-o singură fișă",
+    "duplicates_merged": "Fișe îmbinate: o singură fișă de furnizor păstrată.",
+    "messages_title": "Mesaje",
+    "import_title": "Importă catalogul",
+    "invoices_title": "Facturi",
+    "settings_title": "Setări",
+    "edit_supplier": "Editează fișa furnizorului"
   }
 }

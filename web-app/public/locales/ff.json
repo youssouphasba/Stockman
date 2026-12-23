@@ -100,7 +100,58 @@
     "title": "Accounting",
     "total_expenses": "Frais fof",
     "total_expenses_kpi": "Frais fof",
-    "total_revenue_kpi": "Njeeg fof"
+    "total_revenue_kpi": "Njeeg fof",
+    "sale_status_cancelled": "Woppaama",
+    "view_overview": "Yiytere kuuɓtunde",
+    "view_physical": "Bitik goongaajo",
+    "channel_physical": "Bitik goongaajo",
+    "view_ecommerce": "Njeeygu enternet",
+    "channel_ecommerce": "Njeeygu enternet",
+    "view_treasury": "Yaahdu kaalis",
+    "treasury_title": "Yaahdu kaalis",
+    "channels_title": "Ceerndagol e laabi njeeygu",
+    "channels_subtitle": "Ngalu ummoraade e njeeyguuji timmuɗi. Njeeygu enternet ina limta yamirɗe jolnaaɗe, tawa njobdi jolngo naataani heen.",
+    "channels_bar_label": "Geɗal kala laawol e nder ngalu",
+    "channel_detail": "Njeeyguuji {{count}} · gaanyaari kuuɓtundi {{margin}}",
+    "orders_count": "Yamirɗe {{count}}",
+    "ecommerce_flow_title": "Yaahdu yamirɗe e enternet",
+    "ecommerce_flow_subtitle": "Goppuuji naataani heen. Njobdi jolngo Denkma jeyaaka hay sahaa e ngalu.",
+    "ecommerce_ordered": "Yamiraama",
+    "ecommerce_delivered": "Jolnaama (ngalu)",
+    "ecommerce_collected": "Jaɓaama",
+    "treasury_collected": "Jaɓaama",
+    "ecommerce_to_collect": "Ina fadi jaɓeede",
+    "ecommerce_open": "Ina yahra",
+    "info_ecommerce_collected": "Kaalis keɓaaɗo tigi-tigi ngam yamirɗe enternet jolnaaɗe e oo sahaa. Njeeyguuji bor ɗi njoɓaaka tawo naataani heen.",
+    "info_ecommerce_open": "Yamirɗe baɗaaɗe kono ɗe njolnaaka walla ɗe ngoppaaka tawo, hay so won ko ñalgu mum en. Maa ɗe limte e ngalu nde ɗe njolnaa.",
+    "info_ecommerce_cancelled": "Yamirɗe sahaa oo ɗe ngoppaa walla ɗe riiwtaa. Ɗe limtetaake e ngalu hay e karte goɗɗe ɗee.",
+    "info_delivery_transit": "Njobdi jolngo Denkma ndi kiliyaneeɓe maa njoɓi e oo sahaa. Oo kaalis ina foti ruttineede to Denkma, jeyaaka e ngalu maa. Jolnooji Denkma goppaaɗi limtetaake.",
+    "ecommerce_cancelled": "Goppaaɗe walla riiwtaaɗe",
+    "delivery_transit": "Njobdi jolngo e laawol",
+    "delivery_transit_hint": "Njobdi ndi kiliyaneeɓe njoɓi, ngam ruttinde to Denkma",
+    "treasury_subtitle": "Kaalis keɓaaɗo tigi-tigi e oo sahaa, ñamaale keddiiɗe e njobdi jolngo ngam ruttinde.",
+    "treasury_collected_hint": "Njeeyguuji: {{sales}} · njoɓdiiji bor: {{repayments}}",
+    "treasury_receivables": "Ñamaale kiliyaneeɓe",
+    "treasury_receivables_hint": "Kiliyaneeɓe {{customers}} · ina heen njeeygu enternet: {{ecommerce}} (yamirɗe {{orders}})",
+    "treasury_transit_hint": "Yamirɗe {{count}} · ngam ruttinde to Denkma, naataani e ngalu",
+    "treasury_by_method": "Njeeyguuji jaɓaaɗi e laawol yoɓgol",
+    "treasury_no_payment": "Alaa yoɓgol heɓaa e oo sahaa.",
+    "treasury_credit_sales": "Njeeyguuji goppaaɗi e bor e oo sahaa: {{amount}}",
+    "physical_note": "Njeeyguuji jaɓaaɗi e bitik (kees). Njobdiiji e baasgol ndesa ceerndaaka e laawol: yiy ɗum e yiytere kuuɓtunde.",
+    "payment_online": "Yoɓgol e enternet",
+    "confirm_delete_expense": "Momtu ndee njobdi? Ngol gollal waawaa ruttineede.",
+    "cat_rent": "Luwaas",
+    "cat_salaries": "Njoɓdi gollotooɓe",
+    "cat_transport": "Jolngo / Yahdu",
+    "cat_utilities": "Ndiyam / Kuuraa",
+    "cat_purchases": "Soodgol",
+    "cat_other": "Goɗɗum",
+    "cancel_sale": "Woppu njeeygu",
+    "cancel_sale_confirm": "Woppu nguu njeeygu, ruttinaa ndesa oo?",
+    "cancel_sale_error": "Waawaa woppude nguu njeeygu e oo sahaa.",
+    "cancelling_sale": "Ina woppa...",
+    "sale_status_completed": "Timmii",
+    "cancelled_on": "Woppaama ñalnde {{date}}"
   },
   "activity": {
     "no_activity": "Walaa golle mbindaa",
@@ -276,7 +327,10 @@
       }
     },
     "voice_to_text_error": "Waawataa winndu haala o",
-    "voice_to_text_prompt": "Winndu ko neďďo o haali fey. Ɗemngal ɓurngal ko {lang_name}. Jaabu TYLKO e binndol o."
+    "voice_to_text_prompt": "Winndu ko neďďo o haali fey. Ɗemngal ɓurngal ko {lang_name}. Jaabu TYLKO e binndol o.",
+    "chat_welcome": "A jaɓɓaama! Miin woni balloowo maa AI Stockman. Naamndo mi ko fayti e ndesa, njeeygu, kontabilite, walla golle njulaagu.",
+    "chat_welcome_restaurant": "A jaɓɓaama! Miin woni balloowo maa Stockman ngam restoraŋ. Miɗo waawi wallitde ma e menu, receteeji, golle defirde, taabaliiji, resndugol, e sarwiis.",
+    "chat_welcome_sector": "A jaɓɓaama! Miin woni balloowo maa Stockman ngam {{sector}}. Miɗo waawi wallitde ma e kuuje, njeeygu, ndesa, e pellital ñalnde kala."
   },
   "alerts": {
     "ai_anomaly_detection": "Jeertinaali IA",
@@ -549,7 +603,13 @@
     "weeks_ago": "yontere {{count}} jawnii",
     "years_ago": "duubi {{count}} jawnii",
     "yes": "Eey",
-    "yesterday": "Hanki"
+    "yesterday": "Hanki",
+    "unsaved_changes_title": "Bayle ɗe ndesaaka",
+    "general": "Kuuɓal",
+    "search_placeholder": "Yiylo...",
+    "unsaved_changes_message": "Aɗa jogii bayle ɗe ndesaaka. Yaltu tawa a resaani?",
+    "leave_without_saving": "Yaltu tawa a resaani",
+    "stay": "Heddo"
   },
   "crm": {
     "active_30d": "Moƴƴi (balɗe 30)",
@@ -695,7 +755,11 @@
     "whatsapp_campaign": "WhatsApp Campaign",
     "whatsapp_campaign_title": "New WhatsApp Campaign",
     "whatsapp_default_msg": "Hello {{name}}, we have an offer for you!",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "cancel_payment": "Woppu",
+    "payment_cancelled": "Yoɓgol woppaama no haanirta nii",
+    "confirm_cancel_payment": "Woppu nguu yoɓgol {{amount}}? Ñamaande kiliyan oo maa rutte.",
+    "cancel_payment_error": "Njuumri e woppugol yoɓgol"
   },
   "dashboard": {
     "abc_analysis": "ABC Analysis (Priorities)",
@@ -821,7 +885,23 @@
     "widget_reorder": "Réapprovisionnement",
     "widget_smart_reminders": "Rappels intelligents",
     "widget_stock_chart": "Évolution valeur stock",
-    "widget_stock_status": "Statut des stocks"
+    "widget_stock_status": "Statut des stocks",
+    "restaurant_confirmed": "Tabitinaama",
+    "restaurant_arrived": "Arii",
+    "restaurant_guide_welcome_title": "A jaɓɓaama e tablo maa restoraŋ",
+    "restaurant_guide_welcome_content": "Reen sarwiis, kuweerji, yaahdu defirde, e resndugol e nokku gooto.",
+    "restaurant_guide_kpi_title": "Maantooje sarwiis",
+    "restaurant_guide_kpi_content": "Reen ngalu ñalawma, kuweerji keɓaaɗi, mbedda hakkundeejo, e taabaliiji keɓtinaaɗi.",
+    "restaurant_guide_sales_title": "Waktuuji ɓurɗi heewde golle",
+    "restaurant_guide_sales_content": "Ngalu e waktu ina wallita anndude sahaa tiɗɗo ngam yuɓɓinde fedde ndee no ɓuri moƴƴude.",
+    "restaurant_guide_reservations_title": "Resndugol e suudu ñamri",
+    "restaurant_guide_reservations_content": "Ƴeew resndugol hannde e golle defirde ko adii nde sarwiis fuɗɗotoo.",
+    "restaurant_no_service": "Alaa sarwiis winndaa tawo.",
+    "restaurant_top_dishes": "Ñamduuji ɓurɗi soodeede hannde",
+    "restaurant_no_dishes": "Alaa ñamdu soodaa hannde tawo.",
+    "restaurant_reservations": "Resndugol hannde",
+    "restaurant_no_reservations": "Alaa resndugol peewnaangol ngam hannde.",
+    "restaurant_covers": "Kuweerji {{count}}"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -899,6 +979,26 @@
       "q12": {
         "q": "How does loyalty work?",
         "a": "Enable the program in Settings > Loyalty. Define the points ratio (e.g., 1 point per fixed amount). Points accumulate at each sale and customers automatically progress through tiers."
+      },
+      "q18_service_settings": {
+        "q": "Hol no teeltortee sariyaaji sarwiis, nokkuuji defirde e kaayitaaji karallaagal e nder restoraŋ?",
+        "a": "E nder Teelte > Teelte sarwiis (web e telefon), joom mum ina teelta mbaadi (Suudu, Kontuwar, Jilondirɗo), ɓoggugol e hoore mum, waktuuji oraas/boɗeejo, nokkuuji defirde kawraaɗi (kuutorteeɗi e Menu e KDS), jikku so ndesa gasii (jeertinde walla haɗde), ngonka taabal caggal yoɓgol e kisal PIN gardiiɗo ngam goppuuji e ustooji. Kaayitaaji karallaagal baɗɗi geɗe ina cosoo e mbayloo e web e telefon, kadi senndugol faktiir (geɗe potɗe, e ñamduuji walla limooje meere) ina foti e telefon e web."
+      },
+      "q18_kds_tables": {
+        "question": "Hol no toppitortee ñamduuji gasiɗi (86), noddugol defirde e faktiiraaji taabaliiji?",
+        "answer": "E suudu (telefon e web), doɓ walla meem taabal ngal ngam udditde yamirde mum e kees. Taabal keɓtinaangal ina hollita sarwoowo toppitiiɗo ɗum, ina waawi yahde e ngonka « Faktiir ɗaɓɓaama » ko adii laɓɓingol. E ekran defirde (KDS), butoŋ « 86 » ina maantora ɗoon e ɗoon ñamdu gasiindu ngam haɗde njeeygu mum e kees, butoŋ « Noddit » e taƴre yamirɗe kebiiɗe ina waawi ruttinde tikke e peewnugol so juumre waɗii."
+      },
+      "q18_restaurant_ui": {
+        "question": "Hol no ekraneeji Sarwiis, Toppitagol, Menu e Geɗe njuɓɓiniraa e restoraŋ?",
+        "answer": "Yaahdu nduu ina yahda e hoore mum e mbaadi sarwiis maa (E taabal, Kontuwar walla Jilondirɗo): ekraneeji sarwiis (Suudu, Kontuwar/Kees, Defirde, Resndugol) ina kawraa e naatgol yaawngol, ceerndaa e nokku Toppitagol (Tablo, Kontabilite, Fedde, Teelte). E kees, gorol maa ina hollita ngonka mum (Ngam neldude walla E defirde) tawa kuutorɗe bitik ngalaa heen (skaner kod-baar suuɗaama). E Menu & Geɗe, taƴe keertinaaɗe ina ceernda ñamduuji/njaram maa (e waylugol Gasii 86 e doɓol gootol), geɗe maa e kaayitaaji maa karallaagal."
+      },
+      "q18_z_closure_food_cost": {
+        "question": "Hol no udditirtee kees, uddugol sarwiis (Z) e reende Food Cost %?",
+        "answer": "E taƴre Kontabilite (telefon e web), uddit sarwiis maa (Ñalawma, Kiikiiɗe walla Ñalawma fof) tawa aɗa hollita kaalis fuɗɗoode kees oo. E sahaa sarwiis, taro X ina hollita e sahaa gooto ngalu, kuweerji, Food Cost %, ceerndagol e laawol yoɓgol (Kaalis, Wave, Orange Money, Kàrt, Bor), dokke, ustooji e goppuuji. E joofnirde sarwiis, winndu kaalis limtaaɗo e tiroor oo ngam yaltinde udditgol Z ngol waylotaako (Z-AAAA-0001) e limtugol ceerndagol kees e hoore mum. Deftere sariya ngol waylotaako ina hurmi kadi ngam restoraŋaaji, njobdiiji ina njogii feddeeji keertinaaɗi (Marsee & Geɗe, Gaas, Njoɓdiiji, Baasgol/Taƴre, Njobdi jolngo, Njobdi Wave/OM)."
+      },
+      "q18_service_flow": {
+        "question": "Hol no jaɓirtee kaalis e ruttinde ceeɓi, yoɓirde Wave walla nodditde gorol gootol e defirde?",
+        "answer": "E mbaadi restoraŋ e telefon, maantorde dow faktiir ndee ina hollita sahaa kala taabal ngal, kuweerji ɗii e laawol ngol (E nokku, Yahde walla Jolngo). Butoŋ Kaalis ina uddita limtirgal baɗngal kaayitaaji jaawɗi FCFA (Limoore laaɓtunde, 2 000, 5 000, 10 000, 20 000) ina hollita ceeɓi potɗi ruttineede ko adii tabitinde. Butoŋ Telefon ina hollita Wave, QR Orange Money e woɗɓe. E defirde (KDS), meemde gorol maantoraangol « Hebiima » ina ruttina ɗum ɗoon e ɗoon e peewnugol tawa meemaani heddiiɓe e tikke oo. E Resndugol, tinndinooje ina kollitee, butoŋaaji potɗi tan ina peeña fawaade e ngonka, limoore ndee ina waawi noddude walla udditde WhatsApp e doɓol gootol."
       }
     },
     "faq_title": "FREQUENT QUESTIONS",
@@ -1223,6 +1323,25 @@
           "t": "Filters & History",
           "d": "Filter by status (pending, confirmed, shipped, delivered) or by period to find your orders."
         }
+      },
+      "planner": {
+        "title": "Tinndinooje, limlebbi ñalɗi e siiftinorɗe",
+        "f1": {
+          "t": "Tinndinooje keertiiɗe",
+          "d": "Kala kuutoroowo Enterprise ina jogii tinndinooje e siiftinorɗe mum keertiiɗe. Gollodiiɓe maa mbaawaa yiyde geɗe maa keertiiɗe."
+        },
+        "f2": {
+          "t": "Limlebbi ñalɗi lewru",
+          "d": "Limlebbi ñalɗi ina maantora balɗe baɗɗe siiftinorde wootere walla ko ɓuri. Meem ñalawma ngam seerndude doggol ngol ɗoon e ɗoon."
+        },
+        "f3": {
+          "t": "Laabi siiftinorɗe",
+          "d": "Suɓo so siiftinorde ndee ina foti feeñde e nder applikasioŋ oo, no tintinol push nii, e imel walla e laabi keewɗi e sahaa gooto."
+        },
+        "f4": {
+          "t": "Reengol golle",
+          "d": "Maantoro huunde no timmii, caggal ɗuum uddit nde goɗngol so aɗa haani golloraade nde kadi."
+        }
       }
     },
     "modules_title": "FEATURES PER MODULE",
@@ -1477,7 +1596,40 @@
     "updated_at": "Updated at",
     "validate_receipt": "Validate Receipt",
     "validate_reception": "Validate Reception",
-    "view_detailed_history": "View detailed history"
+    "view_detailed_history": "View detailed history",
+    "online_title": "Yamirɗe kiliyaneeɓe",
+    "online_subtitle": "Yamirɗe baɗaaɗe e bitik maa enternet. Yamirɗe joom en marsandiis ina ngoni e ekran Joom en marsandiis.",
+    "cancel_order_confirm": "Woppu ndee yamirde?",
+    "stripe_refund_amount_invalid": "Winndu limoore e orooji, baawnde jogaade ko ɓuri heewde limooje ɗiɗi caggal virgule, yeru 12.34.",
+    "stripe_refund_amount_too_high": "Ndee limoore ina ɓuri ko waawi ruttineede tawo ({{remaining}}).",
+    "stripe_refund_pending": "Ruttugol {{amount}} ina yahra e Stripe. Kiliyan oo maa yiy ɗum e laawol yoɓgol mum e nder balɗe banke mum.",
+    "stripe_refund_done": "Ruttugol {{amount}} neldaama e Stripe fayde e laawol yoɓgol kiliyan oo.",
+    "stripe_refund_error": "Stripe waawaano waɗde nguu ruttugol. Ƴeew yamirde ndee, caggal ɗuum etaat.",
+    "stripe_card_title": "Yoɓgol enternet (Stripe)",
+    "stripe_paid_amount": "Yoɓaaɗo e kiliyan oo: {{amount}}",
+    "stripe_refunded_amount": "ruttinaama kisa: {{amount}}",
+    "stripe_refund_remaining": "ina waawi ruttineede tawo: {{amount}}",
+    "stripe_refunded_full_note": "Ndee yamirde ruttinaama fof fayde e laawol yoɓgol kiliyan oo.",
+    "stripe_dispute_label": "Luural Stripe: {{status}}",
+    "stripe_dispute_action": "jaabo e tablo maa Stripe e seedanteeje maa ko adii ñalgu hollitaangu nguu.",
+    "stripe_cancel_blocked_note": "Ndee yamirde waawaa woppeede haa kiliyan oo ruttinee fof rewrude e Stripe.",
+    "stripe_refund_button": "Ruttin rewrude e Stripe",
+    "stripe_refund_title": "Ruttin rewrude e Stripe",
+    "stripe_refund_intro": "Kaalis oo ina yahra ɗoon e ɗoon e laawol yoɓgol kiliyan oo, rewrude e Stripe. Ruttugol neldaangol waawaa woppeede.",
+    "stripe_paid_label": "Yoɓaaɗo e enternet",
+    "stripe_already_refunded_label": "Ruttinaama kisa",
+    "stripe_remaining_label": "Ina waawi ruttineede tawo",
+    "stripe_refund_amount_label": "Limoore ngam ruttinde (e orooji)",
+    "stripe_refund_all": "Ruttin fof",
+    "stripe_refund_amount_hint_total": "Woppu e meere ngam ruttinde yoɓgol ngol fof.",
+    "stripe_refund_amount_hint": "Waylu limoore ndee ngam ruttugol seeɗa, yeru ngam huunde ruttinaande.",
+    "stripe_refund_reason_label": "Sabaabu",
+    "stripe_refund_reason_customer": "Ɗaɓɓaama e kiliyan oo",
+    "stripe_refund_reason_duplicate": "Yoɓgol ɗiɗmol",
+    "stripe_refund_reason_fraudulent": "Yoɓgol fenaande",
+    "stripe_refund_submit_total": "Ruttin fof ({{amount}})",
+    "stripe_refund_submit": "Ruttin {{amount}}",
+    "stripe_refund_submit_total_plain": "Ruttin fof"
   },
   "pin": {
     "confirm_title": "Confirm your PIN",
@@ -1541,7 +1693,51 @@
     "total": "Total",
     "unknown": "Inconnu",
     "unknown_product_msg": "Gisuloo huunde e SKU: {{sku}}",
-    "unknown_product_title": "Huunde anndaaka"
+    "unknown_product_title": "Huunde anndaaka",
+    "confirm_action": "Tabitin",
+    "cancel_action": "Woppu",
+    "cancel_sale_confirm": "Woppu nguu njeeygu, ruttinaa ndesa oo?",
+    "cancel_sale_error": "Waawaa woppude nguu njeeygu e oo sahaa.",
+    "production_mode_prepped": "Heblaama ko adii",
+    "production_mode_on_demand": "Waɗaa e yamirde",
+    "production_mode_hybrid": "Jilondirɗo",
+    "guide_welcome_title": "A jaɓɓaama e kees POS",
+    "guide_welcome_content": "Ko ɗoo mbaɗataa njeeyguuji maa yaawde.",
+    "guide_search_title": "Yiylo e skan",
+    "guide_search_content": "Yiylo huunde e innde mum walla huutoro skaner kod-baar ngam yaawde.",
+    "guide_cart_title": "Toppitagol paññe",
+    "guide_cart_content": "Kuuje maa ina peeña ɗoo. Aɗa waawi waylude limooje walla ittude kuuje.",
+    "guide_checkout_title": "Yoɓgol e tabitinal",
+    "guide_checkout_content": "Suɓo laawol yoɓgol ngam timminde njeeygu nguu.",
+    "guide_restaurant_welcome_title": "A jaɓɓaama e kees restoraŋ",
+    "guide_restaurant_welcome_content": "Toppito taabaliiji, neldugol defirde, e yoɓgol gila e oo ekran.",
+    "guide_restaurant_menu_title": "Menu e taabal",
+    "guide_restaurant_menu_content": "Suɓo ñamduuji menu oo, caggal ɗuum jokkondir yamirde ndee e taabal walla e yahde.",
+    "guide_restaurant_cart_title": "Yaahdu yamirde udditiinde",
+    "guide_restaurant_cart_content": "Gorol neldaangol kisa ina heddoo ina udda ngam tariika sarwiis oo laaɓta.",
+    "guide_restaurant_checkout_title": "Defirde e yoɓgol",
+    "guide_restaurant_checkout_content": "Neldu ñamduuji e defirde e sahaa sarwiis, caggal ɗuum timmin yoɓgol e joofnirde ñamri ndii.",
+    "restaurant_options": "Cuɓe restoraŋ",
+    "table_label": "Taabal",
+    "open_order_linked": "Yamirde udditiinde",
+    "loading_open_order": "Ina loowa yamirde…",
+    "kitchen_notes_label": "Tinndinooje defirde",
+    "kitchen_notes_placeholder": "Alaa gluteen, alersi gerte...",
+    "subtotal_label": "Tolno les",
+    "service_label": "Sarwiis",
+    "tip_label": "Dokkal",
+    "final_total": "Tolno cakkitiingo",
+    "discount_label": "Ustugol",
+    "return_last_sale": "Woppu njeeygu cakkitiingu",
+    "cancel_sale_success": "Njeeygu nguu woppaama, ndesa oo ruttinaama.",
+    "send_to_kitchen": "Neldu e defirde",
+    "add_to_open_order": "Ɓeydu e yamirde",
+    "menu_stock_label": "e ndesa",
+    "made_to_order_stock_label": "waɗaa e yamirde",
+    "anonymous_client": "Kiliyan anndaaka",
+    "no_table": "Alaa taabal",
+    "terminal_label": "Kees",
+    "ai_suggest": "Wasiya AI"
   },
   "premium": {
     "features": {
@@ -1736,7 +1932,14 @@
     "validate_in": "Validate entry",
     "validate_out": "Validate exit",
     "variant_name_placeholder": "Variant name (e.g., XL, Red...)",
-    "variants": "Variantes"
+    "variants": "Variantes",
+    "confirm_reverse_movement": "Ruttin ndee dillere {{qty}} ({{type}})? Dillere luutndunde maa sosee.",
+    "reverse_movement_error": "Njuumri e ruttugol dillere",
+    "reverse_movement": "Ruttin ndee dillere",
+    "all_products_loaded": "Kuuje fof kollitaama ({{total}})",
+    "all_search_results_loaded": "Njeñtudi {{count}} kollitaama",
+    "load_more": "Loow ko ɓuri ({{loaded}} / {{total}})",
+    "loading_more": "Ina loowa..."
   },
   "reminders": {
     "birthdays_desc": "Jeertinaale ñalɗi mawnugol jibinannde balloowo",
@@ -1844,7 +2047,15 @@
     "terms": "CGU",
     "users_permissions": "Users & Permissions",
     "users_permissions_desc": "Manage your employees' access",
-    "version": "Version"
+    "version": "Version",
+    "tax_title": "TVA / Njobdiiji",
+    "tax_enabled": "Hurmin TVA",
+    "tax_enabled_desc": "Huutoro TVA e njeeyguuji",
+    "tax_rate": "Tolno TVA (%)",
+    "tax_mode": "Mbaadi cogguuji",
+    "tax_mode_desc": "Hol no cogguuji maa mbinndirtee?",
+    "tax_mode_ttc": "Njobdi naatii heen (TTC)",
+    "tax_mode_ht": "Njobdi naataani heen (HT)"
   },
   "sidebar": {
     "abc_analysis": "ABC Analysis",
@@ -1858,14 +2069,22 @@
     "stock_inventory": "Stock & Inventory",
     "supplier_portal": "Supplier Portal",
     "system": "System",
-    "system_history": "System History"
+    "system_history": "System History",
+    "tables": "Taabaliiji",
+    "reservations": "Resndugol",
+    "kitchen": "Defirde",
+    "recipes": "Receteeji",
+    "reports": "Kabaruuji",
+    "notifications": "Tintinooje",
+    "support": "Ballal"
   },
   "stock": {
     "reasons": {
       "pos_sale": "POS Sale",
       "inventory_adjustment": "Inventory Adjustment",
       "supplier_reception": "Supplier Reception",
-      "loss_damage": "Loss or Damage"
+      "loss_damage": "Loss or Damage",
+      "sale_cancelled": "Njeeygu woppaa"
     }
   },
   "store_selector": {
@@ -2172,7 +2391,15 @@
     "whatsapp_log": "Bataaxaldi WhatsApp",
     "whatsapp_not_installed": "WhatsApp alaa e masin maa",
     "with_email": "E Imeel",
-    "with_phone": "E Téléfon"
+    "with_phone": "E Téléfon",
+    "copy_error": "Njuumri e sahaa koptugol",
+    "copy_invite_link": "Kopto jokkere noddaango",
+    "invitation_sent_email": "Noddaango neldaama e imel!",
+    "invite_stockman_desc": "Noddu oo joom marsandiis yoo tawt Stockman ngam toppitaade yamirɗe ɗee e kawral.",
+    "invite_to_stockman": "Noddu e Stockman",
+    "link_copied": "Jokkere koptaama!",
+    "send_by_email": "Neldu e imel",
+    "send_error": "Njuumri e sahaa neldugol"
   },
   "tabs": {
     "accounting": "Limoore",
@@ -2262,7 +2489,8 @@
     "whatsapp_invite_msg": "Hello {{name}}!\n\nHere are your access details for the Stockman app:\n📧 Email: {{email}}\n🔑 Password: {{password}}\n\nYou can access the app here: {{url}}\n\nGood work!",
     "whatsapp_invite_prompt": "A halla e neldu accès e WhatsApp?",
     "whatsapp_invite_send": "Neldu",
-    "whatsapp_not_installed": "WhatsApp alaa e masin maa."
+    "whatsapp_not_installed": "WhatsApp alaa e masin maa.",
+    "subtitle_empty": "Toppito gollotooɓe maa e naatgol maɓɓe e taƴe."
   },
   "catalog_picker": {
     "title": "Choisir dans le catalogue",
@@ -2441,7 +2669,30 @@
     "status_cancelled": "Annulée",
     "status_rejected": "Refusée",
     "step_prepare": "En préparation",
-    "step_prepare_hint": "Quand vous commencez à préparer la commande, touchez « En préparation »."
+    "step_prepare_hint": "Quand vous commencez à préparer la commande, touchez « En préparation ».",
+    "stripe_paid": "Yoɓaaɗo e enternet",
+    "stripe_expected": "Yoɓgol enternet ina faadee",
+    "stripe_expected_hint": "Kiliyan oo ina yoɓa e hello hisngo Stripe. Tabitinal ngal maa ar ɗoo e hoore mum: alaa ko haani tabitinde e junngo.",
+    "stripe_paid_hint": "Yoɓgol tabitinaama e Stripe. Kaalis oo ina yahra ɗoon e ɗoon e konte maa Stripe, e sahaa yoɓgol Stripe.",
+    "stripe_refunded_partial": "Ruttinaama seeɗa",
+    "stripe_refunded_partial_hint": "Kiliyan oo ruttinaama kisa {{amount}} rewrude e Stripe.",
+    "stripe_refunded_partial_remaining_hint": "Kiliyan oo ruttinaama kisa {{amount}} rewrude e Stripe. {{remaining}} ina waawi ruttineede tawo.",
+    "stripe_refunded_full": "Ruttinaama fof",
+    "stripe_refunded_full_hint": "Kiliyan oo ruttinaama {{amount}} rewrude e Stripe, fayde e laawol yoɓgol mum.",
+    "stripe_dispute": "Luural ina yahra",
+    "stripe_dispute_hint": "Kiliyan oo ina luurdi e nguu yoɓgol e banke mum. Jaabo e tablo maa Stripe e seedanteeje maa (seedanteeje jolngo, bataakeeji) ko adii ñalgu hollitaangu e Stripe.",
+    "stripe_dispute_review_hint": "Kiliyan oo ina luurdi e nguu yoɓgol e banke mum. Stripe ina ƴeewa haala kaa: rewi heen e tablo maa Stripe.",
+    "unpaid_ready_stripe": "Kiliyan oo yoɓaani e enternet tawo. Maantoro yamirde ndee no hebiima hay sinno ko noon?",
+    "unpaid_ready_stripe_denkma": "Kiliyan oo yoɓaani e enternet tawo. Ɗaɓɓit jolnoowo Denkma oo hay sinno ko noon?",
+    "step_confirm_stripe_hint": "Kiliyan oo yoɓaani e enternet tawo: tabitinal Stripe maa ar e hoore mum. Tabitin tan so a jaɓii heblude yamirde ndee ko adii yoɓgol.",
+    "reservation_expired": "Gasii tawa yoɓaaka",
+    "reservation_expired_hint": "Yoɓgol ngol araani e sahaa: yamirde ndee woppaama e hoore mum, ndesa mum ina heɓoo goɗngol.",
+    "reservation_none": "Ndesa resndaaka",
+    "reservation_none_hint": "Kuuje ndee yamirde ina mbaawi yeeyeede tawo e kees e e bitik. Hurmin resndugol e teelte yoɓgol ngam waɗde ɗe to bannge nde yamirde ndee waɗaa.",
+    "reservation_until": "Ndesa resndaama haa {{when}}",
+    "reservation_until_hint": "Tawa yoɓgol tabitinaaka ko adii ngal ñalgu, yamirde ndee maa woppee, ndesa oo ruttinee e njeeygu. Tabitin yamirde ndee ngam soodde ɗum ko juuti.",
+    "reservation_held": "Ndesa resndaama",
+    "reservation_held_hint": "Kuuje ɗee mbaɗaama to bannge ngam oo kiliyan: ɗe mbaawaa yeeyeede goɗngol e kees walla e bitik, maa ɗe njaltu ndesa haa badaa e jolngo."
   },
   "denkma_shipping": {
     "relay_point": "Point relais : {{name}}",
@@ -2675,7 +2926,8 @@
     "setup_missing": "Éléments encore attendus par le serveur : {{items}}",
     "state_not_connected": "Connectez votre compte Boxtal",
     "state_not_connected_desc": "Suivez les quatre étapes ci-dessous : la connexion prend quelques minutes.",
-    "loading": "Chargement de la livraison Boxtal…"
+    "loading": "Chargement de la livraison Boxtal…",
+    "sandbox_pilot_note": "Mbaadi pilot: jokkondiral etaade (sandbox) tan, alaa etikèt goongaajo sosee."
   },
   "boxtal_ship": {
     "title": "Livraison Boxtal",
@@ -2750,6 +3002,1036 @@
       "hi": "हिन्दी",
       "pl": "Polski",
       "ro": "Română"
+    },
+    "actions": {
+      "saving": "Ina resa..."
+    },
+    "scopes": {
+      "store": "Bitik",
+      "user": "Kuutoroowo",
+      "account": "Konte",
+      "stock": "Ndesa",
+      "organization": "Fedde"
+    },
+    "summary": {
+      "store": {
+        "label": "Bitik gollotooɗo",
+        "empty": "Alaa bitik gollotooɗo",
+        "description": "Teelte bitik ina kuutoree ɗoo."
+      },
+      "account": {
+        "label": "Konte maa keertiiɗe",
+        "empty_name": "Kuutoroowo",
+        "description": "Sifaa maa, ɗemngal, kaalis, e tintinooje maa keertiiɗe."
+      },
+      "organization": {
+        "label": "Fedde",
+        "editable": "Waylugol ina heɓoo",
+        "read_only": "Taro tan",
+        "description": "Taƴe renndaaɗe, kaayitaaji, e jeertinaali ngam konte ɗee."
+      }
+    },
+    "modules": {
+      "history": "Tariika",
+      "reservations": "Resndugol",
+      "accounting": "Kontabilite",
+      "orders": "Yamirɗe",
+      "suppliers": "Joom en marsandiis",
+      "alerts": "Jeertinaali",
+      "stock_management": "Toppitagol ndesa",
+      "statistics": "Limlebbi",
+      "rules": "Sariyaaji",
+      "export": "Yaltingol",
+      "crm": "CRM Kiliyaneeɓe",
+      "kitchen": "Defirde / KDS"
+    },
+    "tabs": {
+      "notifications": {
+        "label": "Tintinooje",
+        "description": "Laabi maa keertiiɗi e jaɓooɓe jeertinaali."
+      },
+      "stores": {
+        "label": "Bitikaaji",
+        "description": "Nokkuuji e teelte keertinaaɗe e bitik."
+      },
+      "organization": {
+        "label": "Fedde",
+        "description": "Taƴe kuuɓtuɗe e sariyaaji ngam konte ɗee."
+      },
+      "account": {
+        "label": "Konte",
+        "description": "Sifaa maa, ɗemngal, e cuɓe maa keertiiɗe."
+      },
+      "documents": {
+        "label": "Kaayitaaji",
+        "description": "Tikkeji, faktiraaji, njobdiiji, e keeseeji."
+      },
+      "security": {
+        "label": "Kisal",
+        "description": "Finnde e sahaa jooni oo."
+      }
+    },
+    "header": {
+      "title": "Teelte",
+      "subtitle": "Toppito konte maa, kaayitaaji, e jeertinaali gila e nokku gollirɗo yuɓɓinaaɗo e kuutoragol.",
+      "guide_title": "Hol no teelte njuɓɓiniraa",
+      "guide_body": "Kala taƴre ina hawra e sifaa teeltugol gooto ngam yiytude e kesɗitinde kabaruuji potɗi ɗii ko yaawi."
+    },
+    "security": {
+      "logout": {
+        "title": "Yaltu",
+        "submit": "Yaltu",
+        "description": "Huutoro ngol gollal so aɗa woppa ngaal kaɓirgal walla so aɗa yiɗi sahaa keso.",
+        "action_hint": "Ina udda sahaa maa e ndee yiylorde web."
+      },
+      "password": {
+        "title": "Waylu finnde am",
+        "submit": "Waylu finnde am",
+        "description": "Winndu finnde maa jooni, caggal ɗuum suɓo finnde hesere hisnde.",
+        "action_hint": "Ina resa finnde maa hesere.",
+        "current_label": "Finnde jooni",
+        "current_hint": "Ina waɗɗii ngam tabitinde ngol gollal.",
+        "new_label": "Finnde hesere",
+        "new_hint": "Ko famɗi fof alkule 8.",
+        "confirm_label": "Tabitinal",
+        "confirm_hint": "Ina foti yahdude tigi-tigi e finnde hesere ndee."
+      }
+    },
+    "notification_groups": {
+      "crm": {
+        "label": "CRM",
+        "description": "Reengol kiliyaneeɓe e jeertinaali njeeygu."
+      },
+      "stock": {
+        "label": "Ndesa",
+        "description": "Gasgol ndesa, ŋakkeende ndesa, ɓurtagol ndesa, e kuuje ɗe ngollaani."
+      },
+      "default": {
+        "label": "Jaɓooɓe gila e fuɗɗoode",
+        "description": "Kuutortee so alaa fedde ɓurnde heertinaade huccitaa."
+      },
+      "procurement": {
+        "label": "Soodgol",
+        "description": "Leelugol joom en marsandiis, yamirɗe, e jolnooji."
+      },
+      "finance": {
+        "label": "Kaalis",
+        "description": "Njobdiiji, ceerndooji, e jeertinaali yaahdu kaalis."
+      },
+      "operations": {
+        "label": "Golle",
+        "description": "Njuumri kuuɓtundi e jeertinaali kuuɓtuɗi."
+      },
+      "billing": {
+        "label": "Faktiirugol",
+        "description": "Lomtingol, njoɓdiiji, e toɓɓe nanondiral."
+      }
+    },
+    "currencies": {
+      "XOF": "XOF - Faraŋ CFA Afrik Hiirnaange",
+      "XAF": "XAF - Faraŋ CFA Afrik Cakaare",
+      "EUR": "EUR - Oro",
+      "USD": "USD - Dolaar Amerik",
+      "GHS": "GHS - Sedi Gana",
+      "NGN": "NGN - Nayra Nijeeriya",
+      "MAD": "MAD - Dirham Marok",
+      "TND": "TND - Dinaar Tuunus",
+      "DZD": "DZD - Dinaar Alseri",
+      "EGP": "EGP - Liwir Misra",
+      "KES": "KES - Siliŋ Keñaa",
+      "ZAR": "ZAR - Rand Afrik Worgo"
+    },
+    "feedback": {
+      "load_error": "Waawaa loowde teelte.",
+      "generic_error": "Huunde moƴƴaani waɗii.",
+      "profile_saved": "Sifaa maa kesɗitinaama.",
+      "regional_saved": "Ɗemngal e kaalis ndesaama.",
+      "billing_saved": "Jokkondiral faktiirugol kesɗitinaama.",
+      "taxes_saved": "Teelte njobdi ndesaama.",
+      "terminals_saved": "Keeseeji ndesaama.",
+      "location_deleted": "Nokku oo ittaama.",
+      "location_added": "Nokku keso oo ɓeydaama.",
+      "store_saved": "Bitik oo kesɗitinaama.",
+      "receipt_saved": "Tikke gila e fuɗɗoode oo kesɗitinaama.",
+      "invoice_saved": "Misuuru faktiir oo kesɗitinaama.",
+      "org_recipients_saved": "Jaɓooɓe fedde ndee ndesaama.",
+      "store_recipients_saved": "Jaɓooɓe bitik gollotooɗo oo ndesaama.",
+      "modules_saved": "Yiyteede taƴe kesɗitinaama.",
+      "reminders_saved": "Siiftinorɗe hakkilanteeje kesɗitinaama.",
+      "personal_notifications_saved": "Cuɓe maa tintinooje ndesaama.",
+      "password_mismatch": "Tabitinal ngal yahdaani e finnde hesere ndee.",
+      "password_saved": "Finnde maa kesɗitinaama."
+    },
+    "account": {
+      "profile": {
+        "title": "Sifaa maa keertiiɗo",
+        "description": "Ɗee certe ina annditina ma e nder applikasioŋ oo.",
+        "action_hint": "Ina resa certe sifaa maa.",
+        "full_name_label": "Innde timmunde",
+        "full_name_hint": "Ina yiyee e sifaa maa e defte golle maa.",
+        "login_email_label": "Imel naatgol",
+        "login_email_hint": "Oo imel ina hollitee ɗoo ngam maantorde.",
+        "submit": "Kesɗitin sifaa am"
+      },
+      "regional": {
+        "title": "Ɗemngal e kaalis",
+        "description": "Suɓo ɗemngal yeeso oo e kaalis tuugnorgal ngam kabaruuji maa.",
+        "action_hint": "Ina resa ɗemngal ngal e kaalis oo.",
+        "language_label": "Ɗemngal tablo oo",
+        "language_hint": "Ina wayla binndi e kelme yeeso web oo.",
+        "currency_label": "Kaalis mawɗo",
+        "currency_hint": "Kuutortee no tuugnorgal e tablooji kaalis.",
+        "submit": "Resu ɗemngal e kaalis"
+      },
+      "billing": {
+        "title": "Jokkondiral faktiirugol",
+        "description": "Oo jokkondiral ina heɓa kabaruuji lomtingol, yoɓgol, e nanondiral.",
+        "action_hint": "Ina resa jokkondiral faktiirugol ngal.",
+        "contact_name_label": "Innde jokkondiral",
+        "contact_name_hint": "Neɗɗo walla fedde potnde jokkondireede ngam lomtingol ngol.",
+        "contact_email_label": "Imel faktiirugol",
+        "contact_email_hint": "Adres keɓoowo kabaruuji yoɓgol e nanondiral.",
+        "submit": "Kesɗitin faktiirugol"
+      },
+      "billing_notice": {
+        "title": "Faktiirugol ngol fedde maa toppitii",
+        "text": "Gardiiɗo faktiirugol tan waawi waylude ndee taƴre."
+      }
+    },
+    "documents": {
+      "tax_and_terminals": {
+        "title": "Njobdiiji e keeseeji",
+        "description": "Teeltu TVA, mbaadi cogguuji, e doggol keeseeji ɗi bitik gollotooɗo oo huutortoo.",
+        "action_hint": "Kala taƴre les ina resa teeltugol gootol keeringol."
+      },
+      "tax": {
+        "title": "Hurmin njobdi / TVA",
+        "description": "Ina huutoroo limto njobdi e njeeyguuji bitik gollotooɗo oo.",
+        "rate_label": "Tolno",
+        "rate_hint": "Teemedere huutorteende so njobdi hurmaama.",
+        "mode_label": "Mbaadi cogguuji",
+        "mode_hint": "TVA naatii heen (TTC) walla njobdi naataani heen (HT).",
+        "mode_ttc": "TVA naatii heen (TTC)",
+        "mode_ht": "Njobdi naataani heen (HT)",
+        "submit": "Resu teelte njobdi"
+      },
+      "terminals": {
+        "title": "Keeseeji / Kaɓirɗe",
+        "description": "Ɓeydu walla ittu keeseeji ko adii resde doggol ngol.",
+        "placeholder": "yeru Kees 1",
+        "submit": "Resu keeseeji"
+      },
+      "receipt": {
+        "title": "Tikke gila e fuɗɗoode",
+        "description": "Keertin innde hollitaande e tikke oo e bataake les oo.",
+        "action_hint": "Ina resa misuuru tikke oo.",
+        "business_name_label": "Innde njulaagu",
+        "business_name_hint": "Ina hollitee e hoore tikke oo ngam bitik gollotooɗo oo.",
+        "footer_label": "Koyngal tikke",
+        "footer_hint": "Binndol hollitaangol e les tikke oo.",
+        "submit": "Resu tikke"
+      },
+      "invoice": {
+        "title": "Faktiir gila e fuɗɗoode",
+        "description": "Toppito innde, tiitoonde, adres, e koyngal kuutorteeɗi ngam faktiraaji.",
+        "action_hint": "Ina resa misuuru faktiir oo.",
+        "document_default": "Faktiir",
+        "business_name_label": "Innde faktiir",
+        "business_name_hint": "Ina hollitee e hoore faktiir oo.",
+        "document_label_label": "Tiitoonde kaayit",
+        "document_label_hint": "yeru Faktiir, Proforma, walla Kayit jolngo.",
+        "prefix_label": "Arannde",
+        "prefix_hint": "Arannde kuutorteende ko adii limoore faktiir oo.",
+        "payment_terms_label": "Sarɗiiji yoɓgol",
+        "payment_terms_hint": "yeru Yoɓetee ɗoon e ɗoon walla Balɗe 15 laaɓtuɗe.",
+        "address_label": "Adres faktiirugol",
+        "address_hint": "Adres hollitaaɗo e faktiraaji.",
+        "footer_label": "Koyngal faktiir",
+        "footer_hint": "Bataake joofnirde hollitaaɗo e kaayit oo.",
+        "submit": "Resu faktiir"
+      },
+      "notice": {
+        "title": "Kaayitaaji keertinaaɗi ngam ardoiiɓe",
+        "text": "Tikkeji e faktiraaji gila e fuɗɗoode ina keddoo ina toppitaa e ardoiiɓe golle."
+      }
+    },
+    "stores": {
+      "locations": {
+        "title": "Nokkuuji ndesa",
+        "description": "Yuɓɓin ranjeeriiji, desorɗe, e nokkuuji keɓgol.",
+        "action_hint": "Ina ɓeyda walla ina itta nokkuuji ngam yuɓɓo ndesa maa.",
+        "placeholder": "yeru Ranjee A, Desorɗe worgo",
+        "types": {
+          "shelf": "Ranjee",
+          "warehouse": "Desorɗe",
+          "dock": "Keɓgol"
+        }
+      },
+      "profile": {
+        "title": "Sifaa bitik",
+        "description": "Waylu innde e adres kala bitik ɗoo.",
+        "action_hint": "Ina resa sifaa bitik udditaaɗo jooni oo.",
+        "empty_address": "Alaa adres teeltaaɗo",
+        "store_name_label": "Innde bitik",
+        "store_name_hint": "Innde hollitaande e doggol e kaayitaaji bitik.",
+        "address_label": "Adres",
+        "address_hint": "Adres walla maantorde oo bitik.",
+        "submit": "Resu oo bitik"
+      }
+    },
+    "notifications": {
+      "organization": {
+        "title": "Jaɓooɓe fedde",
+        "description": "Suɓo hol keɓoowo jeertinaali e toɓɓere. Aɗa waawi winndude adresuuji keewɗi ceerndaaɗi e virguul.",
+        "action_hint": "Ina resa jaɓooɓe fedde ndee.",
+        "placeholder": "yeru ops@sosiyatee.com, stock@sosiyatee.com",
+        "submit": "Resu jaɓooɓe"
+      },
+      "store": {
+        "title": "Imelaaji bitik gollotooɗo: {{store}}",
+        "description": "Ɗee adresuuji ina keɓa jeertinaali bitik gollotooɗo oo gaa-gaa jaɓooɓe konte kuuɓtuɗi.",
+        "action_hint": "Ina resa jaɓooɓe bitik gollotooɗo oo.",
+        "placeholder": "yeru bitik-plateau@sosiyatee.com",
+        "submit": "Resu bitik gollotooɗo"
+      },
+      "personal": {
+        "title": "Tintinooje am",
+        "description": "Suɓo laabi maa keertiiɗi e tiiɗnaare jeertinaango ɓurnde famɗude ngam kala gooto.",
+        "action_hint": "Ina resa cuɓe maa tintinooje keertiiɗe.",
+        "channels": {
+          "in_app": {
+            "label": "E nder applikasioŋ",
+            "description": "Ina yiyee sahaa kala e nokku tintinooje."
+          },
+          "push": {
+            "label": "Push telefon",
+            "description": "Ngam jeertinaali baɗɗi haaju e jaabawol jaawngol."
+          },
+          "email": {
+            "label": "Imel keertiiɗo",
+            "description": "Ngam heɓde kadi tonngol e boowal maa imel."
+          }
+        },
+        "push_severity_label": "Tiiɗnaare ɓurnde famɗude ngam push",
+        "push_severity_hint": "Suɓo hol nde njiɗ-ɗaa jeertineede e telefon.",
+        "email_severity_label": "Tiiɗnaare ɓurnde famɗude ngam imel",
+        "email_severity_hint": "Suɓo hol nde njiɗ-ɗaa kadi heɓde imel.",
+        "severity": {
+          "info": "Humpito",
+          "warning": "Jeertinaango",
+          "critical": "Tiiɗɗo sanne"
+        },
+        "submit": "Resu tintinooje am"
+      }
+    },
+    "organization": {
+      "modules": {
+        "title": "Taƴe jiyotooɗe",
+        "description": "Suuɗ taƴe ɗe kuutorooka tawa a momtaani hay kabaru gooto.",
+        "action_hint": "Ina resa yiyteede taƴe.",
+        "submit": "Resu taƴe jiyotooɗe"
+      },
+      "reminders": {
+        "title": "Siiftinorɗe hakkilanteeje",
+        "description": "Laaɓtin keeri umminooji jeertinaali maa hakkilanteeji.",
+        "action_hint": "Ina resa sariyaaji siiftinorɗe.",
+        "submit": "Resu siiftinorɗe"
+      },
+      "notice": {
+        "title": "Fedde e mbaadi taro tan",
+        "text": "Taƴe renndaaɗe e siiftinorɗe hakkilanteeje ina keertinaa e ardoiiɓe golle."
+      }
     }
+  },
+  "inventory": {
+    "quick_price_editor_product": "Kuutorgal",
+    "quick_price_editor_cancel": "Woppu",
+    "bulk_delete_confirm": "Aɗa yiɗi dirtinde kuuje {{count}} fayde e mbuubri?",
+    "bulk_delete_error": "Waawaa dirtinde cuɓaaɗe ɗee fayde e mbuubri e oo sahaa.",
+    "bulk_delete_selected": "Momtu",
+    "bulk_delete_success": "Kuuje {{count}} dirtinaama fayde e mbuubri.",
+    "bulk_share_catalog": "Renndin katalog oo",
+    "quick_price_editor": "Waylugol cogguuji jaawngol",
+    "quick_price_editor_title": "Waylugol cogguuji jaawngol",
+    "quick_price_editor_changes": "Gorol {{count}} waylaama",
+    "quick_price_editor_error": "Waawaa resde cogguuji ɗii e oo sahaa.",
+    "quick_price_editor_invalid": "Coggu binndaangu ngam {{name}} moƴƴaani.",
+    "quick_price_editor_no_changes": "Alaa baylugol coggu ngam resde.",
+    "quick_price_editor_partial": "Kuuje {{updated}} kesɗitinaama. Gorol {{failed}} ronkii: {{error}}",
+    "quick_price_editor_purchase": "Coggu soodgol",
+    "quick_price_editor_save": "Resu bayle ɗee",
+    "quick_price_editor_selling": "Coggu njeeygu",
+    "quick_price_editor_sku": "SKU",
+    "quick_price_editor_subtitle": "Kuuje {{count}} kollitaaɗe. Waylu tan geɗe baɗɗe haaju, caggal ɗuum resaa ɗe e sahaa gooto.",
+    "quick_price_editor_success": "Kuuje {{count}} kesɗitinaama no haanirta nii.",
+    "selection_count": "Kuuje {{count}} cuɓaaɗe",
+    "selection_mode": "Cuɓagol",
+    "selection_mode_close": "Uddu cuɓagol",
+    "selection_required": "Suɓo ko famɗi fof huunde wootere ngam jokkude.",
+    "selection_select_page": "Suɓo fof e yiytere jooni ndee ({{count}})",
+    "share_selection_error": "Waawaa renndinde cuɓaaɗe ɗee e oo sahaa.",
+    "share_selection_success": "Kuuje {{count}} ina kebii ngam renndineede.",
+    "transfer_history": "Tariika eggugol",
+    "no_transfers": "Alaa eggugol winndaa",
+    "confirm_reverse_transfer": "Ruttin eggugol {{qty}}x {{product}} ({{from}} → {{to}})? Ndesa oo maa egginire caggal.",
+    "reverse_transfer_error": "Njuumri e ruttugol eggugol",
+    "reverse_transfer": "Ruttin ngol eggugol",
+    "batch_scan_camera_error": "Waawaa hurminde kameraa oo. Ƴeew jamirooje yiylorde web ndee e politigi jamirooje lowre ndee.",
+    "trash_button": "Mbuubri",
+    "trash_count": "Kuuje {{count}} e nder mbuubri",
+    "trash_delete_confirm": "Momtu « {{name}} » haa badaa?",
+    "trash_delete_error": "Waawaa momtude ndee huunde haa badaa.",
+    "trash_delete_forever": "Momtu haa badaa",
+    "trash_deleted_at": "Momtaa ñalnde {{date}}",
+    "trash_deleted_unknown": "Ñalgu momtugol heɓotaako",
+    "trash_empty": "Mbuubri ina meeri.",
+    "trash_load_error": "Waawaa loowde mbuubri ndii e oo sahaa.",
+    "trash_restore": "Ruttin",
+    "trash_restore_error": "Waawaa ruttinde ndee huunde.",
+    "trash_subtitle": "Kuuje momtaaɗe e ndesa web walla telefon.",
+    "trash_title": "Mbuubri ndesa"
+  },
+  "admin_app_updates": {
+    "eyebrow": "Applikasioŋ telefon",
+    "nav_label": "Kesɗitine telefon",
+    "title": "Kesɗitine applikasioŋ",
+    "description": "So applikasioŋ oo udditaama, omo yerondira yamre makko jooɗnde e yamre wonnde e suudu applikasioŋ. Ngol gollal ina nelda tintinol e applikasioŋaaji binnditaaɗi e kaɓirgal cuɓangal ngal.",
+    "platform": "Kaɓirgal",
+    "android": "Android",
+    "ios": "iOS",
+    "notification_title": "Tiitoonde tintinol",
+    "message": "Bataake",
+    "sending": "Ina nelda…",
+    "send": "Neldu tintinol",
+    "accepted": "Tintinol {{accepted}} jaɓaama e sarwiis neldugol e nder {{unique}} kaɓirɗe.",
+    "failed": "Tintinol {{count}} riiwtaama.",
+    "send_error": "Tintinol ngol waawaano neldeede.",
+    "announce_title": "Hollu yamre hesere",
+    "announce_description": "Henorde kesɗitinal ndee ina feeña e hoore mum: applikasioŋaaji gila e 1.0.26 ina ƴeewa suudu applikasioŋ, sarwör oo ina yiita yamre sakkitiinde ndee ngam ɓooyɗe ɗee. So yiitugol ngol yiyaani yamre tawo, anndin ɗum ɗoo: kala kaɓirgal wonngal e yamre ɓooynde maa hollu henorde ndee so applikasioŋ oo udditaama goɗngol.",
+    "detected_store": "Yiitaama e hoore mum: {{version}} (App Store)",
+    "detected_devices": "Yiitaama e hoore mum: {{version}} (udditaama e kaɓirɗe {{count}})",
+    "detected_none": "Yiitaaka tawo (ina haani ko famɗi fof kaɓirɗe {{count}} yaasi fedde ndee)",
+    "announce_current": "Anndinoore junngo: {{version}}",
+    "announce_none": "Alaa anndinoore junngo",
+    "announce_withdraw": "Ittu",
+    "announce_version": "Yamre hesere",
+    "announce_message": "Bataake henorde (so a yiɗii)",
+    "announce_message_placeholder": "Yamre hesere Stockman ina woodi e suudu applikasioŋ maa.",
+    "announce_message_hint": "So woppaama e meere, bataake gonɗo oo ina feeña. Bataake oo ina renndaa hakkunde Android e iOS.",
+    "announce_send": "Hollu henorde kesɗitinal ndee",
+    "announce_sending": "Ina resa…",
+    "announce_done": "Yamre {{version}} anndinaama: kaɓirɗe ɓooyɗe maa kollu henorde ndee so ɗe udditii applikasioŋ oo goɗngol.",
+    "announce_error": "Anndinoore ndee waawaano reseede.",
+    "announce_current_required": "Anndinoore junngo: {{version}} (ina waɗɗii)",
+    "announce_required": "Kesɗitinal baɗɗingal",
+    "announce_required_hint": "Kaɓirɗe gonɗe e yamre ɓooynde ina kollita ekran uddaango baɗngo butoŋ « Kesɗitin » tan: applikasioŋ oo waawaa huutoreede haa kesɗitinal ngal jolnaa. Maantoru ɗum tan so yamre ndee heɓiima e suudu applikasioŋ ngam yimɓe fof."
+  },
+  "planner": {
+    "discover_enterprise": "Yiytu Enterprise",
+    "saving": "Ina resa...",
+    "filter_all": "Fof",
+    "completed_items": "Timmii",
+    "filter_completed": "Timmii",
+    "status_completed": "Timmii",
+    "channel_in_app": "E nder applikasioŋ",
+    "filter_active": "Ina hurmi",
+    "status_active": "Ina hurmi",
+    "title": "Tinndinooje, limlebbi ñalɗi e siiftinorɗe",
+    "channels_title": "Laabi siiftinorɗe",
+    "badge": "Yuɓɓo keertiiɗo",
+    "subtitle": "Sos tinndinooje keertiiɗe, yuɓɓin siiftinorɗe, ƴeewaa ɗe e limlebbi ñalɗi lewru.",
+    "subtitle_short": "Meem ñalgu ngam sosde siiftinorde walla ɓeydude tinndinoore yaawnde e leƴƴanɗe seeɗa.",
+    "new_item": "Huunde hesere",
+    "new_note": "Tinndinoore hesere",
+    "new_reminder": "Siiftinorde hesere",
+    "active_items": "Geɗe kurmuɗe",
+    "due_today": "Ina foti waɗeede hannde",
+    "calendar_title": "Limlebbi ñalɗi siiftinorɗe",
+    "calendar_hint": "Meem ñalawma ngam heblude siiftinorde ɗoon e ɗoon e ngal ñalgu.",
+    "reminders_section": "Siiftinorɗe ndee lewru",
+    "reminders_section_hint": "Siiftinorɗe baɗɗe ñalgu fof ngam lewru cuɓaandu nduu ina keddoo ina njiyee ɗoo.",
+    "notes_section": "Tinndinooje",
+    "notes_section_hint": "Res tinndinooje maa keertiiɗe ɗe ngalaa ñalgu ɗoo.",
+    "tap_to_add": "Ɓeydu",
+    "more_items_count": "+{{count}} goɗɗi",
+    "clear_day_filter": "Momtu ceerndol ñalawma",
+    "empty_title": "Alaa tinndinoore e ndee yiytere",
+    "empty_desc": "Ɓeydu tinndinoore walla siiftinorde ngam fuɗɗaade yuɓɓinde reengol maa keertiiɗo e nder Stockman.",
+    "no_reminder": "Alaa siiftinorde",
+    "no_reminders_this_month": "Alaa siiftinorde peewnaande ngam ndee lewru e ceerndol jooni ngol.",
+    "no_notes_yet": "Alaa tinndinoore keertiinde tawo.",
+    "channel_push": "Push",
+    "channel_email": "Imel",
+    "edit_item": "Waylu huunde",
+    "untitled_item": "Siiftinorde alaa tiitoonde",
+    "untitled_note": "Tinndinoore alaa tiitoonde",
+    "updated_label": "Kesɗitinaama: {{value}}",
+    "title_optional": "Tiitoonde (so a yiɗii)",
+    "title_placeholder": "Ɓeydu tiitoonde so ina wallita ma yiytude ndee huunde caggal ɗuum",
+    "note_or_action": "Tinndinoore walla gollal potngal siiftoreede",
+    "content_placeholder": "Winndu tinndinoore maa, siiftinorde maa walla kabaruuji nafooji...",
+    "date_placeholder": "AAAA-LL-ÑÑ",
+    "time_placeholder": "WW:HH",
+    "selected_date": "Ñalgu cuɓaangu",
+    "choose_date": "Suɓo ñalgu",
+    "date_picker_hint": "Suɓo ñalawma, caggal ɗuum rutto ngam winndude siiftinorde maa.",
+    "time_title": "Waktu siiftinorde",
+    "reminder_toggle_title": "Ɓeydu siiftinorde",
+    "add_reminder": "Ɓeydu siiftinorde",
+    "reminder_enabled_hint": "Ndee siiftinorde maa nelde e ñalgu e waktu cuɓaaɗo oo.",
+    "reminder_disabled_hint": "Woppu ɗum ina ñifi ngam soodde tinndinoore keertiinde tan.",
+    "reminder_enabled": "Siiftinorde hurmaama",
+    "composer_hint_reminder": "Ñalgu nguu teeltaama kisa. Ɓeydu tinndinoore maa, caggal ɗuum suɓo waktu oo.",
+    "composer_hint_note": "Winndu tinndinoore meere. Aɗa waawi ɓeydude heen siiftinorde caggal ɗuum so ina haani.",
+    "content_required": "Winndu ko famɗi fof tinndinoore walla siiftinorde.",
+    "title_required": "Tiitoonde ndee ina waɗɗii.",
+    "save_error": "Waawaa resde ndee huunde e oo sahaa.",
+    "delete_error": "Waawaa momtude ndee huunde e oo sahaa.",
+    "load_error": "Waawaa loowde tinndinooje maa e siiftinorɗe maa e oo sahaa.",
+    "enterprise_only_title": "Taƴre keertinaande e Enterprise",
+    "enterprise_only_desc": "Yah to Enterprise ngam huutoraade tinndinooje keertiiɗe, limlebbi maa ñalɗi e siiftinorɗe e nder Stockman."
+  },
+  "home": {
+    "login": {
+      "create_account_link": "Sos konte am Enterprise",
+      "title": "Naat",
+      "btn_login": "Naat",
+      "open_mobile": "Uddit applikasioŋ telefon",
+      "subtitle": "Naat e nokku maa gollirɗo karallo Enterprise",
+      "email_label": "Imel golle",
+      "email_placeholder": "innde@bitik.com",
+      "password_label": "Finnde",
+      "forgot_password": "Yejjitiima?",
+      "btn_loading": "Ina naata...",
+      "or_continue": "Walla jokku e",
+      "continue_google": "Google",
+      "social_error": "Naatgol e laylaytol renndo ronkii.",
+      "create_account": "Aɗa haani konte web Enterprise?",
+      "compare_plans": "Yerondir eɓɓooji"
+    },
+    "business_groups": {
+      "restauration": {
+        "title": "Restoraŋ",
+        "description": "Restoraŋ, bulaanseri, defoowo kewuuji e golle ñamri baɗɗe sarwiis walla peewnugol."
+      },
+      "production": {
+        "title": "Peewnugol",
+        "description": "Ñootugol, saabu, kaarpentiri, binndol, ñeeñal e gollirɗe."
+      },
+      "commerce": {
+        "title": "Njulaagu",
+        "description": "Bitik, suupermarse, farmasi, kinkaayiri, koltu, kuutorɗe kuuraa e njeeygu heewngu."
+      }
+    },
+    "modules": {
+      "settings": {
+        "name": "Teelte",
+        "tagline": "Keertinagol timmungol",
+        "f1": "Nokkuuji ndesa: ranjee A, suudu ndesa, desorɗe…",
+        "f2": "Keeseeji keewɗi e kala bitik: kees 1, drive…",
+        "f3": "Keertinagol tikke (logo, hoore, koyngal)",
+        "f4": "Kaalis e kala bitik (XOF, EUR, USD, GHS…)",
+        "f5": "Sariyaaji siiftinorɗe e tintinooje e hoore mum"
+      },
+      "dashboard": {
+        "name": "Tablo ardoiiɓe",
+        "tagline": "Toppitagol e sahaa gooto",
+        "f1": "Maantooje yaawɗe: ngalu, njeeygu, nafoore laaɓtunde",
+        "f2": "Nate ngalu: balɗe 7 / balɗe 30 / balɗe 90",
+        "f3": "Jeertinaali ŋakkeende ndesa e gaasgol e yiytere wootere",
+        "f4": "Tonngol AI ñalnde kala e golle maa",
+        "f5": "Yerondiral sahaa e sahaa e hoore mum"
+      },
+      "inventory": {
+        "name": "Ndesa",
+        "tagline": "Toppitagol ndesa timmungol",
+        "f1": "Naatnugol keewngol e CSV walla Excel",
+        "f2": "Skaner kod-baar naatnaaɗo e yiylorde web ndee",
+        "f3": "Ceerndooje e nokku, fedde, joom marsandiis",
+        "f4": "Toppitagol looji, limooje seriyooji e ñalɗi gaasgol",
+        "f5": "Limto kontabilite e limto junngo ardinaango",
+        "f6": "Yuurnitagol ABC (senndugol kuuje A/B/C)"
+      },
+      "pos": {
+        "name": "POS (Kees)",
+        "tagline": "Nokku njeeygu karallo",
+        "f1": "Yeeso yoɓgol jaawngo e yiylorde kuuje",
+        "f2": "Ustooji e % walla limoore tabitinde, ɗe sarwör ƴeewti",
+        "f3": "Njoɓdiiji cenndaaɗi: kaalis + telefon + kàrt",
+        "f4": "Keeseeji keewɗi: kees 1, kees 2… cuɓotooɗi",
+        "f5": "Gartirgol e sosugol kaayit ñamaande",
+        "f6": "Tikkeji keertinaaɗi: logo, innde, bataake les"
+      },
+      "accounting": {
+        "name": "Kontabilite",
+        "tagline": "Kaalis & kabaruuji luggiɗɗi",
+        "f1": "Tonngol ngalu e njobdiiji: ngalu, cogguuji, nafoore",
+        "f2": "Toppitagol njobdiiji e fedde e mbaadi waylude",
+        "f3": "Nafoore ndesa e coggu soodgol e coggu njeeygu",
+        "f4": "Taƴe: njoɓdiiji, baasgol/yàq, njobdiiji",
+        "f5": "Doggol kuuje ɓurɗe nafde",
+        "f6": "Yaltin CSV kabaruuji kaalis ceerndaaɗi"
+      },
+      "crm": {
+        "name": "CRM",
+        "tagline": "Tiiɗnugol kiliyaneeɓe & yeeyde",
+        "f1": "Senndugol e hoore mum Bronze / Silver / Gold",
+        "f2": "Banniyer ñalɗi jibinannde kiliyaneeɓe (balɗe 7 garooje)",
+        "f3": "Tariika soodgol timmuɗo e kala kiliyan",
+        "f4": "Tablo: paññe hakkundeejo, kiliyaneeɓe ɓe ngollaani",
+        "f5": "Kampaañuuji tiiɗnugol e eɓɓooji toɓɓe",
+        "f6": "Yaltin doggol kiliyaneeɓe e CSV (ceerndooje kurmuɗe)"
+      },
+      "orders": {
+        "name": "Yamirɗe",
+        "tagline": "Hebtinagol ndesa hakkilanteewol",
+        "f1": "Sos kaayitaaji yamirɗe joom en marsandiis",
+        "f2": "Wasiyaaji hebtinagol ndesa e hoore mum",
+        "f3": "Reengol ngonka: binndol gadanol → neldaama → heɓaama",
+        "f4": "Keɓgol seeɗa e kesɗitinal ndesa e hoore mum",
+        "f5": "Tariika yamirɗe e PDF aawtotooɗo"
+      },
+      "suppliers": {
+        "name": "Joom en marsandiis",
+        "tagline": "Nokku web keertinaaɗo joom en marsandiis",
+        "f1": "Kaayit joom marsandiis timmuɗo (jokkondiral, sarɗiiji)",
+        "f2": "Nokku web hisnuɗo ngam kala joom marsandiis",
+        "f3": "Ƴeewtagol katalog e cogguuji joom marsandiis",
+        "f4": "Tariika yeewtereeji e kaayitaaji renndaaɗi",
+        "f5": "Jokkondiral ɗoon e ɗoon e yamirɗe"
+      },
+      "alerts": {
+        "name": "Jeertinaali",
+        "tagline": "Reengol adiiɗol",
+        "f1": "Jeertinaali ŋakkeende ndesa teeltotooɗi e kala huunde",
+        "f2": "Jeertinaali gaasgol: balɗe 7, balɗe 14, balɗe 30 ko adii gaasgol",
+        "f3": "Deftere jeertinaali e tariika timmuɗo",
+        "f4": "Keeri keertinaaɗi e kala huunde walla fedde",
+        "f5": "Tintinooje push telefon (Pro + Enterprise)"
+      },
+      "staff": {
+        "name": "Fedde",
+        "tagline": "Toppitagol gollotooɓe & darndeeji",
+        "f1": "Taƴe jamirooje 6 laaɓtuɗe (alaa/taro/binndugol)",
+        "f2": "Misaluuji darndeeji: keeseer, kontaab, gardiiɗo…",
+        "f3": "Halfingol: gardiiɗo ina waawi toppitaade fedde ndee",
+        "f4": "Haɗde ɓeydagol: waawaa sosde mawɗo-admin",
+        "f5": "Deftere ƴeewndo timmunde e golle fedde fof"
+      },
+      "multi_stores": {
+        "name": "Bitikaaji keewɗi",
+        "tagline": "Yiytere hawrundeende & eggugol",
+        "f1": "Tablo hawrundeejo: ngalu fof, bitikaaji fof",
+        "f2": "Tablo yerondiral golle e kala bitik",
+        "f3": "Eggugol ndesa e doɓol gootol hakkunde bitikaaji",
+        "f4": "Teelte keertinaaɗe e kala bitik (kaalis, tikke)",
+        "f5": "Waylu hakkunde bitikaaji ɗoon e ɗoon",
+        "f6": "Bitikaaji ɗi ngalaa keeri (yerondir e 1 Starter, 2 Pro)"
+      },
+      "history": {
+        "name": "Tariika & Yuurnitagol",
+        "tagline": "Reengol timmungol",
+        "f1": "Tariika dille ndesa timmuɗo",
+        "f2": "Yuurnitagol ABC: tiiɗnoro e kuuje fedde A",
+        "f3": "Kabaruuji baasgol e peewnitagol limto ndesa",
+        "f4": "Ceerndooje luggiɗɗe: ñalgu, huunde, golloowo, bitik",
+        "f5": "Yaltingol timmungol ngam ƴeewndo kontabilite"
+      }
+    },
+    "recovery": {
+      "badge": "Naatgol haaɗngol",
+      "title": "Lomtingol maa {{plan}} ina haani hakkille",
+      "desc": "Kabaruuji maa ina keedii e kisal, aɗa waawi kadi feewnude lomtingol maa tawa a waasaani golle maa. Naatgol timmungol e nokku gollirɗo web ina haaɗi haa yoɓgol ngol feewnaa.",
+      "phase": "Daawe",
+      "grace_end": "Sahaa yafuye ina gasa",
+      "read_only": "Taro tan caggal",
+      "can_do": "Ko mbaaw-ɗaa waɗde jooni tawo",
+      "can_do_1": "Yiy lomtingol maa, puɗɗitoo-ɗaa yoɓgol",
+      "can_do_2": "Soodu kabaruuji maa e jokkondiral sosiyatee maa",
+      "can_do_3": "Jokkondir e ballal walla gardiiɗo njobdi so ina haani",
+      "cta_regularize": "Feewnu lomtingol",
+      "cta_logout": "Yaltu"
+    },
+    "upsell": {
+      "badge": "Eɓɓoore jooni: {{plan}} — naatgol telefon tan",
+      "h1": "Nokku maa gollirɗo karallo,",
+      "h1_gradient": "ina heɓoo kala nokku e web",
+      "subtitle": "Eɓɓoore Enterprise ndee ina uddita applikasioŋ web timmuɗo Stockman — taƴe 12 doolnuɗe ngam toppitaade njulaagu maa walla restoraŋ maa gila e kala ordinater, tablet walla ekran.",
+      "mobile_note_title": "Starter e Pro ina keddoo e telefon",
+      "mobile_note_desc": "Jokku toppitaade bitikaaji maa gila e applikasioŋ telefon. Yah to Enterprise nde kaan-ɗaa nokku gollirɗo web, limlebbi luggiɗɗi e toppitagol bitikaaji keewɗi.",
+      "cta_mobile": "Uddit applikasioŋ telefon",
+      "cta_upgrade": "Yah to Enterprise jooni",
+      "cta_logout": "Yaltu",
+      "modules_eyebrow": "Ko fadi ma",
+      "modules_title": "Taƴe 12 karallooje naatii heen",
+      "modules_subtitle": "Kala taƴre ina waɗanaa njulaaguuji e restoraŋaaji yiɗɓe yahde yeeso.",
+      "compare_eyebrow": "Yerondiral eɓɓooji",
+      "compare_title": "Fof ina naati heen",
+      "cta_final_title": "Hebiima yahde tolno toowɗo?",
+      "cta_final_desc": "Tawtu njulaaguuji e restoraŋaaji kuutortooɗi nokku gollirɗo web Enterprise ngam ɓeydude moƴƴinde golle mum en, fedde mum en e sarwiis mum en.",
+      "cta_final_btn": "Yiy cogguuji Enterprise",
+      "mobile_remains": "Applikasioŋ maa telefon {{plan}} ina heddoo ina huutoree e oon sahaa."
+    },
+    "limited_access": {
+      "title": "Naatgol web haaɗngol",
+      "desc": "Konte maa Enterprise ina jokkondiri e sosiyatee oo, kono hay taƴre web wootere rokkaaka ma tawo. Naamndo gardiiɗo golle walla njobdi yoo hesɗitin jamirooje maa."
+    },
+    "brand": {
+      "h2": "Stockman ngam ladde,",
+      "h2_gradient": "ina toppitaa e ina moƴƴinaa.",
+      "subtitle": "Starter e Pro ina toppitee e telefon. Enterprise ina ɓeyda nokku gollirɗo web ngam bitikaaji, restoraŋaaji, bulaanseriiji, yeeyooɓe heewɓe e sosiyateeji peewnugol.",
+      "business_label": "Fannuuji jaɓaaɗi",
+      "mobile_note": "Applikasioŋ telefon oo ina huura golle ladde ñalnde kala. Web oo ina huura nokku gollirɗo Enterprise, limlebbi luggiɗɗi e toppitagol bitikaaji keewɗi.",
+      "feature_1": "Tablo luggiɗɗo",
+      "feature_2": "Limlebbi AI e ɗaminaaɗe",
+      "feature_3": "Njeeygu & CRM kawraaɗi",
+      "feature_4": "Hisnuɗo & jokkondirɗo"
+    },
+    "ai_assistant": "Balloowo AI",
+    "compare": {
+      "col_feature": "Fannu",
+      "current_plan": "Eɓɓoore jooni",
+      "recommended": "Wasiyaama",
+      "f_mobile_app": "Applikasioŋ telefon timmuɗo",
+      "f_stores": "Bitikaaji",
+      "f_users": "Kuutorooɓe / gollotooɓe",
+      "f_team": "Toppitagol fedde & jamirooje",
+      "f_ai": "AI (Balloowo Stockman)",
+      "f_push": "Jeertinaali push ŋakkeende ndesa",
+      "f_web": "Applikasioŋ nokku gollirɗo web",
+      "f_dashboard": "Tablo & kabaruuji web",
+      "f_pos": "Kees POS web keeseeji keewɗi",
+      "f_pl": "Kontabilite P&L web",
+      "f_crm": "CRM web luggiɗɗo & ñalɗi jibinannde",
+      "f_orders": "Yamirɗe joom en marsandiis web",
+      "f_multi": "Yiytere hawrundeende bitikaaji keewɗi",
+      "f_transfers": "Eggugol ndesa hakkunde bitikaaji",
+      "f_audit": "Deftere ƴeewndo golle",
+      "f_locations": "Nokkuuji ndesa (web)",
+      "unlimited": "Alaa keeri",
+      "limited": "Haaɗi"
+    }
+  },
+  "demo_lead": {
+    "contact_placeholder": "aan@sosiyatee.com",
+    "saving": "Ina resa...",
+    "badge": "Demo ina yahra",
+    "title": "Jokku yiylagol, woppu tan jokkondiral",
+    "description": "Demo maa ina hurmi kisa. Ɓeydu imel maa so aɗa yiɗi fedde men rewa e maa caggal etaade oo. Waɗɗaaki ngam jokkude yiylaade Stockman.",
+    "default_label": "Demo Stockman",
+    "expires_at": "Ina gasa ñalnde {{value}}",
+    "contact_label": "Imel reengol",
+    "later": "Caggal ɗuum",
+    "save": "Resu imel am",
+    "required": "Ɓeydu imel maa ngam fedde men waawa rewde e maa.",
+    "save_error": "Waawaa resde imel maa e oo sahaa.",
+    "not_available": "Heɓotaako"
+  },
+  "support": {
+    "messageLabel": "Bataake",
+    "newTicket": "Kesum",
+    "statusOpen": "Ina fadi",
+    "title": "Ballal",
+    "myTickets": "Tikkeji am",
+    "noTickets": "Alaa tikke tawo",
+    "createFirst": "Sos tikke",
+    "subjectLabel": "Mbir",
+    "subjectPlaceholder": "Yeru, Caɗeele binndugol, Wasiya...",
+    "messagePlaceholder": "Cifol caɗeele maa e no foti...",
+    "send": "Neldu",
+    "createError": "Njuumri e sosugol tikke.",
+    "replyError": "Njuumri e neldugol jaabawol.",
+    "replyPlaceholder": "Jaabawol maa...",
+    "statusPending": "Jaabaama",
+    "statusClosed": "Uddaama",
+    "replied": "Jaabawol heɓaama",
+    "you": "Aan",
+    "back": "Rutto",
+    "remoteBtn": "Ɗaɓɓit ballal gila e woɗɗude",
+    "remoteDesc": "Sos ɗaɓɓaande ballal baɗnde konte maa, eɓɓoore maa e nokku maa jooni.",
+    "remoteSubject": "Ɗaɓɓaande ballal gila e woɗɗude",
+    "remoteMessage": "Ɗaɓɓaande ballal gila e woɗɗude.\nInnde: {{name}}\nImel: {{email}}\nID kuutoroowo: {{id}}\nEɓɓoore: {{plan}}\nNokku: {{surface}}\nHaaju: ballal teeltugol walla ƴeewndo.",
+    "remoteSuccess": "Ɗaɓɓaande neldaama. Ballal maa jaabo e daaweeje garooje ɗee."
+  },
+  "production": {
+    "status_cancelled": "Woppaama",
+    "status_completed": "Timmii",
+    "status_planned": "Peewnaaɗo",
+    "status_in_progress": "Ina yahra"
+  },
+  "inventory_counting": {
+    "pending": "Ina fadi",
+    "title": "Limto ndesa cirŋotoongo",
+    "subtitle": "Ƴeewndorɗe piirtaaɗe ngam laaɓtinde keewal ndesa maa.",
+    "generate_tasks": "Sos golle hannde",
+    "analyzing": "Ina yuurnitoo ndesa oo...",
+    "all_done": "Fof ina kesɗiti!",
+    "all_done_desc": "Golle limto ndesa fof timmii. Rutto jaŋngo walla sos golle kese.",
+    "restart_cycle": "Fuɗɗit cirŋol goɗngol",
+    "expected_qty": "Limoore ɗaminaande",
+    "submit_count": "Winndu limto",
+    "enter_count": "Winndu limoore limtaande tigi-tigi ndee (Ɗaminaande: {{expected}}):"
+  },
+  "projects": {
+    "corps_autre": "Goɗɗum",
+    "corps_gros_oeuvre": "Golle mawɗe",
+    "corps_plomberie": "Plomberi",
+    "corps_electricite": "Kuuraa",
+    "corps_peinture": "Pentuur",
+    "corps_carrelage": "Kaareelaas",
+    "corps_menuiserie": "Kaarpentiri",
+    "corps_toiture": "Tippugol suudu",
+    "corps_ferronnerie": "Njambiri",
+    "corps_etancheite": "Haɗde ndiyam",
+    "tab_quotes": "Dewiiji",
+    "tab_journal": "Jaaynde golle",
+    "tab_subcontractors": "Jokkondiral gollooɓe",
+    "tab_planning": "Yuɓɓo sahaa"
+  },
+  "ai_connections": {
+    "intro_cards": "Jokkondir balloowo AI mo kuutorto-ɗaa oo. Omo gollora e bitik gooto tan, e jamirooje ɗe cuɓi-ɗaa. Alaa finnde walla coktirgal yoɓgol renndeteengal e makko, aɗa waawi kadi taƴde jokkondiral ngal sahaa kala.",
+    "closed_note_cards": "Jokkondire AI udditaaka tawo e Stockman: butoŋaaji Jokkondir maa kurmu caggal ƴeewndorɗe peewnugol.",
+    "connected": "Jokkondirii",
+    "not_connected": "Jokkondiraani",
+    "connect": "Jokkondir",
+    "connect_another": "Jokkondir bitik goɗɗo",
+    "disconnect": "Taƴ jokkondiral",
+    "disconnect_title": "Taƴ jokkondiral {{client}}?",
+    "disconnected": "Jokkondiral AI taƴaama.",
+    "permissions": "Jamirooje: {{list}}",
+    "permissions_label": "Jamirooje",
+    "claude_use": "Naamndo Claude yoo ƴeew kuuje maa, ndesa maa e njeeygu maa, o hebla bayle maa.",
+    "chatgpt_use": "Naamndo ChatGPT yoo ƴeew kuuje maa, ndesa maa e njeeygu maa, o hebla bayle maa.",
+    "other_name": "AI goɗɗo",
+    "other_use": "Ngam balloowo AI goɗɗo, walla so balloowo maa naamndiima adres karallaagal.",
+    "claude_step1": "Huutoro butoŋ les oo: miɗen koptora adres Stockman, miɗen uddita Claude. E nder Claude, suɓo Ɓeydu, caggal ɗuum Jokkondirirde heertinaande.",
+    "claude_step2": "Takku adres oo, innir jokkondirirde ndee « Stockman », soodu teelte ɗe Claude yiiti (so Claude naamndiima no annditinirta hoore mum, suɓo « Winndito e hoore mum »), caggal ɗuum Ɓeydu e Jokkondir.",
+    "claude_step3": "Stockman ina udditoo: suɓo bitik maa e jamirooje dokkaaɗe ɗee, caggal ɗuum jaɓ. Rutto ɗoo, kaat Claude oo maa hollu « Jokkondirii ».",
+    "claude_note": "Konte Claude meere: jokkondirirde heertinaande wootere tan. Konte Team walla Enterprise: joom fedde oo ina foti ɓeydude Stockman ko adii, caggal ɗuum aɗa waawi jokkondirde.",
+    "chatgpt_step1": "Huutoro butoŋ les oo: miɗen koptora adres Stockman, miɗen uddita ChatGPT e web. Uddit Plugins, suɓo +, caggal ɗuum « Add custom MCP server ».",
+    "chatgpt_step2": "Innir ngal « Stockman », takku adres oo e « Server URL », soodu naatgol e konte maa Stockman (OAuth), jaɓ jeertinaango ChatGPT, caggal ɗuum « Create as a plugin ».",
+    "chatgpt_step3": "Stockman ina udditoo: suɓo bitik maa e jamirooje dokkaaɗe ɗee, caggal ɗuum jaɓ. Rutto ɗoo, kaat ChatGPT oo maa hollu « Jokkondirii ».",
+    "chatgpt_note": "ChatGPT ina jaɓa ndee jokkondiral e web tan, wonaa e applikasioŋ mum telefon. Fawaade e konte maa ChatGPT ina waawi wonde taro tan (Pro) walla haaɗde e ardoiiɓe (Business, Enterprise); so « Add custom MCP server » feeñaani, konte maa njaɓaani ɗum.",
+    "other_step": "Rokku balloowo maa AI oo adres les oo. Maa o neldu ma to Stockman ngam suɓaade bitik e jamirooje dokkaaɗe.",
+    "guide_open_claude": "Kopto adres oo, udditaa Claude",
+    "guide_open_chatgpt": "Kopto adres oo, udditaa ChatGPT",
+    "copied_open": "Adres Stockman koptaama: takku ɗum e hello ngo uddittata.",
+    "advanced_address": "Adres jokkondirirde (kuutorooɓe karallooɓe)",
+    "api_note": "API potɗo e ballooɓe ɓe kaalataa MCP: GET /api/ai-connector/tools e POST /api/ai-connector/tools/{tool}, e konte Stockman jaɓaaɗe ɗee.",
+    "refresh_after": "Gasii, ƴeew jokkondiral ngal",
+    "revoked_list": "Jokkondire taƴaaɗe",
+    "title": "Jokkondire AI",
+    "description": "Jaɓ Claude walla kiliyan AI goɗɗo golloraade e bitik gooto tan, e jamirooje taro e binndugol ceerndaaɗe.",
+    "action_hint": "Ittu ɗoon e ɗoon sahaa kala.",
+    "loading": "Ina loowa jokkondire AI…",
+    "load_error": "Jokkondire AI keɓotaako e oo sahaa.",
+    "retry": "Etaat",
+    "open": "Jokkondirirde udditaande e Stockman",
+    "closed": "Jokkondirirde udditaaka e Stockman tawo",
+    "intro": "Rokku kiliyan maa AI oo adres oo, yeru Claude. Maa o naamndo ma suɓaade bitik e jamirooje dokkaaɗe. Alaa finnde walla coktirgal yoɓgol renndeteengal e makko.",
+    "copy": "Kopto",
+    "copied": "Adres jokkondirirde koptaama.",
+    "copy_error": "Koptugol ronkii: suɓo adres oo e junngo.",
+    "closed_note": "Adres oo hebiima, kono hay kiliyan AI gooto waawaa jokkondirde tawo. Stockman maa uddit ɗum caggal ƴeewndorɗe peewnugol.",
+    "connections": "Jokkondire dokkaaɗe",
+    "none": "Alaa kiliyan AI jokkondirii e bitik maa.",
+    "active": "ina hurmi",
+    "revoked_status": "ittaama",
+    "created": "sosaama ñalnde {{date}}",
+    "last_used": "noddugol sakkitiingol: {{date}}",
+    "this_store": "oo bitik",
+    "revoke": "Ittu",
+    "revoke_title": "Ittu ndee jokkondiral AI?",
+    "revoke_message": "{{client}} waawataa naatde e {{store}} goɗngol. Ittugol ngol ko ɗoon e ɗoon.",
+    "revoked": "Jokkondiral AI ittaama.",
+    "revoke_error": "Ittugol ronkii.",
+    "activity": "Nodduɗe cakkitiiɗe",
+    "no_activity": "Alaa noddugol tawo.",
+    "write": "binndugol",
+    "success": "moƴƴii",
+    "denied": "saltaa",
+    "failed": "ronkii",
+    "login_title": "Naat e Stockman",
+    "login_text": "Naatir konte joom bitik walla gardiiɗo oo. Caggal ɗuum aɗa ruttoo e ndee ɗaɓɓaande jamirooje.",
+    "login": "Naat",
+    "consent_title": "Jaɓ kiliyan AI",
+    "consent_load_error": "Ɗaɓɓaande jamirooje waawaano tareede.",
+    "consent_error": "Jamirooje ronkii.",
+    "client": "Kiliyan AI",
+    "consent_heading": "{{client}} ina ɗaɓɓi naatde e bitik maa",
+    "consent_intro": "Suɓo bitik oo e jamirooje dokkaaɗe ɗee. Aɗa waawi ittude ndee jokkondiral sahaa kala e Teelte, Kisal, Jokkondire AI. Alaa finnde walla coktirgal yoɓgol renndeteengal.",
+    "store": "Bitik jaɓaaɗo",
+    "scopes": "Jamirooje ɗaɓɓaaɗe",
+    "write_scope": "Binndugol: kiliyan AI ina foti naamnaade tabitinal maa ko adii kala baylugol.",
+    "read_scope": "Taro tan.",
+    "unavailable_scope": "Heɓotaako e oo bitik.",
+    "refuse": "Sal",
+    "authorize": "Jaɓ",
+    "redirect_note": "Caggal cuɓol maa, maa a neldire to: {{url}}"
+  },
+  "stripe_connect": {
+    "disconnect_confirm": "Taƴ jokkondiral",
+    "retry": "Etaat",
+    "title": "Njoɓdiiji enternet (Stripe)",
+    "intro": "Kiliyaneeɓe maa ina njoɓa e enternet e hello hisngo Stripe. Kaalis oo ina yoɓee ɗoon e ɗoon e konte maa Stripe, caggal ɗuum e konte maa banke: Stockman jogotaako oo kaalis hay sahaa, ƴettataa kadi komisoŋ (0%).",
+    "refresh": "Kesɗitin",
+    "loading": "Ina tara ngonka yoɓgol enternet…",
+    "load_error": "Waawaa tarde ngonka yoɓgol enternet e oo sahaa.",
+    "link_invalid": "Stripe ruttinaani jokkere hisnde. Etaat e nder sahaa seeɗa.",
+    "popup_blocked": "Yiylorde maa web haɗii hello Stripe udditaade. Jaɓ henordeeji pop-up ngam ndee lowre, caggal ɗuum etaat.",
+    "link_error": "Waawaa udditde hello Stripe e oo sahaa.",
+    "enabled_notice": "Yoɓgol enternet ina hollitee kiliyaneeɓe maa jooni.",
+    "disabled_notice": "Yoɓgol enternet hollittaake kiliyaneeɓe maa goɗngol.",
+    "enabled_error": "Waawaa waylude ngol teeltugol e oo sahaa.",
+    "disconnect_title": "Taƴ jokkondiral Stripe?",
+    "disconnect_message": "Yoɓgol enternet maa majju e bitik maa, kiliyaneeɓe maa mbaawataa yoɓde e enternet goɗngol. Konte maa Stripe, kaalis maa e tariika maa ina keddoo e Stripe, yamirɗe njoɓaaɗe kisa ina mbaawi ruttineede tawo gila e Stockman. Aɗa waawi jokkondirde konte goote ɗee caggal ɗuum.",
+    "disconnected_notice": "Stripe taƴaama: yoɓgol enternet hollittaake e bitik maa goɗngol.",
+    "disconnect_error": "Waawaa taƴde jokkondiral Stripe e oo sahaa.",
+    "connect": "Jokkondir Stripe",
+    "reconnect": "Jokkondirit konte am Stripe",
+    "continue_onboarding": "Jokku binnditagol Stripe",
+    "dashboard": "Uddit tablo am Stripe",
+    "disconnect": "Taƴ jokkondiral Stripe",
+    "test_mode": "Mbaadi etaade",
+    "test_pilot_note": "Mbaadi pilot: jokkondiral mbaadi etaade Stripe tan, alaa yoɓgol goongaawol waawi heɓeede.",
+    "test_pilot_not_configured_title": "Mbaadi pilot etaade: coktirgal etaade Stripe ina ŋakki",
+    "state_test_pilot_not_configured": "Mbaadi pilot etaade: coktirgal etaade Stripe ina ŋakki",
+    "test_pilot_not_configured_text": "Oo bitik ina jaɓaa ngam pilot etaade Stripe, kono coktirgal etaade Stripe teeltaaka tawo e sarwör Stockman. Jokkondir e Stockman: alaa yoɓgol goongaawol waawi waɗeede e mbaadi pilot.",
+    "state_test_pilot_not_configured_desc": "Oo bitik ina jaɓaa ngam pilot etaade Stripe, kono coktirgal etaade Stripe teeltaaka tawo e sarwör Stockman. Jokkondir e Stockman: alaa yoɓgol goongaawol waawi waɗeede e mbaadi pilot.",
+    "state_test_pilot_account": "Konte etaade Stripe (pilot)",
+    "state_test_pilot_account_desc": "Ɗee konte Stripe ko konte etaade cosaaɗe e sahaa pilot: ɗe mbaawaa ƴettude njoɓdiiji goongaaji. Jokkondir konte Stripe goongaaje ngam hollude yoɓgol enternet kiliyaneeɓe maa.",
+    "state_live_account_exists": "Konte Stripe goongaaje ina njokkondiri kisa",
+    "state_live_account_exists_desc": "Konte Stripe goongaaje ina ngoodi kisa ngam oo bitik: mbaadi pilot etaade waawaa lomtinde ɗum.",
+    "not_eligible_title": "Yoɓgol enternet: bitikaaji e nokku oro, e orooji",
+    "not_eligible_text": "Yoɓgol enternet Stripe ina hollitee bitikaaji gonɗi e nokku oro e faktiirɗi e orooji. Bitik maa heɓaani ɗee sarɗiiji tawo; laabi maa yoɓgol goɗɗi ina keddoo no ngonirnoo.",
+    "not_open_title": "Yoɓgol enternet ina ara ko yaawi",
+    "not_open_text": "Stockman udditaani yoɓgol enternet Stripe tawo. Alaa ko haani waɗeede e bannge maa jooni: ndee taƴre maa jaɓ ma jokkondirde konte maa nde nde udditi tan.",
+    "closed_title": "Konte maa Stripe ina udda",
+    "closed_text": "Stripe uddii ɗee konte: yoɓgol enternet hollittaake kiliyaneeɓe maa goɗngol. Jokkondir e ballal Stockman ko adii udditde goɗɗe.",
+    "rejected_title": "Stripe waawaa hurminde yoɓgol enternet ngam ɗee konte",
+    "rejected_text": "Caggal ƴeewndo, Stripe jaɓaani njoɓdiiji enternet e ɗee konte. Uddit tablo maa Stripe ngam yiyde sabaabu oo e, so waawii, feewnude ɗum.",
+    "active_title": "Kiliyaneeɓe maa ina mbaawi yoɓde e enternet",
+    "active_text": "Yoɓgol enternet ina hollitee e bitik maa. Stripe ina yoɓa kaalis oo ɗoon e ɗoon e konte maa banke, e sahaa mum yoɓgol.",
+    "active_no_payout_text": "Yoɓgol enternet ina hollitee e bitik maa. Njoɓdiiji fayde e konte maa banke kurmaani tawo: ƴeew tablo maa Stripe.",
+    "paused_title": "Yoɓgol enternet hebiima, kono hollittaake",
+    "paused_text": "Konte maa Stripe ina mbaawi ƴettude njoɓdiiji enternet, kono a ittii ngol laawol yoɓgol e bitik maa. Hurmin ngol goɗngol sahaa kala nde njiɗ-ɗaa.",
+    "action_required_title": "Stripe ina fadi kabaruuji ummoraade e maa",
+    "action_required_count_text": "Ina heddii geɗe {{count}} potɗe timmineede e Stripe ngam hurminde walla soodde yoɓgol enternet. Jokku binnditagol ngol ngam rokkude ɗe.",
+    "action_required_text": "Jokku binnditagol Stripe ngol ngam rokkude kabaruuji ɗaɓɓaaɗi ɗii, hurminaa yoɓgol enternet.",
+    "verification_title": "Stripe ina ƴeewa konte maa",
+    "verification_text": "Binnditagol maa neldaama: Stripe ina ƴeewa kabaruuji maa. Rutto ɗoo e nder sahaa seeɗa, ngonka kaa maa kesɗit e hoore mum.",
+    "incomplete_title": "Timmin binnditagol maa Stripe",
+    "incomplete_text": "Konte maa Stripe sosaama, kono binnditagol ngol timmaani: yoɓgol enternet maa hollite kiliyaneeɓe maa tan nde Stripe tabitini hurmugol ngol.",
+    "not_connected_title": "Jaɓ njoɓdiiji enternet, ɗoon e ɗoon e konte maa",
+    "not_connected_text": "Jokkondir konte Stripe Express e hojomaaji seeɗa: kiliyaneeɓe maa maa njoɓ e enternet e hello hisngo Stripe, kaalis oo maa yah ɗoon e ɗoon e konte maa, tawa rewaani e Stockman.",
+    "sync_error": "Jokkondiral sakkitiingal e Stripe ronkii ({{error}}). Ngonka kollitaanka kaa ina waawi ɓooyde; kesɗitin e nder sahaa seeɗa.",
+    "last_synced": "Jokkondiral sakkitiingal e Stripe: {{date}}",
+    "toggle_label": "Hollu yoɓgol enternet e bitik am",
+    "toggle_on_hint": "Kiliyaneeɓe maa ina njiya yoɓgol enternet ko adii nde njamirta.",
+    "toggle_off_hint": "Yoɓgol enternet ittaama e bitik maa; konte maa Stripe ina keddoo ina njokkondiri.",
+    "money_title": "Hol to kaalis oo yahata, e hol joɓoowo ko",
+    "money_direct": "Kala yoɓgol enternet ina yoɓee ɗoon e ɗoon e konte maa Stripe: Stockman heɓataa, jogotaako walla nelditaa oo kaalis hay sahaa.",
+    "money_commission": "Komisoŋ Stockman: 0%. Aɗa yoɓa tan njoɓdiiji Stripe, ɗi Stripe ittata e keɓe maa e tolnooji mum jooni.",
+    "money_responsibility": "Aan woni jeeyoowo oo tawo: gartirɗe, luurale kiliyaneeɓe, TVA e sarɗiiji sariya njeeyguuji maa ko maa. Gartirɗe ina mbaɗee gila e yamirde ndee, e nder Stockman.",
+    "methods_title": "Laabi yoɓgol kollitaaɗi kiliyaneeɓe maa",
+    "methods_hint": "Suɓo laabi ɗi kiliyaneeɓe maa njiyata e hello yoɓgol Stripe. Stripe ina itta njoɓdi kala laawol e keɓe maa; Stockman ina ƴetta 0%.",
+    "methods_summary": "Hurminaaɗi ngam kiliyaneeɓe maa: {{methods}}",
+    "group_essentials": "Ko teeŋti",
+    "group_deferred": "Njoɓdiiji cenndaaɗi walla caggal",
+    "group_bank": "Dirtingol banke e ƴettugol e hoore mum",
+    "group_local": "Laabi nokkuuji leyɗeele goɗɗe",
+    "group_other": "Laabi goɗɗi",
+    "method_label_card": "Kàrt banke (Visa, Mastercard…)",
+    "method_label_cartes_bancaires": "Cartes Bancaires (laylaytol CB Farayse)",
+    "method_help_card": "Visa, Mastercard e kàrtaaji hakkunde leyɗeele goɗɗi.",
+    "method_help_cartes_bancaires": "Laylaytol Farayse: ko ɓuri heewde e kàrtaaji Farayse ina njogii CB e Visa walla Mastercard, kiliyan oo ina suɓoo laylaytol ngol e yoɓgol. Stripe fodaani njoɓdiiji CB ɓurɗi famɗude.",
+    "method_country": "Leydi: {{country}}",
+    "open_dashboard_shop": "Uddit nokku am Stripe — {{shop}}",
+    "dashboard_choose_hint": "Hoore Stripe ndee ina hollita Stockman, laylaytol ngol: kono ko nokku bitik maa tawo. So Stripe naamndiima ma suɓaade konte, suɓo bitik maa, wonaa Stockman.",
+    "methods_loading": "Ina loowa laabi maa yoɓgol…",
+    "methods_error": "Waawaa loowde laabi maa yoɓgol e oo sahaa.",
+    "methods_save_error": "Waawaa waylude ngol laawol yoɓgol e oo sahaa.",
+    "method_enabled": "Ngol laawol yoɓgol ina hollitee kiliyaneeɓe maa jooni.",
+    "method_disabled": "Ngol laawol yoɓgol hollittaake kiliyaneeɓe maa goɗngol.",
+    "method_locked": "Teeltaama e tolno laylaytol ngol, waawaa wayleede ɗoo.",
+    "method_platform_disabled": "Ñifaa e Stockman.",
+    "method_pending": "Hurminaa, ina fadi hurmugol Stripe: kiliyaneeɓe maa njiyataa ɗum tawo.",
+    "method_warning_sepa_debit": "Tabitinal ina ɓama balɗe keewɗe: yamirde ndee ina wonta « yoɓaama » tan caggal nde Stripe tabitini, ƴettugol ina waawi kadi riiwteede caggal ɗuum. Hoto neldu ko adii tabitinal.",
+    "method_warning_klarna": "Klarna ina ɓuri kàrt coggu no feewi: Stripe ina itta njoɓdiiji mum e kala yamirde. Hurmin ɗum tan so kiliyaneeɓe maa naamndiima ɗum."
+  },
+  "staff": {
+    "module_pos": "🧾 Njeeygu (POS)",
+    "module_stock": "📦 Ndesa",
+    "role_stock": "📦 Ndesa",
+    "module_accounting": "💼 Kontabilite",
+    "module_crm": "👥 Kiliyaneeɓe (CRM)",
+    "module_suppliers": "🚚 Joom en marsandiis",
+    "module_team": "🏪 Toppitagol fedde",
+    "role_cashier": "🧾 Keeseer",
+    "role_accountant": "💼 Kontaab",
+    "role_manager": "🏪 Gardiiɗo",
+    "role_crm": "👥 CRM / Kiliyaneeɓe",
+    "module_kitchen": "👨‍🍳 Defirde / KDS",
+    "module_dashboard": "📊 Tablo ardoiiɓe"
+  },
+  "expiry": {
+    "title": "Jeertinaali gaasgol ñalgu",
+    "subtitle": "Daɗ e baasgol so aɗa reena ñalɗi gaasgol kuuje maa.",
+    "no_alerts": "Alaa jeertinaango yiitaa",
+    "all_good": "Kuuje maa fof ina kesɗiti, ñalɗi gaasgol mum en ina ngoɗɗi.",
+    "expired": "GASII",
+    "days_remaining": "Balɗe {{count}} keddii",
+    "delete_alert": "Momtu jeertinaango",
+    "lot": "Loo",
+    "expiry_date": "Ñalgu gaasgol",
+    "stock_quantity": "Limoore ndesa",
+    "manage_withdrawal": "Toppito ittugol"
+  },
+  "guide": {
+    "orders": {
+      "online_refund": "Ruttin rewrude e Stripe",
+      "online_cancel_desc": "Ina woppita ndesa resndaaɗo ngam ndee yamirde. Yamirde yoɓaande e enternet waawi woppeede tan caggal ruttugol timmungol rewrude e Stripe.",
+      "online_refund_desc": "Ngam yamirde yoɓaande e enternet, ruttin fof walla geɗal limoore ndee: kaalis oo ina ruttoo e laawol yoɓgol kiliyan oo. Tabitinal yoɓgol enternet ummotoo ko e Stripe, wonaa hay sahaa e gollal junngo."
+    }
+  },
+  "restaurant": {
+    "recipe_linked": "Recet jokkondiraama",
+    "station_label": "Nokku defirde",
+    "walkin_order": "Yamirde kontuwar",
+    "covers": "Kuweerji",
+    "service_charge": "Njobdi sarwiis",
+    "tables": {
+      "bill_requested": "Faktiir ɗaɓɓaama",
+      "subtitle": "Meem taabal ngam udditde yamirde mum walla huutoro golle suudu nduu."
+    }
+  },
+  "notifications": {
+    "title": "Tintinooje",
+    "unread": "taraaka",
+    "markAllRead": "Maantoro fof no taraama",
+    "empty": "Alaa tintinooje"
+  },
+  "fiscal": {
+    "title": "Deftere njeeyguuji",
+    "subtitle": "Kala njeeygu e kala woppugol ina winndee mbele waawaa wayleede: limtinaa, jokkondiraa e uddaama ñalawma kala, lewru kala e hitaande kala.",
+    "entries": "Binndi",
+    "cumulative": "Tolno hawrundeejo",
+    "last_entry": "Binndol sakkitiingol",
+    "not_started": "Deftere ndee ina fuɗɗoo e njeeygu garoowu nguu.",
+    "verify": "Ƴeew timmungal",
+    "verifying": "Ina ƴeewa…",
+    "verify_ok": "Deftere ina timmi: binndi {{count}} ƴeewaama, alaa caɗeele yiitaa.",
+    "verify_problems": "Caɗeele yiitaaɗe: {{count}}",
+    "closures": "Udduɗe",
+    "period_day": "Balɗe",
+    "period_month": "Lebbi",
+    "period_year": "Duuɓi",
+    "no_closures": "Alaa sahaa uddaango tawo. Uddugol gadanol ina feeña ñalawma caggal njeeygu gadano nguu.",
+    "sales_count": "Njeeyguuji: {{count}}",
+    "cancellations": "Goppuuji: {{count}}",
+    "tax": "TVA",
+    "download": "Arsiif",
+    "download_error": "Waawaano aawtaade arsiif oo.",
+    "load_error": "Waawaano loowde deftere ndee."
   }
 }

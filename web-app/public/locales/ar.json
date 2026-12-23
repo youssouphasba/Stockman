@@ -100,7 +100,58 @@
     "title": "المحاسبة",
     "total_expenses": "إجمالي المصاريف",
     "total_expenses_kpi": "إجمالي المصاريف",
-    "total_revenue_kpi": "الإيراد الإجمالي"
+    "total_revenue_kpi": "الإيراد الإجمالي",
+    "sale_status_cancelled": "ملغى",
+    "view_overview": "نظرة عامة",
+    "view_physical": "المتجر الفعلي",
+    "channel_physical": "المتجر الفعلي",
+    "view_ecommerce": "التجارة الإلكترونية",
+    "channel_ecommerce": "التجارة الإلكترونية",
+    "view_treasury": "التدفق النقدي",
+    "treasury_title": "التدفق النقدي",
+    "channels_title": "التوزيع حسب القناة",
+    "channels_subtitle": "الإيرادات من المبيعات المكتملة. تحتسب التجارة الإلكترونية الطلبات المُسلّمة باستثناء رسوم التوصيل.",
+    "channels_bar_label": "حصة كل قناة في الإيرادات",
+    "channel_detail": "{{count}} مبيعات · الهامش الإجمالي {{margin}}",
+    "orders_count": "{{count}} طلبات",
+    "ecommerce_flow_title": "تدفق الطلبات عبر الإنترنت",
+    "ecommerce_flow_subtitle": "الطلبات الملغاة مستثناة. رسوم توصيل Denkma لا تدخل أبداً ضمن الإيرادات.",
+    "ecommerce_ordered": "مطلوب",
+    "ecommerce_delivered": "تم التسليم (إيرادات)",
+    "ecommerce_collected": "تم التحصيل",
+    "treasury_collected": "تم التحصيل",
+    "ecommerce_to_collect": "قيد التحصيل",
+    "ecommerce_open": "قيد التنفيذ",
+    "info_ecommerce_collected": "المبالغ المستلمة فعلياً للطلبات الإلكترونية المُسلّمة خلال الفترة. لا تُحتسب المبيعات الآجلة غير المدفوعة بعد.",
+    "info_ecommerce_open": "الطلبات المقدمة التي لم تُسلّم أو تُلغَ بعد، بغض النظر عن تاريخها. ستُحتسب كإيرادات فور تسليمها.",
+    "info_ecommerce_cancelled": "الطلبات من هذه الفترة التي تم إلغاؤها أو رفضها. لا تُحتسب لا في الإيرادات ولا في البطاقات الأخرى.",
+    "info_delivery_transit": "رسوم توصيل Denkma التي دفعها عملاؤك خلال الفترة. يجب سداد هذا المبلغ إلى Denkma ولا يُعد جزءاً من إيراداتك. لا تُحتسب توصيلات Denkma الملغاة.",
+    "ecommerce_cancelled": "ملغى أو مرفوض",
+    "delivery_transit": "رسوم توصيل قيد التحويل",
+    "delivery_transit_hint": "رسوم دفعها العملاء لتحويلها إلى Denkma",
+    "treasury_subtitle": "الأموال المستلمة فعلياً خلال الفترة والمستحقات القائمة ورسوم التوصيل الواجب تحويلها.",
+    "treasury_collected_hint": "المبيعات: {{sales}} · سداد الديون: {{repayments}}",
+    "treasury_receivables": "مستحقات العملاء",
+    "treasury_receivables_hint": "{{customers}} عملاء · منها التجارة الإلكترونية: {{ecommerce}} ({{orders}} طلبات)",
+    "treasury_transit_hint": "{{count}} طلبات · للتحويل إلى Denkma، مستثناة من الإيرادات",
+    "treasury_by_method": "المبيعات المحصّلة حسب وسيلة الدفع",
+    "treasury_no_payment": "لم يتم استلام أي مدفوعات خلال هذه الفترة.",
+    "treasury_credit_sales": "المبيعات المسجلة بالآجل خلال الفترة: {{amount}}",
+    "physical_note": "المبيعات المحصّلة في المتجر (نقطة البيع). لا يتم تقسيم المصاريف وخسائر المخزون حسب القناة: يمكنك مراجعتها في النظرة العامة.",
+    "payment_online": "الدفع عبر الإنترنت",
+    "confirm_delete_expense": "حذف هذا المصروف؟ لا يمكن التراجع عن هذا الإجراء.",
+    "cat_rent": "الإيجار",
+    "cat_salaries": "الرواتب",
+    "cat_transport": "النقل",
+    "cat_utilities": "الماء / الكهرباء",
+    "cat_purchases": "المشتريات",
+    "cat_other": "أخرى",
+    "cancel_sale": "إلغاء البيع",
+    "cancel_sale_confirm": "إلغاء عملية البيع هذه وإرجاع المخزون؟",
+    "cancel_sale_error": "تعذّر إلغاء عملية البيع هذه حالياً.",
+    "cancelling_sale": "جارٍ الإلغاء...",
+    "sale_status_completed": "مكتملة",
+    "cancelled_on": "ملغاة في {{date}}"
   },
   "activity": {
     "no_activity": "لا يوجد نشاط مسجل",
@@ -276,7 +327,10 @@
       }
     },
     "voice_to_text_error": "Unable to transcribe audio",
-    "voice_to_text_prompt": "Transcribe exactly what this person says. Main language is {lang_name}. Answer ONLY with the transcription."
+    "voice_to_text_prompt": "Transcribe exactly what this person says. Main language is {lang_name}. Answer ONLY with the transcription.",
+    "chat_welcome": "مرحباً! أنا مساعد الذكاء الاصطناعي من Stockman. اسألني عن المخزون أو المبيعات أو المحاسبة أو عمليات النشاط.",
+    "chat_welcome_restaurant": "مرحباً! أنا مساعد Stockman للمطاعم. يمكنني المساعدة في أصناف القائمة والوصفات وتدفق المطبخ والطاولات والحجوزات والخدمة.",
+    "chat_welcome_sector": "مرحباً! أنا مساعد Stockman لقطاع {{sector}}. يمكنني المساعدة في المنتجات والمبيعات والمخزون والقرارات اليومية."
   },
   "alerts": {
     "ai_anomaly_detection": "كشف الحالات الشاذة بالذكاء الاصطناعي",
@@ -549,7 +603,13 @@
     "weeks_ago": "قبل {{count}} أسابيع",
     "years_ago": "قبل {{count}} سنوات",
     "yes": "نعم",
-    "yesterday": "أمس"
+    "yesterday": "أمس",
+    "unsaved_changes_title": "تغييرات غير محفوظة",
+    "general": "عام",
+    "search_placeholder": "بحث...",
+    "unsaved_changes_message": "لديك تغييرات غير محفوظة. المغادرة دون حفظ؟",
+    "leave_without_saving": "المغادرة دون حفظ",
+    "stay": "البقاء"
   },
   "crm": {
     "active_30d": "نشطون (30 يوم)",
@@ -695,7 +755,11 @@
     "whatsapp_campaign": "حملة واتساب",
     "whatsapp_campaign_title": "حملة واتساب جديدة",
     "whatsapp_default_msg": "مرحباً {{name}}، لدينا عرض لك!",
-    "yesterday": "أمس"
+    "yesterday": "أمس",
+    "cancel_payment": "إلغاء",
+    "payment_cancelled": "تم إلغاء الدفعة بنجاح",
+    "confirm_cancel_payment": "إلغاء هذه الدفعة بمبلغ {{amount}}؟ سيتم استعادة دين العميل.",
+    "cancel_payment_error": "خطأ أثناء إلغاء الدفعة"
   },
   "dashboard": {
     "abc_analysis": "تحليل ABC (الأولويات)",
@@ -821,7 +885,23 @@
     "widget_reorder": "Réapprovisionnement",
     "widget_smart_reminders": "Rappels intelligents",
     "widget_stock_chart": "Évolution valeur stock",
-    "widget_stock_status": "Statut des stocks"
+    "widget_stock_status": "Statut des stocks",
+    "restaurant_confirmed": "مؤكد",
+    "restaurant_arrived": "وصل",
+    "restaurant_guide_welcome_title": "مرحباً بك في لوحة تحكم مطعمك",
+    "restaurant_guide_welcome_content": "تابع الخدمة والوجبات المقدمة وتدفق المطبخ والحجوزات من مكان واحد.",
+    "restaurant_guide_kpi_title": "مؤشرات الخدمة",
+    "restaurant_guide_kpi_content": "راقب إيرادات اليوم وعدد الزبائن ومتوسط الفاتورة والطاولات المشغولة.",
+    "restaurant_guide_sales_title": "ساعات ذروة الخدمة",
+    "restaurant_guide_sales_content": "تساعدك الإيرادات بالساعة على رصد أوقات الازدحام وتنظيم الفريق بشكل أفضل.",
+    "restaurant_guide_reservations_title": "الحجوزات وصالة الطعام",
+    "restaurant_guide_reservations_content": "راجع حجوزات اليوم وضغط العمل في المطبخ قبل بدء الخدمة.",
+    "restaurant_no_service": "لم تُسجل أي خدمة بعد.",
+    "restaurant_top_dishes": "أفضل الأطباق اليوم",
+    "restaurant_no_dishes": "لم تُبع أي أطباق اليوم بعد.",
+    "restaurant_reservations": "حجوزات اليوم",
+    "restaurant_no_reservations": "لا توجد حجوزات مجدولة لليوم.",
+    "restaurant_covers": "{{count}} أشخاص"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -899,6 +979,26 @@
       "q12": {
         "q": "كيف يعمل برنامج الولاء؟",
         "a": "فعل البرنامج في الإعدادات > الولاء. حدد نسبة النقاط (مثلاً: نقطة واحدة مقابل مبلغ محدد). تتراكم النقاط مع كل عملية بيع ويرتقي العملاء تلقائياً في المستويات."
+      },
+      "q18_service_settings": {
+        "q": "كيف أضبط قواعد الخدمة ومحطات المطبخ والبطاقات التقنية في المطاعم؟",
+        "a": "في الإعدادات > إعدادات الخدمة (على الويب والجوال)، يضبط المالك الوضع (الصالة، الكاونتر، الهجين)، والتغليف التلقائي، ومهل التنبيه البرتقالية والحمراء، ومحطات المطبخ الموحدة (المستخدمة في القائمة وشاشة المطبخ KDS)، والتصرف عند نفاد المخزون (تحذير أو حظر)، وحالة الطاولة بعد الدفع، وأمان رمز PIN للمدير عند الإلغاءات والخصومات. تُنشأ البطاقات التقنية مع المكونات وتُعدّل على الويب والجوال، وتقسيم الفاتورة (حصص متساوية، حسب الأطباق أو مبالغ حرة) متطابق على الجوال والويب."
+      },
+      "q18_kds_tables": {
+        "question": "كيف أدير الأطباق النافدة (86) وإعادة الاستدعاء للمطبخ وفواتير الطاولات؟",
+        "answer": "في الصالة (على الجوال والويب)، انقر أو المس طاولة مباشرة لفتح طلبها في نقطة البيع. تعرض الطاولة المشغولة النادل المسؤول، ويمكن تحويلها إلى حالة «تم طلب الفاتورة» قبل التنظيف. على شاشة المطبخ (KDS)، يحدّد زر «86» الطبق نافداً فوراً لمنع بيعه في الصندوق، ويتيح زر «إعادة استدعاء» في تبويب الطلبات الجاهزة إرجاع التذكرة إلى التحضير في حال حدوث خطأ."
+      },
+      "q18_restaurant_ui": {
+        "question": "كيف تُنظّم شاشات الخدمة والإدارة والقائمة والمكونات في المطاعم؟",
+        "answer": "يتكيّف التنقل تلقائياً مع وضع الخدمة لديك (على الطاولة، الكاونتر أو الهجين): تُجمع شاشات الخدمة (الصالة، الكاونتر/الصندوق، المطبخ، الحجوزات) في وصول مباشر، منفصلة عن مساحة الإدارة (لوحة التحكم، المحاسبة، الفريق، الإعدادات). في الصندوق، تعرض البنود حالتها (للإرسال أو في المطبخ) دون أدوات المتاجر (ماسح الباركود مخفي). في القائمة والمكونات، تفصل تبويبات مخصصة بين أطباقك/مشروباتك (مع تبديل نافد 86 بنقرة واحدة)، ومكوناتك/موادك الأولية، وبطاقاتك التقنية."
+      },
+      "q18_z_closure_food_cost": {
+        "question": "كيف أفتح الصندوق وأغلق الخدمة (Z) وأتابع نسبة تكلفة الطعام (Food Cost %)؟",
+        "answer": "في تبويب المحاسبة (على الجوال والويب)، افتح خدمتك (الغداء، العشاء أو اليوم) مع تحديد رصيد الصندوق الأولي. أثناء الخدمة، تعرض القراءة X مباشرة رقم الأعمال، وعدد الزبائن، ونسبة تكلفة الطعام Food Cost %، والتوزيع حسب وسيلة الدفع (نقداً، Wave، Orange Money، بطاقة، حساب آجل)، والإكراميات والخصومات والإلغاءات. في نهاية الخدمة، أدخل النقد المعدود في الدرج لإصدار إغلاق Z غير قابل للتعديل (Z-AAAA-0001) مع حساب فرق الصندوق تلقائياً. السجل الضريبي غير القابل للتعديل مفعّل أيضاً لمؤسسات المطاعم، وتوفر المصاريف فئات مخصصة (السوق والمكونات، الغاز، الرواتب والإضافي، الخسائر/التلف، عمولات التوصيل، رسوم Wave/OM)."
+      },
+      "q18_service_flow": {
+        "question": "كيف أستلم الدفع نقداً مع إرجاع الباقي، أو أدفع عبر Wave، أو أعيد بنداً واحداً للمطبخ؟",
+        "answer": "في وضع المطعم على الجوال، يعرض الشريط أعلى الفاتورة باستمرار الطاولة وعدد الزبائن والقناة (في المكان، سفري أو توصيل). يفتح زر النقد آلة حاسبة بأوراق نقدية سريعة FCFA (المبلغ المضبوط، 2,000، 5,000، 10,000، 20,000) ويعرض الباقي الواجب إرجاعه قبل التأكيد. يقترح زر الدفع عبر الجوال كلاً من Wave ورمز QR لـ Orange Money والمشغلين الآخرين. في المطبخ (KDS)، يؤدي لمس سطر محدد كـ«جاهز» إلى إرجاعه فوراً للتحضير دون المساس ببقية التذكرة. في الحجوزات، تظهر الملاحظات، ولا تظهر إلا الأزرار المناسبة حسب الحالة، ويتيح الرقم الاتصال أو فتح WhatsApp بحركة واحدة."
       }
     },
     "faq_title": "الأسئلة الشائعة",
@@ -1223,6 +1323,25 @@
           "t": "الفلاتر والسجل",
           "d": "قم بالتصفية حسب الحالة (قيد الانتظار، مؤكد، مشحون، مسلم) أو الفترة للعثور على طلباتك."
         }
+      },
+      "planner": {
+        "title": "الملاحظات والتقويم والتذكيرات",
+        "f1": {
+          "t": "الملاحظات الشخصية",
+          "d": "يمتلك كل مستخدم في Enterprise ملاحظات وتذكيرات شخصية. لا يمكن لزملائك رؤية عناصرك الشخصية."
+        },
+        "f2": {
+          "t": "التقويم الشهري",
+          "d": "يميز التقويم الأيام التي تحتوي على تذكير واحد أو أكثر. اضغط على يوم لتصفية القائمة فوراً."
+        },
+        "f3": {
+          "t": "قنوات التذكير",
+          "d": "اختر ما إذا كان التذكير سيظهر داخل التطبيق أو كإشعار فوري أو عبر البريد الإلكتروني أو عبر عدة قنوات معاً."
+        },
+        "f4": {
+          "t": "متابعة المهام",
+          "d": "حدّد عنصراً كمكتمل، ثم أعد فتحه لاحقاً إذا احتجت للعمل عليه مجدداً."
+        }
       }
     },
     "modules_title": "الميزات حسب الوحدة",
@@ -1477,7 +1596,40 @@
     "updated_at": "آخر تحديث",
     "validate_receipt": "تأكيد الاستلام",
     "validate_reception": "تأكيد الاستلام",
-    "view_detailed_history": "عرض السجل المفصل"
+    "view_detailed_history": "عرض السجل المفصل",
+    "online_title": "طلبات العملاء",
+    "online_subtitle": "الطلبات المقدمة في متجرك الإلكتروني. طلبات الموردين موجودة في شاشة الموردين.",
+    "cancel_order_confirm": "إلغاء هذا الطلب؟",
+    "stripe_refund_amount_invalid": "أدخل مبلغاً باليورو، بحد أقصى خانتين عشريتين، مثلاً 12.34.",
+    "stripe_refund_amount_too_high": "يتجاوز هذا المبلغ ما لا يزال قابلاً للاسترداد ({{remaining}}).",
+    "stripe_refund_pending": "استرداد مبلغ {{amount}} قيد التنفيذ عبر Stripe. سيراه العميل في وسيلة دفعه وفق مهل مصرفه.",
+    "stripe_refund_done": "تم إرسال استرداد بمبلغ {{amount}} عبر Stripe إلى وسيلة دفع العميل.",
+    "stripe_refund_error": "تعذّر على Stripe إجراء هذا الاسترداد. تحقق من الطلب ثم حاول مرة أخرى.",
+    "stripe_card_title": "الدفع عبر الإنترنت (Stripe)",
+    "stripe_paid_amount": "المدفوع من قِبل العميل: {{amount}}",
+    "stripe_refunded_amount": "المسترد مسبقاً: {{amount}}",
+    "stripe_refund_remaining": "القابل للاسترداد بعد: {{amount}}",
+    "stripe_refunded_full_note": "تم استرداد هذا الطلب بالكامل إلى وسيلة دفع العميل.",
+    "stripe_dispute_label": "نزاع Stripe: {{status}}",
+    "stripe_dispute_action": "أجب في لوحة تحكم Stripe مع تقديم أدلتك قبل الموعد النهائي المعروض.",
+    "stripe_cancel_blocked_note": "لا يمكن إلغاء هذا الطلب قبل استرداد كامل المبلغ للعميل عبر Stripe.",
+    "stripe_refund_button": "الاسترداد عبر Stripe",
+    "stripe_refund_title": "الاسترداد عبر Stripe",
+    "stripe_refund_intro": "يعود المال مباشرة إلى وسيلة دفع العميل عبر Stripe. لا يمكن إلغاء الاسترداد بعد إرساله.",
+    "stripe_paid_label": "مدفوع عبر الإنترنت",
+    "stripe_already_refunded_label": "مسترد مسبقاً",
+    "stripe_remaining_label": "قابل للاسترداد بعد",
+    "stripe_refund_amount_label": "المبلغ المراد استرداده (باليورو)",
+    "stripe_refund_all": "استرداد الكل",
+    "stripe_refund_amount_hint_total": "اتركه فارغاً لاسترداد كامل الدفعة.",
+    "stripe_refund_amount_hint": "عدّل المبلغ لإجراء استرداد جزئي، مثلاً عند إرجاع صنف.",
+    "stripe_refund_reason_label": "السبب",
+    "stripe_refund_reason_customer": "بطلب من العميل",
+    "stripe_refund_reason_duplicate": "دفعة مكررة",
+    "stripe_refund_reason_fraudulent": "دفعة احتيالية",
+    "stripe_refund_submit_total": "استرداد الكل ({{amount}})",
+    "stripe_refund_submit": "استرداد {{amount}}",
+    "stripe_refund_submit_total_plain": "استرداد الكل"
   },
   "pin": {
     "confirm_title": "أكد رمز PIN الخاص بك",
@@ -1541,7 +1693,51 @@
     "total": "المجموع",
     "unknown": "مجهول",
     "unknown_product_msg": "لم يتم العثور على منتج بالرمز: {{sku}}",
-    "unknown_product_title": "منتج مجهول"
+    "unknown_product_title": "منتج مجهول",
+    "confirm_action": "تأكيد",
+    "cancel_action": "إلغاء",
+    "cancel_sale_confirm": "إلغاء عملية البيع هذه وإرجاع المخزون؟",
+    "cancel_sale_error": "تعذّر إلغاء عملية البيع هذه حالياً.",
+    "production_mode_prepped": "محضّر مسبقاً",
+    "production_mode_on_demand": "يُحضّر عند الطلب",
+    "production_mode_hybrid": "هجين",
+    "guide_welcome_title": "مرحباً بك في نقطة البيع POS",
+    "guide_welcome_content": "هنا تُنجز المبيعات بسرعة.",
+    "guide_search_title": "البحث والمسح",
+    "guide_search_content": "ابحث عن منتج بالاسم أو استخدم ماسح الباركود لإنجاز أسرع.",
+    "guide_cart_title": "إدارة السلة",
+    "guide_cart_content": "تظهر أصنافك هنا. يمكنك تعديل الكميات أو إزالة المنتجات.",
+    "guide_checkout_title": "الدفع والتأكيد",
+    "guide_checkout_content": "اختر وسيلة دفع لإتمام عملية البيع.",
+    "guide_restaurant_welcome_title": "مرحباً بك في صندوق المطعم",
+    "guide_restaurant_welcome_content": "أدر الطاولات والإرسال إلى المطبخ والدفع من هذه الشاشة.",
+    "guide_restaurant_menu_title": "القائمة والطاولة",
+    "guide_restaurant_menu_content": "اختر أطباق القائمة، ثم اربط الطلب بطاولة أو بطلب سفري.",
+    "guide_restaurant_cart_title": "تدفق الطلب المفتوح",
+    "guide_restaurant_cart_content": "تبقى البنود المرسلة مسبقاً مقفلة للحفاظ على وضوح سجل الخدمة.",
+    "guide_restaurant_checkout_title": "المطبخ والدفع",
+    "guide_restaurant_checkout_content": "أرسل الأطباق إلى المطبخ أثناء الخدمة، ثم أتمم الدفع في نهاية الوجبة.",
+    "restaurant_options": "خيارات المطعم",
+    "table_label": "الطاولة",
+    "open_order_linked": "طلب مفتوح",
+    "loading_open_order": "جارٍ تحميل الطلب…",
+    "kitchen_notes_label": "ملاحظات المطبخ",
+    "kitchen_notes_placeholder": "بدون غلوتين، حساسية الفول السوداني...",
+    "subtotal_label": "المجموع الفرعي",
+    "service_label": "الخدمة",
+    "tip_label": "الإكرامية",
+    "final_total": "الإجمالي النهائي",
+    "discount_label": "الخصم",
+    "return_last_sale": "إلغاء آخر عملية بيع",
+    "cancel_sale_success": "تم إلغاء عملية البيع واستعادة المخزون.",
+    "send_to_kitchen": "إرسال إلى المطبخ",
+    "add_to_open_order": "إضافة إلى الطلب",
+    "menu_stock_label": "في المخزون",
+    "made_to_order_stock_label": "عند الطلب",
+    "anonymous_client": "عميل مجهول",
+    "no_table": "بدون طاولة",
+    "terminal_label": "الصندوق",
+    "ai_suggest": "اقتراح الذكاء الاصطناعي"
   },
   "premium": {
     "features": {
@@ -1737,7 +1933,14 @@
     "validate_in": "تأكيد الدخول",
     "validate_out": "تأكيد الخروج",
     "variant_name_placeholder": "اسم النوع (مثال: XL، أحمر...)",
-    "variants": "الأنواع"
+    "variants": "الأنواع",
+    "confirm_reverse_movement": "عكس هذه الحركة بمقدار {{qty}} ({{type}})؟ سيتم إنشاء حركة معاكسة.",
+    "reverse_movement_error": "خطأ أثناء عكس الحركة",
+    "reverse_movement": "عكس هذه الحركة",
+    "all_products_loaded": "عرض جميع المنتجات ({{total}})",
+    "all_search_results_loaded": "تم عرض {{count}} نتيجة(نتائج)",
+    "load_more": "تحميل المزيد ({{loaded}} / {{total}})",
+    "loading_more": "جارٍ التحميل..."
   },
   "reminders": {
     "birthdays_desc": "Notification for upcoming customer birthdays",
@@ -1845,7 +2048,15 @@
     "terms": "الشروط والأحكام (CGU)",
     "users_permissions": "المستخدمون والصلاحيات",
     "users_permissions_desc": "إدارة صلاحيات الموظفين",
-    "version": "الإصدار"
+    "version": "الإصدار",
+    "tax_title": "ضريبة القيمة المضافة / الضرائب",
+    "tax_enabled": "تفعيل ضريبة القيمة المضافة",
+    "tax_enabled_desc": "تطبيق ضريبة القيمة المضافة على المبيعات",
+    "tax_rate": "نسبة الضريبة (%)",
+    "tax_mode": "نمط الأسعار",
+    "tax_mode_desc": "كيف يتم إدخال أسعارك؟",
+    "tax_mode_ttc": "شامل الضريبة",
+    "tax_mode_ht": "دون الضريبة"
   },
   "sidebar": {
     "abc_analysis": "ABC Analysis",
@@ -1859,14 +2070,22 @@
     "stock_inventory": "Stock & Inventory",
     "supplier_portal": "Supplier Portal",
     "system": "System",
-    "system_history": "System History"
+    "system_history": "System History",
+    "tables": "الطاولات",
+    "reservations": "الحجوزات",
+    "kitchen": "المطبخ",
+    "recipes": "الوصفات",
+    "reports": "التقارير",
+    "notifications": "الإشعارات",
+    "support": "الدعم"
   },
   "stock": {
     "reasons": {
       "pos_sale": "POS Sale",
       "inventory_adjustment": "Inventory Adjustment",
       "supplier_reception": "Supplier Reception",
-      "loss_damage": "Loss or Damage"
+      "loss_damage": "Loss or Damage",
+      "sale_cancelled": "تم إلغاء البيع"
     }
   },
   "store_selector": {
@@ -2173,7 +2392,15 @@
     "whatsapp_log": "سجل واتساب",
     "whatsapp_not_installed": "واتساب غير مثبت",
     "with_email": "مع بريد",
-    "with_phone": "مع هاتف"
+    "with_phone": "مع هاتف",
+    "copy_error": "خطأ أثناء النسخ",
+    "copy_invite_link": "نسخ رابط الدعوة",
+    "invitation_sent_email": "تم إرسال الدعوة عبر البريد الإلكتروني!",
+    "invite_stockman_desc": "ادعُ هذا المورّد للانضمام إلى Stockman لإدارة الطلبات معاً.",
+    "invite_to_stockman": "دعوة على Stockman",
+    "link_copied": "تم نسخ الرابط!",
+    "send_by_email": "إرسال عبر البريد الإلكتروني",
+    "send_error": "خطأ أثناء الإرسال"
   },
   "tabs": {
     "accounting": "المحاسبة",
@@ -2263,7 +2490,8 @@
     "whatsapp_invite_msg": "مرحباً {{name}}!\n\nإليك بيانات دخولك لتطبيق Stockman:\n📧 البريد الإلكتروني: {{email}}\n🔑 كلمة المرور: {{password}}\n\nيمكنك الوصول إلى التطبيق هنا: {{url}}\n\nبالتوفيق!",
     "whatsapp_invite_prompt": "هل تريد إرسال بيانات الدخول عبر واتساب؟",
     "whatsapp_invite_send": "إرسال",
-    "whatsapp_not_installed": "واتساب غير مثبت على هذا الجهاز."
+    "whatsapp_not_installed": "واتساب غير مثبت على هذا الجهاز.",
+    "subtitle_empty": "أدر موظفيك وصلاحيات وصولهم إلى الوحدات."
   },
   "catalog_picker": {
     "title": "اختر من الكتالوج",
@@ -2277,7 +2505,18 @@
     "load_error": "تعذّر تحميل الكتالوج.",
     "hint": "تُضاف المنتجات بمخزون وأسعار صفرية: أكملها لاحقًا.",
     "submit": "إضافة {{count}} منتج",
-    "after_import": "لا تنسَ إدخال الأسعار والمخزون."
+    "after_import": "لا تنسَ إدخال الأسعار والمخزون.",
+    "count_one": "{{count}} منتج متاح",
+    "count_other": "{{count}} منتجات متاحة",
+    "submit_one": "إضافة {{count}} منتج",
+    "submit_other": "إضافة {{count}} منتجات",
+    "import_error": "تعذرت إضافة هذه المنتجات.",
+    "load_more": "عرض المزيد من المنتجات",
+    "imported": "تمت إضافة {{count}} منتجات من الكتالوج.",
+    "imported_other": "تمت إضافة {{count}} منتجات من الكتالوج.",
+    "imported_one": "تمت إضافة {{count}} منتج من الكتالوج.",
+    "menu_title": "إضافة من الكتالوج",
+    "menu_subtitle": "اختر منتجات نشاطك لإضافتها."
   },
   "data_migration": {
     "imported_badge": "منقولة",
@@ -2431,7 +2670,30 @@
     "wallet_expected": "دفع {{wallet}} متوقع",
     "wallet_expected_hint": "رأى العميل رقم {{wallet}} الخاص بك والمبلغ المطلوب.",
     "step_prepare": "قيد التحضير",
-    "step_prepare_hint": "عند بدء تحضير الطلب، اضغط على «قيد التحضير»."
+    "step_prepare_hint": "عند بدء تحضير الطلب، اضغط على «قيد التحضير».",
+    "stripe_paid": "مدفوع عبر الإنترنت",
+    "stripe_expected": "دفع عبر الإنترنت منتظر",
+    "stripe_expected_hint": "يدفع العميل عبر صفحة Stripe الآمنة. سيصل التأكيد هنا تلقائياً: لا شيء يحتاج إلى تأكيد يدوي.",
+    "stripe_paid_hint": "تم تأكيد الدفع من قِبل Stripe. يذهب المال مباشرة إلى حسابك في Stripe وفق جدول تحويلات Stripe.",
+    "stripe_refunded_partial": "مسترد جزئياً",
+    "stripe_refunded_partial_hint": "تم استرداد {{amount}} للعميل بالفعل عبر Stripe.",
+    "stripe_refunded_partial_remaining_hint": "تم استرداد {{amount}} للعميل بالفعل عبر Stripe. لا يزال بالإمكان استرداد {{remaining}}.",
+    "stripe_refunded_full": "مسترد بالكامل",
+    "stripe_refunded_full_hint": "تم استرداد {{amount}} للعميل عبر Stripe إلى وسيلة دفعه.",
+    "stripe_dispute": "نزاع قيد المعالجة",
+    "stripe_dispute_hint": "يعترض العميل على هذه الدفعة لدى مصرفه. أجب في لوحة تحكم Stripe مع أدلتك (إثبات التسليم، الرسائل) قبل الموعد النهائي الذي يحدده Stripe.",
+    "stripe_dispute_review_hint": "يعترض العميل على هذه الدفعة لدى مصرفه. يراجع Stripe الملف: تابعه في لوحة تحكم Stripe.",
+    "unpaid_ready_stripe": "لم يدفع العميل عبر الإنترنت بعد. هل تحدّد الطلب كجاهز على أي حال؟",
+    "unpaid_ready_stripe_denkma": "لم يدفع العميل عبر الإنترنت بعد. هل تطلب مندوب Denkma على أي حال؟",
+    "step_confirm_stripe_hint": "لم يدفع العميل عبر الإنترنت بعد: سيصل تأكيد Stripe تلقائياً. لا تؤكد إلا إذا كنت تقبل تجهيز الطلب قبل الدفع.",
+    "reservation_expired": "منتهي الصلاحية دون دفع",
+    "reservation_expired_hint": "لم يصل الدفع في الوقت المحدد: أُلغي الطلب تلقائياً وأصبح مخزونه متاحاً مجدداً.",
+    "reservation_none": "المخزون غير محجوز",
+    "reservation_none_hint": "لا يزال بالإمكان بيع أصناف هذا الطلب في الصندوق وفي المتجر. فعّل الحجز في إعدادات الدفع لفرزها جانباً فور تقديم الطلب.",
+    "reservation_until": "المخزون محجوز حتى {{when}}",
+    "reservation_until_hint": "دون تأكيد الدفع قبل هذا الموعد النهائي، سيتم إلغاء الطلب وإعادة المخزون للبيع. أكّد الطلب للاحتفاظ به مدة أطول.",
+    "reservation_held": "المخزون محجوز",
+    "reservation_held_hint": "الأصناف محجوزة لهذا العميل: لم يعد بالإمكان بيعها في الصندوق أو المتجر، وستخرج من المخزون نهائياً عند التسليم."
   },
   "denkma_shipping": {
     "relay_point": "نقطة الاستلام: {{name}}",
@@ -2665,7 +2927,8 @@
     "setup_missing": "Éléments encore attendus par le serveur : {{items}}",
     "state_not_connected": "Connectez votre compte Boxtal",
     "state_not_connected_desc": "Suivez les quatre étapes ci-dessous : la connexion prend quelques minutes.",
-    "loading": "Chargement de la livraison Boxtal…"
+    "loading": "Chargement de la livraison Boxtal…",
+    "sandbox_pilot_note": "الوضع التجريبي: اتصال اختباري (sandbox) فقط، لن يتم إنشاء أي ملصق شحن حقيقي."
   },
   "boxtal_ship": {
     "title": "Livraison Boxtal",
@@ -2740,6 +3003,1036 @@
       "hi": "हिन्दी",
       "pl": "Polski",
       "ro": "Română"
+    },
+    "actions": {
+      "saving": "جارٍ الحفظ..."
+    },
+    "scopes": {
+      "store": "المتجر",
+      "user": "المستخدم",
+      "account": "الحساب",
+      "stock": "المخزون",
+      "organization": "المؤسسة"
+    },
+    "summary": {
+      "store": {
+        "label": "المتجر النشط",
+        "empty": "لا يوجد متجر نشط",
+        "description": "تُطبّق إعدادات المتجر هنا."
+      },
+      "account": {
+        "label": "الحساب الشخصي",
+        "empty_name": "المستخدم",
+        "description": "الملف الشخصي واللغة والعملة والإشعارات الشخصية."
+      },
+      "organization": {
+        "label": "المؤسسة",
+        "editable": "التعديل متاح",
+        "read_only": "للقراءة فقط",
+        "description": "الوحدات المشتركة والمستندات والتنبيهات الخاصة بالحساب."
+      }
+    },
+    "modules": {
+      "history": "السجل",
+      "reservations": "الحجوزات",
+      "accounting": "المحاسبة",
+      "orders": "الطلبات",
+      "suppliers": "الموردون",
+      "alerts": "التنبيهات",
+      "stock_management": "إدارة المخزون",
+      "statistics": "الإحصائيات",
+      "rules": "القواعد",
+      "export": "التصديرات",
+      "crm": "نظام CRM للعملاء",
+      "kitchen": "المطبخ / KDS"
+    },
+    "tabs": {
+      "notifications": {
+        "label": "الإشعارات",
+        "description": "القنوات الشخصية ومستلمو التنبيهات."
+      },
+      "stores": {
+        "label": "المتاجر",
+        "description": "المواقع والإعدادات الخاصة بكل متجر."
+      },
+      "organization": {
+        "label": "المؤسسة",
+        "description": "الوحدات العامة والقواعد الخاصة بالحساب."
+      },
+      "account": {
+        "label": "الحساب",
+        "description": "الملف الشخصي واللغة والتفضيلات الشخصية."
+      },
+      "documents": {
+        "label": "المستندات",
+        "description": "الإيصالات والفواتير والضرائب والمحطات."
+      },
+      "security": {
+        "label": "الأمان",
+        "description": "كلمة المرور والجلسة الحالية."
+      }
+    },
+    "header": {
+      "title": "الإعدادات",
+      "subtitle": "أدر حسابك ومستنداتك وتنبيهاتك من مساحة عمل منظمة حسب حالة الاستخدام.",
+      "guide_title": "كيفية تنظيم الإعدادات",
+      "guide_body": "يجمع كل قسم نوعاً واحداً من الإعدادات لتتمكن من العثور على المعلومات المناسبة وتحديثها بسرعة أكبر."
+    },
+    "security": {
+      "logout": {
+        "title": "تسجيل الخروج",
+        "submit": "تسجيل الخروج",
+        "description": "استخدم هذا الإجراء عند مغادرة هذا الجهاز أو عندما تريد جلسة جديدة.",
+        "action_hint": "يغلق جلستك في هذا المتصفح."
+      },
+      "password": {
+        "title": "تغيير كلمة مروري",
+        "submit": "تغيير كلمة مروري",
+        "description": "أدخل كلمة مرورك الحالية، ثم اختر كلمة مرور جديدة آمنة.",
+        "action_hint": "يحفظ كلمة مرورك الجديدة.",
+        "current_label": "كلمة المرور الحالية",
+        "current_hint": "مطلوبة لتأكيد هذا الإجراء.",
+        "new_label": "كلمة المرور الجديدة",
+        "new_hint": "8 أحرف على الأقل.",
+        "confirm_label": "التأكيد",
+        "confirm_hint": "يجب أن يطابق كلمة المرور الجديدة تماماً."
+      }
+    },
+    "notification_groups": {
+      "crm": {
+        "label": "CRM",
+        "description": "متابعات العملاء وتنبيهات المبيعات."
+      },
+      "stock": {
+        "label": "المخزون",
+        "description": "نفاد المخزون وانخفاض المخزون والفائض والمنتجات الراكدة."
+      },
+      "default": {
+        "label": "المستلمون الافتراضيون",
+        "description": "يُستخدم عند عدم استهداف مجموعة أكثر تحديداً."
+      },
+      "procurement": {
+        "label": "المشتريات",
+        "description": "تأخيرات الموردين والطلبات والتسليمات."
+      },
+      "finance": {
+        "label": "المالية",
+        "description": "المصاريف والفروقات وتنبيهات التدفق النقدي."
+      },
+      "operations": {
+        "label": "العمليات",
+        "description": "حالات الشذوذ المشتركة والتنبيهات العامة."
+      },
+      "billing": {
+        "label": "الفوترة",
+        "description": "الاشتراك والمدفوعات والموضوعات التعاقدية."
+      }
+    },
+    "currencies": {
+      "XOF": "XOF - فرنك غرب أفريقي CFA",
+      "XAF": "XAF - فرنك وسط أفريقي CFA",
+      "EUR": "EUR - يورو",
+      "USD": "USD - دولار أمريكي",
+      "GHS": "GHS - سيدي غاني",
+      "NGN": "NGN - نيرة نيجيرية",
+      "MAD": "MAD - درهم مغربي",
+      "TND": "TND - دينار تونسي",
+      "DZD": "DZD - دينار جزائري",
+      "EGP": "EGP - جنيه مصري",
+      "KES": "KES - شلن كيني",
+      "ZAR": "ZAR - راند جنوب أفريقي"
+    },
+    "feedback": {
+      "load_error": "تعذّر تحميل الإعدادات.",
+      "generic_error": "حدث خطأ ما.",
+      "profile_saved": "تم تحديث ملفك الشخصي.",
+      "regional_saved": "تم حفظ اللغة والعملة.",
+      "billing_saved": "تم تحديث جهة اتصال الفوترة.",
+      "taxes_saved": "تم حفظ إعدادات الضرائب.",
+      "terminals_saved": "تم حفظ المحطات.",
+      "location_deleted": "تمت إزالة الموقع.",
+      "location_added": "تمت إضافة الموقع الجديد.",
+      "store_saved": "تم تحديث المتجر.",
+      "receipt_saved": "تم تحديث الإيصال الافتراضي.",
+      "invoice_saved": "تم تحديث قالب الفاتورة.",
+      "org_recipients_saved": "تم حفظ مستلمي المؤسسة.",
+      "store_recipients_saved": "تم حفظ مستلمي المتجر النشط.",
+      "modules_saved": "تم تحديث إظهار الوحدات.",
+      "reminders_saved": "تم تحديث التذكيرات الذكية.",
+      "personal_notifications_saved": "تم حفظ تفضيلات الإشعارات الخاصة بك.",
+      "password_mismatch": "التأكيد لا يطابق كلمة المرور الجديدة.",
+      "password_saved": "تم تحديث كلمة مرورك."
+    },
+    "account": {
+      "profile": {
+        "title": "الملف الشخصي",
+        "description": "تعرّفك هذه التفاصيل داخل التطبيق.",
+        "action_hint": "يحفظ تفاصيل ملفك الشخصي.",
+        "full_name_label": "الاسم الكامل",
+        "full_name_hint": "ظاهر في ملفك الشخصي وسجلات النشاط.",
+        "login_email_label": "بريد تسجيل الدخول",
+        "login_email_hint": "يُعرض هذا البريد الإلكتروني هنا للمرجع.",
+        "submit": "تحديث ملفي الشخصي"
+      },
+      "regional": {
+        "title": "اللغة والعملة",
+        "description": "اختر لغة الواجهة والعملة المرجعية لتقاريرك.",
+        "action_hint": "يحفظ اللغة والعملة.",
+        "language_label": "لغة لوحة التحكم",
+        "language_hint": "يغيّر تسميات ونصوص واجهة الويب.",
+        "currency_label": "العملة الأساسية",
+        "currency_hint": "تُستخدم كمرجع في لوحات التحكم المالية.",
+        "submit": "حفظ اللغة والعملة"
+      },
+      "billing": {
+        "title": "جهة اتصال الفوترة",
+        "description": "تتلقى جهة الاتصال هذه معلومات الاشتراك والدفع والعقد.",
+        "action_hint": "يحفظ جهة اتصال الفوترة.",
+        "contact_name_label": "اسم جهة الاتصال",
+        "contact_name_hint": "الشخص أو الفريق الذي يتم التواصل معه بخصوص الاشتراك.",
+        "contact_email_label": "بريد الفوترة الإلكتروني",
+        "contact_email_hint": "العنوان الذي يستقبل معلومات الدفع والعقد.",
+        "submit": "تحديث الفوترة"
+      },
+      "billing_notice": {
+        "title": "الفوترة تُدار من قِبل مؤسستك",
+        "text": "يمكن لمسؤول الفوترة فقط تعديل هذا القسم."
+      }
+    },
+    "documents": {
+      "tax_and_terminals": {
+        "title": "الضرائب والمحطات",
+        "description": "اضبط ضريبة القيمة المضافة ونمط التسعير وقائمة الصناديق المستخدمة في المتجر النشط.",
+        "action_hint": "يحفظ كل قسم فرعي إعداداً محدداً."
+      },
+      "tax": {
+        "title": "تفعيل الضريبة / القيمة المضافة",
+        "description": "يطبق احتساب الضريبة على المبيعات في المتجر النشط.",
+        "rate_label": "النسبة",
+        "rate_hint": "النسبة المئوية المطبقة عند تفعيل الضريبة.",
+        "mode_label": "نمط التسعير",
+        "mode_hint": "شامل الضريبة أو دون الضريبة.",
+        "mode_ttc": "شامل الضريبة",
+        "mode_ht": "دون الضريبة",
+        "submit": "حفظ إعدادات الضرائب"
+      },
+      "terminals": {
+        "title": "الصناديق / المحطات",
+        "description": "أضف أو أزل المحطات قبل حفظ القائمة.",
+        "placeholder": "مثلاً: الصندوق 1",
+        "submit": "حفظ المحطات"
+      },
+      "receipt": {
+        "title": "الإيصال الافتراضي",
+        "description": "خصّص الاسم الظاهر على الإيصال ورسالة التذييل.",
+        "action_hint": "يحفظ قالب الإيصال.",
+        "business_name_label": "اسم النشاط التجاري",
+        "business_name_hint": "يظهر أعلى الإيصال للمتجر النشط.",
+        "footer_label": "تذييل الإيصال",
+        "footer_hint": "النص الظاهر أسفل التذكرة.",
+        "submit": "حفظ الإيصال"
+      },
+      "invoice": {
+        "title": "الفاتورة الافتراضية",
+        "description": "أدر الاسم والتسمية والعنوان والتذييل المستخدم للفواتير.",
+        "action_hint": "يحفظ قالب الفاتورة.",
+        "document_default": "فاتورة",
+        "business_name_label": "اسم الفاتورة",
+        "business_name_hint": "يُعرض في ترويسة الفاتورة.",
+        "document_label_label": "تسمية المستند",
+        "document_label_hint": "مثلاً: فاتورة، فاتورة أولية، أو إشعار تسليم.",
+        "prefix_label": "البادئة",
+        "prefix_hint": "البادئة المستخدمة قبل رقم الفاتورة.",
+        "payment_terms_label": "شروط الدفع",
+        "payment_terms_hint": "مثلاً: مستحق عند الاستلام أو صافي 15 يوماً.",
+        "address_label": "عنوان الفوترة",
+        "address_hint": "العنوان المعروض على الفواتير.",
+        "footer_label": "تذييل الفاتورة",
+        "footer_hint": "الرسالة الختامية المعروضة على المستند.",
+        "submit": "حفظ الفاتورة"
+      },
+      "notice": {
+        "title": "المستندات مخصصة للمسؤولين",
+        "text": "تبقى الإيصالات والفواتير الافتراضية تحت إدارة مسؤولي العمليات."
+      }
+    },
+    "stores": {
+      "locations": {
+        "title": "مواقع المخزون",
+        "description": "نظّم الرفوف والمستودعات ومناطق الاستلام.",
+        "action_hint": "يضيف أو يزيل المواقع لإعداد مخزونك.",
+        "placeholder": "مثلاً: الممر أ، المستودع الشمالي",
+        "types": {
+          "shelf": "رف",
+          "warehouse": "مستودع",
+          "dock": "الاستلام"
+        }
+      },
+      "profile": {
+        "title": "ملف المتجر",
+        "description": "عدّل اسم وعنوان كل متجر هنا.",
+        "action_hint": "يحفظ ملف المتجر المفتوح حالياً.",
+        "empty_address": "لم يُحدد عنوان",
+        "store_name_label": "اسم المتجر",
+        "store_name_hint": "الاسم الظاهر في القوائم ومستندات المتجر.",
+        "address_label": "العنوان",
+        "address_hint": "عنوان أو معلم قريب لهذا المتجر.",
+        "submit": "حفظ هذا المتجر"
+      }
+    },
+    "notifications": {
+      "organization": {
+        "title": "مستلمو المؤسسة",
+        "description": "اختر من يتلقى التنبيهات حسب الموضوع. يمكنك إدخال عدة عناوين مفصولة بفواصل.",
+        "action_hint": "يحفظ مستلمي المؤسسة.",
+        "placeholder": "مثلاً: ops@company.com, stock@company.com",
+        "submit": "حفظ المستلمين"
+      },
+      "store": {
+        "title": "رسائل البريد للمتجر النشط: {{store}}",
+        "description": "تتلقى هذه العناوين تنبيهات المتجر النشط بالإضافة إلى المستلمين العامين للحساب.",
+        "action_hint": "يحفظ مستلمي المتجر النشط.",
+        "placeholder": "مثلاً: plateau-store@company.com",
+        "submit": "حفظ المتجر النشط"
+      },
+      "personal": {
+        "title": "إشعاراتي",
+        "description": "اختر قنواتك الشخصية والحد الأدنى لشدة التنبيه لكل قناة.",
+        "action_hint": "يحفظ تفضيلات إشعاراتك الشخصية.",
+        "channels": {
+          "in_app": {
+            "label": "داخل التطبيق",
+            "description": "ظاهر دائماً في مركز الإشعارات."
+          },
+          "push": {
+            "label": "إشعارات الجوال الفورية",
+            "description": "للتنبيهات التي تتطلب استجابة سريعة."
+          },
+          "email": {
+            "label": "البريد الإلكتروني الشخصي",
+            "description": "لاستلام ملخص أيضاً في صندوق بريدك الوارد."
+          }
+        },
+        "push_severity_label": "الحد الأدنى للشدة للإشعار الفوري",
+        "push_severity_hint": "اختر متى تريد تلقي تنبيه على الجوال.",
+        "email_severity_label": "الحد الأدنى للشدة للبريد الإلكتروني",
+        "email_severity_hint": "اختر متى تريد تلقي بريد إلكتروني أيضاً.",
+        "severity": {
+          "info": "معلومة",
+          "warning": "تحذير",
+          "critical": "حرج"
+        },
+        "submit": "حفظ إشعاراتي"
+      }
+    },
+    "organization": {
+      "modules": {
+        "title": "الوحدات الظاهرة",
+        "description": "أخفِ الوحدات غير المستخدمة دون حذف أي بيانات.",
+        "action_hint": "يحفظ إظهار الوحدات.",
+        "submit": "حفظ الوحدات الظاهرة"
+      },
+      "reminders": {
+        "title": "التذكيرات الذكية",
+        "description": "حدّد العتبات التي تطلق تنبيهاتك الذكية.",
+        "action_hint": "يحفظ قواعد التذكير.",
+        "submit": "حفظ التذكيرات"
+      },
+      "notice": {
+        "title": "المؤسسة في وضع القراءة فقط",
+        "text": "الوحدات المشتركة والتذكيرات الذكية مخصصة لمسؤولي العمليات."
+      }
     }
+  },
+  "inventory": {
+    "quick_price_editor_product": "المنتج",
+    "quick_price_editor_cancel": "إلغاء",
+    "bulk_delete_confirm": "هل تريد نقل {{count}} منتج(منتجات) إلى سلة المهملات؟",
+    "bulk_delete_error": "تعذّر نقل التحديد إلى سلة المهملات حالياً.",
+    "bulk_delete_selected": "حذف",
+    "bulk_delete_success": "تم نقل {{count}} منتج(منتجات) إلى سلة المهملات.",
+    "bulk_share_catalog": "مشاركة الكتالوج",
+    "quick_price_editor": "محرر الأسعار السريع",
+    "quick_price_editor_title": "محرر الأسعار السريع",
+    "quick_price_editor_changes": "{{count}} صف(صفوف) معدّلة",
+    "quick_price_editor_error": "تعذّر حفظ الأسعار حالياً.",
+    "quick_price_editor_invalid": "السعر المدخل لـ {{name}} غير صالح.",
+    "quick_price_editor_no_changes": "لا توجد تغييرات أسعار للحفظ.",
+    "quick_price_editor_partial": "تم تحديث {{updated}} منتج(منتجات). فشل {{failed}} صف(صفوف): {{error}}",
+    "quick_price_editor_purchase": "سعر الشراء",
+    "quick_price_editor_save": "حفظ التغييرات",
+    "quick_price_editor_selling": "سعر البيع",
+    "quick_price_editor_sku": "رمز التخزين (SKU)",
+    "quick_price_editor_subtitle": "{{count}} منتج(منتجات) معروضة. عدّل الخلايا المطلوبة فقط ثم احفظها دفعة واحدة.",
+    "quick_price_editor_success": "تم تحديث {{count}} منتج(منتجات) بنجاح.",
+    "selection_count": "{{count}} منتج(منتجات) محددة",
+    "selection_mode": "التحديد",
+    "selection_mode_close": "إغلاق التحديد",
+    "selection_required": "حدّد منتجاً واحداً على الأقل للمتابعة.",
+    "selection_select_page": "تحديد الكل في العرض الحالي ({{count}})",
+    "share_selection_error": "تعذرت مشاركة التحديد حالياً.",
+    "share_selection_success": "{{count}} منتج(منتجات) جاهزة للمشاركة.",
+    "transfer_history": "سجل التحويلات",
+    "no_transfers": "لم تُسجل أي تحويلات",
+    "confirm_reverse_transfer": "عكس تحويل {{qty}}× {{product}} ({{from}} ← {{to}})؟ سيتم إرجاع المخزون.",
+    "reverse_transfer_error": "خطأ أثناء عكس التحويل",
+    "reverse_transfer": "عكس هذا التحويل",
+    "batch_scan_camera_error": "تعذّر تفعيل الكاميرا. تحقق من إذن المتصفح وسياسة أذونات الموقع.",
+    "trash_button": "سلة المهملات",
+    "trash_count": "{{count}} منتج(منتجات) في سلة المهملات",
+    "trash_delete_confirm": "حذف «{{name}}» نهائياً؟",
+    "trash_delete_error": "تعذّر حذف هذا المنتج نهائياً.",
+    "trash_delete_forever": "حذف نهائي",
+    "trash_deleted_at": "حُذف في {{date}}",
+    "trash_deleted_unknown": "تاريخ الحذف غير متوفر",
+    "trash_empty": "سلة المهملات فارغة.",
+    "trash_load_error": "تعذّر تحميل سلة المهملات حالياً.",
+    "trash_restore": "استعادة",
+    "trash_restore_error": "تعذرت استعادة هذا المنتج.",
+    "trash_subtitle": "منتجات محذوفة من مخزون الويب أو الجوال.",
+    "trash_title": "سلة مهملات المخزون"
+  },
+  "admin_app_updates": {
+    "eyebrow": "تطبيق الجوال",
+    "nav_label": "تحديثات الجوال",
+    "title": "تحديثات التطبيق",
+    "description": "عند فتح التطبيق، يقارن نسخته المثبتة بالنسخة المتوفرة في المتجر. يرسل هذا الإجراء إشعاراً فورياً إلى الأجهزة المسجلة للمنصة المحددة.",
+    "platform": "المنصة",
+    "android": "Android",
+    "ios": "iOS",
+    "notification_title": "عنوان الإشعار",
+    "message": "الرسالة",
+    "sending": "جارٍ الإرسال…",
+    "send": "إرسال الإشعار",
+    "accepted": "تم قبول {{accepted}} إشعار(ات) من خدمة الإشعارات الفورية من أصل {{unique}} تثبيت(ات).",
+    "failed": "تم رفض {{count}} إشعار(ات).",
+    "send_error": "تعذّر إرسال الإشعار.",
+    "announce_title": "طرح نسخة جديدة",
+    "announce_description": "تظهر نافذة التحديث تلقائياً: تتحقق التطبيقات بدءاً من 1.0.26 من المتجر، ويكتشف الخادم أحدث نسخة للإصدارات الأقدم. إذا لم يكتشف النظام نسخة بعد، أعلن عنها هنا: فسيعرض كل جهاز يعمل بإصدار أقدم النافذة عند فتح التطبيق في المرة القادمة.",
+    "detected_store": "تم الاكتشاف تلقائياً: {{version}} (App Store)",
+    "detected_devices": "تم الاكتشاف تلقائياً: {{version}} (مفتوح على {{count}} جهاز)",
+    "detected_none": "لم يُكتشف بعد (يلزم {{count}} أجهزة على الأقل خارج الفريق)",
+    "announce_current": "إعلان يدوي: {{version}}",
+    "announce_none": "لا يوجد إعلان يدوي",
+    "announce_withdraw": "سحب",
+    "announce_version": "نسخة جديدة",
+    "announce_message": "رسالة النافذة (اختياري)",
+    "announce_message_placeholder": "يتوفر إصدار جديد من Stockman في متجر التطبيقات.",
+    "announce_message_hint": "إذا تُركت فارغة، فستظهر الرسالة الافتراضية. الرسالة مشتركة بين Android وiOS.",
+    "announce_send": "عرض نافذة التحديث",
+    "announce_sending": "جارٍ الحفظ…",
+    "announce_done": "تم الإعلان عن الإصدار {{version}}: ستعرض الأجهزة الأقدم النافذة عند فتح التطبيق في المرة القادمة.",
+    "announce_error": "تعذّر حفظ الإعلان.",
+    "announce_current_required": "إعلان يدوي: {{version}} (إلزامي)",
+    "announce_required": "تحديث إلزامي",
+    "announce_required_hint": "تعرض الأجهزة ذات الإصدار الأقدم شاشة حجب تحتوي على زر «تحديث» فقط: ويبقى التطبيق غير متاح حتى تثبيت التحديث. لا تحدّد هذا الخيار إلا عندما يصبح الإصدار متاحاً للجميع في المتجر (بعد انتهاء الطرح التدريجي)."
+  },
+  "planner": {
+    "discover_enterprise": "اكتشف Enterprise",
+    "saving": "جارٍ الحفظ...",
+    "filter_all": "الكل",
+    "completed_items": "مكتملة",
+    "filter_completed": "مكتملة",
+    "status_completed": "مكتملة",
+    "channel_in_app": "داخل التطبيق",
+    "filter_active": "نشط",
+    "status_active": "نشط",
+    "title": "الملاحظات والتقويم والتذكيرات",
+    "channels_title": "قنوات التذكير",
+    "badge": "التنظيم الشخصي",
+    "subtitle": "أنشئ ملاحظات شخصية وجدول التذكيرات وراجعها في تقويم شهري.",
+    "subtitle_short": "اضغط على تاريخ لإنشاء تذكير أو أضف ملاحظة شخصية سريعة في ثوانٍ.",
+    "new_item": "عنصر جديد",
+    "new_note": "ملاحظة جديدة",
+    "new_reminder": "تذكير جديد",
+    "active_items": "العناصر النشطة",
+    "due_today": "مستحق اليوم",
+    "calendar_title": "تقويم التذكيرات",
+    "calendar_hint": "اضغط على يوم لتحضير تذكير مباشرة في ذلك التاريخ.",
+    "reminders_section": "تذكيرات هذا الشهر",
+    "reminders_section_hint": "تبقى جميع التذكيرات المؤرخة للشهر المحدد مرئية هنا.",
+    "notes_section": "الملاحظات",
+    "notes_section_hint": "احتفظ بملاحظاتك الشخصية غير المؤرخة هنا.",
+    "tap_to_add": "إضافة",
+    "more_items_count": "+{{count}} إضافية",
+    "clear_day_filter": "مسح تصفية اليوم",
+    "empty_title": "لا توجد ملاحظات في هذا العرض",
+    "empty_desc": "أضف ملاحظة أو تذكيراً لبدء تنظيم متابعتك الشخصية داخل Stockman.",
+    "no_reminder": "لا يوجد تذكير",
+    "no_reminders_this_month": "لا يوجد أي تذكير مخطط لهذا الشهر وفق التصفية الحالية.",
+    "no_notes_yet": "لا توجد ملاحظات شخصية بعد.",
+    "channel_push": "إشعار فوري",
+    "channel_email": "البريد الإلكتروني",
+    "edit_item": "تعديل العنصر",
+    "untitled_item": "تذكير بدون عنوان",
+    "untitled_note": "ملاحظة بدون عنوان",
+    "updated_label": "آخر تحديث: {{value}}",
+    "title_optional": "عنوان اختياري",
+    "title_placeholder": "أضف عنواناً إذا كان يساعدك على تمييز هذا العنصر لاحقاً",
+    "note_or_action": "ملاحظة أو إجراء للتذكّر",
+    "content_placeholder": "اكتب ملاحظتك أو تذكيرك أو السياق المفيد...",
+    "date_placeholder": "YYYY-MM-DD",
+    "time_placeholder": "HH:MM",
+    "selected_date": "التاريخ المحدد",
+    "choose_date": "اختر تاريخاً",
+    "date_picker_hint": "اختر يوماً، ثم عد لكتابة تذكيرك.",
+    "time_title": "وقت التذكير",
+    "reminder_toggle_title": "إضافة تذكير",
+    "add_reminder": "إضافة تذكير",
+    "reminder_enabled_hint": "سيتم إرسال هذا التذكير في التاريخ والوقت المحددين.",
+    "reminder_disabled_hint": "اتركه معطلاً للاحتفاظ بملاحظة شخصية بسيطة.",
+    "reminder_enabled": "التذكير مفعّل",
+    "composer_hint_reminder": "تم تحديد التاريخ بالفعل. أضف ملاحظتك ثم اختر الوقت.",
+    "composer_hint_note": "اكتب ملاحظة حرة. يمكنك إضافة تذكير لها لاحقاً إذا لزم الأمر.",
+    "content_required": "أدخل ملاحظة أو تذكيراً على الأقل.",
+    "title_required": "العنوان مطلوب.",
+    "save_error": "تعذّر حفظ هذا العنصر حالياً.",
+    "delete_error": "تعذّر حذف هذا العنصر حالياً.",
+    "load_error": "تعذّر تحميل ملاحظاتك وتذكيراتك حالياً.",
+    "enterprise_only_title": "وحدة حصرية لـ Enterprise",
+    "enterprise_only_desc": "قم بالترقية إلى Enterprise لاستخدام الملاحظات الشخصية والتقويم والتذكيرات داخل Stockman."
+  },
+  "home": {
+    "login": {
+      "create_account_link": "إنشاء حساب Enterprise الخاص بي",
+      "title": "تسجيل الدخول",
+      "btn_login": "تسجيل الدخول",
+      "open_mobile": "فتح تطبيق الجوال",
+      "subtitle": "الدخول إلى مساحة عملك الاحترافية Enterprise",
+      "email_label": "البريد الإلكتروني المهني",
+      "email_placeholder": "name@store.com",
+      "password_label": "كلمة المرور",
+      "forgot_password": "نسيتها؟",
+      "btn_loading": "جارٍ تسجيل الدخول...",
+      "or_continue": "أو المتابعة عبر",
+      "continue_google": "Google",
+      "social_error": "فشل تسجيل الدخول الاجتماعي.",
+      "create_account": "هل تحتاج إلى حساب ويب Enterprise؟",
+      "compare_plans": "مقارنة الباقات"
+    },
+    "business_groups": {
+      "restauration": {
+        "title": "المطاعم والأغذية",
+        "description": "المطاعم والمخابز ومتعهدو الطعام والأنشطة الغذائية ذات الخدمة أو الإنتاج الخفيف."
+      },
+      "production": {
+        "title": "الإنتاج",
+        "description": "الخياطة وصناعة الصابون والنجارة والطباعة والحرف والورش."
+      },
+      "commerce": {
+        "title": "التجزئة",
+        "description": "البقالة والسوبرماركت والصيدلية ومحلات الأدوات والأزياء والإلكترونيات والبيع بالجملة."
+      }
+    },
+    "modules": {
+      "settings": {
+        "name": "الإعدادات",
+        "tagline": "تخصيص كامل",
+        "f1": "مواقع المخزون: الممر أ، غرفة التخزين، المستودع…",
+        "f2": "متعدد المحطات لكل متجر: الصندوق 1، خدمة السيارات…",
+        "f3": "تخصيص الإيصال (الشعار، الترويسة، التذييل)",
+        "f4": "العملة لكل متجر (XOF، EUR، USD، GHS…)",
+        "f5": "قواعد التذكير والإشعارات التلقائية"
+      },
+      "dashboard": {
+        "name": "لوحة التحكم",
+        "tagline": "إدارة في الوقت الفعلي",
+        "f1": "مؤشرات فورية: الإيرادات، المبيعات، صافي الهامش",
+        "f2": "رسوم بيانية للإيرادات: 7 أيام / 30 يوماً / 90 يوماً",
+        "f3": "تنبيهات انخفاض المخزون وانتهاء الصلاحية بنظرة سريعة",
+        "f4": "ملخص يومي بالذكاء الاصطناعي لنشاطك",
+        "f5": "مقارنة تلقائية بين الفترات"
+      },
+      "inventory": {
+        "name": "المخزون",
+        "tagline": "إدارة متكاملة للمخزون",
+        "f1": "استيراد جماعي عبر CSV أو Excel",
+        "f2": "ماسح باركود مدمج في المتصفح",
+        "f3": "تصفية حسب الموقع والفئة والمورّد",
+        "f4": "إدارة الدفعات والأرقام التسلسلية وتواريخ الصلاحية",
+        "f5": "جرد محاسبي وعدّ فعلي موجّه",
+        "f6": "تحليل ABC (تصنيف المنتجات A/B/C)"
+      },
+      "pos": {
+        "name": "نقطة البيع POS (الصندوق)",
+        "tagline": "نقطة بيع احترافية",
+        "f1": "واجهة دفع سريعة مع البحث عن المنتجات",
+        "f2": "خصومات بنسبة % أو مبلغ ثابت، متحقق منها على الخادم",
+        "f3": "مدفوعات مقسمة: نقداً + جوال + بطاقة",
+        "f4": "متعدد المحطات: الصندوق 1، الصندوق 2… قابل للاختيار",
+        "f5": "المرتجعات مع إنشاء إشعار دائن",
+        "f6": "إيصالات مخصصة: الشعار، الاسم، رسالة التذييل"
+      },
+      "accounting": {
+        "name": "المحاسبة",
+        "tagline": "المالية والتقارير المتقدمة",
+        "f1": "قائمة الدخل (الأرباح والخسائر): الإيرادات، التكاليف، الربح",
+        "f2": "إدارة المصاريف حسب الفئة مع التعديل",
+        "f3": "قيمة المخزون بسعر التكلفة وسعر البيع",
+        "f4": "التبويبات: المدفوعات، الخسائر/الهدر، الرسوم",
+        "f5": "ترتيب المنتجات الأكثر ربحية",
+        "f6": "تصدير CSV للبيانات المالية المصفّاة"
+      },
+      "crm": {
+        "name": "CRM",
+        "tagline": "الولاء والتسويق",
+        "f1": "تصنيف تلقائي برونزي / فضي / ذهبي",
+        "f2": "تنبيه أعياد ميلاد العملاء (خلال 7 أيام قادمة)",
+        "f3": "سجل مشتريات كامل لكل عميل",
+        "f4": "لوحة التحكم: متوسط السلة، العملاء غير النشطين",
+        "f5": "حملات الولاء وبرامج النقاط",
+        "f6": "تصدير قائمة العملاء إلى CSV (حسب عوامل التصفية النشطة)"
+      },
+      "orders": {
+        "name": "الطلبات",
+        "tagline": "إعادة تزويد ذكية",
+        "f1": "إنشاء أوامر شراء للموردين",
+        "f2": "اقتراحات إعادة التزويد التلقائية",
+        "f3": "تتبع الحالة: مسودة ← مرسل ← مستلم",
+        "f4": "استلام جزئي مع تحديث تلقائي للمخزون",
+        "f5": "سجل الطلبات مع ملف PDF قابل للتنزيل"
+      },
+      "suppliers": {
+        "name": "الموردون",
+        "tagline": "بوابة مخصصة للمورّد",
+        "f1": "ملف مورّد متكامل (جهة الاتصال، الشروط)",
+        "f2": "بوابة ويب آمنة لكل مورّد",
+        "f3": "الاطلاع على الكتالوج وأسعار المورّد",
+        "f4": "سجل المراسلات والمستندات المشتركة",
+        "f5": "تكامل مباشر مع الطلبات"
+      },
+      "alerts": {
+        "name": "التنبيهات",
+        "tagline": "مراقبة استباقية",
+        "f1": "تنبيهات انخفاض المخزون القابلة للضبط لكل منتج",
+        "f2": "تنبيهات انتهاء الصلاحية: قبل 7 أيام، 14 يوماً، 30 يوماً",
+        "f3": "سجل التنبيهات بتاريخ كامل",
+        "f4": "عتبات قابلة للتخصيص لكل صنف أو فئة",
+        "f5": "إشعارات فورية على الجوال (Pro + Enterprise)"
+      },
+      "staff": {
+        "name": "الفريق",
+        "tagline": "إدارة الموظفين والأدوار",
+        "f1": "6 وحدات صلاحيات دقيقة (بدون / قراءة / كتابة)",
+        "f2": "قوالب الأدوار: أمين صندوق، محاسب، مدير…",
+        "f3": "التفويض: يمكن للمدير إدارة الفريق",
+        "f4": "منع تصعيد الصلاحيات: لا يمكن إنشاء مشرف عام",
+        "f5": "سجل تدقيق كامل لجميع إجراءات الفريق"
+      },
+      "multi_stores": {
+        "name": "تعدد المتاجر",
+        "tagline": "رؤية موحدة وتحويلات",
+        "f1": "لوحة تحكم موحدة: إجمالي الإيرادات لجميع المتاجر",
+        "f2": "جدول مقارنة الأداء حسب المتجر",
+        "f3": "تحويل المخزون بين المتاجر بنقرة واحدة",
+        "f4": "إعدادات فردية لكل متجر (العملة، الإيصال)",
+        "f5": "التبديل بين المتاجر فوراً",
+        "f6": "متاجر غير محدودة (مقابل 1 في Starter و2 في Pro)"
+      },
+      "history": {
+        "name": "السجل والتحليل",
+        "tagline": "تتبع كامل للأثر",
+        "f1": "سجل كامل لحركات المخزون",
+        "f2": "تحليل ABC: ركّز جهودك على منتجات الفئة A",
+        "f3": "تقرير الخسائر وتعديلات الجرد",
+        "f4": "تصفية متقدمة: التاريخ، المنتج، الموظف، المتجر",
+        "f5": "تصدير كامل للتدقيق المحاسبي"
+      }
+    },
+    "recovery": {
+      "badge": "وصول محدود",
+      "title": "اشتراكك في {{plan}} يتطلب الانتباه",
+      "desc": "تبقى بياناتك آمنة ويمكنك تسوية اشتراكك دون فقدان عملك. تم تقييد الوصول الكامل إلى لوحة الإدارة مؤقتاً حتى تسوية الدفع.",
+      "phase": "المرحلة",
+      "grace_end": "تنتهي فترة السماح في",
+      "read_only": "للقراءة فقط بعد",
+      "can_do": "ما لا يزال بإمكانك فعله الآن",
+      "can_do_1": "عرض اشتراكك وإعادة تشغيل الدفع",
+      "can_do_2": "الاحتفاظ ببياناتك وارتباطك بالشركة",
+      "can_do_3": "التواصل مع الدعم أو مسؤول الفوترة عند الحاجة",
+      "cta_regularize": "تسوية الاشتراك",
+      "cta_logout": "تسجيل الخروج"
+    },
+    "upsell": {
+      "badge": "الباقة الحالية: {{plan}} — وصول عبر الجوال فقط",
+      "h1": "لوحة إدارتك الاحترافية،",
+      "h1_gradient": "متاحة في أي مكان على الويب",
+      "subtitle": "تفتح باقة Enterprise تطبيق الويب الكامل من Stockman — 12 وحدة قوية لإدارة متجرك أو مطعمك من أي حاسوب أو جهاز لوحي أو شاشة.",
+      "mobile_note_title": "تبقى Starter وPro على الجوال",
+      "mobile_note_desc": "واصل إدارة متاجرك من تطبيق الجوال. انتقل إلى Enterprise عندما تحتاج إلى لوحة الإدارة على الويب والتحليلات المتقدمة وإدارة المتاجر المتعددة.",
+      "cta_mobile": "فتح تطبيق الجوال",
+      "cta_upgrade": "الانتقال إلى Enterprise الآن",
+      "cta_logout": "تسجيل الخروج",
+      "modules_eyebrow": "ما ينتظرك",
+      "modules_title": "12 وحدة احترافية مشمولة",
+      "modules_subtitle": "كل وحدة مصممة للمتاجر والمطاعم التي تريد المضي قدماً.",
+      "compare_eyebrow": "مقارنة الباقات",
+      "compare_title": "كل شيء مشمول",
+      "cta_final_title": "هل أنت مستعد للارتقاء؟",
+      "cta_final_desc": "انضم إلى المتاجر والمطاعم التي تستخدم لوحة إدارة Enterprise لتنظيم عملياتها وفريقها وخدمتها بشكل أفضل.",
+      "cta_final_btn": "عرض أسعار Enterprise",
+      "mobile_remains": "يبقى تطبيق الجوال {{plan}} متاحاً لك في هذه الأثناء."
+    },
+    "limited_access": {
+      "title": "وصول محدود إلى الويب",
+      "desc": "حسابك Enterprise مرتبط بالشركة، لكن لم تُعيّن لك أي وحدة ويب بعد. اطلب من مسؤول العمليات أو الفوترة تحديث صلاحياتك."
+    },
+    "brand": {
+      "h2": "Stockman للميدان،",
+      "h2_gradient": "بإتقان وتحسين كامل.",
+      "subtitle": "تُدار Starter وPro على الجوال. ويضيف Enterprise لوحة الإدارة على الويب للمتاجر والمطاعم والمخابز وتجار الجملة وشركات الإنتاج.",
+      "business_label": "القطاعات المدعومة",
+      "mobile_note": "يغطي تطبيق الجوال العمليات الميدانية اليومية. ويخدم الويب لوحة إدارة Enterprise والتحليلات المتقدمة وإدارة المتاجر المتعددة.",
+      "feature_1": "لوحة تحكم معمقة",
+      "feature_2": "تحليلات وتوقعات الذكاء الاصطناعي",
+      "feature_3": "المبيعات وCRM مدمجان",
+      "feature_4": "آمن ومتزامن"
+    },
+    "ai_assistant": "مساعد الذكاء الاصطناعي",
+    "compare": {
+      "col_feature": "الميزة",
+      "current_plan": "الباقة الحالية",
+      "recommended": "موصى به",
+      "f_mobile_app": "تطبيق الجوال الكامل",
+      "f_stores": "المتاجر",
+      "f_users": "المستخدمون / الموظفون",
+      "f_team": "إدارة الفريق والصلاحيات",
+      "f_ai": "الذكاء الاصطناعي (مساعد Stockman)",
+      "f_push": "تنبيهات فورية لانخفاض المخزون",
+      "f_web": "تطبيق لوحة الإدارة على الويب",
+      "f_dashboard": "لوحة التحكم والتقارير على الويب",
+      "f_pos": "نقطة بيع POS على الويب متعددة المحطات",
+      "f_pl": "محاسبة الأرباح والخسائر على الويب",
+      "f_crm": "نظام CRM متقدم على الويب وأعياد الميلاد",
+      "f_orders": "طلبات الموردين على الويب",
+      "f_multi": "رؤية موحدة لعدة متاجر",
+      "f_transfers": "تحويلات المخزون بين المتاجر",
+      "f_audit": "سجل تدقيق الإجراءات",
+      "f_locations": "مواقع المخزون (ويب)",
+      "unlimited": "غير محدود",
+      "limited": "محدود"
+    }
+  },
+  "demo_lead": {
+    "contact_placeholder": "you@company.com",
+    "saving": "جارٍ الحفظ...",
+    "badge": "نسخة تجريبية قيد التشغيل",
+    "title": "واصل الاستكشاف، واترك فقط وسيلة تواصل",
+    "description": "نسختك التجريبية نشطة بالفعل. أضف بريدك الإلكتروني إذا أردت أن يتابع فريقنا معك بعد الفترة التجريبية. هذا غير مطلوب لمواصلة استكشاف Stockman.",
+    "default_label": "تجربة Stockman",
+    "expires_at": "تنتهي في {{value}}",
+    "contact_label": "بريد المتابعة الإلكتروني",
+    "later": "لاحقاً",
+    "save": "حفظ بريدي الإلكتروني",
+    "required": "أضف بريدك الإلكتروني ليتمكن فريقنا من المتابعة معك.",
+    "save_error": "تعذّر حفظ بريدك الإلكتروني حالياً.",
+    "not_available": "غير متاح"
+  },
+  "support": {
+    "messageLabel": "الرسالة",
+    "newTicket": "جديد",
+    "statusOpen": "قيد الانتظار",
+    "title": "الدعم",
+    "myTickets": "تذاكري",
+    "noTickets": "لا توجد تذاكر بعد",
+    "createFirst": "إنشاء تذكرة",
+    "subjectLabel": "الموضوع",
+    "subjectPlaceholder": "مثلاً: مشكلة طباعة، اقتراح...",
+    "messagePlaceholder": "صف مشكلتك بالتفصيل...",
+    "send": "إرسال",
+    "createError": "خطأ في إنشاء التذكرة.",
+    "replyError": "خطأ في إرسال الرد.",
+    "replyPlaceholder": "ردك...",
+    "statusPending": "تم الرد",
+    "statusClosed": "مغلقة",
+    "replied": "تم استلام الرد",
+    "you": "أنت",
+    "back": "رجوع",
+    "remoteBtn": "طلب مساعدة عن بُعد",
+    "remoteDesc": "أنشئ طلب دعم يتضمن حسابك وباقتك والواجهة الحالية.",
+    "remoteSubject": "طلب مساعدة عن بُعد",
+    "remoteMessage": "طلب مساعدة عن بُعد.\nالاسم: {{name}}\nالبريد الإلكتروني: {{email}}\nمعرّف المستخدم: {{id}}\nالباقة: {{plan}}\nالواجهة: {{surface}}\nالحاجة: مساعدة في الإعداد أو تشخيص.",
+    "remoteSuccess": "تم إرسال الطلب. سيرد فريق الدعم بالخطوات التالية."
+  },
+  "production": {
+    "status_cancelled": "ملغى",
+    "status_completed": "مكتملة",
+    "status_planned": "مخطط له",
+    "status_in_progress": "قيد التنفيذ"
+  },
+  "inventory_counting": {
+    "pending": "قيد الانتظار",
+    "title": "الجرد الدوري",
+    "subtitle": "فحوصات عشوائية لضمان دقة مخزونك.",
+    "generate_tasks": "إنشاء مهام اليوم",
+    "analyzing": "جارٍ تحليل المخزون...",
+    "all_done": "كل شيء محدث!",
+    "all_done_desc": "تم إكمال جميع مهام الجرد. عد غداً أو أنشئ مهاماً جديدة.",
+    "restart_cycle": "إعادة بدء دورة",
+    "expected_qty": "الكمية المتوقعة",
+    "submit_count": "إدخال العدّ",
+    "enter_count": "أدخل الكمية الفعلية المعدودة (المتوقعة: {{expected}}):"
+  },
+  "projects": {
+    "corps_autre": "أخرى",
+    "corps_gros_oeuvre": "الأشغال الكبرى",
+    "corps_plomberie": "السباكة",
+    "corps_electricite": "الكهرباء",
+    "corps_peinture": "الدهان",
+    "corps_carrelage": "التبليط",
+    "corps_menuiserie": "النجارة",
+    "corps_toiture": "الأسقف",
+    "corps_ferronnerie": "الحدادة",
+    "corps_etancheite": "العزل المائي",
+    "tab_quotes": "عروض الأسعار",
+    "tab_journal": "السجل اليومي",
+    "tab_subcontractors": "المقاولون الفرعيون",
+    "tab_planning": "التخطيط"
+  },
+  "ai_connections": {
+    "intro_cards": "اربط مساعد الذكاء الاصطناعي الذي تستخدمه بالفعل. سيعمل على متجر واحد فقط بالصلاحيات التي تختارها. لا تتم مشاركة أي كلمة مرور أو مفتاح دفع معه، ويمكنك فصله في أي وقت.",
+    "closed_note_cards": "ربط الذكاء الاصطناعي غير متاح بعد على Stockman: سيتم تفعيل أزرار الربط بعد اختبارات الإنتاج.",
+    "connected": "متصل",
+    "not_connected": "غير متصل",
+    "connect": "ربط",
+    "connect_another": "ربط متجر آخر",
+    "disconnect": "فصل الاتصال",
+    "disconnect_title": "فصل {{client}}؟",
+    "disconnected": "تم فصل اتصال الذكاء الاصطناعي.",
+    "permissions": "الصلاحيات: {{list}}",
+    "permissions_label": "الصلاحيات",
+    "claude_use": "اطلب من Claude الاطلاع على منتجاتك ومخزونك ومبيعاتك وتجهيز تعديلاتك.",
+    "chatgpt_use": "اطلب من ChatGPT الاطلاع على منتجاتك ومخزونك ومبيعاتك وتجهيز تعديلاتك.",
+    "other_name": "ذكاء اصطناعي آخر",
+    "other_use": "لمساعد ذكاء اصطناعي آخر، أو إذا طلب منك الشخص الذي يساعدك العنوان التقني.",
+    "claude_step1": "استخدم الزر أدناه: سننسخ عنوان Stockman ونفتح Claude. في Claude، اختر Add ثم Custom connector.",
+    "claude_step2": "الصق العنوان، وسمّ الموصّل «Stockman»، واحتفظ بالإعدادات التي اكتشفها Claude (إذا سأل Claude عن كيفية التعريف بنفسه، اختر «Register automatically»)، ثم اضغط Add وConnect.",
+    "claude_step3": "يفتح Stockman: اختر متجرك والصلاحيات الممنوحة، ثم صرّح بالوصول. عد إلى هنا وستظهر بطاقة Claude بحالة «متصل».",
+    "claude_note": "حساب Claude المجاني: موصّل مخصص واحد فقط. حساب Team أو Enterprise: يجب على مالك المؤسسة إضافة Stockman أولاً، وبعدها يمكنك الربط.",
+    "chatgpt_step1": "استخدم الزر أدناه: سننسخ عنوان Stockman ونفتح ChatGPT على الويب. افتح Plugins، ثم اختر +، ثم «Add custom MCP server».",
+    "chatgpt_step2": "سمّه «Stockman»، والصق العنوان في «Server URL»، وأبقِ على تسجيل الدخول بحساب Stockman الخاص بك (OAuth)، واقبل تحذير ChatGPT، ثم «Create as a plugin».",
+    "chatgpt_step3": "يفتح Stockman: اختر متجرك والصلاحيات الممنوحة، ثم صرّح بالوصول. عد إلى هنا وستظهر بطاقة ChatGPT بحالة «متصل».",
+    "chatgpt_note": "يقبل ChatGPT هذا الربط على الويب فقط، وليس في تطبيق الجوال. وحسب حسابك في ChatGPT قد يكون للقراءة فقط (Pro) أو مقصوراً على المسؤولين (Business, Enterprise)؛ إذا لم يظهر خيار «Add custom MCP server» فحسابك لا يسمح بذلك.",
+    "other_step": "أعطِ العنوان أدناه لمساعد الذكاء الاصطناعي الخاص بك. سيوجهك إلى Stockman لاختيار متجر والصلاحيات الممنوحة.",
+    "guide_open_claude": "نسخ العنوان وفتح Claude",
+    "guide_open_chatgpt": "نسخ العنوان وفتح ChatGPT",
+    "copied_open": "تم نسخ عنوان Stockman: الصقه في الصفحة التي ستُفتح.",
+    "advanced_address": "عنوان الموصّل (للمستخدمين المتقدمين)",
+    "api_note": "واجهة API مكافئة للمساعدات التي لا تدعم MCP: ‏GET /api/ai-connector/tools وPOST /api/ai-connector/tools/{tool}، بنفس حساب Stockman المصرّح له.",
+    "refresh_after": "تم، التحقق من الاتصال",
+    "revoked_list": "الاتصالات المفصولة",
+    "title": "اتصالات الذكاء الاصطناعي",
+    "description": "اسمح لـ Claude أو لأي عميل ذكاء اصطناعي آخر بالعمل على متجر واحد فقط، بصلاحيات منفصلة للقراءة والكتابة.",
+    "action_hint": "يمكن إلغاء الصلاحية فوراً في أي وقت.",
+    "loading": "جارٍ تحميل اتصالات الذكاء الاصطناعي…",
+    "load_error": "اتصالات الذكاء الاصطناعي غير متوفرة حالياً.",
+    "retry": "حاول مجدداً",
+    "open": "الموصّل مفتوح من قِبل Stockman",
+    "closed": "لم يُفتح الموصّل من قِبل Stockman بعد",
+    "intro": "أعطِ هذا العنوان لعميل الذكاء الاصطناعي الخاص بك، مثل Claude. سيطلب منك اختيار متجر والصلاحيات الممنوحة. لا تتم مشاركة أي كلمة مرور أو مفتاح دفع معه.",
+    "copy": "نسخ",
+    "copied": "تم نسخ عنوان الموصّل.",
+    "copy_error": "فشل النسخ: حدّد العنوان يدوياً.",
+    "closed_note": "العنوان جاهز، لكن لا يمكن لأي عميل ذكاء اصطناعي الاتصال بعد. سيفتحه Stockman بعد اختبارات الإنتاج.",
+    "connections": "الاتصالات الممنوحة",
+    "none": "لا يوجد أي عميل ذكاء اصطناعي متصل بمتجرك.",
+    "active": "نشط",
+    "revoked_status": "ملغى الصلاحية",
+    "created": "أُنشئ في {{date}}",
+    "last_used": "آخر استدعاء: {{date}}",
+    "this_store": "هذا المتجر",
+    "revoke": "إلغاء الصلاحية",
+    "revoke_title": "إلغاء صلاحية اتصال الذكاء الاصطناعي هذا؟",
+    "revoke_message": "لن يتمكن {{client}} بعد الآن من الوصول إلى {{store}}. يسري الإلغاء فوراً.",
+    "revoked": "تم إلغاء صلاحية اتصال الذكاء الاصطناعي.",
+    "revoke_error": "فشل إلغاء الصلاحية.",
+    "activity": "أحدث الاستدعاءات",
+    "no_activity": "لا توجد استدعاءات بعد.",
+    "write": "كتابة",
+    "success": "ناجح",
+    "denied": "مرفوض",
+    "failed": "فشل",
+    "login_title": "تسجيل الدخول إلى Stockman",
+    "login_text": "سجّل الدخول بحساب مالك المتجر أو المسؤول. ستعود بعد ذلك إلى طلب التصريح هذا.",
+    "login": "تسجيل الدخول",
+    "consent_title": "التصريح لعميل ذكاء اصطناعي",
+    "consent_load_error": "تعذرت قراءة طلب التصريح.",
+    "consent_error": "فشل التصريح.",
+    "client": "عميل ذكاء اصطناعي",
+    "consent_heading": "{{client}} يطلب الوصول إلى متجرك",
+    "consent_intro": "اختر المتجر والصلاحيات الممنوحة. يمكنك إلغاء هذا الاتصال في أي وقت من الإعدادات، الأمان، اتصالات الذكاء الاصطناعي. لن تتم مشاركة أي كلمة مرور أو مفتاح دفع.",
+    "store": "المتجر المصرّح له",
+    "scopes": "الصلاحيات المطلوبة",
+    "write_scope": "كتابة: يجب على عميل الذكاء الاصطناعي طلب تأكيدك قبل كل تعديل.",
+    "read_scope": "قراءة فقط.",
+    "unavailable_scope": "غير متاح لهذا المتجر.",
+    "refuse": "رفض",
+    "authorize": "تصريح",
+    "redirect_note": "بعد اختيارك، سيتم توجيهك إلى: {{url}}"
+  },
+  "stripe_connect": {
+    "disconnect_confirm": "فصل الاتصال",
+    "retry": "حاول مجدداً",
+    "title": "المدفوعات عبر الإنترنت (Stripe)",
+    "intro": "يدفع عملاؤك عبر الإنترنت على صفحة Stripe الآمنة. يُدفع المال مباشرة إلى حسابك في Stripe، ثم إلى حسابك البنكي: لا يحتفظ Stockman بهذه الأموال أبداً ولا يأخذ أي عمولة (0%).",
+    "refresh": "تحديث",
+    "loading": "جارٍ قراءة حالة الدفع عبر الإنترنت…",
+    "load_error": "تعذرت قراءة حالة الدفع عبر الإنترنت حالياً.",
+    "link_invalid": "لم يُرجع Stripe رابطاً آمناً. حاول مجدداً بعد لحظة.",
+    "popup_blocked": "حظر متصفحك فتح صفحة Stripe. اسمح بالنوافذ المنبثقة لهذا الموقع ثم حاول مجدداً.",
+    "link_error": "تعذّر فتح صفحة Stripe حالياً.",
+    "enabled_notice": "أصبح الدفع عبر الإنترنت متاحاً الآن لعملائك.",
+    "disabled_notice": "لم يعد الدفع عبر الإنترنت متاحاً لعملائك.",
+    "enabled_error": "تعذّر تغيير هذا الإعداد حالياً.",
+    "disconnect_title": "فصل Stripe؟",
+    "disconnect_message": "سيختفي الدفع عبر الإنترنت من متجرك ولن يتمكن عملاؤك من الدفع عبر الإنترنت بعد الآن. يبقى حسابك في Stripe وأموالك وسجلك لدى Stripe، وتظل الطلبات المدفوعة مسبقاً قابلة للاسترداد من Stockman. يمكنك إعادة ربط الحساب نفسه لاحقاً.",
+    "disconnected_notice": "تم فصل Stripe: لم يعد الدفع عبر الإنترنت متاحاً في متجرك.",
+    "disconnect_error": "تعذّر فصل Stripe حالياً.",
+    "connect": "ربط Stripe",
+    "reconnect": "إعادة ربط حسابي في Stripe",
+    "continue_onboarding": "متابعة التسجيل في Stripe",
+    "dashboard": "فتح لوحة تحكم Stripe الخاصة بي",
+    "disconnect": "فصل Stripe",
+    "test_mode": "وضع الاختبار",
+    "test_pilot_note": "الوضع التجريبي: اتصال بوضع الاختبار في Stripe فقط، لا يمكن تحصيل أي دفع حقيقي.",
+    "test_pilot_not_configured_title": "الوضع التجريبي: مفتاح اختبار Stripe مفقود",
+    "state_test_pilot_not_configured": "الوضع التجريبي: مفتاح اختبار Stripe مفقود",
+    "test_pilot_not_configured_text": "هذا المتجر مصرّح له بالبرنامج التجريبي لاختبار Stripe، لكن مفتاح اختبار Stripe غير مهيأ بعد على خادم Stockman. تواصل مع Stockman: لن يكون أي دفع حقيقي ممكناً في الوضع التجريبي.",
+    "state_test_pilot_not_configured_desc": "هذا المتجر مصرّح له بالبرنامج التجريبي لاختبار Stripe، لكن مفتاح اختبار Stripe غير مهيأ بعد على خادم Stockman. تواصل مع Stockman: لن يكون أي دفع حقيقي ممكناً في الوضع التجريبي.",
+    "state_test_pilot_account": "حساب اختبار Stripe (تجريبي)",
+    "state_test_pilot_account_desc": "حساب Stripe هذا هو حساب اختبار أُنشئ خلال المرحلة التجريبية: لا يمكنه تحصيل مدفوعات حقيقية. اربط حساب Stripe حقيقياً لتقديم الدفع عبر الإنترنت لعملائك.",
+    "state_live_account_exists": "يوجد حساب Stripe حقيقي مرتبط بالفعل",
+    "state_live_account_exists_desc": "يوجد بالفعل حساب Stripe حقيقي لهذا المتجر: لا يمكن للوضع التجريبي استبداله.",
+    "not_eligible_title": "الدفع عبر الإنترنت: المتاجر في منطقة اليورو وباليورو",
+    "not_eligible_text": "يتوفر الدفع عبر الإنترنت عبر Stripe للمتاجر الموجودة في منطقة اليورو والتي تفوتر باليورو. لا يستوفي متجرك هذه الشروط بعد؛ وتبقى وسائل الدفع الأخرى دون تغيير.",
+    "not_open_title": "الدفع عبر الإنترنت قادم قريباً",
+    "not_open_text": "لم يفتح Stockman الدفع عبر الإنترنت عبر Stripe بعد. لا يلزم أي إجراء من جانبك حالياً: سيتيح لك هذا القسم ربط حسابك فور فتحه.",
+    "closed_title": "حسابك في Stripe مغلق",
+    "closed_text": "أغلق Stripe هذا الحساب: لم يعد الدفع عبر الإنترنت متاحاً لعملائك. تواصل مع دعم Stockman قبل فتح حساب آخر.",
+    "rejected_title": "لا يستطيع Stripe تفعيل الدفع عبر الإنترنت لهذا الحساب",
+    "rejected_text": "بعد المراجعة، لا يسمح Stripe بالمدفوعات عبر الإنترنت على هذا الحساب. افتح لوحة تحكم Stripe لمعرفة السبب وإصلاحه إن أمكن.",
+    "active_title": "يمكن لعملائك الدفع عبر الإنترنت",
+    "active_text": "الدفع عبر الإنترنت متاح في متجرك. يحوّل Stripe المال مباشرة إلى حسابك البنكي وفق جدول التحويلات الخاص به.",
+    "active_no_payout_text": "الدفع عبر الإنترنت متاح في متجرك. التحويلات إلى حسابك البنكي غير مفعلة بعد: تحقق من لوحة تحكم Stripe.",
+    "paused_title": "الدفع عبر الإنترنت جاهز، لكنه غير معروض",
+    "paused_text": "يمكن لحسابك في Stripe تحصيل المدفوعات عبر الإنترنت، لكنك أزلت وسيلة الدفع هذه من متجرك. أعد تفعيلها متى شئت.",
+    "action_required_title": "ينتظر Stripe معلومات منك",
+    "action_required_count_text": "تبقّى {{count}} عنصر(عناصر) لإكماله لدى Stripe لتفعيل الدفع عبر الإنترنت أو الإبقاء عليه. واصل التسجيل لتقديمها.",
+    "action_required_text": "واصل التسجيل في Stripe لتقديم المعلومات المطلوبة وتفعيل الدفع عبر الإنترنت.",
+    "verification_title": "يتحقق Stripe من حسابك",
+    "verification_text": "تم إرسال تسجيلك: يتحقق Stripe من معلوماتك. عد إلى هنا بعد لحظة، فستتحدث الحالة تلقائياً.",
+    "incomplete_title": "أكمل تسجيلك في Stripe",
+    "incomplete_text": "تم إنشاء حسابك في Stripe، لكن التسجيل لم يكتمل: لن يُعرض الدفع عبر الإنترنت لعملائك إلا بعد تأكيد Stripe للتفعيل.",
+    "not_connected_title": "استلم المدفوعات عبر الإنترنت مباشرة إلى حسابك",
+    "not_connected_text": "اربط حساب Stripe Express في دقائق قليلة: سيدفع عملاؤك عبر الإنترنت على صفحة Stripe الآمنة، وسيذهب المال مباشرة إلى حسابك دون المرور عبر Stockman.",
+    "sync_error": "فشلت آخر مزامنة مع Stripe ({{error}}). قد تكون الحالة المعروضة قديمة؛ حدّث بعد لحظة.",
+    "last_synced": "آخر مزامنة مع Stripe: {{date}}",
+    "toggle_label": "إتاحة الدفع عبر الإنترنت في متجري",
+    "toggle_on_hint": "يرى عملاؤك الدفع عبر الإنترنت أولاً عند الطلب.",
+    "toggle_off_hint": "تتم إزالة الدفع عبر الإنترنت من متجرك؛ ويبقى حسابك في Stripe متصلاً.",
+    "money_title": "أين تذهب الأموال، ومن يدفع ماذا",
+    "money_direct": "تُدفع كل دفعة عبر الإنترنت مباشرة إلى حسابك في Stripe: لا يستلم Stockman هذه الأموال ولا يحتفظ بها ولا يحولها أبداً.",
+    "money_commission": "عمولة Stockman: 0%. تدفع فقط رسوم Stripe التي يقتطعها Stripe من متحصلاتك وفق تعريفاته الجارية.",
+    "money_responsibility": "تبقى أنت البائع: تظل المبالغ المستردة ونزاعات العملاء وضريبة القيمة المضافة والالتزامات القانونية لمبيعاتك على عاتقك. وتتم عمليات الاسترداد من الطلب داخل Stockman.",
+    "methods_title": "وسائل الدفع المتاحة لعملائك",
+    "methods_hint": "اختر الوسائل التي يراها عملاؤك في صفحة دفع Stripe. يقتطع Stripe رسوم كل وسيلة من متحصلاتك؛ ويأخذ Stockman 0%.",
+    "methods_summary": "المفعلة لعملائك: {{methods}}",
+    "group_essentials": "الأساسيات",
+    "group_deferred": "الدفع بالتقسيط أو المؤجل",
+    "group_bank": "التحويل البنكي والخصم المباشر",
+    "group_local": "الوسائل المحلية من بلدان أخرى",
+    "group_other": "وسائل أخرى",
+    "method_label_card": "بطاقة بنكية (Visa، Mastercard…)",
+    "method_label_cartes_bancaires": "Cartes Bancaires (شبكة CB الفرنسية)",
+    "method_help_card": "Visa وMastercard والبطاقات الدولية الأخرى.",
+    "method_help_cartes_bancaires": "الشبكة الفرنسية: تحمل معظم البطاقات الفرنسية كلاً من CB وVisa أو Mastercard، ويختار العميل الشبكة عند الدفع. لا يضمن Stripe رسوماً أقل لـ CB.",
+    "method_country": "البلد: {{country}}",
+    "open_dashboard_shop": "فتح مساحة Stripe الخاصة بي — {{shop}}",
+    "dashboard_choose_hint": "تعرض ترويسة Stripe اسم Stockman كمنصة: لكن هذه تظل مساحة متجرك. إذا طلب منك Stripe اختيار حساب، فاختر متجرك وليس Stockman.",
+    "methods_loading": "جارٍ تحميل وسائل الدفع الخاصة بك…",
+    "methods_error": "تعذّر تحميل وسائل الدفع الخاصة بك حالياً.",
+    "methods_save_error": "تعذّر تغيير وسيلة الدفع هذه حالياً.",
+    "method_enabled": "أصبحت وسيلة الدفع هذه متاحة الآن لعملائك.",
+    "method_disabled": "لم تعد وسيلة الدفع هذه متاحة لعملائك.",
+    "method_locked": "مضبوط على مستوى المنصة، ولا يمكن تغييره هنا.",
+    "method_platform_disabled": "معطّل من قِبل Stockman.",
+    "method_pending": "مفعّل، بانتظار تفعيل Stripe: لا يراه عملاؤك بعد.",
+    "method_warning_sepa_debit": "يستغرق التأكيد عدة أيام: لا يصبح الطلب «مدفوعاً» إلا بعد تأكيد Stripe، وقد يظل الخصم قابلاً للرفض لاحقاً. لا تشحن قبل التأكيد.",
+    "method_warning_klarna": "تكلّف Klarna أكثر بكثير من البطاقة: يقتطع Stripe رسومها من كل طلب. لا تفعّلها إلا إذا طلبها عملاؤك."
+  },
+  "staff": {
+    "module_pos": "🧾 المبيعات (POS)",
+    "module_stock": "📦 المخزون",
+    "role_stock": "📦 المخزون",
+    "module_accounting": "💼 المحاسبة",
+    "module_crm": "👥 العملاء (CRM)",
+    "module_suppliers": "🚚 الموردون",
+    "module_team": "🏪 إدارة الفريق",
+    "role_cashier": "🧾 أمين الصندوق",
+    "role_accountant": "💼 المحاسب",
+    "role_manager": "🏪 المدير",
+    "role_crm": "👥 CRM / العملاء",
+    "module_kitchen": "👨‍🍳 المطبخ / KDS",
+    "module_dashboard": "📊 لوحة التحكم"
+  },
+  "expiry": {
+    "title": "تنبيهات انتهاء الصلاحية",
+    "subtitle": "تجنّب الخسائر عبر تتبع تواريخ انتهاء صلاحية منتجاتك.",
+    "no_alerts": "لم يتم العثور على تنبيهات",
+    "all_good": "جميع منتجاتك محدثة وتواريخ انتهاء صلاحيتها بعيدة.",
+    "expired": "منتهي الصلاحية",
+    "days_remaining": "يتبقى {{count}} يوم",
+    "delete_alert": "حذف التنبيه",
+    "lot": "الدفعة",
+    "expiry_date": "تاريخ انتهاء الصلاحية",
+    "stock_quantity": "كمية المخزون",
+    "manage_withdrawal": "إدارة السحب"
+  },
+  "guide": {
+    "orders": {
+      "online_refund": "الاسترداد عبر Stripe",
+      "online_cancel_desc": "يحرر المخزون المحجوز لهذا الطلب. لا يمكن إلغاء طلب مدفوع عبر الإنترنت إلا بعد استرداد كامل المبلغ عبر Stripe.",
+      "online_refund_desc": "بالنسبة لطلب مدفوع عبر الإنترنت، استرد كل المبلغ أو جزءاً منه: يعود المال إلى وسيلة دفع العميل. يأتي تأكيد الدفع عبر الإنترنت من Stripe، وليس أبداً من إجراء يدوي."
+    }
+  },
+  "restaurant": {
+    "recipe_linked": "وصفة مرتبطة",
+    "station_label": "المحطة",
+    "walkin_order": "طلب كاونتر",
+    "covers": "الأشخاص",
+    "service_charge": "رسوم الخدمة",
+    "tables": {
+      "bill_requested": "تم طلب الفاتورة",
+      "subtitle": "المس طاولة لفتح طلبها أو استخدم إجراءات الصالة."
+    }
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "unread": "غير مقروء",
+    "markAllRead": "تحديد الكل كمقروء",
+    "empty": "لا توجد إشعارات"
+  },
+  "fiscal": {
+    "title": "سجل المبيعات",
+    "subtitle": "تُسجَّل كل عملية بيع وكل إلغاء بحيث لا يمكن تعديلهما: مرقّمة ومتسلسلة ومغلقة كل يوم وشهر وسنة.",
+    "entries": "القيود",
+    "cumulative": "المجموع التراكمي",
+    "last_entry": "آخر قيد",
+    "not_started": "يبدأ السجل مع عملية البيع القادمة.",
+    "verify": "التحقق من السلامة",
+    "verifying": "جارٍ التحقق…",
+    "verify_ok": "السجل سليم: تم التحقق من {{count}} قيد، ولم يُعثر على أي خلل.",
+    "verify_problems": "المشاكل المكتشفة: {{count}}",
+    "closures": "الإغلاقات",
+    "period_day": "الأيام",
+    "period_month": "الأشهر",
+    "period_year": "السنوات",
+    "no_closures": "لا توجد فترة مغلقة بعد. يظهر أول إغلاق في اليوم التالي لأول عملية بيع.",
+    "sales_count": "المبيعات: {{count}}",
+    "cancellations": "الإلغاءات: {{count}}",
+    "tax": "ضريبة القيمة المضافة",
+    "download": "الأرشيف",
+    "download_error": "تعذّر تنزيل الأرشيف.",
+    "load_error": "تعذّر تحميل السجل."
   }
 }

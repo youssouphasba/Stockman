@@ -400,7 +400,8 @@
     "title": "Accounting",
     "total_expenses": "Total Expenses",
     "total_expenses_kpi": "Total Expenses",
-    "total_revenue_kpi": "Total Revenue"
+    "total_revenue_kpi": "Total Revenue",
+    "new_category_placeholder": "New category..."
   },
   "activity": {
     "no_activity": "No activity recorded",
@@ -673,7 +674,8 @@
     "role_stock": "📦 Stock",
     "role_accountant": "💼 Accountant",
     "role_manager": "🏪 Manager",
-    "role_crm": "👥 CRM / Customers"
+    "role_crm": "👥 CRM / Customers",
+    "module_kitchen": "👨‍🍳 Kitchen / KDS"
   },
   "alerts": {
     "ai_anomaly_detection": "AI Anomaly Detection",
@@ -955,7 +957,11 @@
     "yesterday": "Yesterday",
     "last_7_days": "Last 7 days",
     "last_30_days": "Last 30 days",
-    "last_90_days": "Last 90 days"
+    "last_90_days": "Last 90 days",
+    "category": "Category",
+    "purchase_price": "Purchase price",
+    "uncategorized": "Uncategorized",
+    "selling_price": "Selling price"
   },
   "crm": {
     "subtitle": "Build customer loyalty and track outstanding balances.",
@@ -1354,6 +1360,26 @@
       "q12": {
         "q": "How does loyalty work?",
         "a": "Enable the program in Settings > Loyalty. Define the points ratio (e.g., 1 point per fixed amount). Points accumulate at each sale and customers automatically progress through tiers."
+      },
+      "q18_service_settings": {
+        "q": "How do I configure service rules, kitchen stations, and recipes for restaurants?",
+        "a": "In Settings > Service Settings (web and mobile), the owner configures the service mode (Table, Counter, Hybrid), automatic packaging fees, orange/red kitchen thresholds, unified kitchen stations (used on Menu and KDS), out-of-stock behavior (warn or block), table status after payment, and manager PIN security for voids and discounts. Recipes with ingredients can be created and edited on web and mobile, and bill splitting (equal shares, by item, or custom amounts) works identically on both."
+      },
+      "q18_kds_tables": {
+        "question": "How do I manage out-of-stock items (86), kitchen recalls, and table bills?",
+        "answer": "In the Floor view (mobile and web), click or tap a table to open its order at the register. An occupied table shows the assigned server and can switch to 'Bill requested' before cleaning. On the Kitchen Display (KDS), the '86' button immediately marks a dish as sold out to block it at the register, and the 'Recall' button in the Ready tab sends a ticket back to preparation if needed."
+      },
+      "q18_restaurant_ui": {
+        "question": "How are Service, Management, Menu, and Ingredients screens organized for restaurants?",
+        "answer": "Navigation automatically adapts to your service mode (Table, Counter, or Hybrid): Service screens (Floor, Counter/POS, Kitchen, Reservations) are grouped for direct access, separate from Management (Dashboard, Accounting, Team, Settings). At the register, order lines show their status (To send or In kitchen) without retail-only tools (barcode scanner hidden). In Menu & Ingredients, dedicated tabs separate dishes/drinks (with one-tap 86 sold-out toggle), raw ingredients, and recipes."
+      },
+      "q18_z_closure_food_cost": {
+        "question": "How do I open the register, issue a Z-closure, and track Food Cost %?",
+        "answer": "In the Accounting tab (mobile and web), open your shift (Lunch, Dinner, or Full Day) by entering the actual cash float in the drawer (nothing is pre-filled; enter 0 if empty). A shift with no sales can be cancelled without issuing a Z-closure. During service, the X-read displays live revenue, covers, Food Cost %, payment breakdown (Cash, Wave, Orange Money, Card, Tab), tips, discounts, and voids. At closing, enter the counted cash to issue an immutable Z-closure (Z-YYYY-0001) with automatic variance calculation. The immutable fiscal ledger is also active for restaurants, with dedicated expense categories (Market & Ingredients, Gas, Staff & Extras, Waste/Breakage, Delivery fees, Wave/OM fees)."
+      },
+      "q18_service_flow": {
+        "question": "How do I take cash with change calculation, accept Wave, or recall a single kitchen line?",
+        "answer": "In mobile restaurant mode, the banner at the top of the bill always shows the table, covers, and channel (Dine-in, Takeaway, or Delivery). The Cash button opens a calculator with quick bills and shows change due before confirming. The Mobile button offers Wave, Orange Money QR, and other providers. On the KDS, tapping an item marked 'Ready' sends just that item back to preparation without affecting the rest of the ticket. In Reservations, notes are visible, only relevant status buttons appear, and the phone number lets you call or open WhatsApp in one tap."
       }
     },
     "faq_title": "FREQUENT QUESTIONS",
@@ -1697,7 +1723,8 @@
     "note_optional": "Note (optional)",
     "note_placeholder": "Invoice comment...",
     "price_placeholder": "Unit Price",
-    "total": "TOTAL"
+    "total": "TOTAL",
+    "business_name_not_configured": "Business name not configured"
   },
   "legal": {
     "error_loading_cgu": "Unable to load TOS.",
@@ -2082,7 +2109,11 @@
     "station_label": "Station",
     "walkin_order": "Counter order",
     "covers": "Covers",
-    "service_charge": "Service charge"
+    "service_charge": "Service charge",
+    "tables": {
+      "bill_requested": "Bill requested",
+      "subtitle": "Tap a table to open its order or use the floor actions."
+    }
   },
   "premium": {
     "features": {
@@ -2288,7 +2319,32 @@
     "validate_in": "Validate entry",
     "validate_out": "Validate exit",
     "variant_name_placeholder": "Variant name (e.g., XL, Red...)",
-    "variants": "Variantes"
+    "variants": "Variantes",
+    "import_text_btn": "Import with AI",
+    "import_text_error": "Unable to import products from this text.",
+    "import_text_help": "Paste your product list. AI can create items with name, stock, price, unit, and category when present, including products sold by weight or volume.",
+    "import_text_placeholder": "30 kg rice, sell 18000\nDoliprane 500 mg, stock 24, cost 800, sell 1000\nSterile gauze, stock 12, sell 1500",
+    "import_text_success": "{{count}} product(s) imported.",
+    "import_text_title": "Import products from text",
+    "quick_stock_editor": "Quick stock edit",
+    "quick_stock_editor_title": "Quick stock edit",
+    "quick_stock_editor_changes": "{{count}} stock(s) updated",
+    "quick_stock_editor_current": "Current stock",
+    "quick_stock_editor_delta": "Variance",
+    "quick_stock_editor_empty": "No product matches the current filters.",
+    "quick_stock_editor_error": "Unable to save stock changes right now.",
+    "quick_stock_editor_invalid": "Invalid stock for {{name}}.",
+    "quick_stock_editor_loading_all": "Loading all products...",
+    "quick_stock_editor_load_error": "Unable to load all products for quick stock editing.",
+    "quick_stock_editor_next": "Actual stock",
+    "quick_stock_editor_no_changes": "No stock changed.",
+    "quick_stock_editor_partial": "{{updated}} stock(s) updated, {{failed}} failed. First error: {{name}} - {{error}}",
+    "quick_stock_editor_product": "Product",
+    "quick_stock_editor_reason": "Web quick stock correction",
+    "quick_stock_editor_save": "Save stock",
+    "quick_stock_editor_sku": "SKU / Reference",
+    "quick_stock_editor_subtitle": "{{count}} product(s) in current filter. Enter the actual stock: Stockman will only record differences.",
+    "quick_stock_editor_success": "{{count}} stock(s) updated."
   },
   "reminders": {
     "inventory_check_label": "Inventory Check",

@@ -223,7 +223,13 @@
     "view_ecommerce": "E-ticaret",
     "view_overview": "Genel bakış",
     "view_physical": "Fiziksel mağaza",
-    "view_treasury": "Nakit akışı"
+    "view_treasury": "Nakit akışı",
+    "ecommerce_ordered": "Sipariş edilen",
+    "ecommerce_delivered": "Teslim edilen (ciro)",
+    "ecommerce_to_collect": "Tahsil edilecek",
+    "cancelling_sale": "İptal ediliyor...",
+    "info_avg_basket": "İşlem başına ortalama tutar: cironun satış sayısına bölümü.",
+    "info_stock_selling": "Tüm stok mevcut satış fiyatlarından satılsaydı elde edilecek potansiyel değer."
   },
   "activity": {
     "no_activity": "Kayıtlı aktivite yok",
@@ -250,7 +256,8 @@
       "invalidLinkButton": "Düğme metnini ve geçerli bir HTTPS adresi girin.",
       "linkButton": "Bağlantı düğmesi",
       "linkOpenError": "Bu bağlantı açılamıyor.",
-      "removeLinkButton": "Bağlantı düğmesini kaldır"
+      "removeLinkButton": "Bağlantı düğmesini kaldır",
+      "broadcast": "Toplu Yayın"
     },
     "alerts": {
       "title": "Alarmlar",
@@ -492,7 +499,11 @@
     "voice_to_text_error": "Unable to transcribe audio",
     "voice_to_text_prompt": "Transcribe exactly what this person says. Main language is {lang_name}. Answer ONLY with the transcription.",
     "ai_analysis": "Yapay zekâ analizi",
-    "error_summarizing": "Özet oluşturulamadı."
+    "error_summarizing": "Özet oluşturulamadı.",
+    "summary_role_restaurant": "Bir restoran için Stockman'ın yapay zeka operasyon asistanısınız. Salon müdürü, mutfak şefi, malzeme stok yöneticisi ve kâr marjı analisti bakış açılarını birleştirirsiniz.",
+    "summary_goal_restaurant": "Restoranın gerçek operasyon verilerini analiz edin. Soruları yanıtlamanın ötesine geçin: yemek salonundaki yoğunluğu, mutfak gecikmelerini, reçetesiz menü kalemlerini, malzeme stok risklerini tespit edin ve menü, ön hazırlık ve servis genelinde acil eylemler önerin.",
+    "summary_tone_restaurant": "Doğrudan, operasyonel ve servis odaklı olun. Somut rakamlar kullanın. Yemek salonu akışı, mutfak uygulaması, rezervasyonlar, masalar ve malzemeler için kısa, uygulanabilir öneriler verin.",
+    "support_instruction_restaurant": "İşletme bir restoran olduğunda öncelikle menü kalemleri, tarifler, malzemeler, ön hazırlık üretimi, mutfak fişleri, masalar, rezervasyonlar ve hesaplar açısından akıl yürütün. Kullanıcı bir yemekten bahsederse onu genel bir perakende ürünü gibi ele almayın."
   },
   "alerts": {
     "ai_anomaly_detection": "Yapay Zeka ALast Nameali Tespiti",
@@ -522,7 +533,8 @@
         "desc": "Bir ürün 30 gündür hareket etmediğinde uyar"
       },
       "late_delivery": {
-        "desc": "Tedarikçi teslimatı geciktiğinde uyar"
+        "desc": "Tedarikçi teslimatı geciktiğinde uyar",
+        "label": "Gecikmiş teslimat"
       }
     },
     "detect_anomalies": "Yapay Zeka ALast Nameali Tespiti",
@@ -595,7 +607,8 @@
       "orContinue": "Veya şununla devam edin",
       "socialError": "Sosyal giriş şu anda kullanılamıyor.",
       "socialMissingToken": "Giriş belirteci eksik.",
-      "tryDemo": "Ücretsiz demoyu dene"
+      "tryDemo": "Ücretsiz demoyu dene",
+      "continueApple": "Apple ile devam et"
     },
     "logout_btn": "Log out",
     "logout_confirm": "Are you sure you want to log out?",
@@ -646,7 +659,15 @@
       "errorSelectSector": "Arayüzü ayarlamak için faaliyet alanınızı seçin",
       "selectBusinessType": "Sektör seçin",
       "supplierAvailabilityUnavailable": "Uygunluk geçici olarak bilinmiyor",
-      "supplierComingSoon": "Yakında"
+      "supplierComingSoon": "Yakında",
+      "sectorOnboardingTitle": "Sektörünüze göre uyarlanmış arayüz",
+      "sectorOnboardingSubtitle": "Rehberler, modüller ve başlangıç ipuçları işletmenize göre ayarlanacaktır.",
+      "sectorOnboardingHint": "Modülleri ve ayarları daha sonra da değiştirebileceksiniz.",
+      "restaurantOnboardingTitle": "Restoran yolculuğu etkinleştirildi",
+      "restaurantOnboardingSubtitle": "Çalışma alanınız menü, masalar, rezervasyonlar, mutfak ve ödeme etrafında düzenlenecektir.",
+      "restaurantOnboardingItem1": "- Menüyü oluşturun ve servis tariflerini bağlayın",
+      "restaurantOnboardingItem2": "- Tam masa -> mutfak -> servis -> ödeme akışını kullanın",
+      "restaurantOnboardingItem3": "- Restorana özel rehberlere ve SSS'ye erişin"
     },
     "verifyPhone": {
       "title": "Doğrulama",
@@ -671,7 +692,8 @@
       "sendError": "Kodu SMS ile gönderemedik. Kodu e-postayla alabilirsiniz.",
       "sendingTo": "Kod {{phone}} numarasına gönderiliyor…",
       "subtitle": "Telefon numaranızı onaylayın.",
-      "useEmail": "Kodu e-postayla al"
+      "useEmail": "Kodu e-postayla al",
+      "sendCode": "Kodu gönder"
     },
     "completeSocialProfile": {
       "businessHint": "Bu seçim başlangıç ayarlarınızı belirler.",
@@ -693,7 +715,15 @@
       "errorIncorrect": "E-posta kodu hatalı.",
       "resendError": "Doğrulama e-postası yeniden gönderilemedi.",
       "resendSuccess": "Yeni bir kod gönderildi.",
-      "switchError": "Şu anda e-posta doğrulamasına geçilemiyor."
+      "switchError": "Şu anda e-posta doğrulamasına geçilemiyor.",
+      "title": "E-postanızı doğrulayın",
+      "subtitle": "{{email}} adresine 6 haneli bir kod gönderdik.",
+      "label": "E-posta kodu",
+      "placeholder": "000000",
+      "verify": "E-postamı doğrula",
+      "resend": "Kodu yeniden gönder",
+      "usePhone": "Kodu SMS ile al",
+      "switchSuccess": "E-posta doğrulaması etkinleştirildi."
     },
     "session_expired_message": "Oturumunuz artık geçerli değil. Devam etmek için tekrar giriş yapın.",
     "session_expired_title": "Oturum süresi doldu",
@@ -718,7 +748,8 @@
       "imprimerie": "Matbaa",
       "forge": "Demirci",
       "artisanat": "El sanatları",
-      "autre": "Diğer"
+      "autre": "Diğer",
+      "bambinerie": "Bebek ve Çocuk"
     }
   },
   "batch_scan": {
@@ -812,7 +843,23 @@
     "search_placeholder": "Ürün ara...",
     "stock_available": "Stokta var",
     "title": "Kataloğum",
-    "unit_placeholder": "birim"
+    "unit_placeholder": "birim",
+    "sku": "Referans / SKU",
+    "sku_placeholder": "Örn.: PRD-001",
+    "barcode": "Barkod",
+    "barcode_placeholder": "Örn.: 6001234567890",
+    "brand": "Marka",
+    "brand_placeholder": "Örn.: Nestlé, Samsung...",
+    "origin": "Menşei / Kaynak",
+    "origin_placeholder": "Örn.: Senegal, Fransa...",
+    "weight": "Ağırlık",
+    "weight_placeholder": "0",
+    "weight_unit": "Ağırlık birimi",
+    "delivery_time": "Teslimat süresi",
+    "delivery_time_placeholder": "Örn.: 2-3 gün",
+    "section_identification": "Tanımlama",
+    "section_pricing": "Fiyatlandırma ve Stok",
+    "section_logistics": "Lojistik"
   },
   "common": {
     "add": "Ekle",
@@ -954,7 +1001,9 @@
     "product": "Ürün",
     "stay": "Kal",
     "unsaved_changes_message": "Kaydedilmemiş değişiklikleriniz var. Kaydetmeden çıkılsın mı?",
-    "unsaved_changes_title": "Kaydedilmemiş değişiklikler"
+    "unsaved_changes_title": "Kaydedilmemiş değişiklikler",
+    "other": "Diğer",
+    "new": "Yeni"
   },
   "crm": {
     "active_30d": "Aktif (30g)",
@@ -1241,7 +1290,8 @@
     "info_month_revenue": "İçinde bulunulan ayın 1’inden bu yana toplam ciro.",
     "info_stock_value": "Tüm ürünlerin alış fiyatlarına göre stokunuzun toplam değeri.",
     "info_today_revenue": "Bugün tahsil edilen satışların toplamı, tüm ödeme yöntemleri.",
-    "info_today_sales": "Bugün kasada yapılan işlem sayısı."
+    "info_today_sales": "Bugün kasada yapılan işlem sayısı.",
+    "products_count": "Ürün Sayısı"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -1365,6 +1415,30 @@
       "q23": {
         "q": "Birden fazla ürünün stoğunu aynı anda nasıl değiştirebilirim?",
         "a": "Mobilde Ürünler bölümünde Seçim modunu açın, ürünleri seçin ve Stoğu düzenle'ye dokunun. Web'de Stok ve ardından Hızlı stok düzenleme bölümünü açın. Her iki durumda da gerçek stok miktarını girin: Stockman yalnızca farkları otomatik olarak giriş veya çıkış hareketi olarak kaydeder."
+      },
+      "q18_service_settings": {
+        "q": "Restorancılıkta servis kuralları, mutfak istasyonları ve teknik reçeteler nasıl yapılandırılır?",
+        "a": "Ayarlar > Servis ayarları bölümünde (web ve mobil), işletme sahibi servis modunu (Salon, Tezgâh, Hibrit), otomatik paketlemeyi, turuncu/kırmızı gecikme sürelerini, birleşik mutfak istasyonlarını (Menü ve KDS üzerinde kullanılan), stok tükenmesi durumundaki davranışı (uyar veya engelle), ödeme sonrası masa durumunu ve iptaller ile indirimler için yönetici PIN güvenliğini ayarlar. Malzemeli teknik reçeteler hem webde hem mobilde oluşturulup düzenlenir ve hesap bölüşme (eşit paylar, yemeklere göre veya serbest tutarlar) mobil ve webde aynıdır."
+      },
+      "q18_kds_tables": {
+        "question": "Tükenen yemekler (86), mutfak geri çağırma ve masa hesapları nasıl yönetilir?",
+        "answer": "Salonda (mobil ve web), kasada siparişini açmak için doğrudan bir masaya tıklayın veya dokunun. Dolu bir masa sorumlu garsonu gösterir ve temizlik öncesinde \"Hesap istendi\" durumuna geçebilir. Mutfak ekranında (KDS) \"86\" düğmesi kasada satışını engellemek için bir yemeği anında tükendi olarak işaretler ve hazır siparişler sekmesindeki \"Geri çağır\" düğmesi hata durumunda bir fişi yeniden hazırlığa gönderir."
+      },
+      "q18_restaurant_ui": {
+        "question": "Restorancılıkta Servis, Yönetim, Menü ve Malzemeler ekranları nasıl düzenlenmiştir?",
+        "answer": "Gezinme otomatik olarak servis modunuza (Masada, Tezgâh veya Hibrit) uyarlanır: servis ekranları (Salon, Tezgâh/Kasa, Mutfak, Rezervasyonlar) doğrudan erişimde gruplanır ve Yönetim alanından (Kontrol Paneli, Muhasebe, Ekip, Ayarlar) ayrılır. Kasada satırlarınız mağaza araçları olmadan (barkod okuyucu gizli) durumlarını (Gönderilecek veya Mutfakta) gösterir. Menü ve Malzemeler bölümünde özel sekmeler yemeklerinizi/içeceklerinizi (tek tıkla Tükendi 86 geçişiyle), malzemelerinizi/hammaddelerinizi ve teknik reçetelerinizi ayırır."
+      },
+      "q18_z_closure_food_cost": {
+        "question": "Kasa açılışı, servis kapanışı (Z) nasıl yapılır ve Food Cost % nasıl takip edilir?",
+        "answer": "Muhasebe sekmesinde (mobil ve web), başlangıç kasa tutarını belirterek servisinizi (Öğle, Akşam veya Günlük) açın. Servis sırasında X okuması ciroyu, kuverleri, Food Cost % oranını, ödeme yöntemine göre dağılımı (Nakit, Wave, Orange Money, Kart, Veresiye), bahşişleri, indirimleri ve iptalleri canlı olarak gösterir. Servis sonunda, kasa farkını otomatik hesaplayarak değiştirilemez bir Z kapanışı (Z-YYYY-0001) düzenlemek için çekmecede sayılan nakdi girin. Değiştirilemez mali kayıt restoran işletmeleri için de etkindir ve giderler özel kategoriler sunar (Pazar ve Malzemeler, Gaz, Maaşlar ve Ekstralar, Kayıp/Kırılma, Teslimat komisyonları, Wave/OM ücretleri)."
+      },
+      "q18_service_flow": {
+        "question": "Para üstü hesaplayarak nakit tahsilat nasıl yapılır, Wave ile nasıl ödenir veya mutfakta tek bir satır nasıl geri çağrılır?",
+        "answer": "Mobilde restoran modunda, hesabın üst kısmındaki şerit her zaman masayı, kuverleri ve kanalı (Salonda, Paket servis veya Teslimat) gösterir. Nakit düğmesi hızlı FCFA banknotlarıyla (Tam tutar, 2.000, 5.000, 10.000, 20.000) hesap makinesini açar ve onaylamadan önce verilecek para üstünü gösterir. Mobil düğmesi Wave, Orange Money QR ve diğer operatörleri sunar. Mutfakta (KDS), zaten \"Hazır\" olarak işaretlenmiş bir satıra dokunmak fişin geri kalanına dokunmadan onu hemen hazırlığa geri gönderir. Rezervasyonlarda notlar görüntülenir, yalnızca duruma göre ilgili düğmeler görünür ve numara tek hareketle arama yapmanıza veya WhatsApp'ı açmanıza olanak tanır."
+      },
+      "q24": {
+        "q": "Stripe çevrimiçi ödemeleri nasıl çalışır?",
+        "a": "Çevrimiçi mağaza ayarlarınızda Ödeme altında Stripe Express hesabınızı bağlayın: kayıt ve kimlik doğrulama Stripe'ın güvenli sitesinde gerçekleşir. Ardından ödeme yöntemlerinizi seçersiniz (temel yöntemler ilk sırada: Visa/Mastercard kartı, Fransa'daki bir mağaza için Fransız CB ağı, cüzdanlar; geri kalanı gruplara göre katlı, SEPA ve Klarna isteğe bağlı), müşterileriniz Stripe'ın güvenli sayfasında ödeme yapar ve para doğrudan Stripe hesabınıza gider; Stockman %0 komisyon alır (Stripe kendi ücretlerini keser). Kısmi veya tam iadeler siparişten yapılır; itirazlar Stripe kontrol panelinizde yönetilir. Stripe bağlantısını Stockman'dan kesmek Stripe hesabınızı kapatmaz."
       }
     },
     "faq_title": "SIKÇA SORULAN SORULAR",
@@ -1676,7 +1750,8 @@
           "t": "Yapay zekâ anormallikleri"
         },
         "f6": {
-          "t": "Anlık bildirimler"
+          "t": "Anlık bildirimler",
+          "d": "Bir ürünün stoğu tükendiğinde veya düşük stok seviyesine indiğinde telefonunuza anında bildirim alın."
         }
       },
       "activity": {
@@ -1742,6 +1817,26 @@
         "f10": {
           "d": "Uygulama açıldığında veya ön plana döndüğünde Stockman, Android’de Google Play’e, iOS’te App Store’a daha yeni sürüm olup olmadığını sorar. Uyarı yalnızca mağaza yüklenebilir bir güncellemeyi onayladığında görünür. Mağazaya ulaşılamazsa Stockman çalışmaya devam eder. Güncellemeyi zorunlu kılmak için asgari sürüm de belirlenebilir.",
           "t": "Uygulama güncellemeleri"
+        },
+        "f5": {
+          "t": "Dil",
+          "d": "15 dil mevcut: Fransızca, İngilizce, Wolofça, Pularca, Arapça, İspanyolca, Portekizce, Almanca, İtalyanca ve daha fazlası."
+        },
+        "f6": {
+          "t": "Satış Belgeleri",
+          "d": "Fişlerinizi (mağaza adı, alt bilgi) ve faturalarınızı (şirket adı, ön ek, yasal ifadeler) özelleştirin."
+        },
+        "f7": {
+          "t": "Vergi ve KDV",
+          "d": "KDV'yi etkinleştirin, varsayılan oranı ve faturalarınızda görüntülenen yasal ifadeyi ayarlayın."
+        },
+        "f8": {
+          "t": "Güvenlik PIN'i ve Biyometri",
+          "d": "Uygulamayı açılışta kilitlemek için PIN kodunu etkinleştirin. Hızlı erişim için biyometri (parmak izi, Face ID) ekleyin."
+        },
+        "f9": {
+          "t": "Veriler ve GDPR",
+          "d": "Tüm verilerinizi JSON olarak dışa aktarın (GDPR hakkı). Hesap silme işlemi kalıcıdır ve geri alınamaz."
         }
       },
       "supplierDashboard": {
@@ -1950,7 +2045,8 @@
     "no_results": "\"{{query}}\" için sonuç bulunamadı",
     "results": "SONUÇLAR",
     "search_placeholder": "Özellik ara...",
-    "title": "Yardım Merkezi"
+    "title": "Yardım Merkezi",
+    "features_count": "Özellik Sayısı"
   },
   "invoice": {
     "add_line": "Satır ekle",
@@ -2282,7 +2378,8 @@
     "load_more_one": "Daha fazla sipariş göster ({{count}} kaldı)",
     "load_more_other": "Daha fazla sipariş göster ({{count}} kaldı)",
     "supplier_entry_hint": "Satın alma siparişleri, teslim almalar, iadeler ve alacak dekontları",
-    "supplier_title": "Tedarikçi siparişleri"
+    "supplier_title": "Tedarikçi siparişleri",
+    "items_detected": "Algılanan Öğeler"
   },
   "pin": {
     "confirm_title": "PIN kodunuzu onaylayın",
@@ -2417,7 +2514,17 @@
     "voice_failed": "Ses tanıma başarısız oldu. Lütfen tekrar deneyin.",
     "voice_no_recording": "Kullanılabilir ses kaydı algılanmadı. Lütfen tekrar deneyin.",
     "voice_not_configured": "Ses hizmeti şu anda yapılandırılmamış.",
-    "voice_transcription_failed": "Ses metne dönüştürülemedi. Bağlantınızı kontrol edip tekrar deneyin."
+    "voice_transcription_failed": "Ses metne dönüştürülemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+    "confirm_action": "Onayla",
+    "cancel_sale_confirm": "Bu satış iptal edilsin ve stok geri yüklensin mi?",
+    "cancel_sale_error": "Bu satış şu anda iptal edilemiyor.",
+    "discount_label": "İndirim",
+    "return_last_sale": "Son satışı iptal et",
+    "cancel_sale_success": "Satış iptal edildi ve stok geri yüklendi.",
+    "terminal_label": "Kasa",
+    "ai_suggest": "Yapay zeka önerisi",
+    "add_product": "Ürün ekle",
+    "scan_cta": "Tara"
   },
   "premium": {
     "features": {
@@ -2812,7 +2919,54 @@
     "wac_go_to_stock_in": "Stok girişi oluştur",
     "wac_locked_alert": "Alış maliyeti doğrudan değiştirilemez.",
     "wac_locked_hint": "Ağırlıklı ortalama maliyeti yeniden hesaplamak için yeni maliyetle stok girişi yapın.",
-    "wac_updated_toast": "Ortalama maliyet güncellendi: {{old}} → {{new}}"
+    "wac_updated_toast": "Ortalama maliyet güncellendi: {{old}} → {{new}}",
+    "reverse_movement": "Bu hareketi tersine çevir",
+    "wac_label": "Ağırlıklı Ortalama Maliyet (AOM)",
+    "wac_view_history": "Fiyat geçmişini gör",
+    "bulk_stock_save": "Stokları kaydet",
+    "bulk_price_no_changes": "Kaydedilecek fiyat değişikliği yok.",
+    "bulk_price_partial_success": "{{updated}} ürün güncellendi. {{failed}} satır başarısız: {{error}}",
+    "bulk_price_success": "{{count}} ürün başarıyla güncellendi.",
+    "trash_label": "Çöp Kutusu",
+    "bulk_price_current_value": "Mevcut fiyat: {{value}}",
+    "bulk_price_edit_cta": "Satış fiyatını düzenle",
+    "bulk_price_modal_title": "Satış fiyatını düzenle",
+    "bulk_price_error": "Satış fiyatları şu anda güncellenemiyor.",
+    "bulk_price_modal_subtitle": "{{count}} seçili ürün. Fiyatları tek tek düzenleyin, ardından kaydedin.",
+    "bulk_price_offline_queued": "Ağ geri gelir gelmez {{count}} fiyat güncellemesi senkronize edilecek.",
+    "bulk_price_partial_error": "Bazı satırlar güncellenemedi.",
+    "bulk_stock_current_value": "Mevcut stok: {{quantity}}",
+    "bulk_stock_delta_value": "Fark: {{delta}}",
+    "bulk_stock_edit_cta": "Stoğu düzenle",
+    "bulk_stock_modal_title": "Stoğu düzenle",
+    "bulk_stock_error": "Stoklar şu anda düzenlenemiyor.",
+    "bulk_stock_modal_subtitle": "{{count}} seçili ürün. Gerçek stoğu girin: Stockman yalnızca farkları kaydeder.",
+    "bulk_stock_no_changes": "Kaydedilecek stok değişikliği yok.",
+    "bulk_stock_offline_queued": "Ağ geri gelir gelmez {{count}} stok hareketi senkronize edilecek.",
+    "bulk_stock_partial_success": "{{updated}} stok güncellendi. {{failed}} satır başarısız oldu. İlk hata: {{name}} - {{error}}",
+    "bulk_stock_success": "{{count}} stok başarıyla güncellendi.",
+    "wac_help": "Alış maliyeti her stok girişinde otomatik olarak yeniden hesaplanır.",
+    "product_type_label": "Ürün türü",
+    "product_type_standard": "Ürün / Yemek",
+    "product_type_raw_material": "Malzeme",
+    "unit_pièce": "Adet",
+    "unit_pièces": "Adet",
+    "unit_kg": "Kg",
+    "unit_g": "g",
+    "unit_l": "L",
+    "unit_cl": "cL",
+    "unit_ml": "mL",
+    "unit_m": "m",
+    "unit_m²": "m²",
+    "unit_m³": "m³",
+    "unit_paquet": "Paket",
+    "unit_boite": "Kutu",
+    "unit_bouteille": "Şişe",
+    "unit_sac": "Poşet",
+    "unit_carton": "Koli",
+    "unit_palette": "Palet",
+    "unit_lot": "Parti",
+    "success_deleted": "Ürün silindi."
   },
   "reminders": {
     "birthdays_desc": "Notification for upcoming customer birthdays",
@@ -3077,7 +3231,14 @@
     "test_push_error": "Test bildirimi gönderilemedi.",
     "test_push_error_title": "Test bildirimi başarısız",
     "test_push_sent": "Bir test bildirimi gönderildi.",
-    "test_push_title": "Test bildirimi gönderildi"
+    "test_push_title": "Test bildirimi gönderildi",
+    "tax_title": "KDV / Vergiler",
+    "tax_mode": "Fiyat modu",
+    "tax_mode_desc": "Fiyatlarınız nasıl giriliyor?",
+    "tax_mode_ttc": "Vergi dahil",
+    "tax_mode_ht": "Vergi hariç",
+    "simple_mode": "Basit Mod",
+    "simple_mode_desc": "Yeni başlayanlar için basitleştirilmiş arayüz"
   },
   "stock": {
     "reasons": {
@@ -3091,7 +3252,8 @@
       "pos_sale": "POS Sale",
       "inventory_adjustment": "Inventory Adjustment",
       "supplier_reception": "Supplier Reception",
-      "loss_damage": "Loss or Damage"
+      "loss_damage": "Loss or Damage",
+      "sale_cancelled": "Satış iptal edildi"
     }
   },
   "store_selector": {
@@ -3149,7 +3311,8 @@
       "csv_import_export_desc": "Importez votre catalogue depuis un fichier CSV et exportez vos données (produits, ventes, clients) en un clic.",
       "crm_loyalty_desc": "Base clients avec historique d'achats, système de points de fidélité, niveaux Bronze/Argent/Or/Platine, promotions et campagnes marketing.",
       "sms_alerts_desc": "Recevez des alertes automatiques en cas de rupture de stock, produit dormant ou péremption imminente. Notifications push en temps réel.",
-      "support_desc": "Assistance pour résoudre vos problèmes et optimiser votre utilisation de Stockman."
+      "support_desc": "Assistance pour résoudre vos problèmes et optimiser votre utilisation de Stockman.",
+      "web_access": "Web Erişimi"
     },
     "free_trial": "Ücretsiz deneme",
     "iap_not_available": "Uygulama içi satın alımlar mevcut değil. Mobile Money kullanın.",
@@ -3242,7 +3405,8 @@
     "trial_remaining_one": "{{count}} günlük ücretsiz deneme kaldı",
     "trial_remaining_other": "{{count}} günlük ücretsiz deneme kaldı",
     "web_open_error": "Abonelik yönetimi açılamadı.",
-    "website_benefit": "Website included, basic templates"
+    "website_benefit": "Website included, basic templates",
+    "google_play_test_hint": "Google Play dahili testinde, Lisans Testi'ne ve test kullanıcıları listesine eklenmiş bir hesap kullanın."
   },
   "supplier": {
     "accept": "Kabul Et",
@@ -3325,7 +3489,14 @@
     "tab_messages": "Mesajlar",
     "tab_orders": "Siparişler",
     "tab_settings": "Ayarlar",
-    "write_message": "Bir mesaj yazın…"
+    "write_message": "Bir mesaj yazın…",
+    "invoice_status_paid": "Ödendi",
+    "generate_from_order": "Siparişten oluştur",
+    "invoice_status_unpaid": "Ödenmemiş",
+    "invoice_status_partial": "Kısmi",
+    "invoice_created": "Fatura oluşturuldu",
+    "no_invoiceable_orders": "Faturalandırılabilir sipariş yok",
+    "invoice_client": "Müşteri"
   },
   "supplier_old": {
     "active_clients": "Aktif müşteriler",
@@ -3544,7 +3715,20 @@
     "share_invite_text": "Merhaba {{name}}, siparişlerimizi yönetmek için sizi Stockman’a davet ediyorum. Buradan kaydolun: {{link}}",
     "share_whatsapp": "WhatsApp ile paylaş",
     "suggestion_missing_supplier_desc": "{{product}} için henüz bağlı tedarikçi yok. Sipariş oluşturmadan önce ürün kartını açıp bir tedarikçi bağlayın.",
-    "suggestion_missing_supplier_title": "Tedarikçi eksik"
+    "suggestion_missing_supplier_title": "Tedarikçi eksik",
+    "notifications_title": "Bildirimler",
+    "invitation_state_none": "Henüz davet edilmedi",
+    "invitation_state_sent": "Davetiye gönderildi",
+    "invitation_state_pending_verification": "Davetiye kabul edildi, hesap doğrulanıyor",
+    "invitation_state_accepted": "Tedarikçi bağlı",
+    "invitation_state_expired": "Davetiye süresi doldu, lütfen yeniden gönderin",
+    "invitation_pending_consent": "Doğrulanmış bir tedarikçi hesabı bu kayıtla eşleşiyor: onayları bekleniyor",
+    "invitation_expires": "Bağlantı {{date}} tarihine kadar geçerli",
+    "link_requests_title": "Bağlantı istekleri",
+    "link_requests_desc": "Bu işletmeciler sizi tedarikçi olarak ekledi. Siparişlerini hesabınızda almak için kabul edin.",
+    "link_request_accept": "Bağlantıyı kabul et",
+    "link_request_decline": "Reddet",
+    "no_supplier_linked": "Bu ürünün bağlı tedarikçisi yok. Önce ürüne bir tedarikçi ekleyin."
   },
   "tabs": {
     "accounting": "Muhasebe",
@@ -3566,7 +3750,8 @@
     "restaurant": "Restoran",
     "tables": "Masalar",
     "locations": "Konumlar",
-    "production": "Üretim"
+    "production": "Üretim",
+    "projects": "Projeler"
   },
   "tips": {
     "accounting_01_desc": "Générez des rapports comptables mensuels pour suivre votre rentabilité.",
@@ -3919,7 +4104,8 @@
       "occupied": "Dolu",
       "reserved": "Rezerve",
       "subtitle": "Durumunu ilerletmek için bir masaya dokunun.",
-      "update_error": "Masa güncellenemedi."
+      "update_error": "Masa güncellenemedi.",
+      "bill_requested": "Hesap istendi"
     },
     "add_dish": "Yemek ekle",
     "covers": "Kişi sayısı",
@@ -4011,7 +4197,9 @@
     "title": "Satış defteri",
     "verify": "Bütünlüğü kontrol et",
     "verify_ok": "Defter sağlam: {{count}} kayıt kontrol edildi, sorun yok.",
-    "verify_problems": "Bulunan sorunlar: {{count}}"
+    "verify_problems": "Bulunan sorunlar: {{count}}",
+    "last_entry": "Son kayıt",
+    "verifying": "Kontrol ediliyor…"
   },
   "planner": {
     "active_items": "Etkin öğeler",
@@ -4060,7 +4248,23 @@
     "title_placeholder": "Daha sonra bulmanıza yardımcı olacaksa bir başlık ekleyin",
     "untitled_item": "Başlıksız hatırlatıcı",
     "untitled_note": "Başlıksız not",
-    "updated_label": "Güncellendi: {{value}}"
+    "updated_label": "Güncellendi: {{value}}",
+    "completed_items": "Tamamlandı",
+    "status_completed": "Tamamlandı",
+    "channel_in_app": "Uygulama içi",
+    "status_active": "Etkin",
+    "subtitle": "Kişisel notlar oluşturun, hatırlatıcılar planlayın ve bunları aylık bir takvimde inceleyin.",
+    "new_item": "Yeni öğe",
+    "more_items_count": "+{{count}} tane daha",
+    "clear_day_filter": "Gün filtresini temizle",
+    "empty_title": "Bu görünümde not yok",
+    "empty_desc": "Stockman içinde kişisel takibinizi düzenlemeye başlamak için bir not veya hatırlatıcı ekleyin.",
+    "no_reminder": "Hatırlatıcı yok",
+    "channel_push": "Anlık bildirim",
+    "channel_email": "E-posta",
+    "date_placeholder": "YYYY-AA-GG",
+    "time_placeholder": "SS:DD",
+    "title_required": "Başlık gereklidir."
   },
   "production": {
     "actual_output": "Gerçek üretim miktarı",
@@ -4188,7 +4392,9 @@
       "stats_description": "İstatistikler’de seçilen dönemin toplam ve bekleyen siparişlerini, çevrimiçi satış cirosunu, ortalama sipariş tutarını, ziyaretleri ve dönüşüm oranını görün.",
       "stats_title": "Çevrimiçi satışları izle",
       "boxtal_title": "Livraison Boxtal",
-      "boxtal_description": "Ouvrez la rubrique « Livraison » des réglages du site, puis suivez les étapes Boxtal : créez votre compte Boxtal gratuit, activez le paiement différé par prélèvement (obligatoire pour l’API), créez une application API v3 dans l’espace développeur et collez vos clés dans Stockman. Renseignez ensuite votre adresse d’expédition, votre colis habituel, les offres en point relais ou à domicile activées par Stockman et vos frais de livraison, puis activez la livraison. Les frais de transport sont prélevés sur votre compte Boxtal. Pour chaque commande, créez l’étiquette depuis la commande, imprimez-la, déposez le colis et suivez sa livraison ; une étiquette retour peut aussi être créée. À côté de chaque offre, le coût Boxtal HT indicatif par tranche de poids est affiché quand il est public (« tarif Boxtal non public » sinon) ; si vos frais client sont inférieurs au coût estimé d’une offre choisie, un avertissement non bloquant signale la différence à votre charge."
+      "boxtal_description": "Ouvrez la rubrique « Livraison » des réglages du site, puis suivez les étapes Boxtal : créez votre compte Boxtal gratuit, activez le paiement différé par prélèvement (obligatoire pour l’API), créez une application API v3 dans l’espace développeur et collez vos clés dans Stockman. Renseignez ensuite votre adresse d’expédition, votre colis habituel, les offres en point relais ou à domicile activées par Stockman et vos frais de livraison, puis activez la livraison. Les frais de transport sont prélevés sur votre compte Boxtal. Pour chaque commande, créez l’étiquette depuis la commande, imprimez-la, déposez le colis et suivez sa livraison ; une étiquette retour peut aussi être créée. À côté de chaque offre, le coût Boxtal HT indicatif par tranche de poids est affiché quand il est public (« tarif Boxtal non public » sinon) ; si vos frais client sont inférieurs au coût estimé d’une offre choisie, un avertissement non bloquant signale la différence à votre charge.",
+      "stripe_title": "Stripe çevrimiçi ödemeleri",
+      "stripe_description": "Euro bölgesinde bulunan ve Euro cinsinden satış yapan mağazalar için Ödeme altındaki site ayarlarını açın, ardından Stripe Express hesabınızı bağlayın ve önce temel yöntemler (Visa/Mastercard kartı, Fransa'da Fransız CB ağı, cüzdanlar; geri kalanı gruplara göre katlı, SEPA ve Klarna isteğe bağlı) olacak şekilde gruplanmış ödeme yöntemlerinizi seçin. Müşterilerin parası doğrudan Stripe hesabınıza gider, Stockman %0 komisyon alır ve Stripe kullanılan yönteme göre kendi ücretlerini keser. Ödeme onayı otomatiktir, SEPA Otomatik Ödeme için bazen birkaç gün gecikebilir: elle onaylanacak bir şey yoktur ve onaydan önce kargoya vermeyin. Çevrimiçi ödenen bir siparişten tutarın tamamını veya bir kısmını iade edebilirsiniz; bir itiraz açılırsa Stripe kontrol panelinizden yanıt verin."
     },
     "finish": "Bitti",
     "help_answer": "Adım değiştirmek için geri okunu veya İleri’yi kullanın ya da yatay kaydırın. Uzun adımları okumak için dikey kaydırın. İstediğiniz zaman kapat düğmesiyle çıkın.",
@@ -4247,7 +4453,20 @@
     "failed_description": "Bu işlemler birkaç denemeden sonra başarısız oldu. Cihazda kayıtlıdır ve kaybolmaz.",
     "failed_title": "Eşitlenmemiş işlemler",
     "pending_count": "{{count}} işlem eşitleme bekliyor",
-    "retry_all": "Tümünü yeniden dene"
+    "retry_all": "Tümünü yeniden dene",
+    "entity_product": "Ürün",
+    "entity_stock": "Stok hareketi",
+    "entity_supplier": "Tedarikçi",
+    "type_delete": "Sil",
+    "entity_settings": "Ayarlar",
+    "type_create": "Oluştur",
+    "type_update": "Güncelle",
+    "entity_sale": "Satış",
+    "entity_order": "Sipariş",
+    "entity_customer": "Müşteri",
+    "entity_expense": "Gider",
+    "entity_alert_rule": "Uyarı kuralı",
+    "entity_notification": "Bildirim"
   },
   "trial": {
     "banner": "{{days}} günlük ücretsiz deneme kaldı",
@@ -4369,7 +4588,30 @@
     "wallet_expected": "{{wallet}} ödemesi bekleniyor",
     "wallet_expected_hint": "Müşteri {{wallet}} numaranızı ve ödenecek tutarı gördü.",
     "step_prepare": "Hazırlanıyor",
-    "step_prepare_hint": "Siparişi hazırlamaya başladığınızda «Hazırlanıyor» seçeneğine dokunun."
+    "step_prepare_hint": "Siparişi hazırlamaya başladığınızda «Hazırlanıyor» seçeneğine dokunun.",
+    "stripe_paid": "Çevrimiçi ödenen",
+    "stripe_expected": "Çevrimiçi ödeme bekleniyor",
+    "stripe_expected_hint": "Müşteri Stripe'ın güvenli sayfasında ödeme yapar. Onay buraya otomatik olarak gelecektir: elle onaylanacak bir şey yok.",
+    "stripe_paid_hint": "Ödeme Stripe tarafından onaylandı. Para doğrudan Stripe'ın ödeme takvimine göre Stripe hesabınıza gider.",
+    "stripe_refunded_partial": "Kısmen iade edildi",
+    "stripe_refunded_partial_hint": "Müşteriye Stripe üzerinden zaten {{amount}} iade edildi.",
+    "stripe_refunded_partial_remaining_hint": "Müşteriye Stripe üzerinden zaten {{amount}} iade edildi. {{remaining}} tutarı hâlâ iade edilebilir.",
+    "stripe_refunded_full": "Tamamen iade edildi",
+    "stripe_refunded_full_hint": "Müşteriye Stripe üzerinden ödeme yöntemine geri {{amount}} iade edildi.",
+    "stripe_dispute": "İtiraz devam ediyor",
+    "stripe_dispute_hint": "Müşteri bu ödemeye bankası nezdinde itiraz ediyor. Stripe tarafından belirtilen son tarihten önce kanıtlarınızla (teslimat kanıtı, mesajlar) Stripe kontrol panelinizden yanıt verin.",
+    "stripe_dispute_review_hint": "Müşteri bu ödemeye bankası nezdinde itiraz ediyor. Stripe durumu inceliyor: Stripe kontrol panelinizden takip edin.",
+    "unpaid_ready_stripe": "Müşteri henüz çevrimiçi ödeme yapmadı. Yine de sipariş hazır olarak işaretlensin mi?",
+    "unpaid_ready_stripe_denkma": "Müşteri henüz çevrimiçi ödeme yapmadı. Yine de Denkma kuryesi çağrılsın mı?",
+    "step_confirm_stripe_hint": "Müşteri henüz çevrimiçi ödeme yapmadı: Stripe onayı otomatik olarak gelecektir. Yalnızca ödemeden önce siparişi hazırlamayı kabul ediyorsanız onaylayın.",
+    "reservation_expired": "Ödenmeden süresi doldu",
+    "reservation_expired_hint": "Ödeme zamanında gelmedi: sipariş otomatik olarak iptal edildi ve stoğu yeniden satışa sunuldu.",
+    "reservation_none": "Stok ayrılmadı",
+    "reservation_none_hint": "Bu siparişin ürünleri hâlâ kasada ve mağazada satılabilir. Sipariş verilir verilmez ürünleri ayırmak için ödeme ayarlarından rezervasyonu açın.",
+    "reservation_until": "Stok {{when}} tarihine kadar ayrıldı",
+    "reservation_until_hint": "Bu son tarihten önce onaylanmış ödeme yapılmazsa sipariş iptal edilir ve stok yeniden satışa sunulur. Daha uzun süre tutmak için siparişi onaylayın.",
+    "reservation_held": "Stok ayrıldı",
+    "reservation_held_hint": "Ürünler bu müşteri için ayrıldı: artık kasada veya mağazada satılamazlar ve teslimatta kalıcı olarak stoktan düşeceklerdir."
   },
   "ecommerce_appearance": {
     "abandonner_le_brouillon": "Taslak atılsın mı?",
@@ -4425,7 +4667,30 @@
     "choose_model_message": "Metinleriniz, logonuz ve renginizle bir taslak oluşturulur. Herkese açık site yalnızca yayınlayınca değişir.",
     "custom_color_label": "{{label}}: #RRGGBB biçiminde özel renk",
     "preview_model": "{{name}} şablonunu önizle",
-    "choose_model": "{{name}} şablonunu seç"
+    "choose_model": "{{name}} şablonunu seç",
+    "fermer": "Kapat",
+    "de": "/",
+    "premium": "Premium",
+    "bientot_disponible": "Çok yakında",
+    "pour_votre_commerce": "İşletmeniz için",
+    "tous_les_metiers": "Tüm meslekler",
+    "studio_recherche": "Bir meslek veya stil arayın",
+    "aucun_modele": "Aramanızla eşleşen şablon yok.",
+    "apercu_mes_produits": "Ürünlerimle önizle",
+    "couleurs_libres": "Serbest renkler: kendi renklerinizi koruyun",
+    "studio_stockman": "Stockman Studio",
+    "modeles_inclus": "Stockman ile dahil",
+    "modeles_premium": "Mesleğe göre Premium",
+    "inclus": "Dahil",
+    "premium_verrouille": "Premium kilitli",
+    "premium_debloque": "Premium kilidi açık",
+    "verrouille": "Kilitli",
+    "apercu_avant_achat": "Satın almadan önce önizleyin",
+    "studio_premium_aide": "Temel şablonlar dahildir. Mesleğe göre Premium: tür başına 5 farklı stil, her şablon için serbest renkler, gerçek ürünlerinizle önizleme.",
+    "du_brouillon": "taslak",
+    "publie": "yayınlanan",
+    "une_valeur_publiee_n_est_pas": "Yayınlanan bir değer geçerli biçimle uyumlu değil:",
+    "corrigez_le_champ_concerne_avant_d": ". Kaydetmeden önce ilgili alanı düzeltin."
   },
   "ecommerce_domain": {
     "ajoutez_chez_votre_fournisseur_les_enregistremen": "Stockman’ın gösterdiği kayıtları sağlayıcınıza ekleyin.",
@@ -4467,7 +4732,32 @@
     "votredomaine_com": "alanadiniz.com",
     "remove_old_records": "Aynı adlardaki eski A, AAAA veya CNAME kayıtlarını silin. Bazı sağlayıcılar kısa ad yerine tam adı (örneğin {{host}}) ister.",
     "connecting": "Bağlanıyor…",
-    "connect_domain": "Bu alan adını bağla"
+    "connect_domain": "Bu alan adını bağla",
+    "saving": "Kaydediliyor...",
+    "modifier_le_prefixe": "Mağaza ön ekinizi değiştirin",
+    "modifier": "Değiştir",
+    "prefix_help": "Bu, Stockman adresinizin başlangıcıdır. Eski adres 90 gün boyunca yenisine yönlendirilecektir. 30 günde bir değişiklik hakkı.",
+    "prefix_change_warning": "Eski adres 90 gün boyunca yenisine yönlendirilecektir. Ön eki 30 gün sonra tekrar değiştirebilirsiniz.",
+    "prefix_preview": "Yeni adres: https://{{prefix}}.stockman.pro",
+    "prefix_locked_until": "Ön eki {{date}} tarihinden itibaren değiştirebilirsiniz.",
+    "prefix_updated": "Mağaza ön eki güncellendi.",
+    "prefix_update_failed": "Ön ek şu anda değiştirilemiyor.",
+    "supprimez_les_anciens_enregistrements_a_aaaa": "Aynı adlardaki eski A, AAAA veya CNAME kayıtlarını silin. Bazı sağlayıcılar tam adı ister (örneğin",
+    "au_lieu_du_nom_court": ") kısa ad yerine.",
+    "purchase_title": "Henüz alan adınız yok mu? Kendinizinkini buradan satın alın",
+    "purchase_help": "Adınıza kayıtlı alan adı, otomatik bağlantı ve HTTPS. Yenileme fiyatı satın almadan önce gösterilir.",
+    "purchase_name": "İstenen alan adı",
+    "purchase_search": "Alan adımı ara",
+    "purchase_searching": "Aranıyor...",
+    "purchase_not_open": "Alan adı araması ülkeniz için henüz açık değil.",
+    "purchase_search_failed": "Arama şu anda kullanılamıyor.",
+    "purchase_validation_sent": "Talep doğrulama için gönderildi, ödeme alınmadı.",
+    "purchase_failed": "Satın alma başlatılamadı. Hiçbir tutar tahsil edilmedi.",
+    "purchase_price": "Kayıt kuruluşu maliyeti {{cost}} + hizmet bedeli {{fee}} = {{total}} / yıl · yenileme {{renewal}} / yıl",
+    "purchase_validation_note": " · destekleyici belge gerekli, onaydan önce ödeme yok",
+    "purchase_request_validation": "Doğrulama iste",
+    "purchase_buy": "Satın al",
+    "purchase_taken": "Zaten alınmış"
   },
   "ecommerce_media": {
     "annuler": "İptal",
@@ -4489,7 +4779,11 @@
     "utilisee_sur_le_site": " · sitede kullanılıyor",
     "library_usage": "Site kitaplığı: {{limit}} görselden {{count}} tanesi.",
     "library_usage_one": "Site kitaplığı: {{limit}} görselden {{count}} tanesi.",
-    "library_usage_other": "Site kitaplığı: {{limit}} görselden {{count}} tanesi."
+    "library_usage_other": "Site kitaplığı: {{limit}} görselden {{count}} tanesi.",
+    "bibliotheque_du_site": "Site kütüphanesi:",
+    "image": "görsel",
+    "sur": "/",
+    "possibles": "maksimum."
   },
   "ecommerce_payment": {
     "accepter_le_paiement_a_la_livraison": "Kapıda ödemeyi kabul et",
@@ -4511,7 +4805,11 @@
     "votre_numero_orange_money": "Orange Money numaranız",
     "votre_numero_orange_money_77_123": "Orange Money numaranız: 77 123 45 67",
     "votre_numero_wave": "Wave numaranız",
-    "votre_numero_wave_77_123_45": "Wave numaranız: 77 123 45 67"
+    "votre_numero_wave_77_123_45": "Wave numaranız: 77 123 45 67",
+    "reserver_le_stock_des_la_commande": "Sipariş verilir verilmez stoğu ayır",
+    "les_articles_sont_mis_de_cote": "Müşteri sipariş verir vermez ürünler onun için ayrılır: artık kasada veya mağazada satılamazlar.",
+    "delai_de_paiement_heures": "İptal öncesi ödeme süresi (saat)",
+    "passe_ce_delai_sans_paiement": "Onaylanmış ödeme olmadan bu süre geçtikten sonra sipariş iptal edilir ve stok yeniden satışa sunulur. Teslimatta ödeme, müşteri tarafından bildirilen bir ödeme ve onayladığınız bir siparişin süresi asla dolmaz. Stripe ile süre en fazla 2 saattir."
   },
   "ecommerce_overview": {
     "chargement_des_statistiques_e_com": "Çevrimiçi mağaza istatistikleri yükleniyor",
@@ -4731,7 +5029,18 @@
     "ota_error": "Hata: {{message}}.",
     "ota_check": "Güncelleme ara",
     "contact_count_one": "4 alandan {{count}} dolu",
-    "contact_count_other": "4 alandan {{count}} dolu"
+    "contact_count_other": "4 alandan {{count}} dolu",
+    "seo_titre": "Google başlığı",
+    "seo_description": "Google açıklaması",
+    "afficher_nombre_pieces_stock": "Stoktaki ürün sayısını göster",
+    "nombre_pieces_stock_description": "Kapalı: müşteriler tam sayı olmadan yalnızca \"Mevcut\" görür.",
+    "stock_affiche": "stok gösteriliyor",
+    "stock_masque": "stok gizli",
+    "referencement_google": "Google sıralaması",
+    "seo_automatique": "Mağazanızdan otomatik başlık ve açıklama",
+    "seo_explication": "Bu başlık ve açıklama Google'da ve mağazanızın WhatsApp/Facebook önizlemelerinde görünür. Mağaza adınızı ve karşılama metninizi otomatik kullanmak için boş bırakın. Yayınlanan her ürünün fiyatı ve stok durumuyla birlikte kendi dizine eklenmiş sayfası da vardır.",
+    "seo_titre_placeholder": "Mağaza adım",
+    "seo_description_placeholder": "Çevrimiçi katalog, güncel fiyatlar ve stok durumu, çevrimiçi sipariş."
   },
   "tabs_layout": {
     "aucun_ajout_au_panier_sur_la": "Bu dönemde sepete ekleme yok.",
@@ -4785,7 +5094,9 @@
     "in_cart": "Sepette x{{qty}}",
     "recognized_count": "{{count}} ürün tanındı",
     "recognized_count_one": "{{count}} ürün tanındı",
-    "recognized_count_other": "{{count}} ürün tanındı"
+    "recognized_count_other": "{{count}} ürün tanındı",
+    "dans_le_panier": "sepette",
+    "produit_s_reconnu_s": "ürün tanındı"
   },
   "crm_screen": {
     "1_client_ou_mouvement_de_compte": "1 müşteri veya hesap hareketi eşitleme bekliyor.",
@@ -4831,7 +5142,9 @@
     "location_note": "Konum ürün kartından güncellendi",
     "supplier_unlink_failed": "{{name}} kaldırılamadı.",
     "supplier_link_failed": "{{name}} bağlanamadı.",
-    "supplier_update_failed": "{{name}} güncellenemedi."
+    "supplier_update_failed": "{{name}} güncellenemedi.",
+    "prix_et_stock_geres_au": "Fiyat ve stok yönetimi birimi:",
+    "minimum_conseille": ". Önerilen minimum:"
   },
   "dashboard_screen": {
     "du_ca": "% ciro",
@@ -4872,7 +5185,9 @@
     "cash_invalid_date": "Geçersiz tarih: GG/AA/YYYY biçimini kullanın.",
     "cash_save_error": "Başlangıç bakiyesi kaydedilemedi.",
     "cash_delete": "Başlangıç bakiyesini sil",
-    "cash_delete_confirm": "Yeni bir başlangıç bakiyesi girilene kadar kullanılabilir para tahmin edilmeyecek."
+    "cash_delete_confirm": "Yeni bir başlangıç bakiyesi girilene kadar kullanılabilir para tahmin edilmeyecek.",
+    "facture_s_et": "fatura ve",
+    "depense_s_attendent_encore_la_synchronisation": "gider hâlâ senkronizasyon bekliyor. Yukarıdaki toplamlar son onaylanan önbelleğe aittir."
   },
   "alerts_screen": {
     "annuler": "İptal",
@@ -5111,7 +5426,9 @@
     "access_phase_notice": "Hesabınız şu anda {{phase}} aşamasında. Verilerinizi kaybetmeden uygulamayı kullanmaya devam edebilir, ardından ödemeyi en kısa sürede yapabilirsiniz.",
     "phase_grace": "ek süre",
     "phase_restricted": "kısıtlı",
-    "phase_read_only": "salt okunur"
+    "phase_read_only": "salt okunur",
+    "votre_compte_est_actuellement_en_phase": "Hesabınız şu anda şu aşamadadır:",
+    "vous_pouvez_continuer_a_utiliser_l": ". Verilerinizi kaybetmeden uygulamayı kullanmaya devam edebilir, ardından ödemenizi en kısa sürede tamamlayabilirsiniz."
   },
   "offline_banner": {
     "offline": "Çevrimdışı mod",
@@ -6170,6 +6487,10 @@
       "s6": {
         "t": "Tedarikçi Faturaları",
         "d": "Daha düzenli bir satın alma geçmişi tutmak ve nelerin teslim alınıp ödendiğini daha kolay bulmak için tedarikçiye veya bir siparişe bağlı fatura ekleyin."
+      },
+      "s7": {
+        "t": "Paylaşılan borç",
+        "d": "Her sipariş her iki tarafta da aynı borcu gösterir: fatura, vade tarihi, ödenen tutar, kullanılan alacak dekontları ve kalan bakiye. Her kısmi ödemeyi tutarı ve yöntemiyle kaydedin veya tam bakiyeyi onaylayarak siparişi ödendi olarak işaretleyin. Wave ve Orange Money yalnızca Senegal'de, tedarikçi hesaplarını yapılandırdıysa sunulur. Bir birim fiyat yalnızca gönderim ve faturalandırmadan önce karşı tarafın kayıtlı onayıyla değişir."
       }
     },
     "onlineOrders": {
@@ -6947,6 +7268,10 @@
       "f14": {
         "t": "Stockman Academy (sertifikalı eğitim)",
         "d": "5 pratik ticaret yönetimi modülünü (katalog ve kâr marjları, kasa, stok ve ortalama maliyet, müşteriler ve veresiye, kârlılık ve nakit akışı) tamamlayın, mağazanızdaki gerçek görevleri yerine getirin ve çevrimiçi doğrulanabilir QR kodlu PDF sertifikanızı almak için süreli sınavı geçin. Starter, Pro ve Enterprise planlarında kullanılabilir."
+      },
+      "f15": {
+        "t": "Müşteri hesapları ve ürün yorumları",
+        "d": "Çevrimiçi mağaza ayarlarında \"Müşteri hesapları ve yorumlar\" adımında: müşterileriniz şifre olmadan e-posta koduyla mağazanızda oturum açar ve siparişlerini, adreslerini ve favorilerini bulur. Ürünlerinize yorum (1 ila 5 yıldız) bırakabilirler; doğrulanmış alışverişler için otomatik yayınlamayı etkinleştirmediğiniz sürece onayınız olmadan hiçbir yorum (teslim edilmiş sipariş) yayınlanmaz. Ayrıca yorumları doğrulanmış alışverişlerle sınırlayabilir, bir yoruma herkese açık yanıt verebilir, bir yorumu yayından kaldırabilir veya müşteri hesaplarını ve yorumları kapatabilirsiniz. Müşterilerinizin e-posta adresleri yorumlarda hiçbir zaman gösterilmez."
       }
     },
     "subscription": {
@@ -7092,7 +7417,22 @@
     "setup_missing": "Éléments encore attendus par le serveur : {{items}}",
     "state_not_connected": "Connectez votre compte Boxtal",
     "state_not_connected_desc": "Suivez les quatre étapes ci-dessous : la connexion prend quelques minutes.",
-    "loading": "Chargement de la livraison Boxtal…"
+    "loading": "Chargement de la livraison Boxtal…",
+    "sandbox_pilot_note": "Pilot mod: yalnızca test (sandbox) bağlantısı, gerçek etiket oluşturulmaz.",
+    "summary_title": "Ayar özetiniz",
+    "summary_selected": "{{relay}} teslim alma noktası · {{home}} eve teslimat",
+    "summary_none": "Henüz teklif seçilmedi",
+    "category_search": "Bir kategori arayın (giyim, kitaplar…)",
+    "category_more": "{{count}} kategori daha: görmek için aramanızı daraltın.",
+    "category_none": "Bu aramayla eşleşen kategori yok.",
+    "offers_selected_count": "{{selected}}/{{total}} seçili",
+    "offers_locked_show": "Stockman tarafından etkinleştirilmeyen {{count}} teklifi göster",
+    "offers_locked_hide": "Etkinleştirilmeyen teklifleri gizle",
+    "costs_selected_only": "Seçili tekliflerinizin maliyetleri",
+    "costs_show_all": "Stockman tarafından etkinleştirilen tüm teklifleri göster",
+    "costs_show_selected": "Yalnızca seçili tekliflerinizi göster",
+    "section_open": "Aç",
+    "section_close": "Daralt"
   },
   "boxtal_ship": {
     "title": "Livraison Boxtal",
@@ -7131,7 +7471,8 @@
     "cancelled": "L’expédition Boxtal est annulée.",
     "label_created": "Étiquette Boxtal créée : imprimez-la et déposez le colis.",
     "return_created": "Étiquette retour Boxtal créée.",
-    "open_link_error": "Impossible d’ouvrir ce lien pour le moment."
+    "open_link_error": "Impossible d’ouvrir ce lien pour le moment.",
+    "customer_tracking_email": "Müşteri takip numarasını ve bağlantısını e-posta ile alır."
   },
   "boxtal_shipping": {
     "relay_point": "Point relais : {{name}}",
@@ -7151,5 +7492,399 @@
     "state_cancelled": "Expédition annulée",
     "state_exception": "Incident de livraison : vérifiez le suivi",
     "state_returned": "Colis retourné"
+  },
+  "collections_policies": {
+    "saving": "Kaydediliyor...",
+    "step_title": "Koleksiyonlar ve politikalar",
+    "step_summary": "İsteğe bağlı · faydalıysa oluşturun",
+    "loading": "Koleksiyonlar ve politikalar yükleniyor...",
+    "load_error": "Koleksiyonlar ve politikalar yüklenemedi.",
+    "save_error": "Kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+    "collections_title": "Koleksiyonlar",
+    "collections_summary": "{{count}} koleksiyon, {{enabled}} tanesi gösteriliyor",
+    "collections_none": "Koleksiyon yok",
+    "collections_help": "Bir koleksiyon, mağaza menüsünde müşterileriniz için ürünleri gruplar (örn. Yeni gelenler, Promosyonlar). Bir kategori değildir: kategori stokunuzdaki bir ürünü sınıflandırır; bir koleksiyon seçilen ürünleri veya tüm kategorileri içerebilir.",
+    "add_collection": "Koleksiyon ekle",
+    "remove_collection": "Koleksiyonu sil",
+    "collection_untitled": "Başlıksız koleksiyon",
+    "collection_summary": "{{products}} ürün · {{categories}} kategori · {{template}} şablonu",
+    "collection_enabled": "Mağazada gösteriliyor",
+    "policy_enabled": "Mağazada gösteriliyor",
+    "collection_disabled": "Gizli",
+    "title": "Başlık",
+    "slug": "Sayfa adresi (slug)",
+    "slug_help": "Aksansız küçük harfler, rakamlar ve tireler. Koleksiyon adresinde görünür.",
+    "description": "Açıklama",
+    "image_url": "Görsel (URL)",
+    "image_help": "Bir görselin https adresi. İlk ürün fotoğrafını kullanmak için boş bırakın.",
+    "seo_title": "Google başlığı",
+    "seo_description": "Google açıklaması",
+    "template": "Sayfa şablonu",
+    "template_default": "Varsayılan",
+    "template_alternate": "Alternatif",
+    "template_help": "Şablonlar görsel site düzenleyicide oluşturulur (Koleksiyon ve Ürün sayfaları).",
+    "move_up": "Yukarı taşı",
+    "move_down": "Aşağı taşı",
+    "products": "Özenle seçilmiş ürünler",
+    "products_help": "Bir ürün arayın ve eklemek veya kaldırmak için üzerine dokunun. Aşağıdaki sıra görüntülenme sırasıdır.",
+    "product_search": "Bir ürün ara",
+    "product_search_placeholder": "Ürün adı",
+    "no_product_found": "Bu arama için ürün bulunamadı.",
+    "selected_products": "Koleksiyondaki ürünler ({{count}})",
+    "no_selected_product": "Hiç ürün seçilmedi: koleksiyon aşağıdaki kategorileri de izleyebilir.",
+    "remove_product": "Ürünü kaldır",
+    "categories": "Tüm kategoriler",
+    "categories_help": "Bu kategorilerdeki her ürün koleksiyona otomatik olarak eklenir.",
+    "no_category": "Katalogda henüz kategori yok.",
+    "save_collections": "Koleksiyonları kaydet",
+    "collections_saved": "Koleksiyonlar kaydedildi.",
+    "problem_title": "Kaydetmeden önce her koleksiyona bir başlık verin.",
+    "problem_slug": "Bir koleksiyon adresi geçersiz: aksansız küçük harfler, rakamlar ve tireler kullanın.",
+    "problem_slug_taken": "İki koleksiyon aynı adresi kullanıyor. Birini değiştirin.",
+    "problem_image_url": "Bir koleksiyon görseli tam bir http veya https adresi olmalı ya da boş bırakılmalıdır.",
+    "policies_title": "Politika sayfaları",
+    "policies_summary": "{{count}} sayfa gösteriliyor",
+    "policies_none": "Gösterilen sayfa yok",
+    "policies_help": "Sayfa etkinleştirildiğinde mağaza alt bilgisinde gösterilir. Kendi metinlerinizi yazın.",
+    "policy_terms": "Satış koşulları",
+    "policy_privacy": "Gizlilik",
+    "policy_returns": "İadeler ve geri ödemeler",
+    "policy_shipping": "Kargo",
+    "policy_legal": "Yasal bildirim",
+    "policy_contact": "Bize ulaşın",
+    "policy_starter": "Yol gösterici sorularla başlayın",
+    "policy_starter_help": "Ülkeniz ve iş kolunuz için kendi koşullarınızla doldurmanız gereken sorular. Bu bir hukuki metin değildir: göstermeden önce gözden geçirin ve uyarlayın.",
+    "policy_title": "Görüntülenen başlık",
+    "policy_body": "Sayfa metni",
+    "policy_updated": "Son güncelleme: {{date}}",
+    "save_policies": "Politikaları kaydet",
+    "policies_saved": "Politika sayfaları kaydedildi.",
+    "product_template": "Ürün sayfası şablonu",
+    "product_template_help": "Çevrimiçi mağaza ürün sayfası: görsel site düzenleyicide oluşturulan varsayılan veya alternatif şablon."
+  },
+  "shipping_promos": {
+    "saving": "Kaydediliyor…",
+    "address": "Adres",
+    "loading": "Yükleniyor…",
+    "load_error": "Kargo ve promosyonlar yüklenemedi.",
+    "save_error": "Kaydedilemedi.",
+    "shipping_title": "Mağaza kargosu (bölgeler, teslim alma, yerel)",
+    "shipping_summary_on": "Açık · {{zones}} bölge, {{rates}} tarife",
+    "off": "Kapalı",
+    "none": "Yok",
+    "shipping_enabled": "Müşterilere kendi kargomu sun",
+    "shipping_help": "Ülke, bölge, şehir veya posta kodu ön ekine göre bölgeler: en spesifik bölge kazanır (ülkeden önce posta kodu ve şehir). Sabit, ağırlığa göre (her ürüne girilen ağırlık) veya sepet tutarına göre tarifeler. Ücretsiz kargo yalnızca bir eşik girerseniz geçerli olur. Boxtal ve Denkma ile birlikte çalışır: müşteri seçer.",
+    "zone_name": "Bölge adı",
+    "remove_zone": "Bölgeyi kaldır",
+    "countries": "Ülkeler (kodlar, virgülle ayrılmış)",
+    "regions": "Bölgeler",
+    "cities": "Şehirler",
+    "postal_prefixes": "Posta kodu ön ekleri",
+    "rate_name": "Tarife adı",
+    "rate_kind": "Tarife türü",
+    "kind_flat": "Sabit ücret",
+    "kind_weight": "Ağırlığa göre",
+    "kind_cart": "Sepet tutarına göre",
+    "remove_rate": "Tarifeyi kaldır",
+    "price": "Fiyat",
+    "free_over": "Şu tutardan itibaren ücretsiz kargo (boş: hiçbir zaman)",
+    "min_weight": "Minimum ağırlık (kg)",
+    "max_weight": "Maksimum ağırlık (kg)",
+    "min_cart": "Minimum sepet",
+    "min_subtotal": "Minimum sepet",
+    "max_cart": "Maksimum sepet",
+    "estimate": "Teslimat tahmini (serbest metin)",
+    "rate_enabled": "Etkin",
+    "add_rate": "Tarife ekle",
+    "add_zone": "Bölge ekle",
+    "pickup": "Mağazadan teslim alma",
+    "local": "Yerel teslimat",
+    "display_name": "Müşterilere gösterilen ad",
+    "fee": "Ücret (ücretsizse 0)",
+    "instructions": "Talimatlar",
+    "save_shipping": "Kargoyu kaydet",
+    "shipping_saved": "Kargo kaydedildi.",
+    "promotions_title": "Promosyonlar ve indirim kodları",
+    "promotions_summary": "{{count}} promosyon",
+    "promotions_help": "Kodlar veya otomatik indirimler (eşik, miktar). Sunucu tarihleri, limitleri ve birleştirmeyi kontrol eder: varsayılan olarak bir promosyon birleştirilemez, izin vermek için \"Birleştirilebilir\" seçeneğini işaretleyin. Eski fiyat ürün sayfasında girilir.",
+    "promo_title": "Müşterilere gösterilen başlık",
+    "remove_promotion": "Promosyonu kaldır",
+    "promo_kind": "İndirim türü",
+    "promo_percent": "Yüzde",
+    "promo_fixed": "Sabit tutar",
+    "promo_free_shipping": "Ücretsiz kargo",
+    "percent": "Yüzde (%)",
+    "amount": "Tutar",
+    "automatic": "Otomatik (kodsuz)",
+    "code": "İndirim kodu",
+    "starts_at": "Başlangıç (ISO tarihi, boş: şimdi)",
+    "ends_at": "Bitiş (ISO tarihi, boş: bitiş yok)",
+    "min_quantity": "Minimum miktar",
+    "usage_limit_total": "Toplam kullanım limiti",
+    "usage_limit_customer": "Müşteri başına limit",
+    "product_ids": "İlgili ürünler (kimlikler, boş: tümü)",
+    "category_ids": "İlgili kategoriler (kimlikler, boş: tümü)",
+    "combinable": "Diğer promosyonlarla birleştirilebilir",
+    "usage_count": "{{count}} kez kullanıldı",
+    "add_promotion": "Promosyon ekle",
+    "save_promotions": "Promosyonları kaydet",
+    "promotions_saved": "Promosyonlar kaydedildi.",
+    "stats_title": "Takip",
+    "stats_line": "{{orders}} sipariş, {{promoOrders}} promosyonlu sipariş, toplam indirimler {{discount}}, ortalama sepet {{average}}, promosyonlu ortalama sepet {{averagePromo}}."
+  },
+  "stripe_connect": {
+    "cancel": "İptal",
+    "disconnect_confirm": "Bağlantıyı kes",
+    "retry": "Tekrar dene",
+    "title": "Çevrimiçi ödemeler (Stripe)",
+    "disconnect_title": "Stripe bağlantısı kesilsin mi?",
+    "open_dashboard": "Stripe kontrol panelimi aç",
+    "test_pilot_note": "Pilot mod: yalnızca Stripe test modu bağlantısı, gerçek ödeme alınamaz.",
+    "test_pilot_not_configured_title": "Test pilot modu: Stripe test anahtarı eksik",
+    "state_test_pilot_not_configured": "Test pilot modu: Stripe test anahtarı eksik",
+    "test_pilot_not_configured_text": "Bu mağaza Stripe test pilotu için yetkilendirilmiş ancak Stockman sunucusunda Stripe test anahtarı henüz yapılandırılmamış. Stockman ile iletişime geçin: pilot modda gerçek ödeme mümkün olmayacaktır.",
+    "state_test_pilot_not_configured_desc": "Bu mağaza Stripe test pilotu için yetkilendirilmiş ancak Stockman sunucusunda Stripe test anahtarı henüz yapılandırılmamış. Stockman ile iletişime geçin: pilot modda gerçek ödeme mümkün olmayacaktır.",
+    "state_test_pilot_account": "Stripe test hesabı (pilot)",
+    "state_test_pilot_account_desc": "Bu Stripe hesabı pilot sırasında oluşturulan bir test hesabıdır: gerçek ödeme alamaz. Müşterilerinize çevrimiçi ödeme sunmak için gerçek bir Stripe hesabı bağlayın.",
+    "state_live_account_exists": "Gerçek Stripe hesabı zaten bağlı",
+    "state_live_account_exists_desc": "Bu mağaza için zaten gerçek bir Stripe hesabı mevcut: test pilot modu onun yerini alamaz.",
+    "methods_title": "Müşterilerinize sunulan ödeme yöntemleri",
+    "methods_hint": "Müşterilerinizin Stripe ödeme sayfasında hangi yöntemleri göreceğini seçin. Stripe her yöntemin ücretlerini hasılatınızdan düşer; Stockman %0 alır.",
+    "methods_summary": "Müşterileriniz için etkinleştirilenler: {{methods}}",
+    "group_essentials": "Temel yöntemler",
+    "group_deferred": "Taksitli veya ertelenmiş ödeme",
+    "group_bank": "Banka havalesi ve otomatik ödeme",
+    "group_local": "Diğer ülkelerin yerel yöntemleri",
+    "group_other": "Diğer yöntemler",
+    "method_label_card": "Banka kartı (Visa, Mastercard…)",
+    "method_label_cartes_bancaires": "Cartes Bancaires (Fransız CB ağı)",
+    "method_help_card": "Visa, Mastercard ve diğer uluslararası kartlar.",
+    "method_help_cartes_bancaires": "Fransız ağı: çoğu Fransız kartı hem CB hem de Visa veya Mastercard taşır ve müşteri ödeme sırasında ağı seçer. Stripe daha düşük CB ücretleri taahhüt etmez.",
+    "method_country": "Ülke: {{country}}",
+    "open_dashboard_shop": "Stripe alanımı aç — {{shop}}",
+    "dashboard_choose_hint": "Stripe başlığı platform olan Stockman'ı gösterir: burası yine de mağazanızın alanıdır. Stripe bir hesap seçmenizi isterse Stockman'ı değil kendi mağazanızı seçin.",
+    "methods_loading": "Ödeme yöntemleriniz yükleniyor…",
+    "methods_error": "Ödeme yöntemleriniz şu anda yüklenemedi.",
+    "methods_save_error": "Bu ödeme yöntemi şu anda değiştirilemedi.",
+    "method_enabled": "Bu ödeme yöntemi artık müşterilerinize sunuluyor.",
+    "method_disabled": "Bu ödeme yöntemi artık müşterilerinize sunulmuyor.",
+    "method_locked": "Platform düzeyinde ayarlanmıştır, buradan değiştirilemez.",
+    "method_platform_disabled": "Stockman tarafından devre dışı bırakıldı.",
+    "method_pending": "Açıldı, Stripe etkinleştirmesi bekleniyor: müşterileriniz henüz görmüyor.",
+    "method_warning_sepa_debit": "Onay birkaç gün sürer: sipariş yalnızca Stripe onayladıktan sonra \"ödendi\" olur ve bir tahsilat sonrasında bile reddedilebilir. Onaydan önce kargoya vermeyin.",
+    "method_warning_klarna": "Klarna karttan çok daha pahalıdır: Stripe ücretlerini her siparişten keser. Yalnızca müşterileriniz talep ederse açın.",
+    "state_platform_disabled": "Çok yakında",
+    "state_not_configured": "Çok yakında",
+    "subtitle": "Müşterileriniz Stripe'ın güvenli sayfasında çevrimiçi ödeme yapar. Para doğrudan Stripe hesabınıza gider: Stockman hiçbir zaman almaz ve %0 komisyon alır. Stripe her işlemde kendi ödeme ücretlerini keser.",
+    "responsibility": "İadeler ve itirazlar (müşterinin bankası nezdindeki ters ibrazlar), tıpkı kendi kart terminalinizde olduğu gibi sizin sorumluluğunuzda kalır. İadeleri Stockman'dan, itirazları ise Stripe kontrol panelinizden yönetirsiniz.",
+    "loading": "Stripe durumunuz yükleniyor…",
+    "load_error": "Stripe hesap durumunuz şu anda yüklenemedi.",
+    "refresh": "Durumu yenile",
+    "opening": "Açılıyor…",
+    "test_mode": "Stripe test modu: gerçek ödeme alınamaz.",
+    "read_only": "Bu durumu görüntüleyebilirsiniz ancak çevrimiçi ödemeleri yalnızca bir mağaza yöneticisi değiştirebilir.",
+    "state_not_eligible": "Bu mağaza için kullanılamıyor",
+    "state_not_eligible_desc": "Stripe çevrimiçi ödemeleri Euro bölgesinde bulunan ve Euro cinsinden satış yapan mağazalara sunulur. Mağazanız henüz bu koşulları karşılamıyor.",
+    "state_platform_disabled_desc": "Stockman'da çevrimiçi ödemeler henüz açılmadı. Açılır açılmaz her planda burada sunulacaktır.",
+    "state_not_configured_desc": "Çevrimiçi ödemeler Stockman tarafında hazırlanıyor. Lütfen biraz sonra tekrar gelin.",
+    "state_not_connected": "Stripe hesabı bağlı değil",
+    "state_not_connected_desc": "Müşterilerinize çevrimiçi ödeme sunmak için Stripe Express hesabınızı oluşturun veya mağazanızın hesabına devam edin. Kayıt, kimlik ve banka bilgilerinizi doğrulayacak olan Stripe'ın güvenli sitesinde gerçekleşir.",
+    "state_disconnected": "Stripe hesabı bağlantısı kesildi",
+    "state_disconnected_desc": "Müşterilerinize artık çevrimiçi ödeme sunulmuyor. Stripe hesabınızı istediğiniz zaman yeniden bağlayabilirsiniz.",
+    "state_closed": "Stripe hesabı kapatıldı",
+    "state_closed_desc": "Stripe bu hesabın kapatıldığını bildiriyor. Bu hesapla artık çevrimiçi ödeme sunulamaz.",
+    "state_rejected": "Hesap Stripe tarafından reddedildi",
+    "state_rejected_desc": "Stripe bu hesabı çevrimiçi ödemeler için reddetti. Nedeni ve seçeneklerinizi görmek için Stripe kontrol panelinizi açın.",
+    "state_unsupported": "Çevrimiçi ödemeler desteklenmiyor",
+    "state_unsupported_desc": "Stripe bu hesap için çevrimiçi ödemeleri desteklemiyor. Daha fazla bilgi edinmek için Stripe kontrol panelinizi açın.",
+    "state_action_required": "Stripe'ta işlem gerekiyor",
+    "state_action_required_desc": "Stripe sizden bilgi veya belge bekliyor. O zamana kadar çevrimiçi ödemeler engelli kalır.",
+    "state_restricted": "Hesap Stripe tarafından kısıtlandı",
+    "state_restricted_desc": "Stripe bu hesabı kısıtladı: çevrimiçi ödemeler engellendi. Ne istendiğini görmek için Stripe kontrol panelinizi açın.",
+    "state_onboarding_incomplete": "Tamamlanacak kayıt",
+    "state_onboarding_incomplete_desc": "Stripe kaydınız tamamlanmadı. Çevrimiçi ödeme alabilmek için kaldığınız yerden devam edin.",
+    "state_verification_pending": "Stripe'ta doğrulama devam ediyor",
+    "state_verification_pending_desc": "Stripe bilgilerinizi doğruluyor. Doğrulama tamamlandığında müşterilerinize çevrimiçi ödeme sunulabilir.",
+    "state_disabled_by_merchant": "Çevrimiçi ödemeler kapatıldı",
+    "state_disabled_by_merchant_desc": "Stripe hesabınız hazır ancak çevrimiçi ödemeleri kapattınız: müşterileriniz bunları mağazanızda görmüyor.",
+    "state_active": "Çevrimiçi ödemeler etkin",
+    "state_active_desc": "Müşterileriniz çevrimiçi ödeme yapabilir. Euro bölgesindeki mağazanızda sunulan ilk ödeme yöntemidir.",
+    "state_pending": "Stripe hesabı kuruluyor",
+    "state_pending_desc": "Stripe hesabınız kuruluyor. Durumu birazdan yenileyin.",
+    "connect": "Stripe hesabımı oluştur veya bağla",
+    "continue_onboarding": "Stripe kaydıma devam et",
+    "enable_label": "Çevrimiçi ödeme sun",
+    "enable_hint": "Bu açık olduğunda müşterileriniz mağazanızda ilk olarak çevrimiçi ödemeyi görür.",
+    "enabled_on": "Çevrimiçi ödemeler artık müşterilerinize sunuluyor.",
+    "enabled_off": "Çevrimiçi ödemeler artık müşterilerinize sunulmuyor.",
+    "disconnect": "Stripe bağlantısını Stockman'dan kes",
+    "disconnect_desc": "Müşterileriniz artık mağazanızda çevrimiçi ödeme yapamayacaktır. Stripe hesabınız açık kalır ve paranız orada kalır: bağlantıyı kesmek Stripe hesabınızı kapatmaz ve alınan ödemeleri veya devam eden iade ve itirazları iptal etmez.",
+    "disconnected": "Stripe bağlantısı Stockman'dan kesildi. Stripe hesabınız açık kalır.",
+    "account_error": "Stripe hesabı şu anda oluşturulamadı veya devam ettirilemedi.",
+    "open_error": "Stripe sayfası şu anda açılamadı.",
+    "save_error": "Bu ayar şu anda kaydedilemedi.",
+    "disconnect_error": "Stripe bağlantısı şu anda kesilemedi.",
+    "sync_error": "Stripe ile son kontrol başarısız oldu: gösterilen durum güncel olmayabilir. Durumu yenileyin.",
+    "payouts_active": "Bankanıza ödemeler: etkin.",
+    "payouts_pending": "Bankanıza ödemeler: Stripe onayı bekleniyor."
+  },
+  "stripe_refund": {
+    "cancel": "İptal",
+    "invalid_amount": "En fazla iki ondalık basamaklı olarak Euro cinsinden bir tutar girin, örneğin 12.34.",
+    "button": "Stripe üzerinden iade et",
+    "amount_label": "İade edilecek tutar (Euro cinsinden)",
+    "confirm_button": "{{amount}} iade et",
+    "stay": "Geri",
+    "title": "Müşteriye iade et",
+    "desc": "İade Stripe hesabınızdan çıkar ve müşterinin bankasının takvimine göre müşterinin kartına geri döner. Stockman iadelerden komisyon almaz; ilk işlemdeki Stripe ücretleri genellikle iade edilmez.",
+    "paid": "Çevrimiçi ödenen: {{amount}}",
+    "already_refunded": "Zaten iade edilen: {{amount}}",
+    "remaining": "Hâlâ iade edilebilir: {{amount}}",
+    "amount_placeholder": "Örn. 12.34",
+    "shortcut_remaining": "Kalanın tamamı ({{amount}})",
+    "shortcut_total": "Toplam ödenen ({{amount}})",
+    "exceeds": "Bu tutar hâlâ iade edilebilecek tutardan ({{amount}}) fazladır.",
+    "confirm_title": "İade onaylansın mı?",
+    "confirm_desc": "Stripe hesabınızdan müşterinin ödeme yöntemine geri {{amount}} iade etmek üzeresiniz. Bu işlem geri alınamaz.",
+    "processing": "İade devam ediyor…",
+    "success": "{{amount}} tutarındaki iade Stripe üzerinden gönderildi. Müşteri bunu bankasının takvimine göre ödeme yönteminde görecektir.",
+    "error": "İade gerçekleşmedi. Tekrar deneyebilirsiniz: çift iade riski olmadan aynı deneme sürdürülecektir.",
+    "cancel_blocked_title": "Sipariş çevrimiçi ödendi",
+    "cancel_blocked_desc": "Bu sipariş çevrimiçi ödendi. İptal etmeden önce müşteriye Stripe üzerinden tam iade yapın, aksi takdirde artık var olmayan bir sipariş için ödeme yapmış olurlar.",
+    "cancel_blocked_refund": "Önce iade et"
+  },
+  "customer_accounts": {
+    "pending": "Beklemede",
+    "all": "Tümü",
+    "rejected": "Reddedildi",
+    "title": "Müşteri hesapları ve yorumlar",
+    "summary": "E-posta koduyla giriş, siparişler, adresler, denetlenen yorumlar",
+    "enabled": "Müşteri hesapları",
+    "reviews_enabled": "Ürün yorumları",
+    "reviews_require_verified": "Yorumlar doğrulanmış alışverişlerle sınırlı",
+    "reviews_auto_approve_verified": "Doğrulanmış alışverişleri otomatik olarak yayınla",
+    "save_settings": "Ayarları kaydet",
+    "settings_saved": "Müşteri hesabı ve yorum ayarları kaydedildi.",
+    "approved": "Yayınlandı",
+    "verified_purchase": "Doğrulanmış alışveriş",
+    "approve": "Onayla ve yayınla",
+    "reject": "Reddet",
+    "unpublish": "Mağazadan kaldır",
+    "reply": "Bu yoruma herkese açık yanıt ver",
+    "save_reply": "Yanıtı kaydet",
+    "no_reviews": "Bu listede yorum yok."
+  },
+  "ai_connections": {
+    "intro_cards": "Zaten kullandığınız yapay zeka asistanını bağlayın. Seçtiğiniz izinlerle tek bir mağazada çalışacaktır. Hiçbir şifre veya ödeme anahtarı paylaşılmaz ve istediğiniz zaman bağlantıyı kesebilirsiniz.",
+    "closed_note_cards": "Stockman'da yapay zeka bağlantıları henüz açık değil: üretim kontrollerinden sonra Bağlan düğmeleri etkinleşecektir.",
+    "connected": "Bağlı",
+    "not_connected": "Bağlı değil",
+    "connect": "Bağlan",
+    "connect_another": "Başka bir mağaza bağla",
+    "disconnect": "Bağlantıyı kes",
+    "disconnect_title": "{{client}} bağlantısı kesilsin mi?",
+    "disconnected": "Yapay zeka bağlantısı kesildi.",
+    "permissions": "İzinler: {{list}}",
+    "permissions_label": "İzinler",
+    "claude_use": "Claude'dan ürünlerinize, stoklarınıza ve satışlarınıza bakmasını ve değişikliklerinizi hazırlamasını isteyin.",
+    "chatgpt_use": "ChatGPT'den ürünlerinize, stoklarınıza ve satışlarınıza bakmasını ve değişikliklerinizi hazırlamasını isteyin.",
+    "other_name": "Diğer Yapay Zeka",
+    "other_use": "Başka bir yapay zeka asistanı için veya size yardımcı olan kişi teknik adresi isterse.",
+    "claude_step1": "Aşağıdaki düğmeyi kullanın: Stockman adresini kopyalarız ve Claude'u açarız. Claude'da Ekle'yi, ardından Özel bağlayıcı'yı seçin.",
+    "claude_step2": "Adresi yapıştırın, bağlayıcıyı \"Stockman\" olarak adlandırın, Claude'un algıladığı ayarları koruyun (Claude kendini nasıl tanımlayacağını sorarsa \"Otomatik kaydet\" seçeneğini seçin), ardından Ekle ve Bağlan'a tıklayın.",
+    "claude_step3": "Stockman açılır: mağazanızı ve verilen izinleri seçin, ardından yetkilendirin. Buraya döndüğünüzde Claude kartı \"Bağlı\" olarak görünecektir.",
+    "claude_note": "Ücretsiz Claude hesabı: yalnızca bir özel bağlayıcı. Team veya Enterprise hesabı: önce bir kuruluş sahibinin Stockman'ı eklemesi gerekir, ardından siz bağlanabilirsiniz.",
+    "chatgpt_step1": "Aşağıdaki düğmeyi kullanın: Stockman adresini kopyalarız ve web'de ChatGPT'yi açarız. Eklentiler'i açın, + simgesini ve ardından \"Özel MCP sunucusu ekle\"yi seçin.",
+    "chatgpt_step2": "Adını \"Stockman\" koyun, adresi \"Sunucu URL'si\" alanına yapıştırın, Stockman hesabınızla oturum açmayı (OAuth) koruyun, ChatGPT'nin uyarısını kabul edin, ardından \"Eklenti olarak oluştur\"a tıklayın.",
+    "chatgpt_step3": "Stockman açılır: mağazanızı ve verilen izinleri seçin, ardından yetkilendirin. Buraya döndüğünüzde ChatGPT kartı \"Bağlı\" olarak görünecektir.",
+    "chatgpt_note": "ChatGPT bu bağlantıyı yalnızca web sürümünde kabul eder, mobil uygulamasında etmez. ChatGPT hesabınıza bağlı olarak salt okunur (Pro) veya yöneticilerle sınırlı (Business, Enterprise) olabilir; \"Özel MCP sunucusu ekle\" görünmüyorsa hesabınız buna izin vermiyordur.",
+    "other_step": "Aşağıdaki adresi yapay zeka asistanınıza verin. Bir mağaza ve verilen izinleri seçmeniz için sizi Stockman'a yönlendirecektir.",
+    "guide_open_claude": "Adresi kopyala ve Claude'u aç",
+    "guide_open_chatgpt": "Adresi kopyala ve ChatGPT'yi aç",
+    "copied_open": "Stockman adresi kopyalandı: açılan sayfaya yapıştırın.",
+    "advanced_address": "Bağlayıcı adresi (ileri düzey kullanıcılar)",
+    "api_note": "MCP konuşmayan asistanlar için eşdeğer API: aynı yetkili Stockman hesabıyla GET /api/ai-connector/tools ve POST /api/ai-connector/tools/{tool}.",
+    "refresh_after": "Tamamlandı, bağlantıyı kontrol et",
+    "revoked_list": "Bağlantısı kesilen bağlantılar",
+    "title": "Yapay zeka bağlantıları",
+    "description": "Claude'un veya başka bir yapay zeka istemcisinin ayrı okuma ve yazma izinleriyle yalnızca tek bir mağazada çalışmasına izin verin.",
+    "action_hint": "İstediğiniz zaman anında iptal edin.",
+    "loading": "Yapay zeka bağlantıları yükleniyor…",
+    "load_error": "Yapay zeka bağlantıları şu anda kullanılamıyor.",
+    "retry": "Tekrar dene",
+    "open": "Bağlayıcı Stockman tarafından açıldı",
+    "closed": "Bağlayıcı Stockman tarafından henüz açılmadı",
+    "intro": "Bu adresi yapay zeka istemcinize, örneğin Claude'a verin. Bir mağaza ve verilen izinleri seçmenizi isteyecektir. Hiçbir şifre veya ödeme anahtarı paylaşılmaz.",
+    "copy": "Kopyala",
+    "copied": "Bağlayıcı adresi kopyalandı.",
+    "copy_error": "Kopyalama başarısız: adresi manuel olarak seçin.",
+    "closed_note": "Adres hazır, ancak henüz hiçbir yapay zeka istemcisi bağlanamıyor. Stockman üretim kontrollerinden sonra açacaktır.",
+    "connections": "Verilen bağlantılar",
+    "none": "Mağazanıza bağlı yapay zeka istemcisi yok.",
+    "active": "etkin",
+    "revoked_status": "iptal edildi",
+    "created": "oluşturulma: {{date}}",
+    "last_used": "son çağrı: {{date}}",
+    "this_store": "bu mağaza",
+    "revoke": "İptal et",
+    "revoke_title": "Bu yapay zeka bağlantısı iptal edilsin mi?",
+    "revoke_message": "{{client}} artık {{store}} mağazasına erişemeyecek. İptal işlemi anında geçerli olur.",
+    "revoked": "Yapay zeka bağlantısı iptal edildi.",
+    "revoke_error": "İptal işlemi başarısız oldu.",
+    "activity": "Son çağrılar",
+    "no_activity": "Henüz çağrı yok.",
+    "write": "yazma",
+    "success": "başarılı",
+    "denied": "reddedildi",
+    "failed": "başarısız",
+    "login_title": "Stockman'da oturum açın",
+    "login_text": "Mağaza sahibi veya yönetici hesabıyla oturum açın. Ardından bu yetkilendirme isteğine geri döneceksiniz.",
+    "login": "Oturum aç",
+    "consent_title": "Bir yapay zeka istemcisini yetkilendir",
+    "consent_load_error": "Yetkilendirme isteği okunamadı.",
+    "consent_error": "Yetkilendirme başarısız oldu.",
+    "client": "Bir yapay zeka istemcisi",
+    "consent_heading": "{{client}} mağazanıza erişim istiyor",
+    "consent_intro": "Mağazayı ve verilen izinleri seçin. Bu bağlantıyı istediğiniz zaman Ayarlar, Güvenlik, Yapay zeka bağlantıları bölümünden iptal edebilirsiniz. Hiçbir şifre veya ödeme anahtarı paylaşılmaz.",
+    "store": "Yetkili mağaza",
+    "scopes": "İstenen izinler",
+    "write_scope": "Yazma: yapay zeka istemcisi her değişiklikten önce onayınızı istemelidir.",
+    "read_scope": "Yalnızca okuma.",
+    "unavailable_scope": "Bu mağaza için kullanılamıyor.",
+    "refuse": "Reddet",
+    "authorize": "Yetkilendir",
+    "redirect_note": "Seçiminizden sonra şu adrese geri yönlendirileceksiniz: {{url}}",
+    "share": "Paylaş"
+  },
+  "staff": {
+    "module_kitchen": "👨‍🍳 Mutfak / KDS"
+  },
+  "supplier_experience": {
+    "onboarding_title": "Başlarken",
+    "onboarding_progress": "{{total}} adımdan {{done}} tanesi",
+    "onboarding_done": "Tedarikçi alanınız hazır.",
+    "actions_title": "Şimdi yapılacaklar",
+    "delivery_title": "Teslimat",
+    "delivery_address": "Teslimat adresi",
+    "delivery_phone": "Teslimat telefonu",
+    "delivery_contact": "Teslimat kişisi",
+    "delivery_missing": "Tamamlanacaklar: {{fields}}. İşletmeciden teslimat ayrıntılarını belirtmesini isteyin.",
+    "next_step": "Sonraki adım",
+    "old_pending_badge": "{{days}} gündür bekleniyor",
+    "photo_label": "Ürün fotoğrafı (görsel bağlantısı)",
+    "photo_hint": "İşletmecinin ürünü tanıması için bir ürün fotoğrafı bağlantısı yapıştırın.",
+    "catalog_essentials": "Temel bilgiler: ad, FCFA cinsinden fiyat, stok, birim ve fotoğraf. Gerisi isteğe bağlıdır.",
+    "settings_essentials": "Temel bilgiler: şirket adı, telefon, şehir ve Senegal'deki teslimat bölgeleri. Fiyatlar FCFA cinsindendir.",
+    "senegal_fcfa": "Senegal · fiyatlar FCFA cinsindendir",
+    "purchase_order_send": "Satın alma siparişini gönder",
+    "purchase_order_title": "Satın alma siparişi",
+    "duplicates_title": "Olası mükerrer kayıtlar",
+    "duplicates_merge": "Tek bir kayıtta birleştir",
+    "duplicates_merged": "Kayıtlar birleştirildi: tek bir tedarikçi kaydı tutuldu.",
+    "messages_title": "Mesajlar",
+    "import_title": "Kataloğu içe aktar",
+    "invoices_title": "Faturalar",
+    "settings_title": "Ayarlar",
+    "edit_supplier": "Tedarikçi kaydını düzenle"
   }
 }

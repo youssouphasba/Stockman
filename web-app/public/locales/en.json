@@ -460,7 +460,8 @@
     "role_stock": "📦 Stock",
     "role_accountant": "💼 Accountant",
     "role_manager": "🏪 Manager",
-    "role_crm": "👥 CRM / Customers"
+    "role_crm": "👥 CRM / Customers",
+    "module_kitchen": "👨‍🍳 Kitchen / KDS"
   },
   "alerts": {
     "ai_anomaly_detection": "AI Anomaly Detection",
@@ -1135,6 +1136,26 @@
       "q12": {
         "q": "How does loyalty work?",
         "a": "Enable the program in Settings > Loyalty. Define the points ratio (e.g., 1 point per fixed amount). Points accumulate at each sale and customers automatically progress through tiers."
+      },
+      "q18_service_settings": {
+        "q": "How do I configure service rules, kitchen stations, and recipes for restaurants?",
+        "a": "In Settings > Service Settings (web and mobile), the owner configures the service mode (Table, Counter, Hybrid), automatic packaging fees, orange/red kitchen thresholds, unified kitchen stations (used on Menu and KDS), out-of-stock behavior (warn or block), table status after payment, and manager PIN security for voids and discounts. Recipes with ingredients can be created and edited on web and mobile, and bill splitting (equal shares, by item, or custom amounts) works identically on both."
+      },
+      "q18_kds_tables": {
+        "question": "How do I manage out-of-stock items (86), kitchen recalls, and table bills?",
+        "answer": "In the Floor view (mobile and web), click or tap a table to open its order at the register. An occupied table shows the assigned server and can switch to 'Bill requested' before cleaning. On the Kitchen Display (KDS), the '86' button immediately marks a dish as sold out to block it at the register, and the 'Recall' button in the Ready tab sends a ticket back to preparation if needed."
+      },
+      "q18_restaurant_ui": {
+        "question": "How are Service, Management, Menu, and Ingredients screens organized for restaurants?",
+        "answer": "Navigation automatically adapts to your service mode (Table, Counter, or Hybrid): Service screens (Floor, Counter/POS, Kitchen, Reservations) are grouped for direct access, separate from Management (Dashboard, Accounting, Team, Settings). At the register, order lines show their status (To send or In kitchen) without retail-only tools (barcode scanner hidden). In Menu & Ingredients, dedicated tabs separate dishes/drinks (with one-tap 86 sold-out toggle), raw ingredients, and recipes."
+      },
+      "q18_z_closure_food_cost": {
+        "question": "How do I open the register, issue a Z-closure, and track Food Cost %?",
+        "answer": "In the Accounting tab (mobile and web), open your shift (Lunch, Dinner, or Full Day) with your opening cash float. During service, the X-read displays live revenue, covers, Food Cost %, payment breakdown (Cash, Wave, Orange Money, Card, Tab), tips, discounts, and voids. At closing, enter counted cash to issue an immutable Z-closure (Z-YYYY-0001) with automatic variance calculation. The immutable fiscal ledger is also active for restaurants, with dedicated expense categories (Market & Ingredients, Gas, Staff & Extras, Waste/Breakage, Delivery fees, Wave/OM fees)."
+      },
+      "q18_service_flow": {
+        "question": "How do I take cash with change calculation, accept Wave, or recall a single kitchen line?",
+        "answer": "In mobile restaurant mode, the banner at the top of the bill always shows the table, covers, and channel (Dine-in, Takeaway, or Delivery). The Cash button opens a calculator with quick bills and shows change due before confirming. The Mobile button offers Wave, Orange Money QR, and other providers. On the KDS, tapping an item marked 'Ready' sends just that item back to preparation without affecting the rest of the ticket. In Reservations, notes are visible, only relevant status buttons appear, and the phone number lets you call or open WhatsApp in one tap."
       }
     },
     "faq_title": "FREQUENT QUESTIONS",
@@ -1945,7 +1966,11 @@
     "station_label": "Station",
     "walkin_order": "Counter order",
     "covers": "Covers",
-    "service_charge": "Service charge"
+    "service_charge": "Service charge",
+    "tables": {
+      "bill_requested": "Bill requested",
+      "subtitle": "Tap a table to open its order or use the floor actions."
+    }
   },
   "premium": {
     "features": {
@@ -2697,7 +2722,15 @@
     "whatsapp_log": "WhatsApp conversation started from app",
     "whatsapp_not_installed": "WhatsApp is not installed on this device",
     "with_email": "With email",
-    "with_phone": "With phone"
+    "with_phone": "With phone",
+    "copy_error": "Copy failed",
+    "copy_invite_link": "Copy invite link",
+    "invitation_sent_email": "Invitation sent by email!",
+    "invite_stockman_desc": "Invite this supplier to join Stockman to manage orders together.",
+    "invite_to_stockman": "Invite to Stockman",
+    "link_copied": "Link copied!",
+    "send_by_email": "Send by email",
+    "send_error": "Failed to send"
   },
   "tabs": {
     "accounting": "Accounting",

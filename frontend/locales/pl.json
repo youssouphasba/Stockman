@@ -223,7 +223,13 @@
     "view_ecommerce": "Sklep internetowy",
     "view_overview": "Przegląd",
     "view_physical": "Sklep stacjonarny",
-    "view_treasury": "Przepływy pieniężne"
+    "view_treasury": "Przepływy pieniężne",
+    "ecommerce_ordered": "Zamówione",
+    "ecommerce_delivered": "Dostarczone (przychód)",
+    "ecommerce_to_collect": "Do pobrania",
+    "cancelling_sale": "Anulowanie...",
+    "info_avg_basket": "Średnia kwota transakcji: przychód podzielony przez liczbę sprzedaży.",
+    "info_stock_selling": "Potencjalna wartość, gdyby cały zapas został sprzedany po obecnych cenach sprzedaży."
   },
   "activity": {
     "no_activity": "Brak zarejestrowanej aktywności",
@@ -250,7 +256,8 @@
       "invalidLinkButton": "Podaj tekst przycisku i prawidłowy adres HTTPS.",
       "linkButton": "Przycisk z linkiem",
       "linkOpenError": "Nie można otworzyć tego linku.",
-      "removeLinkButton": "Usuń przycisk z linkiem"
+      "removeLinkButton": "Usuń przycisk z linkiem",
+      "broadcast": "Rozgłaszanie"
     },
     "alerts": {
       "title": "Alerty",
@@ -492,7 +499,11 @@
     "voice_to_text_error": "Nie można transkrybować dźwięku",
     "voice_to_text_prompt": "Transcribe exactly what this person says. Main language is {lang_name}. Answer ONLY with the transcription.",
     "ai_analysis": "Analiza AI",
-    "error_summarizing": "Nie udało się wygenerować podsumowania."
+    "error_summarizing": "Nie udało się wygenerować podsumowania.",
+    "summary_role_restaurant": "Jesteś asystentem operacyjnym AI Stockman dla restauracji. Łączysz perspektywę kierownika sali, szefa kuchni, menedżera zapasów składników i analityka marży.",
+    "summary_goal_restaurant": "Analizuj rzeczywiste dane operacyjne restauracji. Rób więcej niż tylko odpowiadanie na pytania: wykrywaj napięcia na sali, opóźnienia w kuchni, pozycje menu bez receptur, zagrożenia stanów składników oraz rekomenduj natychmiastowe działania w menu, przygotowaniu i obsłudze.",
+    "summary_tone_restaurant": "Bądź konkretny, operacyjny i skupiony na obsłudze. Posługuj się konkretnymi liczbami. Dawaj krótkie, praktyczne zalecenia dotyczące płynności na sali, pracy kuchni, rezerwacji, stolików i składników.",
+    "support_instruction_restaurant": "Gdy lokalem jest restauracja, myśl w pierwszej kolejności w kategoriach pozycji menu, receptur, składników, produkcji przygotowawczej, bonów kuchennych, stolików, rezerwacji i rachunków. Jeśli użytkownik wspomina o daniu, nie traktuj go jak zwykłego produktu detalicznego."
   },
   "alerts": {
     "ai_anomaly_detection": "Détection d'aLast Namealies IA",
@@ -522,7 +533,8 @@
         "desc": "Alert when a product hasn't moved for 30 days"
       },
       "late_delivery": {
-        "desc": "Alert, gdy dostawa od dostawcy się spóźnia"
+        "desc": "Alert, gdy dostawa od dostawcy się spóźnia",
+        "label": "Opóźniona dostawa"
       }
     },
     "detect_anomalies": "AI ALast Namealy Detection",
@@ -595,7 +607,8 @@
       "orContinue": "Lub kontynuuj z",
       "socialError": "Logowanie przez media społecznościowe jest teraz niedostępne.",
       "socialMissingToken": "Brak tokenu logowania.",
-      "tryDemo": "Wypróbuj darmowe demo"
+      "tryDemo": "Wypróbuj darmowe demo",
+      "continueApple": "Kontynuuj przez Apple"
     },
     "logout_btn": "Wyloguj się",
     "logout_confirm": "Czy na pewno chcesz się wylogować?",
@@ -646,7 +659,15 @@
       "errorSelectSector": "Wybierz branżę, aby skonfigurować interfejs",
       "selectBusinessType": "Wybierz branżę",
       "supplierAvailabilityUnavailable": "Dostępność chwilowo nieznana",
-      "supplierComingSoon": "Wkrótce"
+      "supplierComingSoon": "Wkrótce",
+      "sectorOnboardingTitle": "Interfejs dopasowany do Twojej branży",
+      "sectorOnboardingSubtitle": "Przewodniki, moduły i wskazówki na start dostosują się do Twojej działalności.",
+      "sectorOnboardingHint": "Nadal będziesz mógł później dostosować moduły i ustawienia.",
+      "restaurantOnboardingTitle": "Ścieżka restauracyjna włączona",
+      "restaurantOnboardingSubtitle": "Twoja przestrzeń robocza zostanie zorganizowana wokół menu, stolików, rezerwacji, kuchni i kasy.",
+      "restaurantOnboardingItem1": "- Twórz menu i powiązuj receptury obsługi",
+      "restaurantOnboardingItem2": "- Korzystaj z pełnego przepływu stolik -> kuchnia -> obsługa -> płatność",
+      "restaurantOnboardingItem3": "- Korzystaj z przewodników i FAQ dedykowanych gastronomii"
     },
     "verifyPhone": {
       "title": "Verification",
@@ -671,7 +692,8 @@
       "sendError": "Nie udało się wysłać kodu SMS-em. Możesz otrzymać go e-mailem.",
       "sendingTo": "Wysyłanie kodu na {{phone}}…",
       "subtitle": "Potwierdź numer telefonu.",
-      "useEmail": "Otrzymaj kod e-mailem"
+      "useEmail": "Otrzymaj kod e-mailem",
+      "sendCode": "Wyślij kod"
     },
     "completeSocialProfile": {
       "businessHint": "Ten wybór dopasowuje ustawienia początkowe.",
@@ -693,7 +715,15 @@
       "errorIncorrect": "Kod z e-maila jest nieprawidłowy.",
       "resendError": "Nie udało się ponownie wysłać e-maila weryfikacyjnego.",
       "resendSuccess": "Wysłano nowy kod.",
-      "switchError": "Nie można teraz przejść na weryfikację e-mailem."
+      "switchError": "Nie można teraz przejść na weryfikację e-mailem.",
+      "title": "Sprawdź swój e-mail",
+      "subtitle": "Wysłaliśmy 6-cyfrowy kod na adres {{email}}.",
+      "label": "Kod e-mail",
+      "placeholder": "000000",
+      "verify": "Zweryfikuj mój e-mail",
+      "resend": "Wyślij kod ponownie",
+      "usePhone": "Otrzymaj kod przez SMS",
+      "switchSuccess": "Weryfikacja przez e-mail włączona."
     },
     "session_expired_message": "Sesja wygasła. Zaloguj się ponownie, aby kontynuować.",
     "session_expired_title": "Sesja wygasła",
@@ -718,7 +748,8 @@
       "imprimerie": "Drukarnia",
       "forge": "Kuźnia",
       "artisanat": "Rękodzieło",
-      "autre": "Inne"
+      "autre": "Inne",
+      "bambinerie": "Dzieci i niemowlęta"
     }
   },
   "batch_scan": {
@@ -812,7 +843,23 @@
     "search_placeholder": "Search product...",
     "stock_available": "Stock available",
     "title": "My Catalog",
-    "unit_placeholder": "unit"
+    "unit_placeholder": "unit",
+    "sku": "Referencja / SKU",
+    "sku_placeholder": "Np.: PRD-001",
+    "barcode": "Kod kreskowy",
+    "barcode_placeholder": "Np.: 6001234567890",
+    "brand": "Marka",
+    "brand_placeholder": "Np.: Nestlé, Samsung...",
+    "origin": "Pochodzenie / Źródło",
+    "origin_placeholder": "Np.: Senegal, Francja...",
+    "weight": "Waga",
+    "weight_placeholder": "0",
+    "weight_unit": "Jednostka wagi",
+    "delivery_time": "Czas dostawy",
+    "delivery_time_placeholder": "Np.: 2-3 dni",
+    "section_identification": "Identyfikacja",
+    "section_pricing": "Ceny i zapasy",
+    "section_logistics": "Logistyka"
   },
   "common": {
     "add": "Add",
@@ -954,7 +1001,9 @@
     "product": "Produkt",
     "stay": "Zostań",
     "unsaved_changes_message": "Masz niezapisane zmiany. Wyjść bez zapisywania?",
-    "unsaved_changes_title": "Niezapisane zmiany"
+    "unsaved_changes_title": "Niezapisane zmiany",
+    "other": "Inne",
+    "new": "Nowe"
   },
   "crm": {
     "active_30d": "Active (30d)",
@@ -1241,7 +1290,8 @@
     "info_month_revenue": "Skumulowany przychód od 1. dnia bieżącego miesiąca.",
     "info_stock_value": "Łączna wartość zapasów według cen zakupu wszystkich produktów.",
     "info_today_revenue": "Suma sprzedaży pobranej dziś, wszystkie metody płatności.",
-    "info_today_sales": "Liczba transakcji przy kasie dzisiaj."
+    "info_today_sales": "Liczba transakcji przy kasie dzisiaj.",
+    "products_count": "Liczba produktów"
   },
   "delivery": {
     "ai_analysis": "AI Analysis of products...",
@@ -1365,6 +1415,30 @@
       "q23": {
         "q": "Jak zmienić stan magazynowy kilku produktów naraz?",
         "a": "W aplikacji mobilnej włącz Zaznaczanie w zakładce Produkty, wybierz produkty i stuknij Edytuj stan. W wersji webowej otwórz Magazyn, a następnie Szybka edycja stanu. W obu przypadkach wpisz rzeczywisty stan: Stockman automatycznie zapisze wyłącznie różnice jako ruchy przyjęcia lub wydania."
+      },
+      "q18_service_settings": {
+        "q": "Jak skonfigurować zasady obsługi, stanowiska kuchenne i karty technologiczne w gastronomii?",
+        "a": "W Ustawienia > Ustawienia obsługi (wersja webowa i mobilna) właściciel konfiguruje tryb (Sala, Lada, Hybrydowy), automatyczne pakowanie, progi czasowe pomarańczowy/czerwony, ujednolicone stanowiska kuchenne (używane w Karcie dań i na KDS), zachowanie przy braku towaru (ostrzeżenie lub blokada), status stolika po rozliczeniu oraz zabezpieczenie kodem PIN menedżera dla anulowań i rabatów. Karty technologiczne ze składnikami można tworzyć i edytować w wersji webowej oraz mobilnej, a dzielenie rachunku (równe części, według dań lub dowolne kwoty) działa identycznie na telefonie i w przeglądarce."
+      },
+      "q18_kds_tables": {
+        "question": "Jak zarządzać wyprzedanymi daniami (86), przywoływaniem w kuchni i rachunkami stolików?",
+        "answer": "Na sali (wersja mobilna i webowa) kliknij lub dotknij bezpośrednio stolik, aby otworzyć jego zamówienie w kasie. Zajęty stolik wyświetla przypisanego kelnera i może przejść do statusu „Prośba o rachunek” przed sprzątaniem. Na ekranie kuchni (KDS) przycisk „86” natychmiast oznacza danie jako wyprzedane, blokując jego sprzedaż w kasie, a przycisk „Przywołaj” w zakładce gotowych zamówień pozwala odesłać bon z powrotem do przygotowania w razie pomyłki."
+      },
+      "q18_restaurant_ui": {
+        "question": "Jak zorganizowane są ekrany Obsługa, Zarządzanie, Karta dań i Składniki w gastronomii?",
+        "answer": "Nawigacja automatycznie dostosowuje się do wybranego trybu obsługi (Przy stoliku, Przy ladzie lub Hybrydowy): ekrany obsługi (Sala, Lada/Kasa, Kuchnia, Rezerwacje) są zgrupowane w bezpośrednim dostępie, oddzielnie od strefy Zarządzanie (Panel główny, Księgowość, Zespół, Ustawienia). W kasie pozycje wyświetlają swój status (Do wysłania lub W kuchni) bez narzędzi sklepowych (skaner kodów kreskowych jest ukryty). W sekcji Karta dań i Składniki osobne zakładki oddzielają dania/napoje (z przełącznikiem Wyprzedane 86 jednym kliknięciem), składniki/surowce oraz karty technologiczne."
+      },
+      "q18_z_closure_food_cost": {
+        "question": "Jak otworzyć kasę, wykonać zamknięcie zmiany (raport Z) i śledzić Food Cost %?",
+        "answer": "W zakładce Księgowość (wersja mobilna i webowa) otwórz zmianę (Obiad, Kolacja lub Cały dzień), podając początkowy stan gotówki w kasie. W trakcie serwisu raport X pokazuje na żywo przychód, liczbę gości, Food Cost %, podział według metod płatności (Gotówka, Wave, Orange Money, Karta, Kredyt klienta), napiwki, rabaty i anulowania. Na koniec zmiany wpisz policzoną gotówkę w szufladzie, aby wygenerować niezmienialny raport Z (Z-RRRR-0001) z automatycznym obliczeniem różnicy kasowej. Niezmienialny rejestr fiskalny działa również w lokalach gastronomicznych, a koszty oferują dedykowane kategorie (Zakupy i składniki, Gaz, Wynagrodzenia i dodatki, Straty/Stłuczki, Prowizje za dostawę, Opłaty Wave/OM)."
+      },
+      "q18_service_flow": {
+        "question": "Jak przyjąć płatność gotówką z wydaniem reszty, zapłacić przez Wave lub przywołać pojedynczą pozycję w kuchni?",
+        "answer": "W trybie restauracji na urządzeniu mobilnym górny pasek rachunku stale pokazuje stolik, liczbę gości oraz kanał (Na miejscu, Na wynos lub Dostawa). Przycisk Gotówka otwiera kalkulator z szybkimi nominałami FCFA (Odliczona kwota, 2 000, 5 000, 10 000, 20 000) i pokazuje resztę do wydania przed zatwierdzeniem. Przycisk Płatność mobilna oferuje Wave, kod QR Orange Money oraz innych operatorów. W kuchni (KDS) dotknięcie pozycji oznaczonej już jako „Gotowe” natychmiast odsyła ją z powrotem do przygotowania bez wpływu na resztę bonu. W Rezerwacjach widoczne są notatki, wyświetlają się tylko przyciski odpowiednie dla danego statusu, a numer telefonu pozwala zadzwonić lub otworzyć WhatsApp jednym gestem."
+      },
+      "q24": {
+        "q": "Jak działają płatności online Stripe?",
+        "a": "W ustawieniach swojego sklepu internetowego, w sekcji Płatność, podłącz konto Stripe Express: rejestracja i weryfikacja tożsamości odbywają się na bezpiecznej stronie Stripe. Następnie wybierasz metody płatności — najpierw podstawowe (karta Visa/Mastercard, francuska sieć CB dla sklepu we Francji, portfele; reszta zwinięta w grupy, SEPA i Klarna opcjonalnie), klienci płacą na bezpiecznej stronie Stripe, pieniądze trafiają prosto na Twoje konto Stripe, a Stockman pobiera 0% prowizji (Stripe nalicza własne opłaty). Zwroty częściowe lub pełne wykonuje się z poziomu zamówienia; spory rozstrzyga się w panelu Stripe. Odłączenie Stripe od Stockman nie zamyka Twojego konta Stripe."
       }
     },
     "faq_title": "FREQUENT QUESTIONS",
@@ -1676,7 +1750,8 @@
           "t": "Anomalie wykryte przez AI"
         },
         "f6": {
-          "t": "Powiadomienia push"
+          "t": "Powiadomienia push",
+          "d": "Otrzymuj natychmiastowe powiadomienie na telefon, gdy produkt się skończy lub osiągnie niski stan."
         }
       },
       "activity": {
@@ -1742,6 +1817,26 @@
         "f10": {
           "d": "Przy otwieraniu lub powrocie do aplikacji Stockman sprawdza w Google Play (Android) lub App Store (iOS), czy jest nowsza wersja. Komunikat pojawia się tylko, gdy sklep potwierdzi dostępną aktualizację. Gdy sklep jest niedostępny, Stockman działa dalej. Można też ustawić wersję minimalną, by wymusić aktualizację.",
           "t": "Aktualizacje aplikacji"
+        },
+        "f5": {
+          "t": "Język",
+          "d": "Dostępnych jest 15 języków: francuski, angielski, wolof, pulaar, arabski, hiszpański, portugalski, niemiecki, włoski i inne."
+        },
+        "f6": {
+          "t": "Dokumenty sprzedaży",
+          "d": "Dostosuj swoje paragony (nazwa sklepu, stopka) i faktury (nazwa firmy, prefiks, informacje prawne)."
+        },
+        "f7": {
+          "t": "Podatki i VAT",
+          "d": "Włącz VAT, ustaw domyślną stawkę oraz klauzulę prawną wyświetlaną na fakturach."
+        },
+        "f8": {
+          "t": "PIN bezpieczeństwa i biometria",
+          "d": "Włącz kod PIN, aby blokować aplikację przy uruchomieniu. Dodaj biometrię (odcisk palca, Face ID) dla szybkiego dostępu."
+        },
+        "f9": {
+          "t": "Dane i RODO",
+          "d": "Wyeksportuj wszystkie swoje dane jako JSON (prawo RODO). Usunięcie konta jest trwałe i nieodwracalne."
         }
       },
       "supplierDashboard": {
@@ -1950,7 +2045,8 @@
     "no_results": "No results for \"{{query}}\"",
     "results": "RESULTS",
     "search_placeholder": "Search a feature...",
-    "title": "Help Center"
+    "title": "Help Center",
+    "features_count": "Liczba funkcji"
   },
   "invoice": {
     "add_line": "Dodaj linię",
@@ -2282,7 +2378,8 @@
     "load_more_one": "Pokaż więcej zamówień (pozostało: {{count}})",
     "load_more_other": "Pokaż więcej zamówień (pozostało: {{count}})",
     "supplier_entry_hint": "Zamówienia, przyjęcia, zwroty i noty kredytowe",
-    "supplier_title": "Zamówienia u dostawców"
+    "supplier_title": "Zamówienia u dostawców",
+    "items_detected": "Wykryte pozycje"
   },
   "pin": {
     "confirm_title": "Confirm your PIN",
@@ -2417,7 +2514,17 @@
     "voice_failed": "Rozpoznawanie mowy nie powiodło się. Spróbuj ponownie.",
     "voice_no_recording": "Nie wykryto użytecznego nagrania. Spróbuj ponownie.",
     "voice_not_configured": "Usługa głosowa nie jest obecnie skonfigurowana.",
-    "voice_transcription_failed": "Transkrypcja nie powiodła się. Sprawdź połączenie i spróbuj ponownie."
+    "voice_transcription_failed": "Transkrypcja nie powiodła się. Sprawdź połączenie i spróbuj ponownie.",
+    "confirm_action": "Potwierdź",
+    "cancel_sale_confirm": "Anulować tę sprzedaż i przywrócić stan magazynowy?",
+    "cancel_sale_error": "Nie można teraz anulować tej sprzedaży.",
+    "discount_label": "Rabat",
+    "return_last_sale": "Anuluj ostatnią sprzedaż",
+    "cancel_sale_success": "Sprzedaż została anulowana, a stan magazynowy przywrócony.",
+    "terminal_label": "Kasa",
+    "ai_suggest": "Sugestia AI",
+    "add_product": "Dodaj produkt",
+    "scan_cta": "Skanuj"
   },
   "premium": {
     "features": {
@@ -2812,7 +2919,54 @@
     "wac_go_to_stock_in": "Utwórz przyjęcie na stan",
     "wac_locked_alert": "Kosztu zakupu nie można zmienić bezpośrednio.",
     "wac_locked_hint": "Użyj przyjęcia z nowym kosztem, by przeliczyć średni koszt ważony.",
-    "wac_updated_toast": "Średni koszt zaktualizowany: {{old}} → {{new}}"
+    "wac_updated_toast": "Średni koszt zaktualizowany: {{old}} → {{new}}",
+    "reverse_movement": "Cofnij ten ruch",
+    "wac_label": "Średni ważony koszt zakupu (WAC)",
+    "wac_view_history": "Zobacz historię cen",
+    "bulk_stock_save": "Zapisz stany",
+    "bulk_price_no_changes": "Brak zmian cen do zapisania.",
+    "bulk_price_partial_success": "Zaktualizowano produktów: {{updated}}. Niepowodzeń: {{failed}}: {{error}}",
+    "bulk_price_success": "Pomyślnie zaktualizowano produktów: {{count}}.",
+    "trash_label": "Kosz",
+    "bulk_price_current_value": "Obecna cena: {{value}}",
+    "bulk_price_edit_cta": "Edytuj cenę sprzedaży",
+    "bulk_price_modal_title": "Edytuj cenę sprzedaży",
+    "bulk_price_error": "Nie można teraz zaktualizować cen sprzedaży.",
+    "bulk_price_modal_subtitle": "Wybrane produkty: {{count}}. Edytuj ceny pojedynczo, a następnie zapisz.",
+    "bulk_price_offline_queued": "Aktualizacje cen ({{count}}) zsynchronizują się natychmiast po przywróceniu sieci.",
+    "bulk_price_partial_error": "Niektórych wierszy nie udało się zaktualizować.",
+    "bulk_stock_current_value": "Obecny stan: {{quantity}}",
+    "bulk_stock_delta_value": "Różnica: {{delta}}",
+    "bulk_stock_edit_cta": "Zmień stan magazynowy",
+    "bulk_stock_modal_title": "Zmień stan magazynowy",
+    "bulk_stock_error": "Nie można teraz zmienić stanów magazynowych.",
+    "bulk_stock_modal_subtitle": "Wybrane produkty: {{count}}. Wpisz rzeczywisty stan: Stockman zapisuje wyłącznie różnice.",
+    "bulk_stock_no_changes": "Brak zmian stanu magazynowego do zapisania.",
+    "bulk_stock_offline_queued": "Ruchy magazynowe ({{count}}) zostaną zsynchronizowane natychmiast po przywróceniu sieci.",
+    "bulk_stock_partial_success": "Zaktualizowano zapasów: {{updated}}. Wiersze z błędem: {{failed}}. Pierwszy błąd: {{name}} - {{error}}",
+    "bulk_stock_success": "Pomyślnie zaktualizowano zapasów: {{count}}.",
+    "wac_help": "Koszt zakupu jest przeliczany automatycznie przy każdym przyjęciu na magazyn.",
+    "product_type_label": "Typ produktu",
+    "product_type_standard": "Produkt / Danie",
+    "product_type_raw_material": "Składnik",
+    "unit_pièce": "Sztuka",
+    "unit_pièces": "Sztuki",
+    "unit_kg": "Kg",
+    "unit_g": "g",
+    "unit_l": "L",
+    "unit_cl": "cL",
+    "unit_ml": "mL",
+    "unit_m": "m",
+    "unit_m²": "m²",
+    "unit_m³": "m³",
+    "unit_paquet": "Opakowanie",
+    "unit_boite": "Pudełko",
+    "unit_bouteille": "Butelka",
+    "unit_sac": "Worek",
+    "unit_carton": "Karton",
+    "unit_palette": "Paleta",
+    "unit_lot": "Partia",
+    "success_deleted": "Produkt usunięty."
   },
   "reminders": {
     "birthdays_desc": "Powiadomienie o nadchodzących urodzinach klientów",
@@ -3077,7 +3231,14 @@
     "test_push_error": "Nie udało się wysłać powiadomienia testowego.",
     "test_push_error_title": "Test push nieudany",
     "test_push_sent": "Wysłano powiadomienie testowe.",
-    "test_push_title": "Wysłano test push"
+    "test_push_title": "Wysłano test push",
+    "tax_title": "VAT / Podatki",
+    "tax_mode": "Tryb cen",
+    "tax_mode_desc": "Jak wprowadzane są Twoje ceny?",
+    "tax_mode_ttc": "Ceny brutto (z podatkiem)",
+    "tax_mode_ht": "Ceny netto (bez podatku)",
+    "simple_mode": "Tryb prosty",
+    "simple_mode_desc": "Uproszczony interfejs dla początkujących"
   },
   "stock": {
     "reasons": {
@@ -3091,7 +3252,8 @@
       "pos_sale": "Sprzedaż w punkcie sprzedaży",
       "inventory_adjustment": "Korekta zapasów",
       "supplier_reception": "Przyjęcie od dostawcy",
-      "loss_damage": "Loss or Damage"
+      "loss_damage": "Loss or Damage",
+      "sale_cancelled": "Sprzedaż anulowana"
     }
   },
   "store_selector": {
@@ -3149,7 +3311,8 @@
       "csv_import_export_desc": "Importez votre catalogue depuis un fichier CSV et exportez vos données (produits, ventes, clients) en un clic.",
       "crm_loyalty_desc": "Base clients avec historique d'achats, système de points de fidélité, niveaux Bronze/Argent/Or/Platine, promotions et campagnes marketing.",
       "sms_alerts_desc": "Recevez des alertes automatiques en cas de rupture de stock, produit dormant ou péremption imminente. Notifications push en temps réel.",
-      "support_desc": "Assistance pour résoudre vos problèmes et optimiser votre utilisation de Stockman."
+      "support_desc": "Assistance pour résoudre vos problèmes et optimiser votre utilisation de Stockman.",
+      "web_access": "Dostęp webowy"
     },
     "free_trial": "Bezpłatny okres próbny",
     "iap_not_available": "Zakupy w aplikacji nie są dostępne. Użyj Mobile Money.",
@@ -3242,7 +3405,8 @@
     "trial_remaining_one": "Pozostało dni okresu próbnego: {{count}}",
     "trial_remaining_other": "Pozostało dni okresu próbnego: {{count}}",
     "web_open_error": "Nie udało się otworzyć zarządzania subskrypcją.",
-    "website_benefit": "Website included, basic templates"
+    "website_benefit": "Website included, basic templates",
+    "google_play_test_hint": "W testach wewnętrznych Google Play użyj konta dodanego w Testach licencji oraz na liście testerów."
   },
   "supplier": {
     "accept": "Akceptuj",
@@ -3325,7 +3489,14 @@
     "tab_messages": "Wiadomości",
     "tab_orders": "Zamówienia",
     "tab_settings": "Ustawienia",
-    "write_message": "Napisz wiadomość…"
+    "write_message": "Napisz wiadomość…",
+    "invoice_status_paid": "Opłacone",
+    "generate_from_order": "Wygeneruj z zamówienia",
+    "invoice_status_unpaid": "Nieopłacone",
+    "invoice_status_partial": "Częściowo",
+    "invoice_created": "Utworzono fakturę",
+    "no_invoiceable_orders": "Brak zamówień do zafakturowania",
+    "invoice_client": "Klient"
   },
   "supplier_old": {
     "active_clients": "Active Clients",
@@ -3544,7 +3715,20 @@
     "share_invite_text": "Dzień dobry {{name}}, zapraszam do Stockman, by obsługiwać nasze zamówienia. Zarejestruj się tutaj: {{link}}",
     "share_whatsapp": "Udostępnij przez WhatsApp",
     "suggestion_missing_supplier_desc": "{{product}} nie ma jeszcze powiązanego dostawcy. Otwórz kartę produktu i powiąż dostawcę przed złożeniem zamówienia.",
-    "suggestion_missing_supplier_title": "Brak dostawcy"
+    "suggestion_missing_supplier_title": "Brak dostawcy",
+    "notifications_title": "Powiadomienia",
+    "invitation_state_none": "Jeszcze nie zaproszono",
+    "invitation_state_sent": "Zaproszenie wysłane",
+    "invitation_state_pending_verification": "Zaproszenie przyjęte, konto w trakcie weryfikacji",
+    "invitation_state_accepted": "Dostawca połączony",
+    "invitation_state_expired": "Zaproszenie wygasło, wyślij ponownie",
+    "invitation_pending_consent": "Zweryfikowane konto dostawcy pasuje do tej kartoteki: oczekiwanie na jego zatwierdzenie",
+    "invitation_expires": "Link ważny do {{date}}",
+    "link_requests_title": "Prośby o połączenie",
+    "link_requests_desc": "Ci handlowcy dodali Cię jako dostawcę. Zaakceptuj, aby otrzymywać ich zamówienia na swoje konto.",
+    "link_request_accept": "Zaakceptuj połączenie",
+    "link_request_decline": "Odrzuć",
+    "no_supplier_linked": "Ten produkt nie ma przypisanego dostawcy. Najpierw dodaj dostawcę do produktu."
   },
   "tabs": {
     "accounting": "Accounting",
@@ -3566,7 +3750,8 @@
     "restaurant": "Restauracja",
     "tables": "Stoliki",
     "locations": "Lokalizacje",
-    "production": "Produkcja"
+    "production": "Produkcja",
+    "projects": "Projekty"
   },
   "tips": {
     "accounting_01_desc": "Générez des rapports comptables mensuels pour suivre votre rentabilité.",
@@ -3919,7 +4104,8 @@
       "occupied": "Zajęty",
       "reserved": "Zarezerwowany",
       "subtitle": "Dotknij stolika, aby zmienić jego status.",
-      "update_error": "Nie udało się zaktualizować stolika."
+      "update_error": "Nie udało się zaktualizować stolika.",
+      "bill_requested": "Prośba o rachunek"
     },
     "add_dish": "Dodaj danie",
     "covers": "Osoby",
@@ -4011,7 +4197,9 @@
     "title": "Rejestr sprzedaży",
     "verify": "Sprawdź integralność",
     "verify_ok": "Rejestr nienaruszony: sprawdzono {{count}} wpisów, brak problemów.",
-    "verify_problems": "Wykryte problemy: {{count}}"
+    "verify_problems": "Wykryte problemy: {{count}}",
+    "last_entry": "Ostatni wpis",
+    "verifying": "Sprawdzanie…"
   },
   "planner": {
     "active_items": "Aktywne elementy",
@@ -4060,7 +4248,23 @@
     "title_placeholder": "Dodaj tytuł, jeśli ułatwi Ci późniejsze odnalezienie",
     "untitled_item": "Przypomnienie bez tytułu",
     "untitled_note": "Notatka bez tytułu",
-    "updated_label": "Zaktualizowano: {{value}}"
+    "updated_label": "Zaktualizowano: {{value}}",
+    "completed_items": "Zakończona",
+    "status_completed": "Zakończona",
+    "channel_in_app": "W aplikacji",
+    "status_active": "Aktywna",
+    "subtitle": "Twórz notatki osobiste, planuj przypomnienia i przeglądaj je w kalendarzu miesięcznym.",
+    "new_item": "Nowy wpis",
+    "more_items_count": "+{{count}} więcej",
+    "clear_day_filter": "Wyczyść filtr dnia",
+    "empty_title": "Brak notatek w tym widoku",
+    "empty_desc": "Dodaj notatkę lub przypomnienie, aby zacząć organizować swoje osobiste zadania w Stockman.",
+    "no_reminder": "Brak przypomnień",
+    "channel_push": "Push",
+    "channel_email": "E-mail",
+    "date_placeholder": "RRRR-MM-DD",
+    "time_placeholder": "GG:MM",
+    "title_required": "Tytuł jest wymagany."
   },
   "production": {
     "actual_output": "Rzeczywista wyprodukowana ilość",
@@ -4188,7 +4392,9 @@
       "stats_description": "W Statystykach zobaczysz łączne i oczekujące zamówienia, przychód online, średnią wartość zamówienia, wizyty i konwersję w wybranym okresie.",
       "stats_title": "Śledź sprzedaż online",
       "boxtal_title": "Livraison Boxtal",
-      "boxtal_description": "Ouvrez la rubrique « Livraison » des réglages du site, puis suivez les étapes Boxtal : créez votre compte Boxtal gratuit, activez le paiement différé par prélèvement (obligatoire pour l’API), créez une application API v3 dans l’espace développeur et collez vos clés dans Stockman. Renseignez ensuite votre adresse d’expédition, votre colis habituel, les offres en point relais ou à domicile activées par Stockman et vos frais de livraison, puis activez la livraison. Les frais de transport sont prélevés sur votre compte Boxtal. Pour chaque commande, créez l’étiquette depuis la commande, imprimez-la, déposez le colis et suivez sa livraison ; une étiquette retour peut aussi être créée. À côté de chaque offre, le coût Boxtal HT indicatif par tranche de poids est affiché quand il est public (« tarif Boxtal non public » sinon) ; si vos frais client sont inférieurs au coût estimé d’une offre choisie, un avertissement non bloquant signale la différence à votre charge."
+      "boxtal_description": "Ouvrez la rubrique « Livraison » des réglages du site, puis suivez les étapes Boxtal : créez votre compte Boxtal gratuit, activez le paiement différé par prélèvement (obligatoire pour l’API), créez une application API v3 dans l’espace développeur et collez vos clés dans Stockman. Renseignez ensuite votre adresse d’expédition, votre colis habituel, les offres en point relais ou à domicile activées par Stockman et vos frais de livraison, puis activez la livraison. Les frais de transport sont prélevés sur votre compte Boxtal. Pour chaque commande, créez l’étiquette depuis la commande, imprimez-la, déposez le colis et suivez sa livraison ; une étiquette retour peut aussi être créée. À côté de chaque offre, le coût Boxtal HT indicatif par tranche de poids est affiché quand il est public (« tarif Boxtal non public » sinon) ; si vos frais client sont inférieurs au coût estimé d’une offre choisie, un avertissement non bloquant signale la différence à votre charge.",
+      "stripe_title": "Płatności online Stripe",
+      "stripe_description": "W przypadku sklepów zlokalizowanych w strefie euro i sprzedających w euro otwórz ustawienia strony w sekcji Płatność, podłącz konto Stripe Express i wybierz metody płatności — najpierw podstawowe (karta Visa/Mastercard, francuska sieć CB we Francji, portfele; pozostałe zwinięte w grupy, SEPA i Klarna opcjonalnie). Pieniądze klientów trafiają bezpośrednio na Twoje konto Stripe, Stockman pobiera 0% prowizji, a Stripe nalicza swoje opłaty zależnie od użytej metody. Potwierdzenie płatności jest automatyczne, czasem opóźnione o kilka dni dla polecenia zapłaty SEPA: nic nie trzeba potwierdzać ręcznie i nie wysyłaj przed potwierdzeniem. Z poziomu zamówienia opłaconego online możesz zwrócić całość lub część kwoty; jeśli otwarto spór, odpowiedz w swoim panelu Stripe."
     },
     "finish": "Gotowe",
     "help_answer": "Zmieniaj kroki strzałką wstecz lub przyciskiem Dalej albo przesuwaj w poziomie. Przewijaj w pionie, by czytać dłuższe kroki. Przycisk zamknięcia kończy w dowolnej chwili.",
@@ -4247,7 +4453,20 @@
     "failed_description": "Te działania nie powiodły się po kilku próbach. Są zapisane na urządzeniu i nie przepadną.",
     "failed_title": "Niezsynchronizowane działania",
     "pending_count": "Działania oczekujące na synchronizację: {{count}}",
-    "retry_all": "Ponów wszystko"
+    "retry_all": "Ponów wszystko",
+    "entity_product": "Produkt",
+    "entity_stock": "Ruch magazynowy",
+    "entity_supplier": "Dostawca",
+    "type_delete": "Usuń",
+    "entity_settings": "Ustawienia",
+    "type_create": "Utwórz",
+    "type_update": "Aktualizuj",
+    "entity_sale": "Sprzedaż",
+    "entity_order": "Zamówienie",
+    "entity_customer": "Klient",
+    "entity_expense": "Wydatek",
+    "entity_alert_rule": "Reguła alertu",
+    "entity_notification": "Powiadomienie"
   },
   "trial": {
     "banner": "Pozostało dni okresu próbnego: {{days}}",
@@ -4369,7 +4588,30 @@
     "wallet_expected": "Oczekiwana płatność {{wallet}}",
     "wallet_expected_hint": "Klient widział Twój numer {{wallet}} i kwotę do zapłaty.",
     "step_prepare": "W przygotowaniu",
-    "step_prepare_hint": "Gdy zaczniesz przygotowywać zamówienie, dotknij „W przygotowaniu”."
+    "step_prepare_hint": "Gdy zaczniesz przygotowywać zamówienie, dotknij „W przygotowaniu”.",
+    "stripe_paid": "Zapłacono online",
+    "stripe_expected": "Oczekiwana płatność online",
+    "stripe_expected_hint": "Klient płaci na bezpiecznej stronie Stripe. Potwierdzenie pojawi się tutaj automatycznie: niczego nie trzeba potwierdzać ręcznie.",
+    "stripe_paid_hint": "Płatność potwierdzona przez Stripe. Środki trafiają bezpośrednio na Twoje konto Stripe zgodnie z harmonogramem wypłat Stripe.",
+    "stripe_refunded_partial": "Częściowo zwrócone",
+    "stripe_refunded_partial_hint": "Klientowi zwrócono już {{amount}} przez Stripe.",
+    "stripe_refunded_partial_remaining_hint": "Klientowi zwrócono już {{amount}} przez Stripe. Nadal można zwrócić {{remaining}}.",
+    "stripe_refunded_full": "W pełni zwrócone",
+    "stripe_refunded_full_hint": "Klientowi zwrócono {{amount}} przez Stripe na jego metodę płatności.",
+    "stripe_dispute": "Spór w toku",
+    "stripe_dispute_hint": "Klient kwestionuje tę płatność w swoim banku. Odpowiedz w panelu Stripe, załączając dowody (potwierdzenie dostawy, wiadomości) przed terminem wyznaczonym przez Stripe.",
+    "stripe_dispute_review_hint": "Klient kwestionuje tę płatność w swoim banku. Stripe analizuje sprawę: śledź ją w swoim panelu Stripe.",
+    "unpaid_ready_stripe": "Klient nie zapłacił jeszcze online. Oznaczyć zamówienie jako gotowe mimo to?",
+    "unpaid_ready_stripe_denkma": "Klient nie zapłacił jeszcze online. Zamówić kuriera Denkma mimo to?",
+    "step_confirm_stripe_hint": "Klient nie zapłacił jeszcze online: potwierdzenie ze Stripe nadejdzie automatycznie. Potwierdź tylko wtedy, gdy zgadzasz się przygotować zamówienie przed płatnością.",
+    "reservation_expired": "Wygasło nieopłacone",
+    "reservation_expired_hint": "Płatność nie dotarła na czas: zamówienie zostało automatycznie anulowane, a jego zapas jest ponownie dostępny.",
+    "reservation_none": "Zapas niezarezerwowany",
+    "reservation_none_hint": "Produkty z tego zamówienia nadal mogą zostać sprzedane przy kasie i w sklepie. Włącz rezerwację w ustawieniach płatności, aby odkładać je od razu po złożeniu zamówienia.",
+    "reservation_until": "Zapas zarezerwowany do {{when}}",
+    "reservation_until_hint": "Bez potwierdzonej płatności przed tym terminem zamówienie zostanie anulowane, a zapas wróci do sprzedaży. Potwierdź zamówienie, aby utrzymać rezerwację dłużej.",
+    "reservation_held": "Zapas zarezerwowany",
+    "reservation_held_hint": "Produkty są odłożone dla tego klienta: nie mogą już zostać sprzedane przy kasie ani w sklepie i zejdą ze stanu na stałe po dostawie."
   },
   "ecommerce_appearance": {
     "abandonner_le_brouillon": "Odrzucić wersję roboczą?",
@@ -4425,7 +4667,30 @@
     "choose_model_message": "Tworzona jest wersja robocza z Twoimi tekstami, logo i kolorem. Sklep publiczny zmieni się dopiero po publikacji.",
     "custom_color_label": "{{label}}: własny kolor w formacie #RRGGBB",
     "preview_model": "Podgląd szablonu {{name}}",
-    "choose_model": "Wybierz szablon {{name}}"
+    "choose_model": "Wybierz szablon {{name}}",
+    "fermer": "Zamknij",
+    "de": "z",
+    "premium": "Premium",
+    "bientot_disponible": "Wkrótce",
+    "pour_votre_commerce": "Dla Twojej firmy",
+    "tous_les_metiers": "Wszystkie branże",
+    "studio_recherche": "Szukaj branży lub stylu",
+    "aucun_modele": "Żaden szablon nie pasuje do Twojego wyszukiwania.",
+    "apercu_mes_produits": "Podgląd z moimi produktami",
+    "couleurs_libres": "Dowolne kolory: zachowaj swoje",
+    "studio_stockman": "Stockman Studio",
+    "modeles_inclus": "W pakiecie ze Stockman",
+    "modeles_premium": "Premium według branży",
+    "inclus": "W pakiecie",
+    "premium_verrouille": "Premium zablokowane",
+    "premium_debloque": "Premium odblokowane",
+    "verrouille": "Zablokowane",
+    "apercu_avant_achat": "Podgląd przed zakupem",
+    "studio_premium_aide": "Podstawowe szablony w pakiecie. Premium według branży: 5 odrębnych stylów na typ, dowolne kolory dla każdego szablonu, podgląd z Twoimi prawdziwymi produktami.",
+    "du_brouillon": "szkicu",
+    "publie": "opublikowano",
+    "une_valeur_publiee_n_est_pas": "Opublikowana wartość jest niezgodna z bieżącym formatem:",
+    "corrigez_le_champ_concerne_avant_d": ". Popraw odpowiednie pole przed zapisaniem."
   },
   "ecommerce_domain": {
     "ajoutez_chez_votre_fournisseur_les_enregistremen": "Dodaj u dostawcy domeny rekordy wskazane przez Stockman.",
@@ -4467,7 +4732,32 @@
     "votredomaine_com": "twojadomena.pl",
     "remove_old_records": "Usuń stare rekordy A, AAAA lub CNAME dla tych samych nazw. Niektórzy dostawcy wymagają pełnej nazwy (np. {{host}}) zamiast krótkiej.",
     "connecting": "Łączenie…",
-    "connect_domain": "Połącz tę domenę"
+    "connect_domain": "Połącz tę domenę",
+    "saving": "Zapisywanie...",
+    "modifier_le_prefixe": "Zmień prefiks swojego sklepu",
+    "modifier": "Zmień",
+    "prefix_help": "To jest początek Twojego adresu Stockman. Stary adres będzie przekierowywać na nowy przez 90 dni. Jedna zmiana co 30 dni.",
+    "prefix_change_warning": "Stary adres będzie przekierowywać na nowy przez 90 dni. Ponowna zmiana prefiksu będzie możliwa za 30 dni.",
+    "prefix_preview": "Nowy adres: https://{{prefix}}.stockman.pro",
+    "prefix_locked_until": "Możesz zmienić prefiks od {{date}}.",
+    "prefix_updated": "Zaktualizowano prefiks sklepu.",
+    "prefix_update_failed": "Nie można teraz zmienić prefiksu.",
+    "supprimez_les_anciens_enregistrements_a_aaaa": "Usuń stare rekordy A, AAAA lub CNAME dla tych samych nazw. Niektórzy dostawcy wymagają pełnej nazwy (na przykład",
+    "au_lieu_du_nom_court": ") zamiast nazwy skróconej.",
+    "purchase_title": "Nie masz jeszcze domeny? Kup ją tutaj",
+    "purchase_help": "Domena na Twoje nazwisko, automatyczne podłączenie i HTTPS. Cena odnowienia jest widoczna przed zakupem.",
+    "purchase_name": "Wybrana nazwa domeny",
+    "purchase_search": "Wyszukaj moją domenę",
+    "purchase_searching": "Wyszukiwanie...",
+    "purchase_not_open": "Wyszukiwanie domen nie jest jeszcze dostępne w Twoim kraju.",
+    "purchase_search_failed": "Wyszukiwanie jest obecnie niedostępne.",
+    "purchase_validation_sent": "Prośba wysłana do weryfikacji, płatność nie została pobrana.",
+    "purchase_failed": "Nie udało się rozpocząć zakupu. Nie pobrano żadnej kwoty.",
+    "purchase_price": "Koszt rejestratora {{cost}} + opłata serwisowa {{fee}} = {{total}} / rok · odnowienie {{renewal}} / rok",
+    "purchase_validation_note": " · wymagany dokument potwierdzający, brak płatności przed zatwierdzeniem",
+    "purchase_request_validation": "Poproś o weryfikację",
+    "purchase_buy": "Kup",
+    "purchase_taken": "Już zajęta"
   },
   "ecommerce_media": {
     "annuler": "Anuluj",
@@ -4489,7 +4779,11 @@
     "utilisee_sur_le_site": " · używany w sklepie",
     "library_usage": "Biblioteka sklepu: {{count}} z {{limit}} możliwych obrazów.",
     "library_usage_one": "Biblioteka sklepu: {{count}} z {{limit}} możliwych obrazów.",
-    "library_usage_other": "Biblioteka sklepu: {{count}} z {{limit}} możliwych obrazów."
+    "library_usage_other": "Biblioteka sklepu: {{count}} z {{limit}} możliwych obrazów.",
+    "bibliotheque_du_site": "Biblioteka witryny:",
+    "image": "obraz",
+    "sur": "z",
+    "possibles": "możliwych."
   },
   "ecommerce_payment": {
     "accepter_le_paiement_a_la_livraison": "Akceptuj płatność przy odbiorze",
@@ -4511,7 +4805,11 @@
     "votre_numero_orange_money": "Twój numer Orange Money",
     "votre_numero_orange_money_77_123": "Twój numer Orange Money: 77 123 45 67",
     "votre_numero_wave": "Twój numer Wave",
-    "votre_numero_wave_77_123_45": "Twój numer Wave: 77 123 45 67"
+    "votre_numero_wave_77_123_45": "Twój numer Wave: 77 123 45 67",
+    "reserver_le_stock_des_la_commande": "Zarezerwuj zapas natychmiast po złożeniu zamówienia",
+    "les_articles_sont_mis_de_cote": "Produkty są odkładane dla klienta od razu po złożeniu zamówienia: nie mogą już zostać sprzedane przy kasie ani w sklepie.",
+    "delai_de_paiement_heures": "Termin płatności przed anulowaniem (godziny)",
+    "passe_ce_delai_sans_paiement": "Po upływie tego czasu bez potwierdzonej płatności zamówienie jest anulowane, a zapas wraca do sprzedaży. Płatność przy odbiorze, płatność zgłoszona przez klienta oraz zamówienie potwierdzone przez Ciebie nigdy nie wygasają. W przypadku Stripe termin wynosi maksymalnie 2 godziny."
   },
   "ecommerce_overview": {
     "chargement_des_statistiques_e_com": "Wczytywanie statystyk sklepu internetowego",
@@ -4731,7 +5029,18 @@
     "ota_error": "Błąd: {{message}}.",
     "ota_check": "Sprawdź aktualizacje",
     "contact_count_one": "Uzupełniono {{count}} z 4",
-    "contact_count_other": "Uzupełniono {{count}} z 4"
+    "contact_count_other": "Uzupełniono {{count}} z 4",
+    "seo_titre": "Tytuł Google",
+    "seo_description": "Opis Google",
+    "afficher_nombre_pieces_stock": "Pokazuj liczbę sztuk na stanie",
+    "nombre_pieces_stock_description": "Wyłączone: klienci widzą tylko „Dostępny”, bez dokładnej liczby.",
+    "stock_affiche": "stan widoczny",
+    "stock_masque": "stan ukryty",
+    "referencement_google": "Widoczność w Google",
+    "seo_automatique": "Automatyczny tytuł i opis z Twojego sklepu",
+    "seo_explication": "Ten tytuł i opis pojawiają się w Google oraz w podglądach sklepu na WhatsApp/Facebooku. Pozostaw puste, aby automatycznie użyć nazwy sklepu i tekstu powitalnego. Każdy opublikowany produkt ma także własną indeksowaną stronę z ceną i dostępnością.",
+    "seo_titre_placeholder": "Nazwa mojego sklepu",
+    "seo_description_placeholder": "Katalog online, aktualne ceny i dostępność, zamówienia online."
   },
   "tabs_layout": {
     "aucun_ajout_au_panier_sur_la": "Brak dodań do koszyka w tym okresie.",
@@ -4785,7 +5094,9 @@
     "in_cart": "x{{qty}} w koszyku",
     "recognized_count": "Rozpoznane produkty: {{count}}",
     "recognized_count_one": "Rozpoznane produkty: {{count}}",
-    "recognized_count_other": "Rozpoznane produkty: {{count}}"
+    "recognized_count_other": "Rozpoznane produkty: {{count}}",
+    "dans_le_panier": "w koszyku",
+    "produit_s_reconnu_s": "rozpoznanych produktów"
   },
   "crm_screen": {
     "1_client_ou_mouvement_de_compte": "1 klient lub ruch na koncie czeka na synchronizację.",
@@ -4831,7 +5142,9 @@
     "location_note": "Lokalizację zmieniono na karcie produktu",
     "supplier_unlink_failed": "Nie udało się usunąć: {{name}}.",
     "supplier_link_failed": "Nie udało się powiązać: {{name}}.",
-    "supplier_update_failed": "Nie udało się zaktualizować: {{name}}."
+    "supplier_update_failed": "Nie udało się zaktualizować: {{name}}.",
+    "prix_et_stock_geres_au": "Cena i stan zarządzane w jednostce:",
+    "minimum_conseille": ". Zalecane minimum:"
   },
   "dashboard_screen": {
     "du_ca": "% przychodu",
@@ -4872,7 +5185,9 @@
     "cash_invalid_date": "Nieprawidłowa data: użyj formatu DD/MM/RRRR.",
     "cash_save_error": "Nie udało się zapisać salda początkowego.",
     "cash_delete": "Usuń saldo początkowe",
-    "cash_delete_confirm": "Dostępne pieniądze nie będą szacowane, dopóki nie zostanie wprowadzone nowe saldo początkowe."
+    "cash_delete_confirm": "Dostępne pieniądze nie będą szacowane, dopóki nie zostanie wprowadzone nowe saldo początkowe.",
+    "facture_s_et": "faktur(y) i",
+    "depense_s_attendent_encore_la_synchronisation": "wydatków wciąż oczekuje na synchronizację. Powyższe sumy pochodzą z ostatniej potwierdzonej pamięci podręcznej."
   },
   "alerts_screen": {
     "annuler": "Anuluj",
@@ -5111,7 +5426,9 @@
     "access_phase_notice": "Twoje konto jest obecnie w fazie: {{phase}}. Możesz dalej korzystać z aplikacji bez utraty danych, a potem jak najszybciej uregulować płatność.",
     "phase_grace": "karencji",
     "phase_restricted": "ograniczonego dostępu",
-    "phase_read_only": "tylko do odczytu"
+    "phase_read_only": "tylko do odczytu",
+    "votre_compte_est_actuellement_en_phase": "Twoje konto znajduje się obecnie w fazie",
+    "vous_pouvez_continuer_a_utiliser_l": ". Możesz nadal korzystać z aplikacji bez utraty danych, a następnie jak najszybciej uregulować płatność."
   },
   "offline_banner": {
     "offline": "Tryb offline",
@@ -6170,6 +6487,10 @@
       "s6": {
         "t": "Faktury od dostawców",
         "d": "Dodaj fakturę powiązaną z dostawcą lub zamówieniem, aby prowadzić przejrzystą historię zakupów i łatwo weryfikować, co zostało odebrane i opłacone."
+      },
+      "s7": {
+        "t": "Wspólne saldo zadłużenia",
+        "d": "Każde zamówienie pokazuje to samo zadłużenie po obu stronach: fakturę, termin płatności, zapłaconą kwotę, wykorzystane noty kredytowe i pozostałe saldo. Zarejestruj każdą płatność częściową z jej kwotą i metodą lub oznacz zamówienie jako opłacone, potwierdzając dokładne saldo. Wave i Orange Money są dostępne tylko w Senegalu, jeśli dostawca skonfigurował swoje konta. Cena jednostkowa zmienia się wyłącznie za zarejestrowaną zgodą drugiej strony, przed wysyłką i fakturowaniem."
       }
     },
     "onlineOrders": {
@@ -6947,6 +7268,10 @@
       "f14": {
         "t": "Stockman Academy (szkolenie z certyfikatem)",
         "d": "Ukończ 5 praktycznych modułów zarządzania sklepem (katalog i marże, kasa, magazyn i CMP, klienci i kredyt, rentowność i płynność), zrealizuj rzeczywiste misje w swoim sklepie, a następnie zdaj egzamin na czas, aby otrzymać certyfikat PDF z kodem QR do weryfikacji online. Dostępne w Starter, Pro i Enterprise."
+      },
+      "f15": {
+        "t": "Konta klientów i opinie o produktach",
+        "d": "W ustawieniach sklepu internetowego, krok „Konta klientów i opinie”: Twoi klienci logują się do sklepu kodem e-mail, bez hasła, i mają dostęp do swoich zamówień, adresów oraz ulubionych. Mogą wystawić opinię (od 1 do 5 gwiazdek) o Twoich produktach; żadna opinia nie jest publikowana bez Twojej zgody, z wyjątkiem zweryfikowanych zakupów (dostarczone zamówienie), jeśli włączysz dla nich automatyczną publikację. Możesz też ograniczyć opinie do zweryfikowanych zakupów, odpowiadać publicznie na opinie, cofnąć publikację opinii albo wyłączyć konta klientów i opinie. Adresy e-mail klientów nigdy nie są pokazywane w opiniach."
       }
     },
     "subscription": {
@@ -7092,7 +7417,22 @@
     "setup_missing": "Éléments encore attendus par le serveur : {{items}}",
     "state_not_connected": "Connectez votre compte Boxtal",
     "state_not_connected_desc": "Suivez les quatre étapes ci-dessous : la connexion prend quelques minutes.",
-    "loading": "Chargement de la livraison Boxtal…"
+    "loading": "Chargement de la livraison Boxtal…",
+    "sandbox_pilot_note": "Tryb pilotażowy: wyłącznie połączenie testowe (sandbox), nie zostanie utworzona żadna prawdziwa etykieta.",
+    "summary_title": "Podsumowanie Twoich ustawień",
+    "summary_selected": "Punkt odbioru: {{relay}} · dostawa do domu: {{home}}",
+    "summary_none": "Nie wybrano jeszcze żadnej oferty",
+    "category_search": "Szukaj kategorii (odzież, książki…)",
+    "category_more": "Więcej kategorii ({{count}}): zawęź wyszukiwanie, aby je zobaczyć.",
+    "category_none": "Żadna kategoria nie pasuje do tego wyszukiwania.",
+    "offers_selected_count": "Wybrano {{selected}}/{{total}}",
+    "offers_locked_show": "Pokaż oferty ({{count}}) niewłączone przez Stockman",
+    "offers_locked_hide": "Ukryj oferty, które nie są włączone",
+    "costs_selected_only": "Koszty wybranych przez Ciebie ofert",
+    "costs_show_all": "Pokaż wszystkie oferty włączone przez Stockman",
+    "costs_show_selected": "Pokaż tylko wybrane przez Ciebie oferty",
+    "section_open": "Otwórz",
+    "section_close": "Zwiń"
   },
   "boxtal_ship": {
     "title": "Livraison Boxtal",
@@ -7131,7 +7471,8 @@
     "cancelled": "L’expédition Boxtal est annulée.",
     "label_created": "Étiquette Boxtal créée : imprimez-la et déposez le colis.",
     "return_created": "Étiquette retour Boxtal créée.",
-    "open_link_error": "Impossible d’ouvrir ce lien pour le moment."
+    "open_link_error": "Impossible d’ouvrir ce lien pour le moment.",
+    "customer_tracking_email": "Klient otrzymuje numer śledzenia i link e-mailem."
   },
   "boxtal_shipping": {
     "relay_point": "Point relais : {{name}}",
@@ -7151,5 +7492,399 @@
     "state_cancelled": "Expédition annulée",
     "state_exception": "Incident de livraison : vérifiez le suivi",
     "state_returned": "Colis retourné"
+  },
+  "collections_policies": {
+    "saving": "Zapisywanie...",
+    "step_title": "Kolekcje i polityki",
+    "step_summary": "Opcjonalne · utwórz w razie potrzeby",
+    "loading": "Ładowanie kolekcji i polityk...",
+    "load_error": "Nie udało się załadować kolekcji i polityk.",
+    "save_error": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie.",
+    "collections_title": "Kolekcje",
+    "collections_summary": "Kolekcje: {{count}}, widoczne: {{enabled}}",
+    "collections_none": "Brak kolekcji",
+    "collections_help": "Kolekcja grupuje produkty dla klientów w menu sklepu (np. Nowości, Promocje). To nie jest kategoria: kategoria klasyfikuje produkt w Twoim magazynie; kolekcja może zawierać wybrane produkty lub całe kategorie.",
+    "add_collection": "Dodaj kolekcję",
+    "remove_collection": "Usuń kolekcję",
+    "collection_untitled": "Kolekcja bez nazwy",
+    "collection_summary": "Produkty: {{products}} · kategorie: {{categories}} · szablon: {{template}}",
+    "collection_enabled": "Widoczna w sklepie",
+    "policy_enabled": "Widoczna w sklepie",
+    "collection_disabled": "Ukryta",
+    "title": "Tytuł",
+    "slug": "Adres strony (slug)",
+    "slug_help": "Małe litery bez znaków diakrytycznych, cyfry i myślniki. Pojawia się w adresie kolekcji.",
+    "description": "Opis",
+    "image_url": "Obraz (URL)",
+    "image_help": "Adres HTTPS obrazu. Pozostaw puste, aby użyć zdjęcia pierwszego produktu.",
+    "seo_title": "Tytuł Google",
+    "seo_description": "Opis Google",
+    "template": "Szablon strony",
+    "template_default": "Domyślny",
+    "template_alternate": "Alternatywny",
+    "template_help": "Szablony tworzy się w wizualnym edytorze strony (strony Kolekcji i Produktu).",
+    "move_up": "Przesuń w górę",
+    "move_down": "Przesuń w dół",
+    "products": "Ręcznie wybrane produkty",
+    "products_help": "Wyszukaj produkt i dotknij go, aby dodać lub usunąć. Poniższa kolejność jest kolejnością wyświetlania.",
+    "product_search": "Wyszukaj produkt",
+    "product_search_placeholder": "Nazwa produktu",
+    "no_product_found": "Nie znaleziono produktu dla tego wyszukiwania.",
+    "selected_products": "Produkty w kolekcji ({{count}})",
+    "no_selected_product": "Nie wybrano produktu: kolekcja może też korzystać z poniższych kategorii.",
+    "remove_product": "Usuń produkt",
+    "categories": "Całe kategorie",
+    "categories_help": "Każdy produkt z tych kategorii automatycznie trafia do kolekcji.",
+    "no_category": "Brak kategorii w katalogu.",
+    "save_collections": "Zapisz kolekcje",
+    "collections_saved": "Zapisano kolekcje.",
+    "problem_title": "Nadaj tytuł każdej kolekcji przed zapisaniem.",
+    "problem_slug": "Adres kolekcji jest nieprawidłowy: użyj małych liter bez znaków diakrytycznych, cyfr i myślników.",
+    "problem_slug_taken": "Dwie kolekcje używają tego samego adresu. Zmień jeden z nich.",
+    "problem_image_url": "Obraz kolekcji musi być pełnym adresem http lub https albo pozostać pusty.",
+    "policies_title": "Strony z politykami",
+    "policies_summary": "Widoczne strony: {{count}}",
+    "policies_none": "Brak widocznych stron",
+    "policies_help": "Wyświetlane w stopce sklepu, gdy strona jest włączona. Napisz własne teksty.",
+    "policy_terms": "Regulamin sprzedaży",
+    "policy_privacy": "Prywatność",
+    "policy_returns": "Zwroty i refundacje",
+    "policy_shipping": "Wysyłka",
+    "policy_legal": "Nota prawna",
+    "policy_contact": "Kontakt z nami",
+    "policy_starter": "Zacznij od pytań pomocniczych",
+    "policy_starter_help": "Pytania do uzupełnienia własnymi warunkami dla Twojego kraju i branży. To nie jest tekst prawny: sprawdź go i dostosuj przed publikacją.",
+    "policy_title": "Wyświetlany tytuł",
+    "policy_body": "Treść strony",
+    "policy_updated": "Ostatnia aktualizacja: {{date}}",
+    "save_policies": "Zapisz polityki",
+    "policies_saved": "Zapisano strony z politykami.",
+    "product_template": "Szablon strony produktu",
+    "product_template_help": "Strona produktu w sklepie online: szablon domyślny lub alternatywny, utworzony w wizualnym edytorze strony."
+  },
+  "shipping_promos": {
+    "saving": "Zapisywanie…",
+    "address": "Adres",
+    "loading": "Ładowanie…",
+    "load_error": "Nie udało się załadować wysyłki i promocji.",
+    "save_error": "Nie udało się zapisać.",
+    "shipping_title": "Wysyłka sklepu (strefy, odbiór osobisty, lokalna)",
+    "shipping_summary_on": "Włączono · strefy: {{zones}}, stawki: {{rates}}",
+    "off": "Wyłączono",
+    "none": "Brak",
+    "shipping_enabled": "Zaoferuj klientom własną wysyłkę",
+    "shipping_help": "Strefy według kraju, regionu, miasta lub prefiksu kodu pocztowego: wygrywa najbardziej szczegółowa strefa (kod pocztowy i miasto przed krajem). Stawki ryczałtowe, wagowe (waga wpisana przy każdym produkcie) lub od wartości koszyka. Darmowa dostawa działa tylko wtedy, gdy wpiszesz próg. Działa obok Boxtal i Denkma: klient wybiera.",
+    "zone_name": "Nazwa strefy",
+    "remove_zone": "Usuń strefę",
+    "countries": "Kraje (kody oddzielone przecinkami)",
+    "regions": "Regiony",
+    "cities": "Miasta",
+    "postal_prefixes": "Prefiksy kodów pocztowych",
+    "rate_name": "Nazwa stawki",
+    "rate_kind": "Typ stawki",
+    "kind_flat": "Stawka stała",
+    "kind_weight": "Według wagi",
+    "kind_cart": "Według wartości koszyka",
+    "remove_rate": "Usuń stawkę",
+    "price": "Cena",
+    "free_over": "Darmowa wysyłka od (puste: nigdy)",
+    "min_weight": "Minimalna waga (kg)",
+    "max_weight": "Maksymalna waga (kg)",
+    "min_cart": "Minimalna wartość koszyka",
+    "min_subtotal": "Minimalna wartość koszyka",
+    "max_cart": "Maksymalna wartość koszyka",
+    "estimate": "Szacowany czas dostawy (dowolny tekst)",
+    "rate_enabled": "Aktywna",
+    "add_rate": "Dodaj stawkę",
+    "add_zone": "Dodaj strefę",
+    "pickup": "Odbiór w sklepie",
+    "local": "Dostawa lokalna",
+    "display_name": "Nazwa wyświetlana klientom",
+    "fee": "Opłata (0 jeśli darmowa)",
+    "instructions": "Instrukcje",
+    "save_shipping": "Zapisz wysyłkę",
+    "shipping_saved": "Zapisano ustawienia wysyłki.",
+    "promotions_title": "Promocje i kody rabatowe",
+    "promotions_summary": "Promocje: {{count}}",
+    "promotions_help": "Kody lub automatyczne rabaty (próg, ilość). Serwer sprawdza daty, limity i łączenie: domyślnie promocja nie łączy się z innymi, zaznacz „Można łączyć”, aby na to zezwolić. Cenę przed obniżką wpisuje się na stronie produktu.",
+    "promo_title": "Tytuł wyświetlany klientom",
+    "remove_promotion": "Usuń promocję",
+    "promo_kind": "Typ rabatu",
+    "promo_percent": "Procentowy",
+    "promo_fixed": "Stała kwota",
+    "promo_free_shipping": "Darmowa wysyłka",
+    "percent": "Procent (%)",
+    "amount": "Kwota",
+    "automatic": "Automatyczna (bez kodu)",
+    "code": "Kod rabatowy",
+    "starts_at": "Rozpoczęcie (data ISO, puste: teraz)",
+    "ends_at": "Zakończenie (data ISO, puste: bez końca)",
+    "min_quantity": "Minimalna ilość",
+    "usage_limit_total": "Łączny limit użyć",
+    "usage_limit_customer": "Limit na klienta",
+    "product_ids": "Objęte produkty (ID, puste: wszystkie)",
+    "category_ids": "Objęte kategorie (ID, puste: wszystkie)",
+    "combinable": "Można łączyć z innymi promocjami",
+    "usage_count": "Użyto {{count}} razy",
+    "add_promotion": "Dodaj promocję",
+    "save_promotions": "Zapisz promocje",
+    "promotions_saved": "Zapisano promocje.",
+    "stats_title": "Śledzenie",
+    "stats_line": "Zamówienia: {{orders}}, w tym z promocją: {{promoOrders}}, łączne rabaty: {{discount}}, średni koszyk: {{average}}, średni koszyk z promocją: {{averagePromo}}."
+  },
+  "stripe_connect": {
+    "cancel": "Anuluj",
+    "disconnect_confirm": "Rozłącz",
+    "retry": "Spróbuj ponownie",
+    "title": "Płatności online (Stripe)",
+    "disconnect_title": "Rozłączyć Stripe?",
+    "open_dashboard": "Otwórz mój panel Stripe",
+    "test_pilot_note": "Tryb pilotażowy: wyłącznie połączenie w trybie testowym Stripe, nie można przyjmować prawdziwych płatności.",
+    "test_pilot_not_configured_title": "Tryb pilotażowy: brak klucza testowego Stripe",
+    "state_test_pilot_not_configured": "Tryb pilotażowy: brak klucza testowego Stripe",
+    "test_pilot_not_configured_text": "Ten sklep ma autoryzację do pilotażu testowego Stripe, ale klucz testowy Stripe nie jest jeszcze skonfigurowany na serwerze Stockman. Skontaktuj się ze Stockman: w trybie pilotażowym nie będą możliwe prawdziwe płatności.",
+    "state_test_pilot_not_configured_desc": "Ten sklep ma autoryzację do pilotażu testowego Stripe, ale klucz testowy Stripe nie jest jeszcze skonfigurowany na serwerze Stockman. Skontaktuj się ze Stockman: w trybie pilotażowym nie będą możliwe prawdziwe płatności.",
+    "state_test_pilot_account": "Konto testowe Stripe (pilotaż)",
+    "state_test_pilot_account_desc": "To konto Stripe jest kontem testowym utworzonym podczas pilotażu: nie może przyjmować prawdziwych płatności. Podłącz prawdziwe konto Stripe, aby zaoferować klientom płatności online.",
+    "state_live_account_exists": "Prawdziwe konto Stripe jest już podłączone",
+    "state_live_account_exists_desc": "Dla tego sklepu istnieje już prawdziwe konto Stripe: tryb pilotażu testowego nie może go zastąpić.",
+    "methods_title": "Metody płatności oferowane klientom",
+    "methods_hint": "Wybierz metody widoczne dla klientów na stronie płatności Stripe. Stripe potrąca opłaty każdej metody z Twoich wpływów; Stockman pobiera 0%.",
+    "methods_summary": "Włączone dla klientów: {{methods}}",
+    "group_essentials": "Podstawowe",
+    "group_deferred": "Płatność ratalna lub odroczona",
+    "group_bank": "Przelew bankowy i polecenie zapłaty",
+    "group_local": "Lokalne metody z innych krajów",
+    "group_other": "Inne metody",
+    "method_label_card": "Karta płatnicza (Visa, Mastercard…)",
+    "method_label_cartes_bancaires": "Cartes Bancaires (francuska sieć CB)",
+    "method_help_card": "Visa, Mastercard oraz inne karty międzynarodowe.",
+    "method_help_cartes_bancaires": "Sieć francuska: większość francuskich kart obsługuje zarówno CB, jak i Visa lub Mastercard, a klient wybiera sieć przy kasie. Stripe nie gwarantuje niższych opłat dla CB.",
+    "method_country": "Kraj: {{country}}",
+    "open_dashboard_shop": "Otwórz moją przestrzeń Stripe — {{shop}}",
+    "dashboard_choose_hint": "Nagłówek Stripe pokazuje Stockman jako platformę: to nadal przestrzeń Twojego sklepu. Jeśli Stripe poprosi o wybór konta, wybierz swój sklep, a nie Stockman.",
+    "methods_loading": "Ładowanie metod płatności…",
+    "methods_error": "Nie udało się teraz załadować metod płatności.",
+    "methods_save_error": "Nie udało się teraz zmienić tej metody płatności.",
+    "method_enabled": "Ta metoda płatności jest teraz oferowana Twoim klientom.",
+    "method_disabled": "Ta metoda płatności nie jest już oferowana Twoim klientom.",
+    "method_locked": "Ustawione na poziomie platformy, nie można tutaj zmienić.",
+    "method_platform_disabled": "Wyłączone przez Stockman.",
+    "method_pending": "Włączone, oczekiwanie na aktywację w Stripe: klienci jeszcze tego nie widzą.",
+    "method_warning_sepa_debit": "Potwierdzenie trwa kilka dni: zamówienie staje się „opłacone” dopiero po potwierdzeniu przez Stripe, a polecenie zapłaty może zostać później odrzucone. Nie wysyłaj przed potwierdzeniem.",
+    "method_warning_klarna": "Klarna kosztuje znacznie więcej niż karta: Stripe potrąca jej opłaty od każdego zamówienia. Włącz ją tylko wtedy, gdy klienci o nią proszą.",
+    "state_platform_disabled": "Wkrótce",
+    "state_not_configured": "Wkrótce",
+    "subtitle": "Twoi klienci płacą online na bezpiecznej stronie Stripe. Środki trafiają bezpośrednio na Twoje konto Stripe: Stockman nigdy ich nie otrzymuje i pobiera 0% prowizji. Stripe nalicza własne opłaty płatnicze od każdej transakcji.",
+    "responsibility": "Zwroty i spory (obciążenia zwrotne w banku klienta) pozostają Twoją odpowiedzialnością, tak samo jak w przypadku własnego terminala płatniczego. Zwrotami zarządzasz ze Stockman, a sporami w panelu Stripe.",
+    "loading": "Ładowanie statusu Stripe…",
+    "load_error": "Nie udało się teraz załadować statusu Twojego konta Stripe.",
+    "refresh": "Odśwież status",
+    "opening": "Otwieranie…",
+    "test_mode": "Tryb testowy Stripe: nie można przyjmować prawdziwych płatności.",
+    "read_only": "Możesz przeglądać ten status, ale tylko administrator sklepu może zmieniać płatności online.",
+    "state_not_eligible": "Niedostępne dla tego sklepu",
+    "state_not_eligible_desc": "Płatności online Stripe są dostępne dla sklepów ze strefy euro sprzedających w euro. Twój sklep nie spełnia jeszcze tych warunków.",
+    "state_platform_disabled_desc": "Płatności online nie są jeszcze włączone w Stockman. Pojawią się tutaj od razu po uruchomieniu, w każdym planie.",
+    "state_not_configured_desc": "Płatności online są obecnie konfigurowane po stronie Stockman. Wróć nieco później.",
+    "state_not_connected": "Konto Stripe niepodłączone",
+    "state_not_connected_desc": "Utwórz konto Stripe Express lub wznów konto swojego sklepu, aby zaoferować klientom płatności online. Rejestracja odbywa się na bezpiecznej stronie Stripe, która zweryfikuje Twoją tożsamość i dane bankowe.",
+    "state_disconnected": "Konto Stripe rozłączone",
+    "state_disconnected_desc": "Płatności online nie są już oferowane Twoim klientom. Możesz ponownie podłączyć konto Stripe w dowolnym momencie.",
+    "state_closed": "Konto Stripe zamknięte",
+    "state_closed_desc": "Stripe informuje, że to konto jest zamknięte. Nie można już oferować płatności online z tego konta.",
+    "state_rejected": "Konto odrzucone przez Stripe",
+    "state_rejected_desc": "Stripe odrzucił to konto dla płatności online. Otwórz panel Stripe, aby zobaczyć powód i dostępne opcje.",
+    "state_unsupported": "Płatności online nieobsługiwane",
+    "state_unsupported_desc": "Stripe nie obsługuje płatności online dla tego konta. Otwórz panel Stripe, aby dowiedzieć się więcej.",
+    "state_action_required": "Wymagane działanie w Stripe",
+    "state_action_required_desc": "Stripe czeka na informacje lub dokumenty od Ciebie. Do tego czasu płatności online pozostają zablokowane.",
+    "state_restricted": "Konto ograniczone przez Stripe",
+    "state_restricted_desc": "Stripe ograniczył to konto: płatności online są zablokowane. Otwórz panel Stripe, aby sprawdzić, czego dotyczy prośba.",
+    "state_onboarding_incomplete": "Rejestracja do dokończenia",
+    "state_onboarding_incomplete_desc": "Twoja rejestracja w Stripe nie jest ukończona. Dokończ ją od miejsca, w którym skończyłeś, aby móc przyjmować płatności online.",
+    "state_verification_pending": "Trwa weryfikacja w Stripe",
+    "state_verification_pending_desc": "Stripe weryfikuje Twoje informacje. Po zakończeniu weryfikacji płatności online będą mogły być oferowane klientom.",
+    "state_disabled_by_merchant": "Płatności online wyłączone",
+    "state_disabled_by_merchant_desc": "Twoje konto Stripe jest gotowe, ale wyłączyłeś płatności online: klienci nie widzą ich w sklepie.",
+    "state_active": "Płatności online aktywne",
+    "state_active_desc": "Twoi klienci mogą płacić online. To pierwsza metoda płatności oferowana w Twoim sklepie w strefie euro.",
+    "state_pending": "Konto Stripe w trakcie konfiguracji",
+    "state_pending_desc": "Twoje konto Stripe jest konfigurowane. Odśwież status za chwilę.",
+    "connect": "Utwórz lub podłącz moje konto Stripe",
+    "continue_onboarding": "Kontynuuj rejestrację w Stripe",
+    "enable_label": "Udostępniaj płatności online",
+    "enable_hint": "Gdy ta opcja jest włączona, klienci widzą płatność online jako pierwszą w Twoim sklepie.",
+    "enabled_on": "Płatności online są teraz oferowane Twoim klientom.",
+    "enabled_off": "Płatności online nie są już oferowane Twoim klientom.",
+    "disconnect": "Odłącz Stripe od Stockman",
+    "disconnect_desc": "Twoi klienci nie będą już mogli płacić online w Twoim sklepie. Twoje konto Stripe pozostaje otwarte, a środki na nim zostają: odłączenie nie zamyka konta Stripe i nie anuluje otrzymanych płatności ani trwających zwrotów i sporów.",
+    "disconnected": "Stripe został odłączony od Stockman. Twoje konto Stripe pozostaje otwarte.",
+    "account_error": "Nie można teraz utworzyć ani wznowić konta Stripe.",
+    "open_error": "Nie można teraz otworzyć strony Stripe.",
+    "save_error": "Nie można teraz zapisać tego ustawienia.",
+    "disconnect_error": "Nie można teraz odłączyć Stripe.",
+    "sync_error": "Ostatnie sprawdzenie w Stripe nie powiodło się: wyświetlany status może być nieaktualny. Odśwież status.",
+    "payouts_active": "Wypłaty na Twoje konto bankowe: aktywne.",
+    "payouts_pending": "Wypłaty na Twoje konto bankowe: oczekiwanie na zatwierdzenie przez Stripe."
+  },
+  "stripe_refund": {
+    "cancel": "Anuluj",
+    "invalid_amount": "Wpisz kwotę w euro, maksymalnie z dwoma miejscami po przecinku, na przykład 12.34.",
+    "button": "Zwrot przez Stripe",
+    "amount_label": "Kwota do zwrotu (w euro)",
+    "confirm_button": "Zwróć {{amount}}",
+    "stay": "Wstecz",
+    "title": "Zwróć środki klientowi",
+    "desc": "Zwrot wychodzi z Twojego konta Stripe i wraca na kartę klienta zgodnie z harmonogramem jego banku. Stockman nie pobiera prowizji od zwrotów; opłaty Stripe za pierwotną transakcję z reguły nie są zwracane.",
+    "paid": "Zapłacono online: {{amount}}",
+    "already_refunded": "Już zwrócono: {{amount}}",
+    "remaining": "Pozostało do zwrotu: {{amount}}",
+    "amount_placeholder": "Np. 12.34",
+    "shortcut_remaining": "Cała pozostała kwota ({{amount}})",
+    "shortcut_total": "Łącznie zapłacono ({{amount}})",
+    "exceeds": "Ta kwota przekracza wartość możliwą jeszcze do zwrotu ({{amount}}).",
+    "confirm_title": "Potwierdzić zwrot?",
+    "confirm_desc": "Zamierzasz zwrócić klientowi {{amount}} ze swojego konta Stripe z powrotem na jego metodę płatności. Tej operacji nie można cofnąć.",
+    "processing": "Trwa zwrot…",
+    "success": "Zwrot kwoty {{amount}} wysłany przez Stripe. Klient zobaczy go na swojej metodzie płatności zgodnie z terminami swojego banku.",
+    "error": "Zwrot nie powiódł się. Możesz spróbować ponownie: ta sama próba zostanie wznowiona bez ryzyka podwójnego zwrotu.",
+    "cancel_blocked_title": "Zamówienie opłacone online",
+    "cancel_blocked_desc": "To zamówienie zostało opłacone online. Zwróć klientowi pełną kwotę przez Stripe przed anulowaniem zamówienia, w przeciwnym razie zapłaciłby za zamówienie, które już nie istnieje.",
+    "cancel_blocked_refund": "Najpierw wykonaj zwrot"
+  },
+  "customer_accounts": {
+    "pending": "Oczekujące",
+    "all": "Wszystkie",
+    "rejected": "Odrzucone",
+    "title": "Konta klientów i opinie",
+    "summary": "Logowanie kodem e-mail, zamówienia, adresy, moderowane opinie",
+    "enabled": "Konta klientów",
+    "reviews_enabled": "Opinie o produktach",
+    "reviews_require_verified": "Opinie ograniczone do zweryfikowanych zakupów",
+    "reviews_auto_approve_verified": "Publikuj automatycznie zweryfikowane zakupy",
+    "save_settings": "Zapisz ustawienia",
+    "settings_saved": "Zapisano ustawienia kont klientów i opinii.",
+    "approved": "Opublikowano",
+    "verified_purchase": "Zweryfikowany zakup",
+    "approve": "Zatwierdź i opublikuj",
+    "reject": "Odrzuć",
+    "unpublish": "Usuń ze sklepu",
+    "reply": "Odpowiedz publicznie na tę opinię",
+    "save_reply": "Zapisz odpowiedź",
+    "no_reviews": "Brak opinii na tej liście."
+  },
+  "ai_connections": {
+    "intro_cards": "Podłącz asystenta AI, z którego już korzystasz. Będzie działać w jednym sklepie, z wybranymi przez Ciebie uprawnieniami. Nie są mu udostępniane żadne hasła ani klucze płatnicze, a połączenie możesz rozłączyć w dowolnym momencie.",
+    "closed_note_cards": "Połączenia AI nie są jeszcze otwarte w Stockman: przyciski Połącz włączą się po testach produkcyjnych.",
+    "connected": "Połączono",
+    "not_connected": "Niepołączono",
+    "connect": "Połącz",
+    "connect_another": "Podłącz kolejny sklep",
+    "disconnect": "Rozłącz",
+    "disconnect_title": "Rozłączyć {{client}}?",
+    "disconnected": "Połączenie AI zostało rozłączone.",
+    "permissions": "Uprawnienia: {{list}}",
+    "permissions_label": "Uprawnienia",
+    "claude_use": "Poproś Claude o przejrzenie produktów, zapasów i sprzedaży oraz przygotowanie zmian.",
+    "chatgpt_use": "Poproś ChatGPT o przejrzenie produktów, zapasów i sprzedaży oraz przygotowanie zmian.",
+    "other_name": "Inna AI",
+    "other_use": "Dla innego asystenta AI lub gdy osoba pomagająca Ci poprosi o adres techniczny.",
+    "claude_step1": "Użyj poniższego przycisku: skopiujemy adres Stockman i otworzymy Claude. W Claude wybierz Add, a następnie Custom connector.",
+    "claude_step2": "Wklej adres, nazwij konektor „Stockman”, zachowaj ustawienia wykryte przez Claude (jeśli Claude zapyta o sposób identyfikacji, wybierz „Register automatically”), a następnie kliknij Add i Connect.",
+    "claude_step3": "Otworzy się Stockman: wybierz sklep oraz przyznane uprawnienia, a następnie autoryzuj. Wróć tutaj, a karta Claude pokaże status „Połączono”.",
+    "claude_note": "Darmowe konto Claude: tylko jeden własny konektor. Konto Team lub Enterprise: właściciel organizacji musi najpierw dodać Stockman, a potem możesz się połączyć.",
+    "chatgpt_step1": "Użyj poniższego przycisku: skopiujemy adres Stockman i otworzymy ChatGPT w przeglądarce. Otwórz Plugins, wybierz +, a następnie „Add custom MCP server”.",
+    "chatgpt_step2": "Nazwij go „Stockman”, wklej adres w polu „Server URL”, pozostaw logowanie kontem Stockman (OAuth), zaakceptuj ostrzeżenie ChatGPT, a potem kliknij „Create as a plugin”.",
+    "chatgpt_step3": "Otworzy się Stockman: wybierz sklep oraz przyznane uprawnienia, a następnie autoryzuj. Wróć tutaj, a karta ChatGPT pokaże status „Połączono”.",
+    "chatgpt_note": "ChatGPT akceptuje to połączenie wyłącznie w wersji webowej, nie w aplikacji mobilnej. W zależności od konta ChatGPT dostęp może być tylko do odczytu (Pro) lub ograniczony do administratorów (Business, Enterprise); jeśli opcja „Add custom MCP server” nie pojawia się, Twoje konto jej nie obsługuje.",
+    "other_step": "Przekaż poniższy adres swojemu asystentowi AI. Przekieruje Cię on do Stockman, aby wybrać sklep i przyznane uprawnienia.",
+    "guide_open_claude": "Skopiuj adres i otwórz Claude",
+    "guide_open_chatgpt": "Skopiuj adres i otwórz ChatGPT",
+    "copied_open": "Adres Stockman skopiowany: wklej go na stronie, która się otworzy.",
+    "advanced_address": "Adres konektora (zaawansowani użytkownicy)",
+    "api_note": "Równoważne API dla asystentów nieobsługujących MCP: GET /api/ai-connector/tools oraz POST /api/ai-connector/tools/{tool} z tym samym autoryzowanym kontem Stockman.",
+    "refresh_after": "Gotowe, sprawdź połączenie",
+    "revoked_list": "Rozłączone połączenia",
+    "title": "Połączenia AI",
+    "description": "Pozwól Claude lub innemu klientowi AI pracować tylko w jednym sklepie, z oddzielnymi uprawnieniami do odczytu i zapisu.",
+    "action_hint": "Cofnij dostęp natychmiast w dowolnym momencie.",
+    "loading": "Ładowanie połączeń AI…",
+    "load_error": "Połączenia AI są teraz niedostępne.",
+    "retry": "Spróbuj ponownie",
+    "open": "Konektor otwarty przez Stockman",
+    "closed": "Konektor nie został jeszcze otwarty przez Stockman",
+    "intro": "Przekaż ten adres swojemu klientowi AI, na przykład Claude. Poprosi Cię o wybór sklepu i przyznanych uprawnień. Nie są udostępniane żadne hasła ani klucze płatnicze.",
+    "copy": "Kopiuj",
+    "copied": "Skopiowano adres konektora.",
+    "copy_error": "Kopiowanie nie powiodło się: zaznacz adres ręcznie.",
+    "closed_note": "Adres jest gotowy, ale żaden klient AI nie może się jeszcze połączyć. Stockman otworzy go po testach produkcyjnych.",
+    "connections": "Przyznane połączenia",
+    "none": "Żaden klient AI nie jest połączony z Twoim sklepem.",
+    "active": "aktywne",
+    "revoked_status": "cofnięte",
+    "created": "utworzono {{date}}",
+    "last_used": "ostatnie wywołanie: {{date}}",
+    "this_store": "ten sklep",
+    "revoke": "Cofnij dostęp",
+    "revoke_title": "Cofnąć to połączenie AI?",
+    "revoke_message": "{{client}} nie będzie już mieć dostępu do {{store}}. Cofnięcie dostępu jest natychmiastowe.",
+    "revoked": "Cofnięto połączenie AI.",
+    "revoke_error": "Nie udało się cofnąć dostępu.",
+    "activity": "Ostatnie wywołania",
+    "no_activity": "Brak wywołań.",
+    "write": "zapis",
+    "success": "powiodło się",
+    "denied": "odmówiono",
+    "failed": "nie powiodło się",
+    "login_title": "Zaloguj się do Stockman",
+    "login_text": "Zaloguj się na konto właściciela lub administratora sklepu. Następnie wrócisz do tej prośby o autoryzację.",
+    "login": "Zaloguj się",
+    "consent_title": "Autoryzuj klienta AI",
+    "consent_load_error": "Nie udało się odczytać żądania autoryzacji.",
+    "consent_error": "Autoryzacja nie powiodła się.",
+    "client": "Klient AI",
+    "consent_heading": "{{client}} prosi o dostęp do Twojego sklepu",
+    "consent_intro": "Wybierz sklep oraz przyznane uprawnienia. Możesz cofnąć to połączenie w dowolnym momencie w Ustawieniach > Bezpieczeństwo > Połączenia AI. Żadne hasło ani klucz płatniczy nie zostaną udostępnione.",
+    "store": "Autoryzowany sklep",
+    "scopes": "Żądane uprawnienia",
+    "write_scope": "Zapis: klient AI musi poprosić o Twoje potwierdzenie przed każdą zmianą.",
+    "read_scope": "Tylko do odczytu.",
+    "unavailable_scope": "Niedostępne dla tego sklepu.",
+    "refuse": "Odrzuć",
+    "authorize": "Autoryzuj",
+    "redirect_note": "Po dokonaniu wyboru nastąpi powrót do: {{url}}",
+    "share": "Udostępnij"
+  },
+  "staff": {
+    "module_kitchen": "👨‍🍳 Kuchnia / KDS"
+  },
+  "supplier_experience": {
+    "onboarding_title": "Pierwsze kroki",
+    "onboarding_progress": "{{done}} z {{total}} kroków",
+    "onboarding_done": "Twoja przestrzeń dostawcy jest gotowa.",
+    "actions_title": "Do zrobienia teraz",
+    "delivery_title": "Dostawa",
+    "delivery_address": "Adres dostawy",
+    "delivery_phone": "Telefon do dostawy",
+    "delivery_contact": "Osoba kontaktowa do dostawy",
+    "delivery_missing": "Do uzupełnienia: {{fields}}. Poproś handlowca o podanie szczegółów dostawy.",
+    "next_step": "Następny krok",
+    "old_pending_badge": "Oczekiwanie od {{days}} dni",
+    "photo_label": "Zdjęcie produktu (link do obrazu)",
+    "photo_hint": "Wklej link do zdjęcia produktu, aby handlowiec mógł go rozpoznać.",
+    "catalog_essentials": "Najważniejsze informacje: nazwa, cena w FCFA, stan, jednostka i zdjęcie. Reszta jest opcjonalna.",
+    "settings_essentials": "Najważniejsze informacje: nazwa firmy, telefon, miasto i strefy dostawy w Senegalu. Ceny w FCFA.",
+    "senegal_fcfa": "Senegal · ceny w FCFA",
+    "purchase_order_send": "Wyślij zamówienie zakupu",
+    "purchase_order_title": "Zamówienie zakupu",
+    "duplicates_title": "Możliwe duplikaty",
+    "duplicates_merge": "Scal w jedną kartotekę",
+    "duplicates_merged": "Kartoteki scalone: zachowano jedną kartotekę dostawcy.",
+    "messages_title": "Wiadomości",
+    "import_title": "Zaimportuj katalog",
+    "invoices_title": "Faktury",
+    "settings_title": "Ustawienia",
+    "edit_supplier": "Edytuj kartotekę dostawcy"
   }
 }
