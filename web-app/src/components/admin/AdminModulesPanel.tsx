@@ -1,7 +1,7 @@
 'use client';
 
 import Button from '../ui/Button';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Save } from 'lucide-react';
 import { admin as adminApi } from '../../services/api';
 
@@ -38,6 +38,9 @@ export default function AdminModulesPanel({ showToast }: { showToast: (message: 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
+    const showToastRef = useRef(showToast);
+    useEffect(() => { showToastRef.current = showToast; }, [showToast]);
+
     const load = useCallback(async () => {
         setLoading(true);
         try {
@@ -45,11 +48,11 @@ export default function AdminModulesPanel({ showToast }: { showToast: (message: 
             setData(result);
             setDraft(result.policy || {});
         } catch {
-            showToast('Impossible de charger les modules.', 'error');
+            showToastRef.current('Impossible de charger les modules.', 'error');
         } finally {
             setLoading(false);
         }
-    }, [showToast]);
+    }, []);
 
     useEffect(() => { void load(); }, [load]);
 

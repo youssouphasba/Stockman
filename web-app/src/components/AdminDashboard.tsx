@@ -6,7 +6,7 @@ import { useFeedback } from './ui/Feedback';
 import EmptyState from './ui/EmptyState';
 import KpiCard from './analytics/KpiCard';
 import Button from './ui/Button';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     Shield, Activity, Users, Store, AlertCircle, CheckCircle2,
@@ -485,9 +485,9 @@ export default function AdminDashboard() {
         finally { setAiUsageLoading(false); }
     };
 
-    const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+    const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
         setToast({ message, type });
-    };
+    }, []);
 
     const toggleBroadcastChannel = (channel: AdminChannel) => {
         if (channel === 'in_app') return;

@@ -26,6 +26,7 @@ import csv
 import io
 import html
 import asyncio
+import time
 import base64
 import re
 from urllib.parse import quote, urlparse
@@ -510,6 +511,38 @@ async def global_exception_handler(request: Request, exc: Exception):
     )
     detail = "Erreur serveur interne" if IS_PROD else f"{type(exc).__name__}: {str(exc)}"
     return JSONResponse(status_code=500, content={"detail": detail})
+
+# ─── Protection anti-boucle sur les routes admin ─────────────────────────────
+# Bloque en <1 ms (avant MongoDB) un onglet client ancien/buggé qui bombarde
+# une même route /api/admin/* en boucle infinie.
+_ADMIN_PATH_WINDOW_SECONDS = 10.0
+_ADMIN_PATH_MAX_REQUESTS = 25
+_admin_path_hits: Dict[tuple, List[float]] = {}
+
+@app.middleware("http")
+async def admin_flood_guard_middleware(request: Request, call_next):
+    path = request.url.path
+    if request.method == "GET" and path.startswith("/api/admin/"):
+        now_ts = time.monotonic()
+        client_ip = (
+            (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+            or (request.client.host if request.client else "unknown")
+        )
+        key = (client_ip, path)
+        cutoff = now_ts - _ADMIN_PATH_WINDOW_SECONDS
+        hits = [t for t in _admin_path_hits.get(key, ()) if t > cutoff]
+        if len(hits) >= _ADMIN_PATH_MAX_REQUESTS:
+            _admin_path_hits[key] = hits
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Trop de requêtes sur cette route admin. Rechargez la page."},
+                headers={"Retry-After": "10"},
+            )
+        hits.append(now_ts)
+        _admin_path_hits[key] = hits
+        if len(_admin_path_hits) > 2000:
+            _admin_path_hits.clear()
+    return await call_next(request)
 
 # ─── Idempotency middleware ───────────────────────────────────────────────────
 # Prevents duplicate mutations when the client retries on network issues.

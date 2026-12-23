@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEO from './components/SEO';
-import { detectBrowserCountryCode } from './utils/pricing';
+import { detectBrowserCountryCode, fetchPublicPricing } from './utils/pricing';
 import { APP_LOGIN_URL, ENTERPRISE_SIGNUP_URL, LANDING_DEMO_PATH, MOBILE_APP_URL } from './data/marketing';
 import './NewLanding.css';
 
@@ -25,66 +25,54 @@ const MODELS: Record<string, [string, string][]> = {
   'Traiteur': [['Banquet', 'traiteur-banquet'], ['Événement', 'traiteur-evenement'], ['Plateaux', 'traiteur-plateaux'], ['Chef à Domicile', 'traiteur-chef'], ['Devis et Menus', 'traiteur-devis']],
 };
 
-const PRICES = {
-  FR: [
-    {
-      name: 'Starter',
-      price: '6,99 €',
-      summary: '1 boutique, 1 utilisateur, caisse hors ligne et site gratuit inclus.',
-      perks: ['Stock, caisse & dettes clients (hors ligne)', 'Site boutique gratuit + modèles basiques', 'Application mobile Android & iOS'],
-      href: '/app',
-      external: false,
-      cta: 'Démarrer sur mobile',
-    },
-    {
-      name: 'Pro',
-      price: '9,99 €',
-      summary: 'Pour travailler en équipe et suivre vos marges au quotidien.',
-      perks: ['Multi-employés avec rôles et permissions', 'Site boutique gratuit + alertes stock', 'Comptabilité simplifiée, factures et relances'],
-      href: '/app',
-      external: false,
-      cta: 'Essayer Pro sur mobile',
-    },
-    {
-      name: 'Enterprise',
-      price: '14,99 €',
-      summary: 'Web app complet, multi-boutiques, IA et Studio de modèles premium.',
-      perks: ['Accès complet Web App + multi-boutiques', 'Site personnalisable + modèles premium & IA', 'Mode Restaurant / Fast-food / Boulangerie complet'],
-      href: ENTERPRISE_SIGNUP_URL,
-      external: true,
-      cta: 'Essayer Enterprise gratuitement',
-    },
-  ],
-  SN: [
-    {
-      name: 'Starter',
-      price: '2 500 FCFA',
-      summary: '1 boutique, 1 utilisateur, caisse hors ligne et site gratuit inclus.',
-      perks: ['Stock, caisse & dettes clients (hors ligne)', 'Site boutique gratuit + modèles basiques', 'Application mobile Android & iOS'],
-      href: '/app',
-      external: false,
-      cta: 'Démarrer sur mobile',
-    },
-    {
-      name: 'Pro',
-      price: '4 900 FCFA',
-      summary: 'Pour travailler en équipe et suivre vos marges au quotidien.',
-      perks: ['Multi-employés avec rôles et permissions', 'Site boutique gratuit + alertes stock', 'Comptabilité simplifiée, factures et relances'],
-      href: '/app',
-      external: false,
-      cta: 'Essayer Pro sur mobile',
-    },
-    {
-      name: 'Enterprise',
-      price: '9 900 FCFA',
-      summary: 'Web app complet, multi-boutiques, IA et Studio de modèles premium.',
-      perks: ['Accès complet Web App + multi-boutiques', 'Site personnalisable + modèles premium & IA', 'Mode Restaurant / Fast-food / Boulangerie complet'],
-      href: ENTERPRISE_SIGNUP_URL,
-      external: true,
-      cta: 'Essayer Enterprise gratuitement',
-    },
-  ],
-} as const;
+const PLAN_CATALOG = [
+  {
+    id: 'starter' as const,
+    name: 'Starter',
+    fallbackPrice: { FR: '6,99 €', SN: '2 500 FCFA' },
+    summary: '1 boutique, 1 utilisateur. Application mobile complète pour démarrer.',
+    perks: [
+      '1 boutique · 1 utilisateur',
+      'Application mobile complète (stock, caisse hors ligne, dettes clients)',
+      'Site boutique gratuit inclus (modèles basiques)',
+      'Accès web en consultation uniquement',
+    ],
+    href: '/app',
+    external: false,
+    cta: 'Démarrer sur mobile',
+  },
+  {
+    id: 'pro' as const,
+    name: 'Pro',
+    fallbackPrice: { FR: '9,99 €', SN: '4 900 FCFA' },
+    summary: '2 boutiques et jusqu’à 5 utilisateurs avec rôles et permissions.',
+    perks: [
+      '2 boutiques · jusqu’à 5 utilisateurs',
+      'Gestion d’équipe avec rôles et permissions sur mobile',
+      'Site boutique gratuit inclus (modèles basiques)',
+      'Audit des doublons catalogue & détection d’anomalies',
+      'Accès web en consultation uniquement',
+    ],
+    href: '/app',
+    external: false,
+    cta: 'Essayer Pro sur mobile',
+  },
+  {
+    id: 'enterprise' as const,
+    name: 'Enterprise',
+    fallbackPrice: { FR: '14,99 €', SN: '9 900 FCFA' },
+    summary: 'Boutiques et équipe illimitées, back-office web complet et modèles premium.',
+    perks: [
+      'Boutiques et utilisateurs illimités',
+      'Back-office web complet en écriture (CRM, finance, analyses)',
+      'Site personnalisable + modèles premium du Studio',
+      'Emplacements, stocks avancés, assistant IA & support prioritaire',
+    ],
+    href: ENTERPRISE_SIGNUP_URL,
+    external: true,
+    cta: 'Essayer Enterprise gratuitement',
+  },
+] as const;
 
 const PAGE_SEO: Record<LandingPageKind, { title: string; description: string; url: string }> = {
   home: {
@@ -131,6 +119,22 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
   const [fullImgs, setFullImgs] = useState<Record<string, string>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const [trialMonths, setTrialMonths] = useState<number>(1);
+  const [livePrices, setLivePrices] = useState<Partial<Record<'starter' | 'pro' | 'enterprise', string>>>({});
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicPricing(country)
+      .then((pricing) => {
+        if (!active || !pricing?.plans) return;
+        setLivePrices({
+          starter: pricing.plans.starter?.display_price,
+          pro: pricing.plans.pro?.display_price,
+          enterprise: pricing.plans.enterprise?.display_price,
+        });
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [country]);
 
   useEffect(() => {
     let active = true;
@@ -346,10 +350,10 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
           <section className="da-section" id="offres">
             <h2>Des offres claires</h2>
             <div className="da-prices">
-              {PRICES[country].map((plan) => (
-                <article key={plan.name} className={plan.name === 'Enterprise' ? 'da-price-featured' : ''}>
+              {PLAN_CATALOG.map((plan) => (
+                <article key={plan.id} className={plan.id === 'enterprise' ? 'da-price-featured' : ''}>
                   <h3>{plan.name}</h3>
-                  <strong>{plan.price}</strong>
+                  <strong>{livePrices[plan.id] || plan.fallbackPrice[country]}</strong>
                   <span>par mois</span>
                   <p>{plan.summary}</p>
                   <ul className="da-perks">
@@ -363,7 +367,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
                 </article>
               ))}
             </div>
-            <p>Essai gratuit {trialLabel}, sans carte bancaire.</p>
+            <p>Essai gratuit {trialLabel}, sans carte bancaire. Commerce et restauration disponibles dès Starter sur mobile.</p>
           </section>
 
           <section className="da-section" id="faq">

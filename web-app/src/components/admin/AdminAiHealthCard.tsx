@@ -1,7 +1,7 @@
 'use client';
 
 import Button from '../ui/Button';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Brain, RefreshCw } from 'lucide-react';
 import { admin as adminApi } from '../../services/api';
 
@@ -21,13 +21,16 @@ export default function AdminAiHealthCard({ showToast }: { showToast: (message: 
     const [checking, setChecking] = useState(false);
     const [lastCheck, setLastCheck] = useState<any>(null);
 
+    const showToastRef = useRef(showToast);
+    useEffect(() => { showToastRef.current = showToast; }, [showToast]);
+
     const load = useCallback(async () => {
         try {
             setHealth(await adminApi.getAiHealth());
         } catch {
-            showToast("Impossible de lire l'état de l'IA.", 'error');
+            showToastRef.current("Impossible de lire l'état de l'IA.", 'error');
         }
-    }, [showToast]);
+    }, []);
 
     useEffect(() => { void load(); }, [load]);
 

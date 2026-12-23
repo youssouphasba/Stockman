@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Lock, RefreshCw, Unlock } from 'lucide-react';
 import { admin as adminApi } from '../../services/api';
 import Button from '../ui/Button';
@@ -41,16 +41,19 @@ export default function AdminStudioModelsPanel({ showToast }: { showToast: (mess
     const [saving, setSaving] = useState(false);
     const [query, setQuery] = useState('');
 
+    const showToastRef = useRef(showToast);
+    useEffect(() => { showToastRef.current = showToast; }, [showToast]);
+
     const load = useCallback(async () => {
         setLoading(true);
         try {
             setCatalog(await adminApi.getStudioModels());
         } catch (error: any) {
-            showToast(error?.message || 'Catalogue Studio indisponible', 'error');
+            showToastRef.current(error?.message || 'Catalogue Studio indisponible', 'error');
         } finally {
             setLoading(false);
         }
-    }, [showToast]);
+    }, []);
 
     useEffect(() => { void load(); }, [load]);
 
