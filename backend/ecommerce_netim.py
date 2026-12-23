@@ -20,6 +20,7 @@ import base64
 import logging
 import os
 import re
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional
 
@@ -629,7 +630,6 @@ async def renew(client: NetimClient, settings: Mapping[str, Any], *, domain: str
 
 # --- Commandes, rappels, facture, CGV, Domain Connect -----------------------
 
-from datetime import datetime, timedelta, timezone
 from urllib.parse import quote as _urlquote
 
 CGV_CLAUSE = (
