@@ -1,223 +1,235 @@
 {
-    "headers": [
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
         {
-            "source": "/(.*)",
-            "headers": [
-                {
-                    "key": "X-Frame-Options",
-                    "value": "DENY"
-                },
-                {
-                    "key": "X-Content-Type-Options",
-                    "value": "nosniff"
-                },
-                {
-                    "key": "Referrer-Policy",
-                    "value": "strict-origin-when-cross-origin"
-                },
-                {
-                    "key": "Permissions-Policy",
-                    "value": "camera=(), microphone=(), geolocation=()"
-                },
-                {
-                    "key": "Strict-Transport-Security",
-                    "value": "max-age=63072000; includeSubDomains; preload"
-                },
-                {
-                    "key": "Content-Security-Policy",
-                    "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://stockman-production-149d.up.railway.app https://www.google-analytics.com; frame-ancestors 'none';"
-                }
-            ]
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=63072000; includeSubDomains; preload"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://stockman-production-149d.up.railway.app https://www.google-analytics.com; frame-ancestors 'none';"
         }
-    ],
-    "rewrites": [
-        {
-            "source": "/enterprise",
-            "destination": "/enterprise/index.html"
-        },
-        {
-            "source": "/enterprise/",
-            "destination": "/enterprise/index.html"
-        },
-        {
-            "source": "/business-types",
-            "destination": "/business-types/index.html"
-        },
-        {
-            "source": "/business-types/",
-            "destination": "/business-types/index.html"
-        },
-        {
-            "source": "/demo",
-            "destination": "/demo/index.html"
-        },
-        {
-            "source": "/demo/",
-            "destination": "/demo/index.html"
-        },
-        {
-            "source": "/app",
-            "destination": "/app/index.html"
-        },
-        {
-            "source": "/app/",
-            "destination": "/app/index.html"
-        },
-        {
-            "source": "/dashboard",
-            "destination": "/dashboard/index.html"
-        },
-        {
-            "source": "/dashboard/",
-            "destination": "/dashboard/index.html"
-        },
-        {
-            "source": "/products",
-            "destination": "/products/index.html"
-        },
-        {
-            "source": "/products/",
-            "destination": "/products/index.html"
-        },
-        {
-            "source": "/pos",
-            "destination": "/pos/index.html"
-        },
-        {
-            "source": "/pos/",
-            "destination": "/pos/index.html"
-        },
-        {
-            "source": "/suppliers",
-            "destination": "/suppliers/index.html"
-        },
-        {
-            "source": "/suppliers/",
-            "destination": "/suppliers/index.html"
-        },
-        {
-            "source": "/orders",
-            "destination": "/orders/index.html"
-        },
-        {
-            "source": "/orders/",
-            "destination": "/orders/index.html"
-        },
-        {
-            "source": "/accounting",
-            "destination": "/accounting/index.html"
-        },
-        {
-            "source": "/accounting/",
-            "destination": "/accounting/index.html"
-        },
-        {
-            "source": "/clients",
-            "destination": "/clients/index.html"
-        },
-        {
-            "source": "/clients/",
-            "destination": "/clients/index.html"
-        },
-        {
-            "source": "/settings",
-            "destination": "/settings/index.html"
-        },
-        {
-            "source": "/settings/",
-            "destination": "/settings/index.html"
-        },
-        {
-            "source": "/about",
-            "destination": "/about/index.html"
-        },
-        {
-            "source": "/about/",
-            "destination": "/about/index.html"
-        },
-        {
-            "source": "/blog",
-            "destination": "/blog/index.html"
-        },
-        {
-            "source": "/blog/",
-            "destination": "/blog/index.html"
-        },
-        {
-            "source": "/blog/abandonner-cahier-stock",
-            "destination": "/blog/abandonner-cahier-stock/index.html"
-        },
-        {
-            "source": "/blog/abandonner-cahier-stock/",
-            "destination": "/blog/abandonner-cahier-stock/index.html"
-        },
-        {
-            "source": "/blog/eviter-ruptures-fetes",
-            "destination": "/blog/eviter-ruptures-fetes/index.html"
-        },
-        {
-            "source": "/blog/eviter-ruptures-fetes/",
-            "destination": "/blog/eviter-ruptures-fetes/index.html"
-        },
-        {
-            "source": "/blog/augmenter-marge-2026",
-            "destination": "/blog/augmenter-marge-2026/index.html"
-        },
-        {
-            "source": "/blog/augmenter-marge-2026/",
-            "destination": "/blog/augmenter-marge-2026/index.html"
-        },
-        {
-            "source": "/help",
-            "destination": "/help/index.html"
-        },
-        {
-            "source": "/help/",
-            "destination": "/help/index.html"
-        },
-        {
-            "source": "/privacy",
-            "destination": "/privacy/index.html"
-        },
-        {
-            "source": "/privacy/",
-            "destination": "/privacy/index.html"
-        },
-        {
-            "source": "/terms",
-            "destination": "/terms/index.html"
-        },
-        {
-            "source": "/terms/",
-            "destination": "/terms/index.html"
-        },
-        {
-            "source": "/admin-leads",
-            "destination": "/admin-leads/index.html"
-        },
-        {
-            "source": "/admin-leads/",
-            "destination": "/admin-leads/index.html"
-        },
-        {
-            "source": "/invite/supplier",
-            "destination": "/invite/supplier/index.html"
-        },
-        {
-            "source": "/invite/supplier/",
-            "destination": "/invite/supplier/index.html"
-        },
-        {
-            "source": "/delete-account",
-            "destination": "/delete-account/index.html"
-        },
-        {
-            "source": "/delete-account/",
-            "destination": "/delete-account/index.html"
-        },
-        {
-            "source": "/(.*)",
-            "destination": "/index.html"
-        }
-    ]
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/domaines",
+      "destination": "/domaines/index.html"
+    },
+    {
+      "source": "/site-gratuit",
+      "destination": "/site-gratuit/index.html"
+    },
+    {
+      "source": "/fonctionnalites",
+      "destination": "/fonctionnalites/index.html"
+    },
+    {
+      "source": "/enterprise",
+      "destination": "/enterprise/index.html"
+    },
+    {
+      "source": "/enterprise/",
+      "destination": "/enterprise/index.html"
+    },
+    {
+      "source": "/business-types",
+      "destination": "/business-types/index.html"
+    },
+    {
+      "source": "/business-types/",
+      "destination": "/business-types/index.html"
+    },
+    {
+      "source": "/demo",
+      "destination": "/demo/index.html"
+    },
+    {
+      "source": "/demo/",
+      "destination": "/demo/index.html"
+    },
+    {
+      "source": "/app",
+      "destination": "/app/index.html"
+    },
+    {
+      "source": "/app/",
+      "destination": "/app/index.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/dashboard/index.html"
+    },
+    {
+      "source": "/dashboard/",
+      "destination": "/dashboard/index.html"
+    },
+    {
+      "source": "/products",
+      "destination": "/products/index.html"
+    },
+    {
+      "source": "/products/",
+      "destination": "/products/index.html"
+    },
+    {
+      "source": "/pos",
+      "destination": "/pos/index.html"
+    },
+    {
+      "source": "/pos/",
+      "destination": "/pos/index.html"
+    },
+    {
+      "source": "/suppliers",
+      "destination": "/suppliers/index.html"
+    },
+    {
+      "source": "/suppliers/",
+      "destination": "/suppliers/index.html"
+    },
+    {
+      "source": "/orders",
+      "destination": "/orders/index.html"
+    },
+    {
+      "source": "/orders/",
+      "destination": "/orders/index.html"
+    },
+    {
+      "source": "/accounting",
+      "destination": "/accounting/index.html"
+    },
+    {
+      "source": "/accounting/",
+      "destination": "/accounting/index.html"
+    },
+    {
+      "source": "/clients",
+      "destination": "/clients/index.html"
+    },
+    {
+      "source": "/clients/",
+      "destination": "/clients/index.html"
+    },
+    {
+      "source": "/settings",
+      "destination": "/settings/index.html"
+    },
+    {
+      "source": "/settings/",
+      "destination": "/settings/index.html"
+    },
+    {
+      "source": "/about",
+      "destination": "/about/index.html"
+    },
+    {
+      "source": "/about/",
+      "destination": "/about/index.html"
+    },
+    {
+      "source": "/blog",
+      "destination": "/blog/index.html"
+    },
+    {
+      "source": "/blog/",
+      "destination": "/blog/index.html"
+    },
+    {
+      "source": "/blog/abandonner-cahier-stock",
+      "destination": "/blog/abandonner-cahier-stock/index.html"
+    },
+    {
+      "source": "/blog/abandonner-cahier-stock/",
+      "destination": "/blog/abandonner-cahier-stock/index.html"
+    },
+    {
+      "source": "/blog/eviter-ruptures-fetes",
+      "destination": "/blog/eviter-ruptures-fetes/index.html"
+    },
+    {
+      "source": "/blog/eviter-ruptures-fetes/",
+      "destination": "/blog/eviter-ruptures-fetes/index.html"
+    },
+    {
+      "source": "/blog/augmenter-marge-2026",
+      "destination": "/blog/augmenter-marge-2026/index.html"
+    },
+    {
+      "source": "/blog/augmenter-marge-2026/",
+      "destination": "/blog/augmenter-marge-2026/index.html"
+    },
+    {
+      "source": "/help",
+      "destination": "/help/index.html"
+    },
+    {
+      "source": "/help/",
+      "destination": "/help/index.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy/index.html"
+    },
+    {
+      "source": "/privacy/",
+      "destination": "/privacy/index.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms/index.html"
+    },
+    {
+      "source": "/terms/",
+      "destination": "/terms/index.html"
+    },
+    {
+      "source": "/admin-leads",
+      "destination": "/admin-leads/index.html"
+    },
+    {
+      "source": "/admin-leads/",
+      "destination": "/admin-leads/index.html"
+    },
+    {
+      "source": "/invite/supplier",
+      "destination": "/invite/supplier/index.html"
+    },
+    {
+      "source": "/invite/supplier/",
+      "destination": "/invite/supplier/index.html"
+    },
+    {
+      "source": "/delete-account",
+      "destination": "/delete-account/index.html"
+    },
+    {
+      "source": "/delete-account/",
+      "destination": "/delete-account/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
 }

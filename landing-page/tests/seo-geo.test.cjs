@@ -59,7 +59,7 @@ const prerender = fs.readFileSync(path.join(root, 'scripts', 'prerender-seo.mjs'
 const vercel = fs.readFileSync(path.join(root, 'vercel.json'), 'utf8');
 const sitemapPaths = [...sitemap.matchAll(/<loc>https:\/\/stockman\.pro([^<]*)<\/loc>/g)]
   .map((match) => match[1] || '/');
-assert.strictEqual(sitemapPaths.length, 21);
+assert.strictEqual(sitemapPaths.length, 24);
 for (const routePath of sitemapPaths) {
   if (routePath === '/') continue;
   assert.ok(
