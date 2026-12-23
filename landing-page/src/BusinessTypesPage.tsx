@@ -1,21 +1,16 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import SEO from './components/SEO';
-import MarketingNav from './components/marketing/MarketingNav';
-import MarketingFooter from './components/marketing/MarketingFooter';
-import { useScrollReveal } from './hooks/useScrollReveal';
+import { SiteFooter, SiteHeader } from './components/SiteChrome';
 import { getStringArray } from './utils/translation';
 import {
   BUSINESS_TYPE_SLUGS,
-  ENTERPRISE_FEATURES_URL,
   ENTERPRISE_SIGNUP_URL,
   LANDING_DEMO_PATH,
   LANDING_KEYWORDS,
-  MOBILE_APP_URL,
 } from './data/marketing';
 
 export default function BusinessTypesPage() {
-  useScrollReveal();
   const { t } = useTranslation();
 
   const structuredData = [
@@ -29,7 +24,7 @@ export default function BusinessTypesPage() {
   ];
 
   return (
-    <div className="landing-page">
+    <div className="da">
       <SEO
         title={t('business_types_page.h1')}
         description={t('business_types_page.subtitle')}
@@ -38,86 +33,52 @@ export default function BusinessTypesPage() {
         structuredData={structuredData}
       />
 
-      <MarketingNav active="business-types" />
+      <SiteHeader />
 
-      <section className="container page-hero reveal">
-        <div className="section-title">
-          <span className="badge-premium">{t('business_types_page.badge')}</span>
-          <h1>{t('business_types_page.h1')}</h1>
-          <p className="text-muted">{t('business_types_page.subtitle')}</p>
+      <section className="da-section da-subhero">
+        <p className="da-eyebrow">{t('business_types_page.badge')}</p>
+        <h1>{t('business_types_page.h1')}</h1>
+        <p className="da-lead">{t('business_types_page.subtitle')}</p>
+      </section>
+
+      <section className="da-section da-section-tight">
+        <div className="da-sector-grid">
+          {BUSINESS_TYPE_SLUGS.map((slug) => {
+            const highlights = getStringArray(t, `business_types.${slug}.highlights`).slice(0, 4);
+            return (
+              <article key={slug} className="da-sector-card">
+                <div className="da-sector-head">
+                  <h2>{t(`business_types.${slug}.title`)}</h2>
+                  <span className="da-plan-tag">{t(`business_types.${slug}.recommended_plan`)}</span>
+                </div>
+                <p className="da-sector-desc">{t(`business_types.${slug}.overview`)}</p>
+                {highlights.length > 0 && (
+                  <ul className="da-perks">
+                    {highlights.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                )}
+                <div className="da-actions">
+                  <a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>
+                    {t('new_landing.nav.try', 'Essayer gratuitement')}
+                  </a>
+                  <Link to="/site-gratuit">{t('new_landing.final.models', 'Voir les modèles')}</Link>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 
-      <section className="container business-types-grid reveal">
-        {BUSINESS_TYPE_SLUGS.map((slug) => (
-          <article key={slug} className="glass-card business-type-card interactive-card">
-            <div className="business-type-header">
-              <p className="business-card-eyebrow">{t(`business_types.${slug}.title`)}</p>
-              <p className="business-type-plan">{t(`business_types.${slug}.recommended_plan`)}</p>
-            </div>
-
-            <p className="text-muted">{t(`business_types.${slug}.overview`)}</p>
-
-            <div className="business-type-block">
-              <h3>{t('business_types_page.use_cases_title')}</h3>
-              <ul className="business-type-list">
-                {getStringArray(t, `business_types.${slug}.use_cases`).map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="business-type-block">
-              <h3>{t('business_types_page.sectors_title')}</h3>
-              <div className="tag-list">
-                {getStringArray(t, `business_types.${slug}.tags`).map((tag) => (
-                  <span key={tag} className="tag-pill">{tag}</span>
-                ))}
-              </div>
-            </div>
-          </article>
-        ))}
-      </section>
-
-      <section className="container reveal">
-        <div className="glass-card enterprise-flow-card">
-          <div className="section-title">
-            <h2>{t('business_types_page.choose_path')}</h2>
-          </div>
-          <div className="enterprise-grid">
-            <article className="enterprise-card interactive-card">
-              <h3>{t('business_types_page.starter_h3')}</h3>
-              <p>{t('business_types_page.starter_desc')}</p>
-              <div className="section-cta-row section-cta-row--left">
-                <Link to={`${LANDING_DEMO_PATH}?type=commerce`} className="btn-secondary">
-                  {t('business_types_page.cta_demo_mobile')}
-                </Link>
-                <a href={MOBILE_APP_URL} target="_blank" rel="noopener noreferrer" className="btn-secondary">
-                  {t('business_types_page.cta_app_mobile')}
-                </a>
-              </div>
-            </article>
-
-            <article className="enterprise-card interactive-card">
-              <h3>{t('business_types_page.enterprise_h3')}</h3>
-              <p>{t('business_types_page.enterprise_desc')}</p>
-              <div className="section-cta-row section-cta-row--left">
-                <Link to={`${LANDING_DEMO_PATH}?type=enterprise`} className="btn-secondary">
-                  {t('business_types_page.cta_demo_enterprise')}
-                </Link>
-                <a href={ENTERPRISE_FEATURES_URL} target="_blank" rel="noopener noreferrer" className="btn-secondary">
-                  {t('business_types_page.cta_app_web')}
-                </a>
-                <a href={ENTERPRISE_SIGNUP_URL} target="_blank" rel="noopener noreferrer" className="btn-primary">
-                  {t('business_types_page.cta_create')}
-                </a>
-              </div>
-            </article>
-          </div>
+      <section className="da-section da-dark da-final">
+        <h2>{t('new_landing.final.title', 'Prêt à maîtriser votre commerce ?')}</h2>
+        <p>{t('new_landing.hero.subtitle', 'Stock, ventes, clients et dettes, même sans connexion. Le site de votre boutique est inclus, en plus.')}</p>
+        <div className="da-actions">
+          <a className="da-btn da-btn-light" href={ENTERPRISE_SIGNUP_URL}>{t('new_landing.nav.try', 'Essayer gratuitement')}</a>
+          <Link to={LANDING_DEMO_PATH}>{t('new_landing.hero.cta_demo', 'Tester la démo')}</Link>
         </div>
       </section>
 
-      <MarketingFooter />
+      <SiteFooter />
     </div>
   );
 }

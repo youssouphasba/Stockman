@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import SEO from './components/SEO';
+import { SiteFooter, SiteHeader, REGION_OPTIONS } from './components/SiteChrome';
 import { detectBrowserCountryCode, fetchPublicPricing, type PublicPricingResponse } from './utils/pricing';
-import { APP_LOGIN_URL, ENTERPRISE_SIGNUP_URL, LANDING_DEMO_PATH, MOBILE_APP_URL } from './data/marketing';
+import { ENTERPRISE_SIGNUP_URL, LANDING_DEMO_PATH, MOBILE_APP_URL } from './data/marketing';
 import './NewLanding.css';
 
 type LandingPageKind = 'home' | 'features' | 'site' | 'domains' | 'not-found';
@@ -22,34 +23,6 @@ type PublicDomainResult = {
     currency?: string;
   } | null;
 };
-
-const LANDING_LANGUAGES = [
-  { code: 'fr', label: 'Français' },
-  { code: 'en', label: 'English' },
-  { code: 'es', label: 'Español' },
-  { code: 'pt', label: 'Português' },
-  { code: 'de', label: 'Deutsch' },
-  { code: 'it', label: 'Italiano' },
-  { code: 'ar', label: 'العربية' },
-  { code: 'wo', label: 'Wolof' },
-  { code: 'ff', label: 'Pulaar' },
-  { code: 'tr', label: 'Türkçe' },
-  { code: 'ru', label: 'Русский' },
-  { code: 'zh', label: '中文' },
-  { code: 'hi', label: 'हिन्दी' },
-  { code: 'pl', label: 'Polski' },
-  { code: 'ro', label: 'Română' },
-] as const;
-
-const REGION_OPTIONS = [
-  { code: 'SN', label: 'Sénégal (FCFA)' },
-  { code: 'CI', label: 'Côte d’Ivoire (FCFA)' },
-  { code: 'CM', label: 'Cameroun (FCFA)' },
-  { code: 'GN', label: 'Guinée (GNF)' },
-  { code: 'FR', label: 'France (EUR)' },
-  { code: 'BE', label: 'Belgique (EUR)' },
-  { code: 'US', label: 'International (EUR)' },
-] as const;
 
 const MODELS: Record<string, [string, string][]> = {
   'Épicerie': [['Halle Verte', 'epicerie-halle'], ['Marché Soleil', 'epicerie-soleil'], ['Fine', 'epicerie-fine'], ['Quartier', 'epicerie-quartier'], ['Panier', 'epicerie-panier']],
@@ -84,7 +57,6 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
   const [modelImgs, setModelImgs] = useState<Record<string, string>>({});
   const [openModel, setOpenModel] = useState<number | null>(null);
   const [fullImgs, setFullImgs] = useState<Record<string, string>>({});
-  const [menuOpen, setMenuOpen] = useState(false);
   const lightboxScrollRef = useRef<HTMLDivElement>(null);
   const [trialMonths, setTrialMonths] = useState<number>(1);
 
@@ -437,54 +409,10 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
     </section>
   );
 
-  const handleLanguageChange = (nextLang: string) => {
-    void i18n.changeLanguage(nextLang);
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = nextLang;
-      document.documentElement.dir = nextLang === 'ar' ? 'rtl' : 'ltr';
-    }
-  };
-
   return (
     <div className="da">
       <SEO title={seo.title} description={seo.description} url={seo.url} />
-      <header className="da-nav">
-        <Link to="/" className="da-logo" onClick={() => setMenuOpen(false)}>
-          <img src="/assets/screenshots/stockman_official_mascot_logo_1771205543077.png" alt="Stockman" />
-          Stockman
-        </Link>
-        <button
-          type="button"
-          className="da-burger"
-          aria-expanded={menuOpen}
-          aria-label={t('new_landing.nav.menu', 'Ouvrir le menu')}
-          onClick={() => setMenuOpen((prev) => !prev)}
-        >
-          {menuOpen ? '✕' : '☰'}
-        </button>
-        <nav className={menuOpen ? 'open' : ''}>
-          <Link to="/fonctionnalites" onClick={() => setMenuOpen(false)}>{t('new_landing.nav.features', 'Fonctionnalités')}</Link>
-          <Link to="/site-gratuit" onClick={() => setMenuOpen(false)}>{t('new_landing.nav.site', 'Votre site gratuit')}</Link>
-          <Link to="/domaines" onClick={() => setMenuOpen(false)}>{t('new_landing.nav.domains', 'Domaines')}</Link>
-          <Link to="/business-types" onClick={() => setMenuOpen(false)}>{t('new_landing.nav.sectors', 'Métiers')}</Link>
-          <Link to={LANDING_DEMO_PATH} onClick={() => setMenuOpen(false)}>{t('new_landing.nav.demo', 'Démo')}</Link>
-          <Link to="/help" onClick={() => setMenuOpen(false)}>{t('new_landing.nav.help', 'Aide')}</Link>
-        </nav>
-        <div className={`da-nav-actions ${menuOpen ? 'open' : ''}`}>
-          <select
-            className="da-lang-select"
-            value={activeLang}
-            onChange={(e) => handleLanguageChange(e.target.value)}
-            aria-label={t('new_landing.nav.language', 'Langue')}
-          >
-            {LANDING_LANGUAGES.map((lang) => (
-              <option key={lang.code} value={lang.code}>{lang.label}</option>
-            ))}
-          </select>
-          <a className="da-login-link" href={APP_LOGIN_URL}>{t('new_landing.nav.login', 'Se connecter')}</a>
-          <a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>{t('new_landing.nav.try', 'Essayer gratuitement')}</a>
-        </div>
-      </header>
+      <SiteHeader />
 
       {page === 'home' && (
         <>
@@ -597,22 +525,34 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
               </select>
             </div>
             <div className="da-prices">
-              {planCatalog.map((plan) => (
-                <article key={plan.id} className={plan.id === 'enterprise' ? 'da-price-featured' : ''}>
-                  <h3>{plan.name}</h3>
-                  <strong>{plan.price}</strong>
-                  <span>{t('new_landing.plans.per_month', 'par mois')}</span>
-                  <p>{plan.summary}</p>
-                  <ul className="da-perks">
-                    {plan.perks.map((perk) => <li key={perk}>{perk}</li>)}
-                  </ul>
-                  {plan.external ? (
-                    <a className="da-btn" href={plan.href}>{plan.cta}</a>
-                  ) : (
-                    <Link className="da-btn" to={plan.href}>{plan.cta}</Link>
-                  )}
-                </article>
-              ))}
+              {planCatalog.map((plan) => {
+                const topPerks = plan.perks.slice(0, 5);
+                const extraPerks = plan.perks.slice(5);
+                return (
+                  <article key={plan.id} className={plan.id === 'enterprise' ? 'da-price-featured' : ''}>
+                    <h3>{plan.name}</h3>
+                    <strong>{plan.price}</strong>
+                    <span>{t('new_landing.plans.per_month', 'par mois')}</span>
+                    <p>{plan.summary}</p>
+                    <ul className="da-perks">
+                      {topPerks.map((perk) => <li key={perk}>{perk}</li>)}
+                    </ul>
+                    {extraPerks.length > 0 && (
+                      <details className="da-perks-more">
+                        <summary>{t('new_landing.plans.see_more', '+ {{count}} autres avantages inclus', { count: extraPerks.length })}</summary>
+                        <ul className="da-perks">
+                          {extraPerks.map((perk) => <li key={perk}>{perk}</li>)}
+                        </ul>
+                      </details>
+                    )}
+                    {plan.external ? (
+                      <a className="da-btn" href={plan.href}>{plan.cta}</a>
+                    ) : (
+                      <Link className="da-btn" to={plan.href}>{plan.cta}</Link>
+                    )}
+                  </article>
+                );
+              })}
             </div>
             <p>{t('new_landing.plans.footnote', 'Essai gratuit {{trial}}, sans carte bancaire. Commerce et restauration disponibles dès Starter sur mobile.', { trial: trialLabel })}</p>
           </section>
@@ -690,40 +630,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
         </div>
       </section>
 
-      <footer className="da-footer">
-        <img src="/assets/screenshots/stockman_official_mascot_logo_1771205543077.png" alt="Stockman" />
-        <p>{t('new_landing.footer.company', 'Stockman — disponible dans 234 pays et 15 langues.')}</p>
-        <div className="da-footer-controls">
-          <select
-            className="da-lang-select"
-            value={activeLang}
-            onChange={(e) => handleLanguageChange(e.target.value)}
-            aria-label={t('new_landing.nav.language', 'Langue')}
-          >
-            {LANDING_LANGUAGES.map((lang) => (
-              <option key={lang.code} value={lang.code}>{lang.label}</option>
-            ))}
-          </select>
-          <select
-            className="da-region-select"
-            value={REGION_OPTIONS.some((r) => r.code === normalizedCountry) ? normalizedCountry : 'US'}
-            onChange={(e) => setCountryCode(e.target.value)}
-            aria-label={t('new_landing.plans.region_aria', 'Pays et devise')}
-          >
-            {REGION_OPTIONS.map((r) => (
-              <option key={r.code} value={r.code}>{r.label}</option>
-            ))}
-          </select>
-        </div>
-        <nav>
-          <Link to="/about">{t('new_landing.footer.about', 'À propos')}</Link>
-          <Link to="/blog">{t('new_landing.footer.blog', 'Blog')}</Link>
-          <Link to={LANDING_DEMO_PATH}>{t('new_landing.nav.demo', 'Démo')}</Link>
-          <Link to="/privacy">{t('new_landing.footer.privacy', 'Confidentialité')}</Link>
-          <Link to="/terms">{t('new_landing.footer.terms', 'Conditions')}</Link>
-          <Link to="/help">{t('new_landing.nav.help', 'Aide')}</Link>
-        </nav>
-      </footer>
+      <SiteFooter countryCode={normalizedCountry} onCountryChange={setCountryCode} />
     </div>
   );
 }

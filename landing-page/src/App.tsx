@@ -23,6 +23,7 @@ import WhatsAppButton from './components/WhatsAppButton';
 import Analytics from './components/Analytics';
 import AdminLeads from './components/AdminLeads';
 import './App.css';
+import './NewLanding.css';
 
 
 function App() {
