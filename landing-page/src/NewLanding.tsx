@@ -59,7 +59,7 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
   );
   return <div className="da">
     <SEO title="Stockman - Gérez votre commerce, stock, ventes et boutique" description="Stockman gère stock, ventes, clients et dettes, même hors ligne, avec site boutique gratuit inclus. Essai gratuit 1 mois sans carte." url="https://stockman.pro" />
-    <header className="da-nav"><Link to="/" className="da-logo">Stockman <span>Pro</span></Link>
+    <header className="da-nav"><Link to="/" className="da-logo"><img src="/assets/screenshots/stockman_official_mascot_logo_1771205543077.png" alt="Logo mascotte carton Stockman" />Stockman</Link>
       <nav><Link to="/fonctionnalites">Fonctionnalités</Link><Link to="/site-gratuit">Votre site gratuit</Link><Link to="/domaines">Domaines</Link><Link to="/business-types">Métiers</Link><Link to="/help">Aide</Link></nav>
       <a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Essayer gratuitement</a></header>
 
@@ -91,7 +91,7 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
       <article><h3>Acheter votre domaine</h3><p>Prix transparent dans l’application, domaine enregistré à votre nom, branchement et HTTPS automatiques.</p></article>
       <article><h3>Domaine existant</h3><p>Connectez le domaine que vous possédez déjà, guidé pas à pas, automatiquement quand votre fournisseur le permet.</p></article></div></section>}
 
-    <footer className="da-footer"><img src="/stockman_icon.png" alt="Stockman" /><p>Stockman Pro, entreprise basée en France.</p>
+    <footer className="da-footer"><img src="/assets/screenshots/stockman_official_mascot_logo_1771205543077.png" alt="Logo mascotte carton Stockman" /><p>Stockman, entreprise basée en France.</p>
       <button onClick={() => setCountry(fr ? 'SN' : 'FR')}>{fr ? 'Voir la version Sénégal' : 'Voir la version France'}</button>
       <nav><Link to="/about">À propos</Link><Link to="/privacy">Confidentialité</Link><Link to="/terms">Conditions</Link><Link to="/help">Aide</Link></nav></footer>
   </div>;
