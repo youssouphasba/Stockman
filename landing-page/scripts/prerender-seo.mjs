@@ -100,9 +100,9 @@ const helpPairs = ['getting_started', 'account_billing', 'technical_support'].fl
 const routes = [
   {
     path: '/',
-    title: 'Stockman - Logiciel de gestion de stock, vente et app web Enterprise',
+    title: 'Stockman - Maîtrisez votre commerce, stock, ventes et boutique',
     description: "Stockman relie application mobile terrain, vente et back-office web Enterprise pour le commerce, la restauration, la boulangerie et la production légère.",
-    h1: `${fr.marketing_hero.merchant_h1} ${fr.marketing_hero.merchant_h1_gradient}`,
+    h1: 'Maîtrisez votre commerce.',
     keepGraph: true, // Organization + SoftwareApplication + WebSite + FAQPage déjà dans index.html
     body:
       para(fr.marketing_hero.merchant_subtitle) +
@@ -115,6 +115,9 @@ const routes = [
         `<h3>${esc(fr.faq[`q${i}`])}</h3>${para(fr.faq[`a${i}`])}`).join('')) +
       para("Essai gratuit sans carte bancaire. Stock, ventes, clients, dettes, fournisseurs, comptabilité simplifiée et boutique en ligne, sur mobile même hors ligne et sur le web."),
   },
+  { path: '/fonctionnalites', title: 'Fonctionnalités - Stockman', description: 'Stock, ventes, clients, dettes, factures, paiements intégrés et livraison automatisée, selon votre pays et votre offre.', h1: 'Tout ce que Stockman fait pour votre commerce', jsonLd: webPage('Fonctionnalités Stockman', '/fonctionnalites', 'Stock, ventes, clients, dettes et hors ligne.'), body: para('Stock, ventes, clients et dettes, même sans connexion. Paiements intégrés et livraison automatisée selon votre pays et votre offre.') },
+  { path: '/site-gratuit', title: 'Votre site gratuit - Stockman', description: 'Site internet inclus, modèles basiques et 70 modèles premium par type de commerce pour les offres Enterprise.', h1: 'Votre site gratuit', jsonLd: webPage('Votre site gratuit Stockman', '/site-gratuit', 'Modèles par type de commerce.'), body: para('Choisissez votre type de commerce, puis vos modèles. Couleurs libres, vos produits, votre boutique.') },
+  { path: '/domaines', title: 'Nom de domaine - Stockman', description: 'Adresse stockman.pro incluse, achat de domaine à votre nom dans l’application et connexion de votre domaine existant.', h1: 'Votre nom de domaine, à votre nom', jsonLd: webPage('Domaines Stockman', '/domaines', 'Votre boutique mérite son adresse.'), body: para('Votre nom de domaine ici : adresse incluse, achat à votre nom dans l’application, branchement automatique.') },
   {
     path: '/enterprise',
     title: "L'application web Enterprise - Stockman",
