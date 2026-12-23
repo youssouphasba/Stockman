@@ -497,7 +497,7 @@ function TabLayoutInner() {
 
   const openEcommerceSettings = (step?: string) => {
     setShowEcommerceActions(false);
-    router.push('/(tabs)/settings' as any);
+    router.push({ pathname: '/(tabs)/settings', params: { section: 'storeEcommerce', ...(step ? { step } : {}) } } as any);
     setTimeout(() => DeviceEventEmitter.emit('settings:open-ecommerce', step), 250);
   };
 

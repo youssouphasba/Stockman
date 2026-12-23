@@ -486,6 +486,7 @@ export default function Sidebar({
         if (typeof window !== 'undefined') {
             window.sessionStorage.setItem('settings:target-section', 'ecommerce');
             if (step) window.sessionStorage.setItem('settings:ecommerce-step', step);
+            else window.sessionStorage.removeItem('settings:ecommerce-step');
         }
         handleTabClick('settings');
         window.setTimeout(() => window.dispatchEvent(new Event('settings:open-ecommerce')), 0);
