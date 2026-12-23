@@ -2254,48 +2254,63 @@ function POSWorkspace() {
             {/* Wave / Orange Money : uniquement Sénégal + configurés par le
                 propriétaire (décision serveur, double garde paymentOptions
                 et mobileMoneyButtons). Sinon aucun bouton. */}
-            {showMobileMoneyOptions && hasMobileMoneyButton(paymentOptions) && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).any && (
-                <View style={{ marginBottom: 8, gap: 8 }}>
-                    {paymentOptions.orange_money.qr_available && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).orangeQr && (
-                        <TouchableOpacity
-                            style={[styles.payButton, { backgroundColor: '#FF7900', flex: undefined }, (paymentDisabled || omLoading) && { opacity: 0.5 }]}
-                            onPress={() => { setShowMobileMoneyOptions(false); void handleOpenOrangeMoneyQr(); }}
-                            disabled={paymentDisabled || omLoading}
-                        >
-                            {omLoading ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="qr-code-outline" size={20} color="#fff" />}
-                            <Text style={styles.payButtonText}>QR Orange Money</Text>
-                        </TouchableOpacity>
-                    )}
-                    {paymentOptions.wave.available && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).wave && (
-                        <TouchableOpacity
-                            style={[styles.payButton, { backgroundColor: '#1DC3FF', flex: undefined }, paymentDisabled && { opacity: 0.5 }]}
-                            onPress={() => {
-                                setShowMobileMoneyOptions(false);
-                                if (paymentOptions.wave.link) void Linking.openURL(paymentOptions.wave.link);
-                                handleCheckout('wave');
-                            }}
-                            disabled={paymentDisabled}
-                        >
-                            <Ionicons name="wallet-outline" size={20} color="#06202E" />
-                            <Text style={[styles.payButtonText, { color: '#06202E' }]}>
-                                Wave{paymentOptions.wave.phone ? ` · ${paymentOptions.wave.phone}` : ''}
-                            </Text>
-                        </TouchableOpacity>
-                    )}
-                    {paymentOptions.orange_money.available && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).orangeMoney && (
-                        <TouchableOpacity
-                            style={[styles.payButton, { backgroundColor: '#FF7900', flex: undefined }, paymentDisabled && { opacity: 0.5 }]}
-                            onPress={() => { setShowMobileMoneyOptions(false); handleCheckout('orange_money'); }}
-                            disabled={paymentDisabled}
-                        >
-                            <Ionicons name="phone-portrait-outline" size={20} color="#fff" />
-                            <Text style={styles.payButtonText}>
-                                Orange Money{paymentOptions.orange_money.phone ? ` · ${paymentOptions.orange_money.phone}` : paymentOptions.orange_money.merchant_code ? ` · ${paymentOptions.orange_money.merchant_code}` : ''}
-                            </Text>
-                        </TouchableOpacity>
-                    )}
-                </View>
-            )}
+            {showMobileMoneyOptions && hasMobileMoneyButton(paymentOptions) && (() => {
+                const mmFlags = mobileMoneyButtons({
+                    countryCode: (user as any)?.country_code,
+                    currency: (user as any)?.currency,
+                    serverConfig: mobileMoneyConfig,
+                    waveConfigured: omStatus?.wave_configured,
+                    orangeMoneyConfigured: omStatus?.orange_money_configured,
+                    orangeQrConfigured: omStatus?.merchant_code_configured,
+                });
+                if (!mmFlags.any) return null;
+                const showWave = paymentOptions.wave.available && mmFlags.wave;
+                const useOrangeQr = paymentOptions.orange_money.qr_available && mmFlags.orangeQr;
+                const showOrange = useOrangeQr || (paymentOptions.orange_money.available && mmFlags.orangeMoney);
+                return (
+                    <View style={{ marginBottom: 8, flexDirection: 'row', gap: 8 }}>
+                        {showWave && (
+                            <TouchableOpacity
+                                style={[styles.payButton, { backgroundColor: '#1DC3FF', flex: 1 }, paymentDisabled && { opacity: 0.5 }]}
+                                onPress={() => {
+                                    setShowMobileMoneyOptions(false);
+                                    if (paymentOptions.wave.link) void Linking.openURL(paymentOptions.wave.link);
+                                    handleCheckout('wave');
+                                }}
+                                disabled={paymentDisabled}
+                            >
+                                <Ionicons name="wallet-outline" size={18} color="#06202E" />
+                                <Text style={[styles.payButtonText, { color: '#06202E' }]} numberOfLines={1}>
+                                    Wave
+                                </Text>
+                            </TouchableOpacity>
+                        )}
+                        {showOrange && (
+                            <TouchableOpacity
+                                style={[styles.payButton, { backgroundColor: '#FF7900', flex: 1 }, (paymentDisabled || omLoading) && { opacity: 0.5 }]}
+                                onPress={() => {
+                                    setShowMobileMoneyOptions(false);
+                                    if (useOrangeQr) {
+                                        void handleOpenOrangeMoneyQr();
+                                    } else {
+                                        handleCheckout('orange_money');
+                                    }
+                                }}
+                                disabled={paymentDisabled || (useOrangeQr && omLoading)}
+                            >
+                                {useOrangeQr && omLoading ? (
+                                    <ActivityIndicator size="small" color="#fff" />
+                                ) : (
+                                    <Ionicons name={useOrangeQr ? 'qr-code-outline' : 'phone-portrait-outline'} size={18} color="#fff" />
+                                )}
+                                <Text style={styles.payButtonText} numberOfLines={1}>
+                                    {useOrangeQr ? 'Orange Money (QR)' : 'Orange Money'}
+                                </Text>
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                );
+            })()}
             <View style={styles.paymentMethods}>
                 <GuideTarget id="pos.payCash" style={{ flex: 1 }}>
                 <TouchableOpacity
