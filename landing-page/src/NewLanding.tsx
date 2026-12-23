@@ -33,7 +33,25 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
   const [searched, setSearched] = useState('');
   const [type, setType] = useState('Épicerie');
   const [modelImgs, setModelImgs] = useState<Record<string, string>>({});
+  const [openModel, setOpenModel] = useState<number | null>(null);
+  const [fullImgs, setFullImgs] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (openModel === null) return;
+    const slug = type.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    import(`./modeles-full/${slug}.json`).then(m => setFullImgs(m.default)).catch(() => setFullImgs({}));
+  }, [openModel, type]);
   useEffect(() => { const slug = type.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-'); import(`./modeles/${slug}.json`).then(m => setModelImgs(m.default)).catch(() => setModelImgs({})); }, [type]);
+  useEffect(() => {
+    if (openModel === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenModel(null);
+      if (e.key === 'ArrowRight') setOpenModel(i => i === null ? i : (i + 1) % MODELS[type].length);
+      if (e.key === 'ArrowLeft') setOpenModel(i => i === null ? i : (i + MODELS[type].length - 1) % MODELS[type].length);
+    };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [openModel, type]);
   const slug = useMemo(() => searched.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), [searched]);
   const fr = country === 'FR';
   const search = (e: React.FormEvent) => { e.preventDefault(); setSearched(domain); };
@@ -48,8 +66,21 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
     <section className="da-section" id="site-gratuit">
       <p className="da-eyebrow">Votre site gratuit</p><h2>Choisissez votre métier. Voyez vos modèles.</h2>
       <p>Obtenez gratuitement un site pour recevoir des commandes en ligne.</p>
-      <div className="da-chips">{Object.keys(MODELS).map(t => <button key={t} className={t === type ? 'on' : ''} onClick={() => setType(t)}>{t}</button>)}</div>
-      <div className="da-models">{MODELS[type].map(([m, img]) => <article key={img}><img src={modelImgs[img]} alt={`Modèle ${m} pour ${type}`} loading="lazy" /><h3>{m}</h3></article>)}</div>
+      <div className="da-chips">{Object.keys(MODELS).map(t => <button key={t} className={t === type ? 'on' : ''} onClick={() => { setType(t); setOpenModel(null); }}>{t}</button>)}</div>
+      <div className="da-models">{MODELS[type].map(([m, img], i) => <article key={img}><button type="button" className="da-model-open" onClick={() => setOpenModel(i)} aria-label={`Voir le modèle ${m} en grand`}><img src={modelImgs[img]} alt={`Modèle ${m} pour ${type}`} loading="lazy" /><h3>{m}</h3><span>Voir en grand</span></button></article>)}</div>
+      {openModel !== null && (
+        <div className="da-lightbox" role="dialog" aria-modal="true" aria-label={`Modèle ${MODELS[type][openModel][0]}`} onClick={() => setOpenModel(null)}>
+          <figure onClick={e => e.stopPropagation()}>
+            <div className="da-lightbox-scroll" tabIndex={0} aria-label={`Page complète du modèle ${MODELS[type][openModel][0]}, faites défiler`}>
+              <img src={fullImgs[MODELS[type][openModel][1]] || modelImgs[MODELS[type][openModel][1]]} alt={`Page complète du modèle ${MODELS[type][openModel][0]} pour ${type}`} />
+            </div>
+            <figcaption><strong>{MODELS[type][openModel][0]}</strong><span>{type} · {openModel + 1} sur {MODELS[type].length}</span></figcaption>
+            <button type="button" className="da-lightbox-close" onClick={() => setOpenModel(null)} aria-label="Fermer">×</button>
+            <button type="button" className="da-lightbox-prev" onClick={() => setOpenModel((openModel + MODELS[type].length - 1) % MODELS[type].length)} aria-label="Modèle précédent">‹</button>
+            <button type="button" className="da-lightbox-next" onClick={() => setOpenModel((openModel + 1) % MODELS[type].length)} aria-label="Modèle suivant">›</button>
+          </figure>
+        </div>
+      )}
     </section>
   );
   const payments = fr ? (

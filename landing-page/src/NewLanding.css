@@ -28,3 +28,19 @@
 .da-btn-light{background:#e9a13b;color:#0a1836!important}.da-dark a{color:#fff8ea}.da-final{text-align:left}.da-prices .da-btn{margin-top:14px}
 .da-shot figcaption{display:inline-block;background:#fff8ea;border-radius:999px;padding:6px 14px}
 .crop{display:block;overflow:hidden;border-radius:16px;background:#0a1428}.crop img{display:block;max-width:none;height:auto}.crop-wide{aspect-ratio:1650/720}.crop-wide img{width:116.4%;margin:-13% 0 0 -15.5%}.crop-pos{aspect-ratio:1205/720}.crop-pos img{width:159.3%;margin:-17.8% 0 0 -21.2%}.crop-clients{aspect-ratio:1650/415}.crop-clients img{width:116.4%;margin:-19.4% 0 0 -15.5%}
+.da-model-open{display:block;width:100%;padding:0;border:0;background:transparent;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.da-model-open span{font-weight:800;color:#0d204a;margin:0 4px}
+.da-lightbox{position:fixed;inset:0;z-index:1000;background:rgba(13,32,74,.94);display:flex;align-items:center;justify-content:center;padding:18px}
+.da-lightbox figure{position:relative;margin:0;max-height:100%;display:flex;flex-direction:column;align-items:center;gap:12px}
+.da-lightbox figure>img{max-width:min(92vw,520px);max-height:82vh;width:auto;height:auto;object-fit:contain;object-position:top;border-radius:24px;display:block;background:#fff8ea}
+.da-lightbox figcaption{color:#fff8ea;display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;justify-content:center}
+.da-lightbox figcaption strong{font-size:26px}
+.da-lightbox button{position:absolute;width:52px;height:52px;border-radius:999px;border:0;background:#fff8ea;color:#0d204a;font-size:34px;line-height:1;cursor:pointer;font-weight:800}
+.da-lightbox-close{top:10px;right:10px}
+.da-lightbox-prev{left:10px;top:42%}
+.da-lightbox-next{right:10px;top:42%}
+@media(max-width:760px){.da-lightbox{padding:10px}.da-lightbox figure>img{max-width:94vw;max-height:80vh}.da-lightbox-prev{left:4px}.da-lightbox-next{right:4px}}
+.da-lightbox-scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:82vh;max-width:min(92vw,520px);border-radius:24px;background:#fff8ea;scrollbar-width:thin}
+.da-lightbox-scroll img{width:100%;height:auto;display:block}
+.da-lightbox figure>img{display:none}
+@media(max-width:760px){.da-lightbox-scroll{max-width:94vw;max-height:80vh}}
