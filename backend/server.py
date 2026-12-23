@@ -25647,7 +25647,8 @@ async def run_ecommerce_domain_operation(operation):
 async def get_ecommerce_domain_context(user: User, request: Request) -> Tuple[str, Dict[str, Any]]:
     if not is_org_admin_user(user) or user.is_demo:
         raise HTTPException(status_code=403, detail="Seuls les administrateurs de la boutique peuvent gérer le domaine du site.")
-    ensure_subscription_write_allowed(user, request=request)
+    # Starter et Pro peuvent aussi acheter ou connecter leur domaine depuis le web.
+    ensure_subscription_write_allowed(user, request=None)
     owner_id = get_owner_id(user)
     await ensure_ecommerce_site_for_owner(owner_id, user.active_store_id)
     owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0})

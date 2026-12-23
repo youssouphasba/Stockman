@@ -1151,9 +1151,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     <EcommerceDomainPanel
                                         site={ecommerceSite}
                                         canEdit={canManageOrgSettings && !webConsultationOnly}
-                                        readOnlyMessage={webConsultationOnly
-                                            ? "Starter et Pro connectent leur domaine depuis l'application mobile Stockman. La gestion web du domaine est disponible avec Enterprise."
-                                            : "Votre accès ne permet pas de modifier le domaine du site."}
+                                        canManageDomain={canManageOrgSettings}
+                                        readOnlyMessage="Votre accès ne permet pas de modifier le domaine du site."
                                         onSiteChange={(next) => {
                                             setEcommerceSite(next);
                                             window.dispatchEvent(new Event('ecommerce:changed'));

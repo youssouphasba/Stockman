@@ -325,7 +325,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
                       <span className="da-domain-status">{t('new_landing.domain.taken', 'Ce domaine n’est plus disponible.')}</span>
                       <a
                         className="da-domain-connect"
-                        href={`${ENTERPRISE_SIGNUP_URL}&connect_domain=${encodeURIComponent(item.domain)}`}
+                        href={`${ENTERPRISE_SIGNUP_URL.split('?')[0]}?connect_domain=${encodeURIComponent(item.domain)}`}
                       >
                         {t('new_landing.domain.connect_mine', 'Il vous appartient ? Connecter →')}
                       </a>

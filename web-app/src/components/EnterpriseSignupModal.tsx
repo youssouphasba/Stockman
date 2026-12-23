@@ -63,6 +63,18 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
     publicSettings.getTrial().then(data => setTrialMonths(data.months)).catch(() => undefined);
   }, []);
   const [name, setName] = useState('');
+  const [pendingDomainInfo] = useState<{ kind: 'buy' | 'connect'; domain: string } | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const connect = (sessionStorage.getItem('stockman_connect_domain') || '').trim();
+      if (connect) return { kind: 'connect', domain: connect };
+      const buy = (sessionStorage.getItem('stockman_pending_domain') || '').trim();
+      if (buy) return { kind: 'buy', domain: buy };
+    } catch {
+      // Ignore storage errors
+    }
+    return null;
+  });
   const [storeName, setStoreName] = useState(() => {
     if (typeof window === 'undefined') return '';
     try {
@@ -265,6 +277,31 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
         ) : (
           <div className="px-6 pb-6 pt-0">
             <div className="mb-5">
+              {pendingDomainInfo && (
+                <div className="mb-3 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-xs text-slate-200">
+                  <span className="font-semibold text-primary">
+                    {pendingDomainInfo.kind === 'connect' ? 'Domaine à connecter : ' : 'Domaine choisi : '}
+                  </span>
+                  <span className="font-bold text-white">{pendingDomainInfo.domain}</span>
+                </div>
+              )}
+              <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl bg-white/5 p-1 border border-white/10">
+                <button
+                  type="button"
+                  aria-pressed="true"
+                  className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-white shadow cursor-default"
+                >
+                  Créer ma boutique
+                </button>
+                <button
+                  type="button"
+                  aria-pressed="false"
+                  onClick={onClose}
+                  className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer bg-transparent border-none"
+                >
+                  J&apos;ai déjà un compte
+                </button>
+              </div>
               <span className="text-xs font-bold bg-primary/20 text-primary px-3 py-1 rounded-full">
                 {trialMonths === 1 ? '1 mois gratuit' : `${trialMonths} mois gratuits`} - sans carte bancaire
               </span>
@@ -626,6 +663,16 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
                 ) : 'Créer mon compte Enterprise'}
               </button>
               <p className="text-xs text-slate-400 text-center leading-relaxed">En créant votre compte, vous recevrez sur WhatsApp les messages Stockman Pro liés à votre compte et à l’aide au démarrage. Répondez STOP à tout moment pour ne plus les recevoir.</p>
+              <p className="text-xs text-slate-400 text-center pt-1">
+                Déjà inscrit sur Stockman ?{' '}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="font-bold text-primary hover:underline bg-transparent border-none cursor-pointer p-0"
+                >
+                  Se connecter à mon compte
+                </button>
+              </p>
             </form>
           </div>
         )}

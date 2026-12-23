@@ -29,13 +29,15 @@ const TONES: Record<DomainTone, { box: string; icon: React.ReactNode }> = {
 const smallButton = 'inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-bold text-white transition-colors hover:bg-white/10 disabled:opacity-50';
 const mainButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-5 text-sm font-black transition-colors disabled:opacity-50';
 
-export default function EcommerceDomainPanel({ site, canEdit, readOnlyMessage, onSiteChange, onNotice }: {
+export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, readOnlyMessage, onSiteChange, onNotice }: {
     site: EcommerceSite;
     canEdit: boolean;
+    canManageDomain?: boolean;
     readOnlyMessage?: string;
     onSiteChange: (site: EcommerceSite) => void;
     onNotice: (tone: 'success' | 'error', message: string) => void;
 }) {
+    const domainEditable = canManageDomain ?? canEdit;
     const { confirm: confirmDialog } = useFeedback();
     const [domain, setDomain] = useState(() => {
         if (typeof window === 'undefined') return '';
@@ -71,10 +73,10 @@ export default function EcommerceDomainPanel({ site, canEdit, readOnlyMessage, o
 
     // Tant que le domaine attend le DNS ou son certificat, une vérification part à l'ouverture.
     useEffect(() => {
-        if (!canEdit || !site.custom_domain || autoChecked.current === site.custom_domain || !shouldAutoCheck(site)) return;
+        if (!domainEditable || !site.custom_domain || autoChecked.current === site.custom_domain || !shouldAutoCheck(site)) return;
         autoChecked.current = site.custom_domain;
         ecommerceApi.checkDomain().then(onSiteChange).catch(() => undefined);
-    }, [canEdit, site, onSiteChange]);
+    }, [domainEditable, site, onSiteChange]);
 
     async function run(kind: 'connect' | 'check' | 'disconnect', action: () => Promise<EcommerceSite>, success: (next: EcommerceSite) => string, fallback: string) {
         if (busy) return null;
@@ -233,11 +235,11 @@ export default function EcommerceDomainPanel({ site, canEdit, readOnlyMessage, o
                 </form>
             )}
 
-            {state === 'not_connected' && !canEdit && readOnlyMessage && (
+            {state === 'not_connected' && !domainEditable && readOnlyMessage && (
                 <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-300">{readOnlyMessage}</p>
             )}
 
-            {state === 'not_connected' && canEdit && (
+            {state === 'not_connected' && domainEditable && (
                 <form onSubmit={(event) => void connect(event)} className="mt-5 space-y-4">
                     <p className="text-sm font-black text-white">Connecter votre nom de domaine</p>
                     <ol className="grid gap-3 md:grid-cols-3">
@@ -315,11 +317,11 @@ export default function EcommerceDomainPanel({ site, canEdit, readOnlyMessage, o
                 </details>
             )}
 
-            {state !== 'not_connected' && !canEdit && readOnlyMessage && (
+            {state !== 'not_connected' && !domainEditable && readOnlyMessage && (
                 <p className="mt-4 text-xs leading-5 text-slate-400">{readOnlyMessage}</p>
             )}
 
-            {state !== 'not_connected' && canEdit && (
+            {state !== 'not_connected' && domainEditable && (
                 <div className="mt-5 flex flex-wrap items-center gap-3">
                     <button type="button" className={`${mainButton} bg-white/10 text-white hover:bg-white/15`} disabled={busy !== null} onClick={() => void run('check', () => ecommerceApi.checkDomain(), (value) => describeDomainState(value).title, 'Impossible de vérifier le domaine pour le moment.')}>
                         <RefreshCw size={18} aria-hidden="true" className={busy === 'check' ? 'animate-spin' : undefined} />{state === 'active' ? 'Vérifier à nouveau' : 'Vérifier maintenant'}

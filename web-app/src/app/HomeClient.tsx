@@ -189,6 +189,7 @@ export default function Home() {
   const pendingPaymentPlanRef = useRef<string | null>(null);
 
   const [showSignup, setShowSignup] = useState(false);
+  const [pendingDomainIntent, setPendingDomainIntent] = useState<{ kind: 'buy' | 'connect'; domain: string } | null>(null);
   const [pendingPosTableId, setPendingPosTableId] = useState<string | null>(null);
   const [academyAvailable, setAcademyAvailable] = useState(false);
 
@@ -468,21 +469,35 @@ export default function Home() {
   useEffect(() => {
     const pendingDomainParam = searchParams.get('domain');
     if (pendingDomainParam && typeof window !== 'undefined') {
+      const cleaned = pendingDomainParam.trim();
       try {
-        sessionStorage.setItem('stockman_pending_domain', pendingDomainParam.trim());
+        sessionStorage.setItem('stockman_pending_domain', cleaned);
       } catch {
         // Ignore storage errors
       }
+      if (cleaned) setPendingDomainIntent({ kind: 'buy', domain: cleaned });
       clearQueryParam('domain');
     }
     const connectDomainParam = searchParams.get('connect_domain');
     if (connectDomainParam && typeof window !== 'undefined') {
+      const cleaned = connectDomainParam.trim();
       try {
-        sessionStorage.setItem('stockman_connect_domain', connectDomainParam.trim());
+        sessionStorage.setItem('stockman_connect_domain', cleaned);
       } catch {
         // Ignore storage errors
       }
+      if (cleaned) setPendingDomainIntent({ kind: 'connect', domain: cleaned });
       clearQueryParam('connect_domain');
+    }
+    if (!pendingDomainParam && !connectDomainParam && typeof window !== 'undefined') {
+      try {
+        const storedConnect = (sessionStorage.getItem('stockman_connect_domain') || '').trim();
+        const storedBuy = (sessionStorage.getItem('stockman_pending_domain') || '').trim();
+        if (storedConnect) setPendingDomainIntent({ kind: 'connect', domain: storedConnect });
+        else if (storedBuy) setPendingDomainIntent({ kind: 'buy', domain: storedBuy });
+      } catch {
+        // Ignore storage errors
+      }
     }
     if (searchParams.get('signup') === 'true') {
       setShowSignup(true);
@@ -1451,6 +1466,36 @@ export default function Home() {
           </div>
 
           <section aria-labelledby="stockman-login-title" className="glass-card relative row-start-2 flex min-w-0 flex-col gap-4 p-4 shadow-2xl sm:p-6 lg:col-start-2">
+            {pendingDomainIntent && (
+              <div className="flex flex-col gap-3 relative z-10">
+                <div className="rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-xs text-slate-200">
+                  <span className="font-semibold text-primary">
+                    {pendingDomainIntent.kind === 'connect' ? 'Domaine à connecter : ' : 'Domaine choisi : '}
+                  </span>
+                  <span className="font-bold text-white">{pendingDomainIntent.domain}</span>
+                  <span className="block mt-0.5 text-slate-300">
+                    Connectez-vous à votre compte Starter, Pro ou Enterprise, ou créez votre boutique pour finaliser.
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-white/5 p-1 border border-white/10">
+                  <button
+                    type="button"
+                    aria-pressed="true"
+                    className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-white shadow cursor-default"
+                  >
+                    J&apos;ai déjà un compte
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed="false"
+                    onClick={() => setShowSignup(true)}
+                    className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer bg-transparent border-none"
+                  >
+                    Créer ma boutique
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="flex flex-col gap-1 relative z-10">
               <h2 id="stockman-login-title" className="text-xl font-bold text-white">{t('home.login.title')}</h2>
               <p className="text-slate-400">{t('home.login.subtitle')}</p>
