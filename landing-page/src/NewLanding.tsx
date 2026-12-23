@@ -52,10 +52,10 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
   );
   const payments = fr ? (
     <section className="da-section da-dark"><h2>Paiements intégrés. Livraison automatisée.</h2>
-      <p>Encaissez par carte avec votre compte Stripe, commission Stockman 0 %. Expédiez avec votre compte Boxtal : étiquettes, suivi client par e-mail et retours, selon votre pays et votre offre.</p></section>
+      <p>Encaissez par carte avec votre compte Stripe, commission Stockman 0 %. Expédiez avec votre compte Boxtal : étiquettes, suivi client par e-mail et retours, selon votre pays et votre offre.</p><div className="da-actions"><a className="da-btn da-btn-light" href={ENTERPRISE_SIGNUP_URL}>Commencer mon essai gratuit</a></div></section>
   ) : (
     <section className="da-section da-dark"><h2>Paiements intégrés. Livraison automatisée.</h2>
-      <p>Wave et Orange Money sur vos propres comptes, si vous les avez configurés. Livraison Denkma avec suivi client par e-mail et WhatsApp, selon votre pays et votre offre.</p></section>
+      <p>Wave et Orange Money sur vos propres comptes, si vous les avez configurés. Livraison Denkma avec suivi client par e-mail et WhatsApp, selon votre pays et votre offre.</p><div className="da-actions"><a className="da-btn da-btn-light" href={ENTERPRISE_SIGNUP_URL}>Commencer mon essai gratuit</a></div></section>
   );
   return <div className="da">
     <SEO title="Stockman - Gérez votre commerce, stock, ventes et boutique" description="Stockman gère stock, ventes, clients et dettes, même hors ligne, avec site boutique gratuit inclus. Essai gratuit 1 mois sans carte." url="https://stockman.pro" />
@@ -69,15 +69,23 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
         <p>Stock, ventes, clients et dettes, même sans connexion. Le site de votre boutique est inclus, en plus.</p>
         <div className="da-actions"><a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Essai gratuit 1 mois, sans carte</a><a href={MOBILE_APP_URL}>Télécharger l’application</a></div>
         {domainBox}</div>
-        <img src="/assets/screenshots/enterprise-executive-dashboard.png" alt="Tableau de bord Stockman" /></section>
+        <figure className="da-shot"><img src="/assets/screenshots/enterprise-executive-dashboard.png" alt="Capture réelle du tableau de bord Stockman sur le web" /><figcaption>Le web app Stockman, en vrai.</figcaption></figure></section>
       <section className="da-three">
         <article><h3>Votre stock, maîtrisé</h3><p>Alertes avant la rupture, inventaires simples.</p></article>
         <article><h3>Vos dettes, suivies</h3><p>Chaque client, chaque franc, relances WhatsApp et e-mail.</p></article>
         <article><h3>Même sans connexion</h3><p>Vendez hors ligne, tout se synchronise ensuite.</p></article>
       </section>
+      <section className="da-section"><p className="da-eyebrow">Le web app</p><h2>Voyez Stockman en vrai.</h2>
+        <div className="da-shots">
+          <figure><img src="/assets/screenshots/enterprise-pos-overview.png" alt="Capture réelle de l’écran de vente Stockman sur le web" loading="lazy" /><figcaption>Vendre, vite et clair.</figcaption></figure>
+          <figure><img src="/assets/screenshots/enterprise-stock-overview.png" alt="Capture réelle de l’écran de stock Stockman sur le web" loading="lazy" /><figcaption>Le stock, sous contrôle.</figcaption></figure>
+          <figure><img src="/assets/screenshots/enterprise-crm-overview.png" alt="Capture réelle de l’écran clients Stockman sur le web" loading="lazy" /><figcaption>Clients et dettes suivis.</figcaption></figure>
+        </div>
+        <div className="da-actions"><a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Créer ma boutique gratuitement</a><Link to="/fonctionnalites">Voir toutes les fonctionnalités</Link></div>
+      </section>
       {site}{payments}
       <section className="da-section"><h2>Des offres claires</h2><div className="da-prices">
-        {PRICES[country].map(([n, p]) => <article key={n}><h3>{n}</h3><strong>{p}</strong><span>par mois</span><p>{n === 'Enterprise' ? 'Site internet personnalisable et modèles premium inclus.' : 'Site internet inclus, modèles basiques.'}</p></article>)}
+        {PRICES[country].map(([n, p]) => <article key={n}><h3>{n}</h3><strong>{p}</strong><span>par mois</span><p>{n === 'Enterprise' ? 'Site internet personnalisable et modèles premium inclus.' : 'Site internet inclus, modèles basiques.'}</p><a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Essayer {n} gratuitement</a></article>)}
       </div><p>Essai gratuit 1 mois, sans carte bancaire.</p></section>
     </>}
 
@@ -89,8 +97,10 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
     {page === 'domains' && <section className="da-section"><h1>Votre nom de domaine, à votre nom</h1>{domainBox}
       <div className="da-grid"><article><h3>Adresse incluse</h3><p>Votre boutique sur son adresse stockman.pro, gratuite, toujours active.</p></article>
       <article><h3>Acheter votre domaine</h3><p>Prix transparent dans l’application, domaine enregistré à votre nom, branchement et HTTPS automatiques.</p></article>
-      <article><h3>Domaine existant</h3><p>Connectez le domaine que vous possédez déjà, guidé pas à pas, automatiquement quand votre fournisseur le permet.</p></article></div></section>}
+      <article><h3>Domaine existant</h3><p>Connectez le domaine que vous possédez déjà, guidé pas à pas, automatiquement quand votre fournisseur le permet.</p></article></div><div className="da-actions"><a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Créer ma boutique et chercher mon domaine</a></div></section>}
 
+    <section className="da-section da-dark da-final"><h2>Prêt à maîtriser votre commerce ?</h2><p>Essai gratuit 1 mois, sans carte bancaire. Site de votre boutique inclus.</p>
+      <div className="da-actions"><a className="da-btn da-btn-light" href={ENTERPRISE_SIGNUP_URL}>Essayer gratuitement</a><Link to="/site-gratuit">Voir les modèles</Link><Link to="/domaines">Chercher mon domaine</Link></div></section>
     <footer className="da-footer"><img src="/assets/screenshots/stockman_official_mascot_logo_1771205543077.png" alt="Logo mascotte carton Stockman" /><p>Stockman, entreprise basée en France.</p>
       <button onClick={() => setCountry(fr ? 'SN' : 'FR')}>{fr ? 'Voir la version Sénégal' : 'Voir la version France'}</button>
       <nav><Link to="/about">À propos</Link><Link to="/privacy">Confidentialité</Link><Link to="/terms">Conditions</Link><Link to="/help">Aide</Link></nav></footer>
