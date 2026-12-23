@@ -5294,7 +5294,21 @@
     "value": "Valeur",
     "remove_old_records": "Supprimez les anciens enregistrements A, AAAA ou CNAME sur ces mêmes noms. Certains fournisseurs demandent le nom complet (par exemple {{host}}) au lieu du nom court.",
     "connecting": "Connexion…",
-    "connect_domain": "Connecter ce domaine"
+    "connect_domain": "Connecter ce domaine",
+    "purchase_title": "Pas encore de domaine ? Achetez le vôtre ici",
+    "purchase_help": "Domaine à votre nom, branchement et HTTPS automatiques. Le prix de renouvellement est affiché dès l'achat.",
+    "purchase_name": "Nom de domaine souhaité",
+    "purchase_search": "Chercher mon domaine",
+    "purchase_searching": "Recherche...",
+    "purchase_not_open": "La recherche de domaine n'est pas encore ouverte pour votre pays.",
+    "purchase_search_failed": "Recherche impossible pour le moment.",
+    "purchase_validation_sent": "Demande envoyée en validation, aucun paiement prélevé.",
+    "purchase_failed": "L'achat n'a pas pu démarrer. Aucun montant n'a été prélevé.",
+    "purchase_price": "Coût registrar {{cost}} + frais de service {{fee}} = {{total}} / an · renouvellement {{renewal}} / an",
+    "purchase_validation_note": " · justificatif demandé, aucun paiement avant accord",
+    "purchase_request_validation": "Demander la validation",
+    "purchase_buy": "Acheter",
+    "purchase_taken": "Déjà pris"
   },
   "account_switcher": {
     "informations_manquantes": "Informations manquantes",

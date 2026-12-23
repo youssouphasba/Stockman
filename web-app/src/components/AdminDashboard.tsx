@@ -23,6 +23,7 @@ import AdminStripeMethodsPanel from './admin/AdminStripeMethodsPanel';
 import AdminBoxtalOffersPanel from './admin/AdminBoxtalOffersPanel';
 import AdminAiConnectionsPanel from './admin/AdminAiConnectionsPanel';
 import AdminStudioModelsPanel from './admin/AdminStudioModelsPanel';
+import AdminNetimDomainsPanel from './admin/AdminNetimDomainsPanel';
 import AdminWhatsAppPanel from './admin/AdminWhatsAppPanel';
 import AdminAlertsPanel from './admin/AdminAlertsPanel';
 import AdminActivationStatsPanel from './admin/AdminActivationStatsPanel';
@@ -4580,6 +4581,7 @@ export default function AdminDashboard() {
                     <AdminBoxtalOffersPanel showToast={showToast} />
                     <AdminAiConnectionsPanel showToast={showToast} />
                     <AdminStudioModelsPanel showToast={showToast} />
+                    <AdminNetimDomainsPanel showToast={showToast} />
                 </div>
             )}
 

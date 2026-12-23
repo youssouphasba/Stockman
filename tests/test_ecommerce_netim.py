@@ -152,3 +152,42 @@ class ClientEnvTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OrdersAndConnectTests(unittest.TestCase):
+    def test_reminders_60_30_7(self):
+        from datetime import datetime, timedelta, timezone
+        from ecommerce_netim import reminders_due
+        expires = datetime(2027, 1, 1, tzinfo=timezone.utc)
+        self.assertEqual(reminders_due(expires, now=expires - timedelta(days=61)), [])
+        self.assertEqual(reminders_due(expires, now=expires - timedelta(days=60)), [60])
+        self.assertEqual(reminders_due(expires, now=expires - timedelta(days=7)), [60, 30, 7])
+        self.assertEqual(reminders_due(expires, now=expires - timedelta(days=7),
+                                       already_sent=[60, 30]), [7])
+        self.assertEqual(reminders_due(expires, now=expires + timedelta(days=1)), [])
+
+    def test_invoice_separates_registrar_and_fee(self):
+        from ecommerce_netim import invoice_payload
+        invoice = invoice_payload({"domain": "maboutique.com", "status": "registered",
+                                   "quote": {"registrar_cost": 12.52, "service_fee": 5.0,
+                                             "total": 17.52, "renewal_total": 17.52,
+                                             "currency": "EUR"}})
+        self.assertEqual([line["amount"] for line in invoice["lines"]], [12.52, 5.0])
+        self.assertEqual(invoice["total"], 17.52)
+
+    def test_domain_connect_needs_declared_service(self):
+        from ecommerce_netim import domain_connect_apply_url, parse_domainconnect_txt
+        self.assertEqual(parse_domainconnect_txt([{"data": '"dc.provider.example"'}]),
+                         "dc.provider.example")
+        self.assertIsNone(parse_domainconnect_txt([]))
+        # Sans service déclaré, aucun lien fabriqué : repli enregistrements à copier.
+        self.assertIsNone(domain_connect_apply_url("dc.provider.example", "maboutique.com", service_id=""))
+        url = domain_connect_apply_url("dc.provider.example", "maboutique.com", service_id="shop")
+        self.assertIn("dc.provider.example/v2/domainTemplates/providers/stockman.pro/services/shop/apply", url)
+        self.assertIn("domain=maboutique.com", url)
+
+    def test_cgv_clause_mentions_intermediary_and_refund(self):
+        from ecommerce_netim import CGV_CLAUSE
+        self.assertIn("intermédiaire", CGV_CLAUSE)
+        self.assertIn("remboursé automatiquement", CGV_CLAUSE)
+        self.assertIn("à valider", CGV_CLAUSE)

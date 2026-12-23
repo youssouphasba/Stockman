@@ -6,6 +6,7 @@ import { useFeedback } from './ui/Feedback';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Clock, Copy, ExternalLink, Globe, Info, Link2, RefreshCw, Trash2 } from 'lucide-react';
 import { ecommerce as ecommerceApi, type EcommerceSite } from '../services/api';
+import DomainPurchasePanel from './DomainPurchasePanel';
 import {
     DNS_PROVIDERS,
     describeDomainState,
@@ -255,14 +256,18 @@ export default function EcommerceDomainPanel({ site, canEdit, readOnlyMessage, o
                                 <Link2 size={18} aria-hidden="true" />{busy === 'connect' ? 'Connexion...' : 'Connecter ce domaine'}
                             </button>
                         </div>
+                        <button type="button" className={smallButton} disabled={!domain.trim()} onClick={() => void (async () => {
+                            try {
+                                const auto = await ecommerceApi.connectDomainAuto(domain.trim());
+                                if (auto.automatic && auto.connect_url) { window.open(auto.connect_url, '_blank', 'noreferrer'); onNotice('success', auto.message); }
+                                else onNotice('error', auto.message);
+                            } catch (error: any) { onNotice('error', error?.message || 'Connexion automatique indisponible pour ce domaine.'); }
+                        })()}>Connecter automatiquement</button>
                         <p id="ecommerce-domain-help" className={`mt-2 text-xs leading-5 ${inputProblem ? 'text-amber-200' : 'text-slate-400'}`}>
                             {inputProblem || "Sans https://. Avec un domaine comme votredomaine.com, le site s'ouvre sur www.votredomaine.com et votredomaine.com y redirige. Un sous-domaine (boutique.votredomaine.com) est aussi accepté."}
                         </p>
                     </div>
-                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                        <p className="text-sm font-black text-white">Pas encore de domaine ? Achetez le vôtre ici</p>
-                        <p className="mt-1 text-xs leading-5 text-slate-400">Bientôt disponible : recherche, prix transparent (coût du registrar et frais de service séparés), domaine à votre nom, branchement et HTTPS automatiques. En attendant, votre adresse Stockman gratuite reste active.</p>
-                    </div>
+                    <DomainPurchasePanel onNotice={onNotice} />
                 </form>
             )}
 

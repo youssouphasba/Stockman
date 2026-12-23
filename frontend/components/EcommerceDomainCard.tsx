@@ -17,6 +17,7 @@ import {
   shouldAutoCheck,
 } from '../utils/ecommerceDomain';
 import { useTranslation } from 'react-i18next';
+import DomainPurchaseCard from './DomainPurchaseCard';
 
 type Props = {
   site: EcommerceSite;
@@ -270,7 +271,16 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
             <Ionicons name="link-outline" size={18} color={colors.primary} />
             <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>{busy === 'connect' ? t('ecommerce_domain.connecting') : t('ecommerce_domain.connect_domain')}</Text>
           </TouchableOpacity>
-          <Text style={styles.settingDesc}>{t('ecommerce_domain.pas_encore_de_domaine_achetez_le')}</Text>
+          <TouchableOpacity accessibilityRole="button" disabled={!domain.trim()} style={[styles.syncButton, { flex: 0, alignSelf: 'stretch', minHeight: 44 }]} onPress={() => void (async () => {
+            try {
+              const auto = await ecommerce.connectDomainAuto(domain.trim());
+              if (auto.automatic && auto.connect_url) { await Linking.openURL(auto.connect_url); onFeedback(auto.message, 'success'); }
+              else onFeedback(auto.message, 'error');
+            } catch (error: any) { onFeedback(error?.message || 'Connexion automatique indisponible pour ce domaine.', 'error'); }
+          })()}>
+            <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>Connecter automatiquement</Text>
+          </TouchableOpacity>
+          <DomainPurchaseCard styles={styles} onFeedback={onFeedback} />
         </View>
       )}
 

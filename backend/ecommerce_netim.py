@@ -309,3 +309,84 @@ async def renew(client: NetimClient, settings: Mapping[str, Any], *, domain: str
         raise NetimError(502, "renewal_failed_refunded",
                          "Le renouvellement a échoué après le paiement : vous êtes remboursé automatiquement.")
     return {"domain": domain, "status": "renewed", "quote": offer, "payment_ref": payment_ref}
+
+
+# --- Commandes, rappels, facture, CGV, Domain Connect -----------------------
+
+from datetime import datetime, timedelta, timezone
+from urllib.parse import quote as _urlquote
+
+CGV_CLAUSE = (
+    "Achat de nom de domaine — Stockman agit comme intermédiaire technique : "
+    "le domaine est enregistré au nom du commerçant auprès du registrar Netim, "
+    "au coût du registrar majoré de frais de service Stockman affichés séparément "
+    "avant le paiement. Le prix de renouvellement est affiché dès l'achat. "
+    "Après un enregistrement réussi, le domaine appartient au commerçant et n'est "
+    "pas remboursable ; si l'enregistrement échoue après le paiement, le montant "
+    "est remboursé automatiquement sur le moyen de paiement d'origine. "
+    "Les domaines .sn sont soumis à validation avec justificatif, sans paiement "
+    "avant accord. À expiration sans renouvellement, le site reste accessible à "
+    "son adresse Stockman gratuite. Le transfert sortant reste libre (code EPP "
+    "fourni sur demande). Texte à valider avant ouverture de la vente."
+)
+
+REMINDER_DAYS = (60, 30, 7)
+
+
+def reminders_due(expires_at: Optional[datetime], now: Optional[datetime] = None,
+                  already_sent: Optional[List[int]] = None) -> List[int]:
+    """Rappels de renouvellement dus : 60, 30 et 7 jours avant expiration."""
+    if expires_at is None:
+        return []
+    now = now or datetime.now(timezone.utc)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    sent = set(already_sent or [])
+    return [d for d in REMINDER_DAYS
+            if d not in sent and now >= expires_at - timedelta(days=d) and now < expires_at]
+
+
+def invoice_payload(order: Mapping[str, Any]) -> Dict[str, Any]:
+    """Facture détaillée prévue : coût registrar et frais de service séparés."""
+    offer = order.get("quote") or {}
+    return {
+        "number": order.get("invoice_number"),
+        "domain": order.get("domain"),
+        "currency": offer.get("currency", "EUR"),
+        "lines": [
+            {"label": f"Enregistrement du domaine {order.get('domain')} (1 an, coût registrar)",
+             "amount": offer.get("registrar_cost")},
+            {"label": "Frais de service Stockman (branchement, HTTPS, renouvellement géré)",
+             "amount": offer.get("service_fee")},
+        ],
+        "total": offer.get("total"),
+        "renewal_total": offer.get("renewal_total"),
+        "status": order.get("status"),
+        "note": "Facture émise après enregistrement réussi ; TVA selon pays à valider par le comptable.",
+    }
+
+
+def parse_domainconnect_txt(answers: Any) -> Optional[str]:
+    """Extrait l'hôte Domain Connect d'une réponse DNS TXT _domainconnect."""
+    rows = answers if isinstance(answers, list) else []
+    for row in rows:
+        data = str((row or {}).get("data") or "").strip().strip('"')
+        if data and "." in data and " " not in data:
+            return data.rstrip(".")
+    return None
+
+
+def domain_connect_apply_url(provider_host: str, domain: str,
+                             service_id: Optional[str] = None) -> Optional[str]:
+    """URL d'application Domain Connect, seulement si le service Stockman est déclaré.
+
+    Sans identifiant de service déclaré auprès des fournisseurs (variable
+    DOMAIN_CONNECT_SERVICE_ID), aucun lien n'est fabriqué : repli sur les
+    enregistrements à copier avec guide par fournisseur.
+    """
+    service_id = (service_id or os.environ.get("DOMAIN_CONNECT_SERVICE_ID") or "").strip()
+    if not provider_host or not service_id:
+        return None
+    return (f"https://{provider_host}/v2/domainTemplates/providers/stockman.pro"
+            f"/services/{_urlquote(service_id, safe='')}/apply"
+            f"?domain={_urlquote(domain, safe='')}")
