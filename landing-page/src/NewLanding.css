@@ -79,3 +79,68 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.da-domain-results {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.da-domain-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #fff;
+  border: 1px solid #e5e5df;
+  border-left: 5px solid #9ca3af;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.da-domain-row.is-free { border-left-color: #0d204a; }
+.da-domain-row.is-available { border-left-color: #16a34a; }
+.da-domain-row.is-taken { border-left-color: #dc2626; opacity: 0.92; }
+.da-domain-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  color: #0d204a;
+}
+.da-domain-row.is-taken .da-domain-name { color: #64748b; }
+.da-domain-icon { font-size: 16px; line-height: 1; }
+.da-domain-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.da-domain-status {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+.da-domain-row.is-available .da-domain-status { color: #15803d; }
+.da-domain-row.is-taken .da-domain-status { color: #b91c1c; }
+.da-domain-pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #0d204a;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.da-domain-pick:hover { background: #1a356e; }
+.da-domain-error {
+  margin-top: 10px;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 600;
+}

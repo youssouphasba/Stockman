@@ -25715,6 +25715,27 @@ async def domain_purchase_status(request: Request, user: User = Depends(require_
             "default_contact": default_contact}
 
 
+class PublicDomainSearchRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    country_code: Optional[str] = Field(default=None, max_length=4)
+
+
+@api_router.post("/public/domains/search")
+@limiter.limit("20/minute")
+async def public_domain_search(data: PublicDomainSearchRequest, request: Request):
+    settings = await netim_settings()
+    try:
+        results = await ecommerce_netim.public_search(
+            ecommerce_netim.NetimClient.from_env(),
+            settings,
+            data.name,
+            data.country_code or "",
+        )
+    except ecommerce_netim.NetimError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    return {"results": results, "sales_enabled": bool(settings.get("enabled"))}
+
+
 @api_router.post("/ecommerce/site/domain/purchase/search")
 async def domain_purchase_search(data: DomainPurchaseSearchRequest, request: Request,
                                  user: User = Depends(require_auth)):

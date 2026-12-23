@@ -8,6 +8,20 @@ import './NewLanding.css';
 
 type LandingPageKind = 'home' | 'features' | 'site' | 'domains' | 'not-found';
 
+type PublicDomainResult = {
+  domain: string;
+  extension: string;
+  free: boolean;
+  purchasable: boolean;
+  validation_required?: boolean;
+  available: boolean | null;
+  quote?: {
+    total?: number;
+    renewal_total?: number | null;
+    currency?: string;
+  } | null;
+};
+
 const LANDING_LANGUAGES = [
   { code: 'fr', label: 'Français' },
   { code: 'en', label: 'English' },
@@ -61,7 +75,9 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
   const [countryCode, setCountryCode] = useState<string>(() => detectBrowserCountryCode());
   const [pricing, setPricing] = useState<PublicPricingResponse | null>(null);
   const [domain, setDomain] = useState('');
-  const [searched, setSearched] = useState('');
+  const [domainResults, setDomainResults] = useState<PublicDomainResult[]>([]);
+  const [domainLoading, setDomainLoading] = useState(false);
+  const [domainError, setDomainError] = useState<string | null>(null);
   const [type, setType] = useState('Épicerie');
   const [modelImgs, setModelImgs] = useState<Record<string, string>>({});
   const [openModel, setOpenModel] = useState<number | null>(null);
@@ -125,20 +141,6 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
       lightboxScrollRef.current.scrollLeft = 0;
     }
   }, [openModel, type, fullImgs]);
-
-  const slug = useMemo(() => {
-    const cleaned = searched
-      .trim()
-      .toLowerCase()
-      .replace(/^https?:\/\//, '')
-      .replace(/^www\./, '')
-      .replace(/\.(com\.sn|stockman\.pro|com|fr|sn|net|org|shop|store|pro)$/i, '');
-    return cleaned
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
-  }, [searched]);
 
   const normalizedCountry = (countryCode || 'FR').toUpperCase();
   const isSenegal = normalizedCountry === 'SN';
@@ -250,17 +252,55 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
   ];
 
   const seo = seoMap[page] || seoMap.home;
-  const search = (e: React.FormEvent) => { e.preventDefault(); setSearched(domain); };
 
-  const localTld = isSenegal ? 'sn' : normalizedCountry === 'FR' ? 'fr' : 'com';
-  const signupWithDomainUrl = slug
-    ? `${ENTERPRISE_SIGNUP_URL}&domain=${encodeURIComponent(`${slug}.${localTld}`)}`
-    : ENTERPRISE_SIGNUP_URL;
+  const formatDomainPrice = (amount?: number | null, currency?: string) => {
+    if (amount == null) return '';
+    try {
+      return new Intl.NumberFormat(activeLang || undefined, {
+        style: 'currency',
+        currency: currency || 'EUR',
+      }).format(amount);
+    } catch {
+      return `${amount.toFixed(2)} ${currency || 'EUR'}`;
+    }
+  };
+
+  const search = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = domain.trim();
+    if (!trimmed || domainLoading) return;
+    setDomainLoading(true);
+    setDomainError(null);
+    try {
+      const resp = await fetch('https://stockman-production-149d.up.railway.app/api/public/domains/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: trimmed, country_code: normalizedCountry }),
+      });
+      const data = await resp.json().catch(() => null);
+      if (!resp.ok || !Array.isArray(data?.results)) {
+        throw new Error(data?.detail || t('new_landing.domain.search_error', 'Recherche indisponible pour le moment.'));
+      }
+      setDomainResults(data.results);
+    } catch (err: any) {
+      setDomainError(err?.message || t('new_landing.domain.search_error', 'Recherche indisponible pour le moment.'));
+      setDomainResults([]);
+    } finally {
+      setDomainLoading(false);
+    }
+  };
+
+  const extBadge = (ext: string) => {
+    if (ext === 'fr') return '🇫🇷';
+    if (ext === 'sn' || ext === 'com.sn') return '🇸🇳';
+    if (ext === 'stockman.pro') return '★';
+    return '🌐';
+  };
 
   const domainBox = (
-    <form className="da-domain" onSubmit={search}>
+    <form className="da-domain" onSubmit={(e) => void search(e)}>
       <label htmlFor="da-domain-input">{t('new_landing.domain.label', 'Votre boutique mérite son adresse')}</label>
-      <div>
+      <div className="da-domain-bar">
         <input
           id="da-domain-input"
           value={domain}
@@ -268,19 +308,57 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
           placeholder={t('new_landing.domain.placeholder', 'Ex. maboutique ou maboutique.com')}
           aria-label={t('new_landing.domain.aria', 'Votre nom de domaine ici')}
         />
-        <button type="submit">{t('new_landing.domain.cta', 'Chercher mon domaine')}</button>
+        <button type="submit" disabled={domainLoading}>
+          {domainLoading ? t('new_landing.domain.searching', 'Vérification…') : t('new_landing.domain.cta', 'Chercher mon domaine')}
+        </button>
       </div>
-      {slug && (
-        <p>
-          <strong>{slug}.stockman.pro</strong>{' '}
-          {t('new_landing.domain.result_free', 'est inclus gratuitement avec votre boutique.')}{' '}
-          <strong>{slug}.{localTld}</strong>
-          {localTld !== 'com' && (<> / <strong>{slug}.com</strong></>)}{' '}
-          {t('new_landing.domain.result_paid', '— prix transparent affiché avant paiement, branchement et HTTPS automatiques selon les extensions ouvertes dans votre pays.')}{' '}
-          <a href={signupWithDomainUrl} className="da-domain-continue">
-            {t('new_landing.domains_page.cta', 'Créer ma boutique et chercher mon domaine')} →
-          </a>
-        </p>
+      {domainError && <p className="da-domain-error">{domainError}</p>}
+      {domainResults.length > 0 && (
+        <ul className="da-domain-results" aria-live="polite">
+          {domainResults.map((item) => {
+            const stateClass = item.free
+              ? 'is-free'
+              : item.available === true
+                ? 'is-available'
+                : item.available === false
+                  ? 'is-taken'
+                  : 'is-unknown';
+            const signupHref = `${ENTERPRISE_SIGNUP_URL}&domain=${encodeURIComponent(item.domain)}`;
+            return (
+              <li key={item.domain} className={`da-domain-row ${stateClass}`}>
+                <div className="da-domain-name">
+                  <span className="da-domain-icon" aria-hidden="true">{extBadge(item.extension)}</span>
+                  <strong>{item.domain}</strong>
+                </div>
+                <div className="da-domain-meta">
+                  {item.free ? (
+                    <>
+                      <span className="da-domain-status">{t('new_landing.domain.free_badge', 'Inclus gratuitement')}</span>
+                      <a className="da-domain-pick" href={signupHref}>{t('new_landing.domain.pick_free', 'Utiliser')}</a>
+                    </>
+                  ) : item.available === false ? (
+                    <span className="da-domain-status">{t('new_landing.domain.taken', 'Ce domaine n’est plus disponible.')}</span>
+                  ) : item.available === true ? (
+                    <>
+                      <span className="da-domain-status">
+                        {item.quote?.total != null
+                          ? `${formatDomainPrice(item.quote.total, item.quote.currency)} / ${t('new_landing.domain.year', 'an')}`
+                          : t('new_landing.domain.available_soon', 'Disponible · bientôt achetable')}
+                      </span>
+                      <a className="da-domain-pick" href={signupHref}>
+                        {item.purchasable
+                          ? t('new_landing.domain.pick_buy', 'Choisir')
+                          : t('new_landing.domain.pick_reserve', 'Créer ma boutique')}
+                      </a>
+                    </>
+                  ) : (
+                    <span className="da-domain-status">{t('new_landing.domain.check_unavailable', 'Statut indisponible')}</span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </form>
   );

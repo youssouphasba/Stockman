@@ -715,3 +715,100 @@ def domain_connect_apply_url(provider_host: str, domain: str,
     return (f"https://{provider_host}/v2/domainTemplates/providers/stockman.pro"
             f"/services/{_urlquote(service_id, safe='')}/apply"
             f"?domain={_urlquote(domain, safe='')}")
+
+
+async def _dns_domain_taken(domain: str, timeout: float = 3.0) -> Optional[bool]:
+    """Vérifie rapidement via DNS-over-HTTPS si un domaine a déjà des serveurs NS/SOA."""
+    try:
+        async with _http_client(timeout=timeout) as http:
+            resp = await http.get(
+                "https://cloudflare-dns.com/dns-query",
+                params={"name": domain, "type": "NS"},
+                headers={"Accept": "application/dns-json"},
+            )
+            if resp.status_code != 200:
+                return None
+            payload = resp.json() or {}
+            status = payload.get("Status")
+            answers = payload.get("Answer") or []
+            if answers:
+                return True
+            if status == 3:  # NXDOMAIN
+                return False
+            # Status 0 sans NS (ex. réservé ou enregistrement A sans NS) : vérifier A
+            resp_a = await http.get(
+                "https://cloudflare-dns.com/dns-query",
+                params={"name": domain, "type": "A"},
+                headers={"Accept": "application/dns-json"},
+            )
+            if resp_a.status_code == 200 and ((resp_a.json() or {}).get("Answer") or []):
+                return True
+            return False if status == 0 else None
+    except Exception:
+        return None
+
+
+async def public_search(
+    client: Optional[NetimClient],
+    settings: Mapping[str, Any],
+    name: str,
+    country: str,
+) -> List[Dict[str, Any]]:
+    """Recherche publique pour la landing page : disponibilité réelle + prix si ouvert."""
+    raw = (name or "").strip().lower()
+    raw = re.sub(r"^https?://", "", raw)
+    raw = re.sub(r"^www\.", "", raw)
+    raw = re.sub(r"\.(com\.sn|stockman\.pro|com|fr|sn|net|org|shop)$", "", raw)
+    base = re.sub(r"[^a-z0-9-]+", "-", raw).strip("-")[:63]
+    if not base:
+        raise NetimError(400, "invalid_domain", "Saisissez le nom souhaité, par exemple maboutique.")
+
+    pricing_country = resolve_pricing_country(country)
+    if pricing_country == "FR":
+        ordered_exts = ("fr", "com", "net", "org", "shop")
+    elif pricing_country == "SN":
+        ordered_exts = ("sn", "com.sn", "com", "net", "shop")
+    else:
+        ordered_exts = ("com", "net", "org", "shop", "fr", "sn")
+
+    async def check_one(ext: str) -> Dict[str, Any]:
+        domain = f"{base}.{ext}"
+        is_open = bool(settings.get("enabled") and (settings.get("opened") or {}).get(ext, {}).get(pricing_country))
+        item: Dict[str, Any] = {
+            "domain": domain,
+            "extension": ext,
+            "free": False,
+            "purchasable": is_open and client is not None,
+            "validation_required": ext == "sn",
+            "available": None,
+            "quote": None,
+        }
+        if is_open and client is not None:
+            try:
+                available = await client.check(domain)
+                item["available"] = available
+                if available:
+                    prices = await client.price(domain)
+                    item["quote"] = quote(
+                        domain, country, prices["registration"], settings,
+                        renewal_cost=prices["renewal"] or None,
+                    )
+                return item
+            except Exception:
+                pass
+        taken = await _dns_domain_taken(domain)
+        if taken is not None:
+            item["available"] = not taken
+        return item
+
+    checked = await asyncio.gather(*(check_one(ext) for ext in ordered_exts))
+    free_row = {
+        "domain": f"{base}.stockman.pro",
+        "extension": "stockman.pro",
+        "free": True,
+        "purchasable": True,
+        "validation_required": False,
+        "available": True,
+        "quote": None,
+    }
+    return [free_row, *checked]
