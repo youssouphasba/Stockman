@@ -294,3 +294,23 @@ body,
 .landing-page .da-footer p {
   color: #f8fafc !important;
 }
+
+.da a.da-domain-connect,
+.da-domain-connect {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #0d204a;
+  background: #fff8ea;
+  color: #0d204a !important;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.da a.da-domain-connect:hover,
+.da-domain-connect:hover {
+  background: #0d204a;
+  color: #fff8ea !important;
+}

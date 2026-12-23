@@ -66,7 +66,11 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
   const [storeName, setStoreName] = useState(() => {
     if (typeof window === 'undefined') return '';
     try {
-      const pending = (sessionStorage.getItem('stockman_pending_domain') || '').trim().toLowerCase();
+      const pending = (
+        sessionStorage.getItem('stockman_pending_domain') ||
+        sessionStorage.getItem('stockman_connect_domain') ||
+        ''
+      ).trim().toLowerCase();
       if (!pending) return '';
       const base = pending
         .replace(/^https?:\/\//, '')

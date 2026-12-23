@@ -323,7 +323,7 @@ export default function Home() {
     userFeatures.get().then(setFeatures).catch(() => { });
     if (typeof window !== 'undefined' && !userData?.is_demo) {
       try {
-        if (sessionStorage.getItem('stockman_pending_domain')) {
+        if (sessionStorage.getItem('stockman_pending_domain') || sessionStorage.getItem('stockman_connect_domain')) {
           window.setTimeout(() => openEcommerceSettings(), 150);
         }
       } catch {
@@ -474,6 +474,15 @@ export default function Home() {
         // Ignore storage errors
       }
       clearQueryParam('domain');
+    }
+    const connectDomainParam = searchParams.get('connect_domain');
+    if (connectDomainParam && typeof window !== 'undefined') {
+      try {
+        sessionStorage.setItem('stockman_connect_domain', connectDomainParam.trim());
+      } catch {
+        // Ignore storage errors
+      }
+      clearQueryParam('connect_domain');
     }
     if (searchParams.get('signup') === 'true') {
       setShowSignup(true);

@@ -37,7 +37,19 @@ export default function EcommerceDomainPanel({ site, canEdit, readOnlyMessage, o
     onNotice: (tone: 'success' | 'error', message: string) => void;
 }) {
     const { confirm: confirmDialog } = useFeedback();
-    const [domain, setDomain] = useState('');
+    const [domain, setDomain] = useState(() => {
+        if (typeof window === 'undefined') return '';
+        try {
+            const pendingConnect = (sessionStorage.getItem('stockman_connect_domain') || '').trim();
+            if (pendingConnect) {
+                sessionStorage.removeItem('stockman_connect_domain');
+                return pendingConnect;
+            }
+        } catch {
+            // Ignore storage errors
+        }
+        return '';
+    });
     const [prefix, setPrefix] = useState(site.slug_prefix || site.slug);
     const [savingPrefix, setSavingPrefix] = useState(false);
     const [busy, setBusy] = useState<null | 'connect' | 'check' | 'disconnect'>(null);

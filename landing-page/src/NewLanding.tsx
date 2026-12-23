@@ -321,7 +321,15 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
                       <a className="da-domain-pick" href={signupHref}>{t('new_landing.domain.pick_free', 'Utiliser')}</a>
                     </>
                   ) : item.available === false ? (
-                    <span className="da-domain-status">{t('new_landing.domain.taken', 'Ce domaine n’est plus disponible.')}</span>
+                    <>
+                      <span className="da-domain-status">{t('new_landing.domain.taken', 'Ce domaine n’est plus disponible.')}</span>
+                      <a
+                        className="da-domain-connect"
+                        href={`${ENTERPRISE_SIGNUP_URL}&connect_domain=${encodeURIComponent(item.domain)}`}
+                      >
+                        {t('new_landing.domain.connect_mine', 'Il vous appartient ? Connecter →')}
+                      </a>
+                    </>
                   ) : item.available === true ? (
                     <>
                       <span className="da-domain-status">
