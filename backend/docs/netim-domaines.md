@@ -26,6 +26,10 @@ Autoriser aussi l'adresse IP du serveur Stockman dans NETIM Direct si Netim l'ex
 
 ## Endpoints
 
+- `POST /api/public/domains/search` : recherche publique depuis la landing
+  (disponibilité, prix transparent), fermée = aucun appel Netim. Le visiteur
+  choisit son domaine, crée son compte ou se connecte (`domain_purchase`),
+  puis paie dans Réglages boutique > Domaine, domaine prérempli.
 - `GET /ecommerce/site/domain/purchase` : état d'ouverture pour le pays du commerçant.
 - `POST /ecommerce/site/domain/purchase/search` : recherche et prix par extension ouverte.
 - `POST /ecommerce/site/domain/purchase` : gardé fermé par l'interrupteur admin.

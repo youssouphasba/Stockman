@@ -2577,6 +2577,8 @@ export const ecommerce = {
         request<DomainPurchaseOrder>('/ecommerce/site/domain/purchase', { method: 'POST', body: { domain } }),
     domainPurchaseOrders: () =>
         request<{ orders: DomainPurchaseOrder[]; cgv_clause: string }>('/ecommerce/site/domain/purchase/orders'),
+    requestDomainTransfer: (domain: string, direction: 'in' | 'out') =>
+        request<DomainPurchaseOrder>('/ecommerce/site/domain/purchase/transfer', { method: 'POST', body: { domain, direction } }),
     connectDomainAuto: (domain: string) =>
         request<DomainConnectAuto>('/ecommerce/site/domain/connect-auto', { method: 'POST', body: { domain } }),
     // Livraison Denkma Pro : connexion de la boutique, puis expédition des commandes en un geste.

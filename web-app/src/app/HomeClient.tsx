@@ -100,6 +100,12 @@ export default function Home() {
     if (typeof window !== 'undefined') {
       // Lien d'e-mail d'activation : mémoriser l'import demandé pour qu'il
       // survive à l'écran de connexion, puis ouvrir l'inventaire.
+      const pendingDomain = new URLSearchParams(window.location.search).get('domain_purchase');
+      if (pendingDomain) {
+        window.sessionStorage.setItem('stockman_pending_domain_purchase', pendingDomain);
+        window.sessionStorage.setItem('settings:target-section', 'ecommerce');
+        return 'settings';
+      }
       if (new URLSearchParams(window.location.search).get('action') === 'import_text') {
         window.sessionStorage.setItem('stockman_pending_import_text', '1');
         return 'inventory';
@@ -445,6 +451,12 @@ export default function Home() {
     setPendingDemoType('enterprise');
     setShowDemoCurrencyPicker(true);
   }, [clearQueryParam, demoBootLoading, initialLoading, searchParams]);
+
+  useEffect(() => {
+    if (isLogged && window.sessionStorage.getItem('stockman_pending_domain_purchase')) {
+      openEcommerceSettings();
+    }
+  }, [isLogged, openEcommerceSettings]);
 
   useEffect(() => {
     if (searchParams.get('signup') === 'true') {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEO from './components/SEO';
 import { detectBrowserCountryCode } from './utils/pricing';
-import { ENTERPRISE_SIGNUP_URL, MOBILE_APP_URL } from './data/marketing';
+import { APP_WEB_URL, ENTERPRISE_SIGNUP_URL, MOBILE_APP_URL } from './data/marketing';
 import './NewLanding.css';
 
 type Country = 'FR' | 'SN';
@@ -35,6 +35,9 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
   const [modelImgs, setModelImgs] = useState<Record<string, string>>({});
   const [openModel, setOpenModel] = useState<number | null>(null);
   const [fullImgs, setFullImgs] = useState<Record<string, string>>({});
+  const [domainResults, setDomainResults] = useState<any[]>([]);
+  const [domainState, setDomainState] = useState<'idle' | 'loading' | 'closed' | 'error' | 'done'>('idle');
+  const [cart, setCart] = useState<any[]>([]);
   useEffect(() => {
     if (openModel === null) return;
     const slug = type.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -54,12 +57,37 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
   }, [openModel, type]);
   const slug = useMemo(() => searched.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), [searched]);
   const fr = country === 'FR';
-  const search = (e: React.FormEvent) => { e.preventDefault(); setSearched(domain); };
+  const eur = (v: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(v);
+  const search = async (e: React.FormEvent) => {
+    e.preventDefault(); setSearched(domain); setDomainState('loading'); setDomainResults([]);
+    try {
+      const res = await fetch(`${APP_WEB_URL}/api/public/domains/search`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: domain, country }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Recherche impossible');
+      setDomainResults(data.results || []);
+      setDomainState(data.enabled ? 'done' : 'closed');
+    } catch { setDomainState('error'); }
+  };
+  const buyUrl = (d: string) => `${APP_WEB_URL}/?signup=true&domain_purchase=${encodeURIComponent(d)}`;
+  const toggleCart = (r: any) => setCart(c => c.some(x => x.domain === r.domain) ? c.filter(x => x.domain !== r.domain) : [...c, r]);
   const domainBox = (
     <form className="da-domain" onSubmit={search}>
       <label>Votre boutique mérite son adresse</label>
-      <div><input value={domain} onChange={e => setDomain(e.target.value)} placeholder="Votre nom de domaine ici" aria-label="Votre nom de domaine ici" /><button>Chercher mon domaine</button></div>
-      {slug && <p><strong>{slug}.stockman.pro</strong> est inclus avec votre boutique. {slug}.{fr ? 'fr' : 'sn'} et {slug}.com seront bientôt achetables ici, à votre nom, prix affiché avant paiement. Branchement automatique.</p>}
+      <div><input value={domain} onChange={e => setDomain(e.target.value)} placeholder="Votre nom de domaine ici" aria-label="Votre nom de domaine ici" /><button disabled={domainState === 'loading'}>{domainState === 'loading' ? 'Recherche...' : 'Chercher mon domaine'}</button></div>
+      {slug && <p><strong>{slug}.stockman.pro</strong> est inclus avec votre boutique.</p>}
+      {domainState === 'closed' && <p>{slug}.{fr ? 'fr' : 'sn'} et {slug}.com seront bientôt achetables ici, à votre nom, prix affiché avant paiement. Branchement automatique.</p>}
+      {domainState === 'error' && <p>La recherche ne répond pas pour le moment. Réessayez dans quelques minutes.</p>}
+      {domainResults.length > 0 && <div className="da-domain-results">{domainResults.map(r => (
+        <article key={r.domain}><strong>{r.domain}</strong>
+          {r.available && r.quote ? <><span>Coût registrar {eur(r.quote.registrar_cost)} + frais de service {eur(r.quote.service_fee)} = <b>{eur(r.quote.total)} / an</b>{r.quote.renewal_total != null ? `, renouvellement ${eur(r.quote.renewal_total)} / an` : ''}</span>
+          <button type="button" className="da-domain-buy" onClick={() => toggleCart(r)}>{cart.some(x => x.domain === r.domain) ? 'Retirer du panier' : 'Ajouter au panier'}</button>
+          <small>Créez votre compte ou connectez-vous, puis payez : le domaine est enregistré à votre nom et branché à votre boutique.</small></>
+          : <span>Déjà pris</span>}
+        </article>))}</div>}
+      {cart.length > 0 && <div className="da-domain-cart"><strong>Votre panier : {cart.map(x => x.domain).join(', ')}</strong>
+        <span>Total première année : <b>{eur(cart.reduce((sum, x) => sum + (x.quote?.total || 0), 0))}</b>, renouvellement {eur(cart.reduce((sum, x) => sum + (x.quote?.renewal_total || x.quote?.total || 0), 0))} / an</span>
+        <a className="da-domain-buy" href={buyUrl(cart.map(x => x.domain).join(','))}>Créer mon compte et payer</a>
+        <small>Déjà client ? <a href={`${APP_WEB_URL}/?domain_purchase=${encodeURIComponent(cart.map(x => x.domain).join(','))}`}>Connectez-vous pour payer</a>. Domaines à votre nom, branchement automatique à votre boutique.</small></div>}
     </form>
   );
   const site = (
@@ -129,7 +157,7 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
     {page === 'site' && <>{site}{payments}</>}
     {page === 'domains' && <section className="da-section"><h1>Votre nom de domaine, à votre nom</h1>{domainBox}
       <div className="da-grid"><article><h3>Adresse incluse</h3><p>Votre boutique sur son adresse stockman.pro, gratuite, toujours active.</p></article>
-      <article><h3>Acheter votre domaine</h3><p>Bientôt achetable ici, prix transparent affiché avant paiement, domaine enregistré à votre nom, branchement et HTTPS automatiques.</p></article>
+      <article><h3>Acheter votre domaine</h3><p>Achetable ici, prix transparent affiché avant paiement, domaine enregistré à votre nom, branchement et HTTPS automatiques.</p></article>
       <article><h3>Domaine existant</h3><p>Connectez le domaine que vous possédez déjà, guidé pas à pas, automatiquement quand votre fournisseur le permet.</p></article></div><div className="da-actions"><a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Créer ma boutique et chercher mon domaine</a></div></section>}
 
     <section className="da-section da-dark da-final"><h2>Prêt à maîtriser votre commerce ?</h2><p>Essai gratuit 1 mois, sans carte bancaire. Site de votre boutique inclus.</p>

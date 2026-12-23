@@ -44,3 +44,7 @@
 .da-lightbox-scroll img{width:100%;height:auto;display:block}
 .da-lightbox figure>img{display:none}
 @media(max-width:760px){.da-lightbox-scroll{max-width:94vw;max-height:80vh}}
+
+.da-domain-results{display:grid;gap:10px;margin-top:14px}.da-domain-results article{background:#f3ead9;border-radius:16px;padding:14px;display:grid;gap:6px}.da-domain-results strong{font-size:19px;color:#0d204a}.da-domain-buy{background:#0d204a;color:#fff8ea!important;border-radius:999px;padding:12px 18px;text-align:center;font-weight:900}.da-domain-results small{color:#33415c}
+
+.da-domain-cart{display:grid;gap:8px;margin-top:14px;background:#0d204a;color:#fff8ea;border-radius:16px;padding:16px}.da-domain-cart .da-domain-buy{background:#e9a13b;color:#0a1836!important}.da-domain-cart a{color:#fff8ea}.da-domain-results button{border:0;cursor:pointer;font:inherit}

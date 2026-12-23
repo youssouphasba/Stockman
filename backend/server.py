@@ -1991,6 +1991,7 @@ class EcommerceDomainRequest(BaseModel):
 
 class DomainPurchaseSearchRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
+    country: str = Field(default="FR", max_length=2)
 
 
 class AdminNetimSettingsUpdate(BaseModel):
@@ -25638,6 +25639,29 @@ async def netim_settings() -> Dict[str, Any]:
     return ecommerce_netim.normalize_settings(doc)
 
 
+@api_router.post("/public/domains/search")
+async def public_domain_search(data: DomainPurchaseSearchRequest):
+    """Recherche publique depuis la landing : disponibilité et prix transparent.
+
+    Aucun achat ici : le visiteur choisit, crée son compte ou se connecte,
+    puis paie dans son espace. Fermé par l'admin : aucun appel Netim.
+    """
+    settings = await netim_settings()
+    country = data.country.upper() if data.country.upper() in ecommerce_netim.COUNTRIES else "FR"
+    opened = [ext for ext in ecommerce_netim.EXTENSIONS
+              if settings["enabled"] and settings["opened"][ext].get(country)]
+    if not opened:
+        return {"enabled": False, "country": country, "extensions": [], "results": [],
+                "message": "L'achat de domaine arrive bientôt ici, à votre nom, prix affiché avant paiement."}
+    try:
+        results = await ecommerce_netim.search(
+            ecommerce_netim.NetimClient.from_env(), settings, data.name, country)
+    except ecommerce_netim.NetimError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    return {"enabled": True, "country": country, "extensions": opened,
+            "results": results, "message": None}
+
+
 @api_router.get("/ecommerce/site/domain/purchase")
 async def domain_purchase_status(request: Request, user: User = Depends(require_auth)):
     owner_id, account_doc = await get_ecommerce_domain_context(user, request)
@@ -25743,6 +25767,31 @@ def _public_domain_order(order: Dict[str, Any]) -> Dict[str, Any]:
         "invoice": ecommerce_netim.invoice_payload(order),
         "created_at": order["created_at"].isoformat() if hasattr(order.get("created_at"), "isoformat") else order.get("created_at"),
     }
+
+
+@api_router.post("/ecommerce/site/domain/purchase/transfer")
+async def domain_transfer_request(data: Dict[str, Any], request: Request,
+                                  user: User = Depends(require_auth)):
+    """Transfert entrant ou sortant : demande enregistrée, traitée avec le
+    commerçant. Le code EPP n'est jamais stocké ici."""
+    owner_id, account_doc = await get_ecommerce_domain_context(user, request)
+    direction = data.get("direction") if data.get("direction") in ("in", "out") else None
+    try:
+        domain = ecommerce_netim.clean_domain(str(data.get("domain") or ""))
+    except ecommerce_netim.NetimError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    if not direction:
+        raise HTTPException(status_code=400, detail="Choisissez transfert entrant ou sortant.")
+    order = {"order_id": f"dom_{uuid.uuid4().hex[:16]}", "owner_user_id": owner_id,
+             "account_id": account_doc.get("account_id"), "domain": domain,
+             "country": account_doc.get("country_code") or "FR",
+             "status": f"transfer_{direction}_requested",
+             "created_at": datetime.now(timezone.utc), "reminders_sent": []}
+    await db.domain_orders.insert_one(dict(order))
+    return {"status": order["status"], "order_id": order["order_id"],
+            "message": ("Demande de transfert entrant reçue : nous vous guiderons pour le code de transfert, aucun paiement sans votre accord."
+                        if direction == "in" else
+                        "Demande de transfert sortant reçue : le code EPP vous sera fourni, le transfert reste libre.")}
 
 
 @api_router.get("/ecommerce/site/domain/purchase/orders")

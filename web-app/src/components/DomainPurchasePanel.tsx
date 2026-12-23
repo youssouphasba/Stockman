@@ -13,13 +13,22 @@ export default function DomainPurchasePanel({ onNotice }: {
     onNotice: (tone: 'success' | 'error', message: string) => void;
 }) {
     const [status, setStatus] = useState<DomainPurchaseStatus | null>(null);
-    const [name, setName] = useState('');
+    const [name, setName] = useState(() => (typeof window !== 'undefined' ? window.sessionStorage.getItem('stockman_pending_domain_purchase') || '' : ''));
     const [results, setResults] = useState<DomainPurchaseResult[]>([]);
     const [orders, setOrders] = useState<DomainPurchaseOrder[]>([]);
     const [cgv, setCgv] = useState('');
     const [busy, setBusy] = useState(false);
+    const [pendingCart, setPendingCart] = useState<string[]>([]);
 
     useEffect(() => {
+        const pending = window.sessionStorage.getItem('stockman_pending_domain_purchase');
+        if (pending) {
+            window.sessionStorage.removeItem('stockman_pending_domain_purchase');
+            setPendingCart(pending.split(',').filter(Boolean));
+            const base = pending.split(',')[0].replace(/\.(com\.sn|com|fr|sn)$/, '');
+            setName(base);
+            ecommerceApi.searchDomainPurchase(base).then((data) => setResults(data.results)).catch(() => undefined);
+        }
         ecommerceApi.domainPurchaseStatus().then(setStatus).catch(() => setStatus(null));
         ecommerceApi.domainPurchaseOrders().then((data) => { setOrders(data.orders); setCgv(data.cgv_clause); }).catch(() => undefined);
     }, []);
@@ -67,6 +76,7 @@ export default function DomainPurchasePanel({ onNotice }: {
                     <p className="mt-1 text-xs leading-5 text-slate-400">
                         Domaine à votre nom, branchement et HTTPS automatiques. Le prix de renouvellement est affiché dès l'achat.
                     </p>
+                    {pendingCart.length > 0 && <p className="mt-2 text-xs font-bold text-amber-200">Votre panier depuis la landing : {pendingCart.join(', ')}. Achetez chaque domaine ci-dessous, le paiement confirme l'enregistrement à votre nom.</p>}
                     <form onSubmit={(event) => void search(event)} className="mt-3 flex flex-col gap-3 sm:flex-row">
                         <input value={name} onChange={(event) => setName(event.target.value)}
                             placeholder="maboutique" autoCapitalize="none" autoCorrect="off" spellCheck={false}
@@ -117,6 +127,14 @@ export default function DomainPurchasePanel({ onNotice }: {
                     ))}
                 </div>
             )}
+            <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/60 p-3">
+                <p className="text-sm font-black text-white">Transférer un domaine</p>
+                <p className="mt-1 text-xs leading-5 text-slate-400">Entrant : amenez un domaine acheté ailleurs chez Stockman. Sortant : partez librement, code EPP fourni sur demande. Aucun code n'est stocké ici.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" disabled={busy || !name.trim()} onClick={() => void (async () => { try { const r = await ecommerceApi.requestDomainTransfer(name.includes('.') ? name.trim() : `${name.trim()}.com`, 'in'); onNotice('success', r.message || 'Demande reçue.'); } catch (e: any) { onNotice('error', e?.message || 'Demande impossible.'); } })()} className="inline-flex min-h-10 items-center rounded-xl bg-white/10 px-4 text-xs font-black text-white disabled:opacity-50">Transfert entrant</button>
+                    <button type="button" disabled={busy || !name.trim()} onClick={() => void (async () => { try { const r = await ecommerceApi.requestDomainTransfer(name.includes('.') ? name.trim() : `${name.trim()}.com`, 'out'); onNotice('success', r.message || 'Demande reçue.'); } catch (e: any) { onNotice('error', e?.message || 'Demande impossible.'); } })()} className="inline-flex min-h-10 items-center rounded-xl bg-white/10 px-4 text-xs font-black text-white disabled:opacity-50">Transfert sortant</button>
+                </div>
+            </div>
             {cgv && (
                 <details className="mt-3">
                     <summary className="cursor-pointer text-xs font-bold text-slate-300">Conditions d'achat de domaine</summary>
