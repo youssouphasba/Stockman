@@ -53,6 +53,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
   const [domainLoading, setDomainLoading] = useState(false);
   const [domainError, setDomainError] = useState<string | null>(null);
   const [type, setType] = useState('Épicerie');
+  const [featureTab, setFeatureTab] = useState<'retail' | 'restaurant'>('retail');
   const [activeShot, setActiveShot] = useState<number>(0);
   const [modelImgs, setModelImgs] = useState<Record<string, string>>({});
   const [openModel, setOpenModel] = useState<number | null>(null);
@@ -574,21 +575,70 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
 
       {page === 'features' && (
         <section className="da-section">
-          <h1>{t('new_landing.features_page.title', 'Tout ce que Stockman fait pour votre commerce')}</h1>
-          <div className="da-grid">
-            {[
-              [t('new_landing.features_page.f1_t', 'Stock et produits'), t('new_landing.features_page.f1_d', 'Variantes, seuils d’alerte, inventaires et calcul de marge.')],
-              [t('new_landing.features_page.f2_t', 'Vente'), t('new_landing.features_page.f2_d', 'Encaissement rapide, tickets, remises et retours produits.')],
-              [t('new_landing.features_page.f3_t', 'Restaurant & Fast-food'), t('new_landing.features_page.f3_d', 'Tables, écran cuisine KDS, fiches techniques et service comptoir.')],
-              [t('new_landing.features_page.f4_t', 'Clients et dettes'), t('new_landing.features_page.f4_d', 'Historique, relances WhatsApp et e-mail adaptées à votre métier.')],
-              [t('new_landing.features_page.f5_t', 'Achats et fournisseurs'), t('new_landing.features_page.f5_d', 'Commandes, réceptions et suivi fournisseurs adaptés à votre pays.')],
-              [t('new_landing.features_page.f6_t', 'Comptabilité simplifiée'), t('new_landing.features_page.f6_d', 'Vos chiffres et clôtures de caisse prêts chaque soir.')],
-              [t('new_landing.features_page.f7_t', 'Factures conformes'), t('new_landing.features_page.f7_d', 'Réglées selon votre pays, numérotées dans l’ordre avec avoirs.')],
-              [t('new_landing.features_page.f8_t', 'Hors ligne complet'), t('new_landing.features_page.f8_d', 'Le commerce continue sans connexion.')],
-              [t('new_landing.features_page.f9_t', 'Intelligence artificielle'), t('new_landing.features_page.f9_d', 'Assistant intégré et connexions Claude ou ChatGPT, selon votre offre.')],
-              [t('new_landing.features_page.f10_t', 'Campagnes guidées'), t('new_landing.features_page.f10_d', 'Facebook, Instagram, WhatsApp, Google et YouTube, chacun à sa place.')],
-            ].map(([title, desc]) => <article key={title}><h3>{title}</h3><p>{desc}</p></article>)}
+          <p className="da-eyebrow">{t('new_landing.nav.features', 'Fonctionnalités')}</p>
+          <h1>{t('new_landing.features_page.title', 'Tout ce que Stockman fait pour votre activité')}</h1>
+          <div className="da-chips" role="tablist" aria-label={t('new_landing.nav.sectors', 'Métiers')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={featureTab === 'retail'}
+              className={featureTab === 'retail' ? 'on' : ''}
+              onClick={() => setFeatureTab('retail')}
+            >
+              {t('new_landing.features_page.tab_retail', 'Boutiques & Commerces')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={featureTab === 'restaurant'}
+              className={featureTab === 'restaurant' ? 'on' : ''}
+              onClick={() => setFeatureTab('restaurant')}
+            >
+              {t('new_landing.features_page.tab_restaurant', 'Restaurants, Fast-food, Boulangeries & Traiteurs')}
+            </button>
           </div>
+
+          {featureTab === 'retail' ? (
+            <div className="da-grid">
+              {[
+                { title: t('new_landing.features_page.f1_t', 'Stock et produits'), desc: t('new_landing.features_page.f1_d', 'Variantes, codes-barres, seuils d’alerte, inventaires et calcul de marge.'), to: '/products' },
+                { title: t('new_landing.features_page.f2_t', 'Caisse & Ventes (POS)'), desc: t('new_landing.features_page.f2_d', 'Encaissement rapide même hors ligne, tickets, remises et retours produits.'), to: '/pos' },
+                { title: t('new_landing.features_page.f4_t', 'Clients, dettes et fidélité'), desc: t('new_landing.features_page.f4_d', 'Historique, crédits suivis et relances WhatsApp ou e-mail.'), to: '/clients' },
+                { title: t('new_landing.features_page.f6_t', 'Comptabilité & Factures conformes'), desc: t('new_landing.features_page.f6_d', 'Clôtures de caisse, dépenses, factures numérotées et avoirs selon votre pays.'), to: '/accounting' },
+                { title: t('new_landing.features_page.f5_t', 'Achats et fournisseurs'), desc: t('new_landing.features_page.f5_d', 'Bons de commande, réceptions et suivi fournisseurs adaptés à votre pays.'), to: '/suppliers' },
+                { title: t('new_landing.features_page.retail_web_t', 'Site e-commerce gratuit & Campagnes'), desc: t('new_landing.features_page.retail_web_d', 'Boutique en ligne synchronisée avec votre stock réel, domaine et campagnes guidées.'), to: '/site-gratuit' },
+                { title: t('new_landing.features_page.f9_t', 'Tableau de bord, Équipe & IA'), desc: t('new_landing.features_page.f9_d', 'Multi-boutiques, rôles et permissions, assistant IA intégré et connecteurs Claude / ChatGPT.'), to: '/dashboard' },
+              ].map((item) => (
+                <article key={item.title}>
+                  <h3>{item.title}</h3>
+                  <p>{item.desc}</p>
+                  <Link to={item.to} style={{ display: 'inline-block', marginTop: 10 }}>
+                    {t('new_landing.features_page.learn_more', 'Voir le détail →')}
+                  </Link>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="da-grid">
+              {[
+                { title: t('new_landing.features_page.r1_t', 'Plan de salle & Tables'), desc: t('new_landing.features_page.r1_d', 'Ouverture de table, couverts, statut « Addition demandée » et partage d’addition (parts égales, par plat ou montant libre).'), to: '/demo?type=restaurant' },
+                { title: t('new_landing.features_page.r2_t', 'Écran Cuisine (KDS) & Stations'), desc: t('new_landing.features_page.r2_d', 'Tickets envoyés par station (Entrées, Plats, Grillade, Boissons), alertes de délai et bouton Rappel.'), to: '/demo?type=restaurant' },
+                { title: t('new_landing.features_page.r3_t', 'Carte, Fiches techniques & Rupture 86'), desc: t('new_landing.features_page.r3_d', 'Déduction automatique des ingrédients, calcul du Food Cost % et blocage Rupture 86 en un clic.'), to: '/demo?type=restaurant' },
+                { title: t('new_landing.features_page.r4_t', 'Comptoir, Sur place, À emporter & Livraison'), desc: t('new_landing.features_page.r4_d', 'Mode Salle, Comptoir ou Hybride, numéro d’appel, frais d’emballage et encaissement rapide hors ligne.'), to: '/demo?type=restaurant' },
+                { title: t('new_landing.features_page.r5_t', 'Réservations & Ardoises clients'), desc: t('new_landing.features_page.r5_d', 'Carnet de réservations, suivi des habitués, ardoises et contact direct par téléphone ou WhatsApp.'), to: '/demo?type=restaurant' },
+                { title: t('new_landing.features_page.r6_t', 'Clôture Z inaltérable & Food Cost'), desc: t('new_landing.features_page.r6_d', 'Ouverture de service, lecture X en direct, clôture Z chaînée, registre fiscal et charges dédiées restauration.'), to: '/accounting' },
+                { title: t('new_landing.features_page.r7_t', 'Site menu & Commande en ligne'), desc: t('new_landing.features_page.r7_d', 'Modèles dédiés Restaurant, Fast-food, Boulangerie et Traiteur synchronisés avec votre carte.'), to: '/site-gratuit' },
+              ].map((item) => (
+                <article key={item.title}>
+                  <h3>{item.title}</h3>
+                  <p>{item.desc}</p>
+                  <Link to={item.to} style={{ display: 'inline-block', marginTop: 10 }}>
+                    {t('new_landing.features_page.learn_more', 'Voir le détail →')}
+                  </Link>
+                </article>
+              ))}
+            </div>
+          )}
           {payments}
         </section>
       )}
