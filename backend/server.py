@@ -115,6 +115,7 @@ from ecommerce_addresses import (
     shop_prefix_change_available_at, shop_prefix_taken_by, validate_shop_prefix,
 )
 from ecommerce_domains import MARKER_SERVICE, DomainServiceError, EcommerceDomainService, VercelDomains
+import ecommerce_netim
 from ecommerce_denkma import DenkmaError, EcommerceDenkmaService, serves as denkma_serves
 import ecommerce_denkma_customer
 from ecommerce_boxtal import BoxtalError, EcommerceBoxtalService, address_label as boxtal_address_label
@@ -1986,6 +1987,17 @@ class EcommerceSiteUpdate(BaseModel):
 
 class EcommerceDomainRequest(BaseModel):
     domain: str = Field(min_length=1, max_length=255)
+
+
+class DomainPurchaseSearchRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
+class AdminNetimSettingsUpdate(BaseModel):
+    enabled: bool = False
+    opened: Dict[str, Dict[str, bool]] = Field(default_factory=dict)
+    service_fees: Dict[str, Dict[str, float]] = Field(default_factory=dict)
+    low_balance_threshold: float = Field(default=0, ge=0)
 
 
 class EcommerceSetupClaim(BaseModel):
@@ -25564,6 +25576,73 @@ async def disconnect_ecommerce_site_domain(request: Request, user: User = Depend
     owner_id, account_doc = await get_ecommerce_domain_context(user, request)
     await run_ecommerce_domain_operation(ecommerce_domain_service.disconnect(account_doc))
     return EcommerceSiteInfo(**await ensure_ecommerce_site_for_owner(owner_id, user.active_store_id))
+
+
+# --- Achat de domaine Netim (fermé par défaut, interrupteur admin) ---------
+
+async def netim_settings() -> Dict[str, Any]:
+    doc = await db.platform_settings.find_one({"key": "netim_domains"}, {"_id": 0})
+    return ecommerce_netim.normalize_settings(doc)
+
+
+@api_router.get("/ecommerce/site/domain/purchase")
+async def domain_purchase_status(request: Request, user: User = Depends(require_auth)):
+    owner_id, account_doc = await get_ecommerce_domain_context(user, request)
+    settings = await netim_settings()
+    country = account_doc.get("country_code") or "FR"
+    opened = [ext for ext in ecommerce_netim.EXTENSIONS
+              if settings["enabled"] and settings["opened"][ext].get(country)]
+    return {"enabled": bool(opened), "extensions": opened, "country": country,
+            "message": None if opened else "L'achat de domaine arrive bientôt. Votre adresse Stockman gratuite reste active."}
+
+
+@api_router.post("/ecommerce/site/domain/purchase/search")
+async def domain_purchase_search(data: DomainPurchaseSearchRequest, request: Request,
+                                 user: User = Depends(require_auth)):
+    owner_id, account_doc = await get_ecommerce_domain_context(user, request)
+    settings = await netim_settings()
+    try:
+        results = await ecommerce_netim.search(
+            ecommerce_netim.NetimClient.from_env(), settings, data.name,
+            account_doc.get("country_code") or "FR")
+    except ecommerce_netim.NetimError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    return {"results": results}
+
+
+@api_router.post("/ecommerce/site/domain/purchase")
+async def domain_purchase(data: EcommerceDomainRequest, request: Request,
+                          user: User = Depends(require_auth)):
+    # Garde fermée tant que l'admin n'a pas ouvert et que le paiement n'est pas branché :
+    # aucun enregistrement ne peut partir d'ici sans capture de paiement réelle.
+    owner_id, account_doc = await get_ecommerce_domain_context(user, request)
+    settings = await netim_settings()
+    try:
+        domain = ecommerce_netim.clean_domain(data.domain)
+        ecommerce_netim.guard_open(settings, domain, account_doc.get("country_code") or "FR")
+    except ecommerce_netim.NetimError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    raise HTTPException(status_code=503,
+                        detail="Le paiement du domaine n'est pas encore branché. Aucun montant n'a été prélevé.")
+
+
+@api_router.get("/admin/domains/netim")
+async def admin_netim_settings(admin: User = Depends(require_admin_access)):
+    settings = await netim_settings()
+    return {**settings, "configured": ecommerce_netim.NetimClient.from_env() is not None,
+            "environment": (os.environ.get("NETIM_ENVIRONMENT") or "ote")}
+
+
+@api_router.put("/admin/domains/netim")
+async def admin_netim_settings_update(data: AdminNetimSettingsUpdate,
+                                      admin: User = Depends(require_admin_access)):
+    settings = ecommerce_netim.normalize_settings(data.dict())
+    await db.platform_settings.update_one(
+        {"key": "netim_domains"},
+        {"$set": {"key": "netim_domains", **settings,
+                  "updated_by": admin.user_id, "updated_at": datetime.now(timezone.utc)}},
+        upsert=True)
+    return settings
 
 
 async def get_denkma_account(user: User, request: Request, *, write: bool) -> Dict[str, Any]:

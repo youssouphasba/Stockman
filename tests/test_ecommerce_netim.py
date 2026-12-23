@@ -1,0 +1,154 @@
+import asyncio
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+
+from ecommerce_netim import (  # noqa: E402
+    NetimClient, NetimError, clean_domain, extension_of, guard_open,
+    low_balance_alert, normalize_settings, purchase, quote, renew, search,
+)
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+OPEN = normalize_settings({
+    "enabled": True,
+    "opened": {"com": {"FR": True, "SN": True}, "fr": {"FR": True}, "sn": {"SN": True}},
+    "service_fees": {"com": {"FR": 5, "SN": 5}, "fr": {"FR": 4}, "sn": {"SN": 6}},
+    "low_balance_threshold": 50,
+})
+
+
+class FakeNetim:
+    def __init__(self, *, available=True, fail_register=False):
+        self.available = available
+        self.fail_register = fail_register
+        self.calls = []
+
+    async def check(self, domain):
+        self.calls.append(("check", domain))
+        return self.available
+
+    async def price(self, domain):
+        return {"registration": 12.52, "renewal": 12.52}
+
+    async def create_contact(self, contact, *, owner):
+        return "owner-1" if owner else "admin-1"
+
+    async def register(self, domain, *, owner_id, admin_id, nameservers=None, duration=1):
+        if self.fail_register:
+            raise RuntimeError("registry refused")
+        self.calls.append(("register", domain, owner_id))
+        return {"status": "ok"}
+
+    async def renew(self, domain, *, duration=1):
+        self.calls.append(("renew", domain))
+        return {"status": "ok"}
+
+
+class SettingsTests(unittest.TestCase):
+    def test_closed_by_default(self):
+        settings = normalize_settings(None)
+        self.assertFalse(settings["enabled"])
+        with self.assertRaises(NetimError) as ctx:
+            guard_open(settings, "maboutique.com", "FR")
+        self.assertEqual(ctx.exception.code, "domain_purchase_closed")
+
+    def test_quote_separates_cost_and_fee(self):
+        offer = quote("maboutique.com", "FR", 12.52, OPEN, renewal_cost=12.52)
+        self.assertEqual(offer["registrar_cost"], 12.52)
+        self.assertEqual(offer["service_fee"], 5.0)
+        self.assertEqual(offer["total"], 17.52)
+        self.assertEqual(offer["renewal_total"], 17.52)
+
+    def test_extensions_and_cleaning(self):
+        self.assertEqual(extension_of("maboutique.com.sn"), "com.sn")
+        self.assertEqual(clean_domain(" MaBoutique.FR "), "maboutique.fr")
+        with self.assertRaises(NetimError):
+            clean_domain("maboutique.xyz")
+
+    def test_low_balance(self):
+        self.assertTrue(low_balance_alert(10, OPEN))
+        self.assertFalse(low_balance_alert(100, OPEN))
+        self.assertFalse(low_balance_alert(None, OPEN))
+
+
+class FlowTests(unittest.TestCase):
+    def test_search_closed_makes_no_call(self):
+        client = FakeNetim()
+        self.assertEqual(run(search(client, normalize_settings(None), "maboutique", "FR")), [])
+        self.assertEqual(client.calls, [])
+
+    def test_search_open_extensions_only(self):
+        results = run(search(FakeNetim(), OPEN, "maboutique.fr", "FR"))
+        self.assertEqual([r["domain"] for r in results], ["maboutique.com", "maboutique.fr"])
+        self.assertEqual(results[0]["quote"]["total"], 17.52)
+
+    def test_purchase_registers_after_payment(self):
+        paid = []
+        async def capture(offer):
+            paid.append(offer["total"])
+            return "pay-1"
+        async def refund(ref, offer):
+            paid.append(("refund", ref))
+        client = FakeNetim()
+        result = run(purchase(client, OPEN, domain="maboutique.com", country="FR",
+                              contact={"name": "Test"}, capture_payment=capture,
+                              refund_payment=refund))
+        self.assertEqual(result["status"], "registered")
+        self.assertEqual(paid, [17.52])
+        self.assertIn(("register", "maboutique.com", "owner-1"), client.calls)
+
+    def test_purchase_refunds_on_registration_failure(self):
+        refunds = []
+        async def capture(offer):
+            return "pay-2"
+        async def refund(ref, offer):
+            refunds.append(ref)
+        with self.assertRaises(NetimError) as ctx:
+            run(purchase(FakeNetim(fail_register=True), OPEN, domain="maboutique.com",
+                         country="FR", contact={}, capture_payment=capture,
+                         refund_payment=refund))
+        self.assertEqual(ctx.exception.code, "registration_failed_refunded")
+        self.assertEqual(refunds, ["pay-2"])
+
+    def test_sn_goes_to_validation_without_payment(self):
+        async def capture(offer):
+            raise AssertionError("aucun paiement avant validation .sn")
+        async def refund(ref, offer):
+            raise AssertionError("aucun remboursement attendu")
+        result = run(purchase(FakeNetim(), OPEN, domain="maboutique.sn", country="SN",
+                              contact={}, capture_payment=capture, refund_payment=refund))
+        self.assertEqual(result["status"], "validation_pending")
+
+    def test_renew_closed_guard(self):
+        async def capture(offer):
+            return "pay-3"
+        async def refund(ref, offer):
+            pass
+        with self.assertRaises(NetimError):
+            run(renew(FakeNetim(), normalize_settings(None), domain="maboutique.com",
+                      country="FR", capture_payment=capture, refund_payment=refund))
+
+
+class ClientEnvTests(unittest.TestCase):
+    def test_from_env_requires_credentials(self):
+        self.assertIsNone(NetimClient.from_env({}))
+
+    def test_http_ote_refused_without_flag(self):
+        env = {"NETIM_RESELLER_ID": "AA001", "NETIM_API_PASSWORD": "secret",
+               "NETIM_API_BASE_URL": "http://ote.example/1.0"}
+        self.assertIsNone(NetimClient.from_env(env))
+        env["NETIM_ALLOW_HTTP_OTE"] = "1"
+        client = NetimClient.from_env(env)
+        self.assertIsNotNone(client)
+        self.assertEqual(client.environment, "ote")
+
+
+if __name__ == "__main__":
+    unittest.main()

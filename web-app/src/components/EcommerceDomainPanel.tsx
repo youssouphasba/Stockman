@@ -259,7 +259,10 @@ export default function EcommerceDomainPanel({ site, canEdit, readOnlyMessage, o
                             {inputProblem || "Sans https://. Avec un domaine comme votredomaine.com, le site s'ouvre sur www.votredomaine.com et votredomaine.com y redirige. Un sous-domaine (boutique.votredomaine.com) est aussi accepté."}
                         </p>
                     </div>
-                    <p className="text-xs leading-5 text-slate-500">Pas encore de domaine ? Achetez-le chez un fournisseur (OVHcloud, GoDaddy, Namecheap...), puis revenez ici.</p>
+                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                        <p className="text-sm font-black text-white">Pas encore de domaine ? Achetez le vôtre ici</p>
+                        <p className="mt-1 text-xs leading-5 text-slate-400">Bientôt disponible : recherche, prix transparent (coût du registrar et frais de service séparés), domaine à votre nom, branchement et HTTPS automatiques. En attendant, votre adresse Stockman gratuite reste active.</p>
+                    </div>
                 </form>
             )}
 
