@@ -323,7 +323,7 @@ function UpdatesDiagnostic({ colors, styles }: { colors: any; styles: any }) {
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
-  const params = useLocalSearchParams<{ section?: string; stripe_connect?: string }>();
+  const params = useLocalSearchParams<{ section?: string; step?: string; stripe_connect?: string }>();
   const { colors, glassStyle, isDark, setTheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -732,11 +732,30 @@ export default function SettingsScreen() {
         ...current,
         storeEcommerce: true,
       }));
-      if (step) setEcommerceStep(step as EcommerceStepId);
-      scrollRef.current?.scrollTo({ y: 0, animated: true });
+      // Promotions, Marketing et les autres entrées du menu ouvrent
+      // directement leur section dépliée, amenée à l'écran.
+      if (step) {
+        openAndScrollToEcommerceStep(step as EcommerceStepId);
+        // La section vient de se déplier : ses positions bougent, on re-vise.
+        setTimeout(() => openAndScrollToEcommerceStep(step as EcommerceStepId), 450);
+      } else {
+        scrollRef.current?.scrollTo({ y: Math.max(0, ecommerceSectionYRef.current - 12), animated: true });
+      }
     });
     return () => subscription.remove();
   }, [isOrgAdmin, usesGroupedSettings, changeStarterSection]);
+
+  // Même demande portée par les paramètres de navigation, pour un écran
+  // Paramètres pas encore monté quand le menu est touché.
+  useEffect(() => {
+    const stepParam = Array.isArray(params.step) ? params.step[0] : params.step;
+    if (!stepParam || !isOrgAdmin) return;
+    if (usesGroupedSettings) changeStarterSection('online');
+    setExpandedSections((current) => ({ ...current, storeEcommerce: true }));
+    const timer = setTimeout(() => openAndScrollToEcommerceStep(stepParam as EcommerceStepId), 350);
+    const retry = setTimeout(() => openAndScrollToEcommerceStep(stepParam as EcommerceStepId), 900);
+    return () => { clearTimeout(timer); clearTimeout(retry); };
+  }, [params.step, isOrgAdmin, usesGroupedSettings, changeStarterSection]);
 
   function toggleSection(section: SettingsSectionKey) {
     setExpandedSections((current) => {

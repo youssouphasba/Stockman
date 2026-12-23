@@ -187,7 +187,8 @@ type EcommerceStepId = 'products' | 'collections-policies' | 'appearance' | 'seo
 
 // Rubrique repliable des réglages du site : le résumé indique l'état actuel sans avoir à l'ouvrir.
 // Le contenu n'est monté qu'à la première ouverture, puis reste monté pour ne perdre aucune saisie.
-function EcommerceStep({ icon, title, summary, incomplete = false, guide, open, onToggle, children }: {
+function EcommerceStep({ stepId, icon, title, summary, incomplete = false, guide, open, onToggle, children }: {
+    stepId: EcommerceStepId;
     icon: React.ReactNode;
     title: string;
     summary: string;
@@ -200,7 +201,7 @@ function EcommerceStep({ icon, title, summary, incomplete = false, guide, open, 
     const [mounted, setMounted] = useState(open);
     if (open && !mounted) setMounted(true);
     return (
-        <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
+        <div id={`ecommerce-step-${stepId}`} className="scroll-mt-6 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
             <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.05]">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{icon}</span>
                 <span className="min-w-0 flex-1">
@@ -415,39 +416,70 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
         }
     }, []);
 
+    // Menu Boutique en ligne : Promotions, Marketing et les autres entrées
+    // ouvrent directement leur section, dépliée et amenée à l'écran, au lieu
+    // de déposer le commerçant en haut des paramètres de la boutique.
+    const scrollToEcommerceStep = (step: EcommerceStepId) => {
+        // La section se déplie au rendu suivant et son contenu se charge :
+        // on vise l'ancre plusieurs fois pour finir dessus, pas au-dessus.
+        [60, 250, 600].forEach((delay) => {
+            window.setTimeout(() => {
+                document.getElementById(`ecommerce-step-${step}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, delay);
+        });
+    };
+
+    const openEcommerceStep = (step: EcommerceStepId) => {
+        setRequestedTab('ecommerce');
+        setEcommerceStep(step);
+        scrollToEcommerceStep(step);
+    };
+
     useEffect(() => {
         const openEcommerceSettings = () => {
             if (!canManageOrgSettings) return;
+            setRequestedTab('ecommerce');
             const wantedStep = window.sessionStorage.getItem('settings:ecommerce-step') as EcommerceStepId | null;
             if (wantedStep) {
+                // Gardée en session tant que la section n'est pas rendue :
+                // l'effet ci-dessous la consomme dès que le site est chargé.
                 setEcommerceStep(wantedStep);
-                window.sessionStorage.removeItem('settings:ecommerce-step');
-            }
-            if (ecommerceSectionRef.current) {
+                scrollToEcommerceStep(wantedStep);
+            } else if (ecommerceSectionRef.current) {
                 ecommerceSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 window.sessionStorage.removeItem('settings:target-section');
-            } else {
-                window.sessionStorage.setItem('settings:target-section', 'ecommerce');
             }
-            setRequestedTab('ecommerce');
         };
         window.addEventListener('settings:open-ecommerce', openEcommerceSettings);
         return () => window.removeEventListener('settings:open-ecommerce', openEcommerceSettings);
     }, [canManageOrgSettings]);
 
+    // Arrivée depuis le menu alors que les réglages n'étaient pas encore
+    // montés : la demande en session est consommée ici, section comprise.
     useEffect(() => {
-        if (loading || activeTab !== 'ecommerce' || typeof window === 'undefined') {
+        if (loading || !canManageOrgSettings || typeof window === 'undefined') {
             return;
         }
         if (window.sessionStorage.getItem('settings:target-section') !== 'ecommerce') {
             return;
         }
+        setRequestedTab('ecommerce');
+        const wantedStep = window.sessionStorage.getItem('settings:ecommerce-step') as EcommerceStepId | null;
+        if (wantedStep && !ecommerceSite) {
+            return;
+        }
         const timer = window.setTimeout(() => {
-            ecommerceSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (wantedStep) {
+                setEcommerceStep(wantedStep);
+                scrollToEcommerceStep(wantedStep);
+            } else {
+                ecommerceSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
             window.sessionStorage.removeItem('settings:target-section');
+            window.sessionStorage.removeItem('settings:ecommerce-step');
         }, 120);
         return () => window.clearTimeout(timer);
-    }, [activeTab, loading]);
+    }, [activeTab, loading, ecommerceSite, canManageOrgSettings]);
 
     async function loadSettings() {
         setLoading(true);
@@ -896,7 +928,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         onClick={() => {
                                             if (!ecommerceSite.enabled && ecommerceSite.readiness && !ecommerceSite.readiness.ready) {
                                                 const first = ecommerceSite.readiness.items.find((item: any) => !item.done);
-                                                if (first) setEcommerceStep(first.step as EcommerceStepId);
+                                                if (first) openEcommerceStep(first.step as EcommerceStepId);
                                                 setBanner({ tone: 'error', message: 'Votre boutique n\'est pas encore prête à vendre : complétez les points de la liste ci-dessous.' });
                                                 return;
                                             }
@@ -933,7 +965,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                                 <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-black ${item.done ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}`}>{item.done ? '✓' : '!'}</span>
                                                 <span className="flex-1 leading-6 text-slate-300"><strong className="text-white">{item.label}.</strong> {item.detail}</span>
                                                 {!item.done && (
-                                                    <button type="button" onClick={() => setEcommerceStep(item.step as EcommerceStepId)}
+                                                    <button type="button" onClick={() => openEcommerceStep(item.step as EcommerceStepId)}
                                                         className="shrink-0 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-bold text-slate-100 hover:bg-white/10">
                                                         Compléter
                                                     </button>
@@ -948,6 +980,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                             )}
                             <div className="space-y-3">
                                 <EcommerceStep
+                                    stepId="products"
                                     icon={<Package size={18} />}
                                     title="Produits affichés"
                                     summary={`${ecommerceDraft.show_out_of_stock_products ? 'ruptures affichées' : 'ruptures masquées'} · ${ecommerceDraft.show_stock_quantity !== false ? 'stock affiché' : 'stock masqué'}`}
@@ -991,6 +1024,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 </EcommerceStep>
 
 <EcommerceStep
+                                    stepId="appearance"
                                     icon={<Palette size={18} />}
                                     title="Apparence"
                                     summary={ecommerceSite.model_name ? `Modèle ${ecommerceSite.model_name}` : 'Modèle, couleurs, textes et images'}
@@ -1013,6 +1047,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 </EcommerceStep>
 
 <EcommerceStep
+                                    stepId="contact"
                                     icon={<Phone size={18} />}
                                     title="Coordonnées"
                                     summary={ecommerceContactSummary}
@@ -1038,6 +1073,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 </EcommerceStep>
 
 <EcommerceStep
+                                    stepId="delivery"
                                     icon={<Truck size={18} />}
                                     title="Livraison"
                                     summary={boxtalReady || ecommerceSite?.boxtal_delivery ? 'Livraison Boxtal proposée à vos clients' : (ecommerceDraft.delivery_info || '').trim() ? 'Consignes renseignées' : 'Consignes à compléter'}
@@ -1069,6 +1105,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 </EcommerceStep>
 
 <EcommerceStep
+                                    stepId="promotions"
                                     icon={<Package size={18} />}
                                     title="Promotions"
                                     summary="Codes et remises de votre boutique"
@@ -1085,6 +1122,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 </EcommerceStep>
 
 <EcommerceStep
+                                    stepId="payment"
                                     icon={<CreditCard size={18} />}
                                     title="Paiement"
                                     summary={ecommercePaymentSummary || 'À compléter'}
@@ -1098,6 +1136,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 </EcommerceStep>
 
 <EcommerceStep
+                                    stepId="domain"
                                     icon={<Link2 size={18} />}
                                     title="Nom de domaine"
                                     summary={ecommerceSite.custom_domain ? `${ecommerceSite.custom_domain}${ecommerceSite.domain_status === 'verified' ? '' : ' · en attente d’activation'}` : 'Adresse Stockman'}
@@ -1120,6 +1159,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 </EcommerceStep>
 
 <EcommerceStep
+                                    stepId="collections-policies"
                                     icon={<Package size={18} />}
                                     title={t('collections_policies.step_title')}
                                     summary="Optionnel · à créer si utile"
@@ -1135,6 +1175,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 </EcommerceStep>
 
 <EcommerceStep
+                                    stepId="customer-accounts"
                                     icon={<Link2 size={18} />}
                                     title="Comptes clients et avis"
                                     summary="Comptes et avis à régler"
@@ -1150,6 +1191,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 </EcommerceStep>
 
 <EcommerceStep
+                                    stepId="seo"
                                     icon={<Search size={18} />}
                                     title="Référencement Google"
                                     summary={(ecommerceDraft.seo_title || '').trim() || (ecommerceDraft.seo_description || '').trim() ? 'Personnalisé' : 'Automatique · rien à faire'}
@@ -1174,6 +1216,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 </EcommerceStep>
 
 <EcommerceStep
+                                    stepId="marketing"
                                     icon={<Link2 size={18} />}
                                     title="Marketing & suivi"
                                     summary="Optionnel · vos comptes publicitaires"
