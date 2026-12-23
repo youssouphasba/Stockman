@@ -72,10 +72,13 @@ export default function DomainPurchasePanel({ onNotice }: {
         let pendingFromLanding = '';
         if (typeof window !== 'undefined') {
             try {
-                pendingFromLanding = sessionStorage.getItem('stockman_pending_domain') || '';
-                if (pendingFromLanding) {
-                    setName(pendingFromLanding);
+                const rawPending = (sessionStorage.getItem('stockman_pending_domain') || '').trim();
+                if (rawPending) {
                     sessionStorage.removeItem('stockman_pending_domain');
+                    if (!rawPending.toLowerCase().endsWith('.stockman.pro')) {
+                        pendingFromLanding = rawPending;
+                        setName(rawPending);
+                    }
                 }
             } catch {
                 // Ignore storage errors

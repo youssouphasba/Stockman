@@ -63,7 +63,25 @@ export default function EnterpriseSignupModal({ onClose, onSuccess }: Props) {
     publicSettings.getTrial().then(data => setTrialMonths(data.months)).catch(() => undefined);
   }, []);
   const [name, setName] = useState('');
-  const [storeName, setStoreName] = useState('');
+  const [storeName, setStoreName] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    try {
+      const pending = (sessionStorage.getItem('stockman_pending_domain') || '').trim().toLowerCase();
+      if (!pending) return '';
+      const base = pending
+        .replace(/^https?:\/\//, '')
+        .replace(/^www\./, '')
+        .replace(/\.(com\.sn|stockman\.pro|com|fr|sn|net|org|shop)$/i, '');
+      if (!base) return '';
+      return base
+        .split(/[-_]+/)
+        .filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(' ');
+    } catch {
+      return '';
+    }
+  });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
