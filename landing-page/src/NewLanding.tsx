@@ -69,7 +69,7 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
         <p>Stock, ventes, clients et dettes, même sans connexion. Le site de votre boutique est inclus, en plus.</p>
         <div className="da-actions"><a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Essai gratuit 1 mois, sans carte</a><a href={MOBILE_APP_URL}>Télécharger l’application</a></div>
         {domainBox}</div>
-        <figure className="da-shot"><img src="/assets/screenshots/enterprise-executive-dashboard.png" alt="Capture réelle du tableau de bord Stockman sur le web" /><figcaption>Le web app Stockman, en vrai.</figcaption></figure></section>
+        <figure className="da-shot"><span className="crop crop-wide"><img src="/assets/screenshots/enterprise-executive-dashboard.png" alt="Capture réelle du tableau de bord Stockman sur le web" /></span><figcaption>Le web app Stockman, en vrai.</figcaption></figure></section>
       <section className="da-three">
         <article><h3>Votre stock, maîtrisé</h3><p>Alertes avant la rupture, inventaires simples.</p></article>
         <article><h3>Vos dettes, suivies</h3><p>Chaque client, chaque franc, relances WhatsApp et e-mail.</p></article>
@@ -77,9 +77,9 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
       </section>
       <section className="da-section"><p className="da-eyebrow">Le web app</p><h2>Voyez Stockman en vrai.</h2>
         <div className="da-shots">
-          <figure><img src="/assets/screenshots/enterprise-pos-overview.png" alt="Capture réelle de l’écran de vente Stockman sur le web" loading="lazy" /><figcaption>Vendre, vite et clair.</figcaption></figure>
-          <figure><img src="/assets/screenshots/enterprise-stock-overview.png" alt="Capture réelle de l’écran de stock Stockman sur le web" loading="lazy" /><figcaption>Le stock, sous contrôle.</figcaption></figure>
-          <figure><img src="/assets/screenshots/enterprise-crm-overview.png" alt="Capture réelle de l’écran clients Stockman sur le web" loading="lazy" /><figcaption>Clients et dettes suivis.</figcaption></figure>
+          <figure><span className="crop crop-pos"><img src="/assets/screenshots/enterprise-pos-overview.png" alt="Capture réelle de l’écran de vente Stockman sur le web" loading="lazy" /></span><figcaption>Vendre, vite et clair.</figcaption></figure>
+          <figure><span className="crop crop-wide"><img src="/assets/screenshots/enterprise-stock-overview.png" alt="Capture réelle de l’écran de stock Stockman sur le web" loading="lazy" /></span><figcaption>Le stock, sous contrôle.</figcaption></figure>
+          <figure><span className="crop crop-clients"><img src="/assets/screenshots/enterprise-crm-overview.png" alt="Capture réelle de l’écran clients Stockman sur le web" loading="lazy" /></span><figcaption>Clients et dettes suivis.</figcaption></figure>
         </div>
         <div className="da-actions"><a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Créer ma boutique gratuitement</a><Link to="/fonctionnalites">Voir toutes les fonctionnalités</Link></div>
       </section>
