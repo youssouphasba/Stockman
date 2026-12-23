@@ -6,16 +6,44 @@ import { BorderRadius, FontSize, Spacing } from '../constants/theme';
 import { ecommerce, type DomainOwnerContact, type DomainPurchaseOrder, type DomainPurchaseResult, type DomainPurchaseStatus } from '../services/api';
 import { useTranslation } from 'react-i18next';
 
-const eur = (value: number | null | undefined) =>
-  value == null ? '—' : `${value.toFixed(2).replace('.', ',')} €`;
+const ZERO_DECIMAL_CURRENCIES = new Set(['XOF', 'XAF', 'GNF', 'JPY', 'KRW', 'RWF', 'UGX', 'VND', 'MGA', 'BIF', 'DJF', 'KMF', 'PYG', 'VUV']);
 
-// Achat de domaine mobile : recherche, prix transparent, renouvellement,
-// état bientôt disponible tant que l'admin n'a pas ouvert la vente.
+const formatDomainMoney = (value: number | null | undefined, currency?: string | null, locale?: string) => {
+  if (value == null) return '—';
+  const cur = (currency || 'EUR').toUpperCase();
+  if (cur === 'XOF' || cur === 'XAF') {
+    return `${Math.round(value).toLocaleString(locale)} FCFA`;
+  }
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: cur,
+      maximumFractionDigits: ZERO_DECIMAL_CURRENCIES.has(cur) ? 0 : 2,
+    }).format(value);
+  } catch {
+    return `${ZERO_DECIMAL_CURRENCIES.has(cur) ? Math.round(value) : value.toFixed(2).replace('.', ',')} ${cur}`;
+  }
+};
+
+const ORDER_STATUS_LABELS: Record<string, string> = {
+  pending_payment: 'Paiement en cours…',
+  registering: 'Enregistrement & DNS…',
+  registered: 'Enregistré · En ligne',
+  validation_pending: 'En attente de validation .sn',
+  validation_rejected: 'Validation .sn refusée',
+  refunded: 'Échec · Remboursé',
+  payment_failed: 'Paiement non finalisé',
+};
+
+const REQUIRED_CONTACT_FIELDS = ['firstName', 'lastName', 'email', 'phone', 'address1', 'zipCode', 'city'] as const;
+
+// Achat de domaine mobile sans friction : recherche en direct, récapitulatif
+// titulaire 1-clic, suivi temps réel et badges lisibles.
 export default function DomainPurchaseCard({ styles, onFeedback }: {
   styles: Record<string, any>;
   onFeedback: (message: string, tone?: 'success' | 'error') => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const [status, setStatus] = useState<DomainPurchaseStatus | null>(null);
   const [name, setName] = useState('');
@@ -23,9 +51,12 @@ export default function DomainPurchaseCard({ styles, onFeedback }: {
   const [orders, setOrders] = useState<DomainPurchaseOrder[]>([]);
   const [busy, setBusy] = useState(false);
   const [pendingDomain, setPendingDomain] = useState<string | null>(null);
+  const [editingContact, setEditingContact] = useState(false);
   const [contact, setContact] = useState<DomainOwnerContact>({
     firstName: '', lastName: '', bodyName: '', email: '', phone: '', address1: '', zipCode: '', city: '', country: 'FR',
   });
+
+  const isContactComplete = REQUIRED_CONTACT_FIELDS.every((f) => String(contact[f] || '').trim().length > 0);
 
   useEffect(() => {
     ecommerce.domainPurchaseStatus().then((data) => {
@@ -36,6 +67,15 @@ export default function DomainPurchaseCard({ styles, onFeedback }: {
     }).catch(() => setStatus(null));
     ecommerce.domainPurchaseOrders().then((data) => setOrders(data.orders)).catch(() => undefined);
   }, []);
+
+  const hasInFlightOrder = orders.some((o) => o.status === 'pending_payment' || o.status === 'registering');
+  useEffect(() => {
+    if (!hasInFlightOrder) return undefined;
+    const timer = setInterval(() => {
+      ecommerce.domainPurchaseOrders().then((data) => setOrders(data.orders)).catch(() => undefined);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [hasInFlightOrder]);
 
   async function search() {
     if (!name.trim() || busy) return;
@@ -53,15 +93,13 @@ export default function DomainPurchaseCard({ styles, onFeedback }: {
     if (busy) return;
     if (!validationRequired && pendingDomain !== domain) {
       setPendingDomain(domain);
+      setEditingContact(!isContactComplete);
       return;
     }
-    if (!validationRequired) {
-      const missing = (['firstName', 'lastName', 'email', 'phone', 'address1', 'zipCode', 'city'] as const)
-        .filter((field) => !String(contact[field] || '').trim());
-      if (missing.length > 0) {
-        onFeedback('Complétez les coordonnées du titulaire (prénom, nom, e-mail, téléphone, adresse, code postal, ville) avant de payer.', 'error');
-        return;
-      }
+    if (!validationRequired && !isContactComplete) {
+      setEditingContact(true);
+      onFeedback('Complétez les coordonnées du titulaire (prénom, nom, e-mail, téléphone, adresse, code postal, ville) avant de payer.', 'error');
+      return;
     }
     setBusy(true);
     try {
@@ -104,15 +142,17 @@ export default function DomainPurchaseCard({ styles, onFeedback }: {
             </Text>
           </TouchableOpacity>
           {results.map((result) => (
-            <View key={result.domain} style={[styles.metricCard, { gap: Spacing.xs }]}>
+            <View key={result.domain} style={[styles.metricCard, { gap: Spacing.xs, borderLeftWidth: 4, borderLeftColor: result.available ? '#16a34a' : '#dc2626' }]}>
               <Text style={[styles.settingDesc, { fontWeight: '700', color: colors.text }]}>{result.domain}</Text>
               {result.available && result.quote ? (
                 <>
                   <Text style={styles.settingDesc}>
                     {t('ecommerce_domain.purchase_price', {
                       defaultValue: 'Coût registrar {{cost}} + frais de service {{fee}} = {{total}} / an · renouvellement {{renewal}} / an',
-                      cost: eur(result.quote.registrar_cost), fee: eur(result.quote.service_fee),
-                      total: eur(result.quote.total), renewal: eur(result.quote.renewal_total),
+                      cost: formatDomainMoney(result.quote.registrar_cost, result.quote.currency, i18n.language),
+                      fee: formatDomainMoney(result.quote.service_fee, result.quote.currency, i18n.language),
+                      total: formatDomainMoney(result.quote.total, result.quote.currency, i18n.language),
+                      renewal: formatDomainMoney(result.quote.renewal_total, result.quote.currency, i18n.language),
                     })}
                     {result.validation_required ? t('ecommerce_domain.purchase_validation_note', { defaultValue: ' · justificatif demandé, aucun paiement avant accord' }) : ''}
                   </Text>
@@ -128,41 +168,62 @@ export default function DomainPurchaseCard({ styles, onFeedback }: {
                   </TouchableOpacity>
                 </>
               ) : (
-                <Text style={styles.settingDesc}>{t('ecommerce_domain.purchase_taken', { defaultValue: 'Déjà pris' })}</Text>
+                <Text style={[styles.settingDesc, { color: '#dc2626' }]}>{t('ecommerce_domain.purchase_taken', { defaultValue: "Ce domaine n'est plus disponible." })}</Text>
               )}
             </View>
           ))}
           {pendingDomain ? (
             <View style={[styles.metricCard, { gap: Spacing.xs, borderColor: colors.primary + '55' }]}>
-              <Text style={[styles.settingLabel, { fontWeight: '700' }]}>Titulaire pour {pendingDomain}</Text>
-              <Text style={styles.settingDesc}>Coordonnées exigées par le registre pour enregistrer le domaine à votre nom.</Text>
-              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.firstName} onChangeText={(v) => setContact({ ...contact, firstName: v })} placeholder="Prénom *" placeholderTextColor={colors.textMuted} />
-              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.lastName} onChangeText={(v) => setContact({ ...contact, lastName: v })} placeholder="Nom *" placeholderTextColor={colors.textMuted} />
-              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.bodyName || ''} onChangeText={(v) => setContact({ ...contact, bodyName: v })} placeholder="Entreprise (optionnel)" placeholderTextColor={colors.textMuted} />
-              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.email} onChangeText={(v) => setContact({ ...contact, email: v })} placeholder="E-mail *" keyboardType="email-address" autoCapitalize="none" placeholderTextColor={colors.textMuted} />
-              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.phone} onChangeText={(v) => setContact({ ...contact, phone: v })} placeholder="Téléphone *" keyboardType="phone-pad" placeholderTextColor={colors.textMuted} />
-              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.address1} onChangeText={(v) => setContact({ ...contact, address1: v })} placeholder="Adresse postale *" placeholderTextColor={colors.textMuted} />
-              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.zipCode} onChangeText={(v) => setContact({ ...contact, zipCode: v })} placeholder="Code postal *" placeholderTextColor={colors.textMuted} />
-              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.city} onChangeText={(v) => setContact({ ...contact, city: v })} placeholder="Ville *" placeholderTextColor={colors.textMuted} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={[styles.settingLabel, { fontWeight: '700' }]}>Titulaire · {pendingDomain}</Text>
+                {isContactComplete && !editingContact ? (
+                  <TouchableOpacity onPress={() => setEditingContact(true)}>
+                    <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>Modifier</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+              {isContactComplete && !editingContact ? (
+                <Text style={styles.settingDesc}>
+                  {contact.firstName} {contact.lastName}{contact.bodyName ? ` (${contact.bodyName})` : ''} · {contact.email} · {contact.phone} · {contact.address1}, {contact.zipCode} {contact.city}
+                </Text>
+              ) : (
+                <>
+                  <Text style={styles.settingDesc}>Coordonnées exigées par le registre (mémorisées sur votre compte).</Text>
+                  <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.firstName} onChangeText={(v) => setContact({ ...contact, firstName: v })} placeholder="Prénom *" placeholderTextColor={colors.textMuted} />
+                  <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.lastName} onChangeText={(v) => setContact({ ...contact, lastName: v })} placeholder="Nom *" placeholderTextColor={colors.textMuted} />
+                  <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.bodyName || ''} onChangeText={(v) => setContact({ ...contact, bodyName: v })} placeholder="Entreprise (optionnel)" placeholderTextColor={colors.textMuted} />
+                  <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.email} onChangeText={(v) => setContact({ ...contact, email: v })} placeholder="E-mail *" keyboardType="email-address" autoCapitalize="none" placeholderTextColor={colors.textMuted} />
+                  <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.phone} onChangeText={(v) => setContact({ ...contact, phone: v })} placeholder="Téléphone *" keyboardType="phone-pad" placeholderTextColor={colors.textMuted} />
+                  <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.address1} onChangeText={(v) => setContact({ ...contact, address1: v })} placeholder="Adresse postale *" placeholderTextColor={colors.textMuted} />
+                  <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.zipCode} onChangeText={(v) => setContact({ ...contact, zipCode: v })} placeholder="Code postal *" placeholderTextColor={colors.textMuted} />
+                  <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.city} onChangeText={(v) => setContact({ ...contact, city: v })} placeholder="Ville *" placeholderTextColor={colors.textMuted} />
+                </>
+              )}
               <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void buy(pendingDomain, false)}
                 style={[styles.syncButton, { flex: 0, alignSelf: 'stretch', minHeight: 46, backgroundColor: colors.primary, borderColor: colors.primary }]}>
                 <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>
                   {busy ? 'Ouverture du paiement...' : `Payer et enregistrer ${pendingDomain}`}
                 </Text>
               </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" onPress={() => setPendingDomain(null)} style={{ alignSelf: 'center', paddingVertical: 6 }}>
-                <Text style={[styles.settingDesc, { fontWeight: '700' }]}>Annuler</Text>
-              </TouchableOpacity>
             </View>
           ) : null}
         </>
       )}
       {orders.map((order) => (
-        <Text key={order.order_id} style={styles.settingDesc}>
-          {order.domain} · {order.status}
-          {order.expires_at ? ` · expire le ${new Date(order.expires_at).toLocaleDateString()}` : ''}
-          {order.invoice?.number ? ` · facture ${order.invoice.number} : ${eur(order.invoice.total)}` : ''}
-        </Text>
+        <View key={order.order_id} style={[styles.metricCard, { gap: 4 }]}>
+          <Text style={[styles.settingDesc, { fontWeight: '700', color: colors.text }]}>
+            {order.domain} · {ORDER_STATUS_LABELS[order.status] || order.status}
+          </Text>
+          <Text style={styles.settingDesc}>
+            {order.expires_at ? `Expire le ${new Date(order.expires_at).toLocaleDateString(i18n.language || undefined)}` : ''}
+            {order.invoice?.number ? ` · Facture ${order.invoice.number} (${formatDomainMoney(order.invoice.total, order.quote?.currency, i18n.language)})` : ''}
+          </Text>
+          {order.status === 'registered' ? (
+            <TouchableOpacity onPress={() => void Linking.openURL(`https://${order.domain}`)}>
+              <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>Ouvrir https://{order.domain} →</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
       ))}
     </View>
   );

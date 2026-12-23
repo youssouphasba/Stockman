@@ -99,7 +99,9 @@ async def create_domain_stripe_session(user: dict, order: dict) -> dict:
     """
     stripe_lib.api_key = STRIPE_SECRET_KEY
     offer = order["quote"]
-    amount_cents = int(round(float(offer["total"]) * 100))
+    currency_code = (offer.get("currency") or "EUR").upper()
+    zero_decimal = {"BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"}
+    amount_minor = int(round(float(offer["total"]))) if currency_code in zero_decimal else int(round(float(offer["total"]) * 100))
     metadata = {"kind": "domain_purchase", "order_id": order["order_id"],
                 "user_id": user["user_id"], "domain": order["domain"]}
     if user.get("account_id"):
@@ -109,8 +111,8 @@ async def create_domain_stripe_session(user: dict, order: dict) -> dict:
         return stripe_lib.checkout.Session.create(
             line_items=[{
                 "price_data": {
-                    "currency": (offer.get("currency") or "EUR").lower(),
-                    "unit_amount": amount_cents,
+                    "currency": currency_code.lower(),
+                    "unit_amount": amount_minor,
                     "product_data": {"name": f"Nom de domaine {order['domain']} (1 an)"},
                 },
                 "quantity": 1,

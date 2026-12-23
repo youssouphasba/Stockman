@@ -12,6 +12,7 @@ type PublicDomainResult = {
   domain: string;
   extension: string;
   free: boolean;
+  suggestion?: boolean;
   purchasable: boolean;
   validation_required?: boolean;
   available: boolean | null;
@@ -255,13 +256,19 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
 
   const formatDomainPrice = (amount?: number | null, currency?: string) => {
     if (amount == null) return '';
+    const cur = (currency || 'EUR').toUpperCase();
+    if (cur === 'XOF' || cur === 'XAF') {
+      return `${Math.round(amount).toLocaleString(activeLang || undefined)} FCFA`;
+    }
+    const zeroDec = new Set(['GNF', 'JPY', 'KRW', 'RWF', 'UGX', 'VND', 'MGA', 'BIF', 'DJF', 'KMF', 'PYG', 'VUV']);
     try {
       return new Intl.NumberFormat(activeLang || undefined, {
         style: 'currency',
-        currency: currency || 'EUR',
+        currency: cur,
+        maximumFractionDigits: zeroDec.has(cur) ? 0 : 2,
       }).format(amount);
     } catch {
-      return `${amount.toFixed(2)} ${currency || 'EUR'}`;
+      return `${zeroDec.has(cur) ? Math.round(amount) : amount.toFixed(2)} ${cur}`;
     }
   };
 
@@ -329,6 +336,9 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
                 <div className="da-domain-name">
                   <span className="da-domain-icon" aria-hidden="true">{extBadge(item.extension)}</span>
                   <strong>{item.domain}</strong>
+                  {item.suggestion && (
+                    <span className="da-domain-pill">{t('new_landing.domain.suggestion', 'Suggestion')}</span>
+                  )}
                 </div>
                 <div className="da-domain-meta">
                   {item.free ? (

@@ -321,7 +321,16 @@ export default function Home() {
       }).catch(() => { });
     });
     userFeatures.get().then(setFeatures).catch(() => { });
-  }, []);
+    if (typeof window !== 'undefined' && !userData?.is_demo) {
+      try {
+        if (sessionStorage.getItem('stockman_pending_domain')) {
+          window.setTimeout(() => openEcommerceSettings(), 150);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [openEcommerceSettings]);
 
   useEffect(() => {
     const handleAssistanceSession = (event: Event) => {

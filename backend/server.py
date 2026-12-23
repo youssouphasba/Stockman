@@ -25744,7 +25744,8 @@ async def domain_purchase_search(data: DomainPurchaseSearchRequest, request: Req
     try:
         results = await ecommerce_netim.search(
             ecommerce_netim.NetimClient.from_env(), settings, data.name,
-            account_doc.get("country_code") or "")
+            account_doc.get("country_code") or "",
+            currency=account_doc.get("currency"))
     except ecommerce_netim.NetimError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
     return {"results": results}
@@ -25805,7 +25806,7 @@ async def domain_purchase(data: EcommerceDomainRequest, request: Request,
     order["owner_contact"] = owner_contact
     order["quote"] = ecommerce_netim.quote(
         domain, country, prices["registration"], settings,
-        renewal_cost=prices["renewal"] or None)
+        renewal_cost=prices["renewal"] or None, currency=account_doc.get("currency"))
     order["status"] = "pending_payment"
     order["cgv_clause"] = ecommerce_netim.CGV_CLAUSE
     await db.domain_orders.insert_one(dict(order))
@@ -25949,6 +25950,16 @@ async def admin_netim_ote_test(admin: User = Depends(require_superadmin)):
         return await ecommerce_netim.ote_test(client, domain=domain, contact=contact)
     except ecommerce_netim.NetimError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
+    # Mémorise les coordonnées sur le compte pour éviter toute ressaisie ultérieure.
+    acct_patch = {}
+    if not account_doc.get("address") and owner_contact.get("address1"):
+        acct_patch["address"] = owner_contact["address1"]
+    if not account_doc.get("postal_code") and owner_contact.get("zipCode"):
+        acct_patch["postal_code"] = owner_contact["zipCode"]
+    if not account_doc.get("city") and owner_contact.get("city"):
+        acct_patch["city"] = owner_contact["city"]
+    if acct_patch and account_doc.get("account_id"):
+        await db.business_accounts.update_one({"account_id": account_doc["account_id"]}, {"$set": acct_patch})
 
 
 async def get_denkma_account(user: User, request: Request, *, write: bool) -> Dict[str, Any]:

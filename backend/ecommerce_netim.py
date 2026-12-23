@@ -34,6 +34,64 @@ DEFAULT_NAMESERVERS = ("ns1.netim.net", "ns2.netim.net")
 EXTENSIONS = ("com", "fr", "sn", "com.sn", "net", "org", "shop")
 COUNTRIES = ("FR", "SN", "INTL")
 
+ZERO_DECIMAL_CURRENCIES = {
+    "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA",
+    "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF",
+}
+
+COUNTRY_CURRENCY_MAP = {
+    "SN": "XOF", "CI": "XOF", "ML": "XOF", "BF": "XOF", "NE": "XOF", "TG": "XOF", "BJ": "XOF", "GW": "XOF",
+    "CM": "XAF", "GA": "XAF", "CG": "XAF", "CF": "XAF", "TD": "XAF", "GQ": "XAF",
+    "GN": "GNF", "US": "USD", "GB": "GBP", "CA": "CAD", "CH": "CHF", "MA": "MAD", "TN": "TND",
+    "NG": "NGN", "GH": "GHS", "KE": "KES", "ZA": "ZAR", "BR": "BRL", "TR": "TRY", "IN": "INR",
+    "CN": "CNY", "PL": "PLN", "RO": "RON", "JP": "JPY", "AE": "AED", "SA": "SAR", "MX": "MXN",
+}
+
+# Taux de conversion depuis EUR (XOF/XAF à parité fixe 655.957).
+EUR_EXCHANGE_RATES = {
+    "EUR": 1.0,
+    "XOF": 655.957,
+    "XAF": 655.957,
+    "GNF": 9300.0,
+    "USD": 1.08,
+    "GBP": 0.85,
+    "CAD": 1.48,
+    "CHF": 0.95,
+    "MAD": 10.8,
+    "TND": 3.35,
+    "NGN": 1650.0,
+    "GHS": 16.5,
+    "KES": 140.0,
+    "ZAR": 19.5,
+    "BRL": 6.1,
+    "TRY": 37.0,
+    "INR": 91.0,
+    "CNY": 7.85,
+    "PLN": 4.3,
+    "RON": 4.97,
+    "JPY": 165.0,
+    "AED": 3.97,
+    "SAR": 4.05,
+    "MXN": 21.5,
+}
+
+
+def currency_for_country(country: Optional[str], explicit_currency: Optional[str] = None) -> str:
+    cur = (explicit_currency or "").strip().upper()
+    if cur and cur in EUR_EXCHANGE_RATES:
+        return cur
+    code = (country or "").strip().upper()[:2]
+    return COUNTRY_CURRENCY_MAP.get(code, "EUR")
+
+
+def convert_from_eur(amount_eur: float, target_currency: str) -> float:
+    cur = (target_currency or "EUR").strip().upper()
+    rate = EUR_EXCHANGE_RATES.get(cur, 1.0)
+    raw = Decimal(str(amount_eur)) * Decimal(str(rate))
+    if cur in ZERO_DECIMAL_CURRENCIES:
+        return float(int(raw.quantize(Decimal("1"), rounding=ROUND_HALF_UP)))
+    return float(raw.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
 
 def resolve_pricing_country(country: Optional[str]) -> str:
     """Associe FR/SN à leur grille dédiée et tout autre pays à INTL (sans repli silencieux vers FR)."""
@@ -105,20 +163,27 @@ def clean_domain(value: str) -> str:
 
 
 def quote(domain: str, country: str, registrar_cost: float, settings: Mapping[str, Any],
-          *, renewal_cost: Optional[float] = None) -> Dict[str, Any]:
-    """Prix transparent : coût registrar et frais de service séparés, renouvellement affiché."""
+          *, renewal_cost: Optional[float] = None, currency: Optional[str] = None) -> Dict[str, Any]:
+    """Prix transparent dans la devise du pays/compte : coût registrar et frais de service séparés."""
     ext = extension_of(domain)
     pricing_country = resolve_pricing_country(country)
     merchant_country = (country or "").strip().upper()[:2] or pricing_country
-    fee = float((settings["service_fees"].get(ext) or {}).get(pricing_country, 0.0))
-    cost = float(Decimal(str(registrar_cost)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
-    total = float(Decimal(str(cost + fee)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    target_currency = currency_for_country(merchant_country, explicit_currency=currency)
+    eur_fee = float((settings["service_fees"].get(ext) or {}).get(pricing_country, 0.0))
+    eur_cost = float(Decimal(str(registrar_cost)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    eur_total = float(Decimal(str(eur_cost + eur_fee)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    cost = convert_from_eur(eur_cost, target_currency)
+    fee = convert_from_eur(eur_fee, target_currency)
+    total = convert_from_eur(eur_total, target_currency)
     renewal = None
     if renewal_cost is not None:
-        renewal = float(Decimal(str(renewal_cost + fee)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+        eur_renewal = float(Decimal(str(renewal_cost + eur_fee)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+        renewal = convert_from_eur(eur_renewal, target_currency)
     return {
-        "domain": domain, "extension": ext, "country": merchant_country, "pricing_country": pricing_country, "currency": "EUR",
+        "domain": domain, "extension": ext, "country": merchant_country, "pricing_country": pricing_country,
+        "currency": target_currency,
         "registrar_cost": cost, "service_fee": fee, "total": total,
+        "eur_registrar_cost": eur_cost, "eur_service_fee": eur_fee, "eur_total": eur_total,
         "renewal_total": renewal, "duration_years": 1,
         "validation_required": ext == "sn",
     }
@@ -560,7 +625,7 @@ async def ote_test(client: NetimClient, *, domain: str,
 
 
 async def search(client: Optional[NetimClient], settings: Mapping[str, Any],
-                 name: str, country: str) -> List[Dict[str, Any]]:
+                 name: str, country: str, *, currency: Optional[str] = None) -> List[Dict[str, Any]]:
     """Recherche par extension ouverte pour le pays. Fermé : liste vide, aucun appel."""
     if not settings.get("enabled") or client is None:
         return []
@@ -580,7 +645,7 @@ async def search(client: Optional[NetimClient], settings: Mapping[str, Any],
         if available:
             prices = await client.price(domain)
             item["quote"] = quote(domain, country, prices["registration"], settings,
-                                  renewal_cost=prices["renewal"] or None)
+                                  renewal_cost=prices["renewal"] or None, currency=currency)
         results.append(item)
     return results
 
@@ -801,14 +866,53 @@ async def public_search(
             item["available"] = not taken
         return item
 
-    checked = await asyncio.gather(*(check_one(ext) for ext in ordered_exts))
+    checked = list(await asyncio.gather(*(check_one(ext) for ext in ordered_exts)))
+    # Si l'extension principale est déjà prise, proposer jusqu'à 2 alternatives réellement disponibles.
+    primary_taken = any(item["available"] is False for item in checked[:2])
+    suggestions: List[Dict[str, Any]] = []
+    if primary_taken and len(base) <= 50:
+        alt_ext = ordered_exts[0] if ordered_exts[0] != "sn" else "com"
+        alt_bases = [f"{base}-shop", f"{base}-store", f"mon-{base}"]
+        async def check_alt(alt_b: str) -> Optional[Dict[str, Any]]:
+            alt_domain = f"{alt_b}.{alt_ext}"
+            is_open = bool(settings.get("enabled") and (settings.get("opened") or {}).get(alt_ext, {}).get(pricing_country))
+            avail: Optional[bool] = None
+            q = None
+            if is_open and client is not None:
+                try:
+                    avail = await client.check(alt_domain)
+                    if avail:
+                        prices = await client.price(alt_domain)
+                        q = quote(alt_domain, country, prices["registration"], settings, renewal_cost=prices["renewal"] or None)
+                except Exception:
+                    avail = None
+            if avail is None:
+                taken = await _dns_domain_taken(alt_domain)
+                if taken is not None:
+                    avail = not taken
+            if avail is True:
+                return {
+                    "domain": alt_domain,
+                    "extension": alt_ext,
+                    "free": False,
+                    "suggestion": True,
+                    "purchasable": is_open and client is not None,
+                    "validation_required": alt_ext == "sn",
+                    "available": True,
+                    "quote": q,
+                }
+            return None
+        alt_results = await asyncio.gather(*(check_alt(b) for b in alt_bases))
+        suggestions = [r for r in alt_results if r is not None][:2]
+
     free_row = {
         "domain": f"{base}.stockman.pro",
         "extension": "stockman.pro",
         "free": True,
+        "suggestion": False,
         "purchasable": True,
         "validation_required": False,
         "available": True,
         "quote": None,
     }
-    return [free_row, *checked]
+    return [free_row, *checked, *suggestions]

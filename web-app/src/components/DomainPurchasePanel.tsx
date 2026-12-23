@@ -1,14 +1,42 @@
 'use client';
 
-// Achat de domaine : recherche, prix transparent (coût registrar + frais de
-// service séparés), renouvellement affiché, état bientôt disponible tant que
-// l'admin n'a pas ouvert la vente pour le pays du commerçant.
-import React, { useEffect, useState } from 'react';
+// Achat de domaine sans friction : reprise auto depuis la landing, recherche en
+// direct, récapitulatif titulaire 1-clic, suivi temps réel en 4 étapes.
+import React, { useCallback, useEffect, useState } from 'react';
 import { ecommerce as ecommerceApi, type DomainOwnerContact, type DomainPurchaseOrder, type DomainPurchaseResult, type DomainPurchaseStatus } from '../services/api';
 import { getActiveLocale } from '../services/i18n';
 
-const eur = (value: number | null | undefined) =>
-    value == null ? '—' : new Intl.NumberFormat(getActiveLocale(), { style: 'currency', currency: 'EUR' }).format(value);
+const ZERO_DECIMAL_CURRENCIES = new Set(['XOF', 'XAF', 'GNF', 'JPY', 'KRW', 'RWF', 'UGX', 'VND', 'MGA', 'BIF', 'DJF', 'KMF', 'PYG', 'VUV']);
+
+const formatDomainMoney = (value: number | null | undefined, currency?: string | null) => {
+    if (value == null) return '—';
+    const cur = (currency || 'EUR').toUpperCase();
+    const locale = getActiveLocale();
+    if (cur === 'XOF' || cur === 'XAF') {
+        return `${Math.round(value).toLocaleString(locale)} FCFA`;
+    }
+    try {
+        return new Intl.NumberFormat(locale, {
+            style: 'currency',
+            currency: cur,
+            maximumFractionDigits: ZERO_DECIMAL_CURRENCIES.has(cur) ? 0 : 2,
+        }).format(value);
+    } catch {
+        return `${ZERO_DECIMAL_CURRENCIES.has(cur) ? Math.round(value).toLocaleString(locale) : value.toFixed(2)} ${cur}`;
+    }
+};
+
+const ORDER_STATUS_META: Record<string, { label: string; tone: string; step: number }> = {
+    pending_payment: { label: 'Paiement en cours…', tone: 'text-amber-300 bg-amber-500/15 border-amber-500/30', step: 1 },
+    registering: { label: 'Enregistrement & configuration DNS…', tone: 'text-sky-300 bg-sky-500/15 border-sky-500/30', step: 2 },
+    registered: { label: 'Enregistré · En ligne', tone: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30', step: 4 },
+    validation_pending: { label: 'En attente de validation .sn', tone: 'text-amber-300 bg-amber-500/15 border-amber-500/30', step: 2 },
+    validation_rejected: { label: 'Validation .sn refusée', tone: 'text-rose-300 bg-rose-500/15 border-rose-500/30', step: 0 },
+    refunded: { label: 'Échec · Remboursé automatiquement', tone: 'text-rose-300 bg-rose-500/15 border-rose-500/30', step: 0 },
+    payment_failed: { label: 'Paiement non finalisé', tone: 'text-slate-300 bg-white/10 border-white/15', step: 0 },
+};
+
+const REQUIRED_CONTACT_FIELDS = ['firstName', 'lastName', 'email', 'phone', 'address1', 'zipCode', 'city'] as const;
 
 export default function DomainPurchasePanel({ onNotice }: {
     onNotice: (tone: 'success' | 'error', message: string) => void;
@@ -20,16 +48,33 @@ export default function DomainPurchasePanel({ onNotice }: {
     const [cgv, setCgv] = useState('');
     const [busy, setBusy] = useState(false);
     const [pendingDomain, setPendingDomain] = useState<string | null>(null);
+    const [editingContact, setEditingContact] = useState(false);
     const [contact, setContact] = useState<DomainOwnerContact>({
         firstName: '', lastName: '', bodyName: '', email: '', phone: '', address1: '', zipCode: '', city: '', country: 'FR',
     });
 
+    const isContactComplete = REQUIRED_CONTACT_FIELDS.every((f) => String(contact[f] || '').trim().length > 0);
+
+    const runSearch = useCallback(async (query: string) => {
+        const trimmed = query.trim();
+        if (!trimmed) return;
+        setBusy(true);
+        try {
+            const data = await ecommerceApi.searchDomainPurchase(trimmed);
+            setResults(data.results);
+            if (!data.results.length) onNotice('error', "La recherche de domaine n'est pas encore ouverte pour votre pays.");
+        } catch (error: any) {
+            onNotice('error', error?.message || 'Recherche impossible pour le moment.');
+        } finally { setBusy(false); }
+    }, [onNotice]);
+
     useEffect(() => {
+        let pendingFromLanding = '';
         if (typeof window !== 'undefined') {
             try {
-                const savedDomain = sessionStorage.getItem('stockman_pending_domain');
-                if (savedDomain) {
-                    setName(savedDomain);
+                pendingFromLanding = sessionStorage.getItem('stockman_pending_domain') || '';
+                if (pendingFromLanding) {
+                    setName(pendingFromLanding);
                     sessionStorage.removeItem('stockman_pending_domain');
                 }
             } catch {
@@ -41,36 +86,42 @@ export default function DomainPurchasePanel({ onNotice }: {
             if (data.default_contact) {
                 setContact((prev) => ({ ...prev, ...data.default_contact, country: data.default_contact?.country || data.country || prev.country }));
             }
+            if (pendingFromLanding && data.enabled) {
+                void runSearch(pendingFromLanding);
+            }
         }).catch(() => setStatus(null));
         ecommerceApi.domainPurchaseOrders().then((data) => { setOrders(data.orders); setCgv(data.cgv_clause); }).catch(() => undefined);
-    }, []);
+    }, [runSearch]);
+
+    // Rafraîchissement automatique tant qu'une commande est en cours de paiement ou d'enregistrement Netim.
+    const hasInFlightOrder = orders.some((o) => o.status === 'pending_payment' || o.status === 'registering');
+    useEffect(() => {
+        if (!hasInFlightOrder) return undefined;
+        const timer = window.setInterval(() => {
+            ecommerceApi.domainPurchaseOrders()
+                .then((data) => setOrders(data.orders))
+                .catch(() => undefined);
+        }, 4000);
+        return () => window.clearInterval(timer);
+    }, [hasInFlightOrder]);
 
     async function search(event: React.FormEvent) {
         event.preventDefault();
         if (!name.trim() || busy) return;
-        setBusy(true);
-        try {
-            const data = await ecommerceApi.searchDomainPurchase(name.trim());
-            setResults(data.results);
-            if (!data.results.length) onNotice('error', "La recherche de domaine n'est pas encore ouverte pour votre pays.");
-        } catch (error: any) {
-            onNotice('error', error?.message || 'Recherche impossible pour le moment.');
-        } finally { setBusy(false); }
+        await runSearch(name);
     }
 
     async function buy(domain: string, validationRequired?: boolean) {
         if (busy) return;
         if (!validationRequired && pendingDomain !== domain) {
             setPendingDomain(domain);
+            setEditingContact(!isContactComplete);
             return;
         }
-        if (!validationRequired) {
-            const missing = (['firstName', 'lastName', 'email', 'phone', 'address1', 'zipCode', 'city'] as const)
-                .filter((field) => !String(contact[field] || '').trim());
-            if (missing.length > 0) {
-                onNotice('error', 'Complétez toutes les coordonnées du titulaire (prénom, nom, e-mail, téléphone, adresse, code postal, ville) avant de payer.');
-                return;
-            }
+        if (!validationRequired && !isContactComplete) {
+            setEditingContact(true);
+            onNotice('error', 'Complétez toutes les coordonnées du titulaire (prénom, nom, e-mail, téléphone, adresse, code postal, ville) avant de payer.');
+            return;
         }
         setBusy(true);
         try {
@@ -93,13 +144,13 @@ export default function DomainPurchasePanel({ onNotice }: {
             <p className="text-sm font-black text-white">Pas encore de domaine ? Achetez le vôtre ici</p>
             {!status?.enabled ? (
                 <p className="mt-1 text-xs leading-5 text-slate-400">
-                    Bientôt disponible : recherche, prix transparent (coût du registrar et frais de service séparés),
+                    Bientôt disponible : recherche en direct, prix transparent (coût du registrar et frais de service séparés),
                     domaine à votre nom, branchement et HTTPS automatiques. En attendant, votre adresse Stockman gratuite reste active.
                 </p>
             ) : (
                 <>
                     <p className="mt-1 text-xs leading-5 text-slate-400">
-                        Domaine à votre nom, branchement et HTTPS automatiques. Le prix de renouvellement est affiché dès l'achat.
+                        Domaine enregistré à votre nom, DNS et HTTPS configurés automatiquement en 1 clic. Prix de renouvellement affiché dès l'achat.
                     </p>
                     <form onSubmit={(event) => void search(event)} className="mt-3 flex flex-col gap-3 sm:flex-row">
                         <input value={name} onChange={(event) => setName(event.target.value)}
@@ -113,18 +164,19 @@ export default function DomainPurchasePanel({ onNotice }: {
                     </form>
                     <div className="mt-3 space-y-2">
                         {results.map((result) => (
-                            <div key={result.domain} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-950/60 p-3">
+                            <div key={result.domain}
+                                className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 border-l-4 bg-slate-950/60 p-3 ${result.available ? 'border-l-emerald-500' : 'border-l-rose-500/80 opacity-80'}`}>
                                 <div>
                                     <p className="text-sm font-black text-white">{result.domain}</p>
                                     {result.available && result.quote ? (
                                         <p className="mt-1 text-xs leading-5 text-slate-400">
-                                            Coût registrar {eur(result.quote.registrar_cost)} + frais de service {eur(result.quote.service_fee)}
-                                            {' '}= <span className="font-black text-white">{eur(result.quote.total)} / an</span>
-                                            {result.quote.renewal_total != null && <> · renouvellement {eur(result.quote.renewal_total)} / an</>}
+                                            Coût registrar {formatDomainMoney(result.quote.registrar_cost, result.quote.currency)} + frais de service {formatDomainMoney(result.quote.service_fee, result.quote.currency)}
+                                            {' '}= <span className="font-black text-white">{formatDomainMoney(result.quote.total, result.quote.currency)} / an</span>
+                                            {result.quote.renewal_total != null && <> · renouvellement {formatDomainMoney(result.quote.renewal_total, result.quote.currency)} / an</>}
                                             {result.validation_required && <> · justificatif demandé, aucun paiement avant accord</>}
                                         </p>
                                     ) : (
-                                        <p className="mt-1 text-xs text-slate-400">Déjà pris</p>
+                                        <p className="mt-1 text-xs text-rose-300">Ce domaine n'est plus disponible.</p>
                                     )}
                                 </div>
                                 {result.available && (
@@ -139,20 +191,33 @@ export default function DomainPurchasePanel({ onNotice }: {
                     {pendingDomain && (
                         <div className="mt-3 space-y-3 rounded-2xl border border-primary/30 bg-slate-950/70 p-4">
                             <div className="flex items-center justify-between gap-2">
-                                <p className="text-xs font-black text-white">Coordonnées du titulaire pour {pendingDomain}</p>
-                                <button type="button" onClick={() => setPendingDomain(null)} className="text-xs font-bold text-slate-400 hover:text-white">Annuler</button>
+                                <p className="text-xs font-black text-white">Titulaire du domaine {pendingDomain}</p>
+                                <div className="flex items-center gap-3">
+                                    {isContactComplete && !editingContact && (
+                                        <button type="button" onClick={() => setEditingContact(true)} className="text-xs font-bold text-primary hover:underline">Modifier</button>
+                                    )}
+                                    <button type="button" onClick={() => setPendingDomain(null)} className="text-xs font-bold text-slate-400 hover:text-white">Annuler</button>
+                                </div>
                             </div>
-                            <p className="text-[11px] text-slate-400">Exigées par le registre (ICANN / AFNIC) pour enregistrer le domaine à votre nom.</p>
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                <input value={contact.firstName} onChange={(e) => setContact({ ...contact, firstName: e.target.value })} placeholder="Prénom *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
-                                <input value={contact.lastName} onChange={(e) => setContact({ ...contact, lastName: e.target.value })} placeholder="Nom *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
-                                <input value={contact.bodyName || ''} onChange={(e) => setContact({ ...contact, bodyName: e.target.value })} placeholder="Entreprise (optionnel)" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
-                                <input value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} placeholder="E-mail *" type="email" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
-                                <input value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} placeholder="Téléphone *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
-                                <input value={contact.address1} onChange={(e) => setContact({ ...contact, address1: e.target.value })} placeholder="Adresse postale *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
-                                <input value={contact.zipCode} onChange={(e) => setContact({ ...contact, zipCode: e.target.value })} placeholder="Code postal *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
-                                <input value={contact.city} onChange={(e) => setContact({ ...contact, city: e.target.value })} placeholder="Ville *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
-                            </div>
+                            {isContactComplete && !editingContact ? (
+                                <p className="text-xs text-slate-300">
+                                    {contact.firstName} {contact.lastName}{contact.bodyName ? ` (${contact.bodyName})` : ''} · {contact.email} · {contact.phone} · {contact.address1}, {contact.zipCode} {contact.city}
+                                </p>
+                            ) : (
+                                <>
+                                    <p className="text-[11px] text-slate-400">Exigées par le registre (ICANN / AFNIC) pour enregistrer le domaine à votre nom. Enregistrées sur votre compte pour ne plus les ressaisir.</p>
+                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                        <input value={contact.firstName} onChange={(e) => setContact({ ...contact, firstName: e.target.value })} placeholder="Prénom *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                        <input value={contact.lastName} onChange={(e) => setContact({ ...contact, lastName: e.target.value })} placeholder="Nom *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                        <input value={contact.bodyName || ''} onChange={(e) => setContact({ ...contact, bodyName: e.target.value })} placeholder="Entreprise (optionnel)" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                        <input value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} placeholder="E-mail *" type="email" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                        <input value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} placeholder="Téléphone *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                        <input value={contact.address1} onChange={(e) => setContact({ ...contact, address1: e.target.value })} placeholder="Adresse postale *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                        <input value={contact.zipCode} onChange={(e) => setContact({ ...contact, zipCode: e.target.value })} placeholder="Code postal *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                        <input value={contact.city} onChange={(e) => setContact({ ...contact, city: e.target.value })} placeholder="Ville *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                    </div>
+                                </>
+                            )}
                             <button type="button" disabled={busy} onClick={() => void buy(pendingDomain, false)}
                                 className="inline-flex min-h-10 items-center rounded-xl bg-primary px-5 text-xs font-black text-white disabled:opacity-50">
                                 {busy ? 'Ouverture du paiement...' : `Payer et enregistrer ${pendingDomain}`}
@@ -164,22 +229,46 @@ export default function DomainPurchasePanel({ onNotice }: {
             {orders.length > 0 && (
                 <div className="mt-4 space-y-2">
                     <p className="text-sm font-black text-white">Vos domaines achetés</p>
-                    {orders.map((order) => (
-                        <div key={order.order_id} className="rounded-2xl border border-white/10 bg-slate-950/60 p-3 text-xs leading-5 text-slate-300">
-                            <span className="font-black text-white">{order.domain}</span> · {order.status}
-                            {order.expires_at && <> · expire le {new Date(order.expires_at).toLocaleDateString('fr-FR')}</>}
-                            {!!order.reminders_due?.length && <> · renouvellement à prévoir</>}
-                            {order.invoice?.number && <> · facture {order.invoice.number} : {eur(order.invoice.total)}</>}
-                        </div>
-                    ))}
+                    {orders.map((order) => {
+                        const meta = ORDER_STATUS_META[order.status] || { label: order.status, tone: 'text-slate-300 bg-white/10 border-white/15', step: 0 };
+                        return (
+                            <div key={order.order_id} className="rounded-2xl border border-white/10 bg-slate-950/60 p-3 text-xs leading-5 text-slate-300">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="font-black text-white">{order.domain}</span>
+                                        <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${meta.tone}`}>
+                                            {meta.label}
+                                        </span>
+                                    </div>
+                                    {order.status === 'registered' && (
+                                        <a href={`https://${order.domain}`} target="_blank" rel="noopener noreferrer"
+                                            className="font-bold text-primary hover:underline">
+                                            Ouvrir le site →
+                                        </a>
+                                    )}
+                                </div>
+                                {meta.step > 0 && meta.step < 4 && (
+                                    <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-400">
+                                        <span className={meta.step >= 1 ? 'font-bold text-emerald-400' : ''}>1. Paiement</span>
+                                        <span>→</span>
+                                        <span className={meta.step >= 2 ? 'font-bold text-sky-400' : ''}>2. Enregistrement</span>
+                                        <span>→</span>
+                                        <span className={meta.step >= 3 ? 'font-bold text-sky-400' : ''}>3. DNS & HTTPS</span>
+                                        <span>→</span>
+                                        <span>4. En ligne</span>
+                                    </div>
+                                )}
+                                <p className="mt-1 text-slate-400">
+                                    {order.expires_at && <>Expire le {new Date(order.expires_at).toLocaleDateString(getActiveLocale())}</>}
+                                    {!!order.reminders_due?.length && <> · renouvellement à prévoir</>}
+                                    {order.invoice?.number && <> · facture {order.invoice.number} : {formatDomainMoney(order.invoice.total, order.quote?.currency)}</>}
+                                </p>
+                            </div>
+                        );
+                    })}
                 </div>
             )}
-            {cgv && (
-                <details className="mt-3">
-                    <summary className="cursor-pointer text-xs font-bold text-slate-300">Conditions d'achat de domaine</summary>
-                    <p className="mt-2 text-xs leading-5 text-slate-400">{cgv}</p>
-                </details>
-            )}
+            {cgv && <p className="mt-3 text-[11px] leading-4 text-slate-400">{cgv}</p>}
         </div>
     );
 }

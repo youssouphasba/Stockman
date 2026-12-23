@@ -18,11 +18,17 @@ class IntlRegressionTests(unittest.TestCase):
         # CI must NOT silently inherit FR=True
         with self.assertRaises(ecommerce_netim.NetimError):
             ecommerce_netim.guard_open(settings, "maboutique.com", "CI")
-        # Quote preserves real merchant country while using INTL fee
+        # Quote preserves real merchant country while using INTL fee and local currency (CI -> XOF)
         q = ecommerce_netim.quote("maboutique.com", "CI", 10.0, settings)
         self.assertEqual(q["country"], "CI")
         self.assertEqual(q["pricing_country"], "INTL")
-        self.assertEqual(q["service_fee"], 7.0)
+        self.assertEqual(q["currency"], "XOF")
+        self.assertEqual(q["eur_service_fee"], 7.0)
+        self.assertEqual(q["total"], round(17.0 * 655.957))
+        # SN -> XOF, FR -> EUR, US -> USD
+        self.assertEqual(ecommerce_netim.quote("maboutique.com", "SN", 10.0, settings)["currency"], "XOF")
+        self.assertEqual(ecommerce_netim.quote("maboutique.com", "FR", 10.0, settings)["currency"], "EUR")
+        self.assertEqual(ecommerce_netim.quote("maboutique.com", "US", 10.0, settings)["currency"], "USD")
 
     def test_promotions_currency_mismatch_rejected(self):
         promos = ecommerce_promotions.normalize_promotions([
