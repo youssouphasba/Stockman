@@ -221,8 +221,18 @@ class NetimClient:
 
     async def _call(self, method: str, path: str, *, body: Optional[Dict[str, Any]] = None) -> Any:
         token = await self._session_id()
-        return await self._raw(method, path, body=body,
-                               headers={"Authorization": f"Bearer {token}"})
+        try:
+            return await self._raw(method, path, body=body,
+                                   headers={"Authorization": f"Bearer {token}"})
+        except NetimError as exc:
+            # Si la session Netim a expiré (401 côté Netim), on réouvre une session
+            # une seule fois pour les lectures (jamais de replay sur les écritures).
+            if method == "GET" and "401" in exc.message:
+                self._session = None
+                token = await self._session_id()
+                return await self._raw(method, path, body=body,
+                                       headers={"Authorization": f"Bearer {token}"})
+            raise
 
     async def check(self, domain: str) -> bool:
         data = await self._call("GET", f"/domain/{domain}/check/")
@@ -278,6 +288,122 @@ class NetimClient:
 
     async def renew(self, domain: str, *, duration: int = 1) -> Any:
         return await self._call("PATCH", f"/domain/{domain}/renew/", body={"duration": duration})
+
+    async def create_dns_record(
+        self,
+        domain: str,
+        *,
+        subdomain: str,
+        record_type: str,
+        value: str,
+        ttl: int = 3600,
+    ) -> Any:
+        """Crée un enregistrement DNS dans la zone Netim du domaine."""
+        sub = "" if subdomain in ("@", "", None) else str(subdomain).strip().rstrip(".")
+        rtype = str(record_type or "").strip().upper()
+        val = str(value or "").strip()
+        if rtype == "CNAME" and val and not val.endswith("."):
+            val = val + "."
+        body = {
+            "subdomain": sub,
+            "type": rtype,
+            "value": val,
+            "options": {
+                "service": "",
+                "protocol": "",
+                "ttl": int(ttl),
+                "priority": 0,
+                "weight": 0,
+                "port": 0,
+            },
+        }
+        return await self._call("POST", f"/domain/{domain}/zone/", body=body)
+
+    async def configure_stockman_dns(
+        self, domain: str, records: List[Mapping[str, Any]]
+    ) -> Dict[str, Any]:
+        """Applique les enregistrements DNS attendus par Stockman dans la zone Netim."""
+        applied: List[Dict[str, str]] = []
+        errors: List[str] = []
+        for rec in records or []:
+            rtype = str(rec.get("type") or "").strip().upper()
+            name = str(rec.get("name") or "@").strip()
+            val = str(rec.get("value") or "").strip()
+            if rtype not in ("A", "AAAA", "CNAME", "TXT") or not val:
+                continue
+            try:
+                await self.create_dns_record(
+                    domain, subdomain=name, record_type=rtype, value=val
+                )
+                applied.append({"type": rtype, "name": name, "value": val})
+            except Exception as exc:
+                errors.append(f"{rtype} {name}: {getattr(exc, 'message', str(exc))[:200]}")
+        return {"ok": bool(applied) and not errors, "applied": applied, "errors": errors}
+
+
+def add_years_safe(dt: datetime, years: int = 1) -> datetime:
+    """Ajoute `years` années sans lever ValueError le 29 février."""
+    try:
+        return dt.replace(year=dt.year + years)
+    except ValueError:
+        return dt.replace(year=dt.year + years, day=28)
+
+
+def split_full_name(full_name: str) -> tuple[str, str]:
+    parts = [p for p in str(full_name or "").strip().split() if p]
+    if not parts:
+        return "", ""
+    if len(parts) == 1:
+        return parts[0], parts[0]
+    return parts[0], " ".join(parts[1:])
+
+
+def validate_owner_contact(
+    contact: Optional[Mapping[str, Any]],
+    *,
+    owner_doc: Optional[Mapping[str, Any]] = None,
+    account_doc: Optional[Mapping[str, Any]] = None,
+    country: str = "FR",
+) -> Dict[str, Any]:
+    """Fusionne et valide les coordonnées titulaires requises par Netim/ICANN/AFNIC avant paiement."""
+    raw = dict(contact or {})
+    owner_doc = owner_doc or {}
+    account_doc = account_doc or {}
+    fallback_first, fallback_last = split_full_name(str(owner_doc.get("name") or ""))
+    merged = {
+        "firstName": raw.get("firstName") or raw.get("first_name") or owner_doc.get("first_name") or fallback_first,
+        "lastName": raw.get("lastName") or raw.get("last_name") or owner_doc.get("last_name") or fallback_last,
+        "bodyName": raw.get("bodyName") or raw.get("business_name") or account_doc.get("business_name") or "",
+        "email": raw.get("email") or owner_doc.get("email") or "",
+        "phone": raw.get("phone") or owner_doc.get("phone") or "",
+        "address1": raw.get("address1") or raw.get("address") or account_doc.get("address") or account_doc.get("ecommerce_contact_address") or "",
+        "zipCode": raw.get("zipCode") or raw.get("postal_code") or account_doc.get("postal_code") or "",
+        "city": raw.get("city") or account_doc.get("city") or "",
+        "country": raw.get("country") or country or "FR",
+        "companyNumber": raw.get("companyNumber") or raw.get("company_number") or "",
+    }
+    normalized = normalize_contact(merged)
+    missing_labels = []
+    required = [
+        ("firstName", "prénom"),
+        ("lastName", "nom"),
+        ("email", "e-mail"),
+        ("phone", "téléphone"),
+        ("address1", "adresse"),
+        ("zipCode", "code postal"),
+        ("city", "ville"),
+    ]
+    for key, label in required:
+        if not str(normalized.get(key) or "").strip():
+            missing_labels.append(label)
+    if missing_labels:
+        raise NetimError(
+            400,
+            "incomplete_contact",
+            "Renseignez les coordonnées du titulaire avant le paiement : "
+            + ", ".join(missing_labels) + ".",
+        )
+    return normalized
 
 
 def normalize_contact(contact: Mapping[str, Any]) -> Dict[str, Any]:

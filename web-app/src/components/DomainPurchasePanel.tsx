@@ -4,7 +4,7 @@
 // service séparés), renouvellement affiché, état bientôt disponible tant que
 // l'admin n'a pas ouvert la vente pour le pays du commerçant.
 import React, { useEffect, useState } from 'react';
-import { ecommerce as ecommerceApi, type DomainPurchaseOrder, type DomainPurchaseResult, type DomainPurchaseStatus } from '../services/api';
+import { ecommerce as ecommerceApi, type DomainOwnerContact, type DomainPurchaseOrder, type DomainPurchaseResult, type DomainPurchaseStatus } from '../services/api';
 
 const eur = (value: number | null | undefined) =>
     value == null ? '—' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(value);
@@ -18,9 +18,18 @@ export default function DomainPurchasePanel({ onNotice }: {
     const [orders, setOrders] = useState<DomainPurchaseOrder[]>([]);
     const [cgv, setCgv] = useState('');
     const [busy, setBusy] = useState(false);
+    const [pendingDomain, setPendingDomain] = useState<string | null>(null);
+    const [contact, setContact] = useState<DomainOwnerContact>({
+        firstName: '', lastName: '', bodyName: '', email: '', phone: '', address1: '', zipCode: '', city: '', country: 'FR',
+    });
 
     useEffect(() => {
-        ecommerceApi.domainPurchaseStatus().then(setStatus).catch(() => setStatus(null));
+        ecommerceApi.domainPurchaseStatus().then((data) => {
+            setStatus(data);
+            if (data.default_contact) {
+                setContact((prev) => ({ ...prev, ...data.default_contact, country: data.default_contact?.country || data.country || prev.country }));
+            }
+        }).catch(() => setStatus(null));
         ecommerceApi.domainPurchaseOrders().then((data) => { setOrders(data.orders); setCgv(data.cgv_clause); }).catch(() => undefined);
     }, []);
 
@@ -37,15 +46,28 @@ export default function DomainPurchasePanel({ onNotice }: {
         } finally { setBusy(false); }
     }
 
-    async function buy(domain: string) {
+    async function buy(domain: string, validationRequired?: boolean) {
         if (busy) return;
+        if (!validationRequired && pendingDomain !== domain) {
+            setPendingDomain(domain);
+            return;
+        }
+        if (!validationRequired) {
+            const missing = (['firstName', 'lastName', 'email', 'phone', 'address1', 'zipCode', 'city'] as const)
+                .filter((field) => !String(contact[field] || '').trim());
+            if (missing.length > 0) {
+                onNotice('error', 'Complétez toutes les coordonnées du titulaire (prénom, nom, e-mail, téléphone, adresse, code postal, ville) avant de payer.');
+                return;
+            }
+        }
         setBusy(true);
         try {
-            const order = await ecommerceApi.purchaseDomain(domain);
+            const order = await ecommerceApi.purchaseDomain(domain, validationRequired ? undefined : contact);
             if (order.checkout_url) {
                 window.location.href = order.checkout_url;
                 return;
             }
+            setPendingDomain(null);
             onNotice('success', order.message || 'Demande envoyée en validation, aucun paiement prélevé.');
             const data = await ecommerceApi.domainPurchaseOrders();
             setOrders(data.orders);
@@ -94,14 +116,37 @@ export default function DomainPurchasePanel({ onNotice }: {
                                     )}
                                 </div>
                                 {result.available && (
-                                    <button type="button" disabled={busy} onClick={() => void buy(result.domain)}
+                                    <button type="button" disabled={busy} onClick={() => void buy(result.domain, result.validation_required)}
                                         className="inline-flex min-h-10 items-center rounded-xl bg-primary px-4 text-xs font-black text-white disabled:opacity-50">
-                                        {result.validation_required ? 'Demander la validation' : 'Acheter'}
+                                        {result.validation_required ? 'Demander la validation' : pendingDomain === result.domain ? 'Confirmer ci-dessous' : 'Acheter'}
                                     </button>
                                 )}
                             </div>
                         ))}
                     </div>
+                    {pendingDomain && (
+                        <div className="mt-3 space-y-3 rounded-2xl border border-primary/30 bg-slate-950/70 p-4">
+                            <div className="flex items-center justify-between gap-2">
+                                <p className="text-xs font-black text-white">Coordonnées du titulaire pour {pendingDomain}</p>
+                                <button type="button" onClick={() => setPendingDomain(null)} className="text-xs font-bold text-slate-400 hover:text-white">Annuler</button>
+                            </div>
+                            <p className="text-[11px] text-slate-400">Exigées par le registre (ICANN / AFNIC) pour enregistrer le domaine à votre nom.</p>
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <input value={contact.firstName} onChange={(e) => setContact({ ...contact, firstName: e.target.value })} placeholder="Prénom *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                <input value={contact.lastName} onChange={(e) => setContact({ ...contact, lastName: e.target.value })} placeholder="Nom *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                <input value={contact.bodyName || ''} onChange={(e) => setContact({ ...contact, bodyName: e.target.value })} placeholder="Entreprise (optionnel)" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                <input value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} placeholder="E-mail *" type="email" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                <input value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} placeholder="Téléphone *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                <input value={contact.address1} onChange={(e) => setContact({ ...contact, address1: e.target.value })} placeholder="Adresse postale *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                <input value={contact.zipCode} onChange={(e) => setContact({ ...contact, zipCode: e.target.value })} placeholder="Code postal *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                                <input value={contact.city} onChange={(e) => setContact({ ...contact, city: e.target.value })} placeholder="Ville *" className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white outline-none focus:border-primary/50" />
+                            </div>
+                            <button type="button" disabled={busy} onClick={() => void buy(pendingDomain, false)}
+                                className="inline-flex min-h-10 items-center rounded-xl bg-primary px-5 text-xs font-black text-white disabled:opacity-50">
+                                {busy ? 'Ouverture du paiement...' : `Payer et enregistrer ${pendingDomain}`}
+                            </button>
+                        </div>
+                    )}
                 </>
             )}
             {orders.length > 0 && (

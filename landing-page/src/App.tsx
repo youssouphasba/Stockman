@@ -87,6 +87,7 @@ function App() {
               path="/settings"
               element={<FeaturePage featureKey="settings" icon="Reglages" screenshot="/assets/screenshots/settings-support-security.jpg" galleryKeys={["team", "notifications", "security", "guide"]} />}
             />
+            <Route path="*" element={<NewLanding page="not-found" />} />
           </Routes>
         </Router>
       </div>

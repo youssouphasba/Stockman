@@ -356,3 +356,48 @@ class OteTestTests(unittest.TestCase):
 
         with self.assertRaises(NetimError):
             run(ote_test(FakeProd(), domain="stockman-test-1234.fr", contact={}))
+
+    def test_validate_owner_contact_rejects_incomplete_and_splits_name(self):
+        from ecommerce_netim import validate_owner_contact
+
+        with self.assertRaises(NetimError) as ctx:
+            validate_owner_contact({}, owner_doc={"name": "Awa Diallo", "email": "awa@example.com"}, country="SN")
+        self.assertEqual(ctx.exception.code, "incomplete_contact")
+        self.assertIn("adresse", ctx.exception.message)
+
+        ok = validate_owner_contact(
+            {"address1": "12 Rue Carnot", "zipCode": "10000", "city": "Dakar"},
+            owner_doc={"name": "Awa Diallo", "email": "awa@example.com", "phone": "771234567"},
+            country="SN",
+        )
+        self.assertEqual(ok["firstName"], "Awa")
+        self.assertEqual(ok["lastName"], "Diallo")
+        self.assertEqual(ok["phone"], "+221 771234567")
+
+    def test_add_years_safe_handles_leap_day(self):
+        from datetime import datetime, timezone
+        from ecommerce_netim import add_years_safe
+
+        leap = datetime(2028, 2, 29, 12, 0, tzinfo=timezone.utc)
+        nxt = add_years_safe(leap, 1)
+        self.assertEqual((nxt.year, nxt.month, nxt.day), (2029, 2, 28))
+
+    def test_configure_stockman_dns_calls_zone_endpoint(self):
+        calls = []
+
+        class FakeDnsClient(NetimClient):
+            async def _call(self, method, path, *, body=None):
+                calls.append((method, path, body))
+                return {"status": "ok"}
+
+        client = FakeDnsClient("RES", "pwd", environment="ote")
+        res = run(client.configure_stockman_dns("maboutique.fr", [
+            {"type": "A", "name": "@", "value": "76.76.21.21"},
+            {"type": "CNAME", "name": "www", "value": "cname.vercel-dns.com"},
+        ]))
+        self.assertTrue(res["ok"])
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0][1], "/domain/maboutique.fr/zone/")
+        self.assertEqual(calls[0][2]["subdomain"], "")
+        self.assertEqual(calls[1][2]["subdomain"], "www")
+        self.assertEqual(calls[1][2]["value"], "cname.vercel-dns.com.")

@@ -1987,6 +1987,7 @@ class EcommerceSiteUpdate(BaseModel):
 
 class EcommerceDomainRequest(BaseModel):
     domain: str = Field(min_length=1, max_length=255)
+    contact: Optional[Dict[str, Any]] = None
 
 
 class DomainPurchaseSearchRequest(BaseModel):
@@ -10666,28 +10667,33 @@ async def stripe_webhook(request: Request):
     obj = event["data"]["object"]
 
     if event_type == "checkout.session.completed" and (obj.get("metadata") or {}).get("kind") == "domain_purchase":
-        # Paiement domaine confirmé : enregistrement Netim au nom du commerçant,
-        # remboursement automatique sur le moyen d'origine si l'enregistrement échoue.
-        order = await db.domain_orders.find_one(
-            {"order_id": obj["metadata"].get("order_id")}, {"_id": 0})
-        if order and order.get("status") == "pending_payment":
+        # Verrou atomique : un seul webhook peut passer la commande de pending_payment à registering,
+        # empêchant tout double enregistrement Netim ou remboursement abusif sur livraison concurrente.
+        now_claim = datetime.now(timezone.utc)
+        payment_intent = obj.get("payment_intent")
+        order = await db.domain_orders.find_one_and_update(
+            {"order_id": obj["metadata"].get("order_id"), "status": "pending_payment"},
+            {"$set": {"status": "registering", "registering_at": now_claim, "payment_intent": payment_intent}},
+            return_document=ReturnDocument.BEFORE,
+        )
+        if order:
             settings = await netim_settings()
             client = ecommerce_netim.NetimClient.from_env()
             account_doc = await db.business_accounts.find_one(
                 {"account_id": order.get("account_id")}, {"_id": 0}) or {}
             owner_doc = await db.users.find_one(
                 {"user_id": order.get("owner_user_id")}, {"_id": 0}) or {}
-            contact = {
-                "firstName": owner_doc.get("first_name") or account_doc.get("business_name") or "Client",
-                "lastName": owner_doc.get("last_name") or "Stockman",
+            contact = order.get("owner_contact") or ecommerce_netim.normalize_contact({
+                "firstName": owner_doc.get("first_name") or ecommerce_netim.split_full_name(owner_doc.get("name") or "")[0] or "Client",
+                "lastName": owner_doc.get("last_name") or ecommerce_netim.split_full_name(owner_doc.get("name") or "")[1] or "Stockman",
+                "bodyName": account_doc.get("business_name") or "",
                 "email": owner_doc.get("email") or "",
-                "address1": account_doc.get("address") or "",
+                "address1": account_doc.get("address") or account_doc.get("ecommerce_contact_address") or "",
                 "city": account_doc.get("city") or "",
                 "zipCode": account_doc.get("postal_code") or "",
                 "country": order.get("country") or "FR",
                 "phone": owner_doc.get("phone") or "",
-            }
-            payment_intent = obj.get("payment_intent")
+            })
             async def _capture(_offer):
                 return payment_intent
             async def _refund(ref, _offer):
@@ -10701,21 +10707,30 @@ async def stripe_webhook(request: Request):
                     country=order.get("country") or "FR", contact=contact,
                     capture_payment=_capture, refund_payment=_refund)
                 now = datetime.now(timezone.utc)
+                dns_result = {"ok": False, "applied": [], "errors": []}
+                try:
+                    await ecommerce_domain_service.connect(account_doc, order["domain"])
+                    refreshed_account = await db.business_accounts.find_one(
+                        {"account_id": order.get("account_id")}, {"_id": 0}) or account_doc
+                    expected_dns = refreshed_account.get("ecommerce_domain_records") or []
+                    if expected_dns:
+                        dns_result = await client.configure_stockman_dns(order["domain"], expected_dns)
+                except Exception as exc:
+                    logger.warning(f"Domain connect/DNS after purchase failed {order['domain']}: {exc}")
                 await db.domain_orders.update_one(
                     {"order_id": order["order_id"]},
                     {"$set": {"status": "registered", "registered_at": now,
-                              "expires_at": now.replace(year=now.year + 1),
+                              "expires_at": ecommerce_netim.add_years_safe(now, 1),
                               "invoice_number": f"DOM-{now:%Y%m%d}-{order['order_id'][-6:].upper()}",
-                              "owner_contact_id": result.get("owner_contact_id")}})
-                try:
-                    await ecommerce_domain_service.connect(account_doc, order["domain"])
-                except Exception as exc:
-                    logger.warning(f"Domain connect after purchase failed {order['domain']}: {exc}")
+                              "owner_contact_id": result.get("owner_contact_id"),
+                              "dns_configured": bool(dns_result.get("ok")),
+                              "dns_applied": dns_result.get("applied") or [],
+                              "dns_errors": dns_result.get("errors") or []}})
             except Exception as exc:
                 logger.error(f"Domain purchase fulfilment failed {order.get('order_id')}: {exc}")
                 await db.domain_orders.update_one(
                     {"order_id": order["order_id"]},
-                    {"$set": {"status": "registration_failed_refunded"}})
+                    {"$set": {"status": "registration_failed_refunded", "error": str(exc)[:400]}})
         return {"received": True}
 
     if event_type == "checkout.session.completed":
@@ -25645,8 +25660,22 @@ async def domain_purchase_status(request: Request, user: User = Depends(require_
     country = account_doc.get("country_code") or "FR"
     opened = [ext for ext in ecommerce_netim.EXTENSIONS
               if settings["enabled"] and settings["opened"][ext].get(country)]
+    owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0}) or {}
+    first_fallback, last_fallback = ecommerce_netim.split_full_name(owner_doc.get("name") or "")
+    default_contact = {
+        "firstName": owner_doc.get("first_name") or first_fallback,
+        "lastName": owner_doc.get("last_name") or last_fallback,
+        "bodyName": account_doc.get("business_name") or "",
+        "email": owner_doc.get("email") or "",
+        "phone": owner_doc.get("phone") or "",
+        "address1": account_doc.get("address") or account_doc.get("ecommerce_contact_address") or "",
+        "zipCode": account_doc.get("postal_code") or "",
+        "city": account_doc.get("city") or "",
+        "country": country,
+    }
     return {"enabled": bool(opened), "extensions": opened, "country": country,
-            "message": None if opened else "L'achat de domaine arrive bientôt. Votre adresse Stockman gratuite reste active."}
+            "message": None if opened else "L'achat de domaine arrive bientôt. Votre adresse Stockman gratuite reste active.",
+            "default_contact": default_contact}
 
 
 @api_router.post("/ecommerce/site/domain/purchase/search")
@@ -25708,13 +25737,20 @@ async def domain_purchase(data: EcommerceDomainRequest, request: Request,
         prices = await client.price(domain)
     except ecommerce_netim.NetimError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
+    owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0}) or {}
+    try:
+        owner_contact = ecommerce_netim.validate_owner_contact(
+            data.contact, owner_doc=owner_doc, account_doc=account_doc, country=country
+        )
+    except ecommerce_netim.NetimError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    order["owner_contact"] = owner_contact
     order["quote"] = ecommerce_netim.quote(
         domain, country, prices["registration"], settings,
         renewal_cost=prices["renewal"] or None)
     order["status"] = "pending_payment"
     order["cgv_clause"] = ecommerce_netim.CGV_CLAUSE
     await db.domain_orders.insert_one(dict(order))
-    owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0}) or {}
     try:
         session = await create_domain_stripe_session(
             {**owner_doc, "account_id": account_doc.get("account_id")}, order)
@@ -25785,7 +25821,7 @@ async def domain_connect_auto(data: EcommerceDomainRequest, request: Request,
 
 
 @api_router.get("/admin/domains/netim/orders")
-async def admin_domain_orders(admin: User = Depends(require_admin_access)):
+async def admin_domain_orders(admin: User = Depends(require_superadmin)):
     orders = await db.domain_orders.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
     return {"orders": [_public_domain_order(o) for o in orders],
             "validation_queue": [_public_domain_order(o) for o in orders
@@ -25797,7 +25833,7 @@ async def admin_domain_orders(admin: User = Depends(require_admin_access)):
 
 @api_router.post("/admin/domains/netim/orders/{order_id}/validation")
 async def admin_domain_validation(order_id: str, data: Dict[str, Any],
-                                  admin: User = Depends(require_admin_access)):
+                                  admin: User = Depends(require_superadmin)):
     """File .sn : accord ou refus admin, aucun paiement déclenché ici."""
     decision = "approved" if data.get("approved") else "rejected"
     result = await db.domain_orders.update_one(
@@ -25811,7 +25847,7 @@ async def admin_domain_validation(order_id: str, data: Dict[str, Any],
 
 
 @api_router.get("/admin/domains/netim")
-async def admin_netim_settings(admin: User = Depends(require_admin_access)):
+async def admin_netim_settings(admin: User = Depends(require_superadmin)):
     settings = await netim_settings()
     return {**settings, "configured": ecommerce_netim.NetimClient.from_env() is not None,
             "environment": (os.environ.get("NETIM_ENVIRONMENT") or "ote")}
@@ -25819,7 +25855,7 @@ async def admin_netim_settings(admin: User = Depends(require_admin_access)):
 
 @api_router.put("/admin/domains/netim")
 async def admin_netim_settings_update(data: AdminNetimSettingsUpdate,
-                                      admin: User = Depends(require_admin_access)):
+                                      admin: User = Depends(require_superadmin)):
     settings = ecommerce_netim.normalize_settings(data.dict())
     await db.platform_settings.update_one(
         {"key": "netim_domains"},
@@ -25830,7 +25866,7 @@ async def admin_netim_settings_update(data: AdminNetimSettingsUpdate,
 
 
 @api_router.post("/admin/domains/netim/ote-test")
-async def admin_netim_ote_test(admin: User = Depends(require_admin_access)):
+async def admin_netim_ote_test(admin: User = Depends(require_superadmin)):
     """Test d'achat complet en OT&E Netim, argent fictif.
 
     Refusé hors environnement OT&E. Ne touche ni à l'interrupteur de vente,

@@ -2258,7 +2258,8 @@ export const products = {
 
 export type DomainPurchaseQuote = { domain: string; extension: string; currency: string; registrar_cost: number; service_fee: number; total: number; renewal_total: number | null; validation_required: boolean };
 export type DomainPurchaseResult = { domain: string; extension: string; available: boolean; validation_required: boolean; quote?: DomainPurchaseQuote };
-export type DomainPurchaseStatus = { enabled: boolean; extensions: string[]; country: string; message: string | null };
+export type DomainOwnerContact = { firstName: string; lastName: string; bodyName?: string; email: string; phone: string; address1: string; zipCode: string; city: string; country?: string };
+export type DomainPurchaseStatus = { enabled: boolean; extensions: string[]; country: string; message: string | null; default_contact?: DomainOwnerContact };
 export type DomainPurchaseOrder = { status: string; order_id: string; domain?: string; quote?: DomainPurchaseQuote; checkout_url?: string; message?: string; cgv_clause?: string; expires_at?: string | null; reminders_due?: number[]; invoice?: { number: string | null; lines: Array<{ label: string; amount: number | null }>; total: number | null; renewal_total: number | null } };
 export type AdminNetimSettings = { enabled: boolean; opened: Record<string, Record<string, boolean>>; service_fees: Record<string, Record<string, number>>; low_balance_threshold: number; currency?: string; configured?: boolean; environment?: string };
 export type DomainConnectAuto = { domain: string; domain_connect_detected: boolean; automatic: boolean; connect_url: string | null; message: string };
@@ -2573,8 +2574,8 @@ export const ecommerce = {
         request<DomainPurchaseStatus>('/ecommerce/site/domain/purchase'),
     searchDomainPurchase: (name: string) =>
         request<{ results: DomainPurchaseResult[] }>('/ecommerce/site/domain/purchase/search', { method: 'POST', body: { name } }),
-    purchaseDomain: (domain: string) =>
-        request<DomainPurchaseOrder>('/ecommerce/site/domain/purchase', { method: 'POST', body: { domain } }),
+    purchaseDomain: (domain: string, contact?: DomainOwnerContact) =>
+        request<DomainPurchaseOrder>('/ecommerce/site/domain/purchase', { method: 'POST', body: contact ? { domain, contact } : { domain } }),
     domainPurchaseOrders: () =>
         request<{ orders: DomainPurchaseOrder[]; cgv_clause: string }>('/ecommerce/site/domain/purchase/orders'),
     connectDomainAuto: (domain: string) =>

@@ -3,7 +3,7 @@ import { Linking, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
-import { ecommerce, type DomainPurchaseOrder, type DomainPurchaseResult, type DomainPurchaseStatus } from '../services/api';
+import { ecommerce, type DomainOwnerContact, type DomainPurchaseOrder, type DomainPurchaseResult, type DomainPurchaseStatus } from '../services/api';
 import { useTranslation } from 'react-i18next';
 
 const eur = (value: number | null | undefined) =>
@@ -22,9 +22,18 @@ export default function DomainPurchaseCard({ styles, onFeedback }: {
   const [results, setResults] = useState<DomainPurchaseResult[]>([]);
   const [orders, setOrders] = useState<DomainPurchaseOrder[]>([]);
   const [busy, setBusy] = useState(false);
+  const [pendingDomain, setPendingDomain] = useState<string | null>(null);
+  const [contact, setContact] = useState<DomainOwnerContact>({
+    firstName: '', lastName: '', bodyName: '', email: '', phone: '', address1: '', zipCode: '', city: '', country: 'FR',
+  });
 
   useEffect(() => {
-    ecommerce.domainPurchaseStatus().then(setStatus).catch(() => setStatus(null));
+    ecommerce.domainPurchaseStatus().then((data) => {
+      setStatus(data);
+      if (data.default_contact) {
+        setContact((prev) => ({ ...prev, ...data.default_contact, country: data.default_contact?.country || data.country || prev.country }));
+      }
+    }).catch(() => setStatus(null));
     ecommerce.domainPurchaseOrders().then((data) => setOrders(data.orders)).catch(() => undefined);
   }, []);
 
@@ -40,15 +49,28 @@ export default function DomainPurchaseCard({ styles, onFeedback }: {
     } finally { setBusy(false); }
   }
 
-  async function buy(domain: string) {
+  async function buy(domain: string, validationRequired?: boolean) {
     if (busy) return;
+    if (!validationRequired && pendingDomain !== domain) {
+      setPendingDomain(domain);
+      return;
+    }
+    if (!validationRequired) {
+      const missing = (['firstName', 'lastName', 'email', 'phone', 'address1', 'zipCode', 'city'] as const)
+        .filter((field) => !String(contact[field] || '').trim());
+      if (missing.length > 0) {
+        onFeedback('Complétez les coordonnées du titulaire (prénom, nom, e-mail, téléphone, adresse, code postal, ville) avant de payer.', 'error');
+        return;
+      }
+    }
     setBusy(true);
     try {
-      const order = await ecommerce.purchaseDomain(domain);
+      const order = await ecommerce.purchaseDomain(domain, validationRequired ? undefined : contact);
       if (order.checkout_url) {
         await Linking.openURL(order.checkout_url);
         return;
       }
+      setPendingDomain(null);
       onFeedback(order.message || t('ecommerce_domain.purchase_validation_sent', { defaultValue: 'Demande envoyée en validation, aucun paiement prélevé.' }), 'success');
       const data = await ecommerce.domainPurchaseOrders();
       setOrders(data.orders);
@@ -94,12 +116,14 @@ export default function DomainPurchaseCard({ styles, onFeedback }: {
                     })}
                     {result.validation_required ? t('ecommerce_domain.purchase_validation_note', { defaultValue: ' · justificatif demandé, aucun paiement avant accord' }) : ''}
                   </Text>
-                  <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void buy(result.domain)}
+                  <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void buy(result.domain, result.validation_required)}
                     style={[styles.syncButton, { flex: 0, alignSelf: 'stretch', minHeight: 44, backgroundColor: colors.primary + '15', borderColor: colors.primary + '40' }]}>
                     <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>
                       {result.validation_required
                         ? t('ecommerce_domain.purchase_request_validation', { defaultValue: 'Demander la validation' })
-                        : t('ecommerce_domain.purchase_buy', { defaultValue: 'Acheter' })}
+                        : pendingDomain === result.domain
+                          ? 'Confirmer ci-dessous'
+                          : t('ecommerce_domain.purchase_buy', { defaultValue: 'Acheter' })}
                     </Text>
                   </TouchableOpacity>
                 </>
@@ -108,6 +132,29 @@ export default function DomainPurchaseCard({ styles, onFeedback }: {
               )}
             </View>
           ))}
+          {pendingDomain ? (
+            <View style={[styles.metricCard, { gap: Spacing.xs, borderColor: colors.primary + '55' }]}>
+              <Text style={[styles.settingLabel, { fontWeight: '700' }]}>Titulaire pour {pendingDomain}</Text>
+              <Text style={styles.settingDesc}>Coordonnées exigées par le registre pour enregistrer le domaine à votre nom.</Text>
+              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.firstName} onChangeText={(v) => setContact({ ...contact, firstName: v })} placeholder="Prénom *" placeholderTextColor={colors.textMuted} />
+              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.lastName} onChangeText={(v) => setContact({ ...contact, lastName: v })} placeholder="Nom *" placeholderTextColor={colors.textMuted} />
+              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.bodyName || ''} onChangeText={(v) => setContact({ ...contact, bodyName: v })} placeholder="Entreprise (optionnel)" placeholderTextColor={colors.textMuted} />
+              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.email} onChangeText={(v) => setContact({ ...contact, email: v })} placeholder="E-mail *" keyboardType="email-address" autoCapitalize="none" placeholderTextColor={colors.textMuted} />
+              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.phone} onChangeText={(v) => setContact({ ...contact, phone: v })} placeholder="Téléphone *" keyboardType="phone-pad" placeholderTextColor={colors.textMuted} />
+              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.address1} onChangeText={(v) => setContact({ ...contact, address1: v })} placeholder="Adresse postale *" placeholderTextColor={colors.textMuted} />
+              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.zipCode} onChangeText={(v) => setContact({ ...contact, zipCode: v })} placeholder="Code postal *" placeholderTextColor={colors.textMuted} />
+              <TextInput style={[styles.input, { marginBottom: 0 }]} value={contact.city} onChangeText={(v) => setContact({ ...contact, city: v })} placeholder="Ville *" placeholderTextColor={colors.textMuted} />
+              <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void buy(pendingDomain, false)}
+                style={[styles.syncButton, { flex: 0, alignSelf: 'stretch', minHeight: 46, backgroundColor: colors.primary, borderColor: colors.primary }]}>
+                <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>
+                  {busy ? 'Ouverture du paiement...' : `Payer et enregistrer ${pendingDomain}`}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" onPress={() => setPendingDomain(null)} style={{ alignSelf: 'center', paddingVertical: 6 }}>
+                <Text style={[styles.settingDesc, { fontWeight: '700' }]}>Annuler</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </>
       )}
       {orders.map((order) => (

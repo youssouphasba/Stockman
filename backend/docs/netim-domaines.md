@@ -32,12 +32,14 @@ Autoriser aussi l'adresse IP du serveur Stockman dans NETIM Direct si Netim l'ex
 - `GET /ecommerce/site/domain/purchase` : état d'ouverture pour le pays du commerçant.
 - `POST /ecommerce/site/domain/purchase/search` : recherche et prix par extension ouverte.
 - `POST /ecommerce/site/domain/purchase` : gardé fermé par l'interrupteur admin.
-  Ouvert : devis transparent, commande `domain_orders`, session Stripe Checkout
-  ponctuelle (moyen existant du produit). L'enregistrement Netim ne part qu'après
-  le webhook `checkout.session.completed` (metadata `kind=domain_purchase`),
-  remboursement automatique sur le moyen d'origine si l'enregistrement échoue,
-  puis branchement via la connexion de domaine existante. .sn : file de
-  validation, aucun paiement avant accord admin.
+  Ouvert : validation préalable des coordonnées du titulaire (prénom, nom, e-mail,
+  téléphone, adresse, code postal, ville), devis transparent, commande `domain_orders`,
+  session Stripe Checkout ponctuelle (moyen existant du produit). L'enregistrement
+  Netim ne part qu'après le webhook `checkout.session.completed` (verrou atomique
+  `pending_payment -> registering`, metadata `kind=domain_purchase`), remboursement
+  automatique sur le moyen d'origine si l'enregistrement échoue, puis branchement
+  Stockman et création automatique des enregistrements DNS dans la zone Netim.
+  .sn : file de validation, aucun paiement avant accord admin.
   Wave et Orange Money du commerçant ne peuvent pas encaisser pour Stockman :
   un compte Wave/Orange Money Stockman reste à brancher pour le Sénégal.
 - `GET /ecommerce/site/domain/purchase/orders` : commandes du commerçant,
