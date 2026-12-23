@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEO from './components/SEO';
 import { detectBrowserCountryCode } from './utils/pricing';
@@ -6,21 +6,21 @@ import { ENTERPRISE_SIGNUP_URL, MOBILE_APP_URL } from './data/marketing';
 import './NewLanding.css';
 
 type Country = 'FR' | 'SN';
-const MODELS: Record<string, string[]> = {
-  'Épicerie': ['Halle Verte', 'Marché Soleil', 'Fine', 'Quartier', 'Panier'],
-  'Pharmacie': ['Officine Claire', 'Para Essentielle', 'Bien-Être', 'Santé du Quotidien', 'Comptoir Para'],
-  'Mode': ['Podium', 'Rue', 'Minimal', 'Héritage', 'Capsule'],
-  'Bambinerie': ['Naissance', 'Cocon', 'Éveil', 'Liste Naissance', 'Petit Marché'],
-  'Beauté': ['Maison de Beauté', 'Savon et Karité', 'Routine', 'Galerie Beauté', 'Marché Beauté'],
-  'Électronique': ['Volta', 'Labo', 'Galerie', 'Marché Tech', 'Service Plus'],
-  'Quincaillerie': ['Chantier', 'Matériaux', 'Maison et Travaux', 'Dépôt Pro', 'Atelier Maison'],
-  'Pièces auto': ['Atelier Technique', 'Garage de Quartier', 'Catalogue Pro', 'Performance', 'Entretien Simple'],
-  'Papeterie': ['Bureau Clair', 'Atelier d’Impression', 'Créative', 'Fournitures Pro', 'Rentrée et Listes'],
-  'Artisanat': ['Atelier Signature', 'Bois et Mesure', 'Forge Brute', 'Cave et Fermentation', 'Fabrique Locale'],
-  'Restaurant': ['Braise', 'Table Claire', 'Comptoir', 'Terrasse', 'Menu du Chef'],
-  'Fast-food': ['Snack Express', 'Burger Nuit', 'Comptoir Midi', 'Menu Familial', 'Street Food'],
-  'Boulangerie': ['Le Fournil', 'Vitrine Dorée', 'Pain du Matin', 'Pâtisserie Fine', 'Fournée Express'],
-  'Traiteur': ['Banquet', 'Événement', 'Plateaux', 'Chef à Domicile', 'Devis et Menus'],
+const MODELS: Record<string, [string, string][]> = {
+  'Épicerie': [['Halle Verte', 'epicerie-halle'], ['Marché Soleil', 'epicerie-soleil'], ['Fine', 'epicerie-fine'], ['Quartier', 'epicerie-quartier'], ['Panier', 'epicerie-panier']],
+  'Pharmacie': [['Officine Claire', 'pharmacie-officine'], ['Para Essentielle', 'pharmacie-para'], ['Bien-Être', 'pharmacie-bienetre'], ['Santé du Quotidien', 'pharmacie-quotidien'], ['Comptoir Para', 'pharmacie-comptoir']],
+  'Mode': [['Podium', 'mode-podium'], ['Rue', 'mode-rue'], ['Minimal', 'mode-minimal'], ['Héritage', 'mode-heritage'], ['Capsule', 'mode-capsule']],
+  'Bambinerie': [['Naissance', 'bambinerie-naissance'], ['Cocon', 'bambinerie-cocon'], ['Éveil', 'bambinerie-eveil'], ['Liste Naissance', 'bambinerie-liste'], ['Petit Marché', 'bambinerie-marche']],
+  'Beauté': [['Maison de Beauté', 'cosmetiques-maison'], ['Savon et Karité', 'cosmetiques-savon'], ['Routine', 'cosmetiques-routine'], ['Galerie Beauté', 'cosmetiques-galerie'], ['Marché Beauté', 'cosmetiques-marche']],
+  'Électronique': [['Volta', 'electronique-volta'], ['Labo', 'electronique-labo'], ['Galerie', 'electronique-galerie'], ['Marché Tech', 'electronique-marche'], ['Service Plus', 'electronique-service']],
+  'Quincaillerie': [['Chantier', 'quincaillerie-chantier'], ['Matériaux', 'quincaillerie-materiaux'], ['Maison et Travaux', 'quincaillerie-maison'], ['Dépôt Pro', 'quincaillerie-depot'], ['Atelier Maison', 'quincaillerie-atelier']],
+  'Pièces auto': [['Atelier Technique', 'automobile-atelier'], ['Garage de Quartier', 'automobile-quartier'], ['Catalogue Pro', 'automobile-catalogue'], ['Performance', 'automobile-performance'], ['Entretien Simple', 'automobile-entretien']],
+  'Papeterie': [['Bureau Clair', 'papeterie-bureau'], ['Atelier d’Impression', 'papeterie-impression'], ['Créative', 'papeterie-creative'], ['Fournitures Pro', 'papeterie-pro'], ['Rentrée et Listes', 'papeterie-rentree']],
+  'Artisanat': [['Atelier Signature', 'artisanat-signature'], ['Bois et Mesure', 'artisanat-bois'], ['Forge Brute', 'artisanat-forge'], ['Cave et Fermentation', 'artisanat-cave'], ['Fabrique Locale', 'artisanat-fabrique']],
+  'Restaurant': [['Braise', 'restaurant-braise'], ['Table Claire', 'restaurant-table'], ['Comptoir', 'restaurant-comptoir'], ['Terrasse', 'restaurant-terrasse'], ['Menu du Chef', 'restaurant-chef']],
+  'Fast-food': [['Snack Express', 'fast-food-express'], ['Burger Nuit', 'fast-food-nuit'], ['Comptoir Midi', 'fast-food-comptoir'], ['Menu Familial', 'fast-food-familial'], ['Street Food', 'fast-food-street']],
+  'Boulangerie': [['Le Fournil', 'boulangerie-fournil'], ['Vitrine Dorée', 'boulangerie-vitrine'], ['Pain du Matin', 'boulangerie-matin'], ['Pâtisserie Fine', 'boulangerie-fine'], ['Fournée Express', 'boulangerie-express']],
+  'Traiteur': [['Banquet', 'traiteur-banquet'], ['Événement', 'traiteur-evenement'], ['Plateaux', 'traiteur-plateaux'], ['Chef à Domicile', 'traiteur-chef'], ['Devis et Menus', 'traiteur-devis']],
 };
 const PRICES = {
   FR: [['Starter', '6,99 €'], ['Pro', '9,99 €'], ['Enterprise', '14,99 €']],
@@ -32,6 +32,8 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
   const [domain, setDomain] = useState('');
   const [searched, setSearched] = useState('');
   const [type, setType] = useState('Épicerie');
+  const [modelImgs, setModelImgs] = useState<Record<string, string>>({});
+  useEffect(() => { const slug = type.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-'); import(`./modeles/${slug}.json`).then(m => setModelImgs(m.default)).catch(() => setModelImgs({})); }, [type]);
   const slug = useMemo(() => searched.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), [searched]);
   const fr = country === 'FR';
   const search = (e: React.FormEvent) => { e.preventDefault(); setSearched(domain); };
@@ -45,9 +47,9 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
   const site = (
     <section className="da-section" id="site-gratuit">
       <p className="da-eyebrow">Votre site gratuit</p><h2>Choisissez votre métier. Voyez vos modèles.</h2>
-      <p>Site internet inclus, modèles basiques pour tous. 70 modèles premium, 5 par type de commerce, couleurs libres, ouverts aux offres Enterprise.</p>
+      <p>Obtenez gratuitement un site pour recevoir des commandes en ligne.</p>
       <div className="da-chips">{Object.keys(MODELS).map(t => <button key={t} className={t === type ? 'on' : ''} onClick={() => setType(t)}>{t}</button>)}</div>
-      <div className="da-models">{MODELS[type].map(m => <article key={m}><span>{type}</span><h3>{m}</h3><p>Modèle premium, vos produits, vos couleurs.</p></article>)}</div>
+      <div className="da-models">{MODELS[type].map(([m, img]) => <article key={img}><img src={modelImgs[img]} alt={`Modèle ${m} pour ${type}`} loading="lazy" /><h3>{m}</h3></article>)}</div>
     </section>
   );
   const payments = fr ? (

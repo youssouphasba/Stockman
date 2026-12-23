@@ -18,7 +18,7 @@
 .da-section{padding:56px 5vw}.da-section h2{font-size:clamp(34px,5vw,60px);margin:10px 0}
 .da-chips{display:flex;gap:10px;flex-wrap:wrap;margin:24px 0}.da-chips button{padding:12px 18px;border-radius:999px;border:2px solid #0d204a;background:transparent;font-weight:800;cursor:pointer}
 .da-chips button.on{background:#0d204a;color:#fff8ea}.da-models{padding:0}
-.da-models article{background:#0d204a;color:#fff8ea;min-height:180px}.da-models span{color:#e9a13b;font-weight:900}
+.da-models{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.da-models article{background:#fff8ea;padding:12px;border-radius:24px}.da-models img{width:100%;aspect-ratio:9/16;object-fit:cover;object-position:top;border-radius:16px;display:block}.da-models h3{margin:12px 4px 4px;font-size:19px}
 .da-dark{background:#0d204a;color:#fff8ea;border-radius:40px;margin:20px 3vw}
 .da-prices{padding:24px 0}.da-prices strong{font-size:38px;display:block}
 .da-footer{padding:40px 5vw;display:flex;gap:20px;align-items:center;flex-wrap:wrap}.da-footer img{width:54px}
