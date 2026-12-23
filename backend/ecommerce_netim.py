@@ -8,12 +8,14 @@ qu'il est fermé, aucun appel d'achat ni de renouvellement n'est possible.
 Variables d'environnement (jamais de secret dans le code) :
 - NETIM_RESELLER_ID : identifiant revendeur (Préférences > API - DAS - OTE).
 - NETIM_API_PASSWORD : mot de passe API/DAS du compte revendeur.
-- NETIM_API_BASE_URL : défaut https://rest.netim.com/1.0 ; pour l'OTE,
-  l'URL fournie par Netim dans NETIM Direct. Une URL http n'est acceptée que
-  si NETIM_ALLOW_HTTP_OTE=1 (environnement de test documenté par Netim).
+- NETIM_API_BASE_URL : optionnelle, l'environnement décide par défaut.
+  http://oterest.netim.com est normalisé en https (même hôte, mot de passe
+  jamais en clair). Une autre URL http n'est acceptée que si
+  NETIM_ALLOW_HTTP_OTE vaut 1, true, yes ou on.
 - NETIM_ENVIRONMENT : "ote" ou "production" (défaut "ote").
 """
 
+import asyncio
 import base64
 import logging
 import os
@@ -155,8 +157,14 @@ class NetimClient:
         # ne doivent jamais partir vers l'endpoint production, et inversement.
         default_url = OTE_BASE_URL if environment == "ote" else DEFAULT_BASE_URL
         base_url = (env.get("NETIM_API_BASE_URL") or default_url).strip()
-        if base_url.startswith("http://") and env.get("NETIM_ALLOW_HTTP_OTE") != "1":
-            logger.warning("Netim base URL http refusée sans NETIM_ALLOW_HTTP_OTE=1")
+        # L'OT&E documenté en http répond en https : on force https pour ne
+        # jamais envoyer le mot de passe DAS en clair, variable Railway incluse.
+        if base_url.lower().startswith("http://oterest.netim.com"):
+            base_url = "https://" + base_url[len("http://"):]
+        allow_http = (env.get("NETIM_ALLOW_HTTP_OTE") or "").strip().lower() in (
+            "1", "true", "yes", "on")
+        if base_url.startswith("http://") and not allow_http:
+            logger.warning("Netim base URL http refusée sans NETIM_ALLOW_HTTP_OTE")
             return None
         return cls(reseller_id, password, base_url=base_url, environment=environment)
 
@@ -174,12 +182,28 @@ class NetimClient:
     async def _raw(self, method: str, path: str, *, body: Optional[Dict[str, Any]] = None,
                    headers: Optional[Dict[str, str]] = None) -> Any:
         merged = {"Content-Type": "application/json", "Accept-Language": "FR", **(headers or {})}
-        try:
-            async with self.client_factory(base_url=self.base_url, timeout=self.timeout) as client:
-                response = await client.request(method, path, json=body, headers=merged)
-        except Exception as exc:
-            logger.warning("Netim unreachable %s %s: %s", method, path, type(exc).__name__)
-            raise UNAVAILABLE from exc
+        # L'OT&E Netim renvoie parfois une réponse vide après une dizaine de
+        # secondes (constaté le 23 déc. 2026, http et https). Session et GET
+        # sont sans effet de bord : on réessaie. Contact, enregistrement et
+        # renouvellement ne sont jamais rejoués à l'aveugle.
+        attempts = 3 if method == "GET" or path == "/session/" else 1
+        response = None
+        for attempt in range(attempts):
+            try:
+                async with self.client_factory(base_url=self.base_url, timeout=self.timeout) as client:
+                    response = await client.request(method, path, json=body, headers=merged)
+                if response.status_code >= 500 and attempt + 1 < attempts:
+                    logger.warning("Netim %s %s: %s (essai %s/%s)", method, path,
+                                   response.status_code, attempt + 1, attempts)
+                    await asyncio.sleep(0.5 * (attempt + 1))
+                    continue
+                break
+            except Exception as exc:
+                logger.warning("Netim unreachable %s %s (essai %s/%s): %s",
+                               method, path, attempt + 1, attempts, type(exc).__name__)
+                if attempt + 1 >= attempts:
+                    raise UNAVAILABLE from exc
+                await asyncio.sleep(0.5 * (attempt + 1))
         try:
             data = response.json() if response.content else {}
         except ValueError:

@@ -18,8 +18,11 @@ Aucun paiement, aucune alimentation, aucun domaine acheté par cette intégratio
 - `NETIM_API_PASSWORD` : mot de passe API/DAS, différent du mot de passe du compte.
 - `NETIM_API_BASE_URL` : optionnelle. Sans elle, `NETIM_ENVIRONMENT=ote` vise
   `https://oterest.netim.com/1.0` et `production` vise `https://rest.netim.com/1.0` :
-  les identifiants test ne partent jamais vers la production. Une URL http
-  n'est acceptée qu'avec `NETIM_ALLOW_HTTP_OTE=1`.
+  les identifiants test ne partent jamais vers la production.
+  `http://oterest.netim.com` est normalisé en https ; une autre URL http
+  n'est acceptée qu'avec `NETIM_ALLOW_HTTP_OTE` à `1`, `true`, `yes` ou `on`.
+  L'OT&E renvoie parfois une réponse vide : session et lectures sont
+  réessayées trois fois, jamais les écritures.
 - `NETIM_ENVIRONMENT` : `ote` par défaut, `production` seulement à l'ouverture.
 
 Autoriser aussi l'adresse IP du serveur Stockman dans NETIM Direct si Netim l'exige.
