@@ -4248,6 +4248,7 @@ export const admin = {
     getNetimSettings: () => request<AdminNetimSettings>('/admin/domains/netim'),
     setNetimSettings: (data: AdminNetimSettings) => request<AdminNetimSettings>('/admin/domains/netim', { method: 'PUT', body: data }),
     getNetimOrders: () => request<{ orders: DomainPurchaseOrder[]; validation_queue: DomainPurchaseOrder[]; reminders_due: DomainPurchaseOrder[] }>('/admin/domains/netim/orders'),
+    runNetimOteTest: () => request<{ domain: string; environment: string; ok: boolean; steps: { step: string; ok: boolean; detail?: unknown }[] }>('/admin/domains/netim/ote-test', { method: 'POST', body: {} }),
     decideNetimValidation: (orderId: string, approved: boolean) => request<{ order_id: string; status: string }>(`/admin/domains/netim/orders/${encodeURIComponent(orderId)}/validation`, { method: 'POST', body: { approved } }),
     setStripePlatformMethod: (method: string, enabled: boolean) => request<StripePlatformPaymentMethods>(`/admin/stripe-connect/payment-methods/${encodeURIComponent(method)}`, { method: 'PUT', body: { enabled } }),
     getBoxtalPlatformOffers: () => request<BoxtalPlatformOffers>('/admin/boxtal/offers'),

@@ -25829,6 +25829,34 @@ async def admin_netim_settings_update(data: AdminNetimSettingsUpdate,
     return settings
 
 
+@api_router.post("/admin/domains/netim/ote-test")
+async def admin_netim_ote_test(admin: User = Depends(require_admin_access)):
+    """Test d'achat complet en OT&E Netim, argent fictif.
+
+    Refusé hors environnement OT&E. Ne touche ni à l'interrupteur de vente,
+    ni au compte réel : session, disponibilité, prix, contact,
+    enregistrement, échec/remboursement logique, renouvellement.
+    """
+    client = ecommerce_netim.NetimClient.from_env()
+    if client is None:
+        raise HTTPException(status_code=503,
+                            detail="Netim non configuré sur le serveur.")
+    if client.environment != "ote":
+        raise HTTPException(status_code=403,
+                            detail="Test refusé : le serveur n'est pas en environnement OT&E Netim.")
+    domain = f"stockman-test-{uuid.uuid4().hex[:8]}.fr"
+    contact = {
+        "firstName": "Youssoupha", "lastName": "Ba", "bodyName": "Stockman Pro",
+        "email": "contact@stockman.pro", "address1": "19 Rue de Vez",
+        "zipCode": "60800", "city": "Crepy-en-Valois", "country": "FR",
+        "phone": "+33759214193",
+    }
+    try:
+        return await ecommerce_netim.ote_test(client, domain=domain, contact=contact)
+    except ecommerce_netim.NetimError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+
+
 async def get_denkma_account(user: User, request: Request, *, write: bool) -> Dict[str, Any]:
     if not is_org_admin_user(user) or user.is_demo:
         raise HTTPException(status_code=403, detail="Seuls les administrateurs de la boutique peuvent gérer la livraison Denkma.")
