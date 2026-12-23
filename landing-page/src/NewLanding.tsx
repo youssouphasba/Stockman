@@ -59,7 +59,7 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
     <form className="da-domain" onSubmit={search}>
       <label>Votre boutique mérite son adresse</label>
       <div><input value={domain} onChange={e => setDomain(e.target.value)} placeholder="Votre nom de domaine ici" aria-label="Votre nom de domaine ici" /><button>Chercher mon domaine</button></div>
-      {slug && <p><strong>{slug}.stockman.pro</strong> est inclus avec votre boutique. {slug}.{fr ? 'fr' : 'sn'} et {slug}.com : vérifiez la disponibilité et le prix dans l’application, puis achetez à votre nom. Branchement automatique.</p>}
+      {slug && <p><strong>{slug}.stockman.pro</strong> est inclus avec votre boutique. {slug}.{fr ? 'fr' : 'sn'} et {slug}.com seront bientôt achetables ici, à votre nom, prix affiché avant paiement. Branchement automatique.</p>}
     </form>
   );
   const site = (
@@ -129,7 +129,7 @@ export default function NewLanding({ page = 'home' }: { page?: string }) {
     {page === 'site' && <>{site}{payments}</>}
     {page === 'domains' && <section className="da-section"><h1>Votre nom de domaine, à votre nom</h1>{domainBox}
       <div className="da-grid"><article><h3>Adresse incluse</h3><p>Votre boutique sur son adresse stockman.pro, gratuite, toujours active.</p></article>
-      <article><h3>Acheter votre domaine</h3><p>Prix transparent dans l’application, domaine enregistré à votre nom, branchement et HTTPS automatiques.</p></article>
+      <article><h3>Acheter votre domaine</h3><p>Bientôt achetable ici, prix transparent affiché avant paiement, domaine enregistré à votre nom, branchement et HTTPS automatiques.</p></article>
       <article><h3>Domaine existant</h3><p>Connectez le domaine que vous possédez déjà, guidé pas à pas, automatiquement quand votre fournisseur le permet.</p></article></div><div className="da-actions"><a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>Créer ma boutique et chercher mon domaine</a></div></section>}
 
     <section className="da-section da-dark da-final"><h2>Prêt à maîtriser votre commerce ?</h2><p>Essai gratuit 1 mois, sans carte bancaire. Site de votre boutique inclus.</p>
