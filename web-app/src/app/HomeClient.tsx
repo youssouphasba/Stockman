@@ -457,6 +457,15 @@ export default function Home() {
   }, [clearQueryParam, demoBootLoading, initialLoading, searchParams]);
 
   useEffect(() => {
+    const pendingDomainParam = searchParams.get('domain');
+    if (pendingDomainParam && typeof window !== 'undefined') {
+      try {
+        sessionStorage.setItem('stockman_pending_domain', pendingDomainParam.trim());
+      } catch {
+        // Ignore storage errors
+      }
+      clearQueryParam('domain');
+    }
     if (searchParams.get('signup') === 'true') {
       setShowSignup(true);
       clearQueryParam('signup');

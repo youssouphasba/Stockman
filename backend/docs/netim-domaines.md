@@ -71,8 +71,11 @@ l'enregistrement échoue après paiement. Elle est testée avec réponses simul�
 4. Compte Wave/Orange Money Stockman pour encaisser les commerçants du Sénégal
    (la carte Stripe est branchée ; Wave/Orange Money du commerçant ne peuvent
    pas encaisser pour Stockman).
-5. Déclarer le service Domain Connect Stockman auprès des fournisseurs et poser
-   `DOMAIN_CONNECT_SERVICE_ID` ; sans cela, repli enregistrements à copier.
+5. Déclarer le service Domain Connect Stockman auprès des fournisseurs :
+   soumettre `backend/docs/domain-connect/stockman.pro.storefront.json` via une
+   Pull Request sur `https://github.com/Domain-Connect/Templates`, puis poser
+   `DOMAIN_CONNECT_SERVICE_ID=storefront` sur Railway. Sans cela, repli
+   automatique sur les enregistrements à copier avec guide par fournisseur.
 6. Valider la clause CGV intermédiaire et la TVA de la facture par pays.
 7. Ouvrir par pays et extension depuis l'admin, seulement après test réel complet.
 

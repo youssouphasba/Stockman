@@ -6,8 +6,14 @@ import React, { useEffect, useState } from 'react';
 import { admin as adminApi, type AdminNetimSettings, type DomainPurchaseOrder } from '../../services/api';
 
 type Props = { showToast: (message: string, type?: 'success' | 'error') => void };
-const EXTENSIONS = ['com', 'fr', 'sn', 'com.sn'];
-const COUNTRIES = ['FR', 'SN'];
+const EXTENSIONS = ['com', 'fr', 'sn', 'com.sn', 'net', 'org', 'shop'];
+const COUNTRIES = ['FR', 'SN', 'INTL'];
+const COUNTRY_LABELS: Record<string, string> = {
+    FR: 'FR',
+    SN: 'SN',
+    INTL: 'INTL',
+};
+const EUR_TO_XOF = 655.957;
 
 export default function AdminNetimDomainsPanel({ showToast }: Props) {
     const [settings, setSettings] = useState<AdminNetimSettings | null>(null);
@@ -76,7 +82,11 @@ export default function AdminNetimDomainsPanel({ showToast }: Props) {
             <div className="mt-4 overflow-x-auto">
                 <table className="w-full min-w-[560px] text-left text-sm">
                     <thead className="text-[11px] uppercase tracking-[0.16em] text-slate-400">
-                        <tr><th className="py-2">Extension</th>{COUNTRIES.map((c) => <th key={c} className="py-2">{c} ouvert</th>)}{COUNTRIES.map((c) => <th key={c} className="py-2">Frais {c} (€)</th>)}</tr>
+                        <tr>
+                            <th className="py-2">Extension</th>
+                            {COUNTRIES.map((c) => <th key={c} className="py-2">{COUNTRY_LABELS[c]} ouvert</th>)}
+                            {COUNTRIES.map((c) => <th key={c} className="py-2">Frais {COUNTRY_LABELS[c]} (€)</th>)}
+                        </tr>
                     </thead>
                     <tbody>
                         {EXTENSIONS.map((ext) => (
@@ -86,17 +96,31 @@ export default function AdminNetimDomainsPanel({ showToast }: Props) {
                                     <td key={c} className="py-2">
                                         <input type="checkbox" checked={!!settings.opened?.[ext]?.[c]} disabled={saving}
                                             aria-label={`Ouvrir .${ext} pour ${c}`}
-                                            onChange={(e) => patch((d) => { d.opened[ext][c] = e.target.checked; })} />
+                                            onChange={(e) => patch((d) => {
+                                                d.opened[ext] = d.opened[ext] || {};
+                                                d.opened[ext][c] = e.target.checked;
+                                            })} />
                                     </td>
                                 ))}
-                                {COUNTRIES.map((c) => (
-                                    <td key={c} className="py-2">
-                                        <input type="number" min="0" step="0.5" defaultValue={settings.service_fees?.[ext]?.[c] ?? 0}
-                                            aria-label={`Frais de service .${ext} ${c}`}
-                                            className="w-24 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white"
-                                            onBlur={(e) => patch((d) => { d.service_fees[ext][c] = Math.max(0, Number(e.target.value) || 0); })} />
-                                    </td>
-                                ))}
+                                {COUNTRIES.map((c) => {
+                                    const feeVal = settings.service_fees?.[ext]?.[c] ?? 0;
+                                    return (
+                                        <td key={c} className="py-2">
+                                            <input type="number" min="0" step="0.5" defaultValue={feeVal}
+                                                aria-label={`Frais de service .${ext} ${c}`}
+                                                className="w-24 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white"
+                                                onBlur={(e) => patch((d) => {
+                                                    d.service_fees[ext] = d.service_fees[ext] || {};
+                                                    d.service_fees[ext][c] = Math.max(0, Number(e.target.value) || 0);
+                                                })} />
+                                            {c === 'SN' && feeVal > 0 && (
+                                                <div className="mt-0.5 text-[10px] text-slate-400">
+                                                    ≈ {Math.round(feeVal * EUR_TO_XOF).toLocaleString()} FCFA
+                                                </div>
+                                            )}
+                                        </td>
+                                    );
+                                })}
                             </tr>
                         ))}
                     </tbody>

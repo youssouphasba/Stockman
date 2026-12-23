@@ -253,6 +253,9 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
   const search = (e: React.FormEvent) => { e.preventDefault(); setSearched(domain); };
 
   const localTld = isSenegal ? 'sn' : normalizedCountry === 'FR' ? 'fr' : 'com';
+  const signupWithDomainUrl = slug
+    ? `${ENTERPRISE_SIGNUP_URL}&domain=${encodeURIComponent(`${slug}.${localTld}`)}`
+    : ENTERPRISE_SIGNUP_URL;
 
   const domainBox = (
     <form className="da-domain" onSubmit={search}>
@@ -273,7 +276,10 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
           {t('new_landing.domain.result_free', 'est inclus gratuitement avec votre boutique.')}{' '}
           <strong>{slug}.{localTld}</strong>
           {localTld !== 'com' && (<> / <strong>{slug}.com</strong></>)}{' '}
-          {t('new_landing.domain.result_paid', '— prix transparent affiché avant paiement, branchement et HTTPS automatiques selon les extensions ouvertes dans votre pays.')}
+          {t('new_landing.domain.result_paid', '— prix transparent affiché avant paiement, branchement et HTTPS automatiques selon les extensions ouvertes dans votre pays.')}{' '}
+          <a href={signupWithDomainUrl} className="da-domain-continue">
+            {t('new_landing.domains_page.cta', 'Créer ma boutique et chercher mon domaine')} →
+          </a>
         </p>
       )}
     </form>

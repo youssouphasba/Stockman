@@ -5,9 +5,10 @@
 // l'admin n'a pas ouvert la vente pour le pays du commerçant.
 import React, { useEffect, useState } from 'react';
 import { ecommerce as ecommerceApi, type DomainOwnerContact, type DomainPurchaseOrder, type DomainPurchaseResult, type DomainPurchaseStatus } from '../services/api';
+import { getActiveLocale } from '../services/i18n';
 
 const eur = (value: number | null | undefined) =>
-    value == null ? '—' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(value);
+    value == null ? '—' : new Intl.NumberFormat(getActiveLocale(), { style: 'currency', currency: 'EUR' }).format(value);
 
 export default function DomainPurchasePanel({ onNotice }: {
     onNotice: (tone: 'success' | 'error', message: string) => void;
@@ -24,6 +25,17 @@ export default function DomainPurchasePanel({ onNotice }: {
     });
 
     useEffect(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const savedDomain = sessionStorage.getItem('stockman_pending_domain');
+                if (savedDomain) {
+                    setName(savedDomain);
+                    sessionStorage.removeItem('stockman_pending_domain');
+                }
+            } catch {
+                // Ignore storage errors
+            }
+        }
         ecommerceApi.domainPurchaseStatus().then((data) => {
             setStatus(data);
             if (data.default_contact) {
