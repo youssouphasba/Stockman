@@ -1,9 +1,9 @@
 
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import SEO from './components/SEO';
-import { LANDING_KEYWORDS } from './data/marketing';
+import { SiteFooter, SiteHeader } from './components/SiteChrome';
+import { ENTERPRISE_SIGNUP_URL, LANDING_KEYWORDS } from './data/marketing';
 import './App.css';
 
 interface FeaturePageProps {
@@ -52,17 +52,7 @@ const FeaturePage: React.FC<FeaturePageProps> = ({ featureKey, icon, screenshot,
                 }}
             />
 
-            <nav className="navbar">
-                <div className="container">
-                    <div className="logo">
-                        <Link to="/" className="text-gradient" style={{ textDecoration: 'none' }}>Stockman</Link>
-                    </div>
-                    <div className="nav-links">
-                        <Link to="/" className="nav-link">{t('feature_pages.back_home')}</Link>
-                        <a href="#contact" className="btn-primary">{t('nav.free_trial')}</a>
-                    </div>
-                </div>
-            </nav>
+            <SiteHeader />
 
             <div className="container" style={{ paddingTop: '40px', paddingBottom: '80px' }}>
                 <div className="feature-header" style={{ textAlign: 'center', marginBottom: '60px' }}>
@@ -152,17 +142,11 @@ const FeaturePage: React.FC<FeaturePageProps> = ({ featureKey, icon, screenshot,
 
                 <div className="cta-section" style={{ textAlign: 'center', marginTop: '100px' }}>
                     <h2 style={{ marginBottom: '20px' }}>{t('feature_pages.cta_title')}</h2>
-                    <button className="btn-primary">{t('feature_pages.cta_button')}</button>
+                    <a href={ENTERPRISE_SIGNUP_URL} className="btn-primary">{t('feature_pages.cta_button')}</a>
                 </div>
             </div>
 
-            <footer id="contact">
-                <div className="container">
-                    <div style={{ textAlign: 'center', padding: '40px 0', borderTop: '1px solid var(--glass-border)', color: 'var(--text-muted)' }}>
-                        {t('footer.copyright')}
-                    </div>
-                </div>
-            </footer>
+            <SiteFooter />
         </div>
     );
 };
