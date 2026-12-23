@@ -140,6 +140,15 @@ class ClientEnvTests(unittest.TestCase):
     def test_from_env_requires_credentials(self):
         self.assertIsNone(NetimClient.from_env({}))
 
+    def test_ote_environment_defaults_to_ote_endpoint(self):
+        env = {"NETIM_RESELLER_ID": "AA001", "NETIM_API_PASSWORD": "secret",
+               "NETIM_ENVIRONMENT": "ote"}
+        client = NetimClient.from_env(env)
+        self.assertEqual(client.base_url, "https://oterest.netim.com/1.0")
+        env["NETIM_ENVIRONMENT"] = "production"
+        client = NetimClient.from_env(env)
+        self.assertEqual(client.base_url, "https://rest.netim.com/1.0")
+
     def test_http_ote_refused_without_flag(self):
         env = {"NETIM_RESELLER_ID": "AA001", "NETIM_API_PASSWORD": "secret",
                "NETIM_API_BASE_URL": "http://ote.example/1.0"}
@@ -191,3 +200,55 @@ class OrdersAndConnectTests(unittest.TestCase):
         self.assertIn("intermédiaire", CGV_CLAUSE)
         self.assertIn("remboursé automatiquement", CGV_CLAUSE)
         self.assertIn("à valider", CGV_CLAUSE)
+
+
+class OteTestTests(unittest.TestCase):
+    def test_normalize_contact_netim_format(self):
+        from ecommerce_netim import normalize_contact
+        body = normalize_contact({
+            "firstName": "Youssoupha", "lastName": "Ba", "bodyName": "Stockman Pro",
+            "email": "contact@stockman.pro", "address1": "19 Rue de Vez",
+            "zipCode": "60800", "city": "Crepy-en-Valois", "country": "FR",
+            "phone": "07 59 21 41 93",
+        })
+        self.assertEqual(body["bodyForm"], "ORG")
+        self.assertEqual(body["country"], "FRA")
+        self.assertEqual(body["phone"], "+33759214193")
+        self.assertEqual(body["language"], "FR")
+
+    def test_ote_test_full_flow_fake_client(self):
+        from ecommerce_netim import ote_test
+
+        class FakeOte(FakeNetim):
+            environment = "ote"
+            base_url = "https://oterest.netim.com/1.0"
+            registered = False
+
+            async def _session_id(self):
+                return "session-test"
+
+            async def check(self, domain):
+                return not self.registered
+
+            async def register(self, domain, *, owner_id, admin_id, nameservers=None, duration=1):
+                self.registered = True
+                return {"status": "ok"}
+
+        result = run(ote_test(FakeOte(), domain="stockman-test-1234.fr",
+                              contact={"firstName": "Test", "lastName": "Stockman"}))
+        self.assertTrue(result["ok"], result["steps"])
+        steps = {s["step"]: s["ok"] for s in result["steps"]}
+        self.assertTrue(steps["session"])
+        self.assertTrue(steps["contact_enregistrement"])
+        self.assertTrue(steps["echec_remboursement"])
+        self.assertTrue(steps["renouvellement"])
+
+    def test_ote_test_refuses_production(self):
+        from ecommerce_netim import ote_test
+
+        class FakeProd(FakeNetim):
+            environment = "production"
+            base_url = "https://rest.netim.com/1.0"
+
+        with self.assertRaises(NetimError):
+            run(ote_test(FakeProd(), domain="stockman-test-1234.fr", contact={}))

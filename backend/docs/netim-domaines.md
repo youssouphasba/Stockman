@@ -16,8 +16,10 @@ Aucun paiement, aucune alimentation, aucun domaine acheté par cette intégratio
 
 - `NETIM_RESELLER_ID` : identifiant revendeur (NETIM Direct > Préférences > API - DAS - OTE).
 - `NETIM_API_PASSWORD` : mot de passe API/DAS, différent du mot de passe du compte.
-- `NETIM_API_BASE_URL` : défaut `https://rest.netim.com/1.0`. Pour l'OTE, URL fournie
-  dans NETIM Direct. Une URL http n'est acceptée qu'avec `NETIM_ALLOW_HTTP_OTE=1`.
+- `NETIM_API_BASE_URL` : optionnelle. Sans elle, `NETIM_ENVIRONMENT=ote` vise
+  `https://oterest.netim.com/1.0` et `production` vise `https://rest.netim.com/1.0` :
+  les identifiants test ne partent jamais vers la production. Une URL http
+  n'est acceptée qu'avec `NETIM_ALLOW_HTTP_OTE=1`.
 - `NETIM_ENVIRONMENT` : `ote` par défaut, `production` seulement à l'ouverture.
 
 Autoriser aussi l'adresse IP du serveur Stockman dans NETIM Direct si Netim l'exige.
@@ -45,6 +47,9 @@ Autoriser aussi l'adresse IP du serveur Stockman dans NETIM Direct si Netim l'ex
   rappels de renouvellement dus (60/30/7 jours avant expiration).
 - `POST /admin/domains/netim/orders/{id}/validation` : accord ou refus .sn,
   aucun paiement déclenché.
+- `POST /admin/domains/netim/ote-test` : test d'achat complet OT&E depuis
+  l'admin (bouton « Lancer le test d'achat », visible seulement en
+  environnement test), argent fictif, refusé hors OT&E, vente inchangée.
 - `GET/PUT /admin/domains/netim` : interrupteur global fermé par défaut, ouverture par
   pays et extension (.com, .fr, .sn, .com.sn), frais de service par extension et pays,
   seuil d'alerte solde bas.

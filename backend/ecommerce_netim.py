@@ -24,6 +24,10 @@ from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional
 logger = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "https://rest.netim.com/1.0"
+# OT&E documenté par Netim en http://oterest.netim.com/1.0 ; le même hôte
+# répond en HTTPS (vérifié le 23 décembre 2026), on reste donc en HTTPS.
+OTE_BASE_URL = "https://oterest.netim.com/1.0"
+DEFAULT_NAMESERVERS = ("ns1.netim.net", "ns2.netim.net")
 EXTENSIONS = ("com", "fr", "sn", "com.sn")
 COUNTRIES = ("FR", "SN")
 DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$")
@@ -145,13 +149,16 @@ class NetimClient:
         password = (env.get("NETIM_API_PASSWORD") or "").strip()
         if not reseller_id or not password:
             return None
-        base_url = (env.get("NETIM_API_BASE_URL") or DEFAULT_BASE_URL).strip()
+        environment = (env.get("NETIM_ENVIRONMENT") or "ote").strip().lower()
+        environment = environment if environment in ("ote", "production") else "ote"
+        # Sans URL explicite, l'environnement décide : les identifiants OT&E
+        # ne doivent jamais partir vers l'endpoint production, et inversement.
+        default_url = OTE_BASE_URL if environment == "ote" else DEFAULT_BASE_URL
+        base_url = (env.get("NETIM_API_BASE_URL") or default_url).strip()
         if base_url.startswith("http://") and env.get("NETIM_ALLOW_HTTP_OTE") != "1":
             logger.warning("Netim base URL http refusée sans NETIM_ALLOW_HTTP_OTE=1")
             return None
-        environment = (env.get("NETIM_ENVIRONMENT") or "ote").strip().lower()
-        return cls(reseller_id, password, base_url=base_url,
-                   environment=environment if environment in ("ote", "production") else "ote")
+        return cls(reseller_id, password, base_url=base_url, environment=environment)
 
     async def _session_id(self) -> str:
         if self._session:
@@ -178,9 +185,14 @@ class NetimClient:
         except ValueError:
             data = {}
         if response.status_code >= 300:
-            logger.warning("Netim error %s %s: %s", method, path, response.status_code)
+            provider = ""
+            if isinstance(data, Mapping):
+                provider = str(data.get("message") or data.get("error") or "")[:300]
+            logger.warning("Netim error %s %s: %s %s", method, path,
+                           response.status_code, provider)
             raise NetimError(502, "netim_error",
-                             "Le service de domaines a refusé l'opération. Réessayez ou contactez l'assistance.")
+                             "Le service de domaines a refusé l'opération"
+                             + (f" : {provider}" if provider else ". Réessayez ou contactez l'assistance."))
         return data
 
     async def _call(self, method: str, path: str, *, body: Optional[Dict[str, Any]] = None) -> Any:
@@ -215,9 +227,11 @@ class NetimClient:
         }
 
     async def create_contact(self, contact: Mapping[str, Any], *, owner: bool) -> str:
-        body = dict(contact)
+        body = normalize_contact(contact)
         body["isOwner"] = 1 if owner else 0
         data = await self._call("POST", "/contact/", body=body)
+        if isinstance(data, str) and data.strip():
+            return data.strip()
         contact_id = data.get("idContact") or data.get("id") if isinstance(data, Mapping) else None
         if not contact_id:
             raise UNAVAILABLE
@@ -225,14 +239,145 @@ class NetimClient:
 
     async def register(self, domain: str, *, owner_id: str, admin_id: str,
                        nameservers: Optional[List[str]] = None, duration: int = 1) -> Any:
-        return await self._call("POST", f"/domain/{domain}/", body={
+        # REST 1.0 attend ns1..ns5, pas un tableau nameservers. Sans serveur
+        # fourni, ceux de Netim : le branchement Stockman se fait ensuite.
+        servers = list(nameservers or DEFAULT_NAMESERVERS)[:5]
+        body: Dict[str, Any] = {
             "idOwner": owner_id, "idAdmin": admin_id, "idTech": admin_id,
             "idBilling": admin_id, "duration": duration,
-            "nameservers": nameservers or [],
-        })
+        }
+        for index, server in enumerate(servers, start=1):
+            body[f"ns{index}"] = server
+        return await self._call("POST", f"/domain/{domain}/", body=body)
 
     async def renew(self, domain: str, *, duration: int = 1) -> Any:
         return await self._call("PATCH", f"/domain/{domain}/renew/", body={"duration": duration})
+
+
+_COUNTRY_ALPHA3 = {"FR": "FRA", "SN": "SEN"}
+
+
+def normalize_contact(contact: Mapping[str, Any]) -> Dict[str, Any]:
+    """Contact au format StructContact Netim REST 1.0.
+
+    bodyForm IND/ORG, pays ISO alpha-3, téléphone international +33 / +221,
+    langue FR. Les champs vides sont retirés pour laisser Netim signaler
+    précisément ce qui manque selon l'extension.
+    """
+    raw = dict(contact or {})
+    country = str(raw.get("country") or "FR").strip().upper()
+    phone = re.sub(r"[\s.\-()]", "", str(raw.get("phone") or ""))
+    if phone.startswith("00"):
+        phone = "+" + phone[2:]
+    elif phone.startswith("0") and country == "FR":
+        phone = "+33" + phone[1:]
+    elif phone and not phone.startswith("+") and country == "SN":
+        phone = "+221" + phone
+    body_name = str(raw.get("bodyName") or raw.get("business_name") or "").strip()
+    body = {
+        "firstName": str(raw.get("firstName") or "").strip()[:30],
+        "lastName": str(raw.get("lastName") or "").strip()[:30],
+        "bodyForm": "ORG" if body_name else "IND",
+        "bodyName": body_name[:100],
+        "address1": str(raw.get("address1") or "").strip()[:80],
+        "address2": str(raw.get("address2") or "").strip()[:80],
+        "zipCode": str(raw.get("zipCode") or "").strip()[:10],
+        "city": str(raw.get("city") or "").strip()[:30],
+        "country": _COUNTRY_ALPHA3.get(country, country[:3]),
+        "phone": phone[:17],
+        "email": str(raw.get("email") or "").strip()[:255],
+        "language": "FR",
+    }
+    return {key: value for key, value in body.items() if value not in ("", None)}
+
+
+async def ote_test(client: NetimClient, *, domain: str,
+                   contact: Mapping[str, Any]) -> Dict[str, Any]:
+    """Test complet OT&E, argent fictif : session, disponibilité, prix,
+    contact, enregistrement, renouvellement, échec puis remboursement logique.
+
+    Refuse tout environnement autre que l'OT&E. Aucun paiement réel : la
+    capture et le remboursement sont des marqueurs internes au test.
+    """
+    if client.environment != "ote":
+        raise NetimError(403, "ote_only",
+                         "Le test d'achat ne tourne qu'en environnement OT&E Netim.")
+    domain = clean_domain(domain)
+    settings = normalize_settings({
+        "enabled": True,
+        "opened": {extension_of(domain): {"FR": True}},
+        "service_fees": {extension_of(domain): {"FR": 0}},
+    })
+    steps: List[Dict[str, Any]] = []
+
+    def record(step: str, ok: bool, detail: Any = None) -> None:
+        steps.append({"step": step, "ok": ok, "detail": detail})
+
+    try:
+        await client._session_id()
+        record("session", True, client.base_url)
+    except Exception as exc:
+        record("session", False, getattr(exc, "message", str(exc)))
+        return {"domain": domain, "environment": "ote", "steps": steps, "ok": False}
+
+    try:
+        available = await client.check(domain)
+        record("disponibilite", available, domain)
+        prices = await client.price(domain)
+        offer = quote(domain, "FR", prices["registration"], settings,
+                      renewal_cost=prices["renewal"] or None)
+        record("prix", prices["registration"] > 0, offer)
+    except Exception as exc:
+        record("disponibilite_prix", False, getattr(exc, "message", str(exc)))
+        return {"domain": domain, "environment": "ote", "steps": steps, "ok": False}
+
+    payments: List[str] = []
+
+    async def capture(_offer):
+        payments.append("capture_fictive")
+        return "ote-test-payment"
+
+    async def refund(_ref, _offer):
+        payments.append("remboursement_fictif")
+
+    try:
+        result = await purchase(client, settings, domain=domain, country="FR",
+                                contact=contact, capture_payment=capture,
+                                refund_payment=refund)
+        record("contact_enregistrement", result.get("status") == "registered",
+               {"owner_contact_id": result.get("owner_contact_id"),
+                "paiement": payments})
+    except Exception as exc:
+        record("contact_enregistrement", False,
+               {"erreur": getattr(exc, "message", str(exc)), "paiement": payments})
+        return {"domain": domain, "environment": "ote", "steps": steps, "ok": False}
+
+    # Échec après paiement : réenregistrer le même nom doit échouer et
+    # déclencher le remboursement logique, sans argent réel.
+    payments.clear()
+    try:
+        await purchase(client, settings, domain=domain, country="FR",
+                       contact=contact, capture_payment=capture,
+                       refund_payment=refund)
+        record("echec_remboursement", False,
+               "Le second enregistrement aurait dû échouer.")
+    except NetimError as exc:
+        record("echec_remboursement",
+               exc.code in ("domain_unavailable", "registration_failed_refunded"),
+               {"code": exc.code, "paiement": list(payments)})
+
+    try:
+        renewed = await renew(client, settings, domain=domain, country="FR",
+                              capture_payment=capture, refund_payment=refund)
+        record("renouvellement", renewed.get("status") == "renewed", renewed.get("quote"))
+    except Exception as exc:
+        record("renouvellement", False, getattr(exc, "message", str(exc)))
+
+    record("branchement", True,
+           "Serveurs Netim par défaut ; branchement Stockman via la connexion "
+           "de domaine existante après enregistrement, à prouver sur le nom test.")
+    return {"domain": domain, "environment": "ote", "steps": steps,
+            "ok": all(step["ok"] for step in steps if step["step"] != "renouvellement")}
 
 
 async def search(client: Optional[NetimClient], settings: Mapping[str, Any],

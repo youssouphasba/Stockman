@@ -14,6 +14,20 @@ export default function AdminNetimDomainsPanel({ showToast }: Props) {
     const [queue, setQueue] = useState<DomainPurchaseOrder[]>([]);
     const [reminders, setReminders] = useState<DomainPurchaseOrder[]>([]);
     const [saving, setSaving] = useState(false);
+    const [testing, setTesting] = useState(false);
+    const [testResult, setTestResult] = useState<{ domain: string; ok: boolean; steps: { step: string; ok: boolean; detail?: unknown }[] } | null>(null);
+
+    async function runOteTest() {
+        setTesting(true);
+        setTestResult(null);
+        try {
+            const result = await adminApi.runNetimOteTest();
+            setTestResult(result);
+            showToast(result.ok ? `Test d'achat OT&E réussi sur ${result.domain}.` : 'Test OT&E terminé avec des étapes en échec, détail ci-dessous.', result.ok ? 'success' : 'error');
+        } catch (error: any) {
+            showToast(error?.message || 'Test OT&E impossible.', 'error');
+        } finally { setTesting(false); }
+    }
 
     async function load() {
         try {
@@ -94,6 +108,35 @@ export default function AdminNetimDomainsPanel({ showToast }: Props) {
                     className="ml-3 w-28 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-white"
                     onBlur={(e) => patch((d) => { d.low_balance_threshold = Math.max(0, Number(e.target.value) || 0); })} />
             </label>
+            {(settings.environment || 'ote') === 'ote' && (
+                <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-sm text-slate-300">
+                            <span className="font-black text-white">Test d'achat complet</span>{' '}
+                            en environnement test Netim, argent fictif : session, disponibilité, prix,
+                            contact, enregistrement, échec et remboursement, renouvellement.
+                            La vente reste fermée pendant le test.
+                        </p>
+                        <button type="button" disabled={testing || !settings.configured} onClick={() => void runOteTest()}
+                            className="min-h-11 shrink-0 rounded-2xl bg-primary px-5 text-sm font-black text-white disabled:opacity-50">
+                            {testing ? 'Test en cours…' : "Lancer le test d'achat"}
+                        </button>
+                    </div>
+                    {testResult && (
+                        <ul className="mt-3 space-y-1 text-sm">
+                            <li className="font-black text-white">{testResult.domain}</li>
+                            {testResult.steps.map((step) => (
+                                <li key={step.step} className={step.ok ? 'text-emerald-300' : 'text-rose-300'}>
+                                    {step.ok ? 'Réussi' : 'Échec'} — {step.step}
+                                    {step.detail !== undefined && (
+                                        <span className="text-slate-400"> : {typeof step.detail === 'string' ? step.detail : JSON.stringify(step.detail)}</span>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
             {queue.length > 0 && (
                 <div className="mt-5 space-y-2">
                     <p className="text-sm font-black text-white">File de validation .sn</p>
