@@ -25849,7 +25849,7 @@ async def admin_netim_ote_test(admin: User = Depends(require_admin_access)):
         "firstName": "Youssoupha", "lastName": "Ba", "bodyName": "Stockman Pro",
         "email": "contact@stockman.pro", "address1": "19 Rue de Vez",
         "zipCode": "60800", "city": "Crepy-en-Valois", "country": "FR",
-        "phone": "+33759214193",
+        "phone": "+33759214193", "companyNumber": "102141876",
     }
     try:
         return await ecommerce_netim.ote_test(client, domain=domain, contact=contact)

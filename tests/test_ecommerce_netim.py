@@ -212,9 +212,46 @@ class OteTestTests(unittest.TestCase):
             "phone": "07 59 21 41 93",
         })
         self.assertEqual(body["bodyForm"], "ORG")
-        self.assertEqual(body["country"], "FRA")
-        self.assertEqual(body["phone"], "+33759214193")
+        self.assertEqual(body["country"], "FR")
+        self.assertEqual(body["phone"], "+33 759214193")
         self.assertEqual(body["language"], "FR")
+        for key in ("area", "fax", "tmName", "companyNumber", "vatNumber",
+                    "birthDate", "idNumber", "additional"):
+            self.assertIn(key, body)
+
+    def test_create_contact_wraps_struct_contact(self):
+        import json as _json
+        sent = {}
+
+        class Resp:
+            status_code = 200
+            content = b'"YB123"'
+            def json(self):
+                return "YB123"
+
+        class FakeHttp:
+            def __init__(self, **kw):
+                pass
+            async def __aenter__(self):
+                return self
+            async def __aexit__(self, *a):
+                return False
+            async def request(self, method, path, json=None, headers=None):
+                sent["path"] = path
+                sent["body"] = json
+                return Resp()
+
+        client = NetimClient("BY124", "secret", environment="ote",
+                             client_factory=lambda **kw: FakeHttp())
+        client._session = "session-test"
+        contact_id = run(client.create_contact(
+            {"firstName": "Youssoupha", "lastName": "Ba", "country": "FR",
+             "email": "contact@stockman.pro"}, owner=True))
+        self.assertEqual(contact_id, "YB123")
+        self.assertEqual(sent["path"], "/contact/")
+        self.assertIn("contact", sent["body"])
+        self.assertEqual(sent["body"]["contact"]["isOwner"], 1)
+        self.assertEqual(sent["body"]["contact"]["country"], "FR")
 
     def test_ote_test_full_flow_fake_client(self):
         from ecommerce_netim import ote_test

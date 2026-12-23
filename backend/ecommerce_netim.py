@@ -229,7 +229,9 @@ class NetimClient:
     async def create_contact(self, contact: Mapping[str, Any], *, owner: bool) -> str:
         body = normalize_contact(contact)
         body["isOwner"] = 1 if owner else 0
-        data = await self._call("POST", "/contact/", body=body)
+        # REST 1.0 exige le StructContact enveloppé sous la clé "contact" :
+        # un corps plat est refusé par Netim (prouvé en OT&E le 23 déc. 2026).
+        data = await self._call("POST", "/contact/", body={"contact": body})
         if isinstance(data, str) and data.strip():
             return data.strip()
         contact_id = data.get("idContact") or data.get("id") if isinstance(data, Mapping) else None
@@ -254,18 +256,17 @@ class NetimClient:
         return await self._call("PATCH", f"/domain/{domain}/renew/", body={"duration": duration})
 
 
-_COUNTRY_ALPHA3 = {"FR": "FRA", "SN": "SEN"}
-
-
 def normalize_contact(contact: Mapping[str, Any]) -> Dict[str, Any]:
-    """Contact au format StructContact Netim REST 1.0.
+    """Contact au format StructContact Netim REST 1.0, complet.
 
-    bodyForm IND/ORG, pays ISO alpha-3, téléphone international +33 / +221,
-    langue FR. Les champs vides sont retirés pour laisser Netim signaler
-    précisément ce qui manque selon l'extension.
+    Tous les champs du StructContact sont envoyés, vides compris : Netim
+    refuse un objet partiel en OT&E. bodyForm IND/ORG, pays ISO alpha-2
+    comme l'exemple officiel, téléphone international "+33 ..." avec
+    espace après l'indicatif, langue FR.
     """
     raw = dict(contact or {})
     country = str(raw.get("country") or "FR").strip().upper()
+    country = {"FRA": "FR", "SEN": "SN"}.get(country, country[:2])
     phone = re.sub(r"[\s.\-()]", "", str(raw.get("phone") or ""))
     if phone.startswith("00"):
         phone = "+" + phone[2:]
@@ -273,23 +274,41 @@ def normalize_contact(contact: Mapping[str, Any]) -> Dict[str, Any]:
         phone = "+33" + phone[1:]
     elif phone and not phone.startswith("+") and country == "SN":
         phone = "+221" + phone
+    for prefix in ("+221", "+33"):
+        if phone.startswith(prefix) and len(phone) > len(prefix):
+            phone = prefix + " " + phone[len(prefix):]
+            break
     body_name = str(raw.get("bodyName") or raw.get("business_name") or "").strip()
-    body = {
-        "firstName": str(raw.get("firstName") or "").strip()[:30],
-        "lastName": str(raw.get("lastName") or "").strip()[:30],
+    def field(key: str, limit: int) -> str:
+        return str(raw.get(key) or "").strip()[:limit]
+    return {
+        "firstName": field("firstName", 30),
+        "lastName": field("lastName", 30),
         "bodyForm": "ORG" if body_name else "IND",
         "bodyName": body_name[:100],
-        "address1": str(raw.get("address1") or "").strip()[:80],
-        "address2": str(raw.get("address2") or "").strip()[:80],
-        "zipCode": str(raw.get("zipCode") or "").strip()[:10],
-        "city": str(raw.get("city") or "").strip()[:30],
-        "country": _COUNTRY_ALPHA3.get(country, country[:3]),
+        "address1": field("address1", 80),
+        "address2": field("address2", 80),
+        "zipCode": field("zipCode", 10),
+        "area": field("area", 5),
+        "city": field("city", 30),
+        "country": country,
         "phone": phone[:17],
-        "email": str(raw.get("email") or "").strip()[:255],
+        "fax": field("fax", 17),
+        "email": field("email", 255),
         "language": "FR",
+        "tmName": field("tmName", 50),
+        "tmNumber": field("tmNumber", 20),
+        "tmType": field("tmType", 4),
+        "tmDate": field("tmDate", 20),
+        "companyNumber": field("companyNumber", 20),
+        "vatNumber": field("vatNumber", 20),
+        "birthDate": field("birthDate", 10),
+        "birthZipCode": field("birthZipCode", 10),
+        "birthCity": field("birthCity", 50),
+        "birthCountry": field("birthCountry", 3),
+        "idNumber": field("idNumber", 20),
+        "additional": raw.get("additional") if isinstance(raw.get("additional"), list) else [],
     }
-    return {key: value for key, value in body.items() if value not in ("", None)}
-
 
 async def ote_test(client: NetimClient, *, domain: str,
                    contact: Mapping[str, Any]) -> Dict[str, Any]:
@@ -430,10 +449,12 @@ async def purchase(client: NetimClient, settings: Mapping[str, Any], *, domain: 
         owner_id = await client.create_contact(contact, owner=True)
         admin_id = await client.create_contact(contact, owner=False)
         await client.register(domain, owner_id=owner_id, admin_id=admin_id, nameservers=nameservers)
-    except Exception:
+    except Exception as exc:
         await refund_payment(payment_ref, offer)
+        detail = getattr(exc, "message", str(exc))
         raise NetimError(502, "registration_failed_refunded",
-                         "L'enregistrement a échoué après le paiement : vous êtes remboursé automatiquement. Votre adresse Stockman reste active.")
+                         "L'enregistrement a échoué après le paiement : vous êtes remboursé automatiquement. Votre adresse Stockman reste active."
+                         + (f" Détail Netim : {detail}" if detail else "")) from exc
     return {"domain": domain, "status": "registered", "quote": offer,
             "payment_ref": payment_ref, "owner_contact_id": owner_id}
 
