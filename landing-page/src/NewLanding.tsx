@@ -80,6 +80,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
   const [domainLoading, setDomainLoading] = useState(false);
   const [domainError, setDomainError] = useState<string | null>(null);
   const [type, setType] = useState('Épicerie');
+  const [activeShot, setActiveShot] = useState<number>(0);
   const [modelImgs, setModelImgs] = useState<Record<string, string>>({});
   const [openModel, setOpenModel] = useState<number | null>(null);
   const [fullImgs, setFullImgs] = useState<Record<string, string>>({});
@@ -527,11 +528,51 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
           <section className="da-section">
             <p className="da-eyebrow">{t('new_landing.webapp.eyebrow', 'Le web app')}</p>
             <h2>{t('new_landing.webapp.title', 'Voyez Stockman en vrai.')}</h2>
-            <div className="da-shots">
-              <figure><span className="crop crop-pos"><img src="/assets/screenshots/enterprise-pos-overview.png" alt={t('new_landing.webapp.pos_alt', 'Écran de vente Stockman')} loading="lazy" /></span><figcaption>{t('new_landing.webapp.pos_caption', 'Vendre, vite et clair.')}</figcaption></figure>
-              <figure><span className="crop crop-wide"><img src="/assets/screenshots/enterprise-stock-overview.png" alt={t('new_landing.webapp.stock_alt', 'Écran de stock Stockman')} loading="lazy" /></span><figcaption>{t('new_landing.webapp.stock_caption', 'Le stock, sous contrôle.')}</figcaption></figure>
-              <figure><span className="crop crop-clients"><img src="/assets/screenshots/enterprise-crm-overview.png" alt={t('new_landing.webapp.crm_alt', 'Écran clients Stockman')} loading="lazy" /></span><figcaption>{t('new_landing.webapp.crm_caption', 'Clients et dettes suivis.')}</figcaption></figure>
-            </div>
+            {(() => {
+              const shots = [
+                {
+                  src: '/assets/screenshots/enterprise-pos-overview.png',
+                  tab: t('new_landing.webapp.pos_caption', 'Vendre, vite et clair.'),
+                  alt: t('new_landing.webapp.pos_alt', 'Écran de vente Stockman'),
+                },
+                {
+                  src: '/assets/screenshots/enterprise-stock-overview.png',
+                  tab: t('new_landing.webapp.stock_caption', 'Le stock, sous contrôle.'),
+                  alt: t('new_landing.webapp.stock_alt', 'Écran de stock Stockman'),
+                },
+                {
+                  src: '/assets/screenshots/enterprise-crm-overview.png',
+                  tab: t('new_landing.webapp.crm_caption', 'Clients et dettes suivis.'),
+                  alt: t('new_landing.webapp.crm_alt', 'Écran clients Stockman'),
+                },
+              ];
+              const current = shots[activeShot] || shots[0];
+              return (
+                <div className="da-showcase">
+                  <div className="da-chips" role="tablist" aria-label={t('new_landing.webapp.eyebrow', 'Le web app')}>
+                    {shots.map((shot, idx) => (
+                      <button
+                        key={shot.src}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeShot === idx}
+                        className={activeShot === idx ? 'on' : ''}
+                        onClick={() => setActiveShot(idx)}
+                      >
+                        {shot.tab}
+                      </button>
+                    ))}
+                  </div>
+                  <figure className="da-showcase-frame">
+                    <div className="da-showcase-bar" aria-hidden="true">
+                      <span /><span /><span />
+                      <em>app.stockman.pro</em>
+                    </div>
+                    <img src={current.src} alt={current.alt} loading="lazy" />
+                  </figure>
+                </div>
+              );
+            })()}
             <div className="da-actions">
               <a className="da-btn" href={ENTERPRISE_SIGNUP_URL}>{t('new_landing.webapp.cta_create', 'Créer ma boutique gratuitement')}</a>
               <Link to="/fonctionnalites">{t('new_landing.webapp.cta_features', 'Voir toutes les fonctionnalités')}</Link>
