@@ -153,10 +153,77 @@ class ClientEnvTests(unittest.TestCase):
         env = {"NETIM_RESELLER_ID": "AA001", "NETIM_API_PASSWORD": "secret",
                "NETIM_API_BASE_URL": "http://ote.example/1.0"}
         self.assertIsNone(NetimClient.from_env(env))
-        env["NETIM_ALLOW_HTTP_OTE"] = "1"
+        env["NETIM_ALLOW_HTTP_OTE"] = "true"
         client = NetimClient.from_env(env)
         self.assertIsNotNone(client)
         self.assertEqual(client.environment, "ote")
+
+    def test_http_oterest_normalized_to_https(self):
+        # Configuration Railway du 23 déc. 2026 : URL http explicite.
+        env = {"NETIM_RESELLER_ID": "AA001", "NETIM_API_PASSWORD": "secret",
+               "NETIM_ENVIRONMENT": "ote",
+               "NETIM_API_BASE_URL": "http://oterest.netim.com/1.0/",
+               "NETIM_ALLOW_HTTP_OTE": "1"}
+        client = NetimClient.from_env(env)
+        self.assertEqual(client.base_url, "https://oterest.netim.com/1.0")
+
+
+class _FlakyResponse:
+    def __init__(self, status_code=200, payload=None):
+        self.status_code = status_code
+        self._payload = payload or {}
+        self.content = b"{}"
+
+    def json(self):
+        return self._payload
+
+
+class _FlakyTransport:
+    """Échoue en transport N fois, puis répond. Compte les appels."""
+
+    def __init__(self, failures, payload):
+        self.failures = failures
+        self.payload = payload
+        self.calls = 0
+
+    def factory(self, **_kwargs):
+        return self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_args):
+        return False
+
+    async def request(self, method, path, json=None, headers=None):
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise ConnectionError("empty reply")
+        return _FlakyResponse(200, self.payload)
+
+
+class SessionRetryTests(unittest.TestCase):
+    def test_session_retries_on_transport_failure(self):
+        transport = _FlakyTransport(2, {"access_token": "tok"})
+        client = NetimClient("AA001", "secret", client_factory=transport.factory)
+        self.assertEqual(run(client._session_id()), "tok")
+        self.assertEqual(transport.calls, 3)
+
+    def test_session_gives_up_after_three_attempts(self):
+        transport = _FlakyTransport(99, {})
+        client = NetimClient("AA001", "secret", client_factory=transport.factory)
+        with self.assertRaises(NetimError) as ctx:
+            run(client._session_id())
+        self.assertEqual(ctx.exception.code, "netim_unavailable")
+        self.assertEqual(transport.calls, 3)
+
+    def test_register_never_replayed(self):
+        transport = _FlakyTransport(99, {})
+        client = NetimClient("AA001", "secret", client_factory=transport.factory)
+        client._session = "tok"
+        with self.assertRaises(NetimError):
+            run(client.register("maboutique.fr", owner_id="o", admin_id="a"))
+        self.assertEqual(transport.calls, 1)
 
 
 if __name__ == "__main__":
