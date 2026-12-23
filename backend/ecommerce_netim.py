@@ -823,18 +823,23 @@ async def public_search(
     raw = (name or "").strip().lower()
     raw = re.sub(r"^https?://", "", raw)
     raw = re.sub(r"^www\.", "", raw)
-    raw = re.sub(r"\.(com\.sn|stockman\.pro|com|fr|sn|net|org|shop)$", "", raw)
-    base = re.sub(r"[^a-z0-9-]+", "-", raw).strip("-")[:63]
+    requested_ext = extension_of(raw)
+    raw_base = re.sub(r"\.(com\.sn|stockman\.pro|com|fr|sn|net|org|shop)$", "", raw)
+    base = re.sub(r"[^a-z0-9-]+", "-", raw_base).strip("-")[:63]
     if not base:
         raise NetimError(400, "invalid_domain", "Saisissez le nom souhaité, par exemple maboutique.")
 
     pricing_country = resolve_pricing_country(country)
     if pricing_country == "FR":
-        ordered_exts = ("fr", "com", "net", "org", "shop")
+        base_exts = ["fr", "com", "net", "org", "shop", "sn"]
     elif pricing_country == "SN":
-        ordered_exts = ("sn", "com.sn", "com", "net", "shop")
+        base_exts = ["sn", "com.sn", "com", "net", "shop", "fr"]
     else:
-        ordered_exts = ("com", "net", "org", "shop", "fr", "sn")
+        base_exts = ["com", "net", "org", "shop", "fr", "sn"]
+    if requested_ext and requested_ext in EXTENSIONS:
+        ordered_exts = tuple([requested_ext] + [e for e in base_exts if e != requested_ext])
+    else:
+        ordered_exts = tuple(base_exts[:5])
 
     async def check_one(ext: str) -> Dict[str, Any]:
         domain = f"{base}.{ext}"
