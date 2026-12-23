@@ -58,6 +58,12 @@ _RULES: List[Tuple[re.Pattern, Optional[str]]] = [(re.compile(pattern), scope) f
     (r"^/admin/boxtal(/|$)", None),
     # Connecteur IA : interrupteur plateforme, superadmin uniquement.
     (r"^/admin/ai-connector(/|$)", None),
+    # Modules plateforme, domaines Netim, Studio et connexions publicitaires :
+    # interrupteurs globaux, superadmin uniquement, jamais un commerçant.
+    (r"^/admin/modules(/|$)", None),
+    (r"^/admin/domains(/|$)", None),
+    (r"^/admin/studio(/|$)", None),
+    (r"^/admin/marketing(/|$)", None),
     # WhatsApp Stockman : réglage global superadmin, conversations pour le support.
     (r"^/admin/whatsapp/settings$", None),
     (r"^/admin/whatsapp(/|$)", "support"),

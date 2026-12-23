@@ -485,9 +485,9 @@ export default function AdminDashboard() {
         finally { setAiUsageLoading(false); }
     };
 
-    const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
+    const showToast = (message: string, type: 'success' | 'error' = 'success') => {
         setToast({ message, type });
-    }, []);
+    };
 
     const toggleBroadcastChannel = (channel: AdminChannel) => {
         if (channel === 'in_app') return;
@@ -586,10 +586,15 @@ export default function AdminDashboard() {
 
     // Sections visibles : toutes pour le superadmin, seulement ses périmètres pour un membre de l'équipe.
     const [myAccess, setMyAccess] = useState<AdminAccessView | null>(null);
+    const [accessError, setAccessError] = useState(false);
+    const loadMyAccess = useCallback(() => {
+        setAccessError(false);
+        adminApi.getMyAccess().then(setMyAccess).catch(() => { setMyAccess(null); setAccessError(true); });
+    }, []);
     useEffect(() => {
         loadInitialData();
-        adminApi.getMyAccess().then(setMyAccess).catch(() => setMyAccess(null));
-    }, []);
+        loadMyAccess();
+    }, [loadMyAccess]);
     useEffect(() => {
         const sections = myAccess?.sections;
         if (sections && sections.length && !sections.includes(activeSection)) setActiveSection(sections[0] as AdminSection);
@@ -2027,9 +2032,16 @@ export default function AdminDashboard() {
                 </div>
             </header>
 
-            {/* Nav Tabs */}
+            {accessError ? (
+                <div className="mb-8 flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-bold text-rose-200">
+                    <span>Impossible de vérifier vos droits d’accès. Les sections sensibles restent masquées.</span>
+                    <button onClick={loadMyAccess} className="rounded-lg bg-white/10 px-3 py-1.5 text-white">Réessayer</button>
+                </div>
+            ) : null}
+
+            {/* Nav Tabs : rien de sensible tant que les droits ne sont pas confirmés. */}
             <div className="flex gap-2 mb-8 overflow-x-auto pb-2">
-                {tabs.filter(tab => !myAccess?.sections || myAccess.sections.includes(tab.id)).map(tab => {
+                {tabs.filter(tab => Boolean(myAccess) && (!myAccess?.sections || myAccess.sections.includes(tab.id))).map(tab => {
                     const badgeCount = Number(adminNotifications.badges?.[tab.id] || 0);
                     return (
                     <button
@@ -4574,7 +4586,7 @@ export default function AdminDashboard() {
                 </div>
             )}
 
-            {activeSection === 'modules' && (
+            {activeSection === 'modules' && myAccess?.is_superadmin && (
                 <div className="space-y-6">
                     <AdminModulesPanel showToast={showToast} />
                     <AdminStripeMethodsPanel showToast={showToast} />
