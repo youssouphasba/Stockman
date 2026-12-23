@@ -298,19 +298,25 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
                                 <Link2 size={18} aria-hidden="true" />{busy === 'connect' ? 'Connexion...' : 'Connecter ce domaine'}
                             </button>
                         </div>
-                        <button type="button" className={smallButton} disabled={!domain.trim()} onClick={() => void (async () => {
-                            try {
-                                const auto = await ecommerceApi.connectDomainAuto(domain.trim());
-                                if (auto.automatic && auto.connect_url) { window.open(auto.connect_url, '_blank', 'noreferrer'); onNotice('success', auto.message); }
-                                else onNotice('error', auto.message);
-                            } catch (error: any) { onNotice('error', error?.message || 'Connexion automatique indisponible pour ce domaine.'); }
-                        })()}>Connecter automatiquement</button>
+                        <div className="mt-3 flex flex-wrap items-center gap-3">
+                            <button type="button" className={smallButton} disabled={!domain.trim()} onClick={() => void (async () => {
+                                try {
+                                    const auto = await ecommerceApi.connectDomainAuto(domain.trim());
+                                    if (auto.automatic && auto.connect_url) { window.open(auto.connect_url, '_blank', 'noreferrer'); onNotice('success', auto.message); }
+                                    else onNotice('error', auto.message);
+                                } catch (error: any) { onNotice('error', error?.message || 'Connexion automatique indisponible pour ce domaine.'); }
+                            })()}>Connecter automatiquement</button>
+                            <span className="text-xs text-slate-400">1 clic si votre fournisseur est compatible (Domain Connect).</span>
+                        </div>
                         <p id="ecommerce-domain-help" className={`mt-2 text-xs leading-5 ${inputProblem ? 'text-amber-200' : 'text-slate-400'}`}>
                             {inputProblem || "Sans https://. Avec un domaine comme votredomaine.com, le site s'ouvre sur www.votredomaine.com et votredomaine.com y redirige. Un sous-domaine (boutique.votredomaine.com) est aussi accepté."}
                         </p>
                     </div>
-                    <DomainPurchasePanel onNotice={onNotice} />
                 </form>
+            )}
+
+            {domainEditable && (
+                <DomainPurchasePanel onNotice={onNotice} ordersOnly={state !== 'not_connected'} />
             )}
 
             {state !== 'not_connected' && state !== 'active' && (

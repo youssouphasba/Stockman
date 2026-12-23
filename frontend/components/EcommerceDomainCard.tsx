@@ -310,10 +310,13 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
               else onFeedback(auto.message, 'error');
             } catch (error: any) { onFeedback(error?.message || 'Connexion automatique indisponible pour ce domaine.', 'error'); }
           })()}>
-            <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>Connecter automatiquement</Text>
+            <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>Connecter automatiquement (1 clic si compatible)</Text>
           </TouchableOpacity>
-          <DomainPurchaseCard styles={styles} onFeedback={onFeedback} />
         </View>
+      )}
+
+      {canEdit && (
+        <DomainPurchaseCard styles={styles} onFeedback={onFeedback} ordersOnly={state !== 'not_connected'} />
       )}
 
       {state !== 'not_connected' && state !== 'active' && (
