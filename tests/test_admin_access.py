@@ -12,7 +12,7 @@ SERVER = Path(__file__).resolve().parents[1] / "backend" / "server.py"
 
 class AdminAccessRulesTests(unittest.TestCase):
     def test_superadmin_reaches_everything(self):
-        for path in ("/api/admin/collections/users", "/api/admin/users/u1/admin-access", "/api/admin/audit-logs"):
+        for path in ("/api/admin/collections/users", "/api/admin/users/u1/admin-access", "/api/admin/audit-logs", "/api/admin/modules", "/api/admin/domains/netim", "/api/admin/stripe-connect/payment-methods", "/api/admin/boxtal/offers", "/api/admin/ai-connector"):
             self.assertTrue(aa.can_access("superadmin", [], path), path)
 
     def test_merchant_or_staff_never_reaches_the_admin(self):
@@ -38,6 +38,13 @@ class AdminAccessRulesTests(unittest.TestCase):
             "/api/admin/team",
             "/api/admin/collections/users",
             "/api/admin/modules",
+            "/api/admin/stripe-connect/payment-methods",
+            "/api/admin/boxtal/offers",
+            "/api/admin/ai-connector",
+            "/api/admin/domains/netim",
+            "/api/admin/domains/netim/ote-test",
+            "/api/admin/studio/models",
+            "/api/admin/marketing/ads-connections",
             "/api/admin/security/sessions",
             "/api/admin/audit-logs",
             "/api/admin/logs",
