@@ -388,6 +388,61 @@ MARKETING_SCENARIOS = {
     "welcome_supplier", "publish_supplier_catalog", "first_supplier_order_reminder",
 }
 
+MARKETING_SPACING = timedelta(hours=72)
+RETRY_BACKOFF_HOURS = (6, 24, 72)
+MAX_DELIVERY_ATTEMPTS = 3
+DELIVERED_STATUSES = {"delivered", "read"}
+ACCEPTED_STATUSES = {"sent", "delivered", "read"}
+STATUS_LABELS_FR = {
+    "pending": "En attente d'envoi",
+    "sent": "Accepté par Meta",
+    "delivered": "Livré",
+    "read": "Lu",
+    "failed": "Non livré",
+    "received": "Reçu",
+}
+ERROR_LABELS_FR = {
+    131049: "Bloqué par Meta : plafond de messages marketing pour ce destinataire. Nouvel essai marketing après 24 h.",
+    131050: "Bloqué définitivement par Meta pour les messages marketing vers ce destinataire.",
+    131047: "Fenêtre WhatsApp de 24 h fermée : modèle approuvé requis.",
+    131026: "Numéro non joignable sur WhatsApp.",
+}
+
+
+def delivery_status_label(status: Any) -> str:
+    return STATUS_LABELS_FR.get(str(status or "").lower(), "Statut inconnu")
+
+
+def meta_error_label(code: Any) -> str:
+    try:
+        code_int = int(code)
+    except Exception:
+        return "Échec de livraison signalé par Meta."
+    return ERROR_LABELS_FR.get(code_int, f"Échec de livraison signalé par Meta (code {code_int}).")
+
+
+def render_template_body(scenario: str, user_doc: Optional[Dict[str, Any]] = None,
+                         params: Optional[List[str]] = None) -> str:
+    spec = template_spec(scenario, user_doc)
+    values = list(params or [])
+    if not values:
+        for key in spec.get("params") or []:
+            if key == "name":
+                values.append(re.sub(r"\s+", " ", str((user_doc or {}).get("name") or "cher commerçant")).strip()[:60])
+    body = str(spec.get("body") or "")
+    for index, value in enumerate(values, start=1):
+        body = body.replace("{{" + str(index) + "}}", str(value))
+    return body
+
+
+def account_verified(user_doc: Dict[str, Any]) -> bool:
+    return bool(
+        user_doc.get("verification_completed_at")
+        or user_doc.get("is_email_verified")
+        or user_doc.get("is_phone_verified")
+    )
+
+
 # Variantes anglaises : même nom de modèle Meta, langue en. Le français reste
 # le repli pour toute autre langue ; le pays ne crée pas de modèle séparé,
 # sauf le fournisseur, limité au Sénégal et libellé en FCFA ci-dessus.
@@ -759,6 +814,11 @@ class WhatsAppStockmanService:
                 "language": item.get("language"),
                 "phone": item.get("phone"),
                 "status": item.get("status"),
+                "status_label": delivery_status_label(item.get("status")),
+                "provider_status": item.get("provider_status"),
+                "attempts": int(item.get("attempts") or 0),
+                "next_attempt_at": item.get("next_attempt_at"),
+                "error_label": meta_error_label(item.get("meta_error_code")) if item.get("status") == "failed" else None,
                 "meta_error_code": item.get("meta_error_code"),
                 "meta_error_subcode": item.get("meta_error_subcode"),
                 "error": item.get("error"),
@@ -788,7 +848,7 @@ class WhatsAppStockmanService:
                     {"unread_count": {"$gt": 0}}
                 ),
                 "sent_today": await self.db.whatsapp_deliveries.count_documents(
-                    {"status": "sent", "sent_at": {"$gte": today}}
+                    {"status": {"$in": sorted(ACCEPTED_STATUSES)}, "sent_at": {"$gte": today}}
                 ),
                 "failed_today": await self.db.whatsapp_deliveries.count_documents(
                     {"status": "failed", "updated_at": {"$gte": today}}
@@ -1040,30 +1100,57 @@ class WhatsAppStockmanService:
             ],
         }
 
+    async def _marketing_suppressed(self, user_id: str, digits: str, now: datetime) -> bool:
+        doc = await self.db.whatsapp_marketing_suppressions.find_one(
+            {"_id": digits}, {"_id": 0}
+        )
+        if not doc:
+            return False
+        if doc.get("permanent"):
+            return True
+        until = _parse_dt(doc.get("suppressed_until"))
+        return bool(until and until > now)
+
     async def _caps_allow(
         self, settings: Dict[str, Any], user_id: str, scenario: str, now: datetime
     ) -> Optional[str]:
         today = now.replace(hour=0, minute=0, second=0, microsecond=0)
         sent_today = await self.db.whatsapp_deliveries.count_documents(
-            {"status": "sent", "sent_at": {"$gte": today}}
+            {"status": {"$in": sorted(ACCEPTED_STATUSES)}, "sent_at": {"$gte": today}}
         )
         if sent_today >= settings["daily_cap"]:
             return "daily_cap_reached"
         sent_user_today = await self.db.whatsapp_deliveries.count_documents(
-            {"status": "sent", "user_id": user_id, "sent_at": {"$gte": today}}
+            {"status": {"$in": sorted(ACCEPTED_STATUSES)}, "user_id": user_id, "sent_at": {"$gte": today}}
         )
         if sent_user_today >= settings["per_user_daily_cap"]:
             return "per_user_daily_cap_reached"
         if scenario in MARKETING_SCENARIOS:
-            marketing_sent = await self.db.whatsapp_deliveries.count_documents(
+            # Plafond consommé seulement par un message réellement livré/lu :
+            # un échec Meta (131049 compris) ne brûle pas le quota du commerçant.
+            marketing_delivered = await self.db.whatsapp_deliveries.count_documents(
                 {
-                    "status": "sent",
+                    "status": {"$in": sorted(DELIVERED_STATUSES)},
                     "user_id": user_id,
                     "scenario": {"$in": sorted(MARKETING_SCENARIOS)},
                 }
             )
-            if marketing_sent >= settings["marketing_cap_per_user"]:
+            if marketing_delivered >= settings["marketing_cap_per_user"]:
                 return "marketing_cap_reached"
+            recent = await self.db.whatsapp_deliveries.find(
+                {
+                    "user_id": user_id,
+                    "scenario": {"$in": sorted(MARKETING_SCENARIOS)},
+                    "status": {"$in": sorted(ACCEPTED_STATUSES)},
+                },
+                {"_id": 0, "sent_at": 1},
+            ).to_list(50)
+            last_sent = max(
+                (_parse_dt(item.get("sent_at")) for item in recent),
+                default=None,
+            )
+            if last_sent and last_sent > now - MARKETING_SPACING:
+                return "marketing_spacing_72h"
         return None
 
     def _http_client(self, timeout: float = 20.0):
@@ -1296,10 +1383,8 @@ class WhatsAppStockmanService:
     async def send_template(
         self, user_doc: Dict[str, Any], scenario: str, milestone: str
     ) -> Dict[str, Any]:
-        """Envoie un modèle une seule fois par scénario et jalon pour ce compte."""
+        """Envoie un modèle, avec backoff borné et garde marketing 131049."""
         def skipped(reason: str) -> Dict[str, Any]:
-            # Aucun envoi ignoré ne doit rester invisible : sans ce journal,
-            # un zéro message est impossible à diagnostiquer.
             logger.warning(
                 "WhatsApp template skipped scenario=%s milestone=%s user_id=%s reason=%s",
                 scenario, milestone, user_doc.get("user_id"), reason,
@@ -1308,6 +1393,8 @@ class WhatsAppStockmanService:
 
         if scenario not in TEMPLATES:
             return skipped("unknown_scenario")
+        if scenario.startswith("welcome") and not account_verified(user_doc):
+            return skipped("account_not_verified")
         settings = await self.get_settings()
         if not settings["enabled"]:
             return skipped("whatsapp_disabled")
@@ -1319,93 +1406,163 @@ class WhatsAppStockmanService:
         if await self.db.whatsapp_customer_optouts.find_one({"_id": digits}, {"_id": 1}):
             return skipped("opted_out")
         now = _now()
-        cap_reason = await self._caps_allow(settings, user_doc["user_id"], scenario, now)
-        if cap_reason:
-            return skipped(cap_reason)
-
         delivery_id = hashlib.sha256(
             f"whatsapp:{scenario}:{milestone}:{user_doc['user_id']}".encode("utf-8")
         ).hexdigest()
+        existing = await self.db.whatsapp_deliveries.find_one({"_id": delivery_id}, {"_id": 0})
+        if existing and existing.get("status") in ACCEPTED_STATUSES:
+            return skipped("already_sent")
+        if scenario in MARKETING_SCENARIOS and await self._marketing_suppressed(
+            user_doc["user_id"], digits, now
+        ):
+            return skipped("marketing_suppressed_meta")
+        cap_reason = await self._caps_allow(settings, user_doc["user_id"], scenario, now)
+        if cap_reason:
+            return skipped(cap_reason)
+        attempts = 1
+        if existing:
+            attempts = int(existing.get("attempts") or 1) + 1
+            if attempts > MAX_DELIVERY_ATTEMPTS:
+                return skipped("max_attempts_reached")
+            next_attempt = _parse_dt(existing.get("next_attempt_at"))
+            if existing.get("status") == "pending" and (_parse_dt(existing.get("created_at")) or now) >= now - timedelta(hours=24):
+                return skipped("already_attempted")
+            if next_attempt and next_attempt > now:
+                return skipped("retry_backoff")
+        spec = template_spec(scenario, user_doc)
         delivery = {
             "_id": delivery_id,
             "delivery_id": f"wa_{delivery_id[:12]}",
             "channel": "whatsapp",
             "scenario": scenario,
             "milestone": milestone,
-            "category": template_spec(scenario, user_doc)["category"],
-            "account_type": template_spec(scenario, user_doc).get("account_type"),
-            "language": template_spec(scenario, user_doc)["language"],
+            "category": spec["category"],
+            "account_type": spec.get("account_type"),
+            "language": spec["language"],
             "template_name": template_name(scenario),
             "user_id": user_doc["user_id"],
             "phone": f"+{digits}",
             "status": "pending",
-            "created_at": now,
+            "attempts": attempts,
+            "next_attempt_at": None,
+            "created_at": (existing or {}).get("created_at") or now,
             "updated_at": now,
         }
-        try:
-            await self.db.whatsapp_deliveries.insert_one(delivery)
-        except Exception:
-            existing = await self.db.whatsapp_deliveries.find_one({"_id": delivery_id}, {"_id": 0})
-            if existing and existing.get("status") == "sent":
-                return skipped("already_sent")
-            if (
-                existing
-                and existing.get("status") == "pending"
-                and (_parse_dt(existing.get("created_at")) or now) >= now - timedelta(hours=24)
-            ):
-                return skipped("already_attempted")
-            # Un échec Meta (paiement absent, modèle, plafond) ne doit pas
-            # bloquer 24 h : après correction, le prochain déclenchement
-            # (vérification, opt-in) peut réessayer immédiatement.
+        if existing:
             await self.db.whatsapp_deliveries.update_one(
-                {"_id": delivery_id},
-                {"$set": {**delivery, "created_at": now}},
+                {"_id": delivery_id}, {"$set": {k: v for k, v in delivery.items() if k != "_id"}}
             )
+        else:
+            try:
+                await self.db.whatsapp_deliveries.insert_one(delivery)
+            except Exception:
+                return skipped("already_attempted")
 
-        payload = self.build_template_payload(digits, scenario, user_doc, milestone)
+        # Fenêtre 24 h ouverte : message libre, jamais un modèle marketing.
+        conversation = await self.db.whatsapp_conversations.find_one(
+            {"conversation_id": f"wa_{digits}"}, {"_id": 0}
+        )
+        window_expires = _parse_dt((conversation or {}).get("window_expires_at"))
+        free_text = bool(
+            scenario in MARKETING_SCENARIOS and window_expires and window_expires > now
+        )
+        body = render_template_body(scenario, user_doc)
+        if free_text:
+            action_url = self._action_url(scenario, user_doc, milestone)
+            text_body = f"{body}\n{action_url}" if action_url else body
+            payload = {
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": digits,
+                "type": "text",
+                "text": {"body": text_body, "preview_url": bool(action_url)},
+            }
+        else:
+            payload = self.build_template_payload(digits, scenario, user_doc, milestone)
         try:
             result = await self._post_message(payload)
         except Exception as exc:
+            code = getattr(exc, "code", None)
+            backoff = RETRY_BACKOFF_HOURS[min(attempts, len(RETRY_BACKOFF_HOURS)) - 1]
             await self.db.whatsapp_deliveries.update_one(
                 {"_id": delivery_id},
-                {"$set": {"status": "failed", "error": str(exc)[:500], "meta_error_code": getattr(exc, "code", None), "meta_error_subcode": getattr(exc, "subcode", None), "updated_at": _now()}},
+                {"$set": {
+                    "status": "failed",
+                    "error": meta_error_label(code),
+                    "meta_error_code": code,
+                    "meta_error_subcode": getattr(exc, "subcode", None),
+                    "next_attempt_at": now + timedelta(hours=backoff) if attempts < MAX_DELIVERY_ATTEMPTS else None,
+                    "updated_at": _now(),
+                }},
+            )
+            if code in (131049, 131050) and scenario in MARKETING_SCENARIOS:
+                await self._record_marketing_suppression(digits, user_doc.get("user_id"), code, now)
+            logger.warning(
+                "WhatsApp send failed scenario=%s user_id=%s code=%s attempts=%s",
+                scenario, user_doc.get("user_id"), code, attempts,
             )
             if self.admin_alert:
                 try:
                     await self.admin_alert(
                         "whatsapp_failed", "Échec d'envoi WhatsApp Stockman",
-                        f"Modèle {scenario} pour {user_doc.get('name') or user_doc.get('email') or user_doc.get('user_id')} : {str(exc)[:300]}",
-                        dedupe_key=f"whatsapp-failed:{delivery_id}",
+                        f"Modèle {scenario} pour {user_doc.get('name') or user_doc.get('email') or user_doc.get('user_id')} : {meta_error_label(code)}",
+                        dedupe_key=f"whatsapp-failed:{delivery_id}:{attempts}",
                         coalesce_key=f"whatsapp-failed:{scenario}",
                         severity="warning",
-                        metadata={"scenario": scenario, "user_id": user_doc.get("user_id")},
+                        metadata={"scenario": scenario, "user_id": user_doc.get("user_id"), "meta_error_code": code},
                     )
                 except Exception:
                     pass
-            return {"status": "failed", "reason": str(exc)[:500]}
+            return {"status": "failed", "reason": meta_error_label(code), "meta_error_code": code}
         wa_message_id = ((result.get("messages") or [{}])[0] or {}).get("id")
         sent_at = _now()
         await self.db.whatsapp_deliveries.update_one(
             {"_id": delivery_id},
-            {
-                "$set": {
-                    "status": "sent",
-                    "wa_message_id": wa_message_id,
-                    "sent_at": sent_at,
-                    "updated_at": sent_at,
-                }
-            },
+            {"$set": {
+                "status": "sent",
+                "provider_status": "accepted",
+                "wa_message_id": wa_message_id,
+                "sent_at": sent_at,
+                "updated_at": sent_at,
+                "error": None,
+                "meta_error_code": None,
+            }},
         )
         await self._record_outbound(
             digits,
             user_doc=user_doc,
             wa_message_id=wa_message_id,
-            body=template_spec(scenario, user_doc)["body"],
-            message_type="template",
+            body=body,
+            message_type="text" if free_text else "template",
             scenario=scenario,
             status="sent",
         )
-        return {"status": "sent", "wa_message_id": wa_message_id}
+        return {"status": "sent", "wa_message_id": wa_message_id, "free_text": free_text}
+
+    async def _record_marketing_suppression(
+        self, digits: str, user_id: Optional[str], code: int, now: datetime
+    ) -> None:
+        permanent = code == 131050
+        doc = {
+            "_id": digits,
+            "phone": f"+{digits}",
+            "user_id": user_id,
+            "meta_error_code": code,
+            "permanent": permanent,
+            "suppressed_until": None if permanent else now + timedelta(hours=24),
+            "updated_at": now,
+        }
+        existing = await self.db.whatsapp_marketing_suppressions.find_one({"_id": digits}, {"_id": 1})
+        if existing:
+            await self.db.whatsapp_marketing_suppressions.update_one(
+                {"_id": digits}, {"$set": {k: v for k, v in doc.items() if k != "_id"}}
+            )
+        else:
+            await self.db.whatsapp_marketing_suppressions.insert_one(doc)
+        logger.warning(
+            "WhatsApp marketing suppressed code=%s permanent=%s until=%s",
+            code, permanent, doc["suppressed_until"],
+        )
 
     @staticmethod
     def customer_templates_approved() -> bool:
@@ -1511,9 +1668,10 @@ class WhatsAppStockmanService:
         except Exception as exc:
             await self.db.whatsapp_deliveries.update_one(
                 {"_id": delivery_id},
-                {"$set": {"status": "failed", "error": str(exc)[:500], "updated_at": _now()}},
+                {"$set": {"status": "failed", "error": meta_error_label(getattr(exc, "code", None)),
+                           "meta_error_code": getattr(exc, "code", None), "updated_at": _now()}},
             )
-            return {"status": "failed", "reason": str(exc)[:500]}
+            return {"status": "failed", "reason": meta_error_label(getattr(exc, "code", None))}
         wa_message_id = ((result.get("messages") or [{}])[0] or {}).get("id")
         sent_at = _now()
         await self.db.whatsapp_deliveries.update_one(
@@ -1523,7 +1681,7 @@ class WhatsAppStockmanService:
         )
         await self._record_outbound(
             digits, user_doc=None, wa_message_id=wa_message_id,
-            body=body_preview or template_spec(scenario)["body"],
+            body=body_preview or render_template_body(scenario, None, params),
             message_type="template", scenario=scenario, status="sent",
         )
         return {"status": "sent", "wa_message_id": wa_message_id}
@@ -1851,35 +2009,64 @@ class WhatsAppStockmanService:
                     wa_id = status.get("id")
                     if not wa_id:
                         continue
+                    provider_status = str(status.get("status") or "").lower()
                     errors = status.get("errors") or []
-                    update = {
-                        "status": status.get("status"),
-                        "updated_at": _now(),
+                    first_error = errors[0] if errors and isinstance(errors[0], dict) else {}
+                    error_code = first_error.get("code")
+                    now = _now()
+                    delivery = await self.db.whatsapp_deliveries.find_one(
+                        {"wa_message_id": wa_id}, {"_id": 0}
+                    )
+                    logger.info(
+                        "WhatsApp webhook status wa_message_id=%s status=%s code=%s scenario=%s",
+                        wa_id, provider_status, error_code, (delivery or {}).get("scenario"),
+                    )
+                    update: Dict[str, Any] = {
+                        "status": provider_status,
+                        "status_label": delivery_status_label(provider_status),
+                        "provider_status": provider_status,
+                        "updated_at": now,
                     }
-                    if errors:
-                        update["error"] = str(errors[0])[:500]
+                    if provider_status == "delivered":
+                        update["delivered_at"] = now
+                    elif provider_status == "read":
+                        update["read_at"] = now
+                        update["delivered_at"] = (delivery or {}).get("delivered_at") or now
+                    elif provider_status == "failed":
+                        attempts = int((delivery or {}).get("attempts") or 1)
+                        backoff = RETRY_BACKOFF_HOURS[min(attempts, len(RETRY_BACKOFF_HOURS)) - 1]
+                        update.update({
+                            "failed_at": now,
+                            "error": meta_error_label(error_code),
+                            "error_label": meta_error_label(error_code),
+                            "meta_error_code": error_code,
+                            "meta_error_title": str(first_error.get("title") or "")[:300] or None,
+                            "meta_error_details": str((first_error.get("error_data") or {}).get("details") or "")[:500] or None,
+                            "next_attempt_at": now + timedelta(hours=backoff) if attempts < MAX_DELIVERY_ATTEMPTS else None,
+                        })
                     await self.db.whatsapp_messages.update_one(
                         {"wa_message_id": wa_id}, {"$set": update}
                     )
-                    delivery_update = {
-                        "provider_status": status.get("status"),
-                        "updated_at": _now(),
-                    }
-                    if errors:
-                        delivery_update["error"] = str(errors[0])[:500]
                     await self.db.whatsapp_deliveries.update_one(
-                        {"wa_message_id": wa_id},
-                        {"$set": delivery_update},
+                        {"wa_message_id": wa_id}, {"$set": update}
                     )
-                    if status.get("status") == "failed" and self.admin_alert:
+                    if provider_status == "failed" and error_code in (131049, 131050):
+                        scenario = (delivery or {}).get("scenario")
+                        phone = str((delivery or {}).get("phone") or "")
+                        digits = normalize_phone(phone)
+                        if digits and scenario in MARKETING_SCENARIOS:
+                            await self._record_marketing_suppression(
+                                digits, (delivery or {}).get("user_id"), int(error_code), now
+                            )
+                    if provider_status == "failed" and self.admin_alert:
                         try:
                             await self.admin_alert(
                                 "whatsapp_failed", "Message WhatsApp Stockman non livré",
-                                f"Meta signale un échec de livraison : {str(errors[0])[:300] if errors else 'sans détail'}",
+                                meta_error_label(error_code),
                                 dedupe_key=f"whatsapp-status-failed:{wa_id}",
                                 coalesce_key="whatsapp-status-failed",
                                 severity="warning",
-                                metadata={"wa_message_id": wa_id},
+                                metadata={"wa_message_id": wa_id, "meta_error_code": error_code},
                             )
                         except Exception:
                             pass
