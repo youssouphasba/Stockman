@@ -667,7 +667,8 @@
       "trialNote": "{{days}} jours gratuits • Sans carte bancaire",
       "supplierComingSoon": "Bientôt disponible",
       "supplierAvailabilityUnavailable": "Disponibilité temporairement inconnue",
-      "continue": "Continuer"
+      "continue": "Continuer",
+      "whatsappConsent": "J’accepte de recevoir sur WhatsApp les messages Stockman Pro liés à mon compte et à l’aide au démarrage. Je peux répondre STOP à tout moment."
     },
     "completeSocialProfile": {
       "title": "Finalisez votre compte",
