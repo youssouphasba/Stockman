@@ -9,10 +9,24 @@ Variables d'environnement (jamais de secret dans le code) :
 - NETIM_RESELLER_ID : identifiant revendeur (Préférences > API - DAS - OTE).
 - NETIM_API_PASSWORD : mot de passe API/DAS du compte revendeur.
 - NETIM_API_BASE_URL : optionnelle, l'environnement décide par défaut.
-  http://oterest.netim.com est normalisé en https (même hôte, mot de passe
-  jamais en clair). Une autre URL http n'est acceptée que si
-  NETIM_ALLOW_HTTP_OTE vaut 1, true, yes ou on.
+  HTTPS seulement, et seulement les deux hôtes Netim connus : OT&E
+  (https://oterest.netim.com/1.0) ou production
+  (https://rest.netim.com/1.0), cohérents avec NETIM_ENVIRONMENT.
+  Toute URL http, tout autre hôte et tout croisement OT&E/production
+  sont refusés : le mot de passe DAS ne part jamais en clair ni vers
+  un endpoint inattendu. Il n'existe plus d'exception http.
 - NETIM_ENVIRONMENT : "ote" ou "production" (défaut "ote").
+- STOCKMAN_WAVE_MERCHANT_NUMBER / STOCKMAN_ORANGE_MONEY_MERCHANT_NUMBER :
+  comptes d'encaissement Stockman au Sénégal. Sans eux, Wave et Orange
+  Money sont absents des moyens de paiement proposés (jamais ceux du
+  commerçant, qui ne peuvent pas encaisser pour Stockman).
+
+Catalogue : les 234 pays de l'inscription (backend/domain_catalogue.py,
+généré depuis shared/countries.ts), un ccTLD par pays plus les extensions
+génériques. Aucune extension n'est ouverte par défaut ; l'admin ouvre par
+pays et extension et fixe les frais de service par pays et extension.
+Aucun prix registrar n'est stocké ni inventé : sans prix renvoyé par
+Netim en direct, il n'y a pas de devis et pas d'achat.
 """
 
 import asyncio
@@ -27,27 +41,79 @@ from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Tupl
 logger = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "https://rest.netim.com/1.0"
-# OT&E documenté par Netim en http://oterest.netim.com/1.0 ; le même hôte
-# répond en HTTPS (vérifié le 23 décembre 2026), on reste donc en HTTPS.
+# OT&E documenté par Netim en http ; le même hôte répond en HTTPS
+# (vérifié le 23 décembre 2026). HTTPS seulement, sans exception.
 OTE_BASE_URL = "https://oterest.netim.com/1.0"
+ALLOWED_BASE_URLS = {"ote": OTE_BASE_URL, "production": DEFAULT_BASE_URL}
 DEFAULT_NAMESERVERS = ("ns1.netim.net", "ns2.netim.net")
-EXTENSIONS = ("com", "fr", "sn", "com.sn", "net", "org", "shop")
-COUNTRIES = ("FR", "SN", "INTL")
+
+try:  # importé comme module backend (server.py) ou depuis les tests
+    from domain_catalogue import CATALOGUE_VERSION, COUNTRIES as _CATALOGUE_COUNTRIES
+except ImportError:  # pragma: no cover
+    from backend.domain_catalogue import CATALOGUE_VERSION, COUNTRIES as _CATALOGUE_COUNTRIES
+
+# Extensions génériques proposables dans tous les pays (fermées par défaut,
+# prix registrar inconnu tant que Netim ne l'a pas renvoyé en direct).
+GENERIC_EXTENSIONS = (
+    "com", "net", "org", "info", "biz", "shop", "store", "online",
+    "site", "io", "co", "me", "app", "dev", "tech", "xyz",
+)
+
+COUNTRY_INFO: Dict[str, Dict[str, Any]] = {
+    code: {"code": code, "name": name, "dial_code": dial, "currency": currency,
+           "cctld": cctld, "extra_extensions": tuple(extra)}
+    for code, name, dial, currency, cctld, extra in _CATALOGUE_COUNTRIES
+}
+COUNTRIES = tuple(COUNTRY_INFO)
+EXTENSIONS = tuple(sorted(
+    set(GENERIC_EXTENSIONS)
+    | {info["cctld"] for info in COUNTRY_INFO.values()}
+    | {ext for info in COUNTRY_INFO.values() for ext in info["extra_extensions"]}
+))
+_EXTENSION_SET = frozenset(EXTENSIONS)
+
+
+def extensions_for_country(country: Optional[str]) -> List[str]:
+    """Extensions du catalogue pour un pays : son ccTLD d'abord, puis les génériques."""
+    info = COUNTRY_INFO.get((country or "").strip().upper())
+    ordered: List[str] = []
+    if info:
+        ordered += [info["cctld"], *info["extra_extensions"]]
+    for ext in GENERIC_EXTENSIONS:
+        if ext not in ordered:
+            ordered.append(ext)
+    return ordered
+
+
+def catalogue_payload() -> Dict[str, Any]:
+    """Catalogue complet pour l'admin, groupé par pays, prix registrar inconnu."""
+    return {
+        "version": CATALOGUE_VERSION,
+        "generic_extensions": list(GENERIC_EXTENSIONS),
+        "countries": [
+            {
+                "code": info["code"], "name": info["name"],
+                "currency": info["currency"], "dial_code": info["dial_code"],
+                "extensions": [
+                    {"extension": ext, "registrar_price": None, "price_known": False}
+                    for ext in extensions_for_country(info["code"])
+                ],
+            }
+            for info in COUNTRY_INFO.values()
+        ],
+    }
 
 ZERO_DECIMAL_CURRENCIES = {
     "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA",
     "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF",
 }
 
-COUNTRY_CURRENCY_MAP = {
-    "SN": "XOF", "CI": "XOF", "ML": "XOF", "BF": "XOF", "NE": "XOF", "TG": "XOF", "BJ": "XOF", "GW": "XOF",
-    "CM": "XAF", "GA": "XAF", "CG": "XAF", "CF": "XAF", "TD": "XAF", "GQ": "XAF",
-    "GN": "GNF", "US": "USD", "GB": "GBP", "CA": "CAD", "CH": "CHF", "MA": "MAD", "TN": "TND",
-    "NG": "NGN", "GH": "GHS", "KE": "KES", "ZA": "ZAR", "BR": "BRL", "TR": "TRY", "IN": "INR",
-    "CN": "CNY", "PL": "PLN", "RO": "RON", "JP": "JPY", "AE": "AED", "SA": "SAR", "MX": "MXN",
-}
+# Devise du pays : celle du catalogue des 234 pays, jamais un repli France.
+COUNTRY_CURRENCY_MAP = {code: info["currency"] for code, info in COUNTRY_INFO.items()}
 
-# Taux de conversion depuis EUR (XOF/XAF à parité fixe 655.957).
+# Taux de conversion depuis EUR (XOF/XAF à parité fixe 655.957). Sans taux
+# connu pour la devise du pays, le devis reste en EUR, dit explicitement :
+# aucun taux n'est inventé.
 EUR_EXCHANGE_RATES = {
     "EUR": 1.0,
     "XOF": 655.957,
@@ -76,12 +142,42 @@ EUR_EXCHANGE_RATES = {
 }
 
 
+def merchant_currency(country: Optional[str]) -> Optional[str]:
+    """Devise du pays du commerçant selon le catalogue, None si pays inconnu."""
+    info = COUNTRY_INFO.get((country or "").strip().upper())
+    return info["currency"] if info else None
+
+
 def currency_for_country(country: Optional[str], explicit_currency: Optional[str] = None) -> str:
+    """Devise du devis : celle du compte ou du pays si un taux EUR est connu, sinon EUR dit comme tel."""
     cur = (explicit_currency or "").strip().upper()
     if cur and cur in EUR_EXCHANGE_RATES:
         return cur
-    code = (country or "").strip().upper()[:2]
-    return COUNTRY_CURRENCY_MAP.get(code, "EUR")
+    local = merchant_currency(country)
+    if local and local in EUR_EXCHANGE_RATES:
+        return local
+    return "EUR"
+
+
+def payment_methods_for_country(country: Optional[str],
+                                env: Mapping[str, str] = os.environ) -> List[Dict[str, Any]]:
+    """Moyens de paiement du pays pour acheter un domaine à Stockman.
+
+    Carte (Stripe) partout. Wave et Orange Money seulement au Sénégal et
+    seulement si les comptes d'encaissement Stockman sont configurés ;
+    sinon ils sont absents, sans bouton, numéro ni lien. Même configurés,
+    ils ne sont pas affichables au client tant que l'encaissement n'est
+    pas branché (checkout_ready False) : on ne promet pas un canal absent.
+    """
+    methods: List[Dict[str, Any]] = [
+        {"id": "card", "configured": True, "checkout_ready": True},
+    ]
+    if (country or "").strip().upper() == "SN":
+        if (env.get("STOCKMAN_WAVE_MERCHANT_NUMBER") or "").strip():
+            methods.append({"id": "wave", "configured": True, "checkout_ready": False})
+        if (env.get("STOCKMAN_ORANGE_MONEY_MERCHANT_NUMBER") or "").strip():
+            methods.append({"id": "orange_money", "configured": True, "checkout_ready": False})
+    return methods
 
 
 def convert_from_eur(amount_eur: float, target_currency: str) -> float:
@@ -94,11 +190,13 @@ def convert_from_eur(amount_eur: float, target_currency: str) -> float:
 
 
 def resolve_pricing_country(country: Optional[str]) -> str:
-    """Associe FR/SN à leur grille dédiée et tout autre pays à INTL (sans repli silencieux vers FR)."""
+    """Pays exact du catalogue (234 pays), ou chaîne vide si inconnu.
+
+    Aucun repli silencieux : ni France, ni grille INTL. Un pays inconnu
+    n'ouvre rien et ne reçoit les frais d'aucun autre pays.
+    """
     code = (country or "").strip().upper()
-    if code in ("FR", "SN"):
-        return code
-    return "INTL"
+    return code if code in COUNTRY_INFO else ""
 DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$")
 
 
@@ -117,22 +215,53 @@ UNAVAILABLE = NetimError(503, "netim_unavailable",
 
 
 def normalize_settings(doc: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
-    """Réglages admin, fermés par défaut, frais de service par extension et pays."""
+    """Réglages admin, fermés par défaut, par pays exact et extension du catalogue.
+
+    Stockage creux : seules les ouvertures et les frais explicitement posés
+    par l'admin sont conservés (234 pays x extensions ne doivent pas gonfler
+    le document). Migration de l'ancienne grille FR/SN/INTL : FR et SN sont
+    conservés tels quels ; une ouverture INTL n'est jamais élargie aux autres
+    pays (elle disparaît, l'admin rouvre pays par pays) ; un frais INTL
+    devient le frais par défaut de l'extension, surchargeable par pays,
+    y compris par un frais explicite de 0.
+    """
     raw = doc if isinstance(doc, Mapping) else {}
     fees_raw = raw.get("service_fees") if isinstance(raw.get("service_fees"), Mapping) else {}
+    default_fees_raw = raw.get("default_service_fees") if isinstance(raw.get("default_service_fees"), Mapping) else {}
     fees: Dict[str, Dict[str, float]] = {}
-    for ext in EXTENSIONS:
-        per_country = fees_raw.get(ext) if isinstance(fees_raw.get(ext), Mapping) else {}
-        fees[ext] = {}
-        for country in COUNTRIES:
+    default_fees: Dict[str, float] = {}
+    for ext, per_country in fees_raw.items():
+        ext = str(ext).strip().lower()
+        if ext not in _EXTENSION_SET or not isinstance(per_country, Mapping):
+            continue
+        for country, value in per_country.items():
+            country = str(country).strip().upper()
             try:
-                value = float(per_country.get(country) or 0)
+                amount = max(0.0, round(float(value), 2))
             except (TypeError, ValueError):
-                value = 0.0
-            fees[ext][country] = max(0.0, round(value, 2))
+                continue
+            if country == "INTL":
+                default_fees.setdefault(ext, amount)
+            elif country in COUNTRY_INFO:
+                fees.setdefault(ext, {})[country] = amount
+    for ext, value in default_fees_raw.items():
+        ext = str(ext).strip().lower()
+        if ext not in _EXTENSION_SET:
+            continue
+        try:
+            default_fees[ext] = max(0.0, round(float(value), 2))
+        except (TypeError, ValueError):
+            continue
     opened_raw = raw.get("opened") if isinstance(raw.get("opened"), Mapping) else {}
-    opened = {ext: {c: bool((opened_raw.get(ext) or {}).get(c)) if isinstance(opened_raw.get(ext), Mapping) else False
-                    for c in COUNTRIES} for ext in EXTENSIONS}
+    opened: Dict[str, Dict[str, bool]] = {}
+    for ext, per_country in opened_raw.items():
+        ext = str(ext).strip().lower()
+        if ext not in _EXTENSION_SET or not isinstance(per_country, Mapping):
+            continue
+        for country, value in per_country.items():
+            country = str(country).strip().upper()
+            if country in COUNTRY_INFO and bool(value):
+                opened.setdefault(ext, {})[country] = True
     try:
         threshold = float(raw.get("low_balance_threshold") or 0)
     except (TypeError, ValueError):
@@ -141,16 +270,50 @@ def normalize_settings(doc: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
         "enabled": bool(raw.get("enabled")),
         "opened": opened,
         "service_fees": fees,
+        "default_service_fees": default_fees,
         "low_balance_threshold": max(0.0, round(threshold, 2)),
         "currency": "EUR",
+        "catalogue_version": CATALOGUE_VERSION,
     }
+
+
+def service_fee_for(settings: Mapping[str, Any], extension: Optional[str],
+                    country: Optional[str]) -> float:
+    """Frais de service EUR : pays exact si posé (0 compris), sinon défaut d'extension."""
+    per_country = (settings.get("service_fees") or {}).get(extension) or {}
+    pricing_country = resolve_pricing_country(country)
+    if pricing_country and pricing_country in per_country:
+        return float(per_country[pricing_country])
+    return float((settings.get("default_service_fees") or {}).get(extension) or 0.0)
+
+
+def opened_extensions(settings: Mapping[str, Any], country: Optional[str]) -> List[str]:
+    """Extensions ouvertes pour le pays exact, dans l'ordre du catalogue du pays."""
+    if not settings.get("enabled"):
+        return []
+    pricing_country = resolve_pricing_country(country)
+    if not pricing_country:
+        return []
+    opened = settings.get("opened") or {}
+    catalogue_order = extensions_for_country(pricing_country)
+    result = [ext for ext in catalogue_order
+              if (opened.get(ext) or {}).get(pricing_country)]
+    # Extension d'un autre pays ouverte explicitement pour ce pays par l'admin.
+    result += sorted(ext for ext, per_country in opened.items()
+                     if ext not in catalogue_order
+                     and (per_country or {}).get(pricing_country))
+    return result
 
 
 def extension_of(domain: str) -> Optional[str]:
     domain = (domain or "").strip().lower().rstrip(".")
-    for ext in sorted(EXTENSIONS, key=len, reverse=True):
-        if domain.endswith("." + ext) and len(domain) > len(ext) + 1:
-            return ext
+    labels = domain.split(".")
+    # Plus long suffixe du catalogue d'abord (.com.sn avant .sn).
+    for size in (2, 1):
+        if len(labels) > size:
+            candidate = ".".join(labels[-size:])
+            if candidate in _EXTENSION_SET:
+                return candidate
     return None
 
 
@@ -158,33 +321,47 @@ def clean_domain(value: str) -> str:
     domain = (value or "").strip().lower().rstrip(".")
     if not DOMAIN_RE.match(domain) or extension_of(domain) is None:
         raise NetimError(400, "invalid_domain",
-                         "Saisissez un nom de domaine complet, par exemple maboutique.com, .fr ou .sn.")
+                         "Saisissez un nom de domaine complet, par exemple maboutique.com ou maboutique.fr.")
     return domain
+
+
+PRICE_UNKNOWN = NetimError(
+    503, "registrar_price_unknown",
+    "Le prix du registrar n'est pas connu pour cette extension. Aucun montant n'est affiché ni prélevé.")
 
 
 def quote(domain: str, country: str, registrar_cost: float, settings: Mapping[str, Any],
           *, renewal_cost: Optional[float] = None, currency: Optional[str] = None) -> Dict[str, Any]:
-    """Prix transparent dans la devise du pays/compte : coût registrar et frais de service séparés."""
+    """Prix transparent dans la devise du pays/compte : coût registrar et frais de service séparés.
+
+    Le coût registrar vient de la réponse Netim en direct ; inconnu ou nul,
+    il n'y a pas de devis (aucun prix inventé, pas même les seuls frais).
+    """
+    if registrar_cost is None or float(registrar_cost) <= 0:
+        raise PRICE_UNKNOWN
     ext = extension_of(domain)
     pricing_country = resolve_pricing_country(country)
     merchant_country = (country or "").strip().upper()[:2] or pricing_country
     target_currency = currency_for_country(merchant_country, explicit_currency=currency)
-    eur_fee = float((settings["service_fees"].get(ext) or {}).get(pricing_country, 0.0))
+    eur_fee = service_fee_for(settings, ext, merchant_country)
     eur_cost = float(Decimal(str(registrar_cost)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
     eur_total = float(Decimal(str(eur_cost + eur_fee)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
     cost = convert_from_eur(eur_cost, target_currency)
     fee = convert_from_eur(eur_fee, target_currency)
     total = convert_from_eur(eur_total, target_currency)
     renewal = None
-    if renewal_cost is not None:
+    if renewal_cost is not None and float(renewal_cost) > 0:
         eur_renewal = float(Decimal(str(renewal_cost + eur_fee)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
         renewal = convert_from_eur(eur_renewal, target_currency)
+    local_currency = merchant_currency(merchant_country)
     return {
         "domain": domain, "extension": ext, "country": merchant_country, "pricing_country": pricing_country,
-        "currency": target_currency,
+        "currency": target_currency, "merchant_currency": local_currency,
+        "currency_converted": target_currency != "EUR",
         "registrar_cost": cost, "service_fee": fee, "total": total,
         "eur_registrar_cost": eur_cost, "eur_service_fee": eur_fee, "eur_total": eur_total,
-        "renewal_total": renewal, "duration_years": 1,
+        "renewal_total": renewal, "renewal_price_known": renewal is not None,
+        "duration_years": 1,
         "validation_required": ext == "sn",
     }
 
@@ -230,16 +407,15 @@ class NetimClient:
         environment = environment if environment in ("ote", "production") else "ote"
         # Sans URL explicite, l'environnement décide : les identifiants OT&E
         # ne doivent jamais partir vers l'endpoint production, et inversement.
-        default_url = OTE_BASE_URL if environment == "ote" else DEFAULT_BASE_URL
-        base_url = (env.get("NETIM_API_BASE_URL") or default_url).strip()
-        # L'OT&E documenté en http répond en https : on force https pour ne
-        # jamais envoyer le mot de passe DAS en clair, variable Railway incluse.
-        if base_url.lower().startswith("http://oterest.netim.com"):
-            base_url = "https://" + base_url[len("http://"):]
-        allow_http = (env.get("NETIM_ALLOW_HTTP_OTE") or "").strip().lower() in (
-            "1", "true", "yes", "on")
-        if base_url.startswith("http://") and not allow_http:
-            logger.warning("Netim base URL http refusée sans NETIM_ALLOW_HTTP_OTE")
+        # HTTPS seulement, hôte Netim connu et cohérent avec l'environnement :
+        # toute URL http (OT&E compris), tout autre hôte et tout croisement
+        # OT&E/production sont refusés, sans exception.
+        expected_url = ALLOWED_BASE_URLS[environment]
+        base_url = (env.get("NETIM_API_BASE_URL") or expected_url).strip().rstrip("/")
+        if base_url != expected_url:
+            logger.warning(
+                "Netim base URL refusée (HTTPS %s seulement pour %s)",
+                expected_url, environment)
             return None
         return cls(reseller_id, password, base_url=base_url, environment=environment)
 
@@ -321,15 +497,20 @@ class NetimClient:
                     return False
         return False
 
-    async def price(self, domain: str) -> Dict[str, float]:
+    async def price(self, domain: str) -> Dict[str, Optional[float]]:
+        """Prix registrar Netim en direct ; absent ou nul = inconnu (None), jamais 0 inventé."""
         data = await self._call("GET", f"/domain/{domain}/price/")
         row = data[0] if isinstance(data, list) and data else data
         row = row if isinstance(row, Mapping) else {}
-        def pick(*keys: str) -> float:
+        def pick(*keys: str) -> Optional[float]:
             for key in keys:
                 if row.get(key) is not None:
-                    return float(row[key])
-            return 0.0
+                    try:
+                        value = float(row[key])
+                    except (TypeError, ValueError):
+                        return None
+                    return value if value > 0 else None
+            return None
         return {
             "registration": pick("Fee4Registration", "domainCreate", "registration"),
             "renewal": pick("Fee4Renewal", "domainRenew", "renewal"),
@@ -438,9 +619,13 @@ def validate_owner_contact(
     *,
     owner_doc: Optional[Mapping[str, Any]] = None,
     account_doc: Optional[Mapping[str, Any]] = None,
-    country: str = "FR",
+    country: str = "",
 ) -> Dict[str, Any]:
-    """Fusionne et valide les coordonnées titulaires requises par Netim/ICANN/AFNIC avant paiement."""
+    """Fusionne et valide les coordonnées titulaires requises par Netim/ICANN avant paiement.
+
+    Pays du titulaire : celui du contact, sinon celui du compte, jamais un
+    repli France. Pays absent ou hors catalogue = coordonnée manquante.
+    """
     raw = dict(contact or {})
     owner_doc = owner_doc or {}
     account_doc = account_doc or {}
@@ -454,8 +639,9 @@ def validate_owner_contact(
         "address1": raw.get("address1") or raw.get("address") or account_doc.get("address") or account_doc.get("ecommerce_contact_address") or "",
         "zipCode": raw.get("zipCode") or raw.get("postal_code") or account_doc.get("postal_code") or "",
         "city": raw.get("city") or account_doc.get("city") or "",
-        "country": raw.get("country") or country or "FR",
+        "country": raw.get("country") or country or account_doc.get("country_code") or "",
         "companyNumber": raw.get("companyNumber") or raw.get("company_number") or "",
+        "language": raw.get("language") or raw.get("locale") or "",
     }
     normalized = normalize_contact(merged)
     missing_labels = []
@@ -467,10 +653,13 @@ def validate_owner_contact(
         ("address1", "adresse"),
         ("zipCode", "code postal"),
         ("city", "ville"),
+        ("country", "pays"),
     ]
     for key, label in required:
         if not str(normalized.get(key) or "").strip():
             missing_labels.append(label)
+    if normalized.get("country") and normalized["country"] not in COUNTRY_INFO:
+        missing_labels.append("pays")
     if missing_labels:
         raise NetimError(
             400,
@@ -481,28 +670,57 @@ def validate_owner_contact(
     return normalized
 
 
+_DIAL_CODES = sorted({info["dial_code"] for info in COUNTRY_INFO.values()},
+                     key=len, reverse=True)
+# Pays où le 0 initial fait partie du numéro national (pas un préfixe d'appel).
+_KEEP_TRUNK_ZERO = {"IT", "VA", "SM", "CI"}  # CI : numéros à 10 chiffres, 0 inclus
+_NETIM_LANGUAGES = {"fr", "en", "es", "de", "it", "pt"}
+
+
+def normalize_phone(phone_raw: Any, country: str) -> str:
+    """Téléphone international "+<indicatif> <numéro>" pour les 234 pays.
+
+    Indicatif du pays du titulaire (catalogue), jamais FR/SN en dur. Un
+    numéro déjà international (+ ou 00) est conservé, avec l'espace après
+    l'indicatif le plus long qui correspond.
+    """
+    phone = re.sub(r"[\s.\-()]", "", str(phone_raw or ""))
+    if not phone:
+        return ""
+    if phone.startswith("00"):
+        phone = "+" + phone[2:]
+    if not phone.startswith("+"):
+        dial = (COUNTRY_INFO.get(country) or {}).get("dial_code") or ""
+        digits = re.sub(r"\D", "", phone)
+        if dial and digits.startswith(dial[1:]) and len(digits) > len(dial) + 5:
+            phone = "+" + digits
+        elif dial:
+            national = digits
+            if national.startswith("0") and country not in _KEEP_TRUNK_ZERO:
+                national = national[1:]
+            phone = dial + national
+        else:
+            phone = digits
+    for prefix in _DIAL_CODES:
+        if phone.startswith(prefix) and len(phone) > len(prefix):
+            return prefix + " " + phone[len(prefix):]
+    return phone
+
+
 def normalize_contact(contact: Mapping[str, Any]) -> Dict[str, Any]:
     """Contact au format StructContact Netim REST 1.0, complet.
 
     Tous les champs du StructContact sont envoyés, vides compris : Netim
     refuse un objet partiel en OT&E. bodyForm IND/ORG, pays ISO alpha-2
-    comme l'exemple officiel, téléphone international "+33 ..." avec
-    espace après l'indicatif, langue FR.
+    du catalogue (aucun repli France), téléphone international avec
+    espace après l'indicatif du pays, langue du titulaire si Netim la
+    connaît, sinon FR.
     """
     raw = dict(contact or {})
-    country = str(raw.get("country") or "FR").strip().upper()
-    country = {"FRA": "FR", "SEN": "SN"}.get(country, country[:2])
-    phone = re.sub(r"[\s.\-()]", "", str(raw.get("phone") or ""))
-    if phone.startswith("00"):
-        phone = "+" + phone[2:]
-    elif phone.startswith("0") and country == "FR":
-        phone = "+33" + phone[1:]
-    elif phone and not phone.startswith("+") and country == "SN":
-        phone = "+221" + phone
-    for prefix in ("+221", "+33"):
-        if phone.startswith(prefix) and len(phone) > len(prefix):
-            phone = prefix + " " + phone[len(prefix):]
-            break
+    country = str(raw.get("country") or "").strip().upper()
+    country = {"FRA": "FR", "SEN": "SN"}.get(country, country if len(country) == 2 else "")
+    phone = normalize_phone(raw.get("phone"), country)
+    language = str(raw.get("language") or raw.get("locale") or "").strip().lower()[:2]
     body_name = str(raw.get("bodyName") or raw.get("business_name") or "").strip()
     def field(key: str, limit: int) -> str:
         return str(raw.get(key) or "").strip()[:limit]
@@ -520,7 +738,7 @@ def normalize_contact(contact: Mapping[str, Any]) -> Dict[str, Any]:
         "phone": phone[:17],
         "fax": field("fax", 17),
         "email": field("email", 255),
-        "language": "FR",
+        "language": language.upper() if language in _NETIM_LANGUAGES else "FR",
         "tmName": field("tmName", 50),
         "tmNumber": field("tmNumber", 20),
         "tmType": field("tmType", 4),
@@ -568,9 +786,9 @@ async def ote_test(client: NetimClient, *, domain: str,
         available = await client.check(domain)
         record("disponibilite", available, domain)
         prices = await client.price(domain)
-        offer = quote(domain, "FR", prices["registration"], settings,
-                      renewal_cost=prices["renewal"] or None)
-        record("prix", prices["registration"] > 0, offer)
+        offer = quote(domain, "FR", prices.get("registration"), settings,
+                      renewal_cost=prices.get("renewal"))
+        record("prix", bool(prices.get("registration")), offer)
     except Exception as exc:
         record("disponibilite_prix", False, getattr(exc, "message", str(exc)))
         return {"domain": domain, "environment": "ote", "steps": steps, "ok": False}
@@ -626,26 +844,35 @@ async def ote_test(client: NetimClient, *, domain: str,
 
 async def search(client: Optional[NetimClient], settings: Mapping[str, Any],
                  name: str, country: str, *, currency: Optional[str] = None) -> List[Dict[str, Any]]:
-    """Recherche par extension ouverte pour le pays. Fermé : liste vide, aucun appel."""
+    """Recherche par extension ouverte pour le pays exact. Fermé : liste vide, aucun appel.
+
+    Prix registrar inconnu chez Netim : résultat sans devis, non achetable,
+    aucun montant inventé.
+    """
     if not settings.get("enabled") or client is None:
         return []
-    pricing_country = resolve_pricing_country(country)
-    base = re.sub(r"\.(com\.sn|com|fr|sn|net|org|shop)$", "", (name or "").strip().lower())
+    raw = (name or "").strip().lower()
+    requested_ext = extension_of(raw)
+    base = raw[: -(len(requested_ext) + 1)] if requested_ext else raw
     base = re.sub(r"[^a-z0-9-]", "-", base).strip("-")
     if not base:
         raise NetimError(400, "invalid_domain", "Saisissez le nom souhaité, par exemple maboutique.")
     results = []
-    for ext in EXTENSIONS:
-        if not (settings["opened"].get(ext) or {}).get(pricing_country):
-            continue
+    for ext in opened_extensions(settings, country)[:12]:
         domain = f"{base}.{ext}"
         available = await client.check(domain)
         item: Dict[str, Any] = {"domain": domain, "extension": ext, "available": available,
-                                "validation_required": ext == "sn"}
+                                "validation_required": ext == "sn",
+                                "quote": None, "price_unknown": False,
+                                "purchasable": False}
         if available:
             prices = await client.price(domain)
-            item["quote"] = quote(domain, country, prices["registration"], settings,
-                                  renewal_cost=prices["renewal"] or None, currency=currency)
+            if prices.get("registration"):
+                item["quote"] = quote(domain, country, prices["registration"], settings,
+                                      renewal_cost=prices.get("renewal"), currency=currency)
+                item["purchasable"] = True
+            else:
+                item["price_unknown"] = True
         results.append(item)
     return results
 
@@ -667,8 +894,8 @@ async def purchase(client: NetimClient, settings: Mapping[str, Any], *, domain: 
     if not await client.check(domain):
         raise NetimError(409, "domain_unavailable", "Ce nom de domaine vient d'être pris. Choisissez-en un autre.")
     prices = await client.price(domain)
-    offer = quote(domain, country, prices["registration"], settings,
-                  renewal_cost=prices["renewal"] or None)
+    offer = quote(domain, country, prices.get("registration"), settings,
+                  renewal_cost=prices.get("renewal"))
     payment_ref = await capture_payment(offer)
     try:
         owner_id = await client.create_contact(contact, owner=True)
@@ -690,8 +917,8 @@ async def renew(client: NetimClient, settings: Mapping[str, Any], *, domain: str
     domain = clean_domain(domain)
     guard_open(settings, domain, country)
     prices = await client.price(domain)
-    offer = quote(domain, country, prices["renewal"], settings,
-                  renewal_cost=prices["renewal"] or None)
+    offer = quote(domain, country, prices.get("renewal"), settings,
+                  renewal_cost=prices.get("renewal"))
     payment_ref = await capture_payment(offer)
     try:
         await client.renew(domain)
@@ -710,7 +937,9 @@ CGV_CLAUSE = (
     "Achat de nom de domaine — Stockman agit comme intermédiaire technique : "
     "le domaine est enregistré au nom du commerçant auprès du registrar Netim, "
     "au coût du registrar majoré de frais de service Stockman affichés séparément "
-    "avant le paiement. Le prix de renouvellement est affiché dès l'achat. "
+    "avant le paiement, dans la devise indiquée au devis. Aucun prix n'est "
+    "affiché ni prélevé si le coût du registrar n'est pas connu. Le prix de "
+    "renouvellement est affiché dès l'achat lorsqu'il est connu. "
     "Après un enregistrement réussi, le domaine appartient au commerçant et n'est "
     "pas remboursable ; si l'enregistrement échoue après le paiement, le montant "
     "est remboursé automatiquement sur le moyen de paiement d'origine. "
@@ -742,14 +971,19 @@ def invoice_payload(order: Mapping[str, Any]) -> Dict[str, Any]:
     return {
         "number": order.get("invoice_number"),
         "domain": order.get("domain"),
+        "country": offer.get("country") or order.get("country"),
         "currency": offer.get("currency", "EUR"),
+        "merchant_currency": offer.get("merchant_currency"),
         "lines": [
             {"label": f"Enregistrement du domaine {order.get('domain')} (1 an, coût registrar)",
-             "amount": offer.get("registrar_cost")},
+             "amount": offer.get("registrar_cost"), "kind": "registrar_cost"},
             {"label": "Frais de service Stockman (branchement, HTTPS, renouvellement géré)",
-             "amount": offer.get("service_fee")},
+             "amount": offer.get("service_fee"), "kind": "service_fee"},
         ],
         "total": offer.get("total"),
+        "eur_registrar_cost": offer.get("eur_registrar_cost"),
+        "eur_service_fee": offer.get("eur_service_fee"),
+        "eur_total": offer.get("eur_total"),
         "renewal_total": offer.get("renewal_total"),
         "status": order.get("status"),
         "note": "Facture émise après enregistrement réussi ; TVA selon pays à valider par le comptable.",
@@ -861,22 +1095,24 @@ async def public_search(
     raw = re.sub(r"^https?://", "", raw)
     raw = re.sub(r"^www\.", "", raw)
     requested_ext = extension_of(raw)
-    raw_base = re.sub(r"\.(com\.sn|stockman\.pro|com|fr|sn|net|org|shop)$", "", raw)
+    if raw.endswith(".stockman.pro"):
+        raw_base = raw[: -len(".stockman.pro")]
+    elif requested_ext:
+        raw_base = raw[: -(len(requested_ext) + 1)]
+    else:
+        raw_base = raw
     base = re.sub(r"[^a-z0-9-]+", "-", raw_base).strip("-")[:63]
     if not base:
         raise NetimError(400, "invalid_domain", "Saisissez le nom souhaité, par exemple maboutique.")
 
+    # Pays exact du catalogue : son ccTLD d'abord, puis les génériques.
+    # Pays inconnu : génériques seulement, aucune ouverture possible.
     pricing_country = resolve_pricing_country(country)
-    if pricing_country == "FR":
-        base_exts = ["fr", "com", "net", "org", "shop", "sn"]
-    elif pricing_country == "SN":
-        base_exts = ["sn", "com.sn", "com", "net", "shop", "fr"]
+    base_exts = extensions_for_country(pricing_country)
+    if requested_ext:
+        ordered_exts = tuple([requested_ext] + [e for e in base_exts if e != requested_ext][:5])
     else:
-        base_exts = ["com", "net", "org", "shop", "fr", "sn"]
-    if requested_ext and requested_ext in EXTENSIONS:
-        ordered_exts = tuple([requested_ext] + [e for e in base_exts if e != requested_ext])
-    else:
-        ordered_exts = tuple(base_exts[:5])
+        ordered_exts = tuple(base_exts[:6])
 
     async def check_one(ext: str) -> Dict[str, Any]:
         domain = f"{base}.{ext}"
@@ -885,10 +1121,11 @@ async def public_search(
             "domain": domain,
             "extension": ext,
             "free": False,
-            "purchasable": is_open and client is not None,
+            "purchasable": False,
             "validation_required": ext == "sn",
             "available": None,
             "quote": None,
+            "price_unknown": False,
         }
         if is_open and client is not None:
             try:
@@ -896,10 +1133,14 @@ async def public_search(
                 item["available"] = available
                 if available:
                     prices = await client.price(domain)
-                    item["quote"] = quote(
-                        domain, country, prices["registration"], settings,
-                        renewal_cost=prices["renewal"] or None,
-                    )
+                    if prices.get("registration"):
+                        item["quote"] = quote(
+                            domain, country, prices["registration"], settings,
+                            renewal_cost=prices.get("renewal"),
+                        )
+                        item["purchasable"] = True
+                    else:
+                        item["price_unknown"] = True
                 return item
             except Exception:
                 pass
@@ -925,7 +1166,8 @@ async def public_search(
                     avail = await client.check(alt_domain)
                     if avail:
                         prices = await client.price(alt_domain)
-                        q = quote(alt_domain, country, prices["registration"], settings, renewal_cost=prices["renewal"] or None)
+                        if prices.get("registration"):
+                            q = quote(alt_domain, country, prices["registration"], settings, renewal_cost=prices.get("renewal"))
                 except Exception:
                     avail = None
             if avail is None:
@@ -938,10 +1180,11 @@ async def public_search(
                     "extension": alt_ext,
                     "free": False,
                     "suggestion": True,
-                    "purchasable": is_open and client is not None,
+                    "purchasable": bool(q),
                     "validation_required": alt_ext == "sn",
                     "available": True,
                     "quote": q,
+                    "price_unknown": is_open and client is not None and not q,
                 }
             return None
         alt_results = await asyncio.gather(*(check_alt(b) for b in alt_bases))

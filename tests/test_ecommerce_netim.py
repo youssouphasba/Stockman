@@ -70,7 +70,7 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(extension_of("maboutique.com.sn"), "com.sn")
         self.assertEqual(clean_domain(" MaBoutique.FR "), "maboutique.fr")
         with self.assertRaises(NetimError):
-            clean_domain("maboutique.xyz")
+            clean_domain("maboutique.zzz")
 
     def test_low_balance(self):
         self.assertTrue(low_balance_alert(10, OPEN))
@@ -86,8 +86,9 @@ class FlowTests(unittest.TestCase):
 
     def test_search_open_extensions_only(self):
         results = run(search(FakeNetim(), OPEN, "maboutique.fr", "FR"))
-        self.assertEqual([r["domain"] for r in results], ["maboutique.com", "maboutique.fr"])
-        self.assertEqual(results[0]["quote"]["total"], 17.52)
+        self.assertEqual([r["domain"] for r in results], ["maboutique.fr", "maboutique.com"])
+        self.assertEqual(results[0]["quote"]["total"], 16.52)  # .fr : 12,52 + 4
+        self.assertEqual(results[1]["quote"]["total"], 17.52)  # .com : 12,52 + 5
 
     def test_purchase_registers_after_payment(self):
         paid = []
@@ -149,24 +150,28 @@ class ClientEnvTests(unittest.TestCase):
         client = NetimClient.from_env(env)
         self.assertEqual(client.base_url, "https://rest.netim.com/1.0")
 
-    def test_http_ote_refused_without_flag(self):
-        env = {"NETIM_RESELLER_ID": "AA001", "NETIM_API_PASSWORD": "secret",
-               "NETIM_API_BASE_URL": "http://ote.example/1.0"}
-        self.assertIsNone(NetimClient.from_env(env))
-        env["NETIM_ALLOW_HTTP_OTE"] = "true"
-        client = NetimClient.from_env(env)
-        self.assertIsNotNone(client)
-        self.assertEqual(client.environment, "ote")
+    def test_http_always_refused_no_exception(self):
+        # HTTPS seulement : aucune variable ne rouvre le http, OT&E compris.
+        for url in ("http://ote.example/1.0", "http://oterest.netim.com/1.0",
+                    "http://rest.netim.com/1.0"):
+            env = {"NETIM_RESELLER_ID": "AA001", "NETIM_API_PASSWORD": "secret",
+                   "NETIM_ENVIRONMENT": "ote", "NETIM_API_BASE_URL": url}
+            self.assertIsNone(NetimClient.from_env(env), url)
 
-    def test_http_oterest_normalized_to_https(self):
-        # Configuration Railway du 23 déc. 2026 : URL http explicite.
-        env = {"NETIM_RESELLER_ID": "AA001", "NETIM_API_PASSWORD": "secret",
-               "NETIM_ENVIRONMENT": "ote",
-               "NETIM_API_BASE_URL": "http://oterest.netim.com/1.0/",
-               "NETIM_ALLOW_HTTP_OTE": "1"}
-        client = NetimClient.from_env(env)
-        self.assertEqual(client.base_url, "https://oterest.netim.com/1.0")
-
+    def test_https_host_must_match_environment(self):
+        base = {"NETIM_RESELLER_ID": "AA001", "NETIM_API_PASSWORD": "secret"}
+        # Croisement OT&E/production et hôte inconnu : refusés.
+        for environment, url in (
+            ("ote", "https://rest.netim.com/1.0"),
+            ("production", "https://oterest.netim.com/1.0"),
+            ("ote", "https://example.com/1.0"),
+            ("production", "https://rest.netim.com/2.0"),
+        ):
+            env = {**base, "NETIM_ENVIRONMENT": environment, "NETIM_API_BASE_URL": url}
+            self.assertIsNone(NetimClient.from_env(env), (environment, url))
+        env = {**base, "NETIM_ENVIRONMENT": "production",
+               "NETIM_API_BASE_URL": "https://rest.netim.com/1.0/"}
+        self.assertEqual(NetimClient.from_env(env).base_url, "https://rest.netim.com/1.0")
 
 class _FlakyResponse:
     def __init__(self, status_code=200, payload=None):
