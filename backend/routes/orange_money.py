@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from pydantic import BaseModel, Field
 
 import ecommerce_payment
+import mobile_money_platform
 from services import orange_money_service
 from services.orange_money_service import OrangeMoneyError
 from services.pricing import resolve_plan_amount
@@ -104,9 +105,12 @@ def create_orange_money_routers(
             ) or {}
             merchant_code = account_doc.get("ecommerce_orange_money_merchant_code") or None
         # Règle absolue : Wave/Orange Money uniquement Sénégal (XOF) + compte du propriétaire configuré.
+        await mobile_money_platform.get_settings(db)
         offered = bool(user is not None and ecommerce_payment.mobile_money_offered(account_doc))
-        wave_configured = bool(offered and (account_doc.get("ecommerce_wave_phone") or account_doc.get("ecommerce_wave_link")))
-        orange_configured = bool(offered and (account_doc.get("ecommerce_orange_money_phone") or merchant_code))
+        wave_offered = bool(user is not None and ecommerce_payment.mobile_money_offered(account_doc, "wave"))
+        orange_offered = bool(user is not None and ecommerce_payment.mobile_money_offered(account_doc, "orange_money"))
+        wave_configured = bool(wave_offered and (account_doc.get("ecommerce_wave_phone") or account_doc.get("ecommerce_wave_link")))
+        orange_configured = bool(orange_offered and (account_doc.get("ecommerce_orange_money_phone") or merchant_code))
 
         return {
             "environment": orange_money_service.get_om_env(),
@@ -115,8 +119,10 @@ def create_orange_money_routers(
             "mobile_money_available": offered,
             "wave_configured": wave_configured,
             "orange_money_configured": orange_configured,
-            "merchant_code_configured": bool(offered and merchant_code),
-            "merchant_code": merchant_code if offered else None,
+            "merchant_code_configured": bool(orange_offered and merchant_code),
+            "merchant_code": merchant_code if orange_offered else None,
+            "wave_platform_enabled": mobile_money_platform.enabled("wave"),
+            "orange_money_platform_enabled": mobile_money_platform.enabled("orange_money"),
         }
 
     @router.put("/api/orange-money/merchant-code")
@@ -141,7 +147,7 @@ def create_orange_money_routers(
         if not account_doc:
             owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0}) or {"user_id": owner_id}
             account_doc = await ensure_business_account_for_user_doc(owner_doc)
-        if not ecommerce_payment.mobile_money_offered(account_doc):
+        if not ecommerce_payment.mobile_money_offered(account_doc, "orange_money"):
             raise HTTPException(
                 status_code=422,
                 detail="Orange Money Sénégal est disponible uniquement pour les boutiques au Sénégal en XOF.",
@@ -184,6 +190,9 @@ def create_orange_money_routers(
         if not is_billable_owner_doc(owner_doc):
             raise HTTPException(status_code=403, detail="Les comptes fournisseurs ne sont pas facturés.")
 
+        await mobile_money_platform.get_settings(db)
+        if not mobile_money_platform.enabled("orange_money"):
+            raise HTTPException(status_code=403, detail="Orange Money est temporairement désactivé sur Stockman.")
         stockman_code = orange_money_service.get_om_stockman_merchant_code()
         if not stockman_code or not orange_money_service.is_om_configured():
             raise HTTPException(status_code=503, detail="Orange Money n'est pas encore configuré pour les abonnements Stockman.")
@@ -270,7 +279,7 @@ def create_orange_money_routers(
 
         owner_id = order.get("user_id")
         account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
-        if not ecommerce_payment.mobile_money_offered(account_doc):
+        if not ecommerce_payment.mobile_money_offered(account_doc, "orange_money"):
             raise HTTPException(
                 status_code=400,
                 detail="Orange Money est disponible uniquement pour les boutiques au Sénégal en XOF.",
@@ -348,7 +357,7 @@ def create_orange_money_routers(
 
         owner_id = get_owner_id(user)
         account_doc = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
-        if not ecommerce_payment.mobile_money_offered(account_doc):
+        if not ecommerce_payment.mobile_money_offered(account_doc, "orange_money"):
             raise HTTPException(status_code=400, detail="L'encaissement Orange Money est disponible uniquement pour les commerces au Sénégal en XOF.")
         merchant_code = account_doc.get("ecommerce_orange_money_merchant_code")
         if not merchant_code:

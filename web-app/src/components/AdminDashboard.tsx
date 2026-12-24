@@ -20,6 +20,7 @@ import AdminProductsPanel from './admin/AdminProductsPanel';
 import AdminCatalogPanel from './admin/AdminCatalogPanel';
 import AdminModulesPanel, { AccountModulesCard } from './admin/AdminModulesPanel';
 import AdminStripeMethodsPanel from './admin/AdminStripeMethodsPanel';
+import AdminMobileMoneyPanel from './admin/AdminMobileMoneyPanel';
 import AdminBoxtalOffersPanel from './admin/AdminBoxtalOffersPanel';
 import AdminAiConnectionsPanel from './admin/AdminAiConnectionsPanel';
 import AdminStudioModelsPanel from './admin/AdminStudioModelsPanel';
@@ -335,7 +336,7 @@ export default function AdminDashboard() {
     const { confirm: confirmDialog } = useFeedback();
     const { t } = useTranslation();
     const [activeSection, setActiveSection] = useState<AdminSection>('overview');
-    const [modulesSubTab, setModulesSubTab] = useState<'modules' | 'stripe' | 'boxtal' | 'ai' | 'studio' | 'netim'>('modules');
+    const [modulesSubTab, setModulesSubTab] = useState<'modules' | 'stripe' | 'mobile_money' | 'boxtal' | 'ai' | 'studio' | 'netim'>('modules');
     const [notificationsSubTab, setNotificationsSubTab] = useState<'feed' | 'alerts'>('feed');
     const [supportSubTab, setSupportSubTab] = useState<'tickets' | 'whatsapp'>('tickets');
     const [health, setHealth] = useState<any>(null);
@@ -4643,6 +4644,7 @@ export default function AdminDashboard() {
                         {([
                             { id: 'modules', label: 'Modules' },
                             { id: 'stripe', label: 'Paiements (Stripe)' },
+                            { id: 'mobile_money', label: 'Wave et Orange Money' },
                             { id: 'boxtal', label: 'Livraison (Boxtal)' },
                             { id: 'ai', label: 'Connecteur IA' },
                             { id: 'studio', label: 'Modèles Studio' },
@@ -4664,6 +4666,7 @@ export default function AdminDashboard() {
                     </div>
                     {modulesSubTab === 'modules' && <AdminModulesPanel showToast={showToast} />}
                     {modulesSubTab === 'stripe' && <AdminStripeMethodsPanel showToast={showToast} />}
+                    {modulesSubTab === 'mobile_money' && <AdminMobileMoneyPanel showToast={showToast} />}
                     {modulesSubTab === 'boxtal' && <AdminBoxtalOffersPanel showToast={showToast} />}
                     {modulesSubTab === 'ai' && <AdminAiConnectionsPanel showToast={showToast} />}
                     {modulesSubTab === 'studio' && <AdminStudioModelsPanel showToast={showToast} />}

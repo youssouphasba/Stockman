@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Mapping, Optional
 
 import ecommerce_collections
 import ecommerce_payment
+import mobile_money_platform
 import ecommerce_shipping
 
 
@@ -75,8 +76,9 @@ def readiness(account: Mapping[str, Any], *, online_products: int,
             "done": payment_ready(account),
             "detail": ("Vos clients savent comment vous payer."
                        if payment_ready(account) else
-                       "Choisissez comment vos clients vous paient : Wave, Orange Money, "
-                       "carte en ligne, paiement à la livraison, ou écrivez vos consignes."),
+                       "Choisissez comment vos clients vous paient : "
+                       + ", ".join([label for wallet, label in (("wave", "Wave"), ("orange_money", "Orange Money")) if mobile_money_platform.enabled(wallet)] + ["carte en ligne", "paiement à la livraison"])
+                       + ", ou écrivez vos consignes."),
             "step": "payment",
         },
         {

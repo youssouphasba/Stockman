@@ -54,16 +54,20 @@ function Input({ label, hint, value, onChange, disabled, type = 'text', placehol
     );
 }
 
-export default function EcommercePaymentSettings({ draft, onChange, disabled = false, mobileMoneyAvailable }: {
+export default function EcommercePaymentSettings({ draft, onChange, disabled = false, mobileMoneyAvailable, wavePlatformEnabled, orangeMoneyPlatformEnabled }: {
     // Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
     mobileMoneyAvailable?: boolean;
+    wavePlatformEnabled?: boolean;
+    orangeMoneyPlatformEnabled?: boolean;
     draft: PaymentDraft;
     onChange: (patch: Partial<PaymentDraft>) => void;
     disabled?: boolean;
 }) {
     const wave = Boolean((draft.wave_phone || '').trim());
     const orange = Boolean((draft.orange_money_phone || '').trim() || (draft.orange_money_merchant_code || '').trim());
-    const mobileMoney = mobileMoneyAvailable !== false;
+    const showWave = mobileMoneyAvailable !== false && wavePlatformEnabled !== false;
+    const showOrange = mobileMoneyAvailable !== false && orangeMoneyPlatformEnabled !== false;
+    const mobileMoney = showWave || showOrange;
     return (
         <section className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.02] p-5" aria-labelledby="payment-settings-title">
             <div>
@@ -75,16 +79,15 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
                 </p>
             </div>
 
-            {mobileMoney && <>
-            <Wallet title="Wave" active={wave}>
+            {showWave && <Wallet title="Wave" active={wave}>
                 <Input label="Votre numéro Wave" type="tel" placeholder="77 123 45 67" value={draft.wave_phone || ''} onChange={(value) => onChange({ wave_phone: value })} disabled={disabled} />
                 <Input label="Nom affiché dans Wave" hint="Le client vérifie ce nom avant de payer." value={draft.wave_name || ''} onChange={(value) => onChange({ wave_name: value })} disabled={disabled} />
                 <div className="md:col-span-2">
                     <Input label="Lien de paiement Wave (facultatif)" hint="Si Wave Business vous a donné un lien de paiement, collez-le : le client l'ouvrira d'un geste." placeholder="https://…wave.com/…" value={draft.wave_link || ''} onChange={(value) => onChange({ wave_link: value })} disabled={disabled} />
                 </div>
-            </Wallet>
+            </Wallet>}
 
-            <Wallet title="Orange Money" active={orange}>
+            {showOrange && <Wallet title="Orange Money" active={orange}>
                 <Input label="Votre numéro Orange Money" type="tel" placeholder="77 123 45 67" value={draft.orange_money_phone || ''} onChange={(value) => onChange({ orange_money_phone: value })} disabled={disabled} />
                 <Input label="Nom affiché dans Orange Money" hint="Le client vérifie ce nom avant de payer." value={draft.orange_money_name || ''} onChange={(value) => onChange({ orange_money_name: value })} disabled={disabled} />
                 <div className="md:col-span-2">
@@ -97,9 +100,7 @@ export default function EcommercePaymentSettings({ draft, onChange, disabled = f
                         disabled={disabled}
                     />
                 </div>
-            </Wallet>
-
-            </>}
+            </Wallet>}
 
             <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                 <input type="checkbox" checked={draft.pay_on_delivery === true} disabled={disabled} onChange={(event) => onChange({ pay_on_delivery: event.target.checked })} className="mt-1 h-4 w-4 rounded border-white/20 bg-white/10" />

@@ -96,6 +96,7 @@ import whatsapp_stockman
 import signup_guard
 from product_name_matching import POTENTIAL_DUPLICATE_THRESHOLD, product_name_similarity
 import platform_modules
+import mobile_money_platform
 import admin_ops
 import admin_access
 import trial_extension
@@ -1268,6 +1269,10 @@ async def create_indexes_and_init():
     """Create essential indexes and initialize dynamic configs"""
     global rag_service
     ai_health.bind(asyncio.get_running_loop(), notify_superadmins_ai_health)
+    try:
+        await mobile_money_platform.get_settings(db, fresh=True)
+    except Exception as exc:
+        logger.warning(f"Mobile money platform settings deferred: {exc}")
     try:
         init_firebase()
 
@@ -3781,6 +3786,7 @@ async def create_public_ecommerce_order(
         # Le client paie avec les moyens proposés par le commerçant. Le paiement à la
         # livraison, seulement s'il l'a activé, est retiré quand personne ne peut encaisser
         # à la réception : livraison Denkma ou point relais Boxtal.
+        await mobile_money_platform.get_settings(db)
         payment_method = ecommerce_payment.choose_method(
             account_doc, payload.payment_method,
             denkma_delivery=bool(payload.delivery and payload.delivery.provider == "denkma"),
@@ -4998,6 +5004,8 @@ class User(UserBase):
     needs_profile_completion: bool = False
     country_code: Optional[str] = "SN" # Default to Senegal
     ecommerce_mobile_money_available: bool = False
+    ecommerce_wave_platform_enabled: bool = True
+    ecommerce_orange_money_platform_enabled: bool = True
     ecommerce_stripe_connect_eligible: bool = False
     ecommerce_denkma_available: bool = False
     ecommerce_boxtal_available: bool = False
@@ -6461,6 +6469,7 @@ async def _supplier_invoice_for_order(order: Dict[str, Any]) -> Optional[Dict[st
 
 
 async def _supplier_payment_options_for_order(order: Dict[str, Any]) -> List[Dict[str, Any]]:
+    await mobile_money_platform.get_settings(db)
     supplier_user_id = order.get("supplier_user_id")
     if not supplier_user_id:
         # Fiche manuelle : aucun compte propriétaire n'a configuré Wave ou
@@ -6489,6 +6498,7 @@ async def _enrich_orders_debt(orders: List[Dict[str, Any]]) -> List[Dict[str, An
     """Ajoute la même dette à chaque commande, en requêtes groupées."""
     if not orders:
         return orders
+    await mobile_money_platform.get_settings(db)
     order_ids = [order["order_id"] for order in orders if order.get("order_id")]
     generated = await db.supplier_generated_invoices.find(
         {"order_id": {"$in": order_ids}}, {"_id": 0}).to_list(1000)
@@ -7418,6 +7428,7 @@ async def ecommerce_readiness_state(owner_id: str, store_id: Optional[str],
 
 
 async def ensure_ecommerce_site_for_owner(owner_id: str, store_id: Optional[str] = None) -> Dict[str, Any]:
+    await mobile_money_platform.get_settings(db)
     owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
     if not owner_doc:
         raise HTTPException(status_code=404, detail="Compte introuvable")
@@ -7636,6 +7647,7 @@ async def build_public_sitemap_payload(account_doc: Dict[str, Any]) -> Dict[str,
 
 
 async def build_public_ecommerce_payload(account_doc: Dict[str, Any], theme: Any = _PUBLISHED_THEME) -> Dict[str, Any]:
+    await mobile_money_platform.get_settings(db)
     owner_id = account_doc.get("owner_user_id")
     owner_doc, store_doc, store_id = await resolve_public_storefront(account_doc)
 
@@ -9507,7 +9519,10 @@ async def build_user_from_doc(user_doc: dict, request: Request = None) -> User:
     )
     source_doc["currency"] = (account_doc or {}).get("currency") or user_doc.get("currency", DEFAULT_CURRENCY)
     source_doc["country_code"] = (account_doc or {}).get("country_code") or user_doc.get("country_code", DEFAULT_COUNTRY_CODE)
+    await mobile_money_platform.get_settings(db)
     source_doc["ecommerce_mobile_money_available"] = account_doc is not None and ecommerce_payment.mobile_money_offered(account_doc)
+    source_doc["ecommerce_wave_platform_enabled"] = mobile_money_platform.enabled("wave")
+    source_doc["ecommerce_orange_money_platform_enabled"] = mobile_money_platform.enabled("orange_money")
     source_doc["ecommerce_stripe_connect_eligible"] = account_doc is not None and ecommerce_payment.stripe_card_eligible(account_doc)
     source_doc["ecommerce_denkma_available"] = account_doc is not None and not account_doc.get("is_demo") and denkma_serves(account_doc)
     # Éligible (France, EUR) et plateforme ouverte : les guides Boxtal peuvent s'afficher.
@@ -13570,6 +13585,22 @@ async def admin_get_module_policy(admin: User = Depends(require_admin_access)):
 async def admin_set_module_policy(data: AdminModulePolicyRequest, admin: User = Depends(require_admin_access)):
     policy = await platform_modules.save_policy(db, data.modules)
     return {"policy": policy, **platform_modules.catalog()}
+
+
+class AdminMobileMoneyPlatformRequest(BaseModel):
+    wave: bool
+    orange_money: bool
+
+
+@admin_router.get("/mobile-money-platform")
+async def admin_get_mobile_money_platform(admin: User = Depends(require_admin_access)):
+    return await mobile_money_platform.get_settings(db, fresh=True)
+
+
+@admin_router.put("/mobile-money-platform")
+async def admin_set_mobile_money_platform(data: AdminMobileMoneyPlatformRequest, admin: User = Depends(require_admin_access)):
+    """Interrupteurs plateforme Wave / Orange Money, ouverts par défaut."""
+    return await mobile_money_platform.save_settings(db, data.model_dump())
 
 
 @admin_router.put("/users/{user_id}/modules")
@@ -22076,13 +22107,15 @@ def _enforce_restaurant_service_rules(
 
 async def _mobile_money_config(owner_id: str) -> Dict[str, bool]:
     """Wave/Orange Money : Sénégal (XOF) ET compte configuré par le propriétaire, sinon rien."""
+    await mobile_money_platform.get_settings(db)
     account = await db.business_accounts.find_one({"owner_user_id": owner_id}, {"_id": 0}) or {}
-    offered = ecommerce_payment.mobile_money_offered(account)
+    wave_offered = ecommerce_payment.mobile_money_offered(account, "wave")
+    orange_offered = ecommerce_payment.mobile_money_offered(account, "orange_money")
     return {
-        "available": bool(offered),
-        "wave": bool(offered and (account.get("ecommerce_wave_phone") or account.get("ecommerce_wave_link"))),
-        "orange_money": bool(offered and (account.get("ecommerce_orange_money_phone") or account.get("ecommerce_orange_money_merchant_code"))),
-        "orange_qr": bool(offered and account.get("ecommerce_orange_money_merchant_code")),
+        "available": bool(wave_offered or orange_offered),
+        "wave": bool(wave_offered and (account.get("ecommerce_wave_phone") or account.get("ecommerce_wave_link"))),
+        "orange_money": bool(orange_offered and (account.get("ecommerce_orange_money_phone") or account.get("ecommerce_orange_money_merchant_code"))),
+        "orange_qr": bool(orange_offered and account.get("ecommerce_orange_money_merchant_code")),
     }
 
 
@@ -23479,6 +23512,8 @@ class SupplierProfile(BaseModel):
     orange_money_phone: str = ""
     orange_money_name: str = ""
     orange_money_merchant_code: str = ""
+    wave_platform_enabled: bool = True
+    orange_money_platform_enabled: bool = True
     invoice_exemption_reference: str = ""
     invoice_specific_tax_mention: str = ""
     rating_average: float = 0.0
@@ -25613,6 +25648,7 @@ async def update_ecommerce_site(data: EcommerceSiteUpdate, request: Request, use
     if data.payment_instructions is not None:
         updates["ecommerce_payment_instructions"] = data.payment_instructions.strip() or None
     try:
+        await mobile_money_platform.get_settings(db)
         updates.update(ecommerce_payment.settings_updates(data.model_dump(include=set(ecommerce_payment.SETTINGS_FIELDS)), account_doc or {}))
     except PaymentError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
@@ -30968,9 +31004,12 @@ async def _restaurant_payment_options_for_owner(owner_id: str) -> dict:
          "ecommerce_wave_phone": 1, "ecommerce_wave_link": 1,
          "ecommerce_orange_money_phone": 1, "ecommerce_orange_money_merchant_code": 1},
     ) or {}
+    await mobile_money_platform.get_settings(db)
     return restaurant_payments.payment_options(
         account_doc,
         mobile_money_offered=ecommerce_payment.mobile_money_offered(account_doc),
+        wave_platform_enabled=mobile_money_platform.enabled("wave"),
+        orange_money_platform_enabled=mobile_money_platform.enabled("orange_money"),
     )
 
 
@@ -41130,6 +41169,12 @@ def _validate_supplier_payment_config(data: SupplierProfileCreate, user: User,
     """Comptes Wave/Orange Money du fournisseur : Sénégal seulement,
     configurés par le propriétaire du compte, formats contrôlés."""
     payload = data.model_dump()
+    if not mobile_money_platform.enabled("wave"):
+        for field in ("wave_phone", "wave_name", "wave_link"):
+            payload[field] = (existing or {}).get(field) or ""
+    if not mobile_money_platform.enabled("orange_money"):
+        for field in ("orange_money_phone", "orange_money_name", "orange_money_merchant_code"):
+            payload[field] = (existing or {}).get(field) or ""
     fields = ("wave_phone", "wave_name", "wave_link", "orange_money_phone",
               "orange_money_name", "orange_money_merchant_code")
     for field in fields:
@@ -41170,7 +41215,15 @@ async def get_supplier_profile(user: User = Depends(require_supplier)):
     profile = await db.supplier_profiles.find_one({"user_id": user.user_id}, {"_id": 0})
     if not profile:
         raise HTTPException(status_code=404, detail="Profil non trouvé. Créez votre profil fournisseur.")
-    return SupplierProfile(**profile)
+    await mobile_money_platform.get_settings(db)
+    view = dict(profile)
+    if not mobile_money_platform.enabled("wave"):
+        view.update({"wave_phone": "", "wave_name": "", "wave_link": ""})
+    if not mobile_money_platform.enabled("orange_money"):
+        view.update({"orange_money_phone": "", "orange_money_name": "", "orange_money_merchant_code": ""})
+    view["wave_platform_enabled"] = mobile_money_platform.enabled("wave")
+    view["orange_money_platform_enabled"] = mobile_money_platform.enabled("orange_money")
+    return SupplierProfile(**view)
 
 @api_router.post("/supplier/profile", response_model=SupplierProfile)
 async def create_supplier_profile(data: SupplierProfileCreate, user: User = Depends(require_supplier)):

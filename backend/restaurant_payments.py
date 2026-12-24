@@ -43,7 +43,7 @@ def _clean(value: Any) -> Optional[str]:
     return text or None
 
 
-def payment_options(account: Mapping[str, Any], *, mobile_money_offered: bool) -> Dict[str, Any]:
+def payment_options(account: Mapping[str, Any], *, mobile_money_offered: bool, wave_platform_enabled: bool = True, orange_money_platform_enabled: bool = True) -> Dict[str, Any]:
     """Ce que la caisse a le droit d'afficher.
 
     mobile_money_offered vient de ecommerce_payment.mobile_money_offered
@@ -65,8 +65,8 @@ def payment_options(account: Mapping[str, Any], *, mobile_money_offered: bool) -
                 "qr_available": False,
             },
         }
-    wave_available = bool(wave_phone or wave_link)
-    om_available = bool(om_phone or om_merchant_code)
+    wave_available = bool(wave_platform_enabled and (wave_phone or wave_link))
+    om_available = bool(orange_money_platform_enabled and (om_phone or om_merchant_code))
     return {
         "mobile_money_available": wave_available or om_available,
         "wave": {
@@ -78,7 +78,7 @@ def payment_options(account: Mapping[str, Any], *, mobile_money_offered: bool) -
             "available": om_available,
             "phone": om_phone if om_available else None,
             "merchant_code": om_merchant_code if om_available else None,
-            "qr_available": bool(om_merchant_code),
+            "qr_available": bool(om_available and om_merchant_code),
         },
     }
 

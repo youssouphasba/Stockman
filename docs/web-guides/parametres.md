@@ -73,7 +73,7 @@ Les boutiques de la zone euro peuvent accepter le paiement en ligne sur leur bou
 - Le commerçant choisit ses moyens de paiement dans les paramètres (carte, portefeuilles, moyens locaux de son pays ; prélèvement SEPA et paiement différé Klarna en option, avec leurs avertissements : confirmation différée pour SEPA, frais plus élevés pour Klarna). Les frais de chaque moyen sont prélevés par Stripe ; Stockman prend 0 %. Stockman peut désactiver un moyen au niveau de la plateforme : il apparaît alors « Désactivé par Stockman » dans les paramètres, verrouillé, et n'est plus proposé aux clients, même si le commerçant l'avait choisi.
 - L'espace Stripe (versements, remboursements, litiges) s'ouvre depuis les paramètres ; les remboursements partiels ou totaux peuvent aussi partir de la commande dans Stockman.
 - Déconnecter Stripe de Stockman retire le paiement en ligne de la boutique, mais ne ferme pas le compte Stripe du commerçant.
-- Au Sénégal, les paiements en ligne restent Wave et Orange Money : Stripe n'y est pas proposé.
+- Au Sénégal, les paiements en ligne restent Wave et Orange Money : Stripe n'y est pas proposé. Stockman peut couper Wave ou Orange Money pour tous les commerçants depuis Admin → Modules → Wave et Orange Money : le moyen coupé disparaît partout (caisse, boutique, partage, addition), sans effacer la configuration du commerçant, qui réapparaît à la réactivation.
 
 ### Abonnement et facturation
 
