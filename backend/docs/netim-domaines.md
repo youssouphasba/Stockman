@@ -19,10 +19,17 @@ Aucun paiement, aucune alimentation, aucun domaine acheté par cette intégratio
 - `NETIM_API_BASE_URL` : optionnelle. Sans elle, `NETIM_ENVIRONMENT=ote` vise
   `https://oterest.netim.com/1.0` et `production` vise `https://rest.netim.com/1.0` :
   les identifiants test ne partent jamais vers la production.
-  `http://oterest.netim.com` est normalisé en https ; une autre URL http
-  n'est acceptée qu'avec `NETIM_ALLOW_HTTP_OTE` à `1`, `true`, `yes` ou `on`.
+  HTTPS seulement, sans exception : toute URL http (OT&E compris), tout autre
+  hôte et tout croisement OT&E/production sont refusés et le client Netim
+  n'est pas créé. L'ancienne exception http a été retirée du code le
+  24 décembre 2026 ; si elle traîne encore dans les variables Railway, la
+  retirer aussi là-bas (sans effet, mais propre).
   L'OT&E renvoie parfois une réponse vide : session et lectures sont
   réessayées trois fois, jamais les écritures.
+- `STOCKMAN_WAVE_MERCHANT_NUMBER` / `STOCKMAN_ORANGE_MONEY_MERCHANT_NUMBER` :
+  comptes d'encaissement Stockman au Sénégal. Sans eux, Wave et Orange Money
+  sont absents des moyens de paiement ; même configurés, ils ne sont pas
+  affichés au client tant que l'encaissement n'est pas branché.
 - `NETIM_ENVIRONMENT` : `ote` par défaut, `production` seulement à l'ouverture.
 
 Autoriser aussi l'adresse IP du serveur Stockman dans NETIM Direct si Netim l'exige.
@@ -61,9 +68,17 @@ Autoriser aussi l'adresse IP du serveur Stockman dans NETIM Direct si Netim l'ex
 - `POST /admin/domains/netim/ote-test` : test d'achat complet OT&E depuis
   l'admin (bouton « Lancer le test d'achat », visible seulement en
   environnement test), argent fictif, refusé hors OT&E, vente inchangée.
-- `GET/PUT /admin/domains/netim` : interrupteur global fermé par défaut, ouverture par
-  pays et extension (.com, .fr, .sn, .com.sn), frais de service par extension et pays,
-  seuil d'alerte solde bas.
+- `GET/PUT /admin/domains/netim` : interrupteur global fermé par défaut, catalogue
+  complet des 234 pays de l'inscription (`backend/domain_catalogue.py`, généré
+  depuis `shared/countries.ts` par `scripts/generate_domain_catalogue.py`) en
+  liste dépliable par pays avec recherche dans l'admin, ouverture par pays exact
+  et extension (ccTLD du pays, .com.sn, génériques, ou autre extension choisie),
+  frais de service par pays et extension plus frais par défaut d'extension,
+  seuil d'alerte solde bas. Aucune extension ouverte par défaut, aucun prix
+  registrar stocké : inconnu tant que Netim ne l'a pas renvoyé en direct, et
+  sans prix connu il n'y a ni devis ni achat. Migration de l'ancienne grille
+  FR/SN/INTL : FR/SN conservés, ouverture INTL jamais élargie aux autres pays
+  (à rouvrir pays par pays), frais INTL devenu frais par défaut d'extension.
 
 La logique d'achat et de renouvellement (`backend/ecommerce_netim.py`) capture le
 paiement d'abord, enregistre ensuite, et rembourse automatiquement si
@@ -76,7 +91,10 @@ l'enregistrement échoue après paiement. Elle est testée avec réponses simul�
 3. Tester en OTE : session, recherche, prix, contact, enregistrement, renouvellement.
 4. Compte Wave/Orange Money Stockman pour encaisser les commerçants du Sénégal
    (la carte Stripe est branchée ; Wave/Orange Money du commerçant ne peuvent
-   pas encaisser pour Stockman).
+   pas encaisser pour Stockman). Le code ne les propose qu'au Sénégal et
+   seulement si `STOCKMAN_WAVE_MERCHANT_NUMBER` /
+   `STOCKMAN_ORANGE_MONEY_MERCHANT_NUMBER` sont posés, et pas avant que
+   l'encaissement soit réellement branché.
 5. Domain Connect (connexion DNS en 1 clic) : le code de signature est prêt,
    l'activation suit cet ordre, sans jamais poser le service seul (un lien non
    signé serait refusé, le modèle déclarant `syncPubKeyDomain`) :
@@ -96,8 +114,15 @@ l'enregistrement échoue après paiement. Elle est testée avec réponses simul�
 6. Valider la clause CGV intermédiaire et la TVA de la facture par pays.
 7. Ouvrir par pays et extension depuis l'admin, seulement après test réel complet.
 
-Écrans livrés (vente toujours fermée) : achat mobile et web (recherche, prix
-transparent, renouvellement, bientôt disponible tant que fermé, commandes et
-facture), admin interrupteurs par pays/extension, frais, seuil solde bas,
-file .sn, rappels dus. Rappels 60/30/7 jours calculés côté serveur ; l'envoi
+Écrans livrés (vente toujours fermée) : achat mobile et web dans les
+15 langues prises en charge (recherche, prix transparent ou prix registrar
+inconnu sans montant, renouvellement, bientôt disponible tant que fermé,
+titulaire avec pays parmi les 234 et téléphone international par indicatif
+du pays, moyens de paiement du pays, commandes et facture coût + frais
+séparés), admin catalogue 234 pays dépliable avec recherche, frais par pays
+et extension, seuil solde bas, file .sn, rappels dus. Devise du devis :
+celle du pays ou du compte si un taux EUR est connu, sinon EUR dit comme tel
+(aucun taux inventé). Rappels 60/30/7 jours calculés côté serveur ; l'envoi
 e-mail/WhatsApp des rappels reste à brancher sur les canaux existants.
+Wolof et pulaar des nouvelles clés : formulations simples, relecture par un
+locuteur natif à prévoir.
