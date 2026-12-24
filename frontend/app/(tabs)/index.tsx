@@ -260,6 +260,22 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
         { label: t('tabs.subscription'), icon: 'card-outline', onPress: () => router.push('/(tabs)/subscription' as any) },
       ];
 
+      if (isStarterOrProPlan) {
+        // L'accueil Starter/Pro s'arrête au Statut des stocks : pas d'entrées vers des sections masquées.
+        for (let i = dashboardItems.length - 1; i >= 0; i--) {
+          const item = dashboardItems[i];
+          if (item.separator) continue;
+          const sectionLabels = [
+            t('dashboard.daily_report', 'Rapport du jour'),
+            t('dashboard.recent_sales', 'Ventes récentes'),
+            t('dashboard.category_distribution', 'Répartition catégories'),
+            t('dashboard.smart_replenishment', 'Réapprovisionnement'),
+            t('dashboard.expiry_alerts', 'Alertes péremption'),
+          ];
+          if (sectionLabels.includes(item.label)) dashboardItems.splice(i, 1);
+        }
+      }
+
       if (showAdvancedDashboardSections) {
         dashboardItems.splice(1, 0, { label: t('dashboard.profitability_analysis', 'Analyse de rentabilité'), icon: 'analytics-outline', onPress: () => scrollToSection('profitability') });
         dashboardItems.splice(3, 0, { label: t('dashboard.recent_alerts', 'Alertes récentes'), icon: 'alert-circle-outline', onPress: () => scrollToSection('recentAlerts') });
@@ -269,7 +285,7 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
       }
 
       setDrawerContent(t('tabs.home'), dashboardItems);
-    }, [t, notifCount, scrollToSection, showAdvancedDashboardSections])
+    }, [t, notifCount, scrollToSection, showAdvancedDashboardSections, isStarterOrProPlan])
   );
 
   // Listen for cross-tab events to open modals
@@ -1231,6 +1247,8 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
 
         {renderStockStatusSection()}
 
+        {/* Starter/Pro : l'accueil s'arrête au Statut des stocks. */}
+        {!isStarterOrProPlan && (<>
         {/* Vague 1: Health Score + Monthly Prediction */}
         {showDashboardAiSections && (healthScore || prediction) && (
           <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
@@ -1839,6 +1857,7 @@ function DashboardWorkspace({ dashboardScope }: { dashboardScope: string }) {
           </TouchableOpacity>
         </View>
 
+        </>)}
         <View style={{ height: Spacing.xl }} />
       </ScrollView>
 

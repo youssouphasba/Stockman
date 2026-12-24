@@ -82,6 +82,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
     const [reloadKey, setReloadKey] = useState(0);
     const isRestaurant = features?.is_restaurant ?? ['restaurant', 'fast_food', 'traiteur'].includes(features?.sector || '');
     const isCounterOnly = isRestaurant && features?.restaurant_service_mode === 'counter';
+    const isStarterOrProPlan = features?.effective_plan === 'starter' || features?.effective_plan === 'pro';
     const [period, setPeriod] = useState<number>(30); // Default 30 days
     const restaurantPeriod: 'today' | '7d' | '30d' | 'month' = period === 1 ? 'today' : period === 7 ? '7d' : period === 30 ? '30d' : 'month';
     const [aiSummary, setAiSummary] = useState<string>('');
@@ -397,7 +398,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
 
     return (
         <div className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto custom-scrollbar bg-background animate-in fade-in duration-700">
-            <ScreenGuide guideKey="dashboard_tour" steps={dashboardSteps} />
+            <ScreenGuide guideKey="dashboard_tour" steps={isStarterOrProPlan ? dashboardSteps.filter((step) => [t('guide.dashboard.role_title', "Rôle du tableau de bord"), t('guide.dashboard.kpi_title', "Cartes KPI"), t('guide.dashboard.stock_status_title', "Statut du stock")].includes(step.title)) : dashboardSteps} />
             {error && data && (
                 <div className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
                     <AlertCircle size={18} className="mt-0.5 shrink-0 text-amber-400" />
@@ -562,7 +563,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
             )}
 
             {/* Restaurant Food Cost & Canaux de service */}
-            {isRestaurant && restaurantStats && (
+            {!isStarterOrProPlan && isRestaurant && restaurantStats && (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
                     <div className="glass-card p-6 space-y-3 border-emerald-500/15">
                         <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">Food Cost &amp; Rentabilité</h3>
@@ -624,7 +625,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
             )}
 
             {/* Business Health Score + Monthly Prediction (Commerce uniquement) */}
-            {!isRestaurant && (healthScore || prediction) && (
+            {!isStarterOrProPlan && !isRestaurant && (healthScore || prediction) && (
                 <div className={`grid gap-6 mb-10 ${healthScore && prediction ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 md:grid-cols-1'}`}>
                     {/* Health Score Gauge */}
                     {healthScore && (
@@ -731,6 +732,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
             )}
 
             {/* Natural Language Search */}
+            {!isStarterOrProPlan && (
             <div className="mb-10">
                 <form
                     onSubmit={async (e) => {
@@ -791,9 +793,10 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                     </div>
                 )}
             </div>
+            )}
 
             {/* Contextual Tips — rule-based proactive advice */}
-            {contextualTips.length > 0 && (
+            {!isStarterOrProPlan && contextualTips.length > 0 && (
                 <div className="mb-10">
                     <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-2">
                         <AlertTriangle size={14} className="text-amber-400" />
@@ -820,7 +823,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
             )}
 
             {/* Restaurant-specific sections */}
-            {isRestaurant && restaurantStats && (
+            {!isStarterOrProPlan && isRestaurant && restaurantStats && (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
                     {/* Graphique CA par heure */}
                     <div className="lg:col-span-2 glass-card p-5">
@@ -896,7 +899,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                 {/* Advanced Analytics Column */}
                 <div className="lg:col-span-2 space-y-8">
                     {/* Sales Forecast (Mobile Parity) */}
-                    {visibleSections.forecast && forecast && (
+                    {!isStarterOrProPlan && visibleSections.forecast && forecast && (
                         <div className="glass-card p-6 min-h-[350px] flex flex-col bg-gradient-to-br from-blue-500/5 to-transparent border-blue-500/10">
                             <div className="flex justify-between items-center mb-8">
                                 <h3 className="text-xl font-black text-white flex items-center gap-2 uppercase tracking-tighter">
@@ -1048,7 +1051,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                     )}
 
                     {/* Stock Value Evolution (Mobile Parity) */}
-                    {visibleSections.stock_value && (
+                    {!isStarterOrProPlan && visibleSections.stock_value && (
                         <div className="glass-card p-6 min-h-[400px] flex flex-col">
                             <div className="flex justify-between items-center mb-8">
                                 <h3 className="text-xl font-black text-white flex items-center gap-2 uppercase tracking-tighter">
@@ -1103,7 +1106,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                     )}
 
                     {/* Recent Sales Table */}
-                    {visibleSections.recent_sales && (
+                    {!isStarterOrProPlan && visibleSections.recent_sales && (
                         <div className="glass-card p-6">
                             <div className="flex justify-between items-center mb-6">
                                 <h3 className="text-xl font-black text-white uppercase tracking-tighter">{t('dashboard.recent_sales')}</h3>
@@ -1156,7 +1159,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                 {/* AI & Quick Insights Column */}
                 <div className="flex flex-col gap-8">
                     {/* Smart Reminders (Mobile Parity) */}
-                    {visibleSections.reminders && (() => {
+                    {!isStarterOrProPlan && visibleSections.reminders && (() => {
                         // Build real data-driven reminders
                         const reminders: { icon: React.ReactNode; label: string; value: string; color: string; bg: string; border: string }[] = [];
 
@@ -1233,7 +1236,7 @@ export default function Dashboard({ onNavigate, features }: DashboardProps) {
                     })()}
 
                     {/* Category Distribution (Mobile Parity) */}
-                    {visibleSections.distribution && (
+                    {!isStarterOrProPlan && visibleSections.distribution && (
                         <div className="glass-card p-6">
                             <h3 className="text-lg font-black text-white mb-6 flex items-center gap-2 uppercase tracking-tighter">
                                 <PieChartIcon size={18} className="text-primary" />
