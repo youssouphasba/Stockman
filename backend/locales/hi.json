@@ -646,7 +646,8 @@
       "errorSelectSector": "इंटरफ़ेस सेट करने के लिए अपना व्यवसाय क्षेत्र चुनें",
       "selectBusinessType": "क्षेत्र चुनें",
       "supplierAvailabilityUnavailable": "उपलब्धता अभी अज्ञात",
-      "supplierComingSoon": "जल्द आ रहा है"
+      "supplierComingSoon": "जल्द आ रहा है",
+      "whatsappConsent": "मैं अपने खाते और शुरुआत से जुड़े Stockman Pro WhatsApp संदेश प्राप्त करने के लिए सहमत हूँ। मैं कभी भी STOP जवाब दे सकता हूँ।"
     },
     "verifyPhone": {
       "title": "सत्यापन",
