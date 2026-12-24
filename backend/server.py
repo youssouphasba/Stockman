@@ -5070,6 +5070,7 @@ class SocialProfileCompletionUpdate(BaseModel):
     phone: str
     business_type: str
     how_did_you_hear: Optional[str] = None
+    whatsapp_consent: bool = False
     new_password: Optional[str] = Field(default=None, min_length=8)
 
 
@@ -8595,6 +8596,7 @@ async def send_activation_whatsapp(
         mapped = (
             "verification_reminder_supplier" if supplier
             else "verification_reminder_restaurant" if restaurant
+            else "verification_reminder_bakery" if bakery
             else "verification_reminder",
             target.get("milestone"),
         )
@@ -8604,15 +8606,17 @@ async def send_activation_whatsapp(
         mapped = (
             "publish_supplier_catalog" if supplier
             else "add_first_dishes" if restaurant
+            else "add_first_bakery_products" if bakery
             else "add_first_products",
             "j2",
         )
     elif target.get("scenario") == "first_sale":
-        if age_days < 5:
+        if age_days < 5 or age_days >= 14:
             return
         mapped = (
             "first_supplier_order_reminder" if supplier
             else "first_order_reminder" if restaurant
+            else "first_bakery_sale_reminder" if bakery
             else "first_sale_reminder",
             "j5",
         )
@@ -24070,16 +24074,16 @@ async def register(request: Request, user_data: UserCreate, response: Response):
         }
 
         await db.users.insert_one(user_doc)
-        if role in ("shopkeeper", "supplier") and (user_data.phone or "").strip():
+        # Opt-in réel : case cochée par le commerçant, jamais automatique.
+        # Bienvenue seulement après vérification du compte.
+        if role in ("shopkeeper", "supplier") and user_data.whatsapp_consent and (user_data.phone or "").strip():
             consent = await get_whatsapp_stockman_service().record_consent(
                 user_doc,
                 accepted=True,
-                source=f"{signup_surface}_register_auto",
+                source=(user_data.whatsapp_consent_source or f"{signup_surface}_register_checkbox")[:80],
                 phone=user_data.phone,
             )
             user_doc["whatsapp_consent"] = consent
-            if signup_assessment["decision"] == "allow":
-                schedule_welcome_whatsapp(user_doc)
 
         # Log registration activity
         log_user = await build_user_from_doc(user_doc)
@@ -25225,17 +25229,14 @@ async def complete_social_profile(data: SocialProfileCompletionUpdate, user: Use
     if not updated_user_doc:
         raise HTTPException(status_code=404, detail=i18n.t("errors.user_not_found", user.language))
 
-    # Même bienvenue automatique que l'inscription e-mail : le téléphone
-    # vient d'être fourni, sans troisième coche.
-    consent = await get_whatsapp_stockman_service().record_consent(
-        updated_user_doc,
-        accepted=True,
-        source=f"{updated_user_doc.get('signup_surface') or 'mobile'}_social_register_auto",
-        phone=phone,
-    )
-    updated_user_doc["whatsapp_consent"] = consent
-    schedule_welcome_whatsapp(updated_user_doc)
-
+    # Profil social : opt-in seulement si la case a été cochée.
+    if data.whatsapp_consent:
+        consent = await get_whatsapp_stockman_service().record_consent(
+            updated_user_doc, accepted=True,
+            source=f"{updated_user_doc.get('signup_surface') or 'mobile'}_social_register_checkbox",
+            phone=phone,
+        )
+        updated_user_doc["whatsapp_consent"] = consent
     log_user = await build_user_from_doc(updated_user_doc)
     await log_activity(
         log_user,
