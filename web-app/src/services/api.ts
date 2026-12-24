@@ -30,6 +30,9 @@ const NON_CACHEABLE_GET_PREFIXES = [
     '/admin/stats/activation',
     '/whatsapp/consent',
     '/ecommerce/boxtal',
+    '/ecommerce/site/domain',
+    '/ecommerce/denkma',
+    '/orange-money',
     '/ecommerce/marketing',
     '/admin/marketing',
     '/ai-connector',
@@ -164,6 +167,9 @@ const ONLINE_ONLY_MUTATION_PREFIXES = [
     '/admin/whatsapp',
     '/admin/stats/activation',
     '/ecommerce/boxtal',
+    '/ecommerce/site/domain',
+    '/ecommerce/denkma',
+    '/orange-money',
     '/ecommerce/marketing',
     '/admin/marketing',
     '/ai-connector',
@@ -185,7 +191,8 @@ function readCachedResponse<T>(endpoint: string): T | null {
         const raw = localStorage.getItem(getOfflineCacheKey(endpoint));
         if (!raw) return null;
         const entry: CachedEntry = JSON.parse(raw);
-        if (entry.ts && Date.now() - entry.ts > CACHE_TTL_MS) {
+        const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+        if (!isOffline && entry.ts && Date.now() - entry.ts > CACHE_TTL_MS) {
             localStorage.removeItem(getOfflineCacheKey(endpoint));
             return null;
         }

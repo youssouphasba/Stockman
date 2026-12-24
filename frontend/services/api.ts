@@ -229,6 +229,9 @@ const ONLINE_ONLY_MUTATION_PREFIXES = [
   '/demo/session',
   '/ai-connector',
   '/ai/',
+  '/ecommerce/site/domain',
+  '/ecommerce/denkma',
+  '/orange-money',
 ];
 
 function isOnlineOnlyMutation(endpoint: string) {
