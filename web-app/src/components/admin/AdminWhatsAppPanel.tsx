@@ -20,6 +20,26 @@ const formatDate = (value?: string | null) => {
     return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(date);
 };
 
+function formatWhatsAppPreview(text?: string | null, contactName?: string | null): string {
+    if (!text) return '—';
+    const cleanName = (contactName || '').trim();
+    return text.replace(/\{\{1\}\}/g, cleanName || 'client');
+}
+
+function formatWhatsAppError(raw?: string | null): string {
+    if (!raw) return '';
+    if (raw.includes('131049')) {
+        return 'Bloqué par Meta (131049) : limite anti-spam sur les modèles Marketing tant que le commerçant n’a pas encore répondu. Utilisez un modèle Utilitaire ou attendez 24–48 h.';
+    }
+    if (raw.includes('131047')) {
+        return 'Fenêtre de 24 h fermée par Meta (131047) : utilisez un modèle approuvé pour relancer.';
+    }
+    if (raw.includes('131026')) {
+        return 'Numéro non joignable sur WhatsApp (131026).';
+    }
+    return raw;
+}
+
 function WhatsAppMediaView({ message, onRetry }: { message: WhatsAppMessage; onRetry: () => void }) {
     const media = message.media;
     const [url, setUrl] = useState<string | null>(null);
@@ -398,7 +418,7 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
                                     <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-black text-white">{conversation.unread_count}</span>
                                 ) : null}
                             </span>
-                            <span className="mt-1 block truncate text-xs text-slate-400">{conversation.last_message_preview || '—'}</span>
+                            <span className="mt-1 block truncate text-xs text-slate-400">{formatWhatsAppPreview(conversation.last_message_preview, conversation.user_name)}</span>
                             <span className="mt-1 block text-[11px] text-slate-500">
                                 {conversation.phone} · {conversation.status}{conversation.needs_help ? ' · aide demandée' : ''} · {formatDate(conversation.last_message_at)}
                             </span>
@@ -436,9 +456,13 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
                                 {messages.map((message) => (
                                     <div key={message.message_id} className={`flex ${message.direction === 'outbound' ? 'justify-end' : 'justify-start'}`}>
                                         <div className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm ${message.direction === 'outbound' ? 'bg-primary text-white' : 'bg-slate-800 text-slate-100'}`}>
-                                            <p className="whitespace-pre-wrap">{message.body}</p>
+                                            <p className="whitespace-pre-wrap">{formatWhatsAppPreview(message.body, selected?.user_name)}</p>
                                             <WhatsAppMediaView message={message} onRetry={() => void retryMedia(message.message_id)} />
-                                            {message.error ? <p className="mt-1 text-[11px] text-rose-200">{message.error}</p> : null}
+                                            {message.error ? (
+                                                <p className="mt-2 rounded-lg bg-black/25 px-2.5 py-1.5 text-[11px] leading-4 text-amber-100">
+                                                    {formatWhatsAppError(message.error)}
+                                                </p>
+                                            ) : null}
                                             <p className="mt-1 text-[10px] opacity-70">
                                                 {formatDate(message.created_at)} · {message.status}
                                                 {message.scenario ? ` · ${message.scenario}` : ''}

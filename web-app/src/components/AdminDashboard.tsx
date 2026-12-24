@@ -335,6 +335,7 @@ export default function AdminDashboard() {
     const { confirm: confirmDialog } = useFeedback();
     const { t } = useTranslation();
     const [activeSection, setActiveSection] = useState<AdminSection>('overview');
+    const [modulesSubTab, setModulesSubTab] = useState<'modules' | 'stripe' | 'boxtal' | 'ai' | 'studio' | 'netim'>('modules');
     const [health, setHealth] = useState<any>(null);
     const [stats, setStats] = useState<any>(null);
     const [onboardingStats, setOnboardingStats] = useState<any>(null);
@@ -4587,13 +4588,36 @@ export default function AdminDashboard() {
             )}
 
             {activeSection === 'modules' && myAccess?.is_superadmin && (
-                <div className="space-y-6">
-                    <AdminModulesPanel showToast={showToast} />
-                    <AdminStripeMethodsPanel showToast={showToast} />
-                    <AdminBoxtalOffersPanel showToast={showToast} />
-                    <AdminAiConnectionsPanel showToast={showToast} />
-                    <AdminStudioModelsPanel showToast={showToast} />
-                    <AdminNetimDomainsPanel showToast={showToast} />
+                <div className="space-y-5">
+                    <div className="flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-2">
+                        {([
+                            { id: 'modules', label: 'Modules' },
+                            { id: 'stripe', label: 'Paiements (Stripe)' },
+                            { id: 'boxtal', label: 'Livraison (Boxtal)' },
+                            { id: 'ai', label: 'Connecteur IA' },
+                            { id: 'studio', label: 'Modèles Studio' },
+                            { id: 'netim', label: 'Domaines Netim' },
+                        ] as const).map((tab) => (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setModulesSubTab(tab.id)}
+                                className={`rounded-xl px-4 py-2 text-xs font-black tracking-wide transition-all cursor-pointer ${
+                                    modulesSubTab === tab.id
+                                        ? 'bg-primary text-white shadow-sm'
+                                        : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                                }`}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
+                    {modulesSubTab === 'modules' && <AdminModulesPanel showToast={showToast} />}
+                    {modulesSubTab === 'stripe' && <AdminStripeMethodsPanel showToast={showToast} />}
+                    {modulesSubTab === 'boxtal' && <AdminBoxtalOffersPanel showToast={showToast} />}
+                    {modulesSubTab === 'ai' && <AdminAiConnectionsPanel showToast={showToast} />}
+                    {modulesSubTab === 'studio' && <AdminStudioModelsPanel showToast={showToast} />}
+                    {modulesSubTab === 'netim' && <AdminNetimDomainsPanel showToast={showToast} />}
                 </div>
             )}
 
