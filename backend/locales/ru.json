@@ -646,7 +646,8 @@
       "errorSelectSector": "Выберите сферу деятельности для настройки интерфейса",
       "selectBusinessType": "Выберите сферу",
       "supplierAvailabilityUnavailable": "Доступность временно неизвестна",
-      "supplierComingSoon": "Скоро"
+      "supplierComingSoon": "Скоро",
+      "whatsappConsent": "Я согласен получать сообщения Stockman Pro в WhatsApp о моём аккаунте и начале работы. Я могу в любой момент ответить STOP."
     },
     "verifyPhone": {
       "title": "Верификация",
