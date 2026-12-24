@@ -15,18 +15,16 @@ est atteint.
 
 ## Consentement
 
-Texte version `2026-12-18-v1`. Aucune case à l'inscription : une mention
-claire sous le bouton de création indique que les messages WhatsApp liés au
-compte et à l'aide au démarrage seront envoyés, avec STOP à tout moment. Le
-consentement est enregistré à la création du compte et la bienvenue part
-automatiquement si le numéro Meta est configuré. L'interrupteur
-Réglages → Support, mobile et web, permet le retrait.
+Texte version `2026-12-18-v1`. Case d'opt-in non précochée à l'inscription,
+mobile et web : aucun consentement automatique. La bienvenue part seulement
+après vérification du compte. L'interrupteur Réglages → Support, mobile et
+web, permet le retrait.
 
 > J'accepte de recevoir sur WhatsApp les messages de Stockman Pro liés à mon
 > compte et à l'aide au démarrage. Je peux répondre STOP à tout moment.
 
 Le consentement est conservé sur le compte (`whatsapp_consent`) avec le numéro,
-la source (`mobile_register_auto`, `web_register_auto`, `mobile_settings_support` ou `web_settings_support`), le texte
+la source (`mobile_register_checkbox`, `web_register_checkbox`, `mobile_settings_support` ou `web_settings_support`), le texte
 exact, sa version et l'horodatage. Chaque changement est journalisé dans
 `whatsapp_consent_events`. Les comptes existants ne sont jamais inscrits rétroactivement. Réactiver
 l'interrupteur après un retrait programme la bienvenue une seule fois ; le
@@ -52,9 +50,16 @@ Par type de compte, jamais le vocabulaire d'un autre métier :
   félicitations première commande de commerçant reçue.
 - Support : reprise hors fenêtre de 24 heures, depuis l'admin, tous comptes.
 
-Maximum trois messages marketing d'activation par commerçant au total. La
-séquence s'arrête dès que l'action visée est faite. Anti-doublon par scénario
-et par palier : un message envoyé n'est jamais renvoyé.
+Maximum trois messages marketing d'activation livrés par commerçant au total,
+espacés d'au moins 72 heures. Un échec Meta ne consomme pas ce plafond.
+Fenêtre de 24 heures ouverte : message libre, jamais un modèle marketing.
+Anti-doublon par scénario et par palier ; nouvel essai après échec seulement
+avec attente de 6 h, puis 24 h, puis 72 h, trois tentatives maximum.
+
+Code Meta 131049 (plafond marketing par destinataire) : suppression des
+envois marketing pendant 24 heures. Code 131050 : suppression définitive.
+Les statuts webhook sont journalisés et affichés en français dans l'admin
+(accepté par Meta, livré, lu, non livré), sans erreur brute.
 
 Texte de bienvenue boutique validé, à ne pas reformuler :
 
