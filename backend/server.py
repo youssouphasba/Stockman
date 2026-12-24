@@ -25853,31 +25853,62 @@ async def domain_purchase_orders(request: Request, user: User = Depends(require_
 @api_router.post("/ecommerce/site/domain/connect-auto")
 async def domain_connect_auto(data: EcommerceDomainRequest, request: Request,
                               user: User = Depends(require_auth)):
-    """Domain Connect : détection du fournisseur via l'enregistrement TXT
-    _domainconnect. Lien d'application seulement si le service Stockman est
-    déclaré (DOMAIN_CONNECT_SERVICE_ID) ; sinon repli enregistrements à copier."""
+    """Domain Connect + détection automatique de l'hébergeur DNS (NS)."""
     owner_id, account_doc = await get_ecommerce_domain_context(user, request)
     domain = (data.domain or "").strip().lower().rstrip(".")
     if not domain or "." not in domain:
         raise HTTPException(status_code=400, detail="Saisissez un nom de domaine complet, par exemple maboutique.com.")
+    apex = domain[4:] if domain.startswith("www.") else domain
     provider_host = None
+    detected_key = None
+    detected_label = None
     try:
         import httpx
         async with httpx.AsyncClient(timeout=8) as client:
-            resp = await client.get(
-                "https://cloudflare-dns.com/dns-query",
-                params={"name": f"_domainconnect.{domain}", "type": "TXT"},
-                headers={"Accept": "application/dns-json"})
-            provider_host = ecommerce_netim.parse_domainconnect_txt(
-                (resp.json() or {}).get("Answer"))
+            dc_resp, ns_resp = await asyncio.gather(
+                client.get(
+                    "https://cloudflare-dns.com/dns-query",
+                    params={"name": f"_domainconnect.{apex}", "type": "TXT"},
+                    headers={"Accept": "application/dns-json"},
+                ),
+                client.get(
+                    "https://cloudflare-dns.com/dns-query",
+                    params={"name": apex, "type": "NS"},
+                    headers={"Accept": "application/dns-json"},
+                ),
+                return_exceptions=True,
+            )
+            if not isinstance(dc_resp, Exception):
+                provider_host = ecommerce_netim.parse_domainconnect_txt(
+                    (dc_resp.json() or {}).get("Answer")
+                )
+            if not isinstance(ns_resp, Exception):
+                answers = (ns_resp.json() or {}).get("Answer") or []
+                if not answers and apex.count(".") >= 2:
+                    parent = ".".join(apex.split(".")[-2:])
+                    parent_resp = await client.get(
+                        "https://cloudflare-dns.com/dns-query",
+                        params={"name": parent, "type": "NS"},
+                        headers={"Accept": "application/dns-json"},
+                    )
+                    answers = (parent_resp.json() or {}).get("Answer") or []
+                detected_key, detected_label = ecommerce_netim.detect_dns_provider_from_ns(answers)
     except Exception:
         provider_host = None
-    url = ecommerce_netim.domain_connect_apply_url(provider_host or "", domain)
-    return {"domain": domain, "domain_connect_detected": bool(provider_host),
-            "automatic": bool(url), "connect_url": url,
-            "message": ("Connectez automatiquement : votre fournisseur appliquera les réglages Stockman."
-                        if url else
-                        "Connexion automatique non disponible pour ce fournisseur : ajoutez les enregistrements indiqués chez votre fournisseur, le guide par fournisseur est affiché dans l'écran Domaine.")}
+    url = ecommerce_netim.domain_connect_apply_url(provider_host or "", apex)
+    return {
+        "domain": domain,
+        "domain_connect_detected": bool(provider_host),
+        "automatic": bool(url),
+        "connect_url": url,
+        "detected_provider_key": detected_key,
+        "detected_provider_label": detected_label,
+        "message": (
+            "Connectez automatiquement : votre fournisseur appliquera les réglages Stockman."
+            if url else
+            "Connexion automatique non disponible pour ce fournisseur : ajoutez les enregistrements indiqués chez votre fournisseur, le guide par fournisseur est affiché dans l'écran Domaine."
+        ),
+    }
 
 
 @api_router.get("/admin/domains/netim/orders")

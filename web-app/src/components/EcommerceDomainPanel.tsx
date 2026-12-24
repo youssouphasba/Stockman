@@ -56,6 +56,7 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
     const [savingPrefix, setSavingPrefix] = useState(false);
     const [busy, setBusy] = useState<null | 'connect' | 'check' | 'disconnect'>(null);
     const [provider, setProvider] = useState<string | null>(null);
+    const [detectedProviderLabel, setDetectedProviderLabel] = useState<string | null>(null);
     const [autoConnectUrl, setAutoConnectUrl] = useState<string | null>(null);
     const autoChecked = useRef<string | null>(null);
     const autoConnectChecked = useRef<string | null>(null);
@@ -80,17 +81,27 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
         ecommerceApi.checkDomain().then(onSiteChange).catch(() => undefined);
     }, [domainEditable, site, onSiteChange]);
 
-    // Détecte silencieusement si le fournisseur supporte Domain Connect (1 clic) une fois le domaine enregistré.
+    // Détecte silencieusement l'hébergeur DNS (NS) et si Domain Connect (1 clic) est supporté.
     useEffect(() => {
         if (!domainEditable || !site.custom_domain || state === 'not_connected' || state === 'active') {
             setAutoConnectUrl(null);
+            setDetectedProviderLabel(null);
             return;
         }
         if (autoConnectChecked.current === site.custom_domain) return;
         autoConnectChecked.current = site.custom_domain;
         ecommerceApi.connectDomainAuto(site.custom_domain)
-            .then((res) => setAutoConnectUrl(res.automatic && res.connect_url ? res.connect_url : null))
-            .catch(() => setAutoConnectUrl(null));
+            .then((res) => {
+                setAutoConnectUrl(res.automatic && res.connect_url ? res.connect_url : null);
+                setDetectedProviderLabel(res.detected_provider_label || null);
+                if (res.detected_provider_key) {
+                    setProvider((prev) => prev || res.detected_provider_key || null);
+                }
+            })
+            .catch(() => {
+                setAutoConnectUrl(null);
+                setDetectedProviderLabel(null);
+            });
     }, [domainEditable, site.custom_domain, state]);
 
     async function run(kind: 'connect' | 'check' | 'disconnect', action: () => Promise<EcommerceSite>, success: (next: EcommerceSite) => string, fallback: string) {
@@ -356,7 +367,14 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
                     </div>
                     {recordTable}
                     <div>
-                        <p className="text-sm font-bold text-white">Où faire ces réglages ?</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-bold text-white">Où faire ces réglages ?</p>
+                            {detectedProviderLabel && (
+                                <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
+                                    Hébergeur détecté : {detectedProviderLabel}
+                                </span>
+                            )}
+                        </div>
                         <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Fournisseur du domaine">
                             {DNS_PROVIDERS.map((item) => (
                                 <button

@@ -766,6 +766,47 @@ def parse_domainconnect_txt(answers: Any) -> Optional[str]:
     return None
 
 
+_DNS_PROVIDER_NS_SIGNATURES = (
+    ("cloudflare.com", "cloudflare", "Cloudflare"),
+    ("ovh.net", "ovh", "OVHcloud"),
+    ("ovh.ca", "ovh", "OVHcloud"),
+    ("ovh.com", "ovh", "OVHcloud"),
+    ("anycast.me", "ovh", "OVHcloud"),
+    ("domaincontrol.com", "godaddy", "GoDaddy"),
+    ("godaddy.com", "godaddy", "GoDaddy"),
+    ("registrar-servers.com", "namecheap", "Namecheap"),
+    ("namecheaphosting.com", "namecheap", "Namecheap"),
+    ("ui-dns.", "other", "IONOS"),
+    ("1and1.", "other", "IONOS"),
+    ("ionos.", "other", "IONOS"),
+    ("dns-parking.com", "other", "Hostinger"),
+    ("hostinger.", "other", "Hostinger"),
+    ("gandi.net", "other", "Gandi"),
+    ("lwsdns.com", "other", "LWS"),
+    ("lws.fr", "other", "LWS"),
+    ("netim.net", "other", "Netim"),
+    ("awsdns-", "other", "Amazon Route 53"),
+    ("googledomains.com", "other", "Google Domains"),
+    ("squarespacedns.com", "other", "Squarespace"),
+    ("wixdns.net", "other", "Wix"),
+    ("o2switch.net", "other", "o2switch"),
+    ("infomaniak.ch", "other", "Infomaniak"),
+)
+
+
+def detect_dns_provider_from_ns(answers: Any) -> Tuple[Optional[str], Optional[str]]:
+    """Détecte l'hébergeur DNS à partir des enregistrements NS renvoyés par DoH."""
+    rows = answers if isinstance(answers, list) else []
+    for row in rows:
+        ns = str((row or {}).get("data") or "").strip().lower().rstrip(".")
+        if not ns:
+            continue
+        for needle, key, label in _DNS_PROVIDER_NS_SIGNATURES:
+            if needle in ns:
+                return key, label
+    return None, None
+
+
 def domain_connect_apply_url(provider_host: str, domain: str,
                              service_id: Optional[str] = None) -> Optional[str]:
     """URL d'application Domain Connect, seulement si le service Stockman est déclaré.

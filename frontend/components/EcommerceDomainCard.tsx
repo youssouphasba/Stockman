@@ -43,6 +43,7 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
   const [savingPrefix, setSavingPrefix] = useState(false);
   const [busy, setBusy] = useState<null | 'connect' | 'check' | 'disconnect'>(null);
   const [provider, setProvider] = useState<string | null>(null);
+  const [detectedProviderLabel, setDetectedProviderLabel] = useState<string | null>(null);
   const [showRecords, setShowRecords] = useState(false);
   const [autoConnectUrl, setAutoConnectUrl] = useState<string | null>(null);
   const autoChecked = useRef<string | null>(null);
@@ -85,17 +86,27 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
     ecommerce.checkDomain().then(onSiteChange).catch(() => undefined);
   }, [canEdit, site, onSiteChange]);
 
-  // Détecte silencieusement si le fournisseur supporte Domain Connect (1 clic) une fois le domaine enregistré.
+  // Détecte silencieusement l'hébergeur DNS (NS) et si Domain Connect (1 clic) est supporté.
   useEffect(() => {
     if (!canEdit || !site.custom_domain || state === 'not_connected' || state === 'active') {
       setAutoConnectUrl(null);
+      setDetectedProviderLabel(null);
       return;
     }
     if (autoConnectChecked.current === site.custom_domain) return;
     autoConnectChecked.current = site.custom_domain;
     ecommerce.connectDomainAuto(site.custom_domain)
-      .then((res) => setAutoConnectUrl(res.automatic && res.connect_url ? res.connect_url : null))
-      .catch(() => setAutoConnectUrl(null));
+      .then((res) => {
+        setAutoConnectUrl(res.automatic && res.connect_url ? res.connect_url : null);
+        setDetectedProviderLabel(res.detected_provider_label || null);
+        if (res.detected_provider_key) {
+          setProvider((prev) => prev || res.detected_provider_key || null);
+        }
+      })
+      .catch(() => {
+        setAutoConnectUrl(null);
+        setDetectedProviderLabel(null);
+      });
   }, [canEdit, site.custom_domain, state]);
 
   async function connect() {
@@ -364,7 +375,16 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
               </TouchableOpacity>
             </View>
           )}
-          <Text style={[styles.settingDesc, { fontWeight: '700', color: colors.text }]}>{t('ecommerce_domain.ou_faire_ces_reglages')}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.xs }}>
+            <Text style={[styles.settingDesc, { fontWeight: '700', color: colors.text }]}>{t('ecommerce_domain.ou_faire_ces_reglages')}</Text>
+            {!!detectedProviderLabel && (
+              <View style={[styles.badge, { backgroundColor: colors.success + '20' }]}>
+                <Text style={{ color: colors.success, fontWeight: '700', fontSize: FontSize.xs }}>
+                  Hébergeur détecté : {detectedProviderLabel}
+                </Text>
+              </View>
+            )}
+          </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel={t('ecommerce_domain.fournisseur_du_domaine')}>
             {DNS_PROVIDERS.map((item) => {
               const active = provider === item.key;
