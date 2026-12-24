@@ -14273,7 +14273,7 @@ async def admin_notifications(limit: int = 80, user: User = Depends(require_admi
     items: List[Dict[str, Any]] = []
 
     users = await db.users.find(
-        {"created_at": {"$gte": since}},
+        {"created_at": {"$gte": since}, "is_demo": {"$ne": True}, "demo_session_id": None},
         {"_id": 0, "user_id": 1, "name": 1, "email": 1, "role": 1, "plan": 1, "created_at": 1},
     ).sort("created_at", -1).limit(25).to_list(25)
     for row in users:
@@ -14329,8 +14329,19 @@ async def admin_notifications(limit: int = 80, user: User = Depends(require_admi
             {"dispute_id": dispute.get("dispute_id"), "status": dispute.get("status")},
         ))
 
+    demo_user_ids = await db.users.distinct(
+        "user_id",
+        {"$or": [{"is_demo": True}, {"demo_session_id": {"$ne": None}}]},
+    )
+    store_query: Dict[str, Any] = {
+        "created_at": {"$gte": since},
+        "is_demo": {"$ne": True},
+        "demo_session_id": None,
+    }
+    if demo_user_ids:
+        store_query["user_id"] = {"$nin": demo_user_ids}
     stores = await db.stores.find(
-        {"created_at": {"$gte": since}},
+        store_query,
         {"_id": 0, "store_id": 1, "name": 1, "user_id": 1, "created_at": 1},
     ).sort("created_at", -1).limit(20).to_list(20)
     for store in stores:
