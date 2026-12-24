@@ -646,7 +646,8 @@
       "errorSelectSector": "اختر مجال نشاطك لإعداد الواجهة",
       "selectBusinessType": "اختر مجالًا",
       "supplierAvailabilityUnavailable": "التوفر غير معروف مؤقتًا",
-      "supplierComingSoon": "قريبًا"
+      "supplierComingSoon": "قريبًا",
+      "whatsappConsent": "أوافق على تلقي رسائل Stockman Pro على واتساب حول حسابي والبدء. يمكنني الرد بـ STOP في أي وقت."
     },
     "verifyPhone": {
       "title": "التحقق",
