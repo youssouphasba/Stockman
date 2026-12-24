@@ -667,7 +667,8 @@
       "restaurantOnboardingSubtitle": "Ihr Arbeitsbereich wird rund um Speisekarte, Tische, Reservierungen, Küche und Kasse organisiert.",
       "restaurantOnboardingItem1": "- Speisekarte aufbauen und Service-Rezepte verknüpfen",
       "restaurantOnboardingItem2": "- Den vollständigen Ablauf Tisch -> Küche -> Service -> Zahlung nutzen",
-      "restaurantOnboardingItem3": "- Restaurantspezifische Anleitungen und FAQ erhalten"
+      "restaurantOnboardingItem3": "- Restaurantspezifische Anleitungen und FAQ erhalten",
+      "whatsappConsent": "Ich stimme zu, WhatsApp-Nachrichten von Stockman Pro zu meinem Konto und zum Einstieg zu erhalten. Ich kann jederzeit STOP antworten."
     },
     "verifyPhone": {
       "title": "Verifizierung",
