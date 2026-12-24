@@ -117,6 +117,7 @@ from ecommerce_addresses import (
 )
 from ecommerce_domains import MARKER_SERVICE, DomainServiceError, EcommerceDomainService, VercelDomains
 import ecommerce_netim
+import ecommerce_domain_connect
 from ecommerce_denkma import DenkmaError, EcommerceDenkmaService, serves as denkma_serves
 import ecommerce_denkma_customer
 from ecommerce_boxtal import BoxtalError, EcommerceBoxtalService, address_label as boxtal_address_label
@@ -25853,60 +25854,105 @@ async def domain_purchase_orders(request: Request, user: User = Depends(require_
 @api_router.post("/ecommerce/site/domain/connect-auto")
 async def domain_connect_auto(data: EcommerceDomainRequest, request: Request,
                               user: User = Depends(require_auth)):
-    """Domain Connect + détection automatique de l'hébergeur DNS (NS)."""
+    """Domain Connect signé, de bout en bout, avec repli manuel explicite.
+
+    Le domaine est d'abord enregistré dans Stockman (et chez l'hébergeur du
+    site) : sans cela, le retour du fournisseur ne vérifierait rien. Le lien
+    automatique n'est fabriqué que si toutes les gardes passent : domaine nu
+    ou www (jamais un sous-domaine), pas de preuve de propriété _vercel en
+    attente (absente du modèle), service déclaré et clé de signature
+    configurés, fournisseur DNS déclaré en production et servant réellement
+    le modèle Stockman. Sinon, repli sur les enregistrements à copier.
+    """
     owner_id, account_doc = await get_ecommerce_domain_context(user, request)
-    domain = (data.domain or "").strip().lower().rstrip(".")
-    if not domain or "." not in domain:
-        raise HTTPException(status_code=400, detail="Saisissez un nom de domaine complet, par exemple maboutique.com.")
-    apex = domain[4:] if domain.startswith("www.") else domain
-    provider_host = None
+    try:
+        target = parse_domain_input(data.domain)
+    except DomainInputError as exc:
+        raise HTTPException(status_code=400, detail=exc.message)
+
+    # 1. Enregistrer avant de fabriquer le lien. connect() vérifie aussi
+    #    l'état actuel (DNS, propriété) et remplit les enregistrements.
+    if account_doc.get("ecommerce_custom_domain") != target.host:
+        await run_ecommerce_domain_operation(
+            ecommerce_domain_service.connect(account_doc, data.domain))
+        fresh = await db.business_accounts.find_one(
+            {"account_id": account_doc["account_id"]}, {"_id": 0})
+        if fresh:
+            account_doc = fresh
+
+    records = account_doc.get("ecommerce_domain_records") or []
+    ownership_pending = (
+        account_doc.get("ecommerce_domain_state") == "ownership_pending"
+        or any(record.get("purpose") == "ownership" for record in records
+               if isinstance(record, dict))
+    )
+
     detected_key = None
     detected_label = None
+    discovery: Dict[str, Any] = {}
+    url = None
+    fallback_reason = None
+    if target.redirect_from is None:
+        fallback_reason = ecommerce_domain_connect.FALLBACK_SUBDOMAIN
+    elif ownership_pending:
+        fallback_reason = ecommerce_domain_connect.FALLBACK_OWNERSHIP
+    elif not ecommerce_domain_connect.configured():
+        fallback_reason = ecommerce_domain_connect.FALLBACK_NOT_CONFIGURED
+
+    # Détection de l'hébergeur DNS (NS) dans tous les cas : elle sert aussi
+    # au guide manuel. La découverte Domain Connect complète (settings +
+    # modèle servi) ne part que si les gardes locales passent.
     try:
         import httpx
-        async with httpx.AsyncClient(timeout=8) as client:
-            dc_resp, ns_resp = await asyncio.gather(
-                client.get(
-                    "https://cloudflare-dns.com/dns-query",
-                    params={"name": f"_domainconnect.{apex}", "type": "TXT"},
-                    headers={"Accept": "application/dns-json"},
-                ),
-                client.get(
-                    "https://cloudflare-dns.com/dns-query",
-                    params={"name": apex, "type": "NS"},
-                    headers={"Accept": "application/dns-json"},
-                ),
-                return_exceptions=True,
+        async with httpx.AsyncClient(timeout=8, follow_redirects=False) as client:
+            ns_resp = await client.get(
+                "https://cloudflare-dns.com/dns-query",
+                params={"name": target.apex, "type": "NS"},
+                headers={"Accept": "application/dns-json"},
             )
-            if not isinstance(dc_resp, Exception):
-                provider_host = ecommerce_netim.parse_domainconnect_txt(
-                    (dc_resp.json() or {}).get("Answer")
-                )
-            if not isinstance(ns_resp, Exception):
-                answers = (ns_resp.json() or {}).get("Answer") or []
-                if not answers and apex.count(".") >= 2:
-                    parent = ".".join(apex.split(".")[-2:])
-                    parent_resp = await client.get(
-                        "https://cloudflare-dns.com/dns-query",
-                        params={"name": parent, "type": "NS"},
-                        headers={"Accept": "application/dns-json"},
-                    )
-                    answers = (parent_resp.json() or {}).get("Answer") or []
-                detected_key, detected_label = ecommerce_netim.detect_dns_provider_from_ns(answers)
+            answers = (ns_resp.json() or {}).get("Answer") or []
+            detected_key, detected_label = ecommerce_netim.detect_dns_provider_from_ns(answers)
+            if fallback_reason is None:
+                discovery = await ecommerce_domain_connect.discover(client, target.apex)
     except Exception:
-        provider_host = None
-    url = ecommerce_netim.domain_connect_apply_url(provider_host or "", apex)
+        discovery = {}
+        if fallback_reason is None:
+            fallback_reason = ecommerce_domain_connect.FALLBACK_UNAVAILABLE
+
+    if fallback_reason is None:
+        if discovery.get("template_supported") and discovery.get("url_sync_ux"):
+            url = ecommerce_domain_connect.build_apply_url(
+                discovery["url_sync_ux"], target.apex)
+            if not url:
+                fallback_reason = ecommerce_domain_connect.FALLBACK_NOT_CONFIGURED
+        else:
+            fallback_reason = (discovery.get("fallback_reason")
+                               or ecommerce_domain_connect.FALLBACK_NO_PROVIDER)
+
+    messages = {
+        ecommerce_domain_connect.FALLBACK_SUBDOMAIN:
+            "Un sous-domaine se connecte à la main : ajoutez l'enregistrement indiqué chez votre fournisseur.",
+        ecommerce_domain_connect.FALLBACK_OWNERSHIP:
+            "Ce domaine a déjà servi pour un autre site : ajoutez d'abord l'enregistrement TXT de preuve de propriété indiqué, puis lancez la vérification.",
+    }
     return {
-        "domain": domain,
-        "domain_connect_detected": bool(provider_host),
+        "domain": target.host,
+        "apex": target.apex,
+        "registered": True,
+        "domain_state": account_doc.get("ecommerce_domain_state"),
+        "domain_connect_detected": bool(discovery.get("detected")),
         "automatic": bool(url),
         "connect_url": url,
+        "fallback_reason": fallback_reason,
+        "template_supported": bool(discovery.get("template_supported")),
+        "domain_connect_provider_id": discovery.get("provider_id"),
         "detected_provider_key": detected_key,
-        "detected_provider_label": detected_label,
+        "detected_provider_label": detected_label or discovery.get("provider_name"),
         "message": (
             "Connectez automatiquement : votre fournisseur appliquera les réglages Stockman."
-            if url else
-            "Connexion automatique non disponible pour ce fournisseur : ajoutez les enregistrements indiqués chez votre fournisseur, le guide par fournisseur est affiché dans l'écran Domaine."
+            if url else messages.get(
+                fallback_reason,
+                "Connexion automatique non disponible pour ce fournisseur : ajoutez les enregistrements indiqués chez votre fournisseur, le guide par fournisseur est affiché dans l'écran Domaine.")
         ),
     }
 
