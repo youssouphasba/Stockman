@@ -1309,7 +1309,7 @@ class StripeTestPilotTest(unittest.TestCase):
         self.assertEqual(refund["refund"]["status"], "succeeded")
         self.assertEqual(set(self.secrets_used), {"sk_test_pilot"})
 
-    def test_test_event_outside_pilot_shop_is_refused(self):
+    def test_test_event_outside_pilot_shop_is_acknowledged_without_effect(self):
         event = {
             "id": "evt_test_unknown",
             "type": "checkout.session.completed",
@@ -1317,15 +1317,16 @@ class StripeTestPilotTest(unittest.TestCase):
             "account": "acct_unknown",
             "data": {"object": {"id": "cs_test_unknown", "metadata": {}}},
         }
-        with self.assertRaises(StripeConnectError) as refused:
-            run(
-                self.service.handle_webhook(
-                    scope="connected",
-                    payload=json.dumps(event).encode("utf-8"),
-                    signature="valid-whsec_test_connected",
-                )
+        result = run(
+            self.service.handle_webhook(
+                scope="connected",
+                payload=json.dumps(event).encode("utf-8"),
+                signature="valid-whsec_test_connected",
             )
-        self.assertEqual(refused.exception.code, "test_event_not_allowed")
+        )
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["ignored"])
+        self.assertEqual(result["reason"], "test_event_outside_pilot")
 
     def test_live_opening_after_pilot_archives_test_account(self):
         self.connect_active()
