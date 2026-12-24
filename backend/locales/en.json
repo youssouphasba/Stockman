@@ -660,7 +660,8 @@
       "trialNote": "{{days}} days free • No credit card required",
       "supplierComingSoon": "Coming soon",
       "supplierAvailabilityUnavailable": "Availability temporarily unknown",
-      "emailPlaceholder": "your@email.com"
+      "emailPlaceholder": "your@email.com",
+      "whatsappConsent": "I agree to receive Stockman Pro WhatsApp messages about my account and getting started. I can reply STOP at any time."
     },
     "verifyPhone": {
       "title": "Phone verification",
