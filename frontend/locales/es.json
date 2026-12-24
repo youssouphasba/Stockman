@@ -667,7 +667,8 @@
       "restaurantOnboardingSubtitle": "Tu espacio se organizará en torno a carta, mesas, reservas, cocina y caja.",
       "restaurantOnboardingItem1": "- Crear la carta y vincular las recetas de servicio",
       "restaurantOnboardingItem2": "- Usar el flujo completo mesa -> cocina -> servicio -> pago",
-      "restaurantOnboardingItem3": "- Obtener guías y preguntas frecuentes específicas de restauración"
+      "restaurantOnboardingItem3": "- Obtener guías y preguntas frecuentes específicas de restauración",
+      "whatsappConsent": "Acepto recibir mensajes de WhatsApp de Stockman Pro sobre mi cuenta y el inicio. Puedo responder STOP en cualquier momento."
     },
     "verifyPhone": {
       "title": "Verificación",
