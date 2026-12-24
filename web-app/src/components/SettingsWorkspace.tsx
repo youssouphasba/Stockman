@@ -384,8 +384,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
             ? 'Coordonnées complètes'
             : `${ecommerceContactCount} sur 4 ${ecommerceContactCount > 1 ? 'renseignées' : 'renseignée'}`;
     const ecommerceWallets = ecommerceSite?.mobile_money_available === false ? [] : [
-        (ecommerceDraft.wave_phone || '').trim() ? 'Wave' : '',
-        (ecommerceDraft.orange_money_phone || '').trim() || (ecommerceDraft.orange_money_merchant_code || '').trim() ? 'Orange Money' : '',
+        ecommerceSite?.wave_platform_enabled !== false && (ecommerceDraft.wave_phone || '').trim() ? 'Wave' : '',
+        ecommerceSite?.orange_money_platform_enabled !== false && ((ecommerceDraft.orange_money_phone || '').trim() || (ecommerceDraft.orange_money_merchant_code || '').trim()) ? 'Orange Money' : '',
     ].filter(Boolean);
     // Le paiement en ligne Stripe compte dans le résumé comme les comptes Wave et Orange Money : une boutique
     // française carte seule n'est pas « à compléter ». Avant l'ouverture du panneau, l'état vient
@@ -1135,7 +1135,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     open={ecommerceStep === 'payment'}
                                     onToggle={() => toggleEcommerceStep('payment')}
                                 >
-                                    <EcommercePaymentSettings draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
+                                    <EcommercePaymentSettings draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} wavePlatformEnabled={ecommerceSite?.wave_platform_enabled} orangeMoneyPlatformEnabled={ecommerceSite?.orange_money_platform_enabled} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
                                     <StripeConnectPanel onStatusChange={setStripeStatus} onNotice={(tone, message) => setBanner({ tone, message })} />
                                 </EcommerceStep>
 
@@ -1275,7 +1275,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
 
                 {activeTab === 'stores' ? (
                     <>
-                        {canManageOrgSettings && currency === 'XOF' && ecommerceSite?.mobile_money_available !== false && (
+                        {canManageOrgSettings && currency === 'XOF' && ecommerceSite?.mobile_money_available !== false && ecommerceSite?.orange_money_platform_enabled !== false && (
                             <SectionCard
                                 icon={<QrCode size={24} className="text-[#FF7900]" />}
                                 title="Encaissement Orange Money (Caisse & Boutique)"

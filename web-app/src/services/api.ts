@@ -1350,6 +1350,8 @@ export type SupplierProfileData = {
     orange_money_phone?: string;
     orange_money_name?: string;
     orange_money_merchant_code?: string;
+    wave_platform_enabled?: boolean;
+    orange_money_platform_enabled?: boolean;
     rating_average: number;
     rating_count: number;
     is_verified: boolean;
@@ -2329,6 +2331,8 @@ export type EcommerceSite = {
     unpaid_expiry_hours?: number;
     // Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
     mobile_money_available?: boolean;
+    wave_platform_enabled?: boolean;
+    orange_money_platform_enabled?: boolean;
     // Paiement par carte Stripe Connect : boutique éligible (France, EUR), carte proposée aux clients.
     stripe_connect_eligible?: boolean;
     stripe_available?: boolean;
@@ -4328,6 +4332,8 @@ export const admin = {
     },
     relaunchOnboardingGuide: (userId: string) => request<any>(`/admin/users/${userId}/onboarding-guide/relaunch`, { method: 'POST' }),
     getModulePolicy: () => request<any>('/admin/modules'),
+    getMobileMoneyPlatform: () => request<{ wave: boolean; orange_money: boolean }>('/admin/mobile-money-platform'),
+    setMobileMoneyPlatform: (settings: { wave: boolean; orange_money: boolean }) => request<{ wave: boolean; orange_money: boolean }>('/admin/mobile-money-platform', { method: 'PUT', body: settings }),
     getAiHealth: () => request<any>('/admin/ai/health'),
     checkAiHealth: () => request<any>('/admin/ai/health/check', { method: 'POST' }),
     setModulePolicy: (modules: Record<string, any>) => request<any>('/admin/modules', { method: 'PUT', body: { modules } }),
@@ -4663,6 +4669,8 @@ export type OrangeMoneyStatus = {
     stockman_configured: boolean;
     merchant_code_configured: boolean;
   mobile_money_available?: boolean;
+    wave_platform_enabled?: boolean;
+    orange_money_platform_enabled?: boolean;
   wave_configured?: boolean;
   orange_money_configured?: boolean;
     merchant_code?: string | null;

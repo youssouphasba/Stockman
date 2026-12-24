@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from datetime import datetime, timezone
+import mobile_money_platform
 from typing import Any, Dict, Iterable, List, Optional
 
 COUNTRY_CODE = "SN"
@@ -122,9 +123,8 @@ def onboarding_checklist(
                  and (p.get("publication_status") or "published") == "published"]
     with_photo = [p for p in products if _text(p.get("image_url"))]
     payment_configured = bool(
-        _text(profile.get("wave_phone")) or _text(profile.get("wave_link"))
-        or _text(profile.get("orange_money_phone"))
-        or _text(profile.get("orange_money_merchant_code")))
+        (mobile_money_platform.enabled("wave") and (_text(profile.get("wave_phone")) or _text(profile.get("wave_link"))))
+        or (mobile_money_platform.enabled("orange_money") and (_text(profile.get("orange_money_phone")) or _text(profile.get("orange_money_merchant_code")))))
     steps = [
         {
             "key": "profile",
@@ -150,7 +150,7 @@ def onboarding_checklist(
         },
         {
             "key": "payment",
-            "label": "Configurer Wave ou Orange Money (optionnel)",
+            "label": "Configurer " + " ou ".join(label for wallet, label in (("wave", "Wave"), ("orange_money", "Orange Money")) if mobile_money_platform.enabled(wallet)) + " (optionnel)",
             "detail": "Seulement si vous voulez être payé ainsi : sinon, aucun bouton ne sera proposé au commerçant.",
             "done": payment_configured,
             "action": "settings",
@@ -171,6 +171,8 @@ def onboarding_checklist(
             "action": "orders",
         },
     ]
+    if not (mobile_money_platform.enabled("wave") or mobile_money_platform.enabled("orange_money")):
+        steps = [step for step in steps if step["key"] != "payment"]
     required = [s for s in steps if not s.get("optional")]
     done_count = sum(1 for s in required if s["done"])
     next_step = next((s for s in steps if not s["done"]), None)

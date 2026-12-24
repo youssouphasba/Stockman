@@ -19,6 +19,8 @@ Règles tenues ici, en fonctions pures testables sans base de données :
 from __future__ import annotations
 
 import math
+
+import mobile_money_platform
 from typing import Any, Dict, Iterable, List, Optional
 
 # Moyens de paiement d'une dette fournisseur. « credit_note » n'est pas un
@@ -82,7 +84,7 @@ def payment_options(profile: Optional[Dict[str, Any]],
         return options
     wave_phone = str(profile.get("wave_phone") or "").strip()
     wave_link = str(profile.get("wave_link") or "").strip()
-    if wave_phone or wave_link:
+    if mobile_money_platform.enabled("wave") and (wave_phone or wave_link):
         options.append({
             "method": "wave", "label": "Wave",
             "phone": wave_phone or None, "link": wave_link or None,
@@ -90,7 +92,7 @@ def payment_options(profile: Optional[Dict[str, Any]],
         })
     orange_phone = str(profile.get("orange_money_phone") or "").strip()
     orange_code = str(profile.get("orange_money_merchant_code") or "").strip()
-    if orange_phone or orange_code:
+    if mobile_money_platform.enabled("orange_money") and (orange_phone or orange_code):
         options.append({
             "method": "orange_money", "label": "Orange Money",
             "phone": orange_phone or None,

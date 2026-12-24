@@ -994,8 +994,8 @@ export default function SettingsScreen() {
       ? t('settings_screen.coordonnees_completes')
       : t('settings_screen.contact_count', { count: ecommerceContactCount });
   const ecommerceWallets = ecommerceSite?.mobile_money_available === false ? [] : [
-    (ecommerceDraft.wave_phone || '').trim() ? 'Wave' : '',
-    (ecommerceDraft.orange_money_phone || '').trim() || (ecommerceDraft.orange_money_merchant_code || '').trim() ? 'Orange Money' : '',
+    ecommerceSite?.wave_platform_enabled !== false && (ecommerceDraft.wave_phone || '').trim() ? 'Wave' : '',
+    ecommerceSite?.orange_money_platform_enabled !== false && ((ecommerceDraft.orange_money_phone || '').trim() || (ecommerceDraft.orange_money_merchant_code || '').trim()) ? 'Orange Money' : '',
   ].filter(Boolean);
   // Résumé honnête : Stripe seulement si la carte est réellement proposée aux clients.
   const ecommerceStripeAvailable = Boolean(ecommerceSite?.stripe_card_available);
@@ -1580,7 +1580,7 @@ export default function SettingsScreen() {
             styles={styles}
             colors={colors}
           >
-            <EcommercePaymentCard draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} canEdit={canManageStoreSettings} styles={styles} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
+            <EcommercePaymentCard draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} wavePlatformEnabled={ecommerceSite?.wave_platform_enabled} orangeMoneyPlatformEnabled={ecommerceSite?.orange_money_platform_enabled} canEdit={canManageStoreSettings} styles={styles} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
             <StripeConnectCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} />
           </EcommerceStep>
 
@@ -2051,7 +2051,7 @@ export default function SettingsScreen() {
         </SettingsAccordionSection>
         )}
 
-        {isOrgAdmin && (user?.currency || 'XOF') === 'XOF' && ecommerceSite?.mobile_money_available !== false && (
+        {isOrgAdmin && (user?.currency || 'XOF') === 'XOF' && ecommerceSite?.mobile_money_available !== false && ecommerceSite?.orange_money_platform_enabled !== false && (
         <SettingsAccordionSection
           title="Encaissement Orange Money"
           description="Code marchand à 6 chiffres pour la caisse physique et la boutique en ligne"

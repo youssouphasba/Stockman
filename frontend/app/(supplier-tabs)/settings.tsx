@@ -75,6 +75,8 @@ export default function SupplierSettingsScreen() {
   const [orangeName, setOrangeName] = useState('');
   const [orangeCode, setOrangeCode] = useState('');
   const mobileMoneyAvailable = (user?.country_code || 'SN') === 'SN' && (user?.currency || 'XOF') === 'XOF';
+  const showWave = mobileMoneyAvailable && (profile?.wave_platform_enabled ?? user?.ecommerce_wave_platform_enabled) !== false;
+  const showOrange = mobileMoneyAvailable && (profile?.orange_money_platform_enabled ?? user?.ecommerce_orange_money_platform_enabled) !== false;
 
   const loadProfile = useCallback(async () => {
     try {
@@ -304,24 +306,28 @@ export default function SupplierSettingsScreen() {
                 </View>
               </View>
 
-              {mobileMoneyAvailable && (
+              {(showWave || showOrange) && (
                 <>
                   <Text style={styles.label}>{t('supplier_debt.payment_accounts', 'Comptes de paiement (Sénégal)')}</Text>
                   <Text style={{ color: colors.textMuted, fontSize: FontSize.sm, marginBottom: Spacing.sm }}>
                     {t('supplier_debt.payment_accounts_hint', 'Wave et Orange Money ne seront proposés aux commerçants que si vous configurez vos comptes ici.')}
                   </Text>
+                  {showWave && <>
                   <Text style={styles.label}>{t('supplier_debt.wave_phone', 'Numéro Wave')}</Text>
                   <TextInput style={styles.input} value={wavePhone} onChangeText={setWavePhone} placeholder="+221 77 000 00 00" placeholderTextColor={colors.textMuted} keyboardType="phone-pad" />
                   <Text style={styles.label}>{t('supplier_debt.wave_name', 'Nom du compte Wave')}</Text>
                   <TextInput style={styles.input} value={waveName} onChangeText={setWaveName} placeholderTextColor={colors.textMuted} />
                   <Text style={styles.label}>{t('supplier_debt.wave_link', 'Lien de paiement Wave (optionnel)')}</Text>
                   <TextInput style={styles.input} value={waveLink} onChangeText={setWaveLink} placeholder="https://pay.wave.com/…" placeholderTextColor={colors.textMuted} autoCapitalize="none" />
+                  </>}
+                  {showOrange && <>
                   <Text style={styles.label}>{t('supplier_debt.orange_phone', 'Numéro Orange Money')}</Text>
                   <TextInput style={styles.input} value={orangePhone} onChangeText={setOrangePhone} placeholder="+221 77 000 00 00" placeholderTextColor={colors.textMuted} keyboardType="phone-pad" />
                   <Text style={styles.label}>{t('supplier_debt.orange_name', 'Nom du compte Orange Money')}</Text>
                   <TextInput style={styles.input} value={orangeName} onChangeText={setOrangeName} placeholderTextColor={colors.textMuted} />
                   <Text style={styles.label}>{t('supplier_debt.orange_code', 'Code marchand Orange Money (6 chiffres, optionnel)')}</Text>
                   <TextInput style={styles.input} value={orangeCode} onChangeText={setOrangeCode} placeholderTextColor={colors.textMuted} keyboardType="numeric" />
+                  </>}
                 </>
               )}
 
@@ -364,8 +370,8 @@ export default function SupplierSettingsScreen() {
               <InfoRow label={t('supplier_settings.info_min_order')} value={`${formatNumber(profile.min_order_amount)} ${t('common.currency_default')}`} />
               <InfoRow label={t('supplier_settings.info_avg_delivery')} value={`${profile.average_delivery_days} ${t('supplier_settings.days')}`} />
               <InfoRow label={t('supplier_settings.info_note')} value={`${profile.rating_average.toFixed(1)}/5 (${profile.rating_count} ${t('supplier_settings.reviews')})`} />
-              {mobileMoneyAvailable && profile.wave_phone ? <InfoRow label="Wave" value={profile.wave_phone} /> : null}
-              {mobileMoneyAvailable && profile.orange_money_phone ? <InfoRow label="Orange Money" value={profile.orange_money_phone} /> : null}
+              {showWave && profile.wave_phone ? <InfoRow label="Wave" value={profile.wave_phone} /> : null}
+              {showOrange && profile.orange_money_phone ? <InfoRow label="Orange Money" value={profile.orange_money_phone} /> : null}
             </>
           ) : null}
         </View>

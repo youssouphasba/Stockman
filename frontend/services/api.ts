@@ -1021,6 +1021,8 @@ export type EcommerceSite = {
   unpaid_expiry_hours?: number;
   // Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
   mobile_money_available?: boolean;
+    wave_platform_enabled?: boolean;
+    orange_money_platform_enabled?: boolean;
   stripe_connect_eligible?: boolean;
   stripe_available?: boolean;
   stripe_card_available?: boolean;
@@ -3034,6 +3036,10 @@ export type User = {
   country_code?: string;
   is_demo?: boolean;
   ecommerce_mobile_money_available?: boolean;
+  ecommerce_wave_platform_enabled?: boolean;
+  ecommerce_orange_money_platform_enabled?: boolean;
+    wave_platform_enabled?: boolean;
+    orange_money_platform_enabled?: boolean;
   ecommerce_stripe_connect_eligible?: boolean;
   ecommerce_denkma_available?: boolean;
   ecommerce_boxtal_available?: boolean;
@@ -4560,6 +4566,8 @@ export type SupplierProfileData = {
   orange_money_phone?: string;
   orange_money_name?: string;
   orange_money_merchant_code?: string;
+    wave_platform_enabled?: boolean;
+    orange_money_platform_enabled?: boolean;
   invoice_business_name: string;
   invoice_business_address: string;
   invoice_label: string;
@@ -5049,6 +5057,8 @@ export type OrangeMoneyStatus = {
   stockman_configured: boolean;
   merchant_code_configured: boolean;
   mobile_money_available?: boolean;
+    wave_platform_enabled?: boolean;
+    orange_money_platform_enabled?: boolean;
   wave_configured?: boolean;
   orange_money_configured?: boolean;
   merchant_code?: string | null;

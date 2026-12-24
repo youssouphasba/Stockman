@@ -25,6 +25,7 @@ from urllib.parse import urlsplit
 from pymongo import ReturnDocument
 
 import ecommerce_denkma_customer
+import mobile_money_platform
 
 WAVE = "wave"
 ORANGE_MONEY = "orange_money"
@@ -104,11 +105,21 @@ def merchant_code(value: Optional[str]) -> Optional[str]:
     return raw
 
 
-def mobile_money_offered(account: Mapping[str, Any]) -> bool:
-    """Wave et Orange Money sont proposés aux commerces du Sénégal, en XOF. Ailleurs, la boutique en
-    ligne fonctionne sans eux : le client lit les consignes de paiement écrites par le commerçant.
+def wallet_platform_enabled(wallet: str) -> bool:
+    """Interrupteur admin du moyen ; ouvert par défaut."""
+    return mobile_money_platform.enabled(wallet)
+
+
+def mobile_money_offered(account: Mapping[str, Any], wallet: Optional[str] = None) -> bool:
+    """Wave et Orange Money sont proposés aux commerces du Sénégal, en XOF, seulement si
+    l'admin Stockman n'a pas coupé le moyen. Ailleurs, la boutique en ligne fonctionne
+    sans eux : le client lit les consignes de paiement écrites par le commerçant.
     Un compte sans pays ni devise est un compte sénégalais d'origine."""
-    return str(account.get("country_code") or "SN").upper() == "SN" and str(account.get("currency") or "XOF").upper() == "XOF"
+    if not (str(account.get("country_code") or "SN").upper() == "SN" and str(account.get("currency") or "XOF").upper() == "XOF"):
+        return False
+    if wallet is not None:
+        return wallet_platform_enabled(wallet)
+    return any(wallet_platform_enabled(item) for item in WALLETS)
 
 
 def stripe_connect_platform_enabled() -> bool:
@@ -217,6 +228,11 @@ def settings_updates(data: Mapping[str, Any], account: Optional[Mapping[str, Any
     ):
         raise PaymentError(422, "mobile_money_unavailable", "Wave et Orange Money sont proposés aux boutiques du Sénégal. Écrivez vos consignes de paiement dans le champ prévu.")
     for wallet, label in WALLETS.items():
+        if not wallet_platform_enabled(wallet):
+            # Moyen coupé par l'admin : aucun numéro ni lien ne peut être créé ou
+            # modifié, et la configuration déjà enregistrée est conservée telle
+            # quelle pour le jour de la réouverture.
+            continue
         if data.get(f"{wallet}_phone") is not None:
             raw = str(data[f"{wallet}_phone"]).strip()
             phone = wallet_phone(raw)
@@ -225,9 +241,9 @@ def settings_updates(data: Mapping[str, Any], account: Optional[Mapping[str, Any
             updates[f"ecommerce_{wallet}_phone"] = phone
         if data.get(f"{wallet}_name") is not None:
             updates[f"ecommerce_{wallet}_name"] = str(data[f"{wallet}_name"]).strip()[:80] or None
-    if data.get("wave_link") is not None:
+    if data.get("wave_link") is not None and wallet_platform_enabled(WAVE):
         updates["ecommerce_wave_link"] = wave_link(str(data["wave_link"]))
-    if data.get("orange_money_merchant_code") is not None:
+    if data.get("orange_money_merchant_code") is not None and wallet_platform_enabled(ORANGE_MONEY):
         updates["ecommerce_orange_money_merchant_code"] = merchant_code(str(data["orange_money_merchant_code"]))
     if data.get("pay_on_delivery") is not None:
         updates["ecommerce_pay_on_delivery"] = bool(data["pay_on_delivery"])
@@ -241,10 +257,15 @@ def settings_view(account: Mapping[str, Any]) -> Dict[str, Any]:
     """Réglage tel que le commerçant le voit et le modifie."""
     view: Dict[str, Any] = {}
     for wallet in WALLETS:
-        view[f"{wallet}_phone"] = account.get(f"ecommerce_{wallet}_phone")
-        view[f"{wallet}_name"] = account.get(f"ecommerce_{wallet}_name")
-    view["wave_link"] = account.get("ecommerce_wave_link")
-    view["orange_money_merchant_code"] = account.get("ecommerce_orange_money_merchant_code")
+        platform_on = wallet_platform_enabled(wallet)
+        view[f"{wallet}_platform_enabled"] = platform_on
+        # Coupé par l'admin : aucun numéro, nom ni lien ne ressort, même en réglages.
+        view[f"{wallet}_phone"] = account.get(f"ecommerce_{wallet}_phone") if platform_on else None
+        view[f"{wallet}_name"] = account.get(f"ecommerce_{wallet}_name") if platform_on else None
+    view["wave_link"] = account.get("ecommerce_wave_link") if wallet_platform_enabled(WAVE) else None
+    view["orange_money_merchant_code"] = (
+        account.get("ecommerce_orange_money_merchant_code") if wallet_platform_enabled(ORANGE_MONEY) else None
+    )
     # Seulement si le commerçant l'a activé : aucun moyen n'est proposé à sa place.
     view["pay_on_delivery"] = account.get("ecommerce_pay_on_delivery") is True
     # Faux : l'écran de réglage ne montre pas les comptes Wave et Orange Money.
@@ -301,7 +322,8 @@ def public_options(account: Mapping[str, Any], *, denkma_delivery: bool = False,
                 **({"has_qr_api": True} if wallet == ORANGE_MONEY and account.get("ecommerce_orange_money_merchant_code") else {}),
             }
             for wallet, label in WALLETS.items()
-            if account.get(f"ecommerce_{wallet}_phone") or (wallet == ORANGE_MONEY and account.get("ecommerce_orange_money_merchant_code"))
+            if wallet_platform_enabled(wallet)
+            and (account.get(f"ecommerce_{wallet}_phone") or (wallet == ORANGE_MONEY and account.get("ecommerce_orange_money_merchant_code")))
         ]
     on_delivery = account.get("ecommerce_pay_on_delivery") is True and not denkma_delivery and not relay_delivery
     if not wallets and not stripe_available and not on_delivery:

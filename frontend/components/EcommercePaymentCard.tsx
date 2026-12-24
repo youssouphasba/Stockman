@@ -25,17 +25,21 @@ type Props = {
   onChange: (patch: Partial<PaymentDraft>) => void;
   // Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
   mobileMoneyAvailable?: boolean;
+  wavePlatformEnabled?: boolean;
+  orangeMoneyPlatformEnabled?: boolean;
 };
 
 // Réglage « Paiement des commandes » de la boutique en ligne. Le client paie le commerçant
 // directement, sur son compte Wave ou Orange Money : la boutique affiche le numéro et le montant,
 // puis le commerçant confirme « Paiement reçu ». Stockman ne reçoit jamais cet argent.
-export default function EcommercePaymentCard({ draft, canEdit, styles, onChange, mobileMoneyAvailable }: Props) {
+export default function EcommercePaymentCard({ draft, canEdit, styles, onChange, mobileMoneyAvailable, wavePlatformEnabled, orangeMoneyPlatformEnabled }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const wave = Boolean((draft.wave_phone || '').trim());
   const orange = Boolean((draft.orange_money_phone || '').trim() || (draft.orange_money_merchant_code || '').trim());
-  const mobileMoney = mobileMoneyAvailable !== false;
+  const showWave = mobileMoneyAvailable !== false && wavePlatformEnabled !== false;
+  const showOrange = mobileMoneyAvailable !== false && orangeMoneyPlatformEnabled !== false;
+  const mobileMoney = showWave || showOrange;
 
   const wallet = (title: string, active: boolean, children: React.ReactNode) => (
     <View style={{ borderWidth: 1, borderColor: active ? colors.success + '55' : colors.divider, backgroundColor: active ? colors.success + '0D' : 'transparent', borderRadius: BorderRadius.md, padding: Spacing.md, gap: Spacing.sm }}>
@@ -59,8 +63,7 @@ export default function EcommercePaymentCard({ draft, canEdit, styles, onChange,
         ? t('ecommerce_payment.vos_clients_vous_paient_directement_en')
         : t('ecommerce_payment.vos_clients_vous_paient_directement_ecrivez'))}
 
-      {mobileMoney && <>
-      {wallet('Wave', wave, <>
+      {showWave && wallet('Wave', wave, <>
         <TextInput
           style={styles.input}
           value={draft.wave_phone || ''}
@@ -95,7 +98,7 @@ export default function EcommercePaymentCard({ draft, canEdit, styles, onChange,
         {hint(t('ecommerce_payment.le_client_verifie_le_nom_avant'))}
       </>)}
 
-      {wallet('Orange Money', orange, <>
+      {showOrange && wallet('Orange Money', orange, <>
         <TextInput
           style={styles.input}
           value={draft.orange_money_phone || ''}
@@ -128,8 +131,6 @@ export default function EcommercePaymentCard({ draft, canEdit, styles, onChange,
         />
         {hint('Sert à générer les QR codes dynamiques Orange Money en boutique en ligne et en caisse physique.')}
       </>)}
-
-      </>}
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 48 }}>
         <View style={{ flex: 1 }}>

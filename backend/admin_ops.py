@@ -68,6 +68,7 @@ ACTION_LABELS: Dict[str, str] = {
     "DELETE /admin/app-updates/announce/{platform}": "Annonce de mise à jour retirée",
     "POST /admin/app-updates/notify": "Notification de mise à jour envoyée",
     "PUT /admin/modules": "Règles des modules modifiées",
+    "PUT /admin/mobile-money-platform": "Interrupteurs Wave et Orange Money modifiés",
     "PUT /admin/stripe-connect/payment-methods/{method}": "Moyen de paiement Stripe de la plateforme activé ou désactivé",
     "PUT /admin/boxtal/offers/{offer_code}": "Offre Boxtal de la plateforme activée ou désactivée",
     "POST /admin/support/tickets/{ticket_id}/reply": "Réponse à un ticket",
