@@ -4693,6 +4693,10 @@
     "corrigez_le_champ_concerne_avant_d": "。请在保存前更正相关字段。"
   },
   "ecommerce_domain": {
+    "auto_title": "可自动配置",
+    "auto_text": "您的服务商兼容：一键配置 DNS，无需复制任何内容。",
+    "auto_button": "一键配置",
+    "host_detected": "检测到的服务商：{{provider}}",
     "ajoutez_chez_votre_fournisseur_les_enregistremen": "请在域名服务商处添加 Stockman 提示的解析记录。",
     "annuler": "取消",
     "connecter_votre_nom_de_domaine": "绑定您的域名",

@@ -4693,6 +4693,10 @@
     "corrigez_le_champ_concerne_avant_d": ". Исправьте соответствующее поле перед сохранением."
   },
   "ecommerce_domain": {
+    "auto_title": "Доступна автоматическая настройка",
+    "auto_text": "Ваш провайдер совместим: настройте DNS в 1 клик, ничего не копируя.",
+    "auto_button": "Настроить в 1 клик",
+    "host_detected": "Обнаруженный провайдер: {{provider}}",
     "ajoutez_chez_votre_fournisseur_les_enregistremen": "Добавьте у регистратора записи, которые показывает Stockman.",
     "annuler": "Отмена",
     "connecter_votre_nom_de_domaine": "Подключить свой домен",

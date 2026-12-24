@@ -5222,6 +5222,10 @@
     "recognized_count_other": "{{count}} produits reconnus"
   },
   "ecommerce_domain": {
+    "auto_title": "Configuration automatique disponible",
+    "auto_text": "Votre fournisseur est compatible : configurez les DNS en 1 clic sans rien copier.",
+    "auto_button": "Configurer en 1 clic",
+    "host_detected": "Hébergeur détecté : {{provider}}",
     "domaine_connecte_votre_site_est_en": "Domaine connecté : votre site est en ligne.",
     "domaine_enregistre_ajoutez_maintenant_les_enregi": "Domaine enregistré. Ajoutez maintenant les enregistrements indiqués.",
     "impossible_de_connecter_ce_domaine_pour": "Impossible de connecter ce domaine pour le moment.",
