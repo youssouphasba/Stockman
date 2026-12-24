@@ -4693,6 +4693,10 @@
     "corrigez_le_champ_concerne_avant_d": ". Kaydetmeden önce ilgili alanı düzeltin."
   },
   "ecommerce_domain": {
+    "auto_title": "Otomatik kurulum kullanılabilir",
+    "auto_text": "Sağlayıcınız uyumlu: hiçbir şey kopyalamadan DNS'i tek tıkla kurun.",
+    "auto_button": "Tek tıkla kur",
+    "host_detected": "Algılanan sağlayıcı: {{provider}}",
     "ajoutez_chez_votre_fournisseur_les_enregistremen": "Stockman’ın gösterdiği kayıtları sağlayıcınıza ekleyin.",
     "annuler": "İptal",
     "connecter_votre_nom_de_domaine": "Alan adınızı bağlayın",

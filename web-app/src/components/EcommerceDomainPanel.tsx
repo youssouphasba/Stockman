@@ -75,8 +75,17 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
     const siteHost = records.find((record) => record.purpose === 'site')?.host || site.custom_domain || 'www.votredomaine.com';
 
     // Tant que le domaine attend le DNS ou son certificat, une vérification part à l'ouverture.
+    // Au retour de l'écran d'approbation du fournisseur (Domain Connect), elle part
+    // tout de suite, sans attendre le délai habituel.
     useEffect(() => {
-        if (!domainEditable || !site.custom_domain || autoChecked.current === site.custom_domain || !shouldAutoCheck(site)) return;
+        let returning = false;
+        try {
+            returning = sessionStorage.getItem('stockman_domain_connect_return') === '1';
+            if (returning) sessionStorage.removeItem('stockman_domain_connect_return');
+        } catch {
+            // Ignore storage errors
+        }
+        if (!domainEditable || !site.custom_domain || autoChecked.current === site.custom_domain || (!returning && !shouldAutoCheck(site))) return;
         autoChecked.current = site.custom_domain;
         ecommerceApi.checkDomain().then(onSiteChange).catch(() => undefined);
     }, [domainEditable, site, onSiteChange]);

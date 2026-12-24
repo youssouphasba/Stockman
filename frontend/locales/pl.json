@@ -4693,6 +4693,10 @@
     "corrigez_le_champ_concerne_avant_d": ". Popraw odpowiednie pole przed zapisaniem."
   },
   "ecommerce_domain": {
+    "auto_title": "Dostępna automatyczna konfiguracja",
+    "auto_text": "Twój dostawca jest zgodny: skonfiguruj DNS jednym kliknięciem, bez kopiowania.",
+    "auto_button": "Skonfiguruj jednym kliknięciem",
+    "host_detected": "Wykryty dostawca: {{provider}}",
     "ajoutez_chez_votre_fournisseur_les_enregistremen": "Dodaj u dostawcy domeny rekordy wskazane przez Stockman.",
     "annuler": "Anuluj",
     "connecter_votre_nom_de_domaine": "Podłącz własną domenę",

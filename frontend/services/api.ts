@@ -959,7 +959,7 @@ export type DomainPurchaseResult = { domain: string; extension: string; availabl
 export type DomainOwnerContact = { firstName: string; lastName: string; bodyName?: string; email: string; phone: string; address1: string; zipCode: string; city: string; country?: string };
 export type DomainPurchaseStatus = { enabled: boolean; extensions: string[]; country: string; message: string | null; default_contact?: DomainOwnerContact };
 export type DomainPurchaseOrder = { status: string; order_id: string; domain?: string; quote?: DomainPurchaseQuote; checkout_url?: string; message?: string; cgv_clause?: string; expires_at?: string | null; reminders_due?: number[]; invoice?: { number: string | null; lines: Array<{ label: string; amount: number | null }>; total: number | null; renewal_total: number | null } };
-export type DomainConnectAuto = { domain: string; domain_connect_detected: boolean; automatic: boolean; connect_url: string | null; detected_provider_key?: string | null; detected_provider_label?: string | null; message: string };
+export type DomainConnectAuto = { domain: string; apex?: string; registered?: boolean; domain_state?: string | null; domain_connect_detected: boolean; automatic: boolean; connect_url: string | null; fallback_reason?: string | null; template_supported?: boolean; domain_connect_provider_id?: string | null; detected_provider_key?: string | null; detected_provider_label?: string | null; message: string };
 export type EcommerceSite = {
   model_id?: string;
   model_name?: string;

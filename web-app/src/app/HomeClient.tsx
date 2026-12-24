@@ -324,7 +324,7 @@ export default function Home() {
     userFeatures.get().then(setFeatures).catch(() => { });
     if (typeof window !== 'undefined' && !userData?.is_demo) {
       try {
-        if (sessionStorage.getItem('stockman_pending_domain') || sessionStorage.getItem('stockman_connect_domain')) {
+        if (sessionStorage.getItem('stockman_pending_domain') || sessionStorage.getItem('stockman_connect_domain') || sessionStorage.getItem('stockman_domain_connect_return')) {
           window.setTimeout(() => openEcommerceSettings(), 150);
         }
       } catch {
@@ -477,6 +477,11 @@ export default function Home() {
       }
       if (cleaned) setPendingDomainIntent({ kind: 'buy', domain: cleaned });
       clearQueryParam('domain');
+    }
+    // Retour Domain Connect : rouvrir l'écran Domaine, qui relance la vérification.
+    if (searchParams.get('domain_connect') === 'return' && typeof window !== 'undefined') {
+      try { sessionStorage.setItem('stockman_domain_connect_return', '1'); } catch { /* ignore */ }
+      clearQueryParam('domain_connect');
     }
     const connectDomainParam = searchParams.get('connect_domain');
     if (connectDomainParam && typeof window !== 'undefined') {

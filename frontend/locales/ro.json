@@ -4693,6 +4693,10 @@
     "corrigez_le_champ_concerne_avant_d": ". Corectați câmpul respectiv înainte de a salva."
   },
   "ecommerce_domain": {
+    "auto_title": "Configurare automată disponibilă",
+    "auto_text": "Furnizorul dvs. este compatibil: configurați DNS-ul cu 1 clic, fără a copia nimic.",
+    "auto_button": "Configurați cu 1 clic",
+    "host_detected": "Furnizor detectat: {{provider}}",
     "ajoutez_chez_votre_fournisseur_les_enregistremen": "Adăugați la furnizor înregistrările indicate de Stockman.",
     "annuler": "Anulează",
     "connecter_votre_nom_de_domaine": "Conectați numele de domeniu",

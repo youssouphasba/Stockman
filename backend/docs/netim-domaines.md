@@ -44,10 +44,16 @@ Autoriser aussi l'adresse IP du serveur Stockman dans NETIM Direct si Netim l'ex
   un compte Wave/Orange Money Stockman reste à brancher pour le Sénégal.
 - `GET /ecommerce/site/domain/purchase/orders` : commandes du commerçant,
   facture détaillée (coût registrar et frais séparés), rappels dus, clause CGV.
-- `POST /ecommerce/site/domain/connect-auto` : Domain Connect, détection via
-  l'enregistrement TXT `_domainconnect` (DNS over HTTPS). Lien d'application
-  seulement si `DOMAIN_CONNECT_SERVICE_ID` est déclaré auprès des fournisseurs ;
-  sinon repli sur les enregistrements à copier avec guide par fournisseur.
+- `POST /ecommerce/site/domain/connect-auto` : Domain Connect signé RS256.
+  Le domaine est d'abord enregistré dans Stockman, puis la découverte suit le
+  protocole : TXT `_domainconnect`, `settings` du fournisseur, vérification
+  que le fournisseur sert le modèle `stockman.pro/storefront`. Le lien
+  d'application (sig en dernier paramètre, retour vers `app.stockman.pro`)
+  n'est fabriqué que si le domaine est un domaine nu ou `www`, si aucune
+  preuve de propriété `_vercel` n'est en attente, si le service et la clé de
+  signature sont configurés et si le fournisseur est déclaré en production.
+  Sinon repli manuel explicite (`fallback_reason`) sur les enregistrements à
+  copier avec guide par fournisseur.
 - `GET /admin/domains/netim/orders` : commandes, file de validation .sn,
   rappels de renouvellement dus (60/30/7 jours avant expiration).
 - `POST /admin/domains/netim/orders/{id}/validation` : accord ou refus .sn,
@@ -71,11 +77,22 @@ l'enregistrement échoue après paiement. Elle est testée avec réponses simul�
 4. Compte Wave/Orange Money Stockman pour encaisser les commerçants du Sénégal
    (la carte Stripe est branchée ; Wave/Orange Money du commerçant ne peuvent
    pas encaisser pour Stockman).
-5. Déclarer le service Domain Connect Stockman auprès des fournisseurs :
-   soumettre `backend/docs/domain-connect/stockman.pro.storefront.json` via une
-   Pull Request sur `https://github.com/Domain-Connect/Templates`, puis poser
-   `DOMAIN_CONNECT_SERVICE_ID=storefront` sur Railway. Sans cela, repli
-   automatique sur les enregistrements à copier avec guide par fournisseur.
+5. Domain Connect (connexion DNS en 1 clic) : le code de signature est prêt,
+   l'activation suit cet ordre, sans jamais poser le service seul (un lien non
+   signé serait refusé, le modèle déclarant `syncPubKeyDomain`) :
+   a. Pull Request du modèle `backend/docs/domain-connect/stockman.pro.storefront.json`
+      sur `https://github.com/Domain-Connect/Templates` (linter officiel et
+      liens de test Online Editor domaine nu + sous-domaine obligatoires).
+   b. Clé privée RSA dans `DOMAIN_CONNECT_PRIVATE_KEY` sur Railway et
+      `DOMAIN_CONNECT_SERVICE_ID=storefront`, puis clé publique en TXT
+      `_dck1.stockman.pro` découpée `p=1/2/3,a=RS256,d=...` chez Cloudflare.
+   c. Onboarding de chaque fournisseur (Cloudflare :
+      `domain-connect@cloudflare.com`, modèle, nom complet de la clé publique,
+      logo, proxy « DNS only » pour A et CNAME). Seulement quand un fournisseur
+      confirme que le modèle est servi à tous ses clients, ajouter son
+      identifiant à `DOMAIN_CONNECT_LIVE_PROVIDERS` (par exemple
+      `cloudflare.com`) : c'est ce qui fait apparaître le bouton chez ses
+      clients. Sans cela, repli automatique sur les enregistrements à copier.
 6. Valider la clause CGV intermédiaire et la TVA de la facture par pays.
 7. Ouvrir par pays et extension depuis l'admin, seulement après test réel complet.
 

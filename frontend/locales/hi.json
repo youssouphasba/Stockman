@@ -4693,6 +4693,10 @@
     "corrigez_le_champ_concerne_avant_d": ". सहेजने से पहले संबंधित फ़ील्ड को सुधारें।"
   },
   "ecommerce_domain": {
+    "auto_title": "स्वचालित सेटअप उपलब्ध है",
+    "auto_text": "आपका प्रदाता संगत है: बिना कुछ कॉपी किए 1 क्लिक में DNS सेट करें।",
+    "auto_button": "1 क्लिक में सेट करें",
+    "host_detected": "पता चला होस्ट: {{provider}}",
     "ajoutez_chez_votre_fournisseur_les_enregistremen": "Stockman द्वारा बताए गए रिकॉर्ड अपने प्रदाता के पास जोड़ें।",
     "annuler": "रद्द करें",
     "connecter_votre_nom_de_domaine": "अपना डोमेन नाम जोड़ें",

@@ -4717,6 +4717,10 @@
     "corrigez_le_champ_concerne_avant_d": ". Fix the affected field before saving."
   },
   "ecommerce_domain": {
+    "auto_title": "Automatic setup available",
+    "auto_text": "Your provider is compatible: set up DNS in 1 click without copying anything.",
+    "auto_button": "Set up in 1 click",
+    "host_detected": "Detected host: {{provider}}",
     "modifier_le_prefixe": "Change your shop prefix",
     "modifier": "Change",
     "prefix_help": "This is the start of your Stockman address. The old address will redirect to the new one for 90 days. One change every 30 days.",

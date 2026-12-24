@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, AppState, Linking, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../contexts/ThemeContext';
@@ -48,6 +48,7 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
   const [autoConnectUrl, setAutoConnectUrl] = useState<string | null>(null);
   const autoChecked = useRef<string | null>(null);
   const autoConnectChecked = useRef<string | null>(null);
+  const autoConnectOpened = useRef(false);
 
   const state = domainState(site);
   const status = describeDomainState(site);
@@ -108,6 +109,17 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
         setDetectedProviderLabel(null);
       });
   }, [canEdit, site.custom_domain, state]);
+
+  // Retour de l'écran d'approbation du fournisseur : vérifier tout de suite,
+  // sans attendre le délai de la vérification automatique à l'ouverture.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active' || !autoConnectOpened.current || !site.custom_domain) return;
+      autoConnectOpened.current = false;
+      ecommerce.checkDomain().then(onSiteChange).catch(() => undefined);
+    });
+    return () => subscription.remove();
+  }, [site.custom_domain, onSiteChange]);
 
   async function connect() {
     const problem = domainInputProblem(domain);
@@ -349,15 +361,15 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
         <View style={{ gap: Spacing.sm }}>
           {!!autoConnectUrl && (
             <View style={[styles.metricCard, { gap: Spacing.xs, borderColor: colors.primary + '55', backgroundColor: colors.primary + '10' }]}>
-              <Text style={[styles.settingLabel, { fontWeight: '700', color: colors.primary }]}>Configuration automatique disponible</Text>
-              <Text style={styles.settingDesc}>Votre fournisseur est compatible : configurez les DNS en 1 clic sans rien copier.</Text>
+              <Text style={[styles.settingLabel, { fontWeight: '700', color: colors.primary }]}>{t('ecommerce_domain.auto_title')}</Text>
+              <Text style={styles.settingDesc}>{t('ecommerce_domain.auto_text')}</Text>
               <TouchableOpacity
                 accessibilityRole="button"
                 style={[actionButton(colors.primary), { backgroundColor: colors.primary, borderColor: colors.primary }]}
-                onPress={() => void Linking.openURL(autoConnectUrl)}
+                onPress={() => { autoConnectOpened.current = true; void Linking.openURL(autoConnectUrl); }}
               >
                 <Ionicons name="flash-outline" size={18} color="#fff" />
-                <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>Configurer en 1 clic</Text>
+                <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>{t('ecommerce_domain.auto_button')}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -380,7 +392,7 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
             {!!detectedProviderLabel && (
               <View style={[styles.badge, { backgroundColor: colors.success + '20' }]}>
                 <Text style={{ color: colors.success, fontWeight: '700', fontSize: FontSize.xs }}>
-                  Hébergeur détecté : {detectedProviderLabel}
+                  {t('ecommerce_domain.host_detected', { provider: detectedProviderLabel })}
                 </Text>
               </View>
             )}
