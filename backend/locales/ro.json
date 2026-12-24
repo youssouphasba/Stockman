@@ -646,7 +646,8 @@
       "errorSelectSector": "Selectați domeniul de activitate pentru a configura interfața",
       "selectBusinessType": "Alegeți un domeniu",
       "supplierAvailabilityUnavailable": "Disponibilitate momentan necunoscută",
-      "supplierComingSoon": "În curând"
+      "supplierComingSoon": "În curând",
+      "whatsappConsent": "Accept să primesc mesaje WhatsApp Stockman Pro despre contul meu și început. Pot răspunde STOP oricând."
     },
     "verifyPhone": {
       "title": "Verification",
