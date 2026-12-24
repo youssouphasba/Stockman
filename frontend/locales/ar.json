@@ -4693,6 +4693,10 @@
     "corrigez_le_champ_concerne_avant_d": ". صحّح الحقل المعني قبل الحفظ."
   },
   "ecommerce_domain": {
+    "auto_title": "الإعداد التلقائي متاح",
+    "auto_text": "مزودك متوافق: اضبط DNS بنقرة واحدة دون نسخ أي شيء.",
+    "auto_button": "الإعداد بنقرة واحدة",
+    "host_detected": "المضيف المكتشف: {{provider}}",
     "ajoutez_chez_votre_fournisseur_les_enregistremen": "أضف لدى مزوّدك السجلات التي يعرضها Stockman.",
     "annuler": "إلغاء",
     "connecter_votre_nom_de_domaine": "ربط اسم النطاق الخاص بك",
