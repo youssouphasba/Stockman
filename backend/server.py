@@ -525,8 +525,9 @@ async def admin_flood_guard_middleware(request: Request, call_next):
     path = request.url.path
     if request.method == "GET" and path.startswith("/api/admin/"):
         now_ts = time.monotonic()
+        xff_parts = [part.strip() for part in (request.headers.get("x-forwarded-for") or "").split(",") if part.strip()]
         client_ip = (
-            (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+            (xff_parts[-1] if xff_parts else "")
             or (request.client.host if request.client else "unknown")
         )
         key = (client_ip, path)
@@ -542,7 +543,12 @@ async def admin_flood_guard_middleware(request: Request, call_next):
         hits.append(now_ts)
         _admin_path_hits[key] = hits
         if len(_admin_path_hits) > 2000:
-            _admin_path_hits.clear()
+            expired_keys = [k for k, ts_list in _admin_path_hits.items() if not ts_list or ts_list[-1] <= cutoff]
+            for k in expired_keys:
+                _admin_path_hits.pop(k, None)
+            if len(_admin_path_hits) > 2000:
+                for k in list(_admin_path_hits.keys())[:500]:
+                    _admin_path_hits.pop(k, None)
     return await call_next(request)
 
 # ─── Idempotency middleware ───────────────────────────────────────────────────
@@ -10703,12 +10709,22 @@ async def stripe_webhook(request: Request):
     obj = event["data"]["object"]
 
     if event_type == "checkout.session.completed" and (obj.get("metadata") or {}).get("kind") == "domain_purchase":
+        if obj.get("payment_status") != "paid":
+            logger.info(f"Ignoring unpaid domain_purchase session {obj.get('id')} (status={obj.get('payment_status')})")
+            return {"received": True}
         # Verrou atomique : un seul webhook peut passer la commande de pending_payment à registering,
         # empêchant tout double enregistrement Netim ou remboursement abusif sur livraison concurrente.
         now_claim = datetime.now(timezone.utc)
         payment_intent = obj.get("payment_intent")
+        session_id = obj.get("id")
+        claim_filter = {"order_id": obj["metadata"].get("order_id"), "status": "pending_payment"}
+        if session_id:
+            claim_filter["$or"] = [
+                {"stripe_session_id": session_id},
+                {"stripe_session_id": {"$exists": False}},
+            ]
         order = await db.domain_orders.find_one_and_update(
-            {"order_id": obj["metadata"].get("order_id"), "status": "pending_payment"},
+            claim_filter,
             {"$set": {"status": "registering", "registering_at": now_claim, "payment_intent": payment_intent}},
             return_document=ReturnDocument.BEFORE,
         )
@@ -25739,6 +25755,7 @@ async def public_domain_search(data: PublicDomainSearchRequest, request: Request
 
 
 @api_router.post("/ecommerce/site/domain/purchase/search")
+@limiter.limit("20/minute")
 async def domain_purchase_search(data: DomainPurchaseSearchRequest, request: Request,
                                  user: User = Depends(require_auth)):
     owner_id, account_doc = await get_ecommerce_domain_context(user, request)
@@ -25754,6 +25771,7 @@ async def domain_purchase_search(data: DomainPurchaseSearchRequest, request: Req
 
 
 @api_router.post("/ecommerce/site/domain/purchase")
+@limiter.limit("10/minute")
 async def domain_purchase(data: EcommerceDomainRequest, request: Request,
                           user: User = Depends(require_auth)):
     """Achat gardé par l'interrupteur admin : fermé, aucun paiement ni enregistrement.
@@ -25773,6 +25791,28 @@ async def domain_purchase(data: EcommerceDomainRequest, request: Request,
     except ecommerce_netim.NetimError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
     now = datetime.now(timezone.utc)
+    existing_order = await db.domain_orders.find_one(
+        {
+            "owner_user_id": owner_id,
+            "domain": domain,
+            "$or": [
+                {"status": "validation_pending"},
+                {"status": "registering"},
+                {"status": "pending_payment", "created_at": {"$gte": now - timedelta(minutes=15)}},
+            ],
+        },
+        {"_id": 0},
+    )
+    if existing_order:
+        if existing_order.get("status") == "validation_pending":
+            raise HTTPException(
+                status_code=409,
+                detail="Une demande de validation est déjà en cours pour ce domaine.",
+            )
+        raise HTTPException(
+            status_code=409,
+            detail="Une commande est déjà en cours pour ce domaine. Finalisez-la ou patientez quelques minutes.",
+        )
     order = {
         "order_id": f"dom_{uuid.uuid4().hex[:16]}",
         "owner_user_id": owner_id,
@@ -25852,6 +25892,7 @@ async def domain_purchase_orders(request: Request, user: User = Depends(require_
 
 
 @api_router.post("/ecommerce/site/domain/connect-auto")
+@limiter.limit("10/minute")
 async def domain_connect_auto(data: EcommerceDomainRequest, request: Request,
                               user: User = Depends(require_auth)):
     """Domain Connect signé, de bout en bout, avec repli manuel explicite.
