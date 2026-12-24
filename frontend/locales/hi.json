@@ -667,7 +667,8 @@
       "restaurantOnboardingSubtitle": "आपका कार्यक्षेत्र मेनू, टेबल, रिज़र्वेशन, रसोई और चेकआउट के इर्द-गिर्द व्यवस्थित किया जाएगा।",
       "restaurantOnboardingItem1": "- मेनू बनाएं और सर्विस रेसिपी लिंक करें",
       "restaurantOnboardingItem2": "- पूर्ण टेबल -> रसोई -> सर्विस -> भुगतान प्रवाह का उपयोग करें",
-      "restaurantOnboardingItem3": "- रेस्टोरेंट-विशिष्ट मार्गदर्शिकाएं और FAQ प्राप्त करें"
+      "restaurantOnboardingItem3": "- रेस्टोरेंट-विशिष्ट मार्गदर्शिकाएं और FAQ प्राप्त करें",
+      "whatsappConsent": "मैं अपने खाते और शुरुआत से जुड़े Stockman Pro WhatsApp संदेश प्राप्त करने के लिए सहमत हूँ। मैं कभी भी STOP जवाब दे सकता हूँ।"
     },
     "verifyPhone": {
       "title": "सत्यापन",
