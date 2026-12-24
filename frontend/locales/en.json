@@ -759,7 +759,8 @@
       "choosePlan": "Choose your plan",
       "choosePlanSubtitle": "You will test this plan during your 30-day free trial",
       "continueToPlan": "Continue",
-      "planSelected": "Selected"
+      "planSelected": "Selected",
+      "whatsappConsent": "I agree to receive Stockman Pro WhatsApp messages about my account and getting started. I can reply STOP at any time."
     },
     "verifyPhone": {
       "title": "Phone verification",
