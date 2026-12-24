@@ -392,9 +392,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     website: string = '',
     formStartedAt?: number,
     storeName?: string,
-    language?: string
+    language?: string,
+    whatsappConsent?: boolean
   ) {
-    const response = await authApi.register(email, password, name, role, phone, currency, businessType, referralSource, countryCode, plan, signupSurface, website, formStartedAt, storeName, language);
+    const response = await authApi.register(email, password, name, role, phone, currency, businessType, referralSource, countryCode, plan, signupSurface, website, formStartedAt, storeName, language, whatsappConsent, whatsappConsent ? 'mobile_register_checkbox' : undefined);
     await setToken(response.access_token);
     if (response.refresh_token) await setRefreshToken(response.refresh_token);
     await cache.clear();

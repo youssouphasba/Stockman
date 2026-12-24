@@ -101,7 +101,7 @@ export default function RegisterScreen() {
     howDidYouHear: t('auth.register.howDidYouHear', 'Comment avez-vous connu Stockman ?'),
     howDidYouHearPlaceholder: t('auth.register.howDidYouHearPlaceholder', 'Ex. : Facebook, ami, client, Google'),
     createAccount: t('auth.register.createAccount', 'Créer mon compte'),
-    whatsappNote: t('auth.register.whatsappNote', 'En créant votre compte, vous recevrez sur WhatsApp les messages Stockman Pro liés à votre compte et à l’aide au démarrage. Répondez STOP à tout moment pour ne plus les recevoir.'),
+    whatsappNote: t('auth.register.whatsappConsent', 'J’accepte de recevoir sur WhatsApp les messages Stockman Pro liés à mon compte et à l’aide au démarrage. Je peux répondre STOP à tout moment.'),
     trialNote: t('auth.register.trialNote', { days: trialDays, defaultValue: '{{days}} jours gratuits • Sans carte bancaire' }),
     errorFillRequired: t('auth.register.errorFillRequired', 'Veuillez remplir tous les champs obligatoires.'),
     errorSelectSector: t('auth.register.errorSelectSector', "Veuillez sélectionner votre secteur d'activité."),
@@ -128,6 +128,7 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState<Country>(() => {
     try {
       const region = Localization.getLocales?.()?.[0]?.regionCode?.toUpperCase();
@@ -263,6 +264,7 @@ export default function RegisterScreen() {
         formStartedAt,
         storeName.trim(),
         (i18n.language || 'fr').split('-')[0].toLowerCase(),
+        whatsappConsent,
       );
 
       if (registeredUser.required_verification === 'email' && !registeredUser.can_access_app) {
@@ -619,7 +621,12 @@ export default function RegisterScreen() {
                     )}
                   </TouchableOpacity>
 
-                  <Text style={styles.whatsappNote}>{authText.whatsappNote}</Text>
+                  <View style={styles.checkRow}>
+                    <TouchableOpacity onPress={() => setWhatsappConsent((prev) => !prev)} accessibilityRole="checkbox" accessibilityState={{ checked: whatsappConsent }}>
+                      <Ionicons name={whatsappConsent ? 'checkbox-outline' : 'square-outline'} size={22} color={whatsappConsent ? colors.primary : colors.textMuted} />
+                    </TouchableOpacity>
+                    <Text style={styles.checkText}>{authText.whatsappNote}</Text>
+                  </View>
 
                   {selectedRole === 'shopkeeper' && (
                     <View style={styles.infoBox}>
