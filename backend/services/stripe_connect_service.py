@@ -1811,9 +1811,16 @@ class StripeConnectService:
             raise StripeConnectError("Mode Stripe incohérent pour cet événement.", 400, "livemode_mismatch")
         if event.get("livemode") is False and self.expected_livemode is not False:
             if not await self._test_event_allowed(event):
-                raise StripeConnectError(
-                    "Événement Stripe de test hors boutique pilote.", 403, "test_event_not_allowed"
-                )
+                # Signature valide mais événement hors boutique pilote : acquitter
+                # sans effet. Refuser en 403 fait réessayer Stripe en boucle puis
+                # désactiver le webhook test, alors qu'aucun traitement n'est dû.
+                return {
+                    "ok": True,
+                    "ignored": True,
+                    "reason": "test_event_outside_pilot",
+                    "event_id": event_id,
+                    "type": event_type,
+                }
 
         claim = await self._claim_event(event, scope)
         if claim == "processed":
