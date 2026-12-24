@@ -56,7 +56,9 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
     const [savingPrefix, setSavingPrefix] = useState(false);
     const [busy, setBusy] = useState<null | 'connect' | 'check' | 'disconnect'>(null);
     const [provider, setProvider] = useState<string | null>(null);
+    const [autoConnectUrl, setAutoConnectUrl] = useState<string | null>(null);
     const autoChecked = useRef<string | null>(null);
+    const autoConnectChecked = useRef<string | null>(null);
 
     const state = domainState(site);
     const status = describeDomainState(site);
@@ -77,6 +79,19 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
         autoChecked.current = site.custom_domain;
         ecommerceApi.checkDomain().then(onSiteChange).catch(() => undefined);
     }, [domainEditable, site, onSiteChange]);
+
+    // Détecte silencieusement si le fournisseur supporte Domain Connect (1 clic) une fois le domaine enregistré.
+    useEffect(() => {
+        if (!domainEditable || !site.custom_domain || state === 'not_connected' || state === 'active') {
+            setAutoConnectUrl(null);
+            return;
+        }
+        if (autoConnectChecked.current === site.custom_domain) return;
+        autoConnectChecked.current = site.custom_domain;
+        ecommerceApi.connectDomainAuto(site.custom_domain)
+            .then((res) => setAutoConnectUrl(res.automatic && res.connect_url ? res.connect_url : null))
+            .catch(() => setAutoConnectUrl(null));
+    }, [domainEditable, site.custom_domain, state]);
 
     async function run(kind: 'connect' | 'check' | 'disconnect', action: () => Promise<EcommerceSite>, success: (next: EcommerceSite) => string, fallback: string) {
         if (busy) return null;
@@ -298,16 +313,6 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
                                 <Link2 size={18} aria-hidden="true" />{busy === 'connect' ? 'Connexion...' : 'Connecter ce domaine'}
                             </button>
                         </div>
-                        <div className="mt-3 flex flex-wrap items-center gap-3">
-                            <button type="button" className={smallButton} disabled={!domain.trim()} onClick={() => void (async () => {
-                                try {
-                                    const auto = await ecommerceApi.connectDomainAuto(domain.trim());
-                                    if (auto.automatic && auto.connect_url) { window.open(auto.connect_url, '_blank', 'noreferrer'); onNotice('success', auto.message); }
-                                    else onNotice('error', auto.message);
-                                } catch (error: any) { onNotice('error', error?.message || 'Connexion automatique indisponible pour ce domaine.'); }
-                            })()}>Connecter automatiquement</button>
-                            <span className="text-xs text-slate-400">1 clic si votre fournisseur est compatible (Domain Connect).</span>
-                        </div>
                         <p id="ecommerce-domain-help" className={`mt-2 text-xs leading-5 ${inputProblem ? 'text-amber-200' : 'text-slate-400'}`}>
                             {inputProblem || "Sans https://. Avec un domaine comme votredomaine.com, le site s'ouvre sur www.votredomaine.com et votredomaine.com y redirige. Un sous-domaine (boutique.votredomaine.com) est aussi accepté."}
                         </p>
@@ -321,6 +326,21 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
 
             {state !== 'not_connected' && state !== 'active' && (
                 <div className="mt-5 space-y-4">
+                    {autoConnectUrl && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-4">
+                            <div>
+                                <p className="text-sm font-black text-white">Configuration automatique disponible</p>
+                                <p className="mt-0.5 text-xs text-slate-300">Votre fournisseur est compatible : configurez les DNS en 1 clic sans rien copier.</p>
+                            </div>
+                            <button
+                                type="button"
+                                className={`${mainButton} bg-primary text-white hover:bg-primary/90`}
+                                onClick={() => window.open(autoConnectUrl, '_blank', 'noopener,noreferrer')}
+                            >
+                                <ExternalLink size={16} aria-hidden="true" />Configurer en 1 clic
+                            </button>
+                        </div>
+                    )}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-black text-white">Enregistrements à créer chez votre fournisseur</p>
                         {records.length > 0 && (

@@ -44,7 +44,9 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
   const [busy, setBusy] = useState<null | 'connect' | 'check' | 'disconnect'>(null);
   const [provider, setProvider] = useState<string | null>(null);
   const [showRecords, setShowRecords] = useState(false);
+  const [autoConnectUrl, setAutoConnectUrl] = useState<string | null>(null);
   const autoChecked = useRef<string | null>(null);
+  const autoConnectChecked = useRef<string | null>(null);
 
   const state = domainState(site);
   const status = describeDomainState(site);
@@ -82,6 +84,19 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
     autoChecked.current = site.custom_domain;
     ecommerce.checkDomain().then(onSiteChange).catch(() => undefined);
   }, [canEdit, site, onSiteChange]);
+
+  // Détecte silencieusement si le fournisseur supporte Domain Connect (1 clic) une fois le domaine enregistré.
+  useEffect(() => {
+    if (!canEdit || !site.custom_domain || state === 'not_connected' || state === 'active') {
+      setAutoConnectUrl(null);
+      return;
+    }
+    if (autoConnectChecked.current === site.custom_domain) return;
+    autoConnectChecked.current = site.custom_domain;
+    ecommerce.connectDomainAuto(site.custom_domain)
+      .then((res) => setAutoConnectUrl(res.automatic && res.connect_url ? res.connect_url : null))
+      .catch(() => setAutoConnectUrl(null));
+  }, [canEdit, site.custom_domain, state]);
 
   async function connect() {
     const problem = domainInputProblem(domain);
@@ -299,18 +314,18 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
           <Text style={[styles.settingDesc, inputProblem ? { color: colors.warning } : null]}>
             {inputProblem || t('ecommerce_domain.sans_https_avec_un_domaine_comme')}
           </Text>
-          <TouchableOpacity accessibilityRole="button" style={actionButton(colors.primary)} disabled={!!busy || !domain.trim()} onPress={() => void connect()}>
-            <Ionicons name="link-outline" size={18} color={colors.primary} />
-            <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>{busy === 'connect' ? t('ecommerce_domain.connecting') : t('ecommerce_domain.connect_domain')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity accessibilityRole="button" disabled={!domain.trim()} style={[styles.syncButton, { flex: 0, alignSelf: 'stretch', minHeight: 44 }]} onPress={() => void (async () => {
-            try {
-              const auto = await ecommerce.connectDomainAuto(domain.trim());
-              if (auto.automatic && auto.connect_url) { await Linking.openURL(auto.connect_url); onFeedback(auto.message, 'success'); }
-              else onFeedback(auto.message, 'error');
-            } catch (error: any) { onFeedback(error?.message || 'Connexion automatique indisponible pour ce domaine.', 'error'); }
-          })()}>
-            <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>Connecter automatiquement (1 clic si compatible)</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={[
+              actionButton(colors.primary),
+              { backgroundColor: colors.primary, borderColor: colors.primary },
+              (!!busy || !domain.trim()) && { opacity: 0.55 },
+            ]}
+            disabled={!!busy || !domain.trim()}
+            onPress={() => void connect()}
+          >
+            <Ionicons name="link-outline" size={18} color="#fff" />
+            <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>{busy === 'connect' ? t('ecommerce_domain.connecting') : t('ecommerce_domain.connect_domain')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -321,6 +336,20 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
 
       {state !== 'not_connected' && state !== 'active' && (
         <View style={{ gap: Spacing.sm }}>
+          {!!autoConnectUrl && (
+            <View style={[styles.metricCard, { gap: Spacing.xs, borderColor: colors.primary + '55', backgroundColor: colors.primary + '10' }]}>
+              <Text style={[styles.settingLabel, { fontWeight: '700', color: colors.primary }]}>Configuration automatique disponible</Text>
+              <Text style={styles.settingDesc}>Votre fournisseur est compatible : configurez les DNS en 1 clic sans rien copier.</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={[actionButton(colors.primary), { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                onPress={() => void Linking.openURL(autoConnectUrl)}
+              >
+                <Ionicons name="flash-outline" size={18} color="#fff" />
+                <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>Configurer en 1 clic</Text>
+              </TouchableOpacity>
+            </View>
+          )}
           <Text style={[styles.settingLabel, { fontWeight: '700' }]}>{t('ecommerce_domain.enregistrements_a_creer_chez_votre_fournisseur')}</Text>
           {recordsBlock}
           {records.length > 0 && (
