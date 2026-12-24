@@ -667,7 +667,8 @@
       "restaurantOnboardingSubtitle": "سيتم تنظيم مساحة عملك حول القائمة والطاولات والحجوزات والمطبخ والصندوق.",
       "restaurantOnboardingItem1": "- إعداد القائمة وربط وصفات الخدمة",
       "restaurantOnboardingItem2": "- استخدام التدفق الكامل: طاولة ← مطبخ ← خدمة ← دفع",
-      "restaurantOnboardingItem3": "- الحصول على أدلة وأسئلة شائعة خاصة بالمطاعم"
+      "restaurantOnboardingItem3": "- الحصول على أدلة وأسئلة شائعة خاصة بالمطاعم",
+      "whatsappConsent": "أوافق على تلقي رسائل Stockman Pro على واتساب حول حسابي والبدء. يمكنني الرد بـ STOP في أي وقت."
     },
     "verifyPhone": {
       "title": "التحقق",
