@@ -5244,6 +5244,10 @@
     "recognized_count_other": "{{count}} produits reconnus"
   },
   "ecommerce_domain": {
+    "auto_title": "Configuration automatique disponible",
+    "auto_text": "Votre fournisseur est compatible : configurez les DNS en 1 clic sans rien copier.",
+    "auto_button": "Configurer en 1 clic",
+    "host_detected": "Hébergeur détecté : {{provider}}",
     "modifier_le_prefixe": "Modifier le préfixe de votre boutique",
     "modifier": "Modifier",
     "prefix_help": "C'est le début de votre adresse Stockman. L'ancienne adresse redirigera vers la nouvelle pendant 90 jours. Un changement tous les 30 jours.",
