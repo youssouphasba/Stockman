@@ -646,7 +646,8 @@
       "errorSelectSector": "Seleccione su sector de actividad para configurar su interfaz",
       "selectBusinessType": "Elegir un sector",
       "supplierAvailabilityUnavailable": "Disponibilidad desconocida por el momento",
-      "supplierComingSoon": "Próximamente"
+      "supplierComingSoon": "Próximamente",
+      "whatsappConsent": "Acepto recibir mensajes de WhatsApp de Stockman Pro sobre mi cuenta y el inicio. Puedo responder STOP en cualquier momento."
     },
     "verifyPhone": {
       "title": "Verificación",
