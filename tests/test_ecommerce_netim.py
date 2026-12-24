@@ -251,16 +251,16 @@ class OrdersAndConnectTests(unittest.TestCase):
         self.assertEqual([line["amount"] for line in invoice["lines"]], [12.52, 5.0])
         self.assertEqual(invoice["total"], 17.52)
 
-    def test_domain_connect_needs_declared_service(self):
+    def test_domain_connect_needs_declared_service_and_key(self):
         from ecommerce_netim import domain_connect_apply_url, parse_domainconnect_txt
         self.assertEqual(parse_domainconnect_txt([{"data": '"dc.provider.example"'}]),
                          "dc.provider.example")
         self.assertIsNone(parse_domainconnect_txt([]))
-        # Sans service déclaré, aucun lien fabriqué : repli enregistrements à copier.
-        self.assertIsNone(domain_connect_apply_url("dc.provider.example", "maboutique.com", service_id=""))
-        url = domain_connect_apply_url("dc.provider.example", "maboutique.com", service_id="shop")
-        self.assertIn("dc.provider.example/v2/domainTemplates/providers/stockman.pro/services/shop/apply", url)
-        self.assertIn("domain=maboutique.com", url)
+        # Service seul, sans clé : le lien serait non signé et refusé, aucun lien.
+        self.assertIsNone(domain_connect_apply_url(
+            "https://dc.provider.example", "maboutique.com", service_id="storefront"))
+        self.assertIsNone(domain_connect_apply_url(
+            "https://dc.provider.example", "maboutique.com", service_id=""))
 
     def test_cgv_clause_mentions_intermediary_and_refund(self):
         from ecommerce_netim import CGV_CLAUSE

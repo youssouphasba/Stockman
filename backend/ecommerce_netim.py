@@ -22,7 +22,7 @@ import os
 import re
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
-from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -757,13 +757,10 @@ def invoice_payload(order: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def parse_domainconnect_txt(answers: Any) -> Optional[str]:
-    """Extrait l'hôte Domain Connect d'une réponse DNS TXT _domainconnect."""
-    rows = answers if isinstance(answers, list) else []
-    for row in rows:
-        data = str((row or {}).get("data") or "").strip().strip('"')
-        if data and "." in data and " " not in data:
-            return data.rstrip(".")
-    return None
+    """Préfixe Domain Connect d'une réponse TXT _domainconnect (voir ecommerce_domain_connect)."""
+    from ecommerce_domain_connect import parse_domainconnect_txt as _parse
+
+    return _parse(answers)
 
 
 _DNS_PROVIDER_NS_SIGNATURES = (
@@ -807,20 +804,19 @@ def detect_dns_provider_from_ns(answers: Any) -> Tuple[Optional[str], Optional[s
     return None, None
 
 
-def domain_connect_apply_url(provider_host: str, domain: str,
-                             service_id: Optional[str] = None) -> Optional[str]:
-    """URL d'application Domain Connect, seulement si le service Stockman est déclaré.
+def domain_connect_apply_url(url_sync_ux: str, domain: str,
+                             service_id: Optional[str] = None,
+                             private_key: Optional[str] = None) -> Optional[str]:
+    """URL d'application Domain Connect signée RS256, sig en dernier paramètre.
 
-    Sans identifiant de service déclaré auprès des fournisseurs (variable
-    DOMAIN_CONNECT_SERVICE_ID), aucun lien n'est fabriqué : repli sur les
-    enregistrements à copier avec guide par fournisseur.
+    Le modèle déclare syncPubKeyDomain : un lien non signé serait refusé.
+    Sans DOMAIN_CONNECT_SERVICE_ID=storefront et sans clé privée lisible,
+    aucun lien n'est fabriqué : repli sur les enregistrements à copier.
     """
-    service_id = (service_id or os.environ.get("DOMAIN_CONNECT_SERVICE_ID") or "").strip()
-    if not provider_host or not service_id:
-        return None
-    return (f"https://{provider_host}/v2/domainTemplates/providers/stockman.pro"
-            f"/services/{_urlquote(service_id, safe='')}/apply"
-            f"?domain={_urlquote(domain, safe='')}")
+    from ecommerce_domain_connect import build_apply_url
+
+    return build_apply_url(url_sync_ux, domain, service_id=service_id,
+                           private_key=private_key)
 
 
 async def _dns_domain_taken(domain: str, timeout: float = 3.0) -> Optional[bool]:
