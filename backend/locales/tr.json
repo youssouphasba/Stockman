@@ -646,7 +646,8 @@
       "errorSelectSector": "Arayüzü ayarlamak için faaliyet alanınızı seçin",
       "selectBusinessType": "Sektör seçin",
       "supplierAvailabilityUnavailable": "Uygunluk geçici olarak bilinmiyor",
-      "supplierComingSoon": "Yakında"
+      "supplierComingSoon": "Yakında",
+      "whatsappConsent": "Hesabım ve başlangıçla ilgili Stockman Pro WhatsApp mesajlarını almayı kabul ediyorum. İstediğim zaman STOP yazabilirim."
     },
     "verifyPhone": {
       "title": "Doğrulama",
