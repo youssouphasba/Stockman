@@ -336,6 +336,8 @@ export default function AdminDashboard() {
     const { t } = useTranslation();
     const [activeSection, setActiveSection] = useState<AdminSection>('overview');
     const [modulesSubTab, setModulesSubTab] = useState<'modules' | 'stripe' | 'boxtal' | 'ai' | 'studio' | 'netim'>('modules');
+    const [notificationsSubTab, setNotificationsSubTab] = useState<'feed' | 'alerts'>('feed');
+    const [supportSubTab, setSupportSubTab] = useState<'tickets' | 'whatsapp'>('tickets');
     const [health, setHealth] = useState<any>(null);
     const [stats, setStats] = useState<any>(null);
     const [onboardingStats, setOnboardingStats] = useState<any>(null);
@@ -2068,80 +2070,104 @@ export default function AdminDashboard() {
             {activeSection === 'team' && <AdminTeamPanel onOpenUser={openUserDetail} />}
 
             {activeSection === 'notifications' && (
-                <div className="space-y-6">
-                    <AdminAlertsPanel showToast={showToast} />
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <KpiCard label="Non lues" value={adminNotifications.unread} icon={Bell} tone="bg-rose-500" hint="À examiner" />
-                        <KpiCard label="Événements" value={adminNotifications.total} icon={Activity} tone="bg-primary" hint="30 derniers jours" />
-                        <KpiCard label="Support" value={adminNotifications.badges.support || 0} icon={MessageSquare} tone="bg-amber-500" hint="Tickets non lus" />
-                        <KpiCard label="Utilisateurs" value={adminNotifications.badges.users || 0} icon={Users} tone="bg-emerald-500" hint="Inscriptions non lues" />
+                <div className="space-y-5">
+                    <div className="flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-2">
+                        <button
+                            type="button"
+                            onClick={() => setNotificationsSubTab('feed')}
+                            className={`rounded-xl px-4 py-2 text-xs font-black tracking-wide transition-all cursor-pointer ${
+                                notificationsSubTab === 'feed'
+                                    ? 'bg-primary text-white shadow-sm'
+                                    : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                            }`}
+                        >
+                            Centre de notifications{adminNotifications.unread > 0 ? ` (${adminNotifications.unread})` : ''}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setNotificationsSubTab('alerts')}
+                            className={`rounded-xl px-4 py-2 text-xs font-black tracking-wide transition-all cursor-pointer ${
+                                notificationsSubTab === 'alerts'
+                                    ? 'bg-primary text-white shadow-sm'
+                                    : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                            }`}
+                        >
+                            Réglages &amp; Alertes (E-mail / Push)
+                        </button>
                     </div>
-                    <div className="glass-card overflow-hidden">
-                        <div className="p-5 border-b border-white/5 bg-white/5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                            <div>
-                                <h3 className="text-base font-black text-white uppercase tracking-tighter">Centre de notifications admin</h3>
-                                <p className="mt-1 text-xs text-slate-400">
-                                    Suivi des nouveaux utilisateurs, tickets, litiges, boutiques, démos et communications.
-                                </p>
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                                <button
-                                    onClick={loadAdminNotifications}
-                                    className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-black uppercase tracking-widest text-slate-300 hover:bg-white/10"
-                                >
-                                    Actualiser
-                                </button>
-                                <Button variant="primary" size="sm"
-                                    onClick={() => markAdminNotificationsRead('all')}
-                                    disabled={adminNotifications.unread === 0}
-                                    className="text-xs uppercase tracking-widest"
-                                >
-                                    Tout marquer comme lu
-                                </Button>
-                            </div>
-                        </div>
-                        <div className="p-5 grid gap-3 md:grid-cols-3 lg:grid-cols-6 border-b border-white/5">
-                            {['users', 'support', 'disputes', 'stores', 'demos', 'broadcast'].map(section => (
-                                <button
-                                    key={section}
-                                    onClick={() => markAdminNotificationsRead(section)}
-                                    className="rounded-2xl border border-white/10 bg-white/5 p-4 text-left hover:bg-white/10"
-                                >
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{formatAdminNotificationSection(section)}</p>
-                                    <p className="mt-2 text-2xl font-black text-white">{adminNotifications.badges?.[section] || 0}</p>
-                                    <p className="mt-1 text-xs text-slate-500">{adminNotifications.totals?.[section] || 0} récent(s)</p>
-                                </button>
-                            ))}
-                        </div>
-                        <div className="divide-y divide-white/5">
-                            {adminNotifications.items.length > 0 ? adminNotifications.items.map((item: any) => (
-                                <div key={item.id} className={`p-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between ${item.read ? 'hover:bg-white/5' : 'bg-primary/10'}`}>
-                                    <div className="min-w-0">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className={`rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-widest ${adminNotificationTone(item.severity)}`}>
-                                                {formatAdminNotificationSection(item.section)}
-                                            </span>
-                                            {!item.read ? <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-white">Nouveau</span> : null}
-                                            <span className="text-xs text-slate-500">{formatAdminDate(item.created_at)}</span>
-                                        </div>
-                                        <h4 className="mt-3 text-white font-black">{item.title}</h4>
-                                        <p className="mt-1 text-sm text-slate-400">{item.description}</p>
-                                        {(item.actor_name || item.actor_email) ? (
-                                            <p className="mt-2 text-xs text-slate-500">{item.actor_name || item.actor_email}</p>
-                                        ) : null}
-                                    </div>
-                                    <button
-                                        onClick={() => setActiveSection(item.section as AdminSection)}
-                                        className="self-start md:self-center rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-black uppercase tracking-widest text-slate-300 hover:bg-white/10"
-                                    >
-                                        Ouvrir
-                                    </button>
+
+                    {notificationsSubTab === 'alerts' ? (
+                        <AdminAlertsPanel showToast={showToast} />
+                    ) : (
+                        <div className="glass-card overflow-hidden">
+                            <div className="p-5 border-b border-white/5 bg-white/5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                                <div>
+                                    <h3 className="text-base font-black text-white uppercase tracking-tighter">
+                                        Centre de notifications admin ({adminNotifications.unread} non lue{adminNotifications.unread > 1 ? 's' : ''} · {adminNotifications.total} sur 30 j)
+                                    </h3>
+                                    <p className="mt-1 text-xs text-slate-400">
+                                        Cliquez sur une catégorie ci-dessous pour la marquer comme lue.
+                                    </p>
                                 </div>
-                            )) : (
-                                <div className="p-16 text-center text-slate-500 text-sm">Aucune notification récente.</div>
-                            )}
+                                <div className="flex flex-wrap gap-2">
+                                    <button
+                                        onClick={loadAdminNotifications}
+                                        className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-black uppercase tracking-widest text-slate-300 hover:bg-white/10"
+                                    >
+                                        Actualiser
+                                    </button>
+                                    <Button variant="primary" size="sm"
+                                        onClick={() => markAdminNotificationsRead('all')}
+                                        disabled={adminNotifications.unread === 0}
+                                        className="text-xs uppercase tracking-widest"
+                                    >
+                                        Tout marquer comme lu
+                                    </Button>
+                                </div>
+                            </div>
+                            <div className="p-4 grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-6 border-b border-white/5">
+                                {['users', 'support', 'disputes', 'stores', 'demos', 'broadcast'].map(section => (
+                                    <button
+                                        key={section}
+                                        onClick={() => markAdminNotificationsRead(section)}
+                                        className="rounded-xl border border-white/10 bg-white/5 p-3.5 text-left hover:bg-white/10 transition-colors"
+                                    >
+                                        <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{formatAdminNotificationSection(section)}</p>
+                                        <p className="mt-1.5 text-xl font-black text-white">{adminNotifications.badges?.[section] || 0}</p>
+                                        <p className="mt-0.5 text-[11px] text-slate-500">{adminNotifications.totals?.[section] || 0} récent(s)</p>
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="divide-y divide-white/5">
+                                {adminNotifications.items.length > 0 ? adminNotifications.items.map((item: any) => (
+                                    <div key={item.id} className={`p-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between ${item.read ? 'hover:bg-white/5' : 'bg-primary/10'}`}>
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className={`rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-widest ${adminNotificationTone(item.severity)}`}>
+                                                    {formatAdminNotificationSection(item.section)}
+                                                </span>
+                                                {!item.read ? <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-white">Nouveau</span> : null}
+                                                <span className="text-xs text-slate-500">{formatAdminDate(item.created_at)}</span>
+                                            </div>
+                                            <h4 className="mt-3 text-white font-black">{item.title}</h4>
+                                            <p className="mt-1 text-sm text-slate-400">{item.description}</p>
+                                            {(item.actor_name || item.actor_email) ? (
+                                                <p className="mt-2 text-xs text-slate-500">{item.actor_name || item.actor_email}</p>
+                                            ) : null}
+                                        </div>
+                                        <button
+                                            onClick={() => setActiveSection(item.section as AdminSection)}
+                                            className="self-start md:self-center rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-black uppercase tracking-widest text-slate-300 hover:bg-white/10"
+                                        >
+                                            Ouvrir
+                                        </button>
+                                    </div>
+                                )) : (
+                                    <div className="p-16 text-center text-slate-500 text-sm">Aucune notification récente.</div>
+                                )}
+                            </div>
                         </div>
-                    </div>
+                    )}
                 </div>
             )}
 
@@ -3835,42 +3861,64 @@ export default function AdminDashboard() {
             )}
 
             {activeSection === 'support' && (
-                <div className="space-y-6">
-                    <AdminWhatsAppPanel showToast={showToast} />
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <KpiCard label="Tickets" value={tickets.length} icon={MessageSquare} tone="bg-primary" hint="Total chargé" />
-                        <KpiCard label="Ouverts" value={openTickets.length} icon={AlertCircle} tone="bg-amber-500" hint="À répondre" />
-                        <KpiCard label="SLA à risque" value={supportInsights.oldOpen.length} icon={Clock} tone="bg-rose-500" hint="Ouverts depuis 2 jours ou plus" />
-                        <KpiCard label="Urgents" value={supportInsights.urgent.length} icon={Bell} tone="bg-violet-500" hint="Priorité haute ou ancienneté élevée" />
+                <div className="space-y-5">
+                    <div className="flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-2">
+                        <button
+                            type="button"
+                            onClick={() => setSupportSubTab('tickets')}
+                            className={`rounded-xl px-4 py-2 text-xs font-black tracking-wide transition-all cursor-pointer ${
+                                supportSubTab === 'tickets'
+                                    ? 'bg-primary text-white shadow-sm'
+                                    : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                            }`}
+                        >
+                            Tickets support{openTickets.length > 0 ? ` (${openTickets.length} ouverts)` : ''}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setSupportSubTab('whatsapp')}
+                            className={`rounded-xl px-4 py-2 text-xs font-black tracking-wide transition-all cursor-pointer ${
+                                supportSubTab === 'whatsapp'
+                                    ? 'bg-primary text-white shadow-sm'
+                                    : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                            }`}
+                        >
+                            WhatsApp Stockman Pro
+                        </button>
                     </div>
 
-                    <div className="glass-card overflow-hidden">
-                        <div className="p-5 border-b border-white/5 bg-white/5 flex justify-between items-center">
-                            <div>
-                                <h3 className="text-base font-black text-white uppercase tracking-tighter">Support client ({tickets.length})</h3>
-                                <p className="mt-1 text-xs text-slate-400">
-                                    Demandes d'aide liées à l'application : bugs, accès, configuration et questions d'usage.
-                                </p>
+                    {supportSubTab === 'whatsapp' ? (
+                        <AdminWhatsAppPanel showToast={showToast} />
+                    ) : (
+                        <>
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                <KpiCard label="Tickets" value={tickets.length} icon={MessageSquare} tone="bg-primary" hint="Total chargé" />
+                                <KpiCard label="Ouverts" value={openTickets.length} icon={AlertCircle} tone="bg-amber-500" hint="À répondre" />
+                                <KpiCard label="SLA à risque" value={supportInsights.oldOpen.length} icon={Clock} tone="bg-rose-500" hint="Ouverts depuis 2 jours ou plus" />
+                                <KpiCard label="Urgents" value={supportInsights.urgent.length} icon={Bell} tone="bg-violet-500" hint="Priorité haute ou ancienneté élevée" />
                             </div>
-                            <button onClick={loadTickets} className="p-2 text-slate-400 hover:text-white transition-all">
-                                <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
-                            </button>
-                        </div>
-                        <div className="px-5 py-3 border-b border-white/5 bg-white/[0.03] flex flex-wrap gap-2 text-[11px]">
-                            <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 font-bold text-amber-300">
-                                À traiter : tickets ouverts
-                            </span>
-                            <span className="rounded-full border border-rose-500/20 bg-rose-500/10 px-3 py-1 font-bold text-rose-300">
-                                SLA : {supportInsights.oldOpen.length} ticket(s) à risque
-                            </span>
-                            <button
-                                type="button"
-                                onClick={() => setGuideTicketsOnly((value) => !value)}
-                                className={`rounded-full border px-3 py-1 font-bold transition-all ${guideTicketsOnly ? 'border-primary bg-primary text-white' : 'border-primary/30 bg-primary/10 text-primary hover:bg-primary/20'}`}
-                            >
-                                Guide de démarrage : {supportInsights.guideTickets.length} demande(s) d'aide{guideTicketsOnly ? ' · afficher tout' : ''}
-                            </button>
-                        </div>
+
+                            <div className="glass-card overflow-hidden">
+                                <div className="p-5 border-b border-white/5 bg-white/5 flex flex-wrap justify-between items-center gap-3">
+                                    <div>
+                                        <h3 className="text-base font-black text-white uppercase tracking-tighter">Support client ({tickets.length})</h3>
+                                        <p className="mt-1 text-xs text-slate-400">
+                                            Demandes d'aide liées à l'application : bugs, accès, configuration et questions d'usage.
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setGuideTicketsOnly((value) => !value)}
+                                            className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all ${guideTicketsOnly ? 'border-primary bg-primary text-white' : 'border-primary/30 bg-primary/10 text-primary hover:bg-primary/20'}`}
+                                        >
+                                            Guide de démarrage ({supportInsights.guideTickets.length}){guideTicketsOnly ? ' · Tout afficher' : ''}
+                                        </button>
+                                        <button onClick={loadTickets} className="p-2 text-slate-400 hover:text-white transition-all">
+                                            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+                                        </button>
+                                    </div>
+                                </div>
                         <div className="divide-y divide-white/5">
                             {supportInsights.visible.length > 0 ? supportInsights.visible.map((ticket: any) => (
                                 <div key={ticket.ticket_id}>
@@ -3982,6 +4030,8 @@ export default function AdminDashboard() {
                             )}
                         </div>
                     </div>
+                        </>
+                    )}
                 </div>
             )}
 
