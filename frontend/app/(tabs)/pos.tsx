@@ -40,6 +40,7 @@ import {
     RestaurantServiceMode,
     settings as settingsApi,
     orangeMoney as orangeMoneyApi,
+    uploads,
     OrangeMoneyIntent,
     OrangeMoneyStatus,
     Product,
@@ -151,6 +152,7 @@ function POSWorkspace() {
         return refresh.dispose;
     }, [refresh]);
     const [search, setSearch] = useState('');
+    const [catalogViewMode, setCatalogViewMode] = useState<'grid' | 'list'>('grid');
     const guide = useGuide();
     const guideStepId = guide?.step?.id;
     const guideProductId = guide?.data.productId;
@@ -1865,72 +1867,146 @@ function POSWorkspace() {
     const renderProduct = ({ item: product, index }: { item: Product; index: number }) => {
         const isSoldOut = Boolean(product.is_sold_out);
         const unavailable = isSoldOut || (requiresFinishedStock(product) && product.quantity <= 0);
+        const rawImage = product.image || (Array.isArray((product as any).images) ? (product as any).images[0] : null);
+        const imageUri = rawImage ? (uploads.getFullUrl(rawImage) || rawImage) : null;
+        const inCartQty = getProductQuantityInCart(product.product_id);
+        const isGrid = catalogViewMode === 'grid';
+        const stockLabel = isSoldOut
+            ? 'Épuisé (86)'
+            : requiresFinishedStock(product)
+                ? formatMeasurementQuantity(product.quantity, product.display_unit || product.unit)
+                : t('pos.cmd_prefix');
+        const stockBg = isSoldOut ? colors.danger : requiresFinishedStock(product) ? (product.quantity === 0 ? colors.danger : colors.success) : colors.info;
+
         const card = (
             <TouchableOpacity
-                style={[styles.productCard, unavailable && { opacity: 0.45 }]}
+                style={[
+                    isGrid ? styles.productCardGrid : styles.productCardList,
+                    unavailable && { opacity: 0.45 },
+                ]}
                 onPress={() => addToCart(product)}
                 onLongPress={() => { if (restaurantMode) void toggleDish86(product); }}
                 disabled={unavailable && !isSoldOut}
             >
-                <View style={[styles.stockBadge, { backgroundColor: isSoldOut ? colors.danger : requiresFinishedStock(product) ? (product.quantity === 0 ? colors.danger : colors.success) : colors.info }]}>
-                    <Text style={styles.stockText} numberOfLines={1} ellipsizeMode="tail">
-                        {isSoldOut
-                            ? 'Épuisé (86)'
-                            : requiresFinishedStock(product)
-                                ? formatMeasurementQuantity(product.quantity, product.display_unit || product.unit)
-                                : t('pos.cmd_prefix')}
-                    </Text>
-                </View>
-                <Text style={styles.productName} numberOfLines={2} ellipsizeMode="tail">{product.name}</Text>
-                {activeVariants(product).length > 0 && (
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' }}>
-                        {t('pos.variants_count', '{{count}} variantes', { count: activeVariants(product).length })}
-                    </Text>
-                )}
-                {getProductQuantityInCart(product.product_id) > 0 && (
-                    <View style={styles.productInCartBadge}>
-                        <Text style={styles.productInCartBadgeText} numberOfLines={1} ellipsizeMode="tail">{t('pos_screen.in_cart', { qty: formatNumber(getProductQuantityInCart(product.product_id)) })}</Text>
-                    </View>
-                )}
-                {restaurantMode && (
+                {isGrid ? (
                     <>
-                        <View style={[styles.modeBadge, { backgroundColor: getProductionModeColor(product) + '20' }]}>
-                            <Text style={[styles.modeBadgeText, { color: getProductionModeColor(product) }]} numberOfLines={1} ellipsizeMode="tail">
-                                {getProductionModeLabel(product)}
+                        <View style={styles.productImageBoxGrid}>
+                            {imageUri ? (
+                                <Image source={{ uri: imageUri }} style={styles.productImageGrid} resizeMode="cover" />
+                            ) : (
+                                <Ionicons name={restaurantMode ? 'restaurant-outline' : 'cube-outline'} size={30} color={colors.textMuted} />
+                            )}
+                            <View style={[styles.stockBadge, { backgroundColor: stockBg }]}>
+                                <Text style={styles.stockText} numberOfLines={1} ellipsizeMode="tail">{stockLabel}</Text>
+                            </View>
+                            {inCartQty > 0 && (
+                                <View style={styles.productInCartOverlayBadge}>
+                                    <Text style={styles.productInCartOverlayText} numberOfLines={1}>×{formatNumber(inCartQty)}</Text>
+                                </View>
+                            )}
+                        </View>
+                        <View style={styles.productCardBodyGrid}>
+                            <Text style={styles.productNameGrid} numberOfLines={2} ellipsizeMode="tail">{product.name}</Text>
+                            {activeVariants(product).length > 0 && (
+                                <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' }} numberOfLines={1}>
+                                    {t('pos.variants_count', '{{count}} variantes', { count: activeVariants(product).length })}
+                                </Text>
+                            )}
+                            {restaurantMode && (
+                                <>
+                                    <View style={[styles.modeBadge, { backgroundColor: getProductionModeColor(product) + '20' }]}>
+                                        <Text style={[styles.modeBadgeText, { color: getProductionModeColor(product) }]} numberOfLines={1} ellipsizeMode="tail">
+                                            {getProductionModeLabel(product)}
+                                        </Text>
+                                    </View>
+                                    <TouchableOpacity
+                                        onPress={() => void toggleDish86(product)}
+                                        disabled={toggling86Id === product.product_id}
+                                        style={{
+                                            marginTop: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3,
+                                            borderRadius: 999, borderWidth: 1,
+                                            borderColor: isSoldOut ? colors.success + '70' : colors.danger + '55',
+                                            backgroundColor: isSoldOut ? colors.success + '18' : colors.danger + '12',
+                                        }}
+                                    >
+                                        <Text style={{ fontSize: 10, fontWeight: '800', color: isSoldOut ? colors.success : colors.danger }}>
+                                            {isSoldOut ? 'Épuisé · Remettre' : 'Épuisé (86)'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                </>
+                            )}
+                            <Text style={styles.productPrice} numberOfLines={1} ellipsizeMode="tail">
+                                {formatUserCurrency(product.selling_price, user)}
+                                {isWeightedProduct(product) ? ` / ${formatMeasurementQuantity(1, product.pricing_unit || product.unit).split(' ')[1]}` : ''}
                             </Text>
                         </View>
-                        <Text style={styles.productMetaText} numberOfLines={1}>
-                            {product.kitchen_station || t('pos.station_default')}{product.linked_recipe_id ? ` · ${t('pos.recipe_linked')}` : ''}
-                        </Text>
+                    </>
+                ) : (
+                    <>
+                        <View style={styles.productThumbBoxList}>
+                            {imageUri ? (
+                                <Image source={{ uri: imageUri }} style={styles.productThumbList} resizeMode="cover" />
+                            ) : (
+                                <Ionicons name={restaurantMode ? 'restaurant-outline' : 'cube-outline'} size={24} color={colors.textMuted} />
+                            )}
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                                <Text style={[styles.productNameGrid, { flex: 1 }]} numberOfLines={2} ellipsizeMode="tail">{product.name}</Text>
+                                <View style={[styles.stockBadgeInline, { backgroundColor: stockBg }]}>
+                                    <Text style={styles.stockText} numberOfLines={1} ellipsizeMode="tail">{stockLabel}</Text>
+                                </View>
+                            </View>
+                            {activeVariants(product).length > 0 && (
+                                <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' }}>
+                                    {t('pos.variants_count', '{{count}} variantes', { count: activeVariants(product).length })}
+                                </Text>
+                            )}
+                            {inCartQty > 0 && (
+                                <View style={styles.productInCartBadge}>
+                                    <Text style={styles.productInCartBadgeText} numberOfLines={1} ellipsizeMode="tail">{t('pos_screen.in_cart', { qty: formatNumber(inCartQty) })}</Text>
+                                </View>
+                            )}
+                            {restaurantMode && (
+                                <>
+                                    <View style={[styles.modeBadge, { backgroundColor: getProductionModeColor(product) + '20' }]}>
+                                        <Text style={[styles.modeBadgeText, { color: getProductionModeColor(product) }]} numberOfLines={1} ellipsizeMode="tail">
+                                            {getProductionModeLabel(product)}
+                                        </Text>
+                                    </View>
+                                    <Text style={styles.productMetaText} numberOfLines={1}>
+                                        {product.kitchen_station || t('pos.station_default')}{product.linked_recipe_id ? ` · ${t('pos.recipe_linked')}` : ''}
+                                    </Text>
+                                    <TouchableOpacity
+                                        onPress={() => void toggleDish86(product)}
+                                        disabled={toggling86Id === product.product_id}
+                                        style={{
+                                            marginTop: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4,
+                                            borderRadius: 999, borderWidth: 1,
+                                            borderColor: isSoldOut ? colors.success + '70' : colors.danger + '55',
+                                            backgroundColor: isSoldOut ? colors.success + '18' : colors.danger + '12',
+                                        }}
+                                    >
+                                        <Text style={{ fontSize: 10, fontWeight: '800', color: isSoldOut ? colors.success : colors.danger }}>
+                                            {isSoldOut ? 'Épuisé · Remettre' : 'Marquer épuisé (86)'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                </>
+                            )}
+                            <Text style={[styles.productPrice, { marginTop: 2 }]} numberOfLines={1} ellipsizeMode="tail">
+                                {formatUserCurrency(product.selling_price, user)}
+                                {isWeightedProduct(product) ? ` / ${formatMeasurementQuantity(1, product.pricing_unit || product.unit).split(' ')[1]}` : ''}
+                            </Text>
+                        </View>
                     </>
                 )}
-                {restaurantMode && (
-                    <TouchableOpacity
-                        onPress={() => void toggleDish86(product)}
-                        disabled={toggling86Id === product.product_id}
-                        style={{
-                            marginTop: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4,
-                            borderRadius: 999, borderWidth: 1,
-                            borderColor: isSoldOut ? colors.success + '70' : colors.danger + '55',
-                            backgroundColor: isSoldOut ? colors.success + '18' : colors.danger + '12',
-                        }}
-                    >
-                        <Text style={{ fontSize: 10, fontWeight: '800', color: isSoldOut ? colors.success : colors.danger }}>
-                            {isSoldOut ? 'Épuisé · Remettre' : 'Marquer épuisé (86)'}
-                        </Text>
-                    </TouchableOpacity>
-                )}
-                <Text style={styles.productPrice} numberOfLines={1} ellipsizeMode="tail">
-                    {formatUserCurrency(product.selling_price, user)}
-                    {isWeightedProduct(product) ? ` / ${formatMeasurementQuantity(1, product.pricing_unit || product.unit).split(' ')[1]}` : ''}
-                </Text>
             </TouchableOpacity>
         );
         return guidingProduct && !unavailable ? (
             <GuideTarget
                 id={`pos.product.${product.product_id}`}
                 alias={index === 0 ? 'pos.firstProduct' : undefined}
-                style={{ width: StyleSheet.flatten(styles.productCard).width }}
+                style={{ flex: 1 }}
             >
                 {card}
             </GuideTarget>
@@ -2468,6 +2544,18 @@ function POSWorkspace() {
                                         {isMobile && <Text style={styles.scanButtonText}>{t('pos_screen.scanner')}</Text>}
                                     </TouchableOpacity>
                                 )}
+                                <TouchableOpacity
+                                    style={styles.viewToggleBtn}
+                                    onPress={() => setCatalogViewMode((m) => (m === 'grid' ? 'list' : 'grid'))}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={catalogViewMode === 'grid' ? 'Afficher en liste' : 'Afficher en grille'}
+                                >
+                                    <Ionicons
+                                        name={catalogViewMode === 'grid' ? 'list-outline' : 'grid-outline'}
+                                        size={20}
+                                        color={colors.text}
+                                    />
+                                </TouchableOpacity>
                                 {isMobile && (
                                     <TouchableOpacity style={styles.closePanelBtn} onPress={() => setShowProductList(false)}>
                                         <Ionicons name="close" size={28} color={colors.text} />
@@ -2477,8 +2565,10 @@ function POSWorkspace() {
 
                             <FlatList
                                 ref={productListRef}
-                                key={guidingProduct ? 'guide' : 'catalog'}
+                                key={`${guidingProduct ? 'guide' : 'catalog'}-${catalogViewMode === 'grid' ? (isMobile ? 2 : 3) : 1}`}
                                 data={visibleProducts}
+                                numColumns={catalogViewMode === 'grid' ? (isMobile ? 2 : 3) : 1}
+                                columnWrapperStyle={catalogViewMode === 'grid' ? { gap: Spacing.sm } : undefined}
                                 keyExtractor={(product) => product.product_id}
                                 renderItem={renderProduct}
                                 contentContainerStyle={styles.productGrid}
@@ -3862,6 +3952,88 @@ const getStyles = (colors: any, glassStyle: any, isMobile: boolean = true, scree
     productGrid: {
         gap: Spacing.sm,
         paddingBottom: 140,
+    },
+    viewToggleBtn: {
+        width: 42,
+        height: 42,
+        borderRadius: BorderRadius.md,
+        ...glassStyle,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    productCardGrid: {
+        flex: 1,
+        ...glassStyle,
+        borderRadius: BorderRadius.md,
+        overflow: 'hidden',
+    },
+    productImageBoxGrid: {
+        width: '100%',
+        height: 110,
+        backgroundColor: colors.glass,
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
+        overflow: 'hidden',
+    },
+    productImageGrid: {
+        width: '100%',
+        height: '100%',
+    },
+    productCardBodyGrid: {
+        padding: Spacing.sm,
+        gap: 3,
+    },
+    productNameGrid: {
+        color: colors.text,
+        fontSize: FontSize.sm,
+        fontWeight: '700',
+        lineHeight: 18,
+    },
+    productInCartOverlayBadge: {
+        position: 'absolute',
+        top: 6,
+        left: 6,
+        backgroundColor: colors.primary,
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+        borderRadius: 999,
+        zIndex: 2,
+    },
+    productInCartOverlayText: {
+        color: '#fff',
+        fontSize: 11,
+        fontWeight: '800',
+    },
+    productCardList: {
+        width: '100%',
+        ...glassStyle,
+        padding: Spacing.sm,
+        borderRadius: BorderRadius.md,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: Spacing.sm,
+        overflow: 'hidden',
+    },
+    productThumbBoxList: {
+        width: 58,
+        height: 58,
+        borderRadius: BorderRadius.sm,
+        backgroundColor: colors.glass,
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+        flexShrink: 0,
+    },
+    productThumbList: {
+        width: '100%',
+        height: '100%',
+    },
+    stockBadgeInline: {
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+        maxWidth: 88,
     },
     productCard: {
         width: isMobile ? '100%' : (screenWidth * 0.6 - Spacing.md * 4) / 3,
