@@ -646,7 +646,8 @@
       "errorSelectSector": "请选择您的行业以配置界面",
       "selectBusinessType": "选择行业",
       "supplierAvailabilityUnavailable": "暂时无法确定是否可用",
-      "supplierComingSoon": "即将推出"
+      "supplierComingSoon": "即将推出",
+      "whatsappConsent": "我同意接收 Stockman Pro 关于我的账户和入门的 WhatsApp 消息。我可以随时回复 STOP。"
     },
     "verifyPhone": {
       "title": "验证",
