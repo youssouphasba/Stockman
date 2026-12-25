@@ -1,12 +1,20 @@
-# Avoid bundling backend and landing page into EAS build context
+# Avoid bundling backend, web-app, and landing page into EAS build context
 ../backend
+../web-app
 ../landing-page
 ../promo-videos
 ../docs
+../scripts
+../cloudflare
+../.codex-attachments
+../*.docx
 backend
+web-app
 landing-page
 promo-videos
 docs
+scripts
+cloudflare
 ../tests
 ../tsc_errors.txt
 ../import_error.txt
