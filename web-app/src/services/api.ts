@@ -4454,6 +4454,13 @@ export const admin = {
     getPrivacy: (lang = 'fr') => request<{ content: string; updated_at?: string }>(`/privacy?lang=${encodeURIComponent(lang)}`),
     updateCGU: (content: string) => request<{ message: string }>('/admin/cgu', { method: 'POST', body: { content } }),
     updatePrivacy: (content: string) => request<{ message: string }>('/admin/privacy', { method: 'POST', body: { content } }),
+    getFiscalSettings: () => request<any>('/admin/fiscal/settings'),
+    updateFiscalSettings: (payload: Record<string, any>) =>
+        request<any>('/admin/fiscal/settings', { method: 'PUT', body: payload }),
+    previewFiscalAttestationHtml: () =>
+        request<string>('/admin/fiscal/attestation-preview'),
+    verifyUserFiscalLedger: (userId: string, storeId?: string) =>
+        request<any>(`/admin/users/${encodeURIComponent(userId)}/fiscal/verify${storeId ? `?store_id=${encodeURIComponent(storeId)}` : ''}`, { method: 'POST' }),
     getLeads: () => request<{ contacts: any[]; subscribers: any[] }>('/public/leads'),
     // AI Usage
     getAiUsageStats: (days = 30) => request<any>(`/admin/ai-usage-stats?days=${days}`),

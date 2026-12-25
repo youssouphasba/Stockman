@@ -159,13 +159,15 @@ export default function FiscalLedgerCard({
                     <button onClick={() => void load()} className="p-2 text-slate-400 hover:text-white" aria-label={t('common.refresh', 'Actualiser')}>
                         <RefreshCw size={16} />
                     </button>
-                    <button
-                        onClick={() => void openAttestation()}
-                        disabled={attestationLoading}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 disabled:opacity-50"
-                    >
-                        <FileCheck2 size={14} /> {attestationLoading ? 'Préparation…' : 'Attestation fiscale'}
-                    </button>
+                    {Boolean(status?.attestation_applicable) && (
+                        <button
+                            onClick={() => void openAttestation()}
+                            disabled={attestationLoading}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 disabled:opacity-50"
+                        >
+                            <FileCheck2 size={14} /> {attestationLoading ? 'Préparation…' : 'Attestation fiscale'}
+                        </button>
+                    )}
                     <Button variant="primary" size="sm"
                         onClick={() => void runVerification()}
                         disabled={verifying}

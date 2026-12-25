@@ -36,6 +36,7 @@ EVENTS: Dict[str, Dict[str, str]] = {
     "payment_failed": {"label": "Paiement d'abonnement échoué", "scope": "finance", "section": "subscriptions"},
     "stripe_incident": {"label": "Incident Stripe Connect", "scope": "finance", "section": "subscriptions"},
     "boxtal_incident": {"label": "Incident Boxtal", "scope": "support", "section": "support"},
+    "fiscal_incident": {"label": "Incident registre fiscal (caisse / intégrité / archive)", "scope": "finance", "section": "legal"},
     "supplier_event": {"label": "Événement fournisseur important", "scope": "accounts", "section": "users"},
     "test": {"label": "Alerte de test", "scope": "", "section": "notifications"},
 }

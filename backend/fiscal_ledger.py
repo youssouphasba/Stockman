@@ -48,6 +48,35 @@ logger = logging.getLogger(__name__)
 LEDGER_VERSION = 2
 RETENTION_YEARS = 6
 DEFAULT_STORE_ID = "__default__"
+EDITOR_CONFIG_ID = "fiscal_editor"
+FRENCH_FISCAL_COUNTRIES = {"FR", "GP", "MQ", "GF", "RE", "YT", "PM", "BL", "MF"}
+EDITOR_ENV_MAP = {
+    "editor_name": "FISCAL_EDITOR_NAME",
+    "editor_legal_form": "FISCAL_EDITOR_LEGAL_FORM",
+    "editor_siret": "FISCAL_EDITOR_SIRET",
+    "editor_address": "FISCAL_EDITOR_ADDRESS",
+    "signatory_name": "FISCAL_EDITOR_SIGNATORY",
+    "signatory_role": "FISCAL_EDITOR_ROLE",
+    "software_version": "FISCAL_SOFTWARE_VERSION",
+}
+EDITOR_FIELD_KEYS = tuple(EDITOR_ENV_MAP.keys())
+REQUIRED_EDITOR_FIELDS = (
+    "editor_name", "editor_siret", "editor_address",
+    "signatory_name", "signatory_role", "software_version",
+)
+DEFAULT_STOCKMAN_EDITOR_CONFIG = {
+    "editor_name": "Youssoupha Saer Ba (Stockman Pro)",
+    "editor_legal_form": "Entreprise individuelle — RCS Compiègne 102 141 876",
+    "editor_siret": "10214187600015",
+    "editor_address": "19 Rue de Vez, 60800 Crépy-en-Valois, France",
+    "signatory_name": "Youssoupha Saer Ba",
+    "signatory_role": "Fondateur / Entrepreneur individuel",
+    "software_version": "1.0.26",
+}
+
+
+def is_french_fiscal_country(country_code: Optional[str]) -> bool:
+    return (country_code or "").strip().upper() in FRENCH_FISCAL_COUNTRIES
 LEGACY_V1_STORE_ID = "__legacy_v1__"
 
 ENTRY_SALE = "sale"
@@ -1825,7 +1854,7 @@ async def verify(
     return result
 
 
-async def status(db, owner_id: str, store_id: Optional[str] = None) -> Dict[str, Any]:
+async def status(db, owner_id: str, store_id: Optional[str] = None, *, country_code: Optional[str] = None) -> Dict[str, Any]:
     sid = normalize_store_id(store_id)
     counter = await db.fiscal_counters.find_one({"owner_id": owner_id, "store_id": sid}, {"_id": 0})
     last = None
@@ -1838,6 +1867,8 @@ async def status(db, owner_id: str, store_id: Optional[str] = None) -> Dict[str,
         "started": bool(counter),
         "signed": is_signed(),
         "store_id": sid,
+        "country_code": (country_code or "").strip().upper() or None,
+        "attestation_applicable": is_french_fiscal_country(country_code),
         "timezone": (counter or {}).get("timezone"),
         "entries": int((counter or {}).get("seq") or 0),
         "events": await db.fiscal_events.count_documents({"owner_id": owner_id, "store_id": sid}),
@@ -1880,31 +1911,121 @@ async def mark_retention(db, owner_id: str, business_name: Optional[str] = None)
 # ---------------------------------------------------------------------------
 # Attestation individuelle éditeur (BOI-LETTRE-000242)
 # ---------------------------------------------------------------------------
+async def get_editor_config(db) -> Dict[str, Any]:
+    """Lit les mentions légales de l'éditeur (base ``system_configs``, repli sur les variables d'env)."""
+    doc: Dict[str, Any] = {}
+    if hasattr(db, "system_configs"):
+        doc = await db.system_configs.find_one({"config_id": EDITOR_CONFIG_ID}, {"_id": 0}) or {}
+    resolved: Dict[str, Any] = {}
+    for key, env_name in EDITOR_ENV_MAP.items():
+        db_val = str(doc.get(key) or "").strip()
+        env_val = str(os.environ.get(env_name) or "").strip()
+        resolved[key] = db_val or env_val or None
+    missing = [key for key in REQUIRED_EDITOR_FIELDS if not resolved.get(key)]
+    updated_at = doc.get("updated_at")
+    return {
+        **resolved,
+        "updated_at": _iso(updated_at) if updated_at else None,
+        "updated_by": doc.get("updated_by"),
+        "missing_editor_fields": missing,
+    }
+
+
+async def save_editor_config(db, payload: Dict[str, Any], *, updated_by: Optional[str] = None) -> Dict[str, Any]:
+    """Enregistre les mentions légales de l'éditeur modifiables dans l'Admin."""
+    cleaned: Dict[str, Optional[str]] = {}
+    for key in EDITOR_FIELD_KEYS:
+        raw = str((payload or {}).get(key) or "").strip()
+        if key == "editor_siret" and raw:
+            digits = "".join(ch for ch in raw if ch.isdigit())
+            if len(digits) != 14:
+                raise ValueError("Le SIRET de l'éditeur doit contenir exactement 14 chiffres.")
+            raw = digits
+        cleaned[key] = raw[:300] if raw else None
+    await db.system_configs.update_one(
+        {"config_id": EDITOR_CONFIG_ID},
+        {"$set": {
+            "config_id": EDITOR_CONFIG_ID,
+            **cleaned,
+            "updated_at": datetime.now(timezone.utc),
+            "updated_by": updated_by,
+        }},
+        upsert=True,
+    )
+    return await get_editor_config(db)
+
+
+async def admin_overview(db) -> Dict[str, Any]:
+    """Vue d'ensemble légère pour le panneau Superadmin (Admin → Légal)."""
+    active_stores = await db.fiscal_counters.count_documents({"store_id": {"$exists": True, "$ne": LEGACY_V1_STORE_ID}})
+    total_entries = await db.fiscal_ledger.count_documents({})
+    total_closures = await db.fiscal_closures.count_documents({})
+    total_archives = await db.fiscal_archives.count_documents({})
+    retention_accounts = await db.fiscal_retention.count_documents({})
+    editor_config = await get_editor_config(db)
+    return {
+        "signed_hmac": is_signed(),
+        "active_stores_count": int(active_stores),
+        "total_entries": int(total_entries),
+        "total_closures": int(total_closures),
+        "total_archives": int(total_archives),
+        "retention_accounts_count": int(retention_accounts),
+        "editor_config": editor_config,
+    }
+
+
+async def admin_user_summary(db, owner_id: str, stores: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Résumé fiscal compact des boutiques d'un commerçant pour la fiche détail Admin."""
+    items: List[Dict[str, Any]] = []
+    owner_country = None
+    if hasattr(db, "users"):
+        owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0, "country_code": 1}) or {}
+        owner_country = owner_doc.get("country_code")
+    for store in stores or []:
+        sid = store.get("store_id")
+        if not sid:
+            continue
+        country = store.get("invoice_country_code") or store.get("country_code") or owner_country
+        st = await status(db, owner_id, sid, country_code=country)
+        items.append({
+            "store_id": sid,
+            "store_name": store.get("name") or sid,
+            "country_code": st.get("country_code"),
+            "attestation_applicable": bool(st.get("attestation_applicable")),
+            "started": bool(st.get("started")),
+            "entries": int(st.get("entries") or 0),
+            "closures": int(st.get("closures") or 0),
+            "events": int(st.get("events") or 0),
+            "cumulative_total": _money(st.get("cumulative_total")),
+            "cumulative_debt_payments": _money(st.get("cumulative_debt_payments")),
+            "last_entry_at": st.get("last_entry_at"),
+        })
+    return {"signed_hmac": is_signed(), "stores": items}
+
+
 async def build_attestation_data(
     db,
     owner_id: str,
     store_id: Optional[str],
     store_doc: Optional[Dict[str, Any]] = None,
     owner_doc: Optional[Dict[str, Any]] = None,
+    *,
+    skip_verify: bool = False,
 ) -> Dict[str, Any]:
     """Prépare les données réelles de l'attestation individuelle éditeur (CGI art. 286, I-3° bis).
 
-    Aucun identifiant éditeur n'est inventé : si une variable d'environnement manque,
-    elle reste ``None`` et apparaît dans ``missing_editor_fields``.
+    Lit d'abord les mentions enregistrées dans ``Admin → Légal`` (``system_configs``),
+    puis les variables d'environnement ``FISCAL_EDITOR_*``. Aucun identifiant n'est inventé.
     """
     sid = normalize_store_id(store_id)
-    verification = await verify(db, owner_id, sid, record_check=False)
-    editor_fields = {
-        "editor_name": (os.environ.get("FISCAL_EDITOR_NAME") or "").strip() or None,
-        "editor_legal_form": (os.environ.get("FISCAL_EDITOR_LEGAL_FORM") or "").strip() or None,
-        "editor_siret": (os.environ.get("FISCAL_EDITOR_SIRET") or "").strip() or None,
-        "editor_address": (os.environ.get("FISCAL_EDITOR_ADDRESS") or "").strip() or None,
-        "signatory_name": (os.environ.get("FISCAL_EDITOR_SIGNATORY") or "").strip() or None,
-        "signatory_role": (os.environ.get("FISCAL_EDITOR_ROLE") or "").strip() or None,
-        "software_version": (os.environ.get("FISCAL_SOFTWARE_VERSION") or "").strip() or None,
-    }
-    required_editor = ("editor_name", "editor_siret", "editor_address", "signatory_name", "signatory_role", "software_version")
-    missing_editor_fields = [key for key in required_editor if not editor_fields.get(key)]
+    verification = (
+        {"ok": True, "entries": 0, "events": 0, "closures": 0, "problems": []}
+        if skip_verify
+        else await verify(db, owner_id, sid, record_check=False)
+    )
+    editor_cfg = await get_editor_config(db)
+    editor_fields = {key: editor_cfg.get(key) for key in EDITOR_FIELD_KEYS}
+    missing_editor_fields = list(editor_cfg.get("missing_editor_fields") or [])
     store = store_doc or {}
     owner = owner_doc or {}
     return {

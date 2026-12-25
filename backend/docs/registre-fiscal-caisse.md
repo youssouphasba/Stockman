@@ -69,6 +69,22 @@ registre inaltérable des ventes et des règlements, accessible dans
   clôtures et le JET.
 - **Attestation fiscale** (`GET /api/fiscal/attestation`) génère le modèle
   officiel **BOI-LETTRE-000242** (article 286, I-3° bis du CGI, rétabli par la
-  loi de finances pour 2026). Aucun identifiant éditeur n'est inventé : si les
-  variables d'environnement éditeur ne sont pas renseignées, elles apparaissent
-  explicitement comme à compléter avant signature.
+  loi de finances pour 2026). Le bouton d'attestation s'affiche uniquement pour
+  les établissements situés en France et dans les DOM-TOM. Les mentions légales
+  de l'éditeur sont gérées directement dans **Admin → Légal** (repli sur les
+  variables d'environnement `FISCAL_EDITOR_*`). Aucun identifiant éditeur n'est
+  inventé : un champ manquant apparaît explicitement comme à compléter avant
+  signature.
+
+## Suivi et alertes Superadmin
+
+- **Admin → Légal** : gestion et aperçu en un clic des mentions légales éditeur
+  de l'attestation `BOI-LETTRE-000242`, état de la signature HMAC, état de la
+  tâche automatique de clôture/archivage et compteurs globaux.
+- **Alerte automatique `fiscal_incident`** (`Admin → Notifications → Réglages &
+  Alertes`) : e-mail et notification push envoyés uniquement en cas d'échec de
+  scellement en caisse (`503`), d'anomalie détectée lors d'une vérification
+  d'intégrité ou d'erreur de la tâche automatique de clôture/archivage (les
+  comptes de démonstration sont ignorés).
+- **Fiche détail commerçant (`Admin → Utilisateurs`)** : résumé fiscal par
+  boutique et bouton **Contrôler l'intégrité** à la demande.

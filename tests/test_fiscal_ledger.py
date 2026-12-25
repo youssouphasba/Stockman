@@ -567,6 +567,58 @@ class FiscalLedgerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("BOI-LETTRE-000242", html_doc)
         self.assertIn("compléter par l'éditeur", html_doc)
 
+    async def test_editor_config_admin_crud_and_french_country_scope(self):
+        self.assertTrue(fiscal_ledger.is_french_fiscal_country("FR"))
+        self.assertTrue(fiscal_ledger.is_french_fiscal_country("GP"))
+        self.assertFalse(fiscal_ledger.is_french_fiscal_country("SN"))
+        self.assertFalse(fiscal_ledger.is_french_fiscal_country("CI"))
+
+        st_fr = await fiscal_ledger.status(self.db, "owner_1", "store_a", country_code="FR")
+        st_sn = await fiscal_ledger.status(self.db, "owner_1", "store_a", country_code="SN")
+        self.assertTrue(st_fr["attestation_applicable"])
+        self.assertFalse(st_sn["attestation_applicable"])
+
+        with self.assertRaises(ValueError):
+            await fiscal_ledger.save_editor_config(self.db, {"editor_siret": "12345"}, updated_by="admin@stockman.pro")
+
+        saved = await fiscal_ledger.save_editor_config(
+            self.db,
+            {
+                "editor_name": "Youssoupha Saer Ba (Stockman Pro)",
+                "editor_legal_form": "Entreprise individuelle — RCS Compiègne 102 141 876",
+                "editor_siret": "102 141 876 00015",
+                "editor_address": "19 Rue de Vez, 60800 Crépy-en-Valois, France",
+                "signatory_name": "Youssoupha Saer Ba",
+                "signatory_role": "Fondateur / Entrepreneur individuel",
+                "software_version": "1.0.26",
+            },
+            updated_by="admin@stockman.pro",
+        )
+        self.assertEqual(saved["editor_siret"], "10214187600015")
+        self.assertEqual(saved["missing_editor_fields"], [])
+
+        # Priorité base sur variable d'env
+        os.environ["FISCAL_EDITOR_NAME"] = "Env Override Ignoré"
+        try:
+            att = await fiscal_ledger.build_attestation_data(self.db, "owner_1", "store_a", {"name": "Boutique FR"})
+            self.assertEqual(att["editor_name"], "Youssoupha Saer Ba (Stockman Pro)")
+            self.assertTrue(att["ready_to_sign"])
+        finally:
+            os.environ.pop("FISCAL_EDITOR_NAME", None)
+
+        overview = await fiscal_ledger.admin_overview(self.db)
+        self.assertTrue(overview["signed_hmac"])
+        self.assertEqual(overview["editor_config"]["editor_siret"], "10214187600015")
+
+        summary = await fiscal_ledger.admin_user_summary(
+            self.db,
+            "owner_1",
+            [{"store_id": "store_a", "name": "Paris", "country_code": "FR"}, {"store_id": "store_b", "name": "Dakar", "country_code": "SN"}],
+        )
+        self.assertEqual(len(summary["stores"]), 2)
+        self.assertTrue(summary["stores"][0]["attestation_applicable"])
+        self.assertFalse(summary["stores"][1]["attestation_applicable"])
+
     async def test_imported_sales_stay_out_and_no_pii_copied(self):
         old_imp = {**_make_sale("old1", "store_a", [{"product_id": "p1", "product_name": "Ancien", "quantity": 1, "selling_price": 9000.0, "total": 9000.0, "tax_rate": 0.0, "tax_amount": 0.0}], created_at=datetime(2025, 1, 1, tzinfo=timezone.utc)), "source": "import"}
         await self.db.sales.insert_one(old_imp)
@@ -621,6 +673,12 @@ class ServerFiscalWiringTests(unittest.TestCase):
         self.assertIn('/fiscal/events', SERVER_SOURCE)
         self.assertIn('/fiscal/attestation', SERVER_SOURCE)
         self.assertIn('/fiscal/training-mode', SERVER_SOURCE)
+        self.assertIn('/fiscal/settings', SERVER_SOURCE)
+        self.assertIn('/fiscal/attestation-preview', SERVER_SOURCE)
+        self.assertIn('/users/{user_id}/fiscal/verify', SERVER_SOURCE)
+        self.assertIn('fiscal_incident', (ROOT / "backend" / "admin_alerts.py").read_text(encoding="utf-8"))
+        self.assertIn('run_scheduled_fiscal_closures_loop', SERVER_SOURCE)
+        self.assertIn('_schedule_fiscal_incident_alert(', SERVER_SOURCE)
 
         # Aucune suppression physique dans cancel_customer_payment
         cancel_start = SERVER_SOURCE.index("async def cancel_customer_payment(")

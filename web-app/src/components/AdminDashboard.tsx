@@ -409,6 +409,20 @@ export default function AdminDashboard() {
     const [privacyContent, setPrivacyContent] = useState('');
     const [cguUpdatedAt, setCguUpdatedAt] = useState<string | null>(null);
     const [privacyUpdatedAt, setPrivacyUpdatedAt] = useState<string | null>(null);
+    const [fiscalSettings, setFiscalSettings] = useState<any>(null);
+    const [fiscalEditorForm, setFiscalEditorForm] = useState({
+        editor_name: '',
+        editor_legal_form: '',
+        editor_siret: '',
+        editor_address: '',
+        signatory_name: '',
+        signatory_role: '',
+        software_version: '',
+    });
+    const [fiscalSaving, setFiscalSaving] = useState(false);
+    const [fiscalPreviewLoading, setFiscalPreviewLoading] = useState(false);
+    const [fiscalVerifyingUser, setFiscalVerifyingUser] = useState(false);
+    const [fiscalVerifyResult, setFiscalVerifyResult] = useState<{ userId: string; data: any } | null>(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -827,17 +841,42 @@ export default function AdminDashboard() {
         }
     };
 
+    const syncFiscalSettingsState = (data: any) => {
+        setFiscalSettings(data);
+        const cfg = data?.editor_config || {};
+        setFiscalEditorForm({
+            editor_name: cfg.editor_name || '',
+            editor_legal_form: cfg.editor_legal_form || '',
+            editor_siret: cfg.editor_siret || '',
+            editor_address: cfg.editor_address || '',
+            signatory_name: cfg.signatory_name || '',
+            signatory_role: cfg.signatory_role || '',
+            software_version: cfg.software_version || '',
+        });
+    };
+
     const loadLegalDocuments = async () => {
         setLegalLoading(true);
         try {
-            const [cguRes, privacyRes] = await Promise.all([
+            const [cguRes, privacyRes, fiscalRes] = await Promise.allSettled([
                 adminApi.getCGU('fr'),
                 adminApi.getPrivacy('fr'),
+                adminApi.getFiscalSettings(),
             ]);
-            setCguContent(cguRes.content || '');
-            setPrivacyContent(privacyRes.content || '');
-            setCguUpdatedAt(cguRes.updated_at || null);
-            setPrivacyUpdatedAt(privacyRes.updated_at || null);
+            if (cguRes.status === 'fulfilled') {
+                setCguContent(cguRes.value.content || '');
+                setCguUpdatedAt(cguRes.value.updated_at || null);
+            }
+            if (privacyRes.status === 'fulfilled') {
+                setPrivacyContent(privacyRes.value.content || '');
+                setPrivacyUpdatedAt(privacyRes.value.updated_at || null);
+            }
+            if (fiscalRes.status === 'fulfilled') {
+                syncFiscalSettingsState(fiscalRes.value);
+            }
+            if (cguRes.status === 'rejected' && privacyRes.status === 'rejected') {
+                showToast("Impossible de charger les documents juridiques.", 'error');
+            }
         } catch (err) {
             console.error('Legal documents load error', err);
             showToast("Impossible de charger les documents juridiques.", 'error');
@@ -1833,6 +1872,63 @@ export default function AdminDashboard() {
                                                 </button>
                                             )}
                                         </div>
+                                    </div>
+                                )}
+                                {detailData.fiscal_ledger && (
+                                    <div className="rounded-xl border border-white/10 bg-white/5 p-3 space-y-2.5">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <div className="text-[10px] uppercase tracking-widest text-slate-500">Registre fiscal des ventes</div>
+                                                <div className="mt-0.5 text-xs text-slate-400">
+                                                    {detailData.fiscal_ledger.signed_hmac ? 'Signature HMAC active' : 'Signature HMAC absente'}
+                                                    {' · '}
+                                                    {detailData.fiscal_ledger.stores?.length || 0} boutique(s)
+                                                </div>
+                                            </div>
+                                            <button
+                                                onClick={async () => {
+                                                    setFiscalVerifyingUser(true);
+                                                    try {
+                                                        const data = await adminApi.verifyUserFiscalLedger(detailUser.user_id);
+                                                        setFiscalVerifyResult({ userId: detailUser.user_id, data });
+                                                        showToast(data.ok ? 'Registre fiscal intact.' : 'Anomalie détectée dans le registre fiscal.', data.ok ? 'success' : 'error');
+                                                    } catch {
+                                                        showToast("Impossible de contrôler le registre fiscal.", 'error');
+                                                    } finally {
+                                                        setFiscalVerifyingUser(false);
+                                                    }
+                                                }}
+                                                disabled={fiscalVerifyingUser}
+                                                className="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold hover:bg-emerald-500/25 disabled:opacity-50 transition-all"
+                                            >
+                                                {fiscalVerifyingUser ? 'Contrôle...' : "Contrôler l'intégrité"}
+                                            </button>
+                                        </div>
+                                        {detailData.fiscal_ledger.stores?.length > 0 && (
+                                            <div className="space-y-1">
+                                                {detailData.fiscal_ledger.stores.map((fs: any) => (
+                                                    <div key={fs.store_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-slate-950/40 px-2.5 py-1.5 text-xs">
+                                                        <span className="text-white font-semibold truncate">
+                                                            {fs.store_name}
+                                                            {fs.country_code ? <span className="ml-1.5 text-[10px] text-slate-400">({fs.country_code})</span> : null}
+                                                        </span>
+                                                        <span className="text-slate-400">
+                                                            {fs.entries} inscr. · {fs.closures} clôture(s) · {fs.events} JET
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                        {fiscalVerifyResult && fiscalVerifyResult.userId === detailUser.user_id && (
+                                            <div className={`rounded-lg border px-2.5 py-2 text-xs ${fiscalVerifyResult.data.ok ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-rose-500/30 bg-rose-500/10 text-rose-200'}`}>
+                                                {fiscalVerifyResult.data.ok
+                                                    ? 'Toutes les boutiques contrôlées sont intègres.'
+                                                    : (fiscalVerifyResult.data.stores || [])
+                                                        .filter((st: any) => !st.ok)
+                                                        .map((st: any) => `${st.store_name} : ${st.problems?.length || 0} anomalie(s)`)
+                                                        .join(' · ')}
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                                 {detailData.stores?.length > 0 && (
@@ -4700,6 +4796,193 @@ export default function AdminDashboard() {
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 gap-8">
+                            <div className="glass-card p-8 border border-emerald-500/20">
+                                <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                                    <div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <h4 className="text-xl font-black text-white">Conformité Caisse &amp; Attestation Éditeur</h4>
+                                            <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-sky-300">
+                                                France · BOI-LETTRE-000242
+                                            </span>
+                                            {fiscalSettings && (
+                                                <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest ${fiscalSettings.signed_hmac ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/30 bg-rose-500/10 text-rose-300'}`}>
+                                                    {fiscalSettings.signed_hmac ? 'HMAC actif' : 'HMAC manquant'}
+                                                </span>
+                                            )}
+                                            {fiscalSettings && (
+                                                <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest ${(fiscalSettings.editor_config?.missing_editor_fields || []).length === 0 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-300'}`}>
+                                                    {(fiscalSettings.editor_config?.missing_editor_fields || []).length === 0
+                                                        ? 'Mentions complètes'
+                                                        : `${fiscalSettings.editor_config.missing_editor_fields.length} champ(s) manquant(s)`}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-400">
+                                            Ces mentions remplissent la partie Éditeur de l&apos;attestation individuelle de conformité fiscale (visible uniquement pour les commerces situés en France / DOM-TOM). Elles n&apos;apparaissent jamais sur les tickets ni sur les factures clients.
+                                        </p>
+                                        {fiscalSettings?.editor_config?.updated_at && (
+                                            <p className="mt-2 text-xs font-bold uppercase tracking-widest text-slate-500">
+                                                Dernière mise à jour : {formatAdminDate(fiscalSettings.editor_config.updated_at)}
+                                                {fiscalSettings.editor_config.updated_by ? ` · ${fiscalSettings.editor_config.updated_by}` : ''}
+                                            </p>
+                                        )}
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                        <button
+                                            type="button"
+                                            disabled={fiscalPreviewLoading}
+                                            onClick={async () => {
+                                                setFiscalPreviewLoading(true);
+                                                try {
+                                                    const html = await adminApi.previewFiscalAttestationHtml();
+                                                    const win = window.open('', '_blank', 'width=860,height=920');
+                                                    if (!win) {
+                                                        showToast("Autorisez l'ouverture de fenêtre pour afficher l'aperçu.", 'error');
+                                                        return;
+                                                    }
+                                                    win.document.write(html);
+                                                    win.document.close();
+                                                } catch {
+                                                    showToast("Impossible de générer l'aperçu de l'attestation.", 'error');
+                                                } finally {
+                                                    setFiscalPreviewLoading(false);
+                                                }
+                                            }}
+                                            className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-slate-200 hover:bg-white/10 disabled:opacity-50"
+                                        >
+                                            {fiscalPreviewLoading ? 'Ouverture...' : "Prévisualiser l'attestation"}
+                                        </button>
+                                        <Button
+                                            variant="primary"
+                                            size="md"
+                                            disabled={fiscalSaving}
+                                            onClick={async () => {
+                                                setFiscalSaving(true);
+                                                try {
+                                                    const updated = await adminApi.updateFiscalSettings(fiscalEditorForm);
+                                                    syncFiscalSettingsState(updated);
+                                                    showToast('Mentions légales éditeur enregistrées.');
+                                                } catch (err: any) {
+                                                    showToast(err?.message || "Impossible d'enregistrer les mentions éditeur.", 'error');
+                                                } finally {
+                                                    setFiscalSaving(false);
+                                                }
+                                            }}
+                                            className="text-xs uppercase tracking-widest"
+                                        >
+                                            {fiscalSaving ? 'Enregistrement...' : 'Enregistrer les mentions'}
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                {fiscalSettings && (
+                                    <div className="mt-5 grid grid-cols-2 sm:grid-cols-5 gap-3">
+                                        <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                                            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Boutiques</div>
+                                            <div className="mt-1 text-lg font-black text-white">{fiscalSettings.active_stores_count ?? 0}</div>
+                                        </div>
+                                        <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                                            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Inscriptions</div>
+                                            <div className="mt-1 text-lg font-black text-white">{fiscalSettings.total_entries ?? 0}</div>
+                                        </div>
+                                        <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                                            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Clôtures Z</div>
+                                            <div className="mt-1 text-lg font-black text-white">{fiscalSettings.total_closures ?? 0}</div>
+                                        </div>
+                                        <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                                            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Archives</div>
+                                            <div className="mt-1 text-lg font-black text-white">{fiscalSettings.total_archives ?? 0}</div>
+                                        </div>
+                                        <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                                            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Conservés 6 ans</div>
+                                            <div className="mt-1 text-lg font-black text-white">{fiscalSettings.retention_accounts_count ?? 0}</div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Raison sociale / Nom commercial</label>
+                                        <input
+                                            type="text"
+                                            value={fiscalEditorForm.editor_name}
+                                            onChange={(e) => setFiscalEditorForm((prev) => ({ ...prev, editor_name: e.target.value }))}
+                                            className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white outline-none focus:border-primary/40"
+                                            placeholder="Ex. Youssoupha Saer Ba (Stockman Pro)"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Forme juridique &amp; immatriculation</label>
+                                        <input
+                                            type="text"
+                                            value={fiscalEditorForm.editor_legal_form}
+                                            onChange={(e) => setFiscalEditorForm((prev) => ({ ...prev, editor_legal_form: e.target.value }))}
+                                            className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white outline-none focus:border-primary/40"
+                                            placeholder="Ex. Entreprise individuelle — RCS Compiègne 102 141 876"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-[11px] font-bold uppercase tracking-widest text-slate-400">SIRET (14 chiffres)</label>
+                                        <input
+                                            type="text"
+                                            value={fiscalEditorForm.editor_siret}
+                                            onChange={(e) => setFiscalEditorForm((prev) => ({ ...prev, editor_siret: e.target.value }))}
+                                            className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-mono text-white outline-none focus:border-primary/40"
+                                            placeholder="10214187600015"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Version du logiciel</label>
+                                        <input
+                                            type="text"
+                                            value={fiscalEditorForm.software_version}
+                                            onChange={(e) => setFiscalEditorForm((prev) => ({ ...prev, software_version: e.target.value }))}
+                                            className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white outline-none focus:border-primary/40"
+                                            placeholder="1.0.26"
+                                        />
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <label className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Adresse du siège</label>
+                                        <input
+                                            type="text"
+                                            value={fiscalEditorForm.editor_address}
+                                            onChange={(e) => setFiscalEditorForm((prev) => ({ ...prev, editor_address: e.target.value }))}
+                                            className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white outline-none focus:border-primary/40"
+                                            placeholder="19 Rue de Vez, 60800 Crépy-en-Valois, France"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Nom du signataire</label>
+                                        <input
+                                            type="text"
+                                            value={fiscalEditorForm.signatory_name}
+                                            onChange={(e) => setFiscalEditorForm((prev) => ({ ...prev, signatory_name: e.target.value }))}
+                                            className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white outline-none focus:border-primary/40"
+                                            placeholder="Youssoupha Saer Ba"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Fonction du signataire</label>
+                                        <input
+                                            type="text"
+                                            value={fiscalEditorForm.signatory_role}
+                                            onChange={(e) => setFiscalEditorForm((prev) => ({ ...prev, signatory_role: e.target.value }))}
+                                            className="mt-1.5 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white outline-none focus:border-primary/40"
+                                            placeholder="Fondateur / Entrepreneur individuel"
+                                        />
+                                    </div>
+                                </div>
+                                {fiscalSettings?.scheduler && (
+                                    <p className="mt-4 text-xs text-slate-400">
+                                        Tâche automatique clôtures &amp; archives :{' '}
+                                        <span className={fiscalSettings.scheduler.status === 'error' ? 'text-rose-300 font-bold' : 'text-emerald-300 font-bold'}>
+                                            {fiscalSettings.scheduler.status}
+                                        </span>
+                                        {fiscalSettings.scheduler.last_run ? ` · dernière exécution ${formatAdminDate(fiscalSettings.scheduler.last_run)}` : ''}
+                                    </p>
+                                )}
+                            </div>
+
                             <div className="glass-card p-8">
                                 <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                                     <div>

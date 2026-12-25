@@ -1237,7 +1237,7 @@ async def run_startup_migrations():
         # Commandes impayées expirées : annulation, stock libéré, commerçant et client prévenus.
         asyncio.create_task(supervised_loop("unpaid_order_expiry", lambda: expire_unpaid_ecommerce_orders(), 300))
         # Clôtures fiscales (y compris à zéro) et archivage annuel automatique.
-        asyncio.create_task(supervised_loop("fiscal_closures_and_archives", lambda: fiscal_ledger.run_scheduled_closures_and_archives(db), 3600))
+        asyncio.create_task(supervised_loop("fiscal_closures_and_archives", run_scheduled_fiscal_closures_loop, 3600))
     except Exception as e:
         logger.error(f"Migration error: {e}")
 
@@ -1530,6 +1530,17 @@ async def create_indexes_and_init():
                         "updated_at": datetime.now(timezone.utc)
                     })
                     logger.info("Privacy Policy initialized")
+
+                # Init mentions légales éditeur pour l'attestation fiscale (modifiables dans Admin → Légal)
+                exists_fiscal_editor = await db.system_configs.find_one({"config_id": fiscal_ledger.EDITOR_CONFIG_ID})
+                if not exists_fiscal_editor:
+                    await db.system_configs.insert_one({
+                        "config_id": fiscal_ledger.EDITOR_CONFIG_ID,
+                        **fiscal_ledger.DEFAULT_STOCKMAN_EDITOR_CONFIG,
+                        "updated_at": datetime.now(timezone.utc),
+                        "updated_by": "system_init",
+                    })
+                    logger.info("Fiscal editor config initialized")
 
                 # Run Migration in background
                 await run_startup_migrations()
@@ -13007,7 +13018,10 @@ async def admin_user_detail(user_id: str, admin: User = Depends(require_admin_ac
 
     user_doc = (await attach_admin_app_versions([user_doc]))[0]
 
-    stores = await db.stores.find({"user_id": user_id}, {"_id": 0, "store_id": 1, "name": 1, "created_at": 1}).to_list(20)
+    stores = await db.stores.find(
+        {"user_id": user_id},
+        {"_id": 0, "store_id": 1, "name": 1, "created_at": 1, "country_code": 1, "invoice_country_code": 1},
+    ).to_list(20)
 
     sales_agg = await db.sales.aggregate([
         {"$match": {"user_id": user_id}},
@@ -13074,6 +13088,7 @@ async def admin_user_detail(user_id: str, admin: User = Depends(require_admin_ac
         "admin_actions": admin_actions,
         "onboarding_guide": onboarding_guide.admin_view(user_doc),
         "modules": await admin_account_modules_view(user_doc),
+        "fiscal_ledger": await fiscal_ledger.admin_user_summary(db, user_id, stores),
     }
 
 
@@ -13714,6 +13729,72 @@ async def admin_set_account_modules(user_id: str, data: AdminAccountModulesReque
     if operation:
         await db.business_accounts.update_one({"account_id": account_doc["account_id"]}, operation)
     return await admin_account_modules_view(user_doc)
+
+
+@admin_router.get("/fiscal/settings")
+async def admin_get_fiscal_settings(admin: User = Depends(require_admin_access)):
+    """Mentions légales éditeur et indicateurs de santé du registre fiscal."""
+    overview = await fiscal_ledger.admin_overview(db)
+    return {
+        **overview,
+        "scheduler": background_tasks_status.get("fiscal_closures_and_archives"),
+    }
+
+
+@admin_router.put("/fiscal/settings")
+async def admin_update_fiscal_settings(body: dict = Body(...), admin: User = Depends(require_admin_access)):
+    """Met à jour les mentions légales éditeur affichées sur l'attestation BOI-LETTRE-000242."""
+    try:
+        await fiscal_ledger.save_editor_config(db, body, updated_by=admin.email or admin.user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    overview = await fiscal_ledger.admin_overview(db)
+    return {
+        **overview,
+        "scheduler": background_tasks_status.get("fiscal_closures_and_archives"),
+    }
+
+
+@admin_router.get("/fiscal/attestation-preview", response_class=HTMLResponse)
+async def admin_preview_fiscal_attestation(admin: User = Depends(require_admin_access)):
+    """Aperçu HTML de l'attestation BOI-LETTRE-000242 avec les mentions éditeur enregistrées."""
+    preview_data = await fiscal_ledger.build_attestation_data(
+        db,
+        admin.user_id,
+        None,
+        store_doc={"name": "Aperçu Superadmin — Boutique française (spécimen)", "address": "Adresse du commerçant (renseignée dans ses réglages)"},
+        owner_doc={"name": admin.name or admin.email or ""},
+        skip_verify=True,
+    )
+    return HTMLResponse(content=fiscal_ledger.render_attestation_html(preview_data))
+
+
+@admin_router.post("/users/{user_id}/fiscal/verify")
+async def admin_verify_user_fiscal_ledger(
+    user_id: str,
+    store_id: Optional[str] = Query(default=None),
+    admin: User = Depends(require_admin_access),
+):
+    """Contrôle d'intégrité à la demande depuis la fiche commerçant dans l'Admin."""
+    if not await db.users.find_one({"user_id": user_id}, {"_id": 0, "user_id": 1}):
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+    if store_id:
+        target_stores = await db.stores.find({"user_id": user_id, "store_id": store_id}, {"_id": 0, "store_id": 1, "name": 1}).to_list(1)
+        if not target_stores:
+            target_stores = [{"store_id": store_id, "name": store_id}]
+    else:
+        target_stores = await db.stores.find({"user_id": user_id}, {"_id": 0, "store_id": 1, "name": 1}).to_list(20)
+        if not target_stores:
+            target_stores = [{"store_id": fiscal_ledger.DEFAULT_STORE_ID, "name": "Boutique principale"}]
+    results = []
+    all_ok = True
+    for st in target_stores:
+        sid = fiscal_ledger.normalize_store_id(st.get("store_id"))
+        ver = await fiscal_ledger.verify(db, user_id, sid, record_check=False)
+        if not ver.get("ok"):
+            all_ok = False
+        results.append({"store_id": sid, "store_name": st.get("name") or sid, **ver})
+    return {"ok": all_ok, "stores": results}
 
 
 @admin_router.post("/users/{user_id}/onboarding-guide/relaunch")
@@ -23269,6 +23350,7 @@ async def create_customer_payment(
     except Exception as exc:
         await db.customer_payments.delete_one({"payment_id": payment.payment_id, "user_id": owner_id})
         logger.error("Fiscal ledger: debt payment %s not sealed: %s", payment.payment_id, exc)
+        _schedule_fiscal_incident_alert(owner_id, resolved_store_id, "debt_payment_seal_failed", f"Règlement de dette {payment.payment_id} bloqué ({exc}).", {"payment_id": payment.payment_id})
         raise HTTPException(
             status_code=503,
             detail="Échec du scellement fiscal : le règlement n'a pas été enregistré. Veuillez réessayer.",
@@ -23341,6 +23423,7 @@ async def cancel_customer_payment(
             {"$set": {"status": "completed"}, "$unset": {"cancelled_at": "", "cancelled_by_user_id": "", "cancellation_reason": ""}},
         )
         logger.error("Fiscal ledger: cancellation of debt payment %s failed: %s", payment_id, exc)
+        _schedule_fiscal_incident_alert(owner_id, pay_store_id, "debt_payment_cancel_failed", f"Annulation du règlement {payment_id} bloquée ({exc}).", {"payment_id": payment_id})
         raise HTTPException(
             status_code=503,
             detail="Échec du scellement fiscal : l'annulation du règlement n'a pas été appliquée.",
@@ -28524,6 +28607,7 @@ async def settle_ecommerce_credit(order: Dict[str, Any], user: User) -> None:
             {"$set": {"credit_payment_id": None}},
         )
         logger.error("Fiscal ledger: ecommerce debt payment %s not sealed: %s", payment_id, exc)
+        _schedule_fiscal_incident_alert(owner_id, order.get("store_id"), "ecom_debt_payment_seal_failed", f"Règlement e-commerce {payment_id} bloqué ({exc}).", {"payment_id": payment_id})
         raise HTTPException(
             status_code=503,
             detail="Échec du scellement fiscal du règlement E-commerce.",
@@ -28615,6 +28699,7 @@ async def convert_ecommerce_order_to_sale(order: Dict[str, Any], user: User) -> 
         except Exception as exc:
             await db.sales.delete_one({"sale_id": sale_id, "user_id": owner_id})
             logger.error("Fiscal ledger: ecommerce sale %s not sealed: %s", sale_id, exc)
+            _schedule_fiscal_incident_alert(owner_id, store_id, "ecom_sale_seal_failed", f"Vente e-commerce {sale_id} bloquée ({exc}).", {"sale_id": sale_id})
             raise ecommerce_sale.SaleError(503, "Échec du scellement fiscal : la vente E-commerce n'a pas été enregistrée.")
         await db.sales.update_one(
             {"sale_id": sale_id, "user_id": owner_id},
@@ -32163,6 +32248,7 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
         )
         await _apply_sale_customer_effects(owner_id, sale.get("customer_id"), customer_effects, multiplier=-1)
         logger.error("Fiscal ledger: finalize_order %s not sealed: %s", sale_id, exc)
+        _schedule_fiscal_incident_alert(owner_id, store_id, "finalize_order_seal_failed", f"Clôture addition {sale_id} bloquée ({exc}).", {"sale_id": sale_id})
         raise HTTPException(
             status_code=503,
             detail="Échec du scellement fiscal : la commande n'a pas été clôturée. Veuillez réessayer.",
@@ -32406,6 +32492,7 @@ async def cancel_sale(
             {"$set": {"status": "completed"}, "$unset": {"cancelled_at": "", "cancelled_by_user_id": "", "cancellation_reason": ""}},
         )
         logger.error("Fiscal ledger: cancellation %s not sealed: %s", sale_id, exc)
+        _schedule_fiscal_incident_alert(owner_id, store_id, "sale_cancel_seal_failed", f"Annulation vente {sale_id} bloquée ({exc}).", {"sale_id": sale_id})
         raise HTTPException(
             status_code=503,
             detail="Échec du scellement fiscal : l'annulation n'a pas été enregistrée.",
@@ -32682,6 +32769,7 @@ async def return_sale_items(
     except Exception as exc:
         await db.sales.replace_one({"sale_id": sale_id, "user_id": owner_id, "store_id": store_id}, sale_before)
         logger.error("Fiscal ledger: return on sale %s not sealed: %s", sale_id, exc)
+        _schedule_fiscal_incident_alert(owner_id, sale_store_id, "sale_return_seal_failed", f"Retour sur vente {sale_id} bloqué ({exc}).", {"sale_id": sale_id})
         raise HTTPException(
             status_code=503,
             detail="Échec du scellement fiscal : le retour n'a pas été enregistré. Veuillez réessayer.",
@@ -34533,8 +34621,8 @@ async def _enrich_sale_items_with_product_tax(
 # ---------------------------------------------------------------------------
 # Registre inaltérable des ventes et règlements (par boutique, bloquant)
 # ---------------------------------------------------------------------------
-async def _fiscal_ledger_timezone(owner_id: str, store_id: Optional[str] = None) -> str:
-    """Fuseau horaire de la boutique (ou du compte propriétaire) pour le registre fiscal."""
+async def _fiscal_country_code(owner_id: str, store_id: Optional[str] = None) -> Optional[str]:
+    """Code pays fiscal de la boutique (ou du compte propriétaire)."""
     if store_id and store_id != fiscal_ledger.DEFAULT_STORE_ID:
         store_doc = await db.stores.find_one(
             {"store_id": store_id, "user_id": owner_id},
@@ -34542,9 +34630,68 @@ async def _fiscal_ledger_timezone(owner_id: str, store_id: Optional[str] = None)
         ) or {}
         store_country = store_doc.get("invoice_country_code") or store_doc.get("country_code")
         if store_country:
-            return fiscal_ledger.timezone_for_country(store_country)
+            return str(store_country).strip().upper()
     owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0, "country_code": 1}) or {}
-    return fiscal_ledger.timezone_for_country(owner_doc.get("country_code"))
+    code = owner_doc.get("country_code")
+    return str(code).strip().upper() if code else None
+
+
+async def _fiscal_ledger_timezone(owner_id: str, store_id: Optional[str] = None) -> str:
+    """Fuseau horaire de la boutique (ou du compte propriétaire) pour le registre fiscal."""
+    return fiscal_ledger.timezone_for_country(await _fiscal_country_code(owner_id, store_id))
+
+
+def _schedule_fiscal_incident_alert(
+    owner_id: Optional[str],
+    store_id: Optional[str],
+    kind: str,
+    summary: str,
+    details: Optional[dict] = None,
+) -> None:
+    """Alerte silencieuse hors incident : prévient les admins si le registre bloque ou détecte une anomalie."""
+    async def _send() -> None:
+        try:
+            owner_label = ""
+            if owner_id:
+                owner_doc = await db.users.find_one(
+                    {"user_id": owner_id},
+                    {"_id": 0, "is_demo": 1, "demo_session_id": 1, "name": 1, "email": 1},
+                ) or {}
+                if owner_doc.get("is_demo") or owner_doc.get("demo_session_id"):
+                    return
+                owner_label = owner_doc.get("name") or owner_doc.get("email") or owner_id
+            title = "Incident registre fiscal"
+            prefix = f"{owner_label} ({store_id}) : " if owner_label else ""
+            await admin_alert_service.notify(
+                "fiscal_incident",
+                title,
+                f"{prefix}{summary}",
+                dedupe_key=f"fiscal:{owner_id or 'global'}:{store_id or 'none'}:{kind}:{datetime.now(timezone.utc).strftime('%Y-%m-%d-%H')}",
+                coalesce_key=f"fiscal:{owner_id or 'global'}:{kind}",
+                section="legal",
+                metadata={"owner_id": owner_id, "store_id": store_id, "kind": kind, **(details or {})},
+            )
+        except Exception as exc:
+            logger.warning("Fiscal incident alert dispatch failed: %s", exc)
+
+    try:
+        asyncio.create_task(_send())
+    except RuntimeError:
+        pass
+
+
+async def run_scheduled_fiscal_closures_loop() -> dict:
+    """Tâche planifiée horaire : clôtures (y compris à zéro) et archivage annuel automatique."""
+    res = await fiscal_ledger.run_scheduled_closures_and_archives(db)
+    if int(res.get("errors") or 0) > 0:
+        _schedule_fiscal_incident_alert(
+            None,
+            None,
+            "scheduler_error",
+            f"La tâche automatique de clôture/archivage a signalé {res['errors']} erreur(s).",
+            res,
+        )
+    return res
 
 
 def _resolve_fiscal_store_id(user: User, requested_store_id: Optional[str] = None) -> str:
@@ -34668,7 +34815,8 @@ async def fiscal_status(
     owner_id = get_owner_id(user)
     sid = _resolve_fiscal_store_id(user, store_id)
     await fiscal_ledger.ensure_closures(db, owner_id, sid)
-    return await fiscal_ledger.status(db, owner_id, sid)
+    country_code = await _fiscal_country_code(owner_id, sid)
+    return await fiscal_ledger.status(db, owner_id, sid, country_code=country_code)
 
 
 @api_router.post("/fiscal/verify")
@@ -34679,7 +34827,16 @@ async def fiscal_verify(
     """Contrôle le registre, les retours, les dettes, les clôtures et le JET de la boutique."""
     owner_id = get_owner_id(user)
     sid = _resolve_fiscal_store_id(user, store_id)
-    return await fiscal_ledger.verify(db, owner_id, sid, actor_id=user.user_id)
+    result = await fiscal_ledger.verify(db, owner_id, sid, actor_id=user.user_id)
+    if not result.get("ok"):
+        _schedule_fiscal_incident_alert(
+            owner_id,
+            sid,
+            "integrity_anomaly",
+            f"Vérification d'intégrité en anomalie : {len(result.get('problems') or [])} problème(s) détecté(s).",
+            {"problems_count": len(result.get("problems") or [])},
+        )
+    return result
 
 
 @api_router.get("/fiscal/closures")
@@ -35191,6 +35348,7 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
                 except Exception:
                     logger.error("Rollback inventory failed for product %s after fiscal error", si.product_id)
             logger.error("Fiscal ledger: sale %s not sealed: %s", sale.sale_id, exc)
+            _schedule_fiscal_incident_alert(owner_id, store_id, "sale_seal_failed", f"Vente {sale.sale_id} bloquée ({exc}).", {"sale_id": sale.sale_id})
             raise HTTPException(
                 status_code=503,
                 detail="Échec du scellement fiscal : la vente n'a pas été enregistrée. Veuillez réessayer.",

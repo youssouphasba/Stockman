@@ -185,15 +185,17 @@ export default function FiscalLedgerPanel({
             ? <ActivityIndicator color="#fff" />
             : <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{t('fiscal.verify', "Vérifier l'intégrité")}</Text>}
         </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => void shareAttestation()}
-          disabled={sharingAttestation}
-          style={{ paddingHorizontal: 14, borderRadius: 12, paddingVertical: 10, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, justifyContent: 'center', alignItems: 'center' }}
-        >
-          {sharingAttestation
-            ? <ActivityIndicator color={colors.primary} size="small" />
-            : <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>Attestation</Text>}
-        </TouchableOpacity>
+        {Boolean(status?.attestation_applicable) && (
+          <TouchableOpacity
+            onPress={() => void shareAttestation()}
+            disabled={sharingAttestation}
+            style={{ paddingHorizontal: 14, borderRadius: 12, paddingVertical: 10, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, justifyContent: 'center', alignItems: 'center' }}
+          >
+            {sharingAttestation
+              ? <ActivityIndicator color={colors.primary} size="small" />
+              : <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>Attestation</Text>}
+          </TouchableOpacity>
+        )}
       </View>
 
       {verification && (
