@@ -1,12 +1,12 @@
 ﻿import React, { useState } from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet, Linking, Platform, ActivityIndicator } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, StyleSheet, Linking, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import Constants from 'expo-constants';
 import { Spacing, BorderRadius, FontSize } from '../constants/theme';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
-import { API_URL, Sale, Store } from '../services/api';
+import { API_URL, Sale, Store, sales as salesApi } from '../services/api';
 import { generateSalePdf } from '../utils/pdfReports';
 import { useAuth } from '../contexts/AuthContext';
 import GuideTarget from '../onboarding/GuideTarget';
@@ -28,6 +28,7 @@ export default function DigitalReceiptModal({ visible, onClose, sale, store }: D
 
     if (!sale) return null;
 
+    const isTraining = Boolean((sale as any).is_training || sale.status === 'training');
     const isOfflineReceipt = Boolean((sale as any).is_offline || (sale as any).offline_pending || !sale.public_receipt_token);
     const receiptBaseUrl = String(Constants.expoConfig?.extra?.apiUrl || API_URL || '').replace(/\/+$/, '');
     const receiptUrl = sale.public_receipt_token && receiptBaseUrl
@@ -38,7 +39,25 @@ export default function DigitalReceiptModal({ visible, onClose, sale, store }: D
         if (!sale || !store) return;
         setSharing(true);
         try {
-            await generateSalePdf(sale, store, user?.currency);
+            let duplicateNumber: number | undefined;
+            let fiscalSeq: number | undefined = (sale as any).fiscal_seq ?? undefined;
+            let fiscalHashShort: string | undefined = (sale as any).fiscal_hash ? String((sale as any).fiscal_hash).slice(0, 12) : undefined;
+            if (!isOfflineReceipt && sale.sale_id && !sale.sale_id.startsWith('offline')) {
+                try {
+                    const meta = await salesApi.recordReceiptPrint(sale.sale_id);
+                    if (meta?.is_duplicate) duplicateNumber = meta.duplicate_number;
+                    if (meta?.fiscal_seq) fiscalSeq = meta.fiscal_seq;
+                    if (meta?.fiscal_hash_short) fiscalHashShort = meta.fiscal_hash_short;
+                } catch {
+                    // Hors ligne : repli sur le compteur déjà connu sur l'appareil.
+                }
+            }
+            await generateSalePdf(sale, store, user?.currency, {
+                duplicateNumber,
+                fiscalSeq,
+                fiscalHashShort,
+                isTraining,
+            });
         } catch (error) {
             console.error('Error sharing PDF:', error);
         } finally {
@@ -64,8 +83,10 @@ export default function DigitalReceiptModal({ visible, onClose, sale, store }: D
             <KeyboardOverlay style={styles.modalOverlay}>
                 <View style={[styles.modalContent, { backgroundColor: colors.bgMid, borderColor: colors.glassBorder }]}>
                     <View style={styles.modalHeader}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                            <Text style={[styles.modalTitle, { color: colors.text }]}>{t('modals.receipt')}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                            <Text style={[styles.modalTitle, { color: colors.text }]}>
+                                {isTraining ? 'Ticket factice — Formation' : t('modals.receipt')}
+                            </Text>
                             {Boolean(sale?.daily_order_number) && (
                                 <View style={{ backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}>
                                     <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>
@@ -78,6 +99,21 @@ export default function DigitalReceiptModal({ visible, onClose, sale, store }: D
                             <Ionicons name="close" size={24} color={colors.text} />
                         </TouchableOpacity>
                     </View>
+
+                    {isTraining && (
+                        <View style={{ width: '100%', padding: 8, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.danger, backgroundColor: colors.danger + '18', marginBottom: Spacing.sm }}>
+                            <Text style={{ color: colors.danger, fontSize: 11, fontWeight: '800', textAlign: 'center' }}>
+                                TICKET FACTICE — MODE FORMATION (HORS COMPTABILITÉ)
+                            </Text>
+                        </View>
+                    )}
+
+                    {(sale as any).fiscal_seq ? (
+                        <Text style={{ fontSize: 11, color: colors.textMuted, marginBottom: Spacing.xs }}>
+                            N° fiscal #{(sale as any).fiscal_seq}
+                            {(sale as any).fiscal_hash ? ` · Empreinte ${String((sale as any).fiscal_hash).slice(0, 12)}` : ''}
+                        </Text>
+                    ) : null}
 
                     <Text style={[styles.receiptSubtitle, { color: colors.textSecondary }]}>
                         {isOfflineReceipt
@@ -163,7 +199,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: Spacing.lg,
+        marginBottom: Spacing.md,
     },
     modalTitle: {
         fontSize: FontSize.lg,
@@ -234,4 +270,3 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
 });
-

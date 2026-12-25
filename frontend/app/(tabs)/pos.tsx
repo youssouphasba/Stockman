@@ -30,6 +30,7 @@ import KeyboardAwareModal from '../../components/KeyboardAwareModal';
 import {
     products as productsApi,
     sales as salesApi,
+    fiscal as fiscalApi,
     customers as customersApi,
     stores as storesApi,
     ai as aiApi,
@@ -174,6 +175,7 @@ function POSWorkspace() {
     const [customerSearch, setCustomerSearch] = useState('');
     const [showCustomerPickerModal, setShowCustomerPickerModal] = useState(false);
     const [checkoutLoading, setCheckoutLoading] = useState(false);
+    const [trainingMode, setTrainingMode] = useState(false);
     const [isScannerVisible, setIsScannerVisible] = useState(false);
     const [continuousScan, setContinuousScan] = useState(false);
     const [showProductList, setShowProductList] = useState(!isMobile); // Hidden by default on mobile
@@ -1366,6 +1368,7 @@ function POSWorkspace() {
                     kitchen_sent: sendDirectToKitchen || undefined,
                     manager_pin: discountManagerPin.trim() || undefined,
                     total_amount: calculateGrandTotal(),
+                    is_training: Boolean(trainingMode || (guide?.running && guide?.step?.id === 'pos_pay')),
                 });
 
             const nowIso = new Date().toISOString();
@@ -2296,7 +2299,34 @@ function POSWorkspace() {
                 </View>
             )}
 
+            {trainingMode && (
+                <View style={{ marginHorizontal: Spacing.md, marginBottom: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.danger, backgroundColor: colors.danger + '18' }}>
+                    <Text style={{ color: colors.danger, fontSize: 11, fontWeight: '800', textAlign: 'center' }}>
+                        MODE FORMATION — TICKETS FACTICES (HORS COMPTABILITÉ)
+                    </Text>
+                </View>
+            )}
             <View style={styles.totalRow}>
+                <TouchableOpacity
+                    onPress={() => {
+                        const next = !trainingMode;
+                        setTrainingMode(next);
+                        void fiscalApi.setTrainingMode(next).catch(() => {});
+                    }}
+                    style={{
+                        marginRight: 8,
+                        paddingHorizontal: 8,
+                        paddingVertical: 5,
+                        borderRadius: 8,
+                        borderWidth: 1,
+                        borderColor: trainingMode ? colors.danger : colors.divider,
+                        backgroundColor: trainingMode ? colors.danger + '22' : colors.glass,
+                    }}
+                >
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: trainingMode ? colors.danger : colors.textMuted }}>
+                        {trainingMode ? 'Formation ON' : 'Formation'}
+                    </Text>
+                </TouchableOpacity>
                 <Text style={styles.totalLabel}>{taxSettingsStatus === 'ready' && effectiveTaxEnabled ? 'TTC' : t('pos.total')}</Text>
                 <Text style={styles.totalAmount}>{taxSettingsStatus !== 'ready' && cart.length > 0 ? '—' : formatUserCurrency(restaurantMode ? calculateGrandTotal() : (taxMode === 'ht' && effectiveTaxEnabled ? total + calculateTaxAmount() : total), user)}</Text>
                 <TouchableOpacity

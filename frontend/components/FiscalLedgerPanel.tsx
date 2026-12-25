@@ -17,37 +17,75 @@ const PAYMENT_LABELS: Record<string, string> = {
   card: 'Carte',
   transfer: 'Virement',
   credit: 'À crédit',
+  online: 'En ligne',
+  stripe: 'Stripe',
+  bank: 'Banque',
+  check: 'Chèque',
+  cheque: 'Chèque',
 };
 
-// Registre inaltérable des ventes (commerces) : état, vérification, clôtures et archives.
-export default function FiscalLedgerPanel({ formatCurrency }: { formatCurrency: (value: number) => string }) {
+// Registre inaltérable des ventes et règlements (par boutique) :
+// état, vérification, clôtures (y compris à zéro), JET, archives et attestation BOI-LETTRE-000242.
+export default function FiscalLedgerPanel({
+  formatCurrency,
+  storeId,
+}: {
+  formatCurrency: (value: number) => string;
+  storeId?: string;
+}) {
   const { t } = useTranslation();
   const { colors, glassStyle } = useTheme();
   const [available, setAvailable] = useState(true);
   const [status, setStatus] = useState<any>(null);
   const [periodType, setPeriodType] = useState<PeriodType>('day');
   const [closures, setClosures] = useState<any[]>([]);
+  const [events, setEvents] = useState<any[]>([]);
+  const [showEvents, setShowEvents] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verification, setVerification] = useState<any>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [sharingAttestation, setSharingAttestation] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [nextStatus, nextClosures] = await Promise.all([fiscal.status(), fiscal.closures(periodType)]);
+      const [nextStatus, nextClosures] = await Promise.all([
+        fiscal.status(storeId),
+        fiscal.closures(periodType, storeId),
+      ]);
       setStatus(nextStatus);
       setClosures(nextClosures?.closures || []);
+      if (showEvents) {
+        const res = await fiscal.events(storeId, 50);
+        setEvents(res?.events || []);
+      }
     } catch (err: any) {
-      // Restauration : le registre ne s'applique pas, le bloc n'est pas affiché.
       if (err?.status === 404 || err?.status === 403) setAvailable(false);
     }
-  }, [periodType]);
+  }, [periodType, showEvents, storeId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const toggleEvents = async () => {
+    const next = !showEvents;
+    setShowEvents(next);
+    if (next) {
+      try {
+        const res = await fiscal.events(storeId, 50);
+        setEvents(res?.events || []);
+      } catch {
+        Alert.alert(t('common.error'), t('fiscal.events_error', "Impossible de charger le journal d'événements."));
+      }
+    }
+  };
 
   const runVerification = async () => {
     setVerifying(true);
     try {
-      setVerification(await fiscal.verify());
+      setVerification(await fiscal.verify(storeId));
+      if (showEvents) {
+        const res = await fiscal.events(storeId, 50);
+        setEvents(res?.events || []);
+      }
     } catch {
       Alert.alert(t('common.error'), t('fiscal.load_error', 'Impossible de charger le registre.'));
     } finally {
@@ -59,7 +97,7 @@ export default function FiscalLedgerPanel({ formatCurrency }: { formatCurrency: 
     const key = `${closure.period_type}-${closure.period_key}`;
     setDownloading(key);
     try {
-      const archive = await fiscal.archive(closure.period_type, closure.period_key);
+      const archive = await fiscal.archive(closure.period_type, closure.period_key, storeId);
       const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
       const fileUri = `${baseDir}registre-ventes-${key}.json`;
       await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(archive, null, 2), { encoding: FileSystem.EncodingType.UTF8 });
@@ -70,6 +108,23 @@ export default function FiscalLedgerPanel({ formatCurrency }: { formatCurrency: 
       Alert.alert(t('common.error'), t('fiscal.download_error', "Impossible de télécharger l'archive."));
     } finally {
       setDownloading(null);
+    }
+  };
+
+  const shareAttestation = async () => {
+    setSharingAttestation(true);
+    try {
+      const html = await fiscal.attestationHtml(storeId);
+      const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+      const fileUri = `${baseDir}attestation-fiscale-stockman.html`;
+      await FileSystem.writeAsStringAsync(fileUri, html, { encoding: FileSystem.EncodingType.UTF8 });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(fileUri, { mimeType: 'text/html', UTI: 'public.html' });
+      }
+    } catch {
+      Alert.alert(t('common.error'), t('fiscal.attestation_error', "Impossible de générer l'attestation fiscale."));
+    } finally {
+      setSharingAttestation(false);
     }
   };
 
@@ -87,20 +142,32 @@ export default function FiscalLedgerPanel({ formatCurrency }: { formatCurrency: 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
         <Ionicons name="shield-checkmark-outline" size={20} color={colors.success} />
         <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text, flex: 1 }}>{t('fiscal.title', 'Registre des ventes')}</Text>
+        {status && (
+          <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: status.signed ? colors.success + '20' : colors.warning + '20' }}>
+            <Text style={{ fontSize: 10, fontWeight: '800', color: status.signed ? colors.success : colors.warning }}>
+              {status.signed ? 'Signé HMAC' : 'Non signé'}
+            </Text>
+          </View>
+        )}
       </View>
       <Text style={[muted, { marginBottom: 12 }]}>
-        {t('fiscal.subtitle', 'Chaque vente et chaque annulation sont inscrites de façon inaltérable : numérotées, chaînées entre elles et clôturées chaque jour, mois et année.')}
+        {t('fiscal.subtitle', 'Chaque vente, retour, annulation et règlement de dette est scellé par boutique : numérotation continue, chaînage, clôtures (y compris à zéro) et journal technique (JET).')}
       </Text>
 
       {status && (
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-          <View style={{ flex: 1, backgroundColor: colors.glass, borderRadius: 12, padding: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          <View style={{ flex: 1, minWidth: 100, backgroundColor: colors.glass, borderRadius: 12, padding: 10 }}>
             <Text style={muted}>{t('fiscal.entries', 'Inscriptions')}</Text>
             <Text style={{ fontSize: 18, fontWeight: '900', color: colors.text }}>{status.entries}</Text>
+            <Text style={muted}>{status.events || 0} JET</Text>
           </View>
-          <View style={{ flex: 1, backgroundColor: colors.glass, borderRadius: 12, padding: 10 }}>
-            <Text style={muted}>{t('fiscal.cumulative', 'Total cumulé')}</Text>
-            <Text style={{ fontSize: 15, fontWeight: '900', color: colors.text }} numberOfLines={1}>{formatCurrency(status.cumulative_total || 0)}</Text>
+          <View style={{ flex: 1, minWidth: 110, backgroundColor: colors.glass, borderRadius: 12, padding: 10 }}>
+            <Text style={muted}>{t('fiscal.cumulative', 'CA cumulé')}</Text>
+            <Text style={{ fontSize: 14, fontWeight: '900', color: colors.text }} numberOfLines={1}>{formatCurrency(status.cumulative_total || 0)}</Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 110, backgroundColor: colors.glass, borderRadius: 12, padding: 10 }}>
+            <Text style={muted}>{t('fiscal.cumulative_debt', 'Dettes réglées')}</Text>
+            <Text style={{ fontSize: 14, fontWeight: '900', color: colors.text }} numberOfLines={1}>{formatCurrency(status.cumulative_debt_payments || 0)}</Text>
           </View>
         </View>
       )}
@@ -108,15 +175,26 @@ export default function FiscalLedgerPanel({ formatCurrency }: { formatCurrency: 
         <Text style={[muted, { marginBottom: 12 }]}>{t('fiscal.not_started', 'Le registre démarre à la prochaine vente.')}</Text>
       )}
 
-      <TouchableOpacity
-        onPress={() => void runVerification()}
-        disabled={verifying}
-        style={{ backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 10, alignItems: 'center', opacity: verifying ? 0.6 : 1 }}
-      >
-        {verifying
-          ? <ActivityIndicator color="#fff" />
-          : <Text style={{ color: '#fff', fontWeight: '800' }}>{t('fiscal.verify', "Vérifier l'intégrité")}</Text>}
-      </TouchableOpacity>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <TouchableOpacity
+          onPress={() => void runVerification()}
+          disabled={verifying}
+          style={{ flex: 1, backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 10, alignItems: 'center', opacity: verifying ? 0.6 : 1 }}
+        >
+          {verifying
+            ? <ActivityIndicator color="#fff" />
+            : <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{t('fiscal.verify', "Vérifier l'intégrité")}</Text>}
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => void shareAttestation()}
+          disabled={sharingAttestation}
+          style={{ paddingHorizontal: 14, borderRadius: 12, paddingVertical: 10, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, justifyContent: 'center', alignItems: 'center' }}
+        >
+          {sharingAttestation
+            ? <ActivityIndicator color={colors.primary} size="small" />
+            : <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>Attestation</Text>}
+        </TouchableOpacity>
+      </View>
 
       {verification && (
         <View style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: verification.ok ? colors.success : colors.danger }}>
@@ -156,18 +234,37 @@ export default function FiscalLedgerPanel({ formatCurrency }: { formatCurrency: 
         const methods = Object.entries(closure.totals?.by_payment_method || {})
           .map(([method, amount]) => `${t(`fiscal_ledger.payment_${method}`, PAYMENT_LABELS[method] || method)} ${formatCurrency(Number(amount) || 0)}`)
           .join(' · ');
+        const taxBuckets = (Object.values(closure.totals?.by_tax_rate || {}) as any[])
+          .map((b) => `TVA ${Number(b.rate || 0)}% : ${formatCurrency(Number(b.tax_amount) || 0)}`)
+          .join(' · ');
+        const hasDebt = ((closure.totals?.debt_payments_count || 0) + (closure.totals?.debt_payments_cancelled_count || 0)) > 0;
         return (
           <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.divider }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>{closure.period_key}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>{closure.period_key}</Text>
+                {closure.zero_activity && (
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, backgroundColor: colors.glass, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                    Sans vente (0)
+                  </Text>
+                )}
+              </View>
               <Text style={muted}>
                 {t('fiscal.sales_count', 'Ventes : {{count}}', { count: closure.totals?.sales_count || 0 })}
+                {' · '}
+                {t('fiscal.returns_count', 'Retours : {{count}}', { count: closure.totals?.returns_count || 0 })}
                 {' · '}
                 {t('fiscal.cancellations', 'Annulations : {{count}}', { count: closure.totals?.cancellations_count || 0 })}
                 {' · '}
                 {t('fiscal.tax', 'TVA')} {formatCurrency(closure.totals?.tax_total || 0)}
               </Text>
+              {taxBuckets ? <Text style={[muted, { color: colors.info }]} numberOfLines={2}>{taxBuckets}</Text> : null}
               {methods ? <Text style={muted} numberOfLines={2}>{methods}</Text> : null}
+              {hasDebt ? (
+                <Text style={[muted, { color: colors.success }]}>
+                  Règlements dettes : {formatCurrency(Number(closure.totals?.debt_payments_net_total) || 0)}
+                </Text>
+              ) : null}
             </View>
             <View style={{ alignItems: 'flex-end', gap: 4 }}>
               <Text style={{ fontSize: 14, fontWeight: '900', color: colors.text }}>{formatCurrency(closure.totals?.net_total || 0)}</Text>
@@ -181,6 +278,27 @@ export default function FiscalLedgerPanel({ formatCurrency }: { formatCurrency: 
           </View>
         );
       })}
+
+      <TouchableOpacity onPress={() => void toggleEvents()} style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Ionicons name="receipt-outline" size={15} color={colors.primary} />
+        <Text style={{ fontSize: 12, fontWeight: '800', color: colors.primary }}>
+          {showEvents ? "Masquer le journal d'événements (JET)" : "Afficher le journal d'événements (JET)"}
+        </Text>
+      </TouchableOpacity>
+      {showEvents && (
+        <View style={{ marginTop: 8, borderRadius: 10, borderWidth: 1, borderColor: colors.divider, padding: 10, gap: 6 }}>
+          {events.length === 0 ? (
+            <Text style={muted}>Aucun événement technique enregistré pour l'instant.</Text>
+          ) : events.slice(0, 30).map((ev) => (
+            <View key={ev.seq} style={{ borderBottomWidth: 1, borderBottomColor: colors.divider, paddingBottom: 6 }}>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text }}>
+                #{ev.seq} · {ev.event_code}
+              </Text>
+              <Text style={muted}>{ev.description}</Text>
+            </View>
+          ))}
+        </View>
+      )}
     </View>
   );
 }

@@ -1363,7 +1363,25 @@ function AccountingWorkspace() {
 
     const generateReceiptPdf = async (sale: AccountingSaleHistoryItem) => {
         if (!currentStore) return;
-        await generateSalePdf(sale as unknown as Sale, currentStore, user?.currency);
+        let duplicateNumber: number | undefined;
+        let fiscalSeq: number | undefined = (sale as any).fiscal_seq ?? undefined;
+        let fiscalHashShort: string | undefined = (sale as any).fiscal_hash ? String((sale as any).fiscal_hash).slice(0, 12) : undefined;
+        if (sale.sale_id && !sale.sale_id.startsWith('offline')) {
+            try {
+                const meta = await salesApi.recordReceiptPrint(sale.sale_id);
+                if (meta?.is_duplicate) duplicateNumber = meta.duplicate_number;
+                if (meta?.fiscal_seq) fiscalSeq = meta.fiscal_seq;
+                if (meta?.fiscal_hash_short) fiscalHashShort = meta.fiscal_hash_short;
+            } catch {
+                // Hors ligne : on imprime avec les informations déjà présentes sur l'appareil.
+            }
+        }
+        await generateSalePdf(sale as unknown as Sale, currentStore, user?.currency, {
+            duplicateNumber,
+            fiscalSeq,
+            fiscalHashShort,
+            isTraining: Boolean((sale as any).is_training || sale.status === 'training'),
+        });
     };
 
     const handleShareWhatsApp = () => {
@@ -2269,7 +2287,7 @@ function AccountingWorkspace() {
                             )}
                         </View>
 
-                        <FiscalLedgerPanel formatCurrency={formatCurrency} />
+                        <FiscalLedgerPanel formatCurrency={formatCurrency} storeId={currentStore?.store_id} />
 
                         <View style={{ height: Spacing.xxl }} />
                     </ScrollView >

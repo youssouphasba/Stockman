@@ -266,6 +266,10 @@ if not SECRET_KEY:
     import warnings
     warnings.warn("⚠️  JWT_SECRET non défini ! Utilisation d'une clé aléatoire (tokens invalidés au redémarrage). Définissez JWT_SECRET en production.", stacklevel=2)
     SECRET_KEY = _default_secret
+
+if IS_PROD and not (os.environ.get("FISCAL_LEDGER_SECRET") or "").strip():
+    logger.critical("❌ FISCAL_LEDGER_SECRET IS REQUIRED IN PRODUCTION!")
+    raise RuntimeError("FISCAL_LEDGER_SECRET environment variable is not set. This is required in production.")
 ALGORITHM = "HS256"
 
 import re as _re
@@ -1232,6 +1236,8 @@ async def run_startup_migrations():
         asyncio.create_task(supervised_loop("abandoned_carts", dispatch_abandoned_cart_reminders, 3600))
         # Commandes impayées expirées : annulation, stock libéré, commerçant et client prévenus.
         asyncio.create_task(supervised_loop("unpaid_order_expiry", lambda: expire_unpaid_ecommerce_orders(), 300))
+        # Clôtures fiscales (y compris à zéro) et archivage annuel automatique.
+        asyncio.create_task(supervised_loop("fiscal_closures_and_archives", lambda: fiscal_ledger.run_scheduled_closures_and_archives(db), 3600))
     except Exception as e:
         logger.error(f"Migration error: {e}")
 
@@ -2516,8 +2522,17 @@ class PublicReceipt(BaseModel):
     sale_id: str
     items: List[PublicReceiptItem]
     total_amount: float
+    subtotal_ht: float = 0.0
+    tax_total: float = 0.0
+    tax_mode: str = "ttc"
+    tax_breakdown: List[Dict[str, Any]] = Field(default_factory=list)
     payment_method: str
     created_at: datetime
+    offline_occurred_at: Optional[datetime] = None
+    fiscal_seq: Optional[int] = None
+    fiscal_hash_short: Optional[str] = None
+    is_training: bool = False
+    receipt_print_count: int = 0
     store_name: str
     store_address: Optional[str] = None
     receipt_footer: Optional[str] = None
@@ -2573,12 +2588,29 @@ async def get_public_receipt(public_token: str):
         ) for item in sale["items"]
     ]
 
+    _breakdown_map = fiscal_ledger.compute_tax_breakdown(
+        sale.get("items") or [],
+        tax_mode=str(sale.get("tax_mode") or "ttc"),
+        discount_amount=float(sale.get("discount_amount") or 0.0),
+        total_ttc=float(sale.get("total_amount") or 0.0),
+        tax_total=float(sale.get("tax_total") or 0.0),
+    )
+    _fiscal_hash = sale.get("fiscal_hash")
     return PublicReceipt(
         sale_id=sale["sale_id"],
         items=items,
         total_amount=sale["total_amount"],
+        subtotal_ht=float(sale.get("subtotal_ht") or 0.0),
+        tax_total=float(sale.get("tax_total") or 0.0),
+        tax_mode=str(sale.get("tax_mode") or "ttc"),
+        tax_breakdown=list(_breakdown_map.values()),
         payment_method=sale["payment_method"],
         created_at=sale["created_at"],
+        offline_occurred_at=sale.get("offline_occurred_at"),
+        fiscal_seq=sale.get("fiscal_seq"),
+        fiscal_hash_short=str(_fiscal_hash)[:12] if _fiscal_hash else None,
+        is_training=bool(sale.get("is_training") or sale.get("status") == "training"),
+        receipt_print_count=int(sale.get("receipt_print_count") or 0),
         store_name=store_name,
         store_address=store_address,
         receipt_footer=receipt_footer
@@ -4597,6 +4629,36 @@ async def view_public_receipt_page(public_token: str, download: bool = Query(Fal
             return str(value)
 
     created_label = receipt.created_at.astimezone(timezone.utc).strftime("%d/%m/%Y %H:%M UTC") if receipt.created_at else ""
+    offline_label = receipt.offline_occurred_at.astimezone(timezone.utc).strftime("%d/%m/%Y %H:%M UTC") if receipt.offline_occurred_at else ""
+    training_banner_html = (
+        '<div style="margin:12px 0;padding:10px;border:2px dashed #dc2626;background:#fef2f2;color:#991b1b;font-weight:800;text-align:center;border-radius:10px;">'
+        'TICKET FACTICE — MODE FORMATION (HORS COMPTABILITÉ)</div>'
+        if receipt.is_training else ""
+    )
+    fiscal_meta_parts = []
+    if receipt.fiscal_seq:
+        fiscal_meta_parts.append(f"N° fiscal : #{receipt.fiscal_seq}")
+    if receipt.fiscal_hash_short:
+        fiscal_meta_parts.append(f"Empreinte : {escape(receipt.fiscal_hash_short)}")
+    if offline_label:
+        fiscal_meta_parts.append(f"Encaissé hors ligne : {escape(offline_label)}")
+    if receipt.receipt_print_count >= 2:
+        fiscal_meta_parts.append(f"DUPLICATA N° {receipt.receipt_print_count - 1}")
+    fiscal_meta_html = ("<br />" + " · ".join(fiscal_meta_parts)) if fiscal_meta_parts else ""
+    tax_rows_html = ""
+    if receipt.tax_total > 0 and receipt.tax_breakdown:
+        tax_lines = "".join(
+            f'<div style="display:flex;justify-content:space-between;font-size:13px;color:#4b5563;margin:4px 0;">'
+            f'<span>TVA {row.get("rate", 0):g} % (base HT {fmt_amount(row.get("base_ht", 0))})</span>'
+            f'<span>{fmt_amount(row.get("tax_amount", 0))}</span></div>'
+            for row in receipt.tax_breakdown
+        )
+        tax_rows_html = (
+            f'<div style="margin:8px 0 12px;padding:10px 14px;background:#f8fafc;border-radius:10px;">'
+            f'<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:4px;">'
+            f'<span>Total HT</span><span>{fmt_amount(receipt.subtotal_ht)}</span></div>'
+            f'{tax_lines}</div>'
+        )
     items_html = "".join(
         f"""
         <tr>
@@ -4632,14 +4694,16 @@ async def view_public_receipt_page(public_token: str, download: bool = Query(Fal
 <body>
     <div class="card">
         <div class="eyebrow">Reçu numérique</div>
+        {training_banner_html}
         <h1>{escape(receipt.store_name)}</h1>
         <div class="meta">
             {escape(receipt.store_address or "")}<br />
             Référence vente : {escape(receipt.sale_id)}<br />
             Date : {escape(created_label)}<br />
-            Paiement : {escape(receipt.payment_method)}
+            Paiement : {escape(receipt.payment_method)}{fiscal_meta_html}
         </div>
-        <div class="total"><span>Total</span><span>{fmt_amount(receipt.total_amount)}</span></div>
+        {tax_rows_html}
+        <div class="total"><span>Total TTC</span><span>{fmt_amount(receipt.total_amount)}</span></div>
         <table>
             <thead>
                 <tr>
@@ -4792,16 +4856,18 @@ async def view_public_receipt_page(public_token: str, download: bool = Query(Fal
             <div class="wrap">
                 <div class="card">
                     <div class="eyebrow">Reçu numérique</div>
+                    {training_banner_html}
                     <h1>{escape(receipt.store_name)}</h1>
                     <div class="meta">
                         {escape(receipt.store_address or "")}<br />
                         Référence vente : {escape(receipt.sale_id)}<br />
                         Date : {escape(created_label)}<br />
-                        Paiement : {escape(receipt.payment_method)}
+                        Paiement : {escape(receipt.payment_method)}{fiscal_meta_html}
                     </div>
 
+                    {tax_rows_html}
                     <div class="total">
-                        <span>Total</span>
+                        <span>Total TTC</span>
                         <span>{fmt_amount(receipt.total_amount)}</span>
                     </div>
 
@@ -5915,6 +5981,12 @@ class Sale(BaseModel):
     ecommerce_order_id: Optional[str] = None
     import_batch_id: Optional[str] = None  # lot de reprise des données, pour l'annulation
     import_reference: Optional[str] = None  # numéro de ticket ou de facture dans l'ancien logiciel
+    is_training: bool = False
+    offline_occurred_at: Optional[datetime] = None
+    fiscal_seq: Optional[int] = None
+    fiscal_hash: Optional[str] = None
+    fiscal_recorded_at: Optional[str] = None
+    receipt_print_count: int = 0
 
 
 class SaleCreate(BaseModel):
@@ -5934,6 +6006,8 @@ class SaleCreate(BaseModel):
     status: Optional[str] = "completed"  # "open" pour commande restaurant en cours
     service_type: Optional[str] = "dine_in"
     manager_pin: Optional[str] = None
+    is_training: bool = False
+    offline_occurred_at: Optional[datetime] = None
 
 class SaleCancelRequest(BaseModel):
     reason: Optional[str] = None
@@ -6110,13 +6184,21 @@ class CustomerPayment(BaseModel):
     user_id: str
     store_id: Optional[str] = None
     amount: float
+    payment_method: str = "cash"
     notes: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     source: Optional[str] = None  # « ecommerce » : paiement d'une commande en ligne livrée à crédit
     ecommerce_order_id: Optional[str] = None
+    status: str = "completed"
+    cancelled_at: Optional[datetime] = None
+    cancelled_by_user_id: Optional[str] = None
+    cancellation_reason: Optional[str] = None
+    fiscal_seq: Optional[int] = None
+    fiscal_hash: Optional[str] = None
 
 class CustomerPaymentCreate(BaseModel):
     amount: float = Field(..., gt=0)
+    payment_method: str = "cash"
     notes: Optional[str] = None
 
 # ===================== ACTIVITY LOG MODELS =====================
@@ -23165,16 +23247,39 @@ async def create_customer_payment(
     ensure_scoped_document_access(user, customer, detail="Acces refuse pour ce client")
     if round(float(payment_data.amount), 2) > round(float(customer.get("current_debt") or 0), 2) + 0.005:
         raise HTTPException(status_code=400, detail="Le paiement dépasse la dette du client.")
+    payment_method = str(payment_data.payment_method or "cash").strip().lower() or "cash"
+    if payment_method not in SALE_PAYMENT_METHODS or payment_method == "credit":
+        raise HTTPException(status_code=422, detail=f"Moyen de paiement invalide pour un règlement : {payment_method}")
+    resolved_store_id = customer.get("store_id") or user.active_store_id
     payment = CustomerPayment(
         customer_id=customer_id,
         user_id=owner_id,
-        store_id=user.active_store_id,
+        store_id=resolved_store_id,
         amount=payment_data.amount,
-        notes=payment_data.notes
+        payment_method=payment_method,
+        notes=payment_data.notes,
+        status="completed",
     )
 
-    # 1. Record payment
-    await db.customer_payments.insert_one(payment.model_dump())
+    # 1. Record payment + mandatory fiscal sealing
+    payment_doc = payment.model_dump()
+    await db.customer_payments.insert_one(dict(payment_doc))
+    try:
+        fiscal_entry = await fiscal_record_debt_payment(owner_id, resolved_store_id, payment_doc, actor_id=user.user_id)
+    except Exception as exc:
+        await db.customer_payments.delete_one({"payment_id": payment.payment_id, "user_id": owner_id})
+        logger.error("Fiscal ledger: debt payment %s not sealed: %s", payment.payment_id, exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Échec du scellement fiscal : le règlement n'a pas été enregistré. Veuillez réessayer.",
+        )
+
+    payment.fiscal_seq = fiscal_entry.get("seq")
+    payment.fiscal_hash = fiscal_entry.get("hash")
+    await db.customer_payments.update_one(
+        {"payment_id": payment.payment_id, "user_id": owner_id},
+        {"$set": {"fiscal_seq": payment.fiscal_seq, "fiscal_hash": payment.fiscal_hash}},
+    )
 
     # 2. Decrease debt
     customer_update_query = {"customer_id": customer_id, "user_id": owner_id}
@@ -23188,38 +23293,83 @@ async def create_customer_payment(
 async def cancel_customer_payment(
     customer_id: str,
     payment_id: str,
+    reason: Optional[str] = Query(default=None),
     user: User = Depends(require_permission("crm", "write")),
 ):
-    """Cancel a customer payment and restore the debt."""
+    """Annule un règlement de dette par écriture inverse scellée (aucune suppression physique)."""
     ensure_subscription_write_allowed(user)
     owner_id = get_owner_id(user)
 
     payment = await db.customer_payments.find_one({"payment_id": payment_id, "customer_id": customer_id, "user_id": owner_id})
     if not payment:
         raise HTTPException(status_code=404, detail="Paiement non trouvé")
+    if payment.get("status") == "cancelled":
+        raise HTTPException(status_code=409, detail="Ce règlement est déjà annulé.")
 
     customer = await db.customers.find_one({"customer_id": customer_id, "user_id": owner_id})
     if not customer:
         raise HTTPException(status_code=404, detail="Client non trouvé")
     ensure_scoped_document_access(user, customer, detail="Acces refuse pour ce client")
 
-    # 1. Restore debt
+    now = datetime.now(timezone.utc)
+    clean_reason = (reason or "").strip() or "Annulation manuelle du règlement"
+    updated_payment = await db.customer_payments.find_one_and_update(
+        {"payment_id": payment_id, "customer_id": customer_id, "user_id": owner_id, "status": {"$ne": "cancelled"}},
+        {"$set": {
+            "status": "cancelled",
+            "cancelled_at": now,
+            "cancelled_by_user_id": user.user_id,
+            "cancellation_reason": clean_reason,
+        }},
+        return_document=True,
+    )
+    if not updated_payment:
+        raise HTTPException(status_code=409, detail="Ce règlement est déjà annulé.")
+
+    pay_store_id = updated_payment.get("store_id") or customer.get("store_id") or user.active_store_id
+    try:
+        await fiscal_record_debt_payment_cancellation(
+            owner_id,
+            pay_store_id,
+            updated_payment,
+            actor_id=user.user_id,
+            reason=clean_reason,
+        )
+    except Exception as exc:
+        await db.customer_payments.update_one(
+            {"payment_id": payment_id, "user_id": owner_id},
+            {"$set": {"status": "completed"}, "$unset": {"cancelled_at": "", "cancelled_by_user_id": "", "cancellation_reason": ""}},
+        )
+        logger.error("Fiscal ledger: cancellation of debt payment %s failed: %s", payment_id, exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Échec du scellement fiscal : l'annulation du règlement n'a pas été appliquée.",
+        )
+
+    # Restore debt after sealing succeeds
     customer_update_query = {"customer_id": customer_id, "user_id": owner_id}
     if customer.get("store_id"):
         customer_update_query["store_id"] = customer["store_id"]
     await db.customers.update_one(customer_update_query, {"$inc": {"current_debt": payment["amount"]}})
 
-    # 2. Delete payment record
-    await db.customer_payments.delete_one({"payment_id": payment_id})
+    await fiscal_record_event(
+        owner_id,
+        pay_store_id,
+        fiscal_ledger.EVENT_DEBT_PAYMENT_CANCELLED,
+        f"Annulation du règlement {payment_id} ({payment['amount']})",
+        actor_id=user.user_id,
+        actor_name=user.name,
+        details={"payment_id": payment_id, "amount": payment["amount"], "reason": clean_reason},
+    )
 
     await log_activity(
         user=user,
         action="customer_payment_cancelled",
         module="crm",
         description=f"Paiement de {payment['amount']} annulé pour {customer.get('name', customer_id)}",
-        details={"payment_id": payment_id, "customer_id": customer_id, "amount": payment["amount"]},
+        details={"payment_id": payment_id, "customer_id": customer_id, "amount": payment["amount"], "reason": clean_reason},
     )
-    return {"message": "Paiement annulé, dette restaurée"}
+    return {"message": "Paiement annulé par écriture inverse, dette restaurée"}
 
 @api_router.get("/customers/{customer_id}/debt-history")
 async def get_customer_debt_history(
@@ -23274,13 +23424,16 @@ async def get_customer_debt_history(
         })
 
     for p in payments:
+        is_cancelled_pay = p.get("status") == "cancelled"
         history.append({
             "type": "payment",
             "payment_id": p.get("payment_id"),
+            "status": p.get("status") or "completed",
+            "payment_method": p.get("payment_method") or "cash",
             "date": p["created_at"],
             "amount": p["amount"],
-            "reference": "Remboursement",
-            "details": p.get("notes", "")
+            "reference": "Remboursement annulé" if is_cancelled_pay else "Remboursement",
+            "details": (p.get("cancellation_reason") or p.get("notes", "")) if is_cancelled_pay else p.get("notes", "")
         })
 
     # 4. Sort by date (newest first)
@@ -28031,7 +28184,7 @@ async def get_ecommerce_stats(days: int = Query(30, ge=1, le=365),
     ecommerce_sales_query = apply_completed_sales_scope({**base_order_query, "source": finance_report.ECOMMERCE, "created_at": {"$gte": start_30d, "$lte": now}})
     ecommerce_sales = (await finance_report.sales_report(db, ecommerce_sales_query))["channels"][finance_report.ECOMMERCE]
     credit_repayments = await finance_report.sum_by(
-        db, "customer_payments", {**base_order_query, "source": finance_report.ECOMMERCE, "created_at": {"$gte": start_30d, "$lte": now}}, "amount")
+        db, "customer_payments", {**base_order_query, "status": {"$ne": "cancelled"}, "source": finance_report.ECOMMERCE, "created_at": {"$gte": start_30d, "$lte": now}}, "amount")
     kept_orders_30d = flow["ordered"]["count"]
 
     top_cart_products = await db.ecommerce_events.aggregate([
@@ -28347,17 +28500,38 @@ async def settle_ecommerce_credit(order: Dict[str, Any], user: User) -> None:
     if not customer_id or amount <= 0:
         return
     reference = order.get("order_number") or order.get("order_id")
+    ecom_pay_method = ecommerce_payment.sale_payment_method(order)
     payment = CustomerPayment(
         payment_id=payment_id,
         customer_id=customer_id,
         user_id=owner_id,
         store_id=order.get("store_id"),
         amount=amount,
+        payment_method=ecom_pay_method,
         notes=f"Paiement de la commande E-com {reference}",
         source="ecommerce",
         ecommerce_order_id=order.get("order_id"),
+        status="completed",
     )
-    await db.customer_payments.insert_one(payment.model_dump())
+    payment_doc = payment.model_dump()
+    await db.customer_payments.insert_one(dict(payment_doc))
+    try:
+        fiscal_entry = await fiscal_record_debt_payment(owner_id, order.get("store_id"), payment_doc)
+    except Exception as exc:
+        await db.customer_payments.delete_one({"payment_id": payment_id, "user_id": owner_id})
+        await db.ecommerce_orders.update_one(
+            {"order_id": order.get("order_id"), "user_id": owner_id, "credit_payment_id": payment_id},
+            {"$set": {"credit_payment_id": None}},
+        )
+        logger.error("Fiscal ledger: ecommerce debt payment %s not sealed: %s", payment_id, exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Échec du scellement fiscal du règlement E-commerce.",
+        )
+    await db.customer_payments.update_one(
+        {"payment_id": payment_id, "user_id": owner_id},
+        {"$set": {"fiscal_seq": fiscal_entry.get("seq"), "fiscal_hash": fiscal_entry.get("hash")}},
+    )
     await db.customers.update_one({"customer_id": customer_id, "user_id": owner_id}, {"$inc": {"current_debt": -amount}})
     _invalidate_dashboard_ai_caches(owner_id, order.get("store_id"))
 
@@ -28434,8 +28608,22 @@ async def convert_ecommerce_order_to_sale(order: Dict[str, Any], user: User) -> 
             source="ecommerce",
             ecommerce_order_id=current.get("order_id"),
         )
-        await db.sales.insert_one(sale.model_dump())
-        await fiscal_record_sale(owner_id, sale.model_dump())
+        sale_doc = sale.model_dump()
+        await db.sales.insert_one(dict(sale_doc))
+        try:
+            fiscal_entry = await fiscal_record_sale(owner_id, store_id, sale_doc)
+        except Exception as exc:
+            await db.sales.delete_one({"sale_id": sale_id, "user_id": owner_id})
+            logger.error("Fiscal ledger: ecommerce sale %s not sealed: %s", sale_id, exc)
+            raise ecommerce_sale.SaleError(503, "Échec du scellement fiscal : la vente E-commerce n'a pas été enregistrée.")
+        await db.sales.update_one(
+            {"sale_id": sale_id, "user_id": owner_id},
+            {"$set": {
+                "fiscal_seq": fiscal_entry.get("seq"),
+                "fiscal_hash": fiscal_entry.get("hash"),
+                "fiscal_recorded_at": fiscal_entry.get("recorded_at"),
+            }},
+        )
         if on_credit:
             await db.ecommerce_orders.update_one({"order_id": current.get("order_id"), "user_id": owner_id}, {"$set": {"sale_on_credit": True}})
         await _apply_sale_customer_effects(owner_id, current.get("customer_id"), customer_effects, customer_channel="ecommerce")
@@ -31966,7 +32154,30 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
 
     updated = await db.sales.find_one({"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "completed"})
     updated.pop("_id", None)
-    await fiscal_record_sale(owner_id, updated, actor_id=user.user_id)
+    try:
+        fiscal_entry = await fiscal_record_sale(owner_id, store_id, updated, actor_id=user.user_id)
+    except Exception as exc:
+        await db.sales.update_one(
+            {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id},
+            {"$set": {"status": "open"}, "$unset": {"finalized_at": ""}},
+        )
+        await _apply_sale_customer_effects(owner_id, sale.get("customer_id"), customer_effects, multiplier=-1)
+        logger.error("Fiscal ledger: finalize_order %s not sealed: %s", sale_id, exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Échec du scellement fiscal : la commande n'a pas été clôturée. Veuillez réessayer.",
+        )
+    updated["fiscal_seq"] = fiscal_entry.get("seq")
+    updated["fiscal_hash"] = fiscal_entry.get("hash")
+    updated["fiscal_recorded_at"] = fiscal_entry.get("recorded_at")
+    await db.sales.update_one(
+        {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id},
+        {"$set": {
+            "fiscal_seq": updated["fiscal_seq"],
+            "fiscal_hash": updated["fiscal_hash"],
+            "fiscal_recorded_at": updated["fiscal_recorded_at"],
+        }},
+    )
     return updated
 
 @api_router.post("/sales/{sale_id}/partial-payments")
@@ -32187,7 +32398,18 @@ async def cancel_sale(
     )
 
     updated_sale.pop("_id", None)
-    await fiscal_record_cancellation(owner_id, updated_sale, actor_id=user.user_id, reason=cancel_data.reason)
+    try:
+        await fiscal_record_cancellation(owner_id, store_id, updated_sale, actor_id=user.user_id, reason=cancel_data.reason)
+    except Exception as exc:
+        await db.sales.update_one(
+            {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id},
+            {"$set": {"status": "completed"}, "$unset": {"cancelled_at": "", "cancelled_by_user_id": "", "cancellation_reason": ""}},
+        )
+        logger.error("Fiscal ledger: cancellation %s not sealed: %s", sale_id, exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Échec du scellement fiscal : l'annulation n'a pas été enregistrée.",
+        )
     return Sale(**updated_sale)
 
 
@@ -32250,8 +32472,17 @@ def compute_sale_return_mutation(
             item["sold_quantity_input"] = max(0.0, round(float(item["sold_quantity_input"]) * ratio, 4))
         item["quantity"] = new_remaining
         item["total"] = max(0.0, round(item_total * (new_remaining / remaining), 2)) if remaining > 0 else 0.0
+        old_line_tax = float(item.get("tax_amount") or 0) if item.get("tax_amount") is not None else 0.0
+        line_tax_rate = round(max(0.0, float(item.get("tax_rate") or 0)), 4)
         if item.get("tax_amount") is not None and remaining > 0:
-            item["tax_amount"] = max(0.0, round(float(item.get("tax_amount") or 0) * (new_remaining / remaining), 2))
+            new_line_tax = max(0.0, round(old_line_tax * (new_remaining / remaining), 2))
+            item["tax_amount"] = new_line_tax
+            line_tax_refund = max(0.0, round(old_line_tax - new_line_tax, 2))
+        elif line_tax_rate > 0:
+            _tax_mode = "ht" if sale_doc.get("tax_mode") == "ht" else "ttc"
+            line_tax_refund = round(line_refund * line_tax_rate / (100.0 + line_tax_rate), 2) if _tax_mode == "ttc" else round(line_refund * line_tax_rate / 100.0, 2)
+        else:
+            line_tax_refund = 0.0
 
         stock_entries.append({
             "item_index": idx,
@@ -32261,6 +32492,8 @@ def compute_sale_return_mutation(
             "product_name": item.get("product_name") or "Article",
             "quantity": qty,
             "refund_amount": line_refund,
+            "tax_rate": line_tax_rate,
+            "tax_amount": line_tax_refund,
         })
 
     current_total = round(float(sale_doc.get("total_amount") or 0), 2)
@@ -32287,6 +32520,7 @@ def compute_sale_return_mutation(
         for p in (sale_doc.get("payments") or [])
         if isinstance(p, dict)
     ]
+    return_payments_map: dict = {}
     if payments and total_refund > 0:
         left_to_reduce = total_refund
         for p in payments:
@@ -32294,14 +32528,38 @@ def compute_sale_return_mutation(
                 break
             if p.get("method") == "credit" and debt_reduction > 0:
                 ded = min(p["amount"], debt_reduction, left_to_reduce)
-                p["amount"] = round(p["amount"] - ded, 2)
-                left_to_reduce = round(left_to_reduce - ded, 2)
+                if ded > 0:
+                    p["amount"] = round(p["amount"] - ded, 2)
+                    left_to_reduce = round(left_to_reduce - ded, 2)
+                    m = str(p.get("method") or "credit")
+                    return_payments_map[m] = round(return_payments_map.get(m, 0.0) + ded, 2)
         for p in payments:
             if left_to_reduce <= 0:
                 break
             ded = min(p["amount"], left_to_reduce)
-            p["amount"] = round(p["amount"] - ded, 2)
-            left_to_reduce = round(left_to_reduce - ded, 2)
+            if ded > 0:
+                p["amount"] = round(p["amount"] - ded, 2)
+                left_to_reduce = round(left_to_reduce - ded, 2)
+                m = str(p.get("method") or "cash")
+                return_payments_map[m] = round(return_payments_map.get(m, 0.0) + ded, 2)
+    return_payments = [{"method": m, "amount": amt} for m, amt in return_payments_map.items() if amt > 0]
+    if not return_payments and total_refund > 0:
+        return_payments = [{"method": str(sale_doc.get("payment_method") or "cash"), "amount": total_refund}]
+
+    _tax_mode_ret = "ht" if sale_doc.get("tax_mode") == "ht" else "ttc"
+    tax_refund = round(sum(float(e.get("tax_amount") or 0) for e in stock_entries), 2)
+    subtotal_ht_refund = round(max(0.0, total_refund - tax_refund), 2) if _tax_mode_ret == "ttc" else round(max(0.0, total_refund - tax_refund), 2)
+    tax_breakdown_ret: dict = {}
+    for e in stock_entries:
+        _rate = round(max(0.0, float(e.get("tax_rate") or 0)), 4)
+        _key = f"{_rate:g}"
+        _amt = round(float(e.get("refund_amount") or 0), 2)
+        _tax = round(float(e.get("tax_amount") or 0), 2)
+        _ht = round(max(0.0, _amt - _tax), 2)
+        _bucket = tax_breakdown_ret.setdefault(_key, {"rate": _rate, "base_ht": 0.0, "tax_amount": 0.0, "total_ttc": 0.0})
+        _bucket["base_ht"] = round(_bucket["base_ht"] + _ht, 2)
+        _bucket["tax_amount"] = round(_bucket["tax_amount"] + _tax, 2)
+        _bucket["total_ttc"] = round(_bucket["total_ttc"] + _amt, 2)
 
     is_full_return = all(round(float(i.get("quantity") or 0), 4) <= 0 for i in items)
     return_record = {
@@ -32311,12 +32569,18 @@ def compute_sale_return_mutation(
         "restock": bool(restock),
         "reason": (reason or "").strip() or None,
         "total_refund": total_refund,
+        "tax_refund": tax_refund,
+        "subtotal_ht_refund": subtotal_ht_refund,
+        "tax_breakdown": tax_breakdown_ret,
+        "payments": return_payments,
         "items": [
             {
                 "product_id": e["product_id"],
                 "product_name": e["product_name"],
                 "quantity": e["quantity"],
                 "refund_amount": e["refund_amount"],
+                "tax_rate": e["tax_rate"],
+                "tax_amount": e["tax_amount"],
             }
             for e in stock_entries
         ],
@@ -32373,7 +32637,56 @@ async def return_sale_items(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-    acting_user = user.model_copy(update={"active_store_id": sale.get("store_id") or user.active_store_id})
+    import copy as _copy
+    sale_before = _copy.deepcopy(sale)
+    sale_store_id = sale.get("store_id") or store_id
+    acting_user = user.model_copy(update={"active_store_id": sale_store_id})
+
+    update_fields: Dict[str, Any] = {
+        "items": mutation["items"],
+        "total_amount": mutation["total_amount"],
+        "returned_total": mutation["returned_total"],
+        "original_total_amount": mutation["original_total_amount"],
+        "payments": mutation["payments"],
+        "tax_total": mutation.get("tax_total", sale.get("tax_total", 0.0)),
+        "discount_amount": mutation.get("discount_amount", sale.get("discount_amount", 0.0)),
+        "credit_debt_applied": mutation["credit_debt_applied"],
+    }
+    if mutation["is_full_return"]:
+        update_fields.update({
+            "status": "cancelled",
+            "cancelled_at": now,
+            "cancelled_by_user_id": user.user_id,
+            "cancellation_reason": (return_data.reason or "").strip() or "Retour client complet",
+        })
+
+    updated_sale = await db.sales.find_one_and_update(
+        {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "completed"},
+        {"$set": update_fields, "$push": {"returns": mutation["return_record"]}},
+        return_document=True,
+    )
+    if not updated_sale:
+        raise HTTPException(status_code=409, detail="La vente a changé d'état pendant le retour.")
+
+    updated_sale.pop("_id", None)
+    # Scellement fiscal obligatoire AVANT tout déstockage/crédit client (partiel OU total).
+    try:
+        await fiscal_record_return(
+            owner_id,
+            sale_store_id,
+            updated_sale,
+            mutation["return_record"],
+            actor_id=user.user_id,
+            reason=return_data.reason or update_fields.get("cancellation_reason"),
+        )
+    except Exception as exc:
+        await db.sales.replace_one({"sale_id": sale_id, "user_id": owner_id, "store_id": store_id}, sale_before)
+        logger.error("Fiscal ledger: return on sale %s not sealed: %s", sale_id, exc)
+        raise HTTPException(
+            status_code=503,
+            detail="Échec du scellement fiscal : le retour n'a pas été enregistré. Veuillez réessayer.",
+        )
+
     for entry in mutation["stock_entries"]:
         product_id = entry.get("product_id")
         qty = round_quantity(entry.get("quantity") or 0)
@@ -32428,36 +32741,7 @@ async def return_sale_items(
         multiplier=-1,
     )
 
-    update_fields: Dict[str, Any] = {
-        "items": mutation["items"],
-        "total_amount": mutation["total_amount"],
-        "returned_total": mutation["returned_total"],
-        "original_total_amount": mutation["original_total_amount"],
-        "payments": mutation["payments"],
-        "tax_total": mutation.get("tax_total", sale.get("tax_total", 0.0)),
-        "discount_amount": mutation.get("discount_amount", sale.get("discount_amount", 0.0)),
-        "credit_debt_applied": mutation["credit_debt_applied"],
-    }
-    if mutation["is_full_return"]:
-        update_fields.update({
-            "status": "cancelled",
-            "cancelled_at": now,
-            "cancelled_by_user_id": user.user_id,
-            "cancellation_reason": (return_data.reason or "").strip() or "Retour client complet",
-        })
-
-    updated_sale = await db.sales.find_one_and_update(
-        {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id},
-        {"$set": update_fields, "$push": {"returns": mutation["return_record"]}},
-        return_document=True,
-    )
-    if not updated_sale:
-        raise HTTPException(status_code=404, detail="Vente introuvable")
-
-    updated_sale.pop("_id", None)
-    _invalidate_dashboard_ai_caches(owner_id, sale.get("store_id") or store_id)
-    if mutation["is_full_return"]:
-        await fiscal_record_cancellation(owner_id, updated_sale, actor_id=user.user_id, reason=update_fields.get("cancellation_reason"))
+    _invalidate_dashboard_ai_caches(owner_id, sale_store_id)
 
     await log_activity(
         user=user,
@@ -34247,94 +34531,283 @@ async def _enrich_sale_items_with_product_tax(
 
 
 # ---------------------------------------------------------------------------
-# Registre inaltérable des ventes (commerces et restauration)
+# Registre inaltérable des ventes et règlements (par boutique, bloquant)
 # ---------------------------------------------------------------------------
-_fiscal_background_tasks: set = set()
-
-
-async def _fiscal_ledger_timezone(owner_id: str) -> Optional[str]:
-    """Fuseau horaire de l'établissement pour le registre fiscal inaltérable."""
-    owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0, "business_type": 1, "country_code": 1}) or {}
+async def _fiscal_ledger_timezone(owner_id: str, store_id: Optional[str] = None) -> str:
+    """Fuseau horaire de la boutique (ou du compte propriétaire) pour le registre fiscal."""
+    if store_id and store_id != fiscal_ledger.DEFAULT_STORE_ID:
+        store_doc = await db.stores.find_one(
+            {"store_id": store_id, "user_id": owner_id},
+            {"_id": 0, "invoice_country_code": 1, "country_code": 1},
+        ) or {}
+        store_country = store_doc.get("invoice_country_code") or store_doc.get("country_code")
+        if store_country:
+            return fiscal_ledger.timezone_for_country(store_country)
+    owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0, "country_code": 1}) or {}
     return fiscal_ledger.timezone_for_country(owner_doc.get("country_code"))
 
 
-async def fiscal_record_sale(owner_id: str, sale_doc: dict, *, actor_id: Optional[str] = None, training: bool = False) -> None:
-    """Inscrit une vente terminée au registre. Une panne du registre ne bloque pas la vente :
-    la vente manquante est signalée par la vérification."""
-    async def _record() -> None:
-        try:
-            await fiscal_ledger.record_sale(db, owner_id, sale_doc, timezone_name=timezone_name, actor_id=actor_id, training=training)
-        except Exception as exc:
-            logger.error("Fiscal ledger: sale %s not recorded: %s", sale_doc.get("sale_id"), exc)
+def _resolve_fiscal_store_id(user: User, requested_store_id: Optional[str] = None) -> str:
+    if requested_store_id:
+        ensure_user_store_access(user, requested_store_id)
+        return fiscal_ledger.normalize_store_id(requested_store_id)
+    return fiscal_ledger.normalize_store_id(user.active_store_id)
 
+
+async def fiscal_record_sale(
+    owner_id: str,
+    store_id: Optional[str],
+    sale_doc: dict,
+    *,
+    actor_id: Optional[str] = None,
+    training: bool = False,
+) -> Optional[dict]:
+    """Inscrit de façon bloquante une vente terminée au registre fiscal de la boutique."""
+    sid = fiscal_ledger.normalize_store_id(store_id or sale_doc.get("store_id"))
+    timezone_name = await _fiscal_ledger_timezone(owner_id, sid)
+    return await fiscal_ledger.record_sale(
+        db, owner_id, sid, sale_doc,
+        timezone_name=timezone_name, actor_id=actor_id, training=training,
+    )
+
+
+async def fiscal_record_return(
+    owner_id: str,
+    store_id: Optional[str],
+    sale_doc: dict,
+    return_record: dict,
+    *,
+    actor_id: Optional[str] = None,
+    reason: Optional[str] = None,
+) -> dict:
+    sid = fiscal_ledger.normalize_store_id(store_id or sale_doc.get("store_id"))
+    timezone_name = await _fiscal_ledger_timezone(owner_id, sid)
+    return await fiscal_ledger.record_return(
+        db, owner_id, sid, sale_doc, return_record,
+        timezone_name=timezone_name, actor_id=actor_id, reason=reason,
+    )
+
+
+async def fiscal_record_cancellation(
+    owner_id: str,
+    store_id: Optional[str],
+    sale_doc: dict,
+    *,
+    actor_id: Optional[str] = None,
+    reason: Optional[str] = None,
+) -> dict:
+    sid = fiscal_ledger.normalize_store_id(store_id or sale_doc.get("store_id"))
+    timezone_name = await _fiscal_ledger_timezone(owner_id, sid)
+    return await fiscal_ledger.record_cancellation(
+        db, owner_id, sid, sale_doc,
+        timezone_name=timezone_name, actor_id=actor_id, reason=reason,
+    )
+
+
+async def fiscal_record_debt_payment(
+    owner_id: str,
+    store_id: Optional[str],
+    payment_doc: dict,
+    *,
+    actor_id: Optional[str] = None,
+) -> dict:
+    sid = fiscal_ledger.normalize_store_id(store_id or payment_doc.get("store_id"))
+    timezone_name = await _fiscal_ledger_timezone(owner_id, sid)
+    return await fiscal_ledger.record_debt_payment(
+        db, owner_id, sid, payment_doc,
+        timezone_name=timezone_name, actor_id=actor_id,
+    )
+
+
+async def fiscal_record_debt_payment_cancellation(
+    owner_id: str,
+    store_id: Optional[str],
+    payment_doc: dict,
+    *,
+    actor_id: Optional[str] = None,
+    reason: Optional[str] = None,
+) -> dict:
+    sid = fiscal_ledger.normalize_store_id(store_id or payment_doc.get("store_id"))
+    timezone_name = await _fiscal_ledger_timezone(owner_id, sid)
+    return await fiscal_ledger.record_debt_payment_cancellation(
+        db, owner_id, sid, payment_doc,
+        timezone_name=timezone_name, actor_id=actor_id, reason=reason,
+    )
+
+
+async def fiscal_record_event(
+    owner_id: str,
+    store_id: Optional[str],
+    event_code: str,
+    description: str,
+    *,
+    category: str = "fiscal",
+    actor_id: Optional[str] = None,
+    actor_name: Optional[str] = None,
+    details: Optional[dict] = None,
+) -> Optional[dict]:
     try:
-        timezone_name = await _fiscal_ledger_timezone(owner_id)
-        if timezone_name is None:
-            return
-        if await fiscal_ledger.is_ready(db, owner_id):
-            await _record()
-        else:
-            # Première vente du compte : la reprise de l'historique peut être longue,
-            # elle se fait en arrière-plan pour ne pas retarder l'encaissement.
-            task = asyncio.create_task(_record())
-            _fiscal_background_tasks.add(task)
-            task.add_done_callback(_fiscal_background_tasks.discard)
+        sid = fiscal_ledger.normalize_store_id(store_id)
+        timezone_name = await _fiscal_ledger_timezone(owner_id, sid)
+        return await fiscal_ledger.record_event(
+            db, owner_id, sid, event_code, description,
+            category=category, actor_id=actor_id, actor_name=actor_name,
+            details=details, timezone_name=timezone_name,
+        )
     except Exception as exc:
-        logger.error("Fiscal ledger: sale %s not recorded: %s", sale_doc.get("sale_id"), exc)
-
-
-async def fiscal_record_cancellation(owner_id: str, sale_doc: dict, *, actor_id: Optional[str] = None, reason: Optional[str] = None) -> None:
-    try:
-        timezone_name = await _fiscal_ledger_timezone(owner_id)
-        if timezone_name is None:
-            return
-        await fiscal_ledger.record_cancellation(db, owner_id, sale_doc, timezone_name=timezone_name, actor_id=actor_id, reason=reason)
-    except Exception as exc:
-        logger.error("Fiscal ledger: cancellation of %s not recorded: %s", sale_doc.get("sale_id"), exc)
-
-
-async def _require_fiscal_ledger(user: User) -> str:
-    owner_id = get_owner_id(user)
-    if await _fiscal_ledger_timezone(owner_id) is None:
-        raise HTTPException(status_code=404, detail="Le registre des ventes n'est pas disponible pour ce type d'activité.")
-    return owner_id
+        logger.error("Fiscal event %s not recorded for %s/%s: %s", event_code, owner_id, store_id, exc)
+        return None
 
 
 @api_router.get("/fiscal/status")
-async def fiscal_status(user: User = Depends(require_permission("accounting", "read"))):
-    """État du registre inaltérable des ventes du compte."""
-    owner_id = await _require_fiscal_ledger(user)
-    await fiscal_ledger.ensure_closures(db, owner_id)
-    return await fiscal_ledger.status(db, owner_id)
+async def fiscal_status(
+    store_id: Optional[str] = None,
+    user: User = Depends(require_permission("accounting", "read")),
+):
+    """État du registre inaltérable des ventes et règlements de la boutique."""
+    owner_id = get_owner_id(user)
+    sid = _resolve_fiscal_store_id(user, store_id)
+    await fiscal_ledger.ensure_closures(db, owner_id, sid)
+    return await fiscal_ledger.status(db, owner_id, sid)
 
 
 @api_router.post("/fiscal/verify")
-async def fiscal_verify(user: User = Depends(require_permission("accounting", "read"))):
-    """Contrôle la série, le chaînage, les empreintes et la concordance avec les ventes."""
-    owner_id = await _require_fiscal_ledger(user)
-    return await fiscal_ledger.verify(db, owner_id)
+async def fiscal_verify(
+    store_id: Optional[str] = None,
+    user: User = Depends(require_permission("accounting", "read")),
+):
+    """Contrôle le registre, les retours, les dettes, les clôtures et le JET de la boutique."""
+    owner_id = get_owner_id(user)
+    sid = _resolve_fiscal_store_id(user, store_id)
+    return await fiscal_ledger.verify(db, owner_id, sid, actor_id=user.user_id)
 
 
 @api_router.get("/fiscal/closures")
-async def fiscal_closures(period_type: Optional[str] = None, user: User = Depends(require_permission("accounting", "read"))):
-    """Clôtures journalières, mensuelles et annuelles."""
-    owner_id = await _require_fiscal_ledger(user)
-    return {"closures": await fiscal_ledger.list_closures(db, owner_id, period_type)}
+async def fiscal_closures(
+    period_type: Optional[str] = None,
+    store_id: Optional[str] = None,
+    user: User = Depends(require_permission("accounting", "read")),
+):
+    """Clôtures journalières, mensuelles et annuelles (y compris périodes à zéro)."""
+    owner_id = get_owner_id(user)
+    sid = _resolve_fiscal_store_id(user, store_id)
+    return {"closures": await fiscal_ledger.list_closures(db, owner_id, sid, period_type)}
+
+
+@api_router.get("/fiscal/events")
+async def fiscal_events(
+    store_id: Optional[str] = None,
+    limit: int = Query(default=100, ge=1, le=500),
+    user: User = Depends(require_permission("accounting", "read")),
+):
+    """Journal des événements techniques (JET) chaîné et signé de la boutique."""
+    owner_id = get_owner_id(user)
+    sid = _resolve_fiscal_store_id(user, store_id)
+    return {"events": await fiscal_ledger.list_events(db, owner_id, sid, limit=limit)}
 
 
 @api_router.get("/fiscal/archive")
-async def fiscal_archive(period_type: str, period_key: str, user: User = Depends(require_permission("accounting", "read"))):
+async def fiscal_archive(
+    period_type: str,
+    period_key: str,
+    store_id: Optional[str] = None,
+    user: User = Depends(require_permission("accounting", "read")),
+):
     """Archive figée d'une période close (jour AAAA-MM-JJ, mois AAAA-MM ou année AAAA)."""
-    owner_id = await _require_fiscal_ledger(user)
-    archive = await fiscal_ledger.build_archive(db, owner_id, period_type, period_key)
+    owner_id = get_owner_id(user)
+    sid = _resolve_fiscal_store_id(user, store_id)
+    archive = await fiscal_ledger.build_archive(db, owner_id, sid, period_type, period_key, actor_id=user.user_id)
     if not archive:
-        raise HTTPException(status_code=404, detail="Aucune clôture pour cette période : elle n'est pas terminée ou ne contient aucune vente.")
+        raise HTTPException(status_code=404, detail="Aucune clôture pour cette période : elle n'est pas encore terminée.")
     await log_activity(
         user=user, action="fiscal_archive", module="accounting",
         description=f"Archive du registre des ventes : {period_type} {period_key}",
-        details={"period_type": period_type, "period_key": period_key, "hash": archive.get("hash")},
+        details={"store_id": sid, "period_type": period_type, "period_key": period_key, "hash": archive.get("hash")},
     )
     return archive
+
+
+@api_router.get("/fiscal/attestation")
+async def fiscal_attestation(
+    store_id: Optional[str] = None,
+    format: str = Query(default="json"),
+    user: User = Depends(require_permission("accounting", "read")),
+):
+    """Attestation individuelle éditeur (modèle BOI-LETTRE-000242) pour la boutique."""
+    owner_id = get_owner_id(user)
+    sid = _resolve_fiscal_store_id(user, store_id)
+    store_doc = await db.stores.find_one({"store_id": sid, "user_id": owner_id}, {"_id": 0}) or {}
+    owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0, "name": 1, "email": 1}) or {}
+    data = await fiscal_ledger.build_attestation_data(db, owner_id, sid, store_doc=store_doc, owner_doc=owner_doc)
+    if format.lower() == "html":
+        return HTMLResponse(content=fiscal_ledger.render_attestation_html(data))
+    return data
+
+
+@api_router.post("/fiscal/training-mode")
+async def fiscal_training_mode(
+    body: dict = Body(...),
+    user: User = Depends(require_permission("pos", "write")),
+):
+    """Trace explicitement l'activation ou la désactivation du mode formation dans le JET."""
+    owner_id = get_owner_id(user)
+    enabled = bool(body.get("enabled"))
+    sid = _resolve_fiscal_store_id(user, body.get("store_id"))
+    event_code = fiscal_ledger.EVENT_TRAINING_MODE_ENABLED if enabled else fiscal_ledger.EVENT_TRAINING_MODE_DISABLED
+    event = await fiscal_record_event(
+        owner_id,
+        sid,
+        event_code,
+        "Mode formation activé sur la caisse." if enabled else "Mode formation désactivé sur la caisse.",
+        actor_id=user.user_id,
+        actor_name=user.name,
+        details={"enabled": enabled},
+    )
+    return {"enabled": enabled, "store_id": sid, "event_seq": (event or {}).get("seq")}
+
+
+@api_router.post("/sales/{sale_id}/receipt-print")
+async def record_sale_receipt_print(
+    sale_id: str,
+    user: User = Depends(require_any_read("pos", "accounting")),
+):
+    """Incrémente le compteur serveur de réimpression et journalise chaque DUPLICATA dans le JET."""
+    owner_id = get_owner_id(user)
+    query: Dict[str, Any] = {"sale_id": sale_id, "user_id": owner_id}
+    if not is_org_admin_user(user) and user.active_store_id:
+        query["store_id"] = user.active_store_id
+    updated = await db.sales.find_one_and_update(
+        query,
+        {"$inc": {"receipt_print_count": 1}},
+        return_document=True,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Vente introuvable")
+    print_count = int(updated.get("receipt_print_count") or 1)
+    is_duplicate = print_count >= 2
+    duplicate_number = print_count - 1 if is_duplicate else 0
+    is_training = bool(updated.get("is_training") or updated.get("status") == "training")
+    if is_duplicate:
+        await fiscal_record_event(
+            owner_id,
+            updated.get("store_id") or user.active_store_id,
+            fiscal_ledger.EVENT_RECEIPT_DUPLICATE_PRINT,
+            f"Réimpression ticket {sale_id} (DUPLICATA N° {duplicate_number}).",
+            actor_id=user.user_id,
+            actor_name=user.name,
+            details={"sale_id": sale_id, "print_count": print_count, "duplicate_number": duplicate_number},
+        )
+    fiscal_hash = updated.get("fiscal_hash")
+    return {
+        "sale_id": sale_id,
+        "print_count": print_count,
+        "is_duplicate": is_duplicate,
+        "duplicate_number": duplicate_number,
+        "label": f"DUPLICATA N° {duplicate_number}" if is_duplicate else "ORIGINAL",
+        "fiscal_seq": updated.get("fiscal_seq"),
+        "fiscal_hash_short": str(fiscal_hash)[:12] if fiscal_hash else None,
+        "is_training": is_training,
+    }
 
 
 
@@ -34550,8 +35023,14 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
             if not _customer_check:
                 raise HTTPException(status_code=404, detail="Client non trouvé pour la boutique active")
 
-    # 2. Stock deduction — uniquement pour les ventes complètes
-    if not is_open_order:
+    is_training_sale = bool(sale_data.is_training)
+    guide_practice_sale = is_training_sale and await onboarding_guide.is_active(db, owner_id)
+    # Une vente en mode formation autonome ne touche jamais le stock ni la comptabilité réelle.
+    skip_real_effects = is_training_sale and not guide_practice_sale
+
+    # 2. Stock deduction — uniquement pour les ventes complètes non-formation autonome
+    deducted_items: List[SaleItem] = []
+    if not is_open_order and not skip_real_effects:
         for si in sale_items:
             if si.voided:
                 continue
@@ -34559,6 +35038,7 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
             if product_doc:
                 await _apply_sale_item_inventory(product_doc, si.quantity, user, suppress_errors=True, variant_id=si.variant_id)
             await _apply_sale_item_addons_inventory(si.model_dump(), si.quantity, owner_id, user, suppress_errors=True)
+            deducted_items.append(si)
 
     # 3. Totaux
     tax_total_amount = totals["tax_total"]
@@ -34630,6 +35110,20 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
     daily_order_number = await _next_daily_order_number(owner_id, store_id) if (is_restaurant_sale and call_number_enabled) else None
     preserved_covers = sale_data.covers if (sale_data.covers is not None and sale_data.covers >= 1) else (1 if is_restaurant_sale else None)
 
+    server_now = datetime.now(timezone.utc)
+    offline_occurred_at: Optional[datetime] = None
+    if sale_data.offline_occurred_at is not None:
+        raw_off = sale_data.offline_occurred_at
+        if raw_off.tzinfo is None:
+            raw_off = raw_off.replace(tzinfo=timezone.utc)
+        raw_off = raw_off.astimezone(timezone.utc)
+        if raw_off <= server_now + timedelta(minutes=5):
+            offline_occurred_at = raw_off
+
+    resolved_sale_status = (
+        "training" if skip_real_effects
+        else (sale_data.status or "completed")
+    )
     sale = Sale(
         user_id=owner_id,
         store_id=store_id,
@@ -34638,8 +35132,8 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         discount_amount=discount,
         payment_method=primary_method,
         payments=payments,
-        customer_id=sale_data.customer_id,
-        customer_name=(customer_doc or {}).get("name"),
+        customer_id=sale_data.customer_id if not skip_real_effects else None,
+        customer_name=(customer_doc or {}).get("name") if not skip_real_effects else "Mode formation",
         terminal_id=sale_data.terminal_id,
         table_id=sale_data.table_id,
         table_name=resolved_table_name,
@@ -34655,24 +35149,78 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         subtotal_ht=subtotal_ht,
         notes=sale_data.notes,
         kitchen_sent=sale_data.kitchen_sent or False,
-        kitchen_sent_at=datetime.now(timezone.utc) if (sale_data.kitchen_sent or False) else None,
+        kitchen_sent_at=server_now if (sale_data.kitchen_sent or False) else None,
         all_items_ready=False,
-        status=sale_data.status or "completed",
+        status=resolved_sale_status,
         service_type=sale_data.service_type or "dine_in",
         current_amount=actual_total,
-        occupied_since=datetime.now(timezone.utc) if is_open_order and sale_data.table_id else None,
-        loyalty_points_earned=customer_effects["loyalty_points_earned"],
-        customer_total_spent_increment=customer_effects["customer_total_spent_increment"],
-        credit_debt_applied=customer_effects["credit_debt_applied"],
+        occupied_since=server_now if is_open_order and sale_data.table_id else None,
+        loyalty_points_earned=0 if skip_real_effects else customer_effects["loyalty_points_earned"],
+        customer_total_spent_increment=0.0 if skip_real_effects else customer_effects["customer_total_spent_increment"],
+        credit_debt_applied=0.0 if skip_real_effects else customer_effects["credit_debt_applied"],
+        is_training=is_training_sale,
+        offline_occurred_at=offline_occurred_at,
     )
-    await db.sales.insert_one(sale.model_dump())
-    guide_practice_sale = await onboarding_guide.is_active(db, owner_id)
+    sale_doc = sale.model_dump()
+    await db.sales.insert_one(dict(sale_doc))
     if guide_practice_sale:
         await onboarding_guide.tag(db, "sales", {"sale_id": sale.sale_id, "user_id": owner_id})
     if not is_open_order:
-        # Les ventes d'entraînement du guide sont inscrites à part, hors des totaux.
-        await fiscal_record_sale(owner_id, sale.model_dump(), actor_id=user.user_id, training=bool(guide_practice_sale))
-        if not guide_practice_sale and (sale_data.status or "completed") == "completed":
+        try:
+            fiscal_entry = await fiscal_record_sale(
+                owner_id, store_id, sale_doc,
+                actor_id=user.user_id, training=is_training_sale,
+            )
+        except Exception as exc:
+            await db.sales.delete_one({"sale_id": sale.sale_id, "user_id": owner_id})
+            for si in deducted_items:
+                try:
+                    product_doc = await db.products.find_one({"product_id": si.product_id, "user_id": owner_id}, {"_id": 0})
+                    if product_doc:
+                        await create_stock_movement(
+                            StockMovementCreate(
+                                product_id=si.product_id,
+                                variant_id=si.variant_id,
+                                type="in",
+                                quantity=si.quantity,
+                                reason="Annulation suite échec scellement fiscal",
+                            ),
+                            user,
+                        )
+                    await _restore_sale_item_addons_inventory(si.model_dump(), si.quantity, owner_id, user)
+                except Exception:
+                    logger.error("Rollback inventory failed for product %s after fiscal error", si.product_id)
+            logger.error("Fiscal ledger: sale %s not sealed: %s", sale.sale_id, exc)
+            raise HTTPException(
+                status_code=503,
+                detail="Échec du scellement fiscal : la vente n'a pas été enregistrée. Veuillez réessayer.",
+            )
+        sale.fiscal_seq = (fiscal_entry or {}).get("seq")
+        sale.fiscal_hash = (fiscal_entry or {}).get("hash")
+        sale.fiscal_recorded_at = (fiscal_entry or {}).get("recorded_at")
+        await db.sales.update_one(
+            {"sale_id": sale.sale_id, "user_id": owner_id},
+            {"$set": {
+                "fiscal_seq": sale.fiscal_seq,
+                "fiscal_hash": sale.fiscal_hash,
+                "fiscal_recorded_at": sale.fiscal_recorded_at,
+            }},
+        )
+        if is_training_sale:
+            await fiscal_record_event(
+                owner_id, store_id, fiscal_ledger.EVENT_TRAINING_SALE,
+                f"Vente d'exercice enregistrée hors comptabilité ({sale.sale_id}).",
+                actor_id=user.user_id, actor_name=user.name,
+                details={"sale_id": sale.sale_id, "total_amount": actual_total},
+            )
+        elif offline_occurred_at is not None:
+            await fiscal_record_event(
+                owner_id, store_id, fiscal_ledger.EVENT_OFFLINE_SALE_SYNCED,
+                f"Vente hors ligne synchronisée ({sale.sale_id}).",
+                actor_id=user.user_id, actor_name=user.name,
+                details={"sale_id": sale.sale_id, "offline_occurred_at": offline_occurred_at.isoformat(), "fiscal_seq": sale.fiscal_seq},
+            )
+        if not is_training_sale and resolved_sale_status == "completed":
             schedule_first_sale_whatsapp(owner_id)
     _invalidate_dashboard_ai_caches(owner_id, store_id)
 
@@ -34697,11 +35245,11 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
             await db.sales.delete_one({"sale_id": sale.sale_id, "user_id": owner_id})
             raise HTTPException(status_code=409, detail="Cette table est deja liee a une commande ouverte")
 
-    if not is_open_order:
+    if not is_open_order and not skip_real_effects:
         await log_activity(
             user=user, action="sale", module="pos",
             description=f"Vente de {actual_total:,} FCFA ({len(sale_items)} articles)" + (f" — remise {discount:,}" if discount > 0 else ""),
-            details={"sale_id": sale.sale_id, "total": actual_total, "discount": discount, "customer_id": sale_data.customer_id}
+            details={"sale_id": sale.sale_id, "total": actual_total, "discount": discount, "customer_id": sale_data.customer_id, "is_training": is_training_sale}
         )
 
         await _apply_sale_customer_effects(owner_id, sale_data.customer_id, customer_effects)
@@ -35091,7 +35639,7 @@ async def get_accounting_stats(
 
     # 6. Circuit E-com et trésorerie
     flow = await finance_report.ecommerce_flow(db, scope(), start_date, end_date)
-    payments_match = {**scope(), "created_at": {"$gte": start_date, "$lte": end_date}}
+    payments_match = {**scope(), "status": {"$ne": "cancelled"}, "created_at": {"$gte": start_date, "$lte": end_date}}
     repayments = await finance_report.sum_by(db, "customer_payments", payments_match, "amount")
     ecommerce_repayments = await finance_report.sum_by(db, "customer_payments", {**payments_match, "source": finance_report.ECOMMERCE}, "amount")
     receivables = await finance_report.sum_by(db, "customers", {**scope(), "current_debt": {"$gt": 0}}, "current_debt")
@@ -35711,6 +36259,15 @@ async def get_accounting_sales_history(
             "ecommerce_order_id": sale.get("ecommerce_order_id"),
             "customer_id": sale.get("customer_id"),
             "customer_name": sale.get("customer_name") or customer_map.get(sale.get("customer_id")) or "Client divers",
+            "subtotal_ht": sale.get("subtotal_ht", 0.0),
+            "tax_total": sale.get("tax_total", 0.0),
+            "tax_mode": sale.get("tax_mode", "ttc"),
+            "fiscal_seq": sale.get("fiscal_seq"),
+            "fiscal_hash": sale.get("fiscal_hash"),
+            "receipt_print_count": int(sale.get("receipt_print_count") or 0),
+            "is_training": bool(sale.get("is_training")),
+            "offline_occurred_at": sale.get("offline_occurred_at"),
+            "public_receipt_token": sale.get("public_receipt_token"),
             "status": sale.get("status", "completed"),
             "item_count": len(sale.get("items") or []),
             "items": sale.get("items") or [],
@@ -37013,7 +37570,12 @@ async def get_settings(user: User = Depends(require_auth)):
 
 @api_router.put("/settings")
 async def update_settings(settings_update: dict, user: User = Depends(require_auth)):
-    await load_effective_settings_for_user(user)
+    settings_before = await load_effective_settings_for_user(user)
+    tax_before = {
+        "tax_enabled": bool(settings_before.tax_enabled),
+        "tax_rate": float(settings_before.tax_rate or 0.0),
+        "tax_mode": _normalize_tax_mode(settings_before.tax_mode),
+    }
 
     settings_update = dict(settings_update)
     if not settings_update:
@@ -37171,7 +37733,23 @@ async def update_settings(settings_update: dict, user: User = Depends(require_au
             {"$set": {**account_updates, "updated_at": now}},
         )
 
-    return await load_effective_settings_for_user(user)
+    settings_after = await load_effective_settings_for_user(user)
+    tax_after = {
+        "tax_enabled": bool(settings_after.tax_enabled),
+        "tax_rate": float(settings_after.tax_rate or 0.0),
+        "tax_mode": _normalize_tax_mode(settings_after.tax_mode),
+    }
+    if tax_after != tax_before:
+        await fiscal_record_event(
+            get_owner_id(user),
+            user.active_store_id,
+            fiscal_ledger.EVENT_TAX_SETTINGS_CHANGED,
+            "Paramètres de TVA modifiés.",
+            actor_id=user.user_id,
+            actor_name=user.name,
+            details={"before": tax_before, "after": tax_after},
+        )
+    return settings_after
 
 # Removed redundant push-token routes (unified in /notifications/register-token)
 
@@ -46667,7 +47245,7 @@ async def get_smart_reminders(user: User = Depends(require_auth)):
         for customer in debtors:
             debt = customer.get("current_debt", 0)
             last_payment = await db.customer_payments.find_one(
-                {"customer_id": customer["customer_id"]},
+                {"customer_id": customer["customer_id"], "status": {"$ne": "cancelled"}},
                 sort=[("created_at", -1)]
             )
             last_credit_sale = await db.sales.find_one(

@@ -870,6 +870,15 @@ export type AccountingSaleHistoryItem = {
     store_id?: string;
     created_at: string;
     total_amount: number;
+    subtotal_ht?: number;
+    tax_total?: number;
+    tax_mode?: string;
+    fiscal_seq?: number | null;
+    fiscal_hash?: string | null;
+    receipt_print_count?: number;
+    is_training?: boolean;
+    offline_occurred_at?: string | null;
+    public_receipt_token?: string | null;
     discount_amount?: number;
     payment_method: string;
     payments?: { method: string; amount: number }[];
@@ -3069,16 +3078,41 @@ export const sales = {
         saleId: string,
         data: { items: { item_index: number; quantity: number }[]; restock: boolean; reason?: string },
     ) => request<any>(`/sales/${saleId}/return`, { method: 'POST', body: data }),
+    recordReceiptPrint: (saleId: string) =>
+        request<{ sale_id: string; print_count: number; is_duplicate: boolean; duplicate_number: number; label: string; fiscal_seq?: number; fiscal_hash_short?: string; is_training?: boolean }>(`/sales/${saleId}/receipt-print`, { method: 'POST' }),
     forecast: () => request<any>('/sales/forecast'),
     productForecast: (productId: string) => request<any>(`/sales/forecast/${productId}`),
 };
 
 export const fiscal = {
-    status: () => request<any>('/fiscal/status'),
-    verify: () => request<any>('/fiscal/verify', { method: 'POST' }),
-    closures: (periodType?: string) => request<any>(`/fiscal/closures${periodType ? `?period_type=${encodeURIComponent(periodType)}` : ''}`),
-    archive: (periodType: string, periodKey: string) =>
-        request<any>(`/fiscal/archive?period_type=${encodeURIComponent(periodType)}&period_key=${encodeURIComponent(periodKey)}`),
+    status: (storeId?: string) => request<any>(`/fiscal/status${storeId ? `?store_id=${encodeURIComponent(storeId)}` : ''}`),
+    verify: (storeId?: string) => request<any>(`/fiscal/verify${storeId ? `?store_id=${encodeURIComponent(storeId)}` : ''}`, { method: 'POST' }),
+    closures: (periodType?: string, storeId?: string) => {
+        const qs = new URLSearchParams();
+        if (periodType) qs.set('period_type', periodType);
+        if (storeId) qs.set('store_id', storeId);
+        const query = qs.toString();
+        return request<any>(`/fiscal/closures${query ? `?${query}` : ''}`);
+    },
+    events: (storeId?: string, limit = 100) => {
+        const qs = new URLSearchParams({ limit: String(limit) });
+        if (storeId) qs.set('store_id', storeId);
+        return request<any>(`/fiscal/events?${qs.toString()}`);
+    },
+    archive: (periodType: string, periodKey: string, storeId?: string) => {
+        const qs = new URLSearchParams({ period_type: periodType, period_key: periodKey });
+        if (storeId) qs.set('store_id', storeId);
+        return request<any>(`/fiscal/archive?${qs.toString()}`);
+    },
+    attestation: (storeId?: string) =>
+        request<any>(`/fiscal/attestation${storeId ? `?store_id=${encodeURIComponent(storeId)}` : ''}`),
+    attestationHtml: (storeId?: string) => {
+        const qs = new URLSearchParams({ format: 'html' });
+        if (storeId) qs.set('store_id', storeId);
+        return request<string>(`/fiscal/attestation?${qs.toString()}`);
+    },
+    setTrainingMode: (enabled: boolean, storeId?: string) =>
+        request<any>('/fiscal/training-mode', { method: 'POST', body: { enabled, ...(storeId ? { store_id: storeId } : {}) } }),
 };
 
 export type CashPosition = {
@@ -3242,16 +3276,17 @@ export const customers = {
         }),
     delete: (id: string) => request<any>(`/customers/${id}`, { method: 'DELETE' }),
     getDebts: (id: string) => request<any>(`/customers/${id}/debt-history`),
-    addDebt: (id: string, data: { amount: number; is_payment: boolean; description?: string }) =>
+    addDebt: (id: string, data: { amount: number; is_payment: boolean; description?: string; payment_method?: string }) =>
         request<any>(`/customers/${id}/payments`, {
             method: 'POST',
             body: {
                 amount: data.amount,
+                payment_method: data.payment_method || 'cash',
                 notes: data.description,
             }
         }),
-    cancelPayment: (customerId: string, paymentId: string) =>
-        request<any>(`/customers/${customerId}/payments/${paymentId}`, { method: 'DELETE' }),
+    cancelPayment: (customerId: string, paymentId: string, reason?: string) =>
+        request<any>(`/customers/${customerId}/payments/${paymentId}${reason ? `?reason=${encodeURIComponent(reason)}` : ''}`, { method: 'DELETE' }),
 };
 
 export const promotions = {

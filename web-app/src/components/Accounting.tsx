@@ -64,6 +64,7 @@ import AccountingReportModal from './AccountingReportModal';
 import Modal from './Modal';
 import InvoiceModal from './InvoiceModal';
 import SaleDetailModal from './SaleDetailModal';
+import DigitalReceiptModal from './DigitalReceiptModal';
 import KpiCard from './analytics/KpiCard';
 import { FinanceViewPanel, FinanceViewTabs, FINANCE_VIEW_CHANNEL, paymentMethodLabel, type FinanceView } from './AccountingChannels';
 import AnalyticsKpiDetailsModal from './analytics/AnalyticsKpiDetailsModal';
@@ -326,6 +327,7 @@ export default function Accounting() {
     const [creditNoteSaving, setCreditNoteSaving] = useState(false);
     const [creditNoteError, setCreditNoteError] = useState<string | null>(null);
     const [cancellingSaleId, setCancellingSaleId] = useState<string | null>(null);
+    const [receiptSale, setReceiptSale] = useState<AccountingSaleHistoryItem | null>(null);
     const [pendingSummary, setPendingSummary] = useState({ pendingInvoices: 0, pendingExpenses: 0, pendingSaleCancellations: 0, pendingTotal: 0 });
     const rightPanelRef = useRef<HTMLDivElement>(null);
 
@@ -2428,7 +2430,7 @@ export default function Accounting() {
                         </div>
                     </div>
 
-                    <FiscalLedgerCard formatCurrency={formatCurrency} />
+                    <FiscalLedgerCard formatCurrency={formatCurrency} storeId={currentUser?.active_store_id} />
                 </div>
             )}
 
@@ -2475,6 +2477,7 @@ export default function Accounting() {
                 formatCurrency={formatCurrency}
                 formatDate={formatDate}
                 paymentLabel={(method) => paymentMethodLabel(method, t)}
+                onOpenReceipt={(s) => setReceiptSale(s)}
                 onOpenInvoice={
                     selectedSaleDetail && (selectedSaleDetail.invoice_id || selectedSaleDetail.status !== 'cancelled')
                         ? (s) => {
@@ -2491,6 +2494,17 @@ export default function Accounting() {
                 onSaleUpdated={(updatedSale) => {
                     setSelectedSaleDetail((prev) => prev ? { ...prev, ...updatedSale, item_count: updatedSale.items?.length ?? prev.item_count } : null);
                     void loadData();
+                }}
+            />
+            <DigitalReceiptModal
+                isOpen={!!receiptSale}
+                onClose={() => setReceiptSale(null)}
+                sale={receiptSale}
+                businessInfo={{
+                    name: storeList.find((st) => st.store_id === receiptSale?.store_id)?.receipt_business_name
+                        || storeList.find((st) => st.store_id === currentUser?.active_store_id)?.receipt_business_name
+                        || currentUser?.name,
+                    footer: storeList.find((st) => st.store_id === receiptSale?.store_id)?.receipt_footer,
                 }}
             />
 

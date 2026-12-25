@@ -129,7 +129,12 @@ export async function printAndShare(html: string, title: string) {
   }
 }
 
-export async function generateSalePdf(sale: Sale, store: Store, currency?: string): Promise<void> {
+export async function generateSalePdf(
+  sale: Sale,
+  store: Store,
+  currency?: string,
+  options?: { duplicateNumber?: number; fiscalSeq?: number; fiscalHashShort?: string; isTraining?: boolean },
+): Promise<void> {
   const itemsHtml = sale.items.map(item => {
     const hasDiscount = item.discount_amount && item.discount_amount > 0;
     const subtotal = item.selling_price * item.quantity;
@@ -137,7 +142,7 @@ export async function generateSalePdf(sale: Sale, store: Store, currency?: strin
     return `
     <tr>
       <td style="padding: 10px 5px; border-bottom: 1px solid #eee;">
-        <div>${item.product_name}</div>
+        <div>${escapeHtml(item.product_name)}</div>
         ${hasDiscount ? `<div style="font-size: 10px; color: #666;">${i18n.t('pos.discount')} : -${formatCurrency(item.discount_amount!, currency)}</div>` : ''}
       </td>
       <td style="padding: 10px 5px; border-bottom: 1px solid #eee; text-align:center">${formatSaleQuantity(item)}</td>
@@ -150,20 +155,62 @@ export async function generateSalePdf(sale: Sale, store: Store, currency?: strin
   `;
   }).join('');
 
+  const isTraining = Boolean(options?.isTraining || (sale as any).is_training || sale.status === 'training');
+  const dupNumber = Number(options?.duplicateNumber || 0);
+  const baseTitle = isTraining
+    ? 'TICKET FACTICE — MODE FORMATION'
+    : (i18n.t('accounting.sale_receipt') || 'REÇU DE VENTE');
+  const title = dupNumber > 0 ? `${baseTitle} — DUPLICATA N° ${dupNumber}` : baseTitle;
+
   const date = new Date(sale.created_at).toLocaleDateString(i18n.language);
   const ref = `REC-${sale.sale_id.slice(-6).toUpperCase()}`;
 
+  const taxBuckets: Record<string, { tax_rate: number; base_ht: number; tax_amount: number }> = {};
+  const mode = (sale as any).tax_mode === 'ht' ? 'ht' : 'ttc';
+  if (Number((sale as any).tax_total || 0) > 0) {
+    for (const item of sale.items || []) {
+      if ((item as any).voided) continue;
+      const rate = Number((item as any).tax_rate || 0);
+      const lineTotal = Number(item.total || 0);
+      const lineTax = (item as any).tax_amount != null
+        ? Number((item as any).tax_amount)
+        : (rate > 0 ? (mode === 'ttc' ? lineTotal * rate / (100 + rate) : lineTotal * rate / 100) : 0);
+      const baseHt = mode === 'ttc' ? lineTotal - lineTax : lineTotal;
+      const key = String(rate);
+      if (!taxBuckets[key]) taxBuckets[key] = { tax_rate: rate, base_ht: 0, tax_amount: 0 };
+      taxBuckets[key].base_ht = Math.round((taxBuckets[key].base_ht + baseHt) * 100) / 100;
+      taxBuckets[key].tax_amount = Math.round((taxBuckets[key].tax_amount + lineTax) * 100) / 100;
+    }
+  }
+  const taxBreakdown = Object.values(taxBuckets).sort((a, b) => a.tax_rate - b.tax_rate);
+  const legalMentions: string[] = [];
+  const fiscalSeq = options?.fiscalSeq ?? (sale as any).fiscal_seq;
+  const fiscalHashShort = options?.fiscalHashShort ?? ((sale as any).fiscal_hash ? String((sale as any).fiscal_hash).slice(0, 12) : undefined);
+  if (isTraining) legalMentions.push('TICKET FACTICE — MODE FORMATION (HORS COMPTABILITÉ ET HORS STOCK)');
+  if (fiscalSeq || fiscalHashShort) {
+    legalMentions.push([
+      fiscalSeq ? `N° fiscal : #${fiscalSeq}` : '',
+      fiscalHashShort ? `Empreinte : ${fiscalHashShort}` : '',
+    ].filter(Boolean).join(' · '));
+  }
+  if ((sale as any).offline_occurred_at) {
+    legalMentions.push(`Encaissé hors ligne : ${new Date((sale as any).offline_occurred_at).toLocaleString(i18n.language)}`);
+  }
+
   const html = buildProfessionalInvoiceHtml({
     store,
-    title: i18n.t('accounting.sale_receipt') || "REÇU DE VENTE",
+    title,
     ref,
     date,
     recipientLabel: i18n.t('common.customer') || "Client",
     recipientName: sale.customer_name || sale.customer_id || i18n.t('common.diverse_customer') || "Client Divers",
     itemsHtml,
     total: sale.total_amount,
+    subtotalHt: Number((sale as any).tax_total || 0) > 0 ? Number((sale as any).subtotal_ht || 0) : undefined,
+    taxBreakdown: taxBreakdown.length > 0 ? taxBreakdown : undefined,
     currency,
     paymentMethod: sale.payment_method,
+    legalMentions: legalMentions.length > 0 ? legalMentions : undefined,
     footer: store.receipt_footer,
     brandingMode: 'receipt'
   });

@@ -251,7 +251,12 @@ export const syncService = {
                 break;
             case 'sale':
             case 'order':
-                if (action.type === 'create') await rawRequest('/sales', { ...requestOptions, method: 'POST', body: payloadBody });
+                if (action.type === 'create') {
+                    const saleBody = payloadBody && typeof payloadBody === 'object'
+                        ? { ...payloadBody, offline_occurred_at: payloadBody.offline_occurred_at || new Date(action.timestamp).toISOString() }
+                        : payloadBody;
+                    await rawRequest('/sales', { ...requestOptions, method: 'POST', body: saleBody });
+                }
                 break;
             case 'settings':
                 if (action.type === 'update') await rawRequest('/settings', { ...requestOptions, method: 'PUT', body: payloadBody });

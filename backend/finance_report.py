@@ -335,7 +335,7 @@ async def cash_position(
         sales_match = completed_scope(sales_match)
     report = await sales_report(db, sales_match)
     collected_sales = pick(report, "all")["totals"]["collected"]
-    repayments = await sum_by(db, "customer_payments", {**scope, "created_at": {"$gte": opening_date, "$lte": now}}, "amount")
+    repayments = await sum_by(db, "customer_payments", {**scope, "status": {"$ne": "cancelled"}, "created_at": {"$gte": opening_date, "$lte": now}}, "amount")
     expenses = await sum_by(db, "expenses", {"$and": [dict(scope), date_range_filter("created_at", opening_date, now)]}, "amount")
     purchases = await sum_by(db, "orders", {"$and": [
         {**scope, "status": "delivered"},

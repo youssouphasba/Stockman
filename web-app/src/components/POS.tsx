@@ -27,6 +27,7 @@ import {
 import {
     products as productsApi,
     sales as salesApi,
+    fiscal as fiscalApi,
     categories as categoriesApi,
     customers as customersApi,
     ai as aiApi,
@@ -100,6 +101,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
     const [lastSale, setLastSale] = useState<any>(null);
     const [cancellingLastSale, setCancellingLastSale] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [trainingMode, setTrainingMode] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [omStatus, setOmStatus] = useState<OrangeMoneyStatus | null>(null);
     const [omIntent, setOmIntent] = useState<OrangeMoneyIntent | null>(null);
@@ -802,6 +804,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                     service_type: selectedTable ? 'dine_in' : serviceType,
                     kitchen_sent: sendDirectToKitchen || undefined,
                     manager_pin: discountManagerPin.trim() || undefined,
+                    is_training: trainingMode,
                 };
                 if (payments && payments.length > 1) saleData.payments = payments;
 
@@ -1123,7 +1126,28 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                             <Scan size={24} />
                         </button>
                     )}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const next = !trainingMode;
+                            setTrainingMode(next);
+                            void fiscalApi.setTrainingMode(next).catch(() => {});
+                        }}
+                        className={`px-3 py-3 rounded-2xl border text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all ${
+                            trainingMode
+                                ? 'border-rose-500 bg-rose-500/20 text-rose-200'
+                                : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'
+                        }`}
+                        title="Activer ou désactiver le mode formation (tickets factices hors comptabilité)"
+                    >
+                        {trainingMode ? 'Formation active' : 'Mode formation'}
+                    </button>
                 </header>
+                {trainingMode && (
+                    <div className="mb-4 rounded-xl border-2 border-dashed border-rose-500/70 bg-rose-500/15 px-4 py-2 text-center text-xs font-black uppercase tracking-wider text-rose-200">
+                        MODE FORMATION — TICKETS FACTICES (HORS COMPTABILITÉ ET HORS STOCK)
+                    </div>
+                )}
 
                 <div className="flex gap-2 overflow-x-auto pb-4 mb-2 custom-scrollbar no-scrollbar">
                     <button

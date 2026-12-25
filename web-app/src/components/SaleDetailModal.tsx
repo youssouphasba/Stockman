@@ -13,6 +13,7 @@ type Props = {
     formatDate: (date: string) => string;
     paymentLabel: (method: string) => string;
     onOpenInvoice?: (sale: AccountingSaleHistoryItem) => void;
+    onOpenReceipt?: (sale: AccountingSaleHistoryItem) => void;
     invoiceActionLabel?: string;
     onSaleUpdated?: (updatedSale: any) => void;
 };
@@ -26,6 +27,7 @@ export default function SaleDetailModal({
     formatDate,
     paymentLabel,
     onOpenInvoice,
+    onOpenReceipt,
     invoiceActionLabel,
     onSaleUpdated,
 }: Props) {
@@ -365,6 +367,15 @@ export default function SaleDetailModal({
                                 className="mr-auto flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25 transition-all"
                             >
                                 <RotateCcw size={14} /> Retour produit
+                            </button>
+                        )}
+                        {onOpenReceipt && (
+                            <button
+                                type="button"
+                                onClick={() => onOpenReceipt(sale)}
+                                className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 transition-all"
+                            >
+                                <Receipt size={14} /> Reçu / Duplicata
                             </button>
                         )}
                         {onOpenInvoice && (

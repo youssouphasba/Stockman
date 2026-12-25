@@ -86,7 +86,13 @@ class SyncService {
         localStorage.setItem(queueKey(scope), JSON.stringify(queue));
         return queued.id;
     }
-    queueSale(saleData: any) { return this.queueRequest({ endpoint: '/sales', method: 'POST', body: saleData }); }
+    queueSale(saleData: any) {
+        const payload = {
+            ...saleData,
+            offline_occurred_at: saleData?.offline_occurred_at || new Date().toISOString(),
+        };
+        return this.queueRequest({ endpoint: '/sales', method: 'POST', body: payload });
+    }
     getQueue(): QueuedRequest[] {
         if (typeof window === 'undefined') return [];
         const scope = this.getScope();
