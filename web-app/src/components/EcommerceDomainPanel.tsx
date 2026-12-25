@@ -14,6 +14,8 @@ import {
     domainRecords,
     domainState,
     formatCheckedAt,
+    providerDnsDashboardUrl,
+    providerDnsTip,
     recordPurpose,
     redirectHint,
     shouldAutoCheck,
@@ -56,7 +58,10 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
     const [savingPrefix, setSavingPrefix] = useState(false);
     const [busy, setBusy] = useState<null | 'connect' | 'check' | 'disconnect'>(null);
     const [provider, setProvider] = useState<string | null>(null);
+    const [detectedProviderKey, setDetectedProviderKey] = useState<string | null>(null);
     const [detectedProviderLabel, setDetectedProviderLabel] = useState<string | null>(null);
+    const [showAllProviders, setShowAllProviders] = useState(false);
+    const [showManualDns, setShowManualDns] = useState(false);
     const [autoConnectUrl, setAutoConnectUrl] = useState<string | null>(null);
     const autoChecked = useRef<string | null>(null);
     const autoConnectChecked = useRef<string | null>(null);
@@ -94,22 +99,34 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
     useEffect(() => {
         if (!domainEditable || !site.custom_domain || state === 'not_connected' || state === 'active') {
             setAutoConnectUrl(null);
+            setDetectedProviderKey(null);
             setDetectedProviderLabel(null);
+            setProvider(null);
+            setShowAllProviders(false);
+            setShowManualDns(false);
+            autoConnectChecked.current = null;
             return;
         }
         if (autoConnectChecked.current === site.custom_domain) return;
         autoConnectChecked.current = site.custom_domain;
+        setAutoConnectUrl(null);
+        setDetectedProviderKey(null);
+        setDetectedProviderLabel(null);
+        setProvider(null);
+        setShowAllProviders(false);
+        setShowManualDns(false);
         ecommerceApi.connectDomainAuto(site.custom_domain)
             .then((res) => {
                 setAutoConnectUrl(res.automatic && res.connect_url ? res.connect_url : null);
+                setDetectedProviderKey(res.detected_provider_key || null);
                 setDetectedProviderLabel(res.detected_provider_label || null);
-                if (res.detected_provider_key) {
-                    setProvider((prev) => prev || res.detected_provider_key || null);
-                }
+                setProvider(res.detected_provider_key || null);
             })
             .catch(() => {
                 setAutoConnectUrl(null);
+                setDetectedProviderKey(null);
                 setDetectedProviderLabel(null);
+                setProvider(null);
             });
     }, [domainEditable, site.custom_domain, state]);
 
@@ -246,6 +263,128 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
         </div>
     );
 
+    const detectedDashboard = providerDnsDashboardUrl(detectedProviderKey, detectedProviderLabel, site.custom_domain);
+    const detectedTip = providerDnsTip(detectedProviderKey, detectedProviderLabel);
+    const selectedProviderItem = DNS_PROVIDERS.find((item) => item.key === provider);
+    const selectedDashboard = selectedProviderItem
+        ? providerDnsDashboardUrl(selectedProviderItem.key, selectedProviderItem.label, site.custom_domain)
+        : null;
+
+    const prefixEditorBlock = canEdit ? (
+        <form onSubmit={(event) => void savePrefix(event)} className="mt-4 space-y-3">
+            <p className="text-sm font-black text-white">Modifier le préfixe de votre boutique</p>
+            <p className="text-sm leading-6 text-slate-400">C'est le début de votre adresse Stockman. L'ancienne adresse redirigera vers la nouvelle pendant 90 jours. Un changement tous les 30 jours.</p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <input
+                        value={prefix}
+                        onChange={(event) => setPrefix(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
+                        placeholder="ma-boutique"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        disabled={savingPrefix || prefixLocked}
+                        aria-label="Préfixe de la boutique"
+                        className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none focus:border-primary/50 disabled:opacity-50"
+                    />
+                    <span className="text-sm text-slate-400">.stockman.pro</span>
+                </div>
+                <button type="submit" className={`${mainButton} bg-primary text-white hover:bg-primary/90`} disabled={!prefixChanged || savingPrefix || prefixLocked}>
+                    {savingPrefix ? 'Enregistrement...' : 'Modifier le préfixe'}
+                </button>
+            </div>
+            <p className="text-xs leading-5 text-slate-400">
+                {prefixLocked && nextChange
+                    ? `Vous pourrez modifier le préfixe à partir du ${nextChange.toLocaleDateString('fr-FR')}.`
+                    : `Nouvelle adresse : https://${prefix.trim() || 'ma-boutique'}.stockman.pro`}
+            </p>
+        </form>
+    ) : null;
+
+    const manualDnsBlock = (
+        <div className="space-y-4">
+            {detectedProviderLabel && !showAllProviders ? (
+                <div className="space-y-3 rounded-2xl border border-emerald-400/30 bg-emerald-500/[0.08] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
+                            Hébergeur détecté : {detectedProviderLabel}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => setShowAllProviders(true)}
+                            className="text-xs font-bold text-primary hover:underline"
+                        >
+                            Autre hébergeur ?
+                        </button>
+                    </div>
+                    {detectedTip && <p className="text-sm leading-6 text-slate-200">{detectedTip}</p>}
+                    {detectedDashboard && (
+                        <button
+                            type="button"
+                            className={`${mainButton} bg-primary text-white hover:bg-primary/90`}
+                            onClick={() => window.open(detectedDashboard.url, '_blank', 'noopener,noreferrer')}
+                        >
+                            <ExternalLink size={16} aria-hidden="true" />Ouvrir ma zone DNS {detectedDashboard.label}
+                        </button>
+                    )}
+                </div>
+            ) : (
+                <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-white">Où faire ces réglages ?</p>
+                        {detectedProviderLabel && (
+                            <button
+                                type="button"
+                                onClick={() => setShowAllProviders(false)}
+                                className="text-xs font-bold text-primary hover:underline"
+                            >
+                                Revenir à {detectedProviderLabel}
+                            </button>
+                        )}
+                    </div>
+                    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Fournisseur du domaine">
+                        {DNS_PROVIDERS.map((item) => (
+                            <button
+                                key={item.key}
+                                type="button"
+                                role="radio"
+                                aria-checked={provider === item.key}
+                                onClick={() => setProvider(provider === item.key ? null : item.key)}
+                                className={`min-h-9 rounded-full border px-4 text-xs font-bold transition ${provider === item.key ? 'border-primary bg-primary/15 text-white' : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                            >
+                                {item.label}
+                            </button>
+                        ))}
+                    </div>
+                    {selectedProviderItem && <p className="text-sm leading-6 text-slate-300">{selectedProviderItem.tip}</p>}
+                    {selectedDashboard && (
+                        <button
+                            type="button"
+                            className={smallButton}
+                            onClick={() => window.open(selectedDashboard.url, '_blank', 'noopener,noreferrer')}
+                        >
+                            <ExternalLink size={14} aria-hidden="true" />Ouvrir ma zone DNS {selectedDashboard.label}
+                        </button>
+                    )}
+                </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-black text-white">Enregistrements à créer chez votre fournisseur</p>
+                {records.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" className={smallButton} onClick={() => void copyDnsInstructions()}>
+                            <Copy size={14} aria-hidden="true" />Copier pour mon technicien
+                        </button>
+                        <button type="button" className={smallButton} onClick={shareDnsWhatsapp}>
+                            <MessageCircle size={14} aria-hidden="true" />Envoyer par WhatsApp
+                        </button>
+                    </div>
+                )}
+            </div>
+            {recordTable}
+        </div>
+    );
+
     return (
         <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
             <div className="mb-4">
@@ -257,46 +396,19 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
                 <span className="mt-0.5 shrink-0">{TONES[status.tone].icon}</span>
                 <div>
                     <p className="text-sm font-black text-white">{status.title}</p>
+                    {state !== 'not_connected' && site.custom_domain && (
+                        <p className="mt-0.5 break-all font-mono text-sm font-black text-white">{site.custom_domain}</p>
+                    )}
                     <p className="mt-1 text-sm leading-6 text-slate-300">{status.text}</p>
                     {redirect && <p className={`mt-1 text-sm leading-6 ${site.domain_redirect_ready ? 'text-slate-300' : 'text-amber-200'}`}>{redirect}</p>}
                 </div>
             </div>
 
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
-                {state === 'active' && site.custom_domain && address('Votre domaine', `https://${site.custom_domain}`)}
-                {stockmanUrl && address('Adresse Stockman', stockmanUrl)}
-            </div>
-
-            {canEdit && (
-                <form onSubmit={(event) => void savePrefix(event)} className="mt-5 space-y-3">
-                    <p className="text-sm font-black text-white">Modifier le préfixe de votre boutique</p>
-                    <p className="text-sm leading-6 text-slate-400">C'est le début de votre adresse Stockman. L'ancienne adresse redirigera vers la nouvelle pendant 90 jours. Un changement tous les 30 jours.</p>
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                        <div className="flex min-w-0 flex-1 items-center gap-2">
-                            <input
-                                value={prefix}
-                                onChange={(event) => setPrefix(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
-                                placeholder="ma-boutique"
-                                autoCapitalize="none"
-                                autoCorrect="off"
-                                spellCheck={false}
-                                disabled={savingPrefix || prefixLocked}
-                                aria-label="Préfixe de la boutique"
-                                className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none focus:border-primary/50 disabled:opacity-50"
-                            />
-                            <span className="text-sm text-slate-400">.stockman.pro</span>
-                        </div>
-                        <button type="submit" className={`${mainButton} bg-primary text-white hover:bg-primary/90`} disabled={!prefixChanged || savingPrefix || prefixLocked}>
-                            {savingPrefix ? 'Enregistrement...' : 'Modifier le préfixe'}
-                        </button>
-                    </div>
-                    <p className="text-xs leading-5 text-slate-400">
-                        {prefixLocked && nextChange
-                            ? `Vous pourrez modifier le préfixe à partir du ${nextChange.toLocaleDateString('fr-FR')}.`
-                            : `Nouvelle adresse : https://${prefix.trim() || 'ma-boutique'}.stockman.pro`}
-                    </p>
-                </form>
+            {state === 'not_connected' && stockmanUrl && (
+                <div className="mt-4">{address('Adresse Stockman', stockmanUrl)}</div>
             )}
+
+            {state === 'not_connected' && prefixEditorBlock}
 
             {state === 'not_connected' && !domainEditable && readOnlyMessage && (
                 <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-slate-300">{readOnlyMessage}</p>
@@ -340,66 +452,40 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
                 </form>
             )}
 
-            {domainEditable && (
-                <DomainPurchasePanel onNotice={onNotice} ordersOnly={state !== 'not_connected'} />
+            {state === 'not_connected' && domainEditable && (
+                <DomainPurchasePanel onNotice={onNotice} ordersOnly={false} />
+            )}
+
+            {state === 'active' && site.custom_domain && (
+                <div className="mt-4">{address('Votre domaine', `https://${site.custom_domain}`)}</div>
             )}
 
             {state !== 'not_connected' && state !== 'active' && (
                 <div className="mt-5 space-y-4">
-                    {autoConnectUrl && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-4">
-                            <div>
-                                <p className="text-sm font-black text-white">Configuration automatique disponible</p>
-                                <p className="mt-0.5 text-xs text-slate-300">Votre fournisseur est compatible : configurez les DNS en 1 clic sans rien copier.</p>
-                            </div>
-                            <button
-                                type="button"
-                                className={`${mainButton} bg-primary text-white hover:bg-primary/90`}
-                                onClick={() => window.open(autoConnectUrl, '_blank', 'noopener,noreferrer')}
-                            >
-                                <ExternalLink size={16} aria-hidden="true" />Configurer en 1 clic
-                            </button>
-                        </div>
-                    )}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm font-black text-white">Enregistrements à créer chez votre fournisseur</p>
-                        {records.length > 0 && (
-                            <div className="flex flex-wrap gap-2">
-                                <button type="button" className={smallButton} onClick={() => void copyDnsInstructions()}>
-                                    <Copy size={14} aria-hidden="true" />Copier pour mon technicien
-                                </button>
-                                <button type="button" className={smallButton} onClick={shareDnsWhatsapp}>
-                                    <MessageCircle size={14} aria-hidden="true" />Envoyer par WhatsApp
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                    {recordTable}
-                    <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-bold text-white">Où faire ces réglages ?</p>
-                            {detectedProviderLabel && (
-                                <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
-                                    Hébergeur détecté : {detectedProviderLabel}
-                                </span>
-                            )}
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Fournisseur du domaine">
-                            {DNS_PROVIDERS.map((item) => (
+                    {autoConnectUrl ? (
+                        <>
+                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-4">
+                                <div>
+                                    <p className="text-sm font-black text-white">Configuration automatique disponible</p>
+                                    <p className="mt-0.5 text-xs text-slate-300">Votre fournisseur est compatible : configurez les DNS en 1 clic sans rien copier.</p>
+                                </div>
                                 <button
-                                    key={item.key}
                                     type="button"
-                                    role="radio"
-                                    aria-checked={provider === item.key}
-                                    onClick={() => setProvider(provider === item.key ? null : item.key)}
-                                    className={`min-h-9 rounded-full border px-4 text-xs font-bold transition ${provider === item.key ? 'border-primary bg-primary/15 text-white' : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                                    className={`${mainButton} bg-primary text-white hover:bg-primary/90`}
+                                    onClick={() => window.open(autoConnectUrl, '_blank', 'noopener,noreferrer')}
                                 >
-                                    {item.label}
+                                    <ExternalLink size={16} aria-hidden="true" />
+                                    {detectedProviderLabel ? `Connecter automatiquement avec ${detectedProviderLabel}` : 'Configurer en 1 clic'}
                                 </button>
-                            ))}
-                        </div>
-                        {provider && <p className="mt-2 text-sm leading-6 text-slate-300">{DNS_PROVIDERS.find((item) => item.key === provider)?.tip}</p>}
-                    </div>
+                            </div>
+                            <details open={showManualDns} onToggle={(e) => setShowManualDns((e.currentTarget as HTMLDetailsElement).open)} className="rounded-2xl border border-white/10 bg-white/[0.02]">
+                                <summary className="flex min-h-11 cursor-pointer list-none items-center px-4 text-sm font-bold text-slate-300 hover:text-white [&::-webkit-details-marker]:hidden">
+                                    Configurer manuellement
+                                </summary>
+                                <div className="border-t border-white/10 p-4">{manualDnsBlock}</div>
+                            </details>
+                        </>
+                    ) : manualDnsBlock}
                 </div>
             )}
 
@@ -424,6 +510,23 @@ export default function EcommerceDomainPanel({ site, canEdit, canManageDomain, r
                     </button>
                     {checkedAt && <span className="text-xs text-slate-400">{checkedAt}</span>}
                 </div>
+            )}
+
+            {state !== 'not_connected' && domainEditable && (
+                <DomainPurchasePanel onNotice={onNotice} ordersOnly />
+            )}
+
+            {state !== 'not_connected' && (stockmanUrl || canEdit) && (
+                <details className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02]">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-slate-200 hover:text-white [&::-webkit-details-marker]:hidden">
+                        <span>Adresse Stockman de secours</span>
+                        {stockmanUrl && <span className="truncate font-mono text-xs font-normal text-slate-400">{stockmanUrl}</span>}
+                    </summary>
+                    <div className="border-t border-white/10 p-4">
+                        {stockmanUrl && address('Adresse Stockman', stockmanUrl)}
+                        {prefixEditorBlock}
+                    </div>
+                </details>
             )}
         </div>
     );

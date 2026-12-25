@@ -53,6 +53,7 @@ function TabLayoutInner() {
   const [openingEcommerceSite, setOpeningEcommerceSite] = useState(false);
   const [ecommerceSite, setEcommerceSite] = useState<{ site_url: string; enabled: boolean } | null>(null);
   const [showEcommerceActions, setShowEcommerceActions] = useState(false);
+  const [trialBannerVisible, setTrialBannerVisible] = useState(false);
   const [showEcommerceStats, setShowEcommerceStats] = useState(false);
   const [ecommerceStats, setEcommerceStats] = useState<EcommerceStats | null>(null);
   const [ecommerceStatsLoading, setEcommerceStatsLoading] = useState(false);
@@ -521,7 +522,7 @@ function TabLayoutInner() {
   return (
     <GuideProvider userId={user?.user_id} canRun={canRunOnboardingGuide} currentRoute={currentRoute}>
     <>
-      <TrialBanner />
+      <TrialBanner onVisibleChange={setTrialBannerVisible} />
       <SyncWarningBanner />
       <KeyboardAwareModal
         visible={showEcommerceActions}
@@ -656,6 +657,7 @@ function TabLayoutInner() {
         detachInactiveScreens={false}
         screenOptions={{
           headerShown: true,
+          headerStatusBarHeight: trialBannerVisible ? 0 : undefined,
           headerStyle: {
             backgroundColor: colors.bgDark,
             borderBottomWidth: 1,

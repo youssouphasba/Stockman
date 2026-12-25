@@ -115,3 +115,126 @@ export function publicShopUrl(site: DomainSite | null | undefined): string {
   if (legacy) return `https://${legacy[1].toLowerCase()}.stockman.pro`;
   return raw.replace(/\/$/, '');
 }
+
+function extractApexDomain(domain: string | null | undefined): string {
+  const raw = String(domain || '').trim().toLowerCase();
+  if (!raw) return '';
+  const host = raw
+    .replace(/^[a-z]+:\/\//i, '')
+    .split(/[/?#]/)[0]
+    .replace(/\.$/, '')
+    .replace(/^www\./, '')
+    .replace(/[^a-z0-9.-]/g, '');
+  if (!host.includes('.')) return '';
+  return host;
+}
+
+export function providerDnsDashboardUrl(
+  providerKey: string | null | undefined,
+  providerLabel: string | null | undefined,
+  domain: string | null | undefined,
+): { label: string; url: string } | null {
+  const key = String(providerKey || '').trim().toLowerCase();
+  const lbl = String(providerLabel || '').trim().toLowerCase();
+  const apex = extractApexDomain(domain);
+
+  if (key === 'ovh' || lbl.includes('ovh')) {
+    return {
+      label: 'OVHcloud',
+      url: apex ? `https://www.ovh.com/manager/#/web/domain/${apex}/zone` : 'https://www.ovh.com/manager/',
+    };
+  }
+  if (key === 'cloudflare' || lbl.includes('cloudflare')) {
+    return { label: 'Cloudflare', url: 'https://dash.cloudflare.com/' };
+  }
+  if (key === 'godaddy' || lbl.includes('godaddy')) {
+    return {
+      label: 'GoDaddy',
+      url: apex ? `https://dcc.godaddy.com/control/portfolio/${apex}/settings?tab=dns` : 'https://dcc.godaddy.com/control/portfolio',
+    };
+  }
+  if (key === 'namecheap' || lbl.includes('namecheap')) {
+    return {
+      label: 'Namecheap',
+      url: apex ? `https://ap.www.namecheap.com/domains/domaincontrolpanel/${apex}/advancedns` : 'https://ap.www.namecheap.com/domains/list/',
+    };
+  }
+  if (lbl.includes('ionos')) {
+    return {
+      label: 'IONOS',
+      url: apex ? `https://my.ionos.fr/domains/${apex}/dns` : 'https://my.ionos.fr/domains',
+    };
+  }
+  if (lbl.includes('hostinger')) {
+    return {
+      label: 'Hostinger',
+      url: apex ? `https://hpanel.hostinger.com/domain/${apex}/dns` : 'https://hpanel.hostinger.com/',
+    };
+  }
+  if (lbl.includes('gandi')) {
+    return {
+      label: 'Gandi',
+      url: apex ? `https://admin.gandi.net/domain/${apex}/records` : 'https://admin.gandi.net/',
+    };
+  }
+  if (lbl.includes('lws')) {
+    return { label: 'LWS', url: 'https://panel.lws.fr/' };
+  }
+  if (lbl.includes('netim')) {
+    return { label: 'Netim', url: 'https://www.netim.com/direct/' };
+  }
+  if (lbl.includes('infomaniak')) {
+    return { label: 'Infomaniak', url: 'https://manager.infomaniak.com/' };
+  }
+  if (lbl.includes('o2switch')) {
+    return { label: 'o2switch', url: 'https://clients.o2switch.fr/' };
+  }
+  return null;
+}
+
+export function providerDnsTip(
+  providerKey: string | null | undefined,
+  providerLabel: string | null | undefined,
+): string | null {
+  const key = String(providerKey || '').trim().toLowerCase();
+  const lbl = String(providerLabel || '').trim().toLowerCase();
+
+  if (key && key !== 'other') {
+    const found = DNS_PROVIDERS.find((item) => item.key === key);
+    if (found) return found.tip;
+  }
+  if (lbl.includes('ionos')) {
+    return tr('tip_ionos', 'Domaines & SSL > votre domaine > DNS > Ajouter un enregistrement. Modifiez une entrée existante sur @ ou www plutôt que d’en créer une seconde.');
+  }
+  if (lbl.includes('hostinger')) {
+    return tr('tip_hostinger', 'Domaines > votre domaine > DNS / Serveurs de noms > Gérer les enregistrements DNS. Supprimez les anciennes entrées sur @ et www avant d’ajouter celles-ci.');
+  }
+  if (lbl.includes('gandi')) {
+    return tr('tip_gandi', 'Noms de domaine > votre domaine > Enregistrements DNS > Ajouter. Remplacez les entrées A (@) et CNAME (www) existantes.');
+  }
+  if (lbl.includes('lws')) {
+    return tr('tip_lws', 'Espace client LWS > Domaines > Zone DNS. Modifiez l’enregistrement A sur @ et le CNAME sur www.');
+  }
+  if (lbl.includes('netim')) {
+    return tr('tip_netim', 'Netim Direct > Noms de domaine > votre domaine > Gestion DNS > Zone DNS. Ajoutez ou remplacez les entrées A (@) et CNAME (www).');
+  }
+  if (lbl.includes('infomaniak')) {
+    return tr('tip_infomaniak', 'Manager Infomaniak > Domaines > votre domaine > Zone DNS > Ajouter une entrée.');
+  }
+  if (lbl.includes('o2switch')) {
+    return tr('tip_o2switch', 'Espace client / cPanel > Zone Editor > Gérer sur votre domaine. Modifiez les entrées A (@) et CNAME (www).');
+  }
+  if (lbl.includes('ovh')) {
+    return DNS_PROVIDERS.find((item) => item.key === 'ovh')?.tip || null;
+  }
+  if (lbl.includes('cloudflare')) {
+    return DNS_PROVIDERS.find((item) => item.key === 'cloudflare')?.tip || null;
+  }
+  if (lbl.includes('godaddy')) {
+    return DNS_PROVIDERS.find((item) => item.key === 'godaddy')?.tip || null;
+  }
+  if (lbl.includes('namecheap')) {
+    return DNS_PROVIDERS.find((item) => item.key === 'namecheap')?.tip || null;
+  }
+  return DNS_PROVIDERS.find((item) => item.key === 'other')?.tip || null;
+}

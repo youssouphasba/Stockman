@@ -1588,7 +1588,7 @@ export default function SettingsScreen() {
             title={t('settings_screen.nom_de_domaine')}
             summary={ecommerceSite.custom_domain ? `${ecommerceSite.custom_domain}${ecommerceSite.domain_status === 'verified' ? '' : ' · en attente d’activation'}` : 'Adresse Stockman'}
             icon="link-outline"
-            guide={{ todo: "Gardez l'adresse Stockman ou connectez votre domaine.", where: "Adresse que vous partagez à vos clients.", impact: "Votre marque, facile à retenir." }}
+            guide={{ todo: "Gardez votre adresse Stockman gratuite ou connectez votre propre nom de domaine.", where: "en haut de votre boutique en ligne et dans les liens partagés.", impact: "Votre marque, facile à retenir." }}
             open={ecommerceStep === 'domain'}
             onLayout={(e) => { ecommerceStepYRef.current.domain = e.nativeEvent.layout.y; }}
             onToggle={() => toggleEcommerceStep('domain')}
@@ -3078,6 +3078,8 @@ const getStyles = (colors: any, glassStyle: any, compact: boolean) => StyleSheet
     paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
+    borderColor: colors.divider,
+    backgroundColor: colors.glass,
   },
   chip: {
     borderWidth: 1,

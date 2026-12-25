@@ -28,7 +28,7 @@ const VARIANT_STYLES_LIGHT: Record<BannerVariant, { bg: string; text: string; ic
     danger: { bg: '#FEE2E2', text: '#991B1B', icon: 'warning-outline' },
 };
 
-export default function TrialBanner() {
+export default function TrialBanner({ onVisibleChange }: { onVisibleChange?: (visible: boolean) => void } = {}) {
     const { t, i18n } = useTranslation();
     const router = useRouter();
     const { user } = useAuth();
@@ -68,6 +68,14 @@ export default function TrialBanner() {
             })
             .catch(() => { });
     }, [isSupplier]);
+
+    const isDemoVisible = !isSupplier && isDemo && Boolean(demoExpiresAt);
+    const isTrialVisible = !isSupplier && !isDemoVisible && isTrial && remainingDays !== null && remainingDays > 0;
+    const isVisible = isDemoVisible || isTrialVisible;
+
+    useEffect(() => {
+        onVisibleChange?.(isVisible);
+    }, [isVisible, onVisibleChange]);
 
     if (isSupplier) return null;
 

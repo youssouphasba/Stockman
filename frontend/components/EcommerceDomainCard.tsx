@@ -12,6 +12,8 @@ import {
   domainRecords,
   domainState,
   formatCheckedAt,
+  providerDnsDashboardUrl,
+  providerDnsTip,
   recordPurpose,
   redirectHint,
   shouldAutoCheck,
@@ -43,7 +45,11 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
   const [savingPrefix, setSavingPrefix] = useState(false);
   const [busy, setBusy] = useState<null | 'connect' | 'check' | 'disconnect'>(null);
   const [provider, setProvider] = useState<string | null>(null);
+  const [detectedProviderKey, setDetectedProviderKey] = useState<string | null>(null);
   const [detectedProviderLabel, setDetectedProviderLabel] = useState<string | null>(null);
+  const [showAllProviders, setShowAllProviders] = useState(false);
+  const [showManualDns, setShowManualDns] = useState(false);
+  const [showBackupAddress, setShowBackupAddress] = useState(false);
   const [showRecords, setShowRecords] = useState(false);
   const [autoConnectUrl, setAutoConnectUrl] = useState<string | null>(null);
   const autoChecked = useRef<string | null>(null);
@@ -91,22 +97,34 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
   useEffect(() => {
     if (!canEdit || !site.custom_domain || state === 'not_connected' || state === 'active') {
       setAutoConnectUrl(null);
+      setDetectedProviderKey(null);
       setDetectedProviderLabel(null);
+      setProvider(null);
+      setShowAllProviders(false);
+      setShowManualDns(false);
+      autoConnectChecked.current = null;
       return;
     }
     if (autoConnectChecked.current === site.custom_domain) return;
     autoConnectChecked.current = site.custom_domain;
+    setAutoConnectUrl(null);
+    setDetectedProviderKey(null);
+    setDetectedProviderLabel(null);
+    setProvider(null);
+    setShowAllProviders(false);
+    setShowManualDns(false);
     ecommerce.connectDomainAuto(site.custom_domain)
       .then((res) => {
         setAutoConnectUrl(res.automatic && res.connect_url ? res.connect_url : null);
+        setDetectedProviderKey(res.detected_provider_key || null);
         setDetectedProviderLabel(res.detected_provider_label || null);
-        if (res.detected_provider_key) {
-          setProvider((prev) => prev || res.detected_provider_key || null);
-        }
+        setProvider(res.detected_provider_key || null);
       })
       .catch(() => {
         setAutoConnectUrl(null);
+        setDetectedProviderKey(null);
         setDetectedProviderLabel(null);
+        setProvider(null);
       });
   }, [canEdit, site.custom_domain, state]);
 
@@ -269,46 +287,152 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
     </View>
   );
 
+  const prefixDisabled = !prefixChanged || savingPrefix || prefixLocked;
+  const detectedDashboard = providerDnsDashboardUrl(detectedProviderKey, detectedProviderLabel, site.custom_domain);
+  const detectedTip = providerDnsTip(detectedProviderKey, detectedProviderLabel);
+  const selectedProviderItem = DNS_PROVIDERS.find((item) => item.key === provider);
+  const selectedDashboard = selectedProviderItem
+    ? providerDnsDashboardUrl(selectedProviderItem.key, selectedProviderItem.label, site.custom_domain)
+    : null;
+  const shareButtonStyle = [styles.syncButton, { flex: 1, minHeight: 42, borderColor: colors.divider, backgroundColor: colors.glass }];
+
+  const prefixEditorBlock = canEdit ? (
+    <View style={{ gap: Spacing.sm }}>
+      <Text style={[styles.settingLabel, { fontWeight: '700' }]}>{t('ecommerce_domain.modifier_le_prefixe')}</Text>
+      <Text style={styles.settingDesc}>{t('ecommerce_domain.prefix_help')}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.xs }}>
+        <TextInput
+          style={[styles.input, { flex: 1, marginBottom: 0 }]}
+          value={prefix}
+          onChangeText={(value) => setPrefix(value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
+          placeholder="ma-boutique"
+          placeholderTextColor={colors.textMuted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!savingPrefix && !prefixLocked}
+          accessibilityLabel={t('ecommerce_domain.modifier_le_prefixe')}
+        />
+        <Text style={styles.settingDesc}>.stockman.pro</Text>
+      </View>
+      <Text style={styles.settingDesc}>
+        {prefixLocked && nextChange
+          ? t('ecommerce_domain.prefix_locked_until', { date: nextChange.toLocaleDateString() })
+          : t('ecommerce_domain.prefix_preview', { prefix: prefix.trim() || 'ma-boutique' })}
+      </Text>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityState={{ disabled: prefixDisabled }}
+        style={[actionButton(colors.primary), prefixDisabled && { opacity: 0.45 }]}
+        disabled={prefixDisabled}
+        onPress={savePrefix}
+      >
+        <Ionicons name="create-outline" size={18} color={colors.primary} />
+        <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>{savingPrefix ? t('ecommerce_domain.saving') : t('ecommerce_domain.modifier_le_prefixe')}</Text>
+      </TouchableOpacity>
+    </View>
+  ) : null;
+
+  const manualDnsBlock = (
+    <View style={{ gap: Spacing.sm }}>
+      {detectedProviderLabel && !showAllProviders ? (
+        <View style={[styles.metricCard, { gap: Spacing.sm, borderColor: colors.success + '45', backgroundColor: colors.success + '0D' }]}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.xs }}>
+            <View style={[styles.badge, { backgroundColor: colors.success + '22' }]}>
+              <Text style={{ color: colors.success, fontWeight: '700', fontSize: FontSize.xs }}>
+                {t('ecommerce_domain.host_detected', { provider: detectedProviderLabel })}
+              </Text>
+            </View>
+            <TouchableOpacity accessibilityRole="button" onPress={() => setShowAllProviders(true)}>
+              <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>Autre hébergeur ?</Text>
+            </TouchableOpacity>
+          </View>
+          {!!detectedTip && <Text style={styles.settingDesc}>{detectedTip}</Text>}
+          {detectedDashboard && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={[actionButton(colors.primary), { backgroundColor: colors.primary, borderColor: colors.primary }]}
+              onPress={() => void open(detectedDashboard.url)}
+            >
+              <Ionicons name="open-outline" size={18} color="#fff" />
+              <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>
+                Ouvrir ma zone DNS {detectedDashboard.label}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      ) : (
+        <View style={{ gap: Spacing.sm }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.xs }}>
+            <Text style={[styles.settingDesc, { fontWeight: '700', color: colors.text }]}>{t('ecommerce_domain.ou_faire_ces_reglages')}</Text>
+            {!!detectedProviderLabel && (
+              <TouchableOpacity accessibilityRole="button" onPress={() => setShowAllProviders(false)}>
+                <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>
+                  Revenir à {detectedProviderLabel}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel={t('ecommerce_domain.fournisseur_du_domaine')}>
+            {DNS_PROVIDERS.map((item) => {
+              const active = provider === item.key;
+              return (
+                <TouchableOpacity
+                  key={item.key}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: active }}
+                  onPress={() => setProvider(active ? null : item.key)}
+                  style={[styles.chip, { marginRight: 0, minHeight: 40, justifyContent: 'center' }, active && { borderColor: colors.primary, backgroundColor: colors.primary + '20' }]}
+                >
+                  <Text style={[styles.chipText, active && { color: colors.primary }]}>{item.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          {!!selectedProviderItem && <Text style={styles.settingDesc}>{selectedProviderItem.tip}</Text>}
+          {selectedDashboard && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={actionButton(colors.primary)}
+              onPress={() => void open(selectedDashboard.url)}
+            >
+              <Ionicons name="open-outline" size={18} color={colors.primary} />
+              <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>
+                Ouvrir ma zone DNS {selectedDashboard.label}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+      <Text style={[styles.settingLabel, { fontWeight: '700' }]}>{t('ecommerce_domain.enregistrements_a_creer_chez_votre_fournisseur')}</Text>
+      {recordsBlock}
+      {records.length > 0 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
+          <TouchableOpacity accessibilityRole="button" style={shareButtonStyle} onPress={() => void shareDnsWhatsapp()}>
+            <Ionicons name="logo-whatsapp" size={16} color={colors.success} />
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>Envoyer par WhatsApp</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" style={shareButtonStyle} onPress={() => void shareDnsInstructions()}>
+            <Ionicons name="share-outline" size={16} color={colors.primary} />
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>Partager au technicien</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+
   return (
     <View style={{ gap: Spacing.md, marginBottom: Spacing.md }}>
       <View accessibilityRole="summary" style={{ borderLeftWidth: 4, borderLeftColor: toneColor, backgroundColor: toneColor + '14', borderRadius: BorderRadius.md, padding: Spacing.md, gap: Spacing.xs }}>
         <Text style={[styles.settingLabel, { fontWeight: '700' }]}>{status.title}</Text>
+        {state !== 'not_connected' && !!site.custom_domain && (
+          <Text selectable style={[styles.metricValue, { fontSize: FontSize.sm, color: colors.text }]}>{site.custom_domain}</Text>
+        )}
         <Text style={styles.settingDesc}>{status.text}</Text>
         {!!redirect && <Text style={[styles.settingDesc, site.domain_redirect_ready ? null : { color: colors.warning }]}>{redirect}</Text>}
       </View>
 
-      {state === 'active' && !!site.custom_domain && addressRow(t('ecommerce_domain.votre_domaine'), `https://${site.custom_domain}`, true)}
-      {!!stockmanUrl && addressRow('Adresse Stockman', stockmanUrl, true)}
-
-      {canEdit && (
-        <View style={{ gap: Spacing.sm }}>
-          <Text style={[styles.settingLabel, { fontWeight: '700' }]}>{t('ecommerce_domain.modifier_le_prefixe')}</Text>
-          <Text style={styles.settingDesc}>{t('ecommerce_domain.prefix_help')}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.xs }}>
-            <TextInput
-              style={[styles.input, { flex: 1, marginBottom: 0 }]}
-              value={prefix}
-              onChangeText={(value) => setPrefix(value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
-              placeholder="ma-boutique"
-              placeholderTextColor={colors.textMuted}
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={!savingPrefix && !prefixLocked}
-              accessibilityLabel={t('ecommerce_domain.modifier_le_prefixe')}
-            />
-            <Text style={styles.settingDesc}>.stockman.pro</Text>
-          </View>
-          <Text style={styles.settingDesc}>
-            {prefixLocked && nextChange
-              ? t('ecommerce_domain.prefix_locked_until', { date: nextChange.toLocaleDateString() })
-              : t('ecommerce_domain.prefix_preview', { prefix: prefix.trim() || 'ma-boutique' })}
-          </Text>
-          <TouchableOpacity accessibilityRole="button" style={actionButton(colors.primary)} disabled={!prefixChanged || savingPrefix || prefixLocked} onPress={savePrefix}>
-            <Ionicons name="create-outline" size={18} color={colors.primary} />
-            <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>{savingPrefix ? t('ecommerce_domain.saving') : t('ecommerce_domain.modifier_le_prefixe')}</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+      {state === 'not_connected' && !!stockmanUrl && addressRow('Adresse Stockman', stockmanUrl, true)}
+      {state === 'not_connected' && prefixEditorBlock}
 
       {state === 'not_connected' && canEdit && (
         <View style={{ gap: Spacing.sm }}>
@@ -353,67 +477,42 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
         </View>
       )}
 
-      {canEdit && (
-        <DomainPurchaseCard styles={styles} onFeedback={onFeedback} ordersOnly={state !== 'not_connected'} />
+      {state === 'not_connected' && canEdit && (
+        <DomainPurchaseCard styles={styles} onFeedback={onFeedback} ordersOnly={false} />
       )}
+
+      {state === 'active' && !!site.custom_domain && addressRow(t('ecommerce_domain.votre_domaine'), `https://${site.custom_domain}`, true)}
 
       {state !== 'not_connected' && state !== 'active' && (
         <View style={{ gap: Spacing.sm }}>
-          {!!autoConnectUrl && (
-            <View style={[styles.metricCard, { gap: Spacing.xs, borderColor: colors.primary + '55', backgroundColor: colors.primary + '10' }]}>
-              <Text style={[styles.settingLabel, { fontWeight: '700', color: colors.primary }]}>{t('ecommerce_domain.auto_title')}</Text>
-              <Text style={styles.settingDesc}>{t('ecommerce_domain.auto_text')}</Text>
+          {autoConnectUrl ? (
+            <>
+              <View style={[styles.metricCard, { gap: Spacing.xs, borderColor: colors.primary + '55', backgroundColor: colors.primary + '10' }]}>
+                <Text style={[styles.settingLabel, { fontWeight: '700', color: colors.primary }]}>{t('ecommerce_domain.auto_title')}</Text>
+                <Text style={styles.settingDesc}>{t('ecommerce_domain.auto_text')}</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={[actionButton(colors.primary), { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                  onPress={() => { autoConnectOpened.current = true; void Linking.openURL(autoConnectUrl); }}
+                >
+                  <Ionicons name="flash-outline" size={18} color="#fff" />
+                  <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>
+                    {detectedProviderLabel ? `Connecter automatiquement avec ${detectedProviderLabel}` : t('ecommerce_domain.auto_button')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
               <TouchableOpacity
                 accessibilityRole="button"
-                style={[actionButton(colors.primary), { backgroundColor: colors.primary, borderColor: colors.primary }]}
-                onPress={() => { autoConnectOpened.current = true; void Linking.openURL(autoConnectUrl); }}
+                accessibilityState={{ expanded: showManualDns }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, minHeight: 40 }}
+                onPress={() => setShowManualDns((value) => !value)}
               >
-                <Ionicons name="flash-outline" size={18} color="#fff" />
-                <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: '700' }}>{t('ecommerce_domain.auto_button')}</Text>
+                <Ionicons name={showManualDns ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+                <Text style={styles.settingDesc}>Configurer manuellement</Text>
               </TouchableOpacity>
-            </View>
-          )}
-          <Text style={[styles.settingLabel, { fontWeight: '700' }]}>{t('ecommerce_domain.enregistrements_a_creer_chez_votre_fournisseur')}</Text>
-          {recordsBlock}
-          {records.length > 0 && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
-              <TouchableOpacity accessibilityRole="button" style={[styles.syncButton, { flex: 1, minHeight: 42 }]} onPress={() => void shareDnsWhatsapp()}>
-                <Ionicons name="logo-whatsapp" size={16} color={colors.success} />
-                <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>Envoyer par WhatsApp</Text>
-              </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" style={[styles.syncButton, { flex: 1, minHeight: 42 }]} onPress={() => void shareDnsInstructions()}>
-                <Ionicons name="share-outline" size={16} color={colors.primary} />
-                <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>Partager au technicien</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.xs }}>
-            <Text style={[styles.settingDesc, { fontWeight: '700', color: colors.text }]}>{t('ecommerce_domain.ou_faire_ces_reglages')}</Text>
-            {!!detectedProviderLabel && (
-              <View style={[styles.badge, { backgroundColor: colors.success + '20' }]}>
-                <Text style={{ color: colors.success, fontWeight: '700', fontSize: FontSize.xs }}>
-                  {t('ecommerce_domain.host_detected', { provider: detectedProviderLabel })}
-                </Text>
-              </View>
-            )}
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel={t('ecommerce_domain.fournisseur_du_domaine')}>
-            {DNS_PROVIDERS.map((item) => {
-              const active = provider === item.key;
-              return (
-                <TouchableOpacity
-                  key={item.key}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: active }}
-                  onPress={() => setProvider(active ? null : item.key)}
-                  style={[styles.chip, { marginRight: 0, minHeight: 40, justifyContent: 'center' }, active && { borderColor: colors.primary, backgroundColor: colors.primary + '20' }]}
-                >
-                  <Text style={[styles.chipText, active && { color: colors.primary }]}>{item.label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-          {!!provider && <Text style={styles.settingDesc}>{DNS_PROVIDERS.find((item) => item.key === provider)?.tip}</Text>}
+              {showManualDns && manualDnsBlock}
+            </>
+          ) : manualDnsBlock}
         </View>
       )}
 
@@ -437,6 +536,33 @@ export default function EcommerceDomainCard({ site, canEdit, styles, onSiteChang
           <TouchableOpacity accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 40, justifyContent: 'center' }} disabled={!!busy} onPress={disconnect}>
             <Text style={{ color: colors.danger, fontSize: FontSize.sm, fontWeight: '600' }}>{busy === 'disconnect' ? 'Retrait...' : 'Retirer ce domaine'}</Text>
           </TouchableOpacity>
+        </View>
+      )}
+
+      {state !== 'not_connected' && canEdit && (
+        <DomainPurchaseCard styles={styles} onFeedback={onFeedback} ordersOnly />
+      )}
+
+      {state !== 'not_connected' && (!!stockmanUrl || canEdit) && (
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: Spacing.sm, gap: Spacing.sm }}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showBackupAddress }}
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm, minHeight: 44 }}
+            onPress={() => setShowBackupAddress((value) => !value)}
+          >
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.settingLabel, { fontWeight: '600' }]}>Adresse Stockman de secours</Text>
+              {!!stockmanUrl && <Text numberOfLines={1} style={styles.settingDesc}>{stockmanUrl}</Text>}
+            </View>
+            <Ionicons name={showBackupAddress ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+          {showBackupAddress && (
+            <View style={{ gap: Spacing.md }}>
+              {!!stockmanUrl && addressRow('Adresse Stockman', stockmanUrl, true)}
+              {prefixEditorBlock}
+            </View>
+          )}
         </View>
       )}
     </View>
