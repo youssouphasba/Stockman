@@ -3,7 +3,7 @@
 // Domaines Netim : interrupteur global fermé par défaut, ouverture par pays
 // et extension, frais de service, seuil d'alerte solde bas, file .sn.
 import React, { useEffect, useState } from 'react';
-import { admin as adminApi, type AdminNetimSettings, type DomainPurchaseOrder } from '../../services/api';
+import { admin as adminApi, type AdminNetimSettings, type DomainPurchaseOrder, type DomainTransferRequest } from '../../services/api';
 
 type Props = { showToast: (message: string, type?: 'success' | 'error') => void };
 const EXTENSIONS = ['com', 'fr', 'sn', 'com.sn', 'net', 'org', 'shop'];
@@ -19,6 +19,7 @@ export default function AdminNetimDomainsPanel({ showToast }: Props) {
     const [settings, setSettings] = useState<AdminNetimSettings | null>(null);
     const [queue, setQueue] = useState<DomainPurchaseOrder[]>([]);
     const [reminders, setReminders] = useState<DomainPurchaseOrder[]>([]);
+    const [transfers, setTransfers] = useState<DomainTransferRequest[]>([]);
     const [saving, setSaving] = useState(false);
     const [testing, setTesting] = useState(false);
     const [testResult, setTestResult] = useState<{ domain: string; ok: boolean; steps: { step: string; ok: boolean; detail?: unknown }[] } | null>(null);
@@ -41,6 +42,7 @@ export default function AdminNetimDomainsPanel({ showToast }: Props) {
             const orders = await adminApi.getNetimOrders();
             setQueue(orders.validation_queue);
             setReminders(orders.reminders_due);
+            setTransfers(orders.transfer_requests || []);
         } catch (error: any) {
             showToast(error?.message || 'Impossible de charger les réglages domaines Netim.', 'error');
         }
@@ -173,6 +175,17 @@ export default function AdminNetimDomainsPanel({ showToast }: Props) {
                                 <button type="button" className="min-h-9 rounded-xl bg-white/10 px-4 text-xs font-black text-white"
                                     onClick={() => void adminApi.decideNetimValidation(order.order_id, false).then(load)}>Refuser</button>
                             </span>
+                        </div>
+                    ))}
+                </div>
+            )}
+            {transfers.length > 0 && (
+                <div className="mt-5 space-y-2">
+                    <p className="text-sm font-black text-white">Demandes de transfert à traiter</p>
+                    {transfers.map((req) => (
+                        <div key={req.request_id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-sm text-slate-300">
+                            <span className="font-black text-white">{req.domain}</span>
+                            <span>{req.direction === 'out' ? 'Sortant : transmettre le code EPP au titulaire après vérification' : 'Entrant : guider le commerçant pour le code de son registrar actuel'}{req.country ? ` · ${req.country}` : ''}{req.created_at ? ` · ${new Date(req.created_at).toLocaleDateString()}` : ''}</span>
                         </div>
                     ))}
                 </div>

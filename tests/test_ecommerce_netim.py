@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from ecommerce_netim import (  # noqa: E402
     NetimClient, NetimError, clean_domain, extension_of, guard_open,
     low_balance_alert, normalize_settings, purchase, quote, renew, search,
+    validate_transfer_request,
 )
 
 
@@ -401,3 +402,39 @@ class OteTestTests(unittest.TestCase):
         self.assertEqual(calls[0][2]["subdomain"], "")
         self.assertEqual(calls[1][2]["subdomain"], "www")
         self.assertEqual(calls[1][2]["value"], "cname.vercel-dns.com.")
+
+
+class TransferRequestTests(unittest.TestCase):
+    def test_transfer_out_only_for_domain_registered_here(self):
+        closed = normalize_settings(None)
+        # Droit de sortie indépendant de l'interrupteur de vente.
+        self.assertEqual(
+            validate_transfer_request(closed, "Maboutique.com", "out", "FR",
+                                      registered_domains=["maboutique.com"]),
+            "maboutique.com")
+        with self.assertRaises(NetimError) as ctx:
+            validate_transfer_request(closed, "autre.com", "out", "FR",
+                                      registered_domains=["maboutique.com"])
+        self.assertEqual(ctx.exception.status, 403)
+        self.assertEqual(ctx.exception.code, "domain_transfer_not_registered_here")
+
+    def test_transfer_in_requires_open_extension(self):
+        with self.assertRaises(NetimError) as ctx:
+            validate_transfer_request(normalize_settings(None), "maboutique.com", "in", "FR")
+        self.assertEqual(ctx.exception.code, "domain_purchase_closed")
+        self.assertEqual(
+            validate_transfer_request(OPEN, "maboutique.com", "in", "FR"),
+            "maboutique.com")
+        # Extension non ouverte pour ce pays : refusée aussi.
+        with self.assertRaises(NetimError):
+            validate_transfer_request(OPEN, "maboutique.sn", "in", "FR")
+
+    def test_transfer_in_rejects_domain_already_here_and_bad_input(self):
+        with self.assertRaises(NetimError) as ctx:
+            validate_transfer_request(OPEN, "maboutique.com", "in", "FR",
+                                      registered_domains=["maboutique.com"])
+        self.assertEqual(ctx.exception.status, 409)
+        with self.assertRaises(NetimError):
+            validate_transfer_request(OPEN, "maboutique.com", "sideways", "FR")
+        with self.assertRaises(NetimError):
+            validate_transfer_request(OPEN, "pas-un-domaine", "in", "FR")

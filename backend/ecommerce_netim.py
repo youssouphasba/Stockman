@@ -196,6 +196,39 @@ def guard_open(settings: Mapping[str, Any], domain: str, country: str) -> None:
         raise CLOSED
 
 
+def validate_transfer_request(settings: Mapping[str, Any], domain: str, direction: str,
+                              country: str, *,
+                              registered_domains: Any = ()) -> str:
+    """Valide une demande de transfert, sans jamais stocker de code EPP.
+
+    Sortant : seulement un domaine enregistré via Stockman au nom de ce
+    commerçant (le code EPP n'existe que chez le registrar actuel ; pour un
+    domaine simplement connecté, il se demande chez ce registrar). Ce droit
+    ne dépend pas de l'interrupteur de vente.
+    Entrant : seulement si l'extension est ouverte à la vente pour le pays,
+    comme un achat ; aucun paiement n'est prélevé à la demande.
+    """
+    if direction not in ("in", "out"):
+        raise NetimError(400, "invalid_transfer_direction",
+                         "Choisissez transfert entrant ou sortant.")
+    clean = clean_domain(domain)
+    registered = {str(d or "").strip().lower().rstrip(".")
+                  for d in (registered_domains or ())}
+    if direction == "out":
+        if clean not in registered:
+            raise NetimError(
+                403, "domain_transfer_not_registered_here",
+                "Le transfert sortant ne concerne que les domaines enregistrés "
+                "via Stockman. Pour un domaine connecté depuis un autre "
+                "registrar, demandez le code de transfert chez ce registrar.")
+        return clean
+    guard_open(settings, clean, country)
+    if clean in registered:
+        raise NetimError(409, "domain_already_registered_here",
+                         "Ce domaine est déjà enregistré via Stockman.")
+    return clean
+
+
 def low_balance_alert(balance: Optional[float], settings: Mapping[str, Any]) -> bool:
     threshold = float(settings.get("low_balance_threshold") or 0)
     return balance is not None and threshold > 0 and balance < threshold

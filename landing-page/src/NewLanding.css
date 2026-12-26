@@ -438,3 +438,12 @@ body,
   border-color: #d49022;
   color: #0d204a !important;
 }
+
+.da-domain-cart{margin-top:14px;background:#0d204a;color:#fff8ea;border-radius:16px;padding:16px;display:grid;gap:10px}
+.da-domain-cart ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.da-domain-cart li{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.da-domain-cart li span:first-child{font-weight:800;overflow-wrap:anywhere}
+.da-domain-cart li button{background:transparent;color:#fff8ea;border:1px solid rgba(255,248,234,.5);border-radius:999px;width:28px;height:28px;padding:0;line-height:1;cursor:pointer;flex:none}
+.da-domain-cart p{margin:0}
+.da-domain-cart small{color:#e8dfca}
+.da-domain-cart-cta{background:#e9a13b;color:#0a1836;border:0;border-radius:999px;padding:14px 18px;font-weight:900;cursor:pointer;font-family:inherit}
