@@ -22,9 +22,8 @@ const settingsSteps: GuideStep[] = [
             { label: 'Compte', description: "Profil, langue, devise et informations de facturation.", type: 'filter' },
             { label: 'Organisation', description: "Modules actifs, droits étendus et rappels partagés pour votre structure.", type: 'filter' },
             { label: 'Notifications', description: "Préférences personnelles et destinataires de notifications.", type: 'filter' },
-            { label: 'Documents', description: "Tickets, factures, taxes et terminaux.", type: 'filter' },
-            { label: 'Boutiques', description: "Fiche des boutiques et informations associées.", type: 'filter' },
-            { label: 'Sécurité', description: "Connexions IA, mot de passe, déconnexion et suppression du compte.", type: 'filter' },
+            { label: 'Boutiques', description: "Identité, caisse et matériel, documents, fiscalité et connexions IA de la boutique.", type: 'filter' },
+            { label: 'Sécurité', description: "Mot de passe, déconnexion et suppression du compte.", type: 'filter' },
         ],
     },
     {
@@ -41,11 +40,11 @@ const settingsSteps: GuideStep[] = [
     },
     {
         title: 'Documents et fiscalité',
-        content: "L'onglet Documents sert à personnaliser les tickets, les factures, la TVA et les terminaux. C'est ici que vous adaptez les documents envoyés aux clients à votre manière de travailler.",
+        content: "Dans l'onglet Boutiques, les sections Documents et Fiscalité servent à personnaliser les tickets, les factures et la TVA. C'est ici que vous adaptez les documents envoyés aux clients à votre manière de travailler.",
     },
     {
         title: 'Sécurité et zone sensible',
-        content: "L'onglet Sécurité regroupe les connexions IA accordées à une boutique, leur journal et leur révocation immédiate, ainsi que le changement de mot de passe, la déconnexion et la suppression du compte. Un client IA ne reçoit ni votre mot de passe ni vos clés de paiement.",
+        content: "Les connexions IA accordées à une boutique se gèrent dans l'onglet Boutiques, avec leur journal et leur révocation immédiate. L'onglet Sécurité regroupe le changement de mot de passe, la déconnexion et la suppression du compte. Un client IA ne reçoit ni votre mot de passe ni vos clés de paiement.",
     },
 ];
 
