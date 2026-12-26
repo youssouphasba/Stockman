@@ -19,6 +19,7 @@ export interface ScalePrefixRule {
 export interface ScaleBarcodeConfig {
     enabled: boolean;
     verify_check_digit: boolean;
+    default_scanner_gun?: boolean;
     presets: ScalePrefixRule[];
 }
 
@@ -159,6 +160,7 @@ export function normalizeScaleBarcodeConfig(
     return {
         enabled: raw.enabled !== false,
         verify_check_digit: raw.verify_check_digit !== false,
+        default_scanner_gun: Boolean(raw.default_scanner_gun),
         presets: VALID_PREFIXES.map((prefix) => byPrefix.get(prefix)!),
     };
 }

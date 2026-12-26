@@ -8,6 +8,10 @@ sans TPE physique et sans coût fixe, via leur compte Stripe Connect Express.
 Garde-fous :
 - Éligibilité stricte : pays dans TAP_TO_PAY_COUNTRIES et devise EUR.
 - Aucune exposition pour le Sénégal / UEMOA ni hors Zone euro.
+- Gouvernance indépendante : module plateforme (`tap_to_pay_nfc`), interrupteur
+  global Tap to Pay (`tap_to_pay_policy`), pilote par compte
+  (`tap_to_pay_pilot_allowed`) et interrupteur commerçant par boutique
+  (`tap_to_pay_enabled`), indépendants du paiement e-commerce Stripe Connect.
 - Aucune adresse fictive : la Location Stripe exige une adresse réelle de
   boutique (saisie par le commerçant ou extraite de la fiche boutique).
 - Vérification serveur systématique du PaymentIntent (statut succeeded, montant
@@ -20,10 +24,11 @@ import hashlib
 import logging
 import re
 import uuid
-from datetime import datetime, timezone
-from typing import Any, Dict, Mapping, Optional, Tuple
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 import ecommerce_payment
+import platform_modules
 from services.stripe_connect_service import (
     StripeConnectError,
     StripeConnectService,
@@ -39,6 +44,7 @@ TAP_TO_PAY_COUNTRIES = frozenset({
 })
 
 TAP_TO_PAY_MIN_AMOUNT_MINOR = 50  # 0,50 € minimum Stripe
+TAP_TO_PAY_POLICY_KEY = "tap_to_pay_policy"
 
 # Code postal européen (4 à 5 chiffres) suivi du nom de ville.
 _EU_ADDRESS_RE = re.compile(
@@ -162,6 +168,9 @@ def _reason_message(reason_code: str) -> str:
     messages = {
         "ready": "Tap to Pay NFC est prêt à encaisser sur smartphone.",
         "country_not_eligible": "Tap to Pay NFC est réservé aux boutiques de la zone euro en euros (EUR).",
+        "module_disabled": "Le module Tap to Pay NFC est désactivé pour ce compte par l'administrateur.",
+        "tap_to_pay_platform_disabled": "Tap to Pay NFC est temporairement suspendu sur la plateforme Stockman.",
+        "disabled_by_merchant": "Tap to Pay NFC est désactivé dans les réglages de cette boutique.",
         "platform_disabled": "L'encaissement Stripe n'est pas encore ouvert sur la plateforme.",
         "stripe_not_connected": "Activez votre compte Stripe Connect dans Réglages pour encaisser par carte sans contact.",
         "stripe_onboarding_incomplete": "Finalisez la vérification de votre compte Stripe pour activer les encaissements sans contact.",
@@ -169,6 +178,14 @@ def _reason_message(reason_code: str) -> str:
         "store_address_required": "Renseignez l'adresse complète de votre boutique (rue, code postal, ville) pour activer Tap to Pay NFC.",
     }
     return messages.get(reason_code, "Tap to Pay NFC n'est pas disponible pour le moment.")
+
+
+def _iso_or_none(value: Any) -> Optional[str]:
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, str) and value.strip():
+        return value
+    return None
 
 
 class TapToPayService:
@@ -190,6 +207,75 @@ class TapToPayService:
         )
         return eligible, country, currency
 
+    @staticmethod
+    def is_pilot_allowed(account_doc: Optional[Mapping[str, Any]]) -> bool:
+        return bool((account_doc or {}).get("tap_to_pay_pilot_allowed") is True)
+
+    @staticmethod
+    def is_merchant_enabled(store_doc: Optional[Mapping[str, Any]]) -> bool:
+        if not store_doc:
+            return True
+        return store_doc.get("tap_to_pay_enabled") is not False
+
+    async def get_platform_policy(self) -> Dict[str, Any]:
+        coll = getattr(self.db, "platform_settings", None)
+        if coll is None or not hasattr(coll, "find_one"):
+            return {"enabled": True, "updated_at": None, "updated_by": None}
+        doc = await coll.find_one({"key": TAP_TO_PAY_POLICY_KEY}, {"_id": 0})
+        if not isinstance(doc, Mapping):
+            return {"enabled": True, "updated_at": None, "updated_by": None}
+        enabled = doc.get("enabled")
+        return {
+            "enabled": enabled if isinstance(enabled, bool) else True,
+            "updated_at": _iso_or_none(doc.get("updated_at")),
+            "updated_by": doc.get("updated_by") or None,
+        }
+
+    async def set_platform_policy(self, enabled: bool, actor_id: str) -> Dict[str, Any]:
+        now = datetime.now(timezone.utc)
+        doc = {
+            "key": TAP_TO_PAY_POLICY_KEY,
+            "enabled": bool(enabled),
+            "updated_at": now,
+            "updated_by": str(actor_id or ""),
+        }
+        await self.db.platform_settings.update_one(
+            {"key": TAP_TO_PAY_POLICY_KEY},
+            {"$set": doc},
+            upsert=True,
+        )
+        return {
+            "enabled": doc["enabled"],
+            "updated_at": now.isoformat(),
+            "updated_by": doc["updated_by"] or None,
+        }
+
+    async def _is_module_enabled(self, account_doc: Mapping[str, Any]) -> bool:
+        owner_id = str(account_doc.get("owner_user_id") or "")
+        users_coll = getattr(self.db, "users", None)
+        if not owner_id or users_coll is None or not hasattr(users_coll, "find_one"):
+            return True
+        try:
+            return await platform_modules.owner_has_module(self.db, owner_id, "tap_to_pay_nfc")
+        except Exception:
+            return True
+
+    async def set_merchant_enabled(
+        self,
+        store_doc: Mapping[str, Any],
+        enabled: bool,
+    ) -> Dict[str, Any]:
+        store_id = str(store_doc.get("store_id") or "")
+        if not store_id:
+            raise StripeConnectError("Boutique active introuvable.", 404, "store_not_found")
+        await self.db.stores.update_one(
+            {"store_id": store_id},
+            {"$set": {"tap_to_pay_enabled": bool(enabled)}},
+        )
+        updated = dict(store_doc)
+        updated["tap_to_pay_enabled"] = bool(enabled)
+        return updated
+
     async def status(
         self,
         account_doc: Optional[Mapping[str, Any]],
@@ -200,7 +286,11 @@ class TapToPayService:
             return {
                 "eligible": False,
                 "ready": False,
+                "module_enabled": False,
                 "platform_enabled": False,
+                "tap_to_pay_platform_enabled": False,
+                "tap_to_pay_pilot_allowed": False,
+                "merchant_enabled": False,
                 "stripe_connected": False,
                 "charges_enabled": False,
                 "stripe_enabled": False,
@@ -222,11 +312,17 @@ class TapToPayService:
         stripe_account_id = str((connect_doc or {}).get("stripe_account_id") or "")
         livemode = stripe_status.get("livemode")
         test_pilot = bool(stripe_status.get("test_pilot"))
-        platform_enabled = bool(stripe_status.get("platform_enabled") or test_pilot)
+        stripe_platform_enabled = bool(stripe_status.get("platform_enabled") or test_pilot)
         stripe_connected = bool(stripe_status.get("connected"))
         charges_enabled = bool(stripe_status.get("charges_enabled"))
         stripe_enabled = bool(stripe_status.get("enabled"))
         stripe_available = bool(stripe_status.get("stripe_available"))
+
+        module_enabled = await self._is_module_enabled(account_doc)
+        ttp_policy = await self.get_platform_policy()
+        ttp_platform_enabled = bool(ttp_policy.get("enabled", True))
+        ttp_pilot_allowed = self.is_pilot_allowed(account_doc)
+        merchant_enabled = self.is_merchant_enabled(store_doc)
 
         store_address = extract_store_terminal_address(store_doc, country)
         address_complete = store_address is not None
@@ -237,8 +333,14 @@ class TapToPayService:
             if isinstance(cache, Mapping):
                 location_id = cache.get(_location_cache_key(stripe_account_id, livemode)) or None
 
-        if not platform_enabled:
+        if not module_enabled:
+            reason_code = "module_disabled"
+        elif not ttp_platform_enabled and not ttp_pilot_allowed:
+            reason_code = "tap_to_pay_platform_disabled"
+        elif not stripe_platform_enabled:
             reason_code = "platform_disabled"
+        elif not merchant_enabled:
+            reason_code = "disabled_by_merchant"
         elif not stripe_connected:
             reason_code = "stripe_not_connected"
         elif not charges_enabled:
@@ -253,7 +355,11 @@ class TapToPayService:
         return {
             "eligible": True,
             "ready": reason_code == "ready",
-            "platform_enabled": platform_enabled,
+            "module_enabled": module_enabled,
+            "platform_enabled": stripe_platform_enabled,
+            "tap_to_pay_platform_enabled": ttp_platform_enabled,
+            "tap_to_pay_pilot_allowed": ttp_pilot_allowed,
+            "merchant_enabled": merchant_enabled,
             "stripe_connected": stripe_connected,
             "charges_enabled": charges_enabled,
             "stripe_enabled": stripe_enabled,
@@ -323,10 +429,22 @@ class TapToPayService:
     async def _require_ready_gateway(
         self,
         account_doc: Mapping[str, Any],
+        store_doc: Optional[Mapping[str, Any]] = None,
     ) -> Tuple[Dict[str, Any], Any, bool, str]:
         eligible, country, _currency = self.is_eligible(account_doc)
         if not eligible:
             raise StripeConnectError(_reason_message("country_not_eligible"), 422, "country_not_eligible")
+        if not await self._is_module_enabled(account_doc):
+            raise StripeConnectError(_reason_message("module_disabled"), 403, "module_disabled")
+        policy = await self.get_platform_policy()
+        if not policy.get("enabled", True) and not self.is_pilot_allowed(account_doc):
+            raise StripeConnectError(
+                _reason_message("tap_to_pay_platform_disabled"),
+                503,
+                "tap_to_pay_platform_disabled",
+            )
+        if store_doc is not None and not self.is_merchant_enabled(store_doc):
+            raise StripeConnectError(_reason_message("disabled_by_merchant"), 409, "disabled_by_merchant")
         connect_doc = await self.stripe_connect.get_connect_doc(account_doc)
         stripe_status = self.stripe_connect.status_view(account_doc, connect_doc)
         if not stripe_status.get("platform_enabled") and not stripe_status.get("test_pilot"):
@@ -350,7 +468,7 @@ class TapToPayService:
     ) -> Tuple[str, Dict[str, Any], Any, bool]:
         if not store_doc or not store_doc.get("store_id"):
             raise StripeConnectError("Boutique active introuvable.", 404, "store_not_found")
-        connect_doc, gateway, livemode, country = await self._require_ready_gateway(account_doc)
+        connect_doc, gateway, livemode, country = await self._require_ready_gateway(account_doc, store_doc)
         stripe_account_id = str(connect_doc.get("stripe_account_id") or "")
         store_id = str(store_doc.get("store_id") or "")
         account_id = str(account_doc.get("account_id") or "")
@@ -585,3 +703,83 @@ class TapToPayService:
             return {"cancelled": False, "already_succeeded": True, "payment_intent_id": pi_id}
         await gateway.cancel_payment_intent(pi_id, stripe_account_id=stripe_account_id)
         return {"cancelled": True, "already_canceled": False, "payment_intent_id": pi_id}
+
+    async def admin_overview(self) -> Dict[str, Any]:
+        policy = await self.get_platform_policy()
+        now = datetime.now(timezone.utc)
+        since_30d = now - timedelta(days=30)
+
+        eligible_accounts_count = await self.db.business_accounts.count_documents({
+            "country_code": {"$in": list(TAP_TO_PAY_COUNTRIES)},
+            "currency": "EUR",
+        })
+        pilot_accounts_count = await self.db.business_accounts.count_documents({
+            "tap_to_pay_pilot_allowed": True,
+        })
+        locations_configured_count = await self.db.stores.count_documents({
+            "stripe_terminal_location_ids": {"$exists": True, "$ne": {}},
+        })
+
+        base_sale_query = {
+            "payment_provider": "stripe_tap_to_pay",
+            "cancelled_at": None,
+            "is_training": {"$ne": True},
+        }
+        sales_count_total = await self.db.sales.count_documents(base_sale_query)
+        sales_30d_cursor = self.db.sales.aggregate([
+            {"$match": {**base_sale_query, "created_at": {"$gte": since_30d}}},
+            {"$group": {"_id": None, "count": {"$sum": 1}, "volume": {"$sum": "$total_amount"}}},
+        ])
+        sales_30d_rows = await sales_30d_cursor.to_list(1)
+        sales_count_30d = int(sales_30d_rows[0]["count"]) if sales_30d_rows else 0
+        volume_eur_30d = round(float(sales_30d_rows[0]["volume"] or 0.0), 2) if sales_30d_rows else 0.0
+
+        recent_docs = await self.db.sales.find(
+            base_sale_query,
+            {
+                "_id": 0,
+                "sale_id": 1,
+                "user_id": 1,
+                "store_id": 1,
+                "total_amount": 1,
+                "card_brand": 1,
+                "card_last4": 1,
+                "created_at": 1,
+                "stripe_payment_intent_id": 1,
+            },
+        ).sort("created_at", -1).limit(15).to_list(15)
+
+        store_ids = sorted({str(d.get("store_id") or "") for d in recent_docs if d.get("store_id")})
+        store_names: Dict[str, str] = {}
+        if store_ids:
+            store_rows = await self.db.stores.find(
+                {"store_id": {"$in": store_ids}},
+                {"_id": 0, "store_id": 1, "name": 1},
+            ).to_list(len(store_ids))
+            store_names = {str(s["store_id"]): str(s.get("name") or "") for s in store_rows}
+
+        recent_sales: List[Dict[str, Any]] = []
+        for doc in recent_docs:
+            sid = str(doc.get("store_id") or "")
+            recent_sales.append({
+                "sale_id": doc.get("sale_id"),
+                "user_id": doc.get("user_id"),
+                "store_id": sid,
+                "store_name": store_names.get(sid) or sid or "Boutique",
+                "total_amount": round(float(doc.get("total_amount") or 0.0), 2),
+                "card_brand": doc.get("card_brand"),
+                "card_last4": doc.get("card_last4"),
+                "payment_intent_id": doc.get("stripe_payment_intent_id"),
+                "created_at": _iso_or_none(doc.get("created_at")),
+            })
+
+        return {
+            "policy": policy,
+            "eligible_accounts_count": int(eligible_accounts_count),
+            "pilot_accounts_count": int(pilot_accounts_count),
+            "locations_configured_count": int(locations_configured_count),
+            "sales_count_total": int(sales_count_total),
+            "sales_count_30d": sales_count_30d,
+            "volume_eur_30d": volume_eur_30d,
+            "recent_sales": recent_sales,
+        }

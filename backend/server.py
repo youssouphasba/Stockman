@@ -13060,10 +13060,13 @@ async def admin_user_detail(user_id: str, admin: User = Depends(require_admin_ac
     ).sort("created_at", -1).limit(20).to_list(20)
 
     account_projection = {
-        "_id": 0, "account_id": 1, "plan": 1, "subscription_status": 1, "subscription_provider": 1,
+        "_id": 0, "account_id": 1, "owner_user_id": 1, "plan": 1, "subscription_status": 1, "subscription_provider": 1,
         "subscription_end": 1, "trial_ends_at": 1, "manual_access_grace_until": 1, "manual_read_only_enabled": 1,
         "plan_source": 1, "plan_changed_at": 1, "plan_changed_by": 1,
-        "ecommerce_boxtal.sandbox_pilot_allowed": 1, "country_code": 1, "currency": 1, "business_type": 1,
+        "ecommerce_boxtal.sandbox_pilot_allowed": 1,
+        "ecommerce_stripe_test_pilot_allowed": 1,
+        "tap_to_pay_pilot_allowed": 1,
+        "country_code": 1, "currency": 1, "business_type": 1,
     }
     account = await db.business_accounts.find_one({"account_id": user_id}, account_projection)
     if not account:
@@ -13090,6 +13093,57 @@ async def admin_user_detail(user_id: str, admin: User = Depends(require_admin_ac
         account["boxtal_sandbox_pilot_allowed"] = boxtal_settings.get("sandbox_pilot_allowed") is True
     admin_actions = await admin_ops.list_admin_actions(db, target_user_id=user_id, limit=30)
 
+    primary_store = stores[0] if stores else None
+    raw_thermal = (primary_store or {}).get("thermal_printer_config") or {}
+    norm_thermal = thermal_printer.normalize_thermal_printer_config(raw_thermal)
+    account_country = str((account or {}).get("country_code") or user_doc.get("country_code") or "").strip().upper()
+    account_currency = str((account or {}).get("currency") or user_doc.get("currency") or "").strip().upper()
+    raw_scale = (primary_store or {}).get("scale_barcode_config") or {}
+    norm_scale = scale_barcode.normalize_scale_barcode_config(raw_scale, currency=account_currency or None)
+    ttp_summary = None
+    try:
+        ttp_status_view = await _tap_to_pay_service.status(account, primary_store)
+        ttp_sales_cursor = db.sales.aggregate([
+            {
+                "$match": {
+                    "user_id": user_id,
+                    "payment_provider": "stripe_tap_to_pay",
+                    "cancelled_at": None,
+                    "is_training": {"$ne": True},
+                }
+            },
+            {"$group": {"_id": None, "count": {"$sum": 1}, "volume": {"$sum": "$total_amount"}}},
+        ])
+        ttp_sales_rows = await ttp_sales_cursor.to_list(1)
+        ttp_summary = {
+            **ttp_status_view,
+            "sales_count": int(ttp_sales_rows[0]["count"]) if ttp_sales_rows else 0,
+            "volume_eur": round(float(ttp_sales_rows[0]["volume"] or 0.0), 2) if ttp_sales_rows else 0.0,
+        }
+    except Exception:
+        ttp_summary = None
+
+    pos_hardware_summary = {
+        "store_name": (primary_store or {}).get("name") or None,
+        "thermal_printer": {
+            "enabled": bool(norm_thermal.get("enabled")),
+            "connection_type": norm_thermal.get("connection_type"),
+            "paper_width": norm_thermal.get("paper_width"),
+            "cash_drawer_enabled": bool(norm_thermal.get("cash_drawer_enabled")),
+        },
+        "scale_barcodes": {
+            "enabled": bool(norm_scale.get("enabled")),
+            "default_scanner_gun": bool(norm_scale.get("default_scanner_gun")),
+        },
+        "tap_to_pay": ttp_summary,
+        "accounting": {
+            "recommended_standard": accounting_exports.recommended_accounting_standard(account_country, account_currency),
+            "facturx_eligible": bool(facturx_service.is_facturx_eligible_country(account_country)),
+            "country_code": account_country or None,
+            "currency": account_currency or None,
+        },
+    }
+
     return {
         "user": user_doc,
         "stores": stores,
@@ -13107,6 +13161,7 @@ async def admin_user_detail(user_id: str, admin: User = Depends(require_admin_ac
         "onboarding_guide": onboarding_guide.admin_view(user_doc),
         "modules": await admin_account_modules_view(user_doc),
         "fiscal_ledger": await fiscal_ledger.admin_user_summary(db, user_id, stores),
+        "pos_hardware_summary": pos_hardware_summary,
     }
 
 
@@ -13944,6 +13999,30 @@ async def admin_set_stripe_test_pilot(user_id: str, data: AdminStripeTestPilotRe
     )
     return {"status": "ok", "user_id": user_id, "account_id": account["account_id"],
             "stripe_test_pilot_allowed": bool(data.enabled)}
+
+
+@admin_router.put("/users/{user_id}/tap-to-pay-pilot")
+async def admin_set_tap_to_pay_pilot(user_id: str, data: AdminStripeTestPilotRequest, admin: User = Depends(require_admin_access)):
+    """Autoriser (ou retirer) le pilote Tap to Pay NFC pour une boutique (superadmin)."""
+    account = await db.business_accounts.find_one({"account_id": user_id}, {"_id": 0, "account_id": 1})
+    if not account:
+        account = await db.business_accounts.find_one({"owner_user_id": user_id}, {"_id": 0, "account_id": 1})
+    if not account:
+        raise HTTPException(status_code=404, detail="Compte commercial introuvable")
+    await db.business_accounts.update_one(
+        {"account_id": account["account_id"]},
+        {"$set": {
+            "tap_to_pay_pilot_allowed": bool(data.enabled),
+            "tap_to_pay_pilot_changed_at": datetime.now(timezone.utc).isoformat(),
+            "tap_to_pay_pilot_changed_by": admin.user_id,
+        }},
+    )
+    return {
+        "status": "ok",
+        "user_id": user_id,
+        "account_id": account["account_id"],
+        "tap_to_pay_pilot_allowed": bool(data.enabled),
+    }
 
 
 class AdminBulkPlanRequest(BaseModel):
@@ -36631,6 +36710,8 @@ async def download_invoice_facturx(
     user: User = Depends(require_permission("accounting", "read")),
 ):
     owner_id = get_owner_id(user)
+    if not await platform_modules.owner_has_module(db, owner_id, "accounting_exports"):
+        raise HTTPException(status_code=403, detail="Le module Exports comptables & Factur-X est désactivé pour ce compte.")
     doc = await db.customer_invoices.find_one({"invoice_id": invoice_id, "user_id": owner_id}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Facture introuvable")
@@ -43784,6 +43865,8 @@ async def export_accounting_fec(
     store_id: Optional[str] = Query(None),
     user: User = Depends(require_permission("accounting", "read")),
 ):
+    if not await platform_modules.owner_has_module(db, get_owner_id(user), "accounting_exports"):
+        raise HTTPException(status_code=403, detail="Le module Exports comptables est désactivé pour ce compte.")
     bundle = await _load_accounting_export_bundle(
         user,
         days=days,
@@ -43814,6 +43897,8 @@ async def export_accounting_syscohada(
     store_id: Optional[str] = Query(None),
     user: User = Depends(require_permission("accounting", "read")),
 ):
+    if not await platform_modules.owner_has_module(db, get_owner_id(user), "accounting_exports"):
+        raise HTTPException(status_code=403, detail="Le module Exports comptables est désactivé pour ce compte.")
     bundle = await _load_accounting_export_bundle(
         user,
         days=days,
@@ -43864,6 +43949,8 @@ async def export_accounting_spreadsheet(
     store_id: Optional[str] = Query(None),
     user: User = Depends(require_permission("accounting", "read")),
 ):
+    if not await platform_modules.owner_has_module(db, get_owner_id(user), "accounting_exports"):
+        raise HTTPException(status_code=403, detail="Le module Exports comptables est désactivé pour ce compte.")
     bundle = await _load_accounting_export_bundle(
         user,
         days=days,
@@ -49151,7 +49238,10 @@ from services.stripe_connect_service import (
     StripeConnectService as _StripeConnectService,
 )
 from services.tap_to_pay_service import TapToPayService as _TapToPayService
-from routes.tap_to_pay import create_tap_to_pay_router as _create_tap_to_pay_router
+from routes.tap_to_pay import (
+    create_tap_to_pay_admin_router as _create_tap_to_pay_admin_router,
+    create_tap_to_pay_router as _create_tap_to_pay_router,
+)
 _stripe_connect_service = _StripeConnectService(
     db, admin_alert=_stripe_admin_incident, signed_link_builder=build_signed_app_open_link
 )
@@ -49178,6 +49268,15 @@ _tap_to_pay_router = _create_tap_to_pay_router(
     limiter=limiter,
 )
 app.include_router(_tap_to_pay_router)
+_admin_tap_to_pay_router = _create_tap_to_pay_admin_router(
+    db=db,
+    service=_tap_to_pay_service,
+    require_admin_access=require_admin_access,
+)
+app.include_router(
+    _admin_tap_to_pay_router,
+    dependencies=[Depends(require_admin_access), Depends(audit_admin_request)],
+)
 _admin_stripe_connect_router = _create_stripe_connect_admin_router(
     db=db,
     require_admin_access=require_admin_access,

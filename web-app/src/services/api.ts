@@ -3134,7 +3134,11 @@ export type TapToPayAddress = {
 export type TapToPayStatus = {
     eligible: boolean;
     ready: boolean;
+    module_enabled?: boolean;
     platform_enabled: boolean;
+    tap_to_pay_platform_enabled?: boolean;
+    tap_to_pay_pilot_allowed?: boolean;
+    merchant_enabled?: boolean;
     stripe_connected: boolean;
     charges_enabled: boolean;
     stripe_enabled: boolean;
@@ -3155,6 +3159,8 @@ export const tapToPay = {
     getStatus: () => request<TapToPayStatus>('/pos/tap-to-pay/status'),
     saveLocation: (payload: { display_name?: string; line1: string; postal_code: string; city: string }) =>
         request<TapToPayStatus>('/pos/tap-to-pay/location', { method: 'PUT', body: payload }),
+    setEnabled: (enabled: boolean) =>
+        request<TapToPayStatus>('/pos/tap-to-pay/enabled', { method: 'PUT', body: { enabled } }),
 };
 
 export type CashPosition = {
@@ -4400,6 +4406,9 @@ export const admin = {
     setUserPlan: (userId: string, plan: string) => request<any>(`/admin/users/${encodeURIComponent(userId)}/plan`, { method: 'PUT', body: { plan } }),
     setBoxtalSandboxPilot: (userId: string, enabled: boolean) => request<{ status: string; user_id: string; account_id: string; boxtal_sandbox_pilot_allowed: boolean }>(`/admin/users/${encodeURIComponent(userId)}/boxtal-sandbox-pilot`, { method: 'PUT', body: { enabled } }),
     setStripeTestPilot: (userId: string, enabled: boolean) => request<{ status: string; user_id: string; account_id: string; stripe_test_pilot_allowed: boolean }>(`/admin/users/${encodeURIComponent(userId)}/stripe-test-pilot`, { method: 'PUT', body: { enabled } }),
+    setTapToPayPilot: (userId: string, enabled: boolean) => request<{ status: string; user_id: string; account_id: string; tap_to_pay_pilot_allowed: boolean }>(`/admin/users/${encodeURIComponent(userId)}/tap-to-pay-pilot`, { method: 'PUT', body: { enabled } }),
+    getTapToPayOverview: () => request<any>('/admin/tap-to-pay/overview'),
+    setTapToPayPolicy: (enabled: boolean) => request<any>('/admin/tap-to-pay/policy', { method: 'PUT', body: { enabled } }),
     setAccountPlan: (userId: string, plan: string) => request<{ status: string; user_id: string; account_id: string; previous_plan: string; plan: string; subscription_status: string }>(`/admin/users/${encodeURIComponent(userId)}/plan`, { method: 'PUT', body: { plan } }),
     bulkSetUserPlan: (userIds: string[], plan: string) => request<any>('/admin/users/bulk-plan', { method: 'POST', body: { user_ids: userIds, plan } }),
     updateUserNote: (userId: string, note: string) => request<any>(`/admin/users/${userId}/note`, { method: 'PUT', body: { note } }),

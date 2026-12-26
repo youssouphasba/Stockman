@@ -18,10 +18,12 @@ export default function ScaleBarcodeSettingsCard({
   initialConfig,
   currency,
   onSaved,
+  onFeedback,
 }: {
   initialConfig?: Partial<ScaleBarcodeConfig> | null;
   currency?: string | null;
   onSaved: (updated: any) => void;
+  onFeedback?: (message: string, tone?: 'success' | 'error') => void;
 }) {
   const { colors } = useTheme();
   const [config, setConfig] = useState<ScaleBarcodeConfig>(() =>
@@ -92,9 +94,11 @@ export default function ScaleBarcodeSettingsCard({
     try {
       const updated = await settingsApi.update({ scale_barcode_config: config } as any);
       onSaved(updated);
-      Alert.alert('Enregistré', 'Les règles des balances poids-prix ont été sauvegardées.');
+      if (onFeedback) onFeedback('Les règles des balances et de la douchette ont été enregistrées.', 'success');
+      else Alert.alert('Enregistré', 'Les règles des balances poids-prix ont été sauvegardées.');
     } catch (err: any) {
-      Alert.alert('Erreur', err?.message || "Impossible d'enregistrer ces réglages.");
+      if (onFeedback) onFeedback(err?.message || "Impossible d'enregistrer ces réglages.", 'error');
+      else Alert.alert('Erreur', err?.message || "Impossible d'enregistrer ces réglages.");
     } finally {
       setSaving(false);
     }
@@ -165,6 +169,22 @@ export default function ScaleBarcodeSettingsCard({
             {testResult.text}
           </Text>
         )}
+      </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>
+            Mode douchette actif par défaut en caisse
+          </Text>
+          <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 2 }}>
+            Ouvre automatiquement la caisse en écoute USB / Bluetooth sans clavier virtuel.
+          </Text>
+        </View>
+        <Switch
+          value={Boolean(config.default_scanner_gun)}
+          onValueChange={(value) => setConfig((prev) => ({ ...prev, default_scanner_gun: value }))}
+          trackColor={{ false: colors.divider, true: '#14b8a6' }}
+        />
       </View>
 
       <TouchableOpacity

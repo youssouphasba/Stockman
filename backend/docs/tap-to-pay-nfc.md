@@ -18,8 +18,18 @@ Le module **Tap to Pay NFC** permet aux commerçants éligibles d'encaisser par 
 ## Configuration préalable
 
 1. **Activer Stripe Connect** dans *Réglages → Boutique en ligne → Paiement en ligne* (vérification d'identité et IBAN sur Stripe).
-2. **Renseigner l'adresse réelle de la boutique** (nom affiché, rue, code postal, ville), requise par Stripe pour créer la *Location* Terminal du point de vente. Stockman n'invente jamais d'adresse fictive : l'adresse est extraite de la fiche boutique si elle est complète, sinon saisie dans *Réglages → Paiement en ligne* (sur mobile ou sur le web).
+2. **Configurer Tap to Pay dans *Réglages → Caisse & Matériel*** (web) ou ***Réglages → Boutique → Caisse, matériel & NFC*** (mobile) :
+   - **Interrupteur dédié par boutique** : activez ou coupez Tap to Pay NFC indépendamment du paiement en ligne e-commerce Stripe Connect.
+   - **Adresse réelle de la boutique** (nom affiché, rue, code postal, ville), requise par Stripe pour créer la *Location* Terminal. Stockman n'invente jamais d'adresse fictive.
+   - **Bouton « Tester le lecteur NFC »** (mobile) : vérifie la permission localisation et la compatibilité matérielle NFC avant le premier client, sans lancer de paiement.
 3. **Utiliser le bouton « Sans contact » en caisse mobile** (`POS`). Une fois le paiement confirmé par Stripe, le serveur vérifie le `PaymentIntent` (statut `succeeded`, montant reçu, appartenance à la boutique) puis scelle la vente dans le registre fiscal NF525 avant d'ouvrir et d'imprimer le ticket.
+
+## Pilotage et suivi Admin (Superadmin)
+
+- **Kill-switch indépendant** : dans *Admin → Modules → Paiements (Stripe)*, l'administrateur peut suspendre ou rouvrir Tap to Pay NFC pour toute la plateforme sans affecter le paiement e-commerce.
+- **Pilote par boutique** : sur la fiche d'un compte, la carte *Pilote Tap to Pay NFC* autorise une boutique spécifique même lorsque l'interrupteur global Tap to Pay est suspendu.
+- **Modules par plan / secteur** : les 4 modules (`tap_to_pay_nfc`, `thermal_printer`, `scale_barcodes`, `accounting_exports`) sont pilotables dans *Admin → Modules*.
+- **Suivi opérationnel** : nombre de comptes éligibles, points de vente liés, volume et nombre d'encaissements NFC (30 jours et total), et récapitulatif matériel par compte dans la fiche utilisateur (*Matériel caisse & Conformité*).
 
 ## Prérequis Android (disponible immédiatement)
 

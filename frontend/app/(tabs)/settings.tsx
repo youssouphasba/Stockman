@@ -50,6 +50,7 @@ import MarketingSettingsCard from '../../components/MarketingSettingsCard';
 import AiConnectionsCard from '../../components/AiConnectionsCard';
 import ScaleBarcodeSettingsCard from '../../components/ScaleBarcodeSettingsCard';
 import ThermalPrinterSettingsCard from '../../components/ThermalPrinterSettingsCard';
+import TapToPaySettingsCard from '../../components/TapToPaySettingsCard';
 import CustomerAccountsCard from '../../components/CustomerAccountsCard';
 import EcommercePaymentCard from '../../components/EcommercePaymentCard';
 import DenkmaSettingsCard from '../../components/DenkmaSettingsCard';
@@ -112,6 +113,7 @@ type SettingsSectionKey =
   | 'enterpriseHub'
   | 'organization'
   | 'storeIdentity'
+  | 'posHardware'
   | 'orangeMoneyPos'
   | 'storeEcommerce'
   | 'storeDocuments'
@@ -133,8 +135,8 @@ const SETTINGS_SECTION_GROUPS: SettingsSectionKey[][] = [
   ['storeEcommerce', 'accountAppGroup', 'storeGroup', 'organizationGroup', 'alertsGroup', 'supportGroup', 'securityGroup'],
   ['billing', 'profile'],
   ['team', 'enterpriseHub', 'organization'],
-  ['storeIdentity', 'orangeMoneyPos', 'storeDocuments', 'storeEmpty'],
-  ['accountAlerts', 'storeAlerts', 'tax', 'reminders', 'sync'],
+  ['storeIdentity', 'posHardware', 'orangeMoneyPos', 'storeDocuments', 'tax', 'storeEmpty'],
+  ['accountAlerts', 'storeAlerts', 'reminders', 'sync'],
   ['support', 'incident'],
   ['security', 'aiConnections', 'legal', 'data'],
 ];
@@ -147,13 +149,14 @@ const SETTINGS_SECTION_PARENT: Partial<Record<SettingsSectionKey, SettingsSectio
   enterpriseHub: 'organizationGroup',
   organization: 'organizationGroup',
   storeIdentity: 'storeGroup',
+  posHardware: 'storeGroup',
   orangeMoneyPos: 'storeGroup',
   storeDocuments: 'storeGroup',
   storeEmpty: 'storeGroup',
   notifications: 'alertsGroup',
   accountAlerts: 'alertsGroup',
   storeAlerts: 'alertsGroup',
-  tax: 'alertsGroup',
+  tax: 'storeGroup',
   reminders: 'alertsGroup',
   support: 'supportGroup',
   incident: 'supportGroup',
@@ -176,6 +179,8 @@ const SETTINGS_SECTION_KEYS = new Set<SettingsSectionKey>([
   'enterpriseHub',
   'organization',
   'storeIdentity',
+  'posHardware',
+  'orangeMoneyPos',
   'storeEcommerce',
   'storeDocuments',
   'storeEmpty',
@@ -431,6 +436,7 @@ export default function SettingsScreen() {
     enterpriseHub: false,
     organization: false,
     storeIdentity: isStarterSettings,
+    posHardware: false,
     orangeMoneyPos: false,
     storeEcommerce: false,
     storeDocuments: false,
@@ -458,6 +464,8 @@ export default function SettingsScreen() {
   const [storeList, setStoreList] = useState<Store[]>([]);
   const [storeName, setStoreName] = useState('');
   const [storeAddress, setStoreAddress] = useState('');
+  const [settingsSearchQuery, setSettingsSearchQuery] = useState('');
+  const [taxRateDraft, setTaxRateDraft] = useState('');
   const [omMerchantCode, setOmMerchantCode] = useState('');
   const [savingOmMerchantCode, setSavingOmMerchantCode] = useState(false);
   const [ecommerceSite, setEcommerceSite] = useState<any | null>(null);
@@ -650,6 +658,7 @@ export default function SettingsScreen() {
       if (storesList || !user?.active_store_id) loadedSettingsRef.current = settingsContext;
       setLoadedSettingsContext(settingsContext);
       setSettingsData(result);
+      setTaxRateDraft(result?.tax_rate !== undefined && result?.tax_rate !== null ? String(result.tax_rate) : '');
       setBillingContactName(result?.billing_contact_name || '');
       setBillingContactEmail(result?.billing_contact_email || '');
       setNotificationContacts({ ...DEFAULT_NOTIFICATION_CONTACTS, ...(result?.notification_contacts || {}) });
@@ -1200,6 +1209,105 @@ export default function SettingsScreen() {
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
       <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}>
         <View style={{ height: Spacing.sm }} />
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: Spacing.sm,
+            paddingHorizontal: 12,
+            borderRadius: BorderRadius.md,
+            borderWidth: 1,
+            borderColor: colors.divider,
+            backgroundColor: colors.glass,
+          }}
+        >
+          <Ionicons name="search-outline" size={18} color={colors.textMuted} />
+          <TextInput
+            value={settingsSearchQuery}
+            onChangeText={setSettingsSearchQuery}
+            placeholder="Rechercher un réglage (NFC, imprimante, TVA, balance…)"
+            placeholderTextColor={colors.textMuted}
+            style={{ flex: 1, paddingVertical: 10, color: colors.text, fontSize: FontSize.sm }}
+          />
+          {settingsSearchQuery ? (
+            <TouchableOpacity onPress={() => setSettingsSearchQuery('')} accessibilityLabel="Effacer la recherche">
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        {settingsSearchQuery.trim() ? (() => {
+          const q = settingsSearchQuery.trim().toLowerCase();
+          const quickEntries: { label: string; desc: string; target: SettingsSectionKey }[] = [
+            { label: 'Caisse, matériel & NFC', desc: 'Tap to Pay NFC, imprimante thermique, tiroir, balances, douchette', target: 'posHardware' },
+            { label: 'TVA / Fiscalité', desc: 'Activer la TVA, taux (ex. 5,5 %, 18 %), mode TTC ou HT', target: 'tax' },
+            { label: 'Tickets & Factures', desc: 'Mentions légales, SIRET, NINEA, RCCM, préfixe, pied de page', target: 'storeDocuments' },
+            { label: 'Site e-commerce & domaine', desc: 'Paiement en ligne Stripe, livraison, domaine personnalisé', target: 'storeEcommerce' },
+            { label: 'Orange Money (QR)', desc: 'Code marchand à 6 chiffres pour la caisse', target: 'orangeMoneyPos' },
+            { label: 'Identité de la boutique', desc: 'Nom et adresse du point de vente', target: 'storeIdentity' },
+            { label: 'Notifications & alertes', desc: 'Canaux push/e-mail et destinataires', target: 'notifications' },
+            { label: 'Sécurité (PIN & Biométrie)', desc: 'Verrouillage par code PIN et empreinte / Face ID', target: 'security' },
+            { label: 'Connexions IA', desc: 'Autoriser un assistant IA sur cette boutique', target: 'aiConnections' },
+            { label: 'Profil, langue & thème', desc: 'Mode sombre, langue, synchronisation', target: 'profile' },
+            { label: 'Abonnement & facturation', desc: 'Plan actif et contact de facturation', target: 'billing' },
+          ];
+          const matches = quickEntries.filter((entry) =>
+            entry.label.toLowerCase().includes(q) || entry.desc.toLowerCase().includes(q),
+          );
+          return (
+            <View
+              style={{
+                marginBottom: Spacing.md,
+                borderRadius: BorderRadius.md,
+                borderWidth: 1,
+                borderColor: colors.divider,
+                backgroundColor: colors.glass,
+                overflow: 'hidden',
+              }}
+            >
+              {matches.length === 0 ? (
+                <Text style={{ padding: 14, color: colors.textMuted, fontSize: FontSize.sm }}>
+                  Aucun réglage ne correspond à « {settingsSearchQuery} ».
+                </Text>
+              ) : (
+                matches.map((item) => (
+                  <TouchableOpacity
+                    key={item.target}
+                    onPress={() => {
+                      setSettingsSearchQuery('');
+                      if (usesGroupedSettings) {
+                        const grp = getStarterSettingsGroup(item.target);
+                        if (grp) changeStarterSection(grp);
+                      } else {
+                        const parent = SETTINGS_SECTION_PARENT[item.target];
+                        setExpandedSections((prev) => ({
+                          ...prev,
+                          ...(parent ? { [parent]: true } : {}),
+                          [item.target]: true,
+                        }));
+                      }
+                    }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                      paddingHorizontal: 14,
+                      paddingVertical: 12,
+                      borderBottomWidth: 1,
+                      borderBottomColor: colors.divider,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.text, fontSize: FontSize.sm, fontWeight: '700' }}>{item.label}</Text>
+                      <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 2 }}>{item.desc}</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                  </TouchableOpacity>
+                ))
+              )}
+            </View>
+          );
+        })() : null}
         {feedback ? (
           <View
             style={[
@@ -1583,7 +1691,18 @@ export default function SettingsScreen() {
             colors={colors}
           >
             <EcommercePaymentCard draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} wavePlatformEnabled={ecommerceSite?.wave_platform_enabled} orangeMoneyPlatformEnabled={ecommerceSite?.orange_money_platform_enabled} canEdit={canManageStoreSettings} styles={styles} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
-            <StripeConnectCard canEdit={canManageStoreSettings} styles={styles} onFeedback={showFeedback} />
+            <StripeConnectCard
+              canEdit={canManageStoreSettings}
+              styles={styles}
+              onFeedback={showFeedback}
+              onOpenHardwareSettings={() => {
+                if (usesGroupedSettings) {
+                  changeStarterSection('store');
+                } else {
+                  setExpandedSections((prev) => ({ ...prev, storeGroup: true, posHardware: true }));
+                }
+              }}
+            />
           </EcommerceStep>
 
 <EcommerceStep
@@ -2053,6 +2172,54 @@ export default function SettingsScreen() {
         </SettingsAccordionSection>
         )}
 
+        {isOrgAdmin && (
+        <SettingsAccordionSection
+          title="Caisse, matériel & NFC"
+          description="Tap to Pay NFC sans contact, imprimante thermique, tiroir-caisse RJ11, balances EAN-13 et douchette"
+          icon="hardware-chip-outline"
+          accentColor={colors.primary}
+          expanded={expandedSections.posHardware}
+          onToggle={() => toggleSection('posHardware')}
+          sectionKey="posHardware"
+          styles={styles}
+          colors={colors}
+          variant="nested"
+        >
+          <View style={{ gap: 14 }}>
+            {(user as any)?.platform_modules?.tap_to_pay_nfc !== false && (
+              <TapToPaySettingsCard
+                countryCode={(user as any)?.country_code}
+                currency={user?.currency}
+                canEdit={canManageStoreSettings}
+                onFeedback={showFeedback}
+                onOpenStripeSettings={() => {
+                  if (usesGroupedSettings) {
+                    changeStarterSection('online');
+                  } else {
+                    setExpandedSections((prev) => ({ ...prev, storeEcommerce: true }));
+                  }
+                }}
+              />
+            )}
+            {(user as any)?.platform_modules?.thermal_printer !== false && (
+              <ThermalPrinterSettingsCard
+                initialConfig={settingsData?.thermal_printer_config}
+                storeName={receiptName || currentStore?.name || 'Mon commerce'}
+                onSaved={(updated) => setSettingsData(updated)}
+              />
+            )}
+            {(user as any)?.platform_modules?.scale_barcodes !== false && (
+              <ScaleBarcodeSettingsCard
+                initialConfig={settingsData?.scale_barcode_config}
+                currency={user?.currency}
+                onSaved={(updated) => setSettingsData(updated)}
+                onFeedback={showFeedback}
+              />
+            )}
+          </View>
+        </SettingsAccordionSection>
+        )}
+
         {isOrgAdmin && (user?.currency || 'XOF') === 'XOF' && ecommerceSite?.mobile_money_available !== false && ecommerceSite?.orange_money_platform_enabled !== false && (
         <SettingsAccordionSection
           title="Encaissement Orange Money"
@@ -2260,8 +2427,9 @@ export default function SettingsScreen() {
                 try {
                   const updated = await settingsApi.update({ tax_enabled: value } as any);
                   setSettingsData(updated);
+                  showFeedback(value ? 'TVA activée sur la boutique.' : 'TVA désactivée sur la boutique.');
                 } catch {
-                  // ignore
+                  showFeedback("Impossible de modifier l'activation de la TVA.", 'error');
                 }
               }}
               trackColor={{ false: colors.divider, true: colors.primary + '60' }}
@@ -2272,12 +2440,10 @@ export default function SettingsScreen() {
             <Text style={styles.settingLabel}>{t('settings.tax_rate')}</Text>
             <TextInput
               style={styles.input}
-              value={String(settingsData?.tax_rate ?? '')}
-              onChangeText={async (value) => {
-                setSettingsData((prev) => prev ? { ...prev, tax_rate: Number(value) || 0 } : prev);
-              }}
-              keyboardType="numeric"
-              placeholder="18"
+              value={taxRateDraft}
+              onChangeText={(value) => setTaxRateDraft(value.replace(/[^0-9.,]/g, ''))}
+              keyboardType="decimal-pad"
+              placeholder="Ex. 18 ou 5,5"
               placeholderTextColor={colors.textMuted}
             />
             <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
@@ -2296,8 +2462,9 @@ export default function SettingsScreen() {
                     try {
                       const updated = await settingsApi.update({ tax_mode: mode } as any);
                       setSettingsData(updated);
+                      showFeedback(`Mode d'affichage TVA enregistré : ${mode.toUpperCase()}.`);
                     } catch {
-                      // ignore
+                      showFeedback("Impossible de modifier le mode TVA.", 'error');
                     }
                   }}
                 >
@@ -2310,13 +2477,18 @@ export default function SettingsScreen() {
             <TouchableOpacity
               style={[styles.syncButton, { backgroundColor: colors.primary + '15', borderColor: colors.primary + '30', alignSelf: 'stretch' }]}
               onPress={async () => {
+                const parsed = Number(taxRateDraft.replace(',', '.'));
+                if (!Number.isFinite(parsed) || parsed < 0 || parsed > 30) {
+                  showFeedback('Indiquez un taux de TVA compris entre 0 et 30 %.', 'error');
+                  return;
+                }
                 try {
-                  const updated = await settingsApi.update({
-                    tax_rate: settingsData?.tax_rate ?? 0,
-                  } as any);
+                  const updated = await settingsApi.update({ tax_rate: parsed } as any);
                   setSettingsData(updated);
+                  setTaxRateDraft(String(updated?.tax_rate ?? parsed));
+                  showFeedback(`Taux de TVA enregistré (${parsed} %).`);
                 } catch {
-                  // ignore
+                  showFeedback("Impossible d'enregistrer le taux de TVA.", 'error');
                 }
               }}
             >
@@ -2325,16 +2497,6 @@ export default function SettingsScreen() {
                 {t('common.save')}
               </Text>
             </TouchableOpacity>
-            <ScaleBarcodeSettingsCard
-              initialConfig={settingsData?.scale_barcode_config}
-              currency={user?.currency}
-              onSaved={(updated) => setSettingsData(updated)}
-            />
-            <ThermalPrinterSettingsCard
-              initialConfig={settingsData?.thermal_printer_config}
-              storeName={receiptName || currentStore?.name || 'Mon commerce'}
-              onSaved={(updated) => setSettingsData(updated)}
-            />
           </View>
         </SettingsAccordionSection>
         )}
@@ -2631,25 +2793,32 @@ export default function SettingsScreen() {
         >
           <Text style={styles.sectionTitle}>{t('settings.security')}</Text>
 
-          <TouchableOpacity style={styles.settingRow} activeOpacity={0.85} onPress={handleTogglePin}>
+          <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>{t('settings.pin_login')}</Text>
               <Text style={styles.settingDesc}>{t('settings.pin_login_desc')}</Text>
             </View>
-            <View style={[styles.toggle, isPinSet && styles.toggleActive]}>
-              <View style={[styles.toggleCircle, isPinSet && styles.toggleCircleActive]} />
-            </View>
-          </TouchableOpacity>
+            <Switch
+              value={isPinSet}
+              onValueChange={() => handleTogglePin()}
+              trackColor={{ false: colors.divider, true: colors.primary + '66' }}
+              thumbColor={isPinSet ? colors.primary : colors.textMuted}
+            />
+          </View>
 
-          <TouchableOpacity style={[styles.settingRow, { borderBottomWidth: 0 }]} activeOpacity={0.85} onPress={handleToggleBiometrics}>
+          <View style={[styles.settingRow, { borderBottomWidth: 0 }]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>{t('settings.biometrics')}</Text>
               <Text style={styles.settingDesc}>{t('settings.biometrics_desc')}</Text>
             </View>
-            <View style={[styles.toggle, isBiometricsEnabled && styles.toggleActive, !isPinSet && { opacity: 0.3 }]}>
-              <View style={[styles.toggleCircle, isBiometricsEnabled && styles.toggleCircleActive]} />
-            </View>
-          </TouchableOpacity>
+            <Switch
+              value={isBiometricsEnabled}
+              disabled={!isPinSet}
+              onValueChange={() => handleToggleBiometrics()}
+              trackColor={{ false: colors.divider, true: colors.primary + '66' }}
+              thumbColor={isBiometricsEnabled ? colors.primary : colors.textMuted}
+            />
+          </View>
           {!isPinSet && <Text style={[styles.settingDesc, { marginTop: 4, color: colors.warning }]}>{t('settings.pin_required')}</Text>}
         </SettingsAccordionSection>
 

@@ -3600,7 +3600,11 @@ export type TapToPayAddress = {
 export type TapToPayStatus = {
   eligible: boolean;
   ready: boolean;
+  module_enabled?: boolean;
   platform_enabled: boolean;
+  tap_to_pay_platform_enabled?: boolean;
+  tap_to_pay_pilot_allowed?: boolean;
+  merchant_enabled?: boolean;
   stripe_connected: boolean;
   charges_enabled: boolean;
   stripe_enabled: boolean;
@@ -3643,6 +3647,8 @@ export const tapToPay = {
   getStatus: () => request<TapToPayStatus>('/pos/tap-to-pay/status'),
   saveLocation: (payload: { display_name?: string; line1: string; postal_code: string; city: string }) =>
     request<TapToPayStatus>('/pos/tap-to-pay/location', { method: 'PUT', body: payload }),
+  setEnabled: (enabled: boolean) =>
+    request<TapToPayStatus>('/pos/tap-to-pay/enabled', { method: 'PUT', body: { enabled } }),
   createConnectionToken: () =>
     request<{ secret: string; location_id: string; livemode: boolean }>('/pos/tap-to-pay/connection-token', {
       method: 'POST',

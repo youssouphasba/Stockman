@@ -2445,13 +2445,15 @@ export default function Accounting() {
                         </div>
                     </div>
 
-                    <AccountingExportsCard
-                        formatCurrency={formatCurrency}
-                        days={activeRange.daysCount}
-                        startDate={activeRange.startDate}
-                        endDate={activeRange.endDate}
-                        storeId={currentUser?.active_store_id}
-                    />
+                    {currentUser?.platform_modules?.accounting_exports !== false && (
+                        <AccountingExportsCard
+                            formatCurrency={formatCurrency}
+                            days={activeRange.daysCount}
+                            startDate={activeRange.startDate}
+                            endDate={activeRange.endDate}
+                            storeId={currentUser?.active_store_id}
+                        />
+                    )}
 
                     <FiscalLedgerCard formatCurrency={formatCurrency} storeId={currentUser?.active_store_id} />
                 </div>

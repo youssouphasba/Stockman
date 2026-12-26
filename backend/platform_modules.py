@@ -26,6 +26,10 @@ PLANS = ("starter", "pro", "enterprise")
 MODULES: Dict[str, Dict[str, Any]] = {
     "suppliers": {"label": "Fournisseurs", "default": False},
     "restaurant": {"label": "Restaurant & Boulangerie", "default": True},
+    "tap_to_pay_nfc": {"label": "Paiement sans contact NFC (Tap to Pay)", "default": True},
+    "thermal_printer": {"label": "Imprimante thermique & Tiroir-caisse", "default": True},
+    "scale_barcodes": {"label": "Balances EAN-13 & Douchette", "default": True},
+    "accounting_exports": {"label": "Exports comptables (FEC, SYSCOHADA, Factur-X)", "default": True},
 }
 
 SOURCE_LABELS = {

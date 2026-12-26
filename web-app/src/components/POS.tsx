@@ -274,6 +274,9 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             setCustomersList(custsRes.items);
             if (settingsRes) {
                 setStoreSettings(settingsRes);
+                if (typeof window !== 'undefined' && window.localStorage.getItem('stockman_pos_gun_mode') === null) {
+                    setScannerGunMode(Boolean((settingsRes as any).scale_barcode_config?.default_scanner_gun));
+                }
                 // Auto-select terminal if only one
                 if (settingsRes.terminals?.length === 1) setSelectedTerminal(settingsRes.terminals[0]);
             }

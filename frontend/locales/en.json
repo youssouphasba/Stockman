@@ -7339,7 +7339,7 @@
       },
       "f_tap_to_pay": {
         "t": "Contactless NFC payments (Tap to Pay)",
-        "d": "In France and the Eurozone (EUR), accept contactless cards, Apple Pay and Google Pay right on your NFC Android phone with no hardware terminal and 0 €/month, using your Stripe Connect account (0% Stockman fee). iPhone support activates as soon as Apple approves the free Tap to Pay entitlement."
+        "d": "In France and the Eurozone (EUR), accept contactless cards, Apple Pay and Google Pay right on your NFC Android phone with no hardware terminal and 0 €/month, using your Stripe Connect account (0% Stockman fee). Enable, disable or test the reader in Settings → Checkout, hardware & NFC independently from online payments. iPhone support activates as soon as Apple approves the free Tap to Pay entitlement."
       }
     }
   },

@@ -63,6 +63,7 @@ def default_scale_barcode_config(currency: Optional[str] = None) -> Dict[str, An
     return {
         "enabled": True,
         "verify_check_digit": True,
+        "default_scanner_gun": False,
         "presets": presets,
     }
 
@@ -134,6 +135,7 @@ def normalize_scale_barcode_config(
     return {
         "enabled": bool(raw.get("enabled", defaults["enabled"])),
         "verify_check_digit": bool(raw.get("verify_check_digit", defaults["verify_check_digit"])),
+        "default_scanner_gun": bool(raw.get("default_scanner_gun", defaults["default_scanner_gun"])),
         "presets": [default_by_prefix[prefix] for prefix in VALID_PREFIXES],
     }
 

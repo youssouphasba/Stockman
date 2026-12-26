@@ -55,6 +55,7 @@ import CustomerAccountsPanel from './CustomerAccountsPanel';
 import CollectionsPoliciesPanel from './CollectionsPoliciesPanel';
 import ScaleBarcodeSettingsCard from './ScaleBarcodeSettingsCard';
 import ThermalPrinterSettingsCard from './ThermalPrinterSettingsCard';
+import TapToPaySettingsCard from './TapToPaySettingsCard';
 import InvoiceLegalFields from './InvoiceLegalFields';
 import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../utils/invoiceLegal';
 import RestaurantServiceSettingsPanel from './RestaurantServiceSettingsPanel';
@@ -66,7 +67,7 @@ type SettingsWorkspaceProps = {
     onOpenSupport?: () => void;
 };
 
-type TabId = 'service' | 'ecommerce' | 'support' | 'account' | 'organization' | 'notifications' | 'documents' | 'stores' | 'security';
+type TabId = 'service' | 'pos_hardware' | 'ecommerce' | 'support' | 'account' | 'organization' | 'notifications' | 'documents' | 'stores' | 'security';
 
 const DEFAULT_NOTIFICATION_CONTACTS: NotificationContactMap = {
     default: [],
@@ -128,15 +129,42 @@ const MODULE_OPTIONS = [
 
 const TABS: { id: TabId }[] = [
     { id: 'service' },
+    { id: 'pos_hardware' },
+    { id: 'documents' },
     { id: 'ecommerce' },
-    { id: 'support' },
-    { id: 'account' },
+    { id: 'stores' },
     { id: 'organization' },
     { id: 'notifications' },
-    { id: 'documents' },
-    { id: 'stores' },
+    { id: 'account' },
+    { id: 'support' },
     { id: 'security' },
 ];
+
+const TAB_ICONS: Record<TabId, React.ComponentType<{ size?: number; className?: string }>> = {
+    service: SettingsIcon,
+    pos_hardware: Printer,
+    documents: FileText,
+    ecommerce: Globe,
+    stores: Store,
+    organization: Monitor,
+    notifications: Bell,
+    account: User,
+    support: HelpCircle,
+    security: Shield,
+};
+
+const TAB_KEYWORDS: Record<TabId, string[]> = {
+    service: ['service', 'table', 'salle', 'comptoir', 'cuisine', 'pin', 'emballage', 'restaurant'],
+    pos_hardware: ['caisse', 'materiel', 'matériel', 'imprimante', 'thermique', 'ticket', 'tiroir', 'rj11', 'balance', 'ean', 'douchette', 'scanner', 'nfc', 'tap to pay', 'sans contact', 'stripe', 'terminal', 'poste'],
+    documents: ['tva', 'taxe', 'ttc', 'ht', 'ticket', 'facture', 'siret', 'ninea', 'rccm', 'avoir', 'prefixe', 'préfixe', 'mentions'],
+    ecommerce: ['site', 'boutique en ligne', 'ecommerce', 'e-commerce', 'domaine', 'dns', 'livraison', 'boxtal', 'denkma', 'promotion', 'stripe', 'wave', 'orange money', 'seo', 'google', 'marketing', 'apparence'],
+    stores: ['boutique', 'magasin', 'adresse', 'orange money', 'code marchand', 'qr'],
+    organization: ['organisation', 'module', 'rappel', 'equipe', 'équipe', 'plan'],
+    notifications: ['notification', 'alerte', 'email', 'e-mail', 'push', 'destinataire'],
+    account: ['compte', 'profil', 'nom', 'langue', 'devise', 'facturation', 'abonnement'],
+    support: ['support', 'aide', 'ticket', 'litige', 'whatsapp'],
+    security: ['securite', 'sécurité', 'mot de passe', 'ia', 'claude', 'confidentialite', 'confidentialité', 'cgu', 'deconnexion', 'déconnexion', 'supprimer'],
+};
 
 
 function ScopeBadge({ label }: { label: string }) {
@@ -310,6 +338,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const [deletePassword, setDeletePassword] = useState('');
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [deletingAccount, setDeletingAccount] = useState(false);
+    const [settingsQuery, setSettingsQuery] = useState('');
     const ecommerceSectionRef = useRef<HTMLDivElement | null>(null);
 
     const notificationContactFields = NOTIFICATION_CONTACT_FIELDS.filter((field) => field.key !== 'procurement' || suppliersModuleOn).map((field) => ({
@@ -325,6 +354,9 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
         if (tab.id === 'service') {
             return canManageOrgSettings && Boolean(foodProfile || ['restaurant', 'fast_food', 'boulangerie', 'traiteur'].includes(sector));
         }
+        if (tab.id === 'pos_hardware') {
+            return canManageOrgSettings;
+        }
         if (tab.id === 'ecommerce' || tab.id === 'organization' || tab.id === 'documents' || tab.id === 'stores') {
             return canManageOrgSettings;
         }
@@ -335,6 +367,13 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                 ...tab,
                 label: 'Réglages du service',
                 description: 'Mode salle/comptoir, moment d’encaissement, emballage, délais cuisine et sécurité PIN.',
+            };
+        }
+        if (tab.id === 'pos_hardware') {
+            return {
+                ...tab,
+                label: 'Caisse & Matériel',
+                description: 'Tap to Pay NFC, imprimante thermique, tiroir-caisse RJ11, balances EAN-13 et postes.',
             };
         }
         if (tab.id === 'ecommerce') {
@@ -545,6 +584,9 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
         try {
             await action();
             setBanner({ tone: 'success', message: successMessage });
+            window.setTimeout(() => {
+                setBanner((current) => (current?.message === successMessage ? null : current));
+            }, 5000);
         } catch (error: any) {
             setBanner({ tone: 'error', message: error?.message || t('settings_workspace.feedback.generic_error') });
         } finally {
@@ -600,57 +642,166 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
             </header>
 
             {banner ? (
-                <div className={`mb-8 rounded-2xl border px-4 py-3 text-sm ${
-                    banner.tone === 'success'
-                        ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-200'
-                        : 'border-rose-500/20 bg-rose-500/10 text-rose-200'
-                }`}>
-                    {banner.message}
+                <div
+                    role="status"
+                    className={`fixed bottom-6 right-6 z-50 flex max-w-md items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-2xl backdrop-blur-md ${
+                        banner.tone === 'success'
+                            ? 'border-emerald-500/40 bg-emerald-950/90 text-emerald-100'
+                            : 'border-rose-500/40 bg-rose-950/90 text-rose-100'
+                    }`}
+                >
+                    <span className="flex-1">{banner.message}</span>
+                    <button
+                        type="button"
+                        onClick={() => setBanner(null)}
+                        aria-label="Fermer la notification"
+                        className="rounded-lg px-1.5 py-0.5 text-xs opacity-70 hover:opacity-100"
+                    >
+                        ✕
+                    </button>
                 </div>
             ) : null}
 
-            <div className="mb-8 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                {tabs.map((tab) => (
-                    <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setRequestedTab(tab.id)}
-                        aria-pressed={activeTab === tab.id}
-                        className={`rounded-3xl border p-4 text-left transition-all ${
-                            activeTab === tab.id
-                                ? 'border-primary/40 bg-primary/10'
-                                : 'border-white/10 bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.05]'
-                        }`}
-                    >
-                        <p className={`text-sm font-black uppercase tracking-[0.16em] ${activeTab === tab.id ? 'text-primary' : 'text-slate-400'}`}>{tab.label}</p>
-                        <p className="mt-2 text-sm leading-6 text-slate-400">{tab.description}</p>
-                    </button>
-                ))}
+            <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-slate-300">
+                <span>
+                    <strong className="text-slate-500 uppercase tracking-wider mr-1.5">Compte</strong>
+                    {user?.name || settings?.user_name || t('settings_workspace.summary.account.empty_name')}
+                </span>
+                <span>
+                    <strong className="text-slate-500 uppercase tracking-wider mr-1.5">Droits</strong>
+                    {canManageOrgSettings
+                        ? t('settings_workspace.summary.organization.editable')
+                        : t('settings_workspace.summary.organization.read_only')}
+                </span>
+                <span>
+                    <strong className="text-slate-500 uppercase tracking-wider mr-1.5">Boutique</strong>
+                    {activeStore?.name || t('settings_workspace.summary.store.empty')}
+                </span>
+                {user?.plan ? (
+                    <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-primary">
+                        {String(user.plan)}
+                    </span>
+                ) : null}
             </div>
 
-            {activeTab !== 'ecommerce' && <div className="mb-8 grid grid-cols-1 gap-4 xl:grid-cols-3">
-                <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
-                    <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">{t('settings_workspace.summary.account.label')}</p>
-                    <h2 className="mt-2 text-lg font-black text-white">{user?.name || settings?.user_name || t('settings_workspace.summary.account.empty_name')}</h2>
-                    <p className="mt-3 text-sm leading-6 text-slate-400">{t('settings_workspace.summary.account.description')}</p>
-                </div>
-                <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
-                    <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">{t('settings_workspace.summary.organization.label')}</p>
-                    <h2 className="mt-2 text-lg font-black text-white">
-                        {canManageOrgSettings
-                            ? t('settings_workspace.summary.organization.editable')
-                            : t('settings_workspace.summary.organization.read_only')}
-                    </h2>
-                    <p className="mt-3 text-sm leading-6 text-slate-400">{t('settings_workspace.summary.organization.description')}</p>
-                </div>
-                <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
-                    <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">{t('settings_workspace.summary.store.label')}</p>
-                    <h2 className="mt-2 text-lg font-black text-white">{activeStore?.name || t('settings_workspace.summary.store.empty')}</h2>
-                    <p className="mt-3 text-sm leading-6 text-slate-400">{t('settings_workspace.summary.store.description')}</p>
-                </div>
-            </div>}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start">
+                <aside className="lg:sticky lg:top-6 space-y-3">
+                    <div className="relative">
+                        <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                        <input
+                            type="search"
+                            value={settingsQuery}
+                            onChange={(e) => setSettingsQuery(e.target.value)}
+                            placeholder="Rechercher un réglage…"
+                            aria-label="Rechercher un réglage"
+                            className="w-full rounded-2xl border border-white/10 bg-white/[0.04] py-2.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 outline-none focus:border-primary/50"
+                        />
+                    </div>
+                    <nav aria-label="Sections des paramètres" className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+                        {tabs
+                            .filter((tab) => {
+                                const q = settingsQuery.trim().toLowerCase();
+                                if (!q) return true;
+                                return (
+                                    tab.label.toLowerCase().includes(q) ||
+                                    tab.description.toLowerCase().includes(q) ||
+                                    TAB_KEYWORDS[tab.id].some((kw) => kw.includes(q))
+                                );
+                            })
+                            .map((tab) => {
+                                const Icon = TAB_ICONS[tab.id];
+                                const active = activeTab === tab.id;
+                                return (
+                                    <button
+                                        key={tab.id}
+                                        type="button"
+                                        onClick={() => setRequestedTab(tab.id)}
+                                        aria-pressed={active}
+                                        className={`flex shrink-0 items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-all lg:w-full ${
+                                            active
+                                                ? 'border-primary/40 bg-primary/12 text-white'
+                                                : 'border-white/5 bg-white/[0.02] text-slate-400 hover:border-white/15 hover:bg-white/[0.05] hover:text-white'
+                                        }`}
+                                    >
+                                        <Icon size={16} className={`shrink-0 ${active ? 'text-primary' : 'text-slate-500'}`} />
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block truncate text-xs font-black tracking-wide">{tab.label}</span>
+                                        </span>
+                                        {active && <ChevronRight size={14} className="hidden shrink-0 text-primary lg:block" />}
+                                    </button>
+                                );
+                            })}
+                    </nav>
+                </aside>
 
-            <div className="max-w-6xl space-y-8">
+                <div className="min-w-0 space-y-6">
+                {activeTab === 'pos_hardware' && canManageOrgSettings ? (
+                    <SectionCard
+                        icon={<Printer size={24} className="text-primary" />}
+                        title="Caisse & Matériel"
+                        scope={t('settings_workspace.scopes.store')}
+                        description="Centralisez l'activation et les réglages de vos équipements d'encaissement : paiement sans contact NFC mobile, imprimante thermique, tiroir-caisse RJ11, balances EAN-13, douchette et postes."
+                    >
+                        {user?.platform_modules?.tap_to_pay_nfc !== false && (
+                            <TapToPaySettingsCard
+                                onFeedback={(tone, message) => setBanner({ tone, message })}
+                                onOpenStripeSettings={() => openEcommerceStep('payment')}
+                            />
+                        )}
+                        {user?.platform_modules?.thermal_printer !== false && (
+                            <ThermalPrinterSettingsCard
+                                initialConfig={settings?.thermal_printer_config}
+                                storeName={receiptName || settings?.receipt_business_name || storeList.find((s: any) => s.store_id === user?.active_store_id)?.name || 'Mon commerce'}
+                                onSaved={syncFromSettings}
+                                onFeedback={(tone, message) => setBanner({ tone, message })}
+                            />
+                        )}
+                        {user?.platform_modules?.scale_barcodes !== false && (
+                            <ScaleBarcodeSettingsCard
+                                initialConfig={settings?.scale_barcode_config}
+                                currency={currency || user?.currency}
+                                onSaved={syncFromSettings}
+                                onFeedback={(tone, message) => setBanner({ tone, message })}
+                            />
+                        )}
+                        <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
+                            <p className="text-sm font-black text-white">{t('settings_workspace.documents.terminals.title')}</p>
+                            <p className="mt-2 text-xs leading-5 text-slate-500">{t('settings_workspace.documents.terminals.description')}</p>
+                            <div className="mt-4 space-y-3">
+                                {terminals.map((terminal, index) => (
+                                    <div key={`${terminal}-${index}`} className="flex items-center justify-between rounded-2xl border border-white/10 bg-background/60 px-4 py-3">
+                                        <span className="text-sm text-white">{terminal}</span>
+                                        <button type="button" onClick={() => setTerminals((current) => current.filter((_, currentIndex) => currentIndex !== index))} className="text-slate-500 transition-colors hover:text-rose-400">
+                                            <Trash2 size={16} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="mt-4 flex flex-col gap-3 md:flex-row">
+                                <input type="text" value={newTerminal} onChange={(event) => setNewTerminal(event.target.value)} className={inputClass} placeholder={t('settings_workspace.documents.terminals.placeholder')} />
+                                <button type="button" onClick={() => {
+                                    if (!newTerminal.trim()) return;
+                                    setTerminals((current) => [...current, newTerminal.trim()]);
+                                    setNewTerminal('');
+                                }} className="inline-flex items-center justify-center rounded-2xl bg-white/10 px-4 py-3 text-white transition-colors hover:bg-white/15">
+                                    <Plus size={18} />
+                                </button>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => void runSave('terminals', async () => {
+                                    const updated = await settingsApi.update({ terminals });
+                                    syncFromSettings(updated);
+                                }, t('settings_workspace.feedback.terminals_saved'))}
+                                disabled={savingKey === 'terminals'}
+                                className="btn-primary mt-6 inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
+                            >
+                                <Save size={18} />
+                                {savingKey === 'terminals' ? t('settings_workspace.actions.saving') : t('settings_workspace.documents.terminals.submit')}
+                            </button>
+                        </div>
+                    </SectionCard>
+                ) : null}
                 {activeTab === 'service' && canManageOrgSettings ? (
                     <RestaurantServiceSettingsPanel
                         sector={sector}
@@ -817,10 +968,9 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                 {activeTab === 'documents' && canManageOrgSettings ? (
                     <SectionCard
                         icon={<SettingsIcon size={24} className="text-primary" />}
-                        title={t('settings_workspace.documents.tax_and_terminals.title')}
+                        title={t('settings_workspace.documents.tax.title')}
                         scope={t('settings_workspace.scopes.store')}
-                        description={t('settings_workspace.documents.tax_and_terminals.description')}
-                        actionHint={t('settings_workspace.documents.tax_and_terminals.action_hint')}
+                        description={t('settings_workspace.documents.tax.description')}
                     >
                         <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
                             <div className="flex items-center justify-between gap-4">
@@ -834,7 +984,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                             </div>
                             <div className="mt-5 grid grid-cols-1 gap-6 md:grid-cols-2">
                                 <Field label={t('settings_workspace.documents.tax.rate_label')} hint={t('settings_workspace.documents.tax.rate_hint')}>
-                                    <input type="number" min="0" max="30" step="0.5" value={taxRate} onChange={(event) => setTaxRate(parseFloat(event.target.value) || 0)} className={inputClass} />
+                                    <input type="number" min="0" max="30" step="0.1" value={taxRate} onChange={(event) => setTaxRate(parseFloat(event.target.value) || 0)} className={inputClass} />
                                 </Field>
                                 <Field label={t('settings_workspace.documents.tax.mode_label')} hint={t('settings_workspace.documents.tax.mode_hint')}>
                                     <div className="grid grid-cols-2 gap-3">
@@ -857,57 +1007,6 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                             >
                                 <Save size={18} />
                                 {savingKey === 'taxes' ? t('settings_workspace.actions.saving') : t('settings_workspace.documents.tax.submit')}
-                            </button>
-                        </div>
-
-                        <ScaleBarcodeSettingsCard
-                            initialConfig={settings?.scale_barcode_config}
-                            currency={currency || user?.currency}
-                            onSaved={syncFromSettings}
-                            onFeedback={(tone, message) => setBanner({ tone, message })}
-                        />
-
-                        <ThermalPrinterSettingsCard
-                            initialConfig={settings?.thermal_printer_config}
-                            storeName={receiptName || settings?.receipt_business_name || storeList.find((s: any) => s.store_id === user?.active_store_id)?.name || 'Mon commerce'}
-                            onSaved={syncFromSettings}
-                            onFeedback={(tone, message) => setBanner({ tone, message })}
-                        />
-
-                        <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-                            <p className="text-sm font-black text-white">{t('settings_workspace.documents.terminals.title')}</p>
-                            <p className="mt-2 text-xs leading-5 text-slate-500">{t('settings_workspace.documents.terminals.description')}</p>
-                            <div className="mt-4 space-y-3">
-                                {terminals.map((terminal, index) => (
-                                    <div key={`${terminal}-${index}`} className="flex items-center justify-between rounded-2xl border border-white/10 bg-background/60 px-4 py-3">
-                                        <span className="text-sm text-white">{terminal}</span>
-                                        <button type="button" onClick={() => setTerminals((current) => current.filter((_, currentIndex) => currentIndex !== index))} className="text-slate-500 transition-colors hover:text-rose-400">
-                                            <Trash2 size={16} />
-                                        </button>
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="mt-4 flex flex-col gap-3 md:flex-row">
-                                <input type="text" value={newTerminal} onChange={(event) => setNewTerminal(event.target.value)} className={inputClass} placeholder={t('settings_workspace.documents.terminals.placeholder')} />
-                                <button type="button" onClick={() => {
-                                    if (!newTerminal.trim()) return;
-                                    setTerminals((current) => [...current, newTerminal.trim()]);
-                                    setNewTerminal('');
-                                }} className="inline-flex items-center justify-center rounded-2xl bg-white/10 px-4 py-3 text-white transition-colors hover:bg-white/15">
-                                    <Plus size={18} />
-                                </button>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => void runSave('terminals', async () => {
-                                    const updated = await settingsApi.update({ terminals });
-                                    syncFromSettings(updated);
-                                }, t('settings_workspace.feedback.terminals_saved'))}
-                                disabled={savingKey === 'terminals'}
-                                className="btn-primary mt-6 inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
-                            >
-                                <Save size={18} />
-                                {savingKey === 'terminals' ? t('settings_workspace.actions.saving') : t('settings_workspace.documents.terminals.submit')}
                             </button>
                         </div>
                     </SectionCard>
@@ -1152,7 +1251,11 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     onToggle={() => toggleEcommerceStep('payment')}
                                 >
                                     <EcommercePaymentSettings draft={ecommerceDraft} mobileMoneyAvailable={ecommerceSite?.mobile_money_available} wavePlatformEnabled={ecommerceSite?.wave_platform_enabled} orangeMoneyPlatformEnabled={ecommerceSite?.orange_money_platform_enabled} onChange={(patch) => setEcommerceDraft((draft: any) => ({ ...draft, ...patch }))} />
-                                    <StripeConnectPanel onStatusChange={setStripeStatus} onNotice={(tone, message) => setBanner({ tone, message })} />
+                                    <StripeConnectPanel
+                                        onStatusChange={setStripeStatus}
+                                        onNotice={(tone, message) => setBanner({ tone, message })}
+                                        onOpenHardwareSettings={() => setRequestedTab('pos_hardware')}
+                                    />
                                 </EcommerceStep>
 
 <EcommerceStep
@@ -1282,7 +1385,11 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 <div className="space-y-3">
                                     <p className="text-sm text-slate-300" role="status">Les réglages du site n’ont pas pu être chargés.</p>
                                     <button type="button" className="btn-primary" onClick={() => void loadSettings()}>Réessayer</button>
-                                    <StripeConnectPanel onStatusChange={setStripeStatus} onNotice={(tone, message) => setBanner({ tone, message })} />
+                                    <StripeConnectPanel
+                                        onStatusChange={setStripeStatus}
+                                        onNotice={(tone, message) => setBanner({ tone, message })}
+                                        onOpenHardwareSettings={() => setRequestedTab('pos_hardware')}
+                                    />
                                 </div>
                             )}
                         </SectionCard>
@@ -1478,76 +1585,144 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                     )
                 ) : null}
 
-                {activeTab === 'notifications' && canManageOrgSettings ? (
+                {activeTab === 'notifications' ? (
                     <>
                         <SectionCard
-                            icon={<Mail size={24} className="text-primary" />}
-                            title={t('settings_workspace.notifications.organization.title')}
-                            scope={t('settings_workspace.scopes.account')}
-                            description={t('settings_workspace.notifications.organization.description')}
-                            actionHint={t('settings_workspace.notifications.organization.action_hint')}
+                            icon={<Bell size={24} className="text-primary" />}
+                            title={t('settings_workspace.notifications.personal.title')}
+                            scope={t('settings_workspace.scopes.user')}
+                            description={t('settings_workspace.notifications.personal.description')}
+                            actionHint={t('settings_workspace.notifications.personal.action_hint')}
                         >
-                            <div className="grid grid-cols-1 gap-5">
-                                {notificationContactFields.map((field) => (
-                                    <Field key={field.key} label={field.label} hint={field.description}>
-                                        <textarea
-                                            rows={2}
-                                            value={(notificationContacts[field.key] || []).join(', ')}
-                                            onChange={(event) => updateNotificationGroup(setNotificationContacts, field.key, event.target.value)}
-                                            className={textareaClass}
-                                            placeholder={t('settings_workspace.notifications.organization.placeholder')}
-                                        />
-                                    </Field>
-                                ))}
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                {notificationChannelOptions.map((item) => {
+                                    const enabled = notificationPreferences[item.key];
+                                    return (
+                                        <button
+                                            key={item.key}
+                                            type="button"
+                                            onClick={() => setNotificationPreferences((current) => ({ ...current, [item.key]: !enabled }))}
+                                            className={`rounded-2xl border p-4 text-left transition-all ${enabled ? 'border-primary/40 bg-primary/10 text-white' : 'border-white/10 bg-white/5 text-slate-300'}`}
+                                        >
+                                            <p className="text-sm font-black uppercase tracking-[0.16em]">{item.label}</p>
+                                            <p className="mt-2 text-xs leading-5 text-slate-400">{item.desc}</p>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                                <Field label={t('settings_workspace.notifications.personal.push_severity_label')} hint={t('settings_workspace.notifications.personal.push_severity_hint')}>
+                                    <select
+                                        value={notificationPreferences.minimum_severity_for_push}
+                                        onChange={(event) => setNotificationPreferences((current) => ({ ...current, minimum_severity_for_push: event.target.value as NotificationPreferences['minimum_severity_for_push'] }))}
+                                        className={selectClass}
+                                    >
+                                        <option value="info">{t('settings_workspace.notifications.personal.severity.info')}</option>
+                                        <option value="warning">{t('settings_workspace.notifications.personal.severity.warning')}</option>
+                                        <option value="critical">{t('settings_workspace.notifications.personal.severity.critical')}</option>
+                                    </select>
+                                </Field>
+                                <Field label={t('settings_workspace.notifications.personal.email_severity_label')} hint={t('settings_workspace.notifications.personal.email_severity_hint')}>
+                                    <select
+                                        value={notificationPreferences.minimum_severity_for_email}
+                                        onChange={(event) => setNotificationPreferences((current) => ({ ...current, minimum_severity_for_email: event.target.value as NotificationPreferences['minimum_severity_for_email'] }))}
+                                        className={selectClass}
+                                    >
+                                        <option value="info">{t('settings_workspace.notifications.personal.severity.info')}</option>
+                                        <option value="warning">{t('settings_workspace.notifications.personal.severity.warning')}</option>
+                                        <option value="critical">{t('settings_workspace.notifications.personal.severity.critical')}</option>
+                                    </select>
+                                </Field>
                             </div>
                             <button
                                 type="button"
-                                onClick={() => void runSave('org-notifications', async () => {
-                                    const updated = await settingsApi.update({ notification_contacts: notificationContacts });
+                                onClick={() => void runSave('personal-notifications', async () => {
+                                    const updated = await settingsApi.update({
+                                        push_notifications: notificationPreferences.push,
+                                        notification_preferences: notificationPreferences,
+                                    });
                                     syncFromSettings(updated);
-                                }, t('settings_workspace.feedback.org_recipients_saved'))}
-                                disabled={savingKey === 'org-notifications'}
+                                }, t('settings_workspace.feedback.personal_notifications_saved'))}
+                                disabled={savingKey === 'personal-notifications'}
                                 className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
                             >
                                 <Save size={18} />
-                                {savingKey === 'org-notifications' ? t('settings_workspace.actions.saving') : t('settings_workspace.notifications.organization.submit')}
+                                {savingKey === 'personal-notifications' ? t('settings_workspace.actions.saving') : t('settings_workspace.notifications.personal.submit')}
                             </button>
                         </SectionCard>
 
-                        {activeStore ? (
-                            <SectionCard
-                                icon={<Store size={24} className="text-primary" />}
-                                title={t('settings_workspace.notifications.store.title', { store: activeStore.name })}
-                                scope={t('settings_workspace.scopes.store')}
-                                description={t('settings_workspace.notifications.store.description')}
-                                actionHint={t('settings_workspace.notifications.store.action_hint')}
-                            >
-                                <div className="grid grid-cols-1 gap-5">
-                                    {notificationContactFields.map((field) => (
-                                        <Field key={field.key} label={field.label} hint={field.description}>
-                                            <textarea
-                                                rows={2}
-                                                value={(storeNotificationContacts[field.key] || []).join(', ')}
-                                                onChange={(event) => updateNotificationGroup(setStoreNotificationContacts, field.key, event.target.value)}
-                                                className={textareaClass}
-                                                placeholder={t('settings_workspace.notifications.store.placeholder')}
-                                            />
-                                        </Field>
-                                    ))}
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => void runSave('store-notifications', async () => {
-                                        const updated = await settingsApi.update({ store_notification_contacts: storeNotificationContacts });
-                                        syncFromSettings(updated);
-                                    }, t('settings_workspace.feedback.store_recipients_saved'))}
-                                    disabled={savingKey === 'store-notifications'}
-                                    className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
+                        {canManageOrgSettings ? (
+                            <>
+                                <SectionCard
+                                    icon={<Mail size={24} className="text-primary" />}
+                                    title={t('settings_workspace.notifications.organization.title')}
+                                    scope={t('settings_workspace.scopes.account')}
+                                    description={t('settings_workspace.notifications.organization.description')}
+                                    actionHint={t('settings_workspace.notifications.organization.action_hint')}
                                 >
-                                    <Save size={18} />
-                                    {savingKey === 'store-notifications' ? t('settings_workspace.actions.saving') : t('settings_workspace.notifications.store.submit')}
-                                </button>
-                            </SectionCard>
+                                    <div className="grid grid-cols-1 gap-5">
+                                        {notificationContactFields.map((field) => (
+                                            <Field key={field.key} label={field.label} hint={field.description}>
+                                                <textarea
+                                                    rows={2}
+                                                    value={(notificationContacts[field.key] || []).join(', ')}
+                                                    onChange={(event) => updateNotificationGroup(setNotificationContacts, field.key, event.target.value)}
+                                                    className={textareaClass}
+                                                    placeholder={t('settings_workspace.notifications.organization.placeholder')}
+                                                />
+                                            </Field>
+                                        ))}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => void runSave('org-notifications', async () => {
+                                            const updated = await settingsApi.update({ notification_contacts: notificationContacts });
+                                            syncFromSettings(updated);
+                                        }, t('settings_workspace.feedback.org_recipients_saved'))}
+                                        disabled={savingKey === 'org-notifications'}
+                                        className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
+                                    >
+                                        <Save size={18} />
+                                        {savingKey === 'org-notifications' ? t('settings_workspace.actions.saving') : t('settings_workspace.notifications.organization.submit')}
+                                    </button>
+                                </SectionCard>
+
+                                {activeStore ? (
+                                    <SectionCard
+                                        icon={<Store size={24} className="text-primary" />}
+                                        title={t('settings_workspace.notifications.store.title', { store: activeStore.name })}
+                                        scope={t('settings_workspace.scopes.store')}
+                                        description={t('settings_workspace.notifications.store.description')}
+                                        actionHint={t('settings_workspace.notifications.store.action_hint')}
+                                    >
+                                        <div className="grid grid-cols-1 gap-5">
+                                            {notificationContactFields.map((field) => (
+                                                <Field key={field.key} label={field.label} hint={field.description}>
+                                                    <textarea
+                                                        rows={2}
+                                                        value={(storeNotificationContacts[field.key] || []).join(', ')}
+                                                        onChange={(event) => updateNotificationGroup(setStoreNotificationContacts, field.key, event.target.value)}
+                                                        className={textareaClass}
+                                                        placeholder={t('settings_workspace.notifications.store.placeholder')}
+                                                    />
+                                                </Field>
+                                            ))}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => void runSave('store-notifications', async () => {
+                                                const updated = await settingsApi.update({ store_notification_contacts: storeNotificationContacts });
+                                                syncFromSettings(updated);
+                                            }, t('settings_workspace.feedback.store_recipients_saved'))}
+                                            disabled={savingKey === 'store-notifications'}
+                                            className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
+                                        >
+                                            <Save size={18} />
+                                            {savingKey === 'store-notifications' ? t('settings_workspace.actions.saving') : t('settings_workspace.notifications.store.submit')}
+                                        </button>
+                                    </SectionCard>
+                                ) : null}
+                            </>
                         ) : null}
                     </>
                 ) : null}
@@ -1625,74 +1800,6 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                     />
                 )
             ) : null}
-
-            {activeTab === 'notifications' ? (
-                <>
-                    <SectionCard
-                        icon={<Bell size={24} className="text-primary" />}
-                        title={t('settings_workspace.notifications.personal.title')}
-                        scope={t('settings_workspace.scopes.user')}
-                        description={t('settings_workspace.notifications.personal.description')}
-                        actionHint={t('settings_workspace.notifications.personal.action_hint')}
-                    >
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                            {notificationChannelOptions.map((item) => {
-                                    const enabled = notificationPreferences[item.key];
-                                    return (
-                                        <button
-                                            key={item.key}
-                                            type="button"
-                                            onClick={() => setNotificationPreferences((current) => ({ ...current, [item.key]: !enabled }))}
-                                            className={`rounded-2xl border p-4 text-left transition-all ${enabled ? 'border-primary/40 bg-primary/10 text-white' : 'border-white/10 bg-white/5 text-slate-300'}`}
-                                        >
-                                            <p className="text-sm font-black uppercase tracking-[0.16em]">{item.label}</p>
-                                            <p className="mt-2 text-xs leading-5 text-slate-400">{item.desc}</p>
-                                        </button>
-                                    );
-                                })}
-                        </div>
-                        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                            <Field label={t('settings_workspace.notifications.personal.push_severity_label')} hint={t('settings_workspace.notifications.personal.push_severity_hint')}>
-                                <select
-                                    value={notificationPreferences.minimum_severity_for_push}
-                                    onChange={(event) => setNotificationPreferences((current) => ({ ...current, minimum_severity_for_push: event.target.value as NotificationPreferences['minimum_severity_for_push'] }))}
-                                    className={selectClass}
-                                >
-                                    <option value="info">{t('settings_workspace.notifications.personal.severity.info')}</option>
-                                    <option value="warning">{t('settings_workspace.notifications.personal.severity.warning')}</option>
-                                    <option value="critical">{t('settings_workspace.notifications.personal.severity.critical')}</option>
-                                </select>
-                            </Field>
-                            <Field label={t('settings_workspace.notifications.personal.email_severity_label')} hint={t('settings_workspace.notifications.personal.email_severity_hint')}>
-                                <select
-                                    value={notificationPreferences.minimum_severity_for_email}
-                                    onChange={(event) => setNotificationPreferences((current) => ({ ...current, minimum_severity_for_email: event.target.value as NotificationPreferences['minimum_severity_for_email'] }))}
-                                    className={selectClass}
-                                >
-                                    <option value="info">{t('settings_workspace.notifications.personal.severity.info')}</option>
-                                    <option value="warning">{t('settings_workspace.notifications.personal.severity.warning')}</option>
-                                    <option value="critical">{t('settings_workspace.notifications.personal.severity.critical')}</option>
-                                </select>
-                            </Field>
-                        </div>
-                            <button
-                                type="button"
-                                onClick={() => void runSave('personal-notifications', async () => {
-                                    const updated = await settingsApi.update({
-                                        push_notifications: notificationPreferences.push,
-                                        notification_preferences: notificationPreferences,
-                                    });
-                                    syncFromSettings(updated);
-                                }, t('settings_workspace.feedback.personal_notifications_saved'))}
-                                disabled={savingKey === 'personal-notifications'}
-                                className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
-                            >
-                                <Save size={18} />
-                                {savingKey === 'personal-notifications' ? t('settings_workspace.actions.saving') : t('settings_workspace.notifications.personal.submit')}
-                            </button>
-                        </SectionCard>
-                    </>
-                ) : null}
 
                 {activeTab === 'security' ? (
                     <>
@@ -1863,6 +1970,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                         </SectionCard>
                     </>
                 ) : null}
+                </div>
             </div>
         </div>
     );

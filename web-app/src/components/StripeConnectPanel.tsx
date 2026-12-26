@@ -24,9 +24,10 @@ function isStripeUrl(value: string): boolean {
     }
 }
 
-export default function StripeConnectPanel({ onStatusChange, onNotice }: {
+export default function StripeConnectPanel({ onStatusChange, onNotice, onOpenHardwareSettings }: {
     onStatusChange?: (status: StripeConnectStatus | null) => void;
     onNotice?: (tone: 'success' | 'error', message: string) => void;
+    onOpenHardwareSettings?: () => void;
 } = {}) {
     const { t } = useTranslation();
     const { confirm: confirmDialog } = useFeedback();
@@ -39,12 +40,6 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
     const [methodsError, setMethodsError] = useState<string | null>(null);
     const [stripeFees, setStripeFees] = useState<Awaited<ReturnType<typeof ecommerceApi.getSite>>['stripe_fees']>(null);
     const [ttpStatus, setTtpStatus] = useState<TapToPayStatus | null>(null);
-    const [ttpFormOpen, setTtpFormOpen] = useState(false);
-    const [ttpName, setTtpName] = useState('');
-    const [ttpLine1, setTtpLine1] = useState('');
-    const [ttpPostal, setTtpPostal] = useState('');
-    const [ttpCity, setTtpCity] = useState('');
-    const [ttpSaving, setTtpSaving] = useState(false);
     const lastSyncRef = useRef(0);
     const mountedRef = useRef(true);
 
@@ -104,43 +99,10 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
         }
         let cancelled = false;
         tapToPayApi.getStatus()
-            .then((next) => {
-                if (cancelled || !mountedRef.current) return;
-                setTtpStatus(next);
-                if (next.store_address) {
-                    setTtpName(next.store_address.display_name || '');
-                    setTtpLine1(next.store_address.line1 || '');
-                    setTtpPostal(next.store_address.postal_code || '');
-                    setTtpCity(next.store_address.city || '');
-                }
-            })
+            .then((next) => { if (!cancelled && mountedRef.current) setTtpStatus(next); })
             .catch(() => { if (!cancelled && mountedRef.current) setTtpStatus(null); });
         return () => { cancelled = true; };
     }, [status?.eligible, status?.connected, status?.charges_enabled]);
-
-    const saveTtpLocation = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (ttpSaving) return;
-        setActionError(null);
-        setTtpSaving(true);
-        try {
-            const next = await tapToPayApi.saveLocation({
-                display_name: ttpName.trim() || undefined,
-                line1: ttpLine1.trim(),
-                postal_code: ttpPostal.trim(),
-                city: ttpCity.trim(),
-            });
-            if (mountedRef.current) {
-                setTtpStatus(next);
-                setTtpFormOpen(false);
-            }
-            onNotice?.('success', 'Adresse enregistrée pour Tap to Pay NFC.');
-        } catch (err: any) {
-            setActionError(err?.message || "Impossible d'enregistrer l'adresse de la boutique.");
-        } finally {
-            if (mountedRef.current) setTtpSaving(false);
-        }
-    };
 
     useEffect(() => {
         if (!canManageMethods || methods !== null) return;
@@ -549,85 +511,30 @@ export default function StripeConnectPanel({ onStatusChange, onNotice }: {
 
                     {actionError && <p role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm font-semibold leading-6 text-rose-100">{actionError}</p>}
 
-                    {ttpStatus?.eligible && (
-                        <div className="rounded-2xl border border-indigo-400/20 bg-indigo-500/[0.06] p-4">
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                                <div className="flex items-center gap-2">
+                    {ttpStatus?.eligible && ttpStatus.module_enabled !== false && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-400/20 bg-indigo-500/[0.06] p-4">
+                            <div className="min-w-0 max-w-2xl">
+                                <p className="flex items-center gap-2 text-sm font-black text-white">
                                     <Smartphone className="h-4 w-4 text-indigo-300" aria-hidden="true" />
-                                    <p className="text-sm font-black text-white">Encaissement sans contact NFC (Tap to Pay sur smartphone)</p>
-                                </div>
-                                <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                                    ttpStatus.ready
-                                        ? 'bg-emerald-500/20 text-emerald-200'
-                                        : ttpStatus.reason_code === 'store_address_required'
-                                            ? 'bg-amber-500/20 text-amber-200'
-                                            : 'bg-white/10 text-slate-200'
-                                }`}>
-                                    {ttpStatus.ready
-                                        ? 'Prêt sur mobile'
-                                        : ttpStatus.reason_code === 'store_address_required'
-                                            ? 'Adresse boutique requise'
-                                            : 'Compte Stripe à finaliser'}
-                                </span>
+                                    Tap to Pay NFC sur mobile
+                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                        ttpStatus.ready
+                                            ? 'bg-emerald-500/20 text-emerald-200'
+                                            : 'bg-amber-500/20 text-amber-200'
+                                    }`}>
+                                        {ttpStatus.ready ? 'Prêt' : ttpStatus.merchant_enabled === false ? 'Désactivé' : 'À configurer'}
+                                    </span>
+                                </p>
+                                <p className="mt-1 text-xs leading-5 text-slate-300">{ttpStatus.reason_message}</p>
                             </div>
-                            <p className="mt-2 text-sm leading-6 text-slate-300">
-                                Vos caissiers encaissent par carte sans contact, Apple Pay et Google Pay directement depuis l’application mobile Stockman (Android NFC dès maintenant, iPhone après validation gratuite Apple) : aucun TPE à acheter, 0 €/mois, seuls les frais Stripe s’appliquent.
-                            </p>
-                            <p className="mt-1 text-xs text-slate-400">{ttpStatus.reason_message}</p>
-                            {ttpStatus.charges_enabled && (
-                                <div className="mt-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => setTtpFormOpen((open) => !open)}
-                                        className="text-xs font-bold text-indigo-300 underline hover:text-indigo-200"
-                                    >
-                                        {ttpFormOpen
-                                            ? 'Masquer le formulaire'
-                                            : ttpStatus.address_complete
-                                                ? 'Modifier l’adresse du terminal'
-                                                : 'Renseigner l’adresse de la boutique'}
-                                    </button>
-                                    {ttpFormOpen && (
-                                        <form onSubmit={(e) => void saveTtpLocation(e)} className="mt-3 grid gap-2 sm:grid-cols-2">
-                                            <input
-                                                type="text"
-                                                value={ttpName}
-                                                onChange={(e) => setTtpName(e.target.value)}
-                                                placeholder="Nom affiché de la boutique"
-                                                className="rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-sm text-white placeholder:text-slate-500 sm:col-span-2"
-                                            />
-                                            <input
-                                                type="text"
-                                                required
-                                                value={ttpLine1}
-                                                onChange={(e) => setTtpLine1(e.target.value)}
-                                                placeholder="Adresse (ex. 12 rue de Rivoli)"
-                                                className="rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-sm text-white placeholder:text-slate-500 sm:col-span-2"
-                                            />
-                                            <input
-                                                type="text"
-                                                required
-                                                value={ttpPostal}
-                                                onChange={(e) => setTtpPostal(e.target.value)}
-                                                placeholder="Code postal"
-                                                className="rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-sm text-white placeholder:text-slate-500"
-                                            />
-                                            <input
-                                                type="text"
-                                                required
-                                                value={ttpCity}
-                                                onChange={(e) => setTtpCity(e.target.value)}
-                                                placeholder="Ville"
-                                                className="rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-sm text-white placeholder:text-slate-500"
-                                            />
-                                            <div className="sm:col-span-2">
-                                                <Button type="submit" variant="primary" size="sm" loading={ttpSaving}>
-                                                    Enregistrer l’adresse
-                                                </Button>
-                                            </div>
-                                        </form>
-                                    )}
-                                </div>
+                            {onOpenHardwareSettings && (
+                                <button
+                                    type="button"
+                                    onClick={onOpenHardwareSettings}
+                                    className="shrink-0 rounded-xl border border-indigo-400/40 bg-indigo-500/15 px-3 py-2 text-xs font-bold text-indigo-200 hover:bg-indigo-500/25"
+                                >
+                                    Régler dans Caisse &amp; Matériel
+                                </button>
                             )}
                         </div>
                     )}

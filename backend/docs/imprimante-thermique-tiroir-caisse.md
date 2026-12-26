@@ -2,14 +2,14 @@
 
 Stockman prend en charge les imprimantes thermiques de tickets **ESC/POS** en **58 mm (32 colonnes)** et **80 mm (48 colonnes)** (Epson, Bixolon, Xprinter, Rongta, Munbyn, Goojprt…) ainsi que l'ouverture du **tiroir-caisse RJ11**.
 
-## 1. Sur le Web (`Réglages → Documents`)
+## 1. Sur le Web (`Réglages → Caisse & Matériel`)
 Quatre modes de connexion sont disponibles :
 - **Système 58/80 mm** : impression nette adaptée au rouleau via le pilote Windows, macOS ou Linux (sans marge A4).
 - **USB direct (WebUSB)** : impression ESC/POS directe sans pilote tiers depuis Google Chrome ou Microsoft Edge (HTTPS).
 - **Port Série / COM (WebSerial)** : compatible avec les imprimantes USB-série virtuelles et lecteurs industriels.
 - **Pont réseau local (HTTP)** : envoi binaire ESC/POS en `POST` vers votre passerelle réseau locale.
 
-## 2. Sur Mobile (`Réglages → Taxes / TVA`)
+## 2. Sur Mobile (`Réglages → Boutique → Caisse, matériel & NFC`)
 - **Système 58/80 mm** : impression thermique immédiate via Android Print Service ou AirPrint.
 - **Wi-Fi / LAN (port 9100)** : envoi direct TCP/ESC/POS via le module natif `StockmanEscPos` sur l'adresse IP locale de votre imprimante.
 - **Bluetooth / Bluetooth LE** : Bluetooth Classic SPP sur Android (après appairage dans les réglages du téléphone) et Bluetooth LE sur iPhone / iPad.

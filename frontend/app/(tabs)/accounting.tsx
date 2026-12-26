@@ -2352,13 +2352,15 @@ function AccountingWorkspace() {
                             )}
                         </View>
 
-                        <AccountingExportsPanel
-                            formatCurrency={formatCurrency}
-                            days={reportDays}
-                            startDate={reportStart}
-                            endDate={reportEnd}
-                            storeId={currentStore?.store_id}
-                        />
+                        {(user as any)?.platform_modules?.accounting_exports !== false && (
+                            <AccountingExportsPanel
+                                formatCurrency={formatCurrency}
+                                days={reportDays}
+                                startDate={reportStart}
+                                endDate={reportEnd}
+                                storeId={currentStore?.store_id}
+                            />
+                        )}
 
                         <FiscalLedgerPanel formatCurrency={formatCurrency} storeId={currentStore?.store_id} />
 

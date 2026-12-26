@@ -308,6 +308,25 @@ export default function ScaleBarcodeSettingsCard({
                 )}
             </div>
 
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+                <div>
+                    <p className="text-xs font-bold text-white">Mode douchette USB / Bluetooth actif par défaut en caisse</p>
+                    <p className="mt-0.5 text-[11px] text-slate-400">
+                        Active automatiquement le champ de scan continu dès l&apos;ouverture de la caisse.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(config.default_scanner_gun)}
+                    aria-label="Activer le mode douchette par défaut en caisse"
+                    onClick={() => setConfig((prev) => ({ ...prev, default_scanner_gun: !prev.default_scanner_gun }))}
+                    className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${config.default_scanner_gun ? 'bg-teal-500' : 'bg-white/10'}`}
+                >
+                    <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${config.default_scanner_gun ? 'left-6' : 'left-1'}`} />
+                </button>
+            </div>
+
             <button
                 type="button"
                 onClick={() => void handleSave()}

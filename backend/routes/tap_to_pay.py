@@ -43,6 +43,10 @@ class TapToPayCancelRequest(BaseModel):
     payment_intent_id: str = Field(..., min_length=5, max_length=120)
 
 
+class TapToPayEnabledRequest(BaseModel):
+    enabled: bool
+
+
 def _raise(exc: StripeConnectError) -> None:
     raise HTTPException(
         status_code=exc.status_code,
@@ -143,6 +147,29 @@ def create_tap_to_pay_router(
         except StripeConnectError as exc:
             _raise(exc)
 
+    @router.put("/api/pos/tap-to-pay/enabled")
+    async def tap_to_pay_set_enabled(
+        payload: TapToPayEnabledRequest,
+        response: Response,
+        user: Any = Depends(require_auth),
+    ):
+        response.headers.update(NO_STORE)
+        account_doc, store_doc = await resolve_context(user, admin_only=True)
+        eligible, _country, _currency = service.is_eligible(account_doc)
+        if not eligible:
+            raise HTTPException(
+                status_code=422,
+                detail="Tap to Pay NFC est réservé aux boutiques de la zone euro en euros (EUR).",
+                headers=NO_STORE,
+            )
+        if not store_doc:
+            raise HTTPException(status_code=404, detail="Boutique active introuvable.", headers=NO_STORE)
+        try:
+            updated_store = await service.set_merchant_enabled(store_doc, payload.enabled)
+            return await service.status(account_doc, updated_store)
+        except StripeConnectError as exc:
+            _raise(exc)
+
     @router.post("/api/pos/tap-to-pay/connection-token")
     @limit("30/minute")
     async def tap_to_pay_connection_token(
@@ -213,5 +240,35 @@ def create_tap_to_pay_router(
             return await service.cancel_payment_intent(account_doc, payload.payment_intent_id)
         except StripeConnectError as exc:
             _raise(exc)
+
+    return router
+
+
+def create_tap_to_pay_admin_router(
+    *,
+    db: Any,
+    service: TapToPayService,
+    require_admin_access: Callable[..., Any],
+) -> APIRouter:
+    """Politique plateforme et suivi opérationnel Tap to Pay NFC (superadmin)."""
+    router = APIRouter(prefix="/api/admin/tap-to-pay", tags=["Tap to Pay Admin"])
+
+    @router.get("/overview")
+    async def admin_tap_to_pay_overview(
+        response: Response,
+        admin: Any = Depends(require_admin_access),
+    ):
+        response.headers.update(NO_STORE)
+        return await service.admin_overview()
+
+    @router.put("/policy")
+    async def admin_tap_to_pay_policy(
+        payload: TapToPayEnabledRequest,
+        response: Response,
+        admin: Any = Depends(require_admin_access),
+    ):
+        response.headers.update(NO_STORE)
+        await service.set_platform_policy(payload.enabled, str(getattr(admin, "user_id", "") or ""))
+        return await service.admin_overview()
 
     return router

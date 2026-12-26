@@ -320,8 +320,117 @@ def test_tap_to_pay_router_compatible_with_slowapi():
     assert {
         "/api/pos/tap-to-pay/status",
         "/api/pos/tap-to-pay/location",
+        "/api/pos/tap-to-pay/enabled",
         "/api/pos/tap-to-pay/connection-token",
         "/api/pos/tap-to-pay/payment-intent",
         "/api/pos/tap-to-pay/verify",
         "/api/pos/tap-to-pay/cancel",
     }.issubset(paths)
+
+
+def test_merchant_toggle_and_platform_kill_switch_and_pilot():
+    class _FakePlatformSettings:
+        def __init__(self):
+            self.doc = {"key": "tap_to_pay_policy", "enabled": True}
+
+        async def find_one(self, query, projection=None):
+            return dict(self.doc) if self.doc else None
+
+        async def update_one(self, query, update, upsert=False):
+            self.doc = dict(update.get("$set") or {})
+
+    class _FakeCountColl:
+        def __init__(self, count_value=0, agg_rows=None, find_rows=None):
+            self.count_value = count_value
+            self.agg_rows = agg_rows or []
+            self.find_rows = find_rows or []
+
+        async def count_documents(self, query):
+            return self.count_value
+
+        def aggregate(self, pipeline):
+            rows = self.agg_rows
+
+            class _Cursor:
+                async def to_list(self, n):
+                    return rows
+
+            return _Cursor()
+
+        def find(self, query, projection=None):
+            rows = self.find_rows
+
+            class _FindCursor:
+                def sort(self, *args, **kwargs):
+                    return self
+
+                def limit(self, *args, **kwargs):
+                    return self
+
+                async def to_list(self, n):
+                    return rows
+
+            return _FindCursor()
+
+    store = {"store_id": "st_1", "name": "Boutique", "address": "10 avenue Jean Jaurès, 69007 Lyon"}
+    svc, db, _gw = _ready_service(store)
+    db.platform_settings = _FakePlatformSettings()
+    account = {"account_id": "acc_fr_1", "country_code": "FR", "currency": "EUR"}
+
+    # Commerçant désactive Tap to Pay uniquement pour sa boutique
+    updated_store = asyncio.run(svc.set_merchant_enabled(store, False))
+    st_off = asyncio.run(svc.status(account, updated_store))
+    assert st_off["ready"] is False
+    assert st_off["merchant_enabled"] is False
+    assert st_off["reason_code"] == "disabled_by_merchant"
+    assert st_off["stripe_enabled"] is True
+
+    # Commerçant réactive
+    updated_store = asyncio.run(svc.set_merchant_enabled(updated_store, True))
+    st_on = asyncio.run(svc.status(account, updated_store))
+    assert st_on["ready"] is True
+
+    # Admin coupe le kill-switch global : bloque une boutique standard
+    asyncio.run(svc.set_platform_policy(False, "admin_1"))
+    st_blocked = asyncio.run(svc.status(account, updated_store))
+    assert st_blocked["ready"] is False
+    assert st_blocked["tap_to_pay_platform_enabled"] is False
+    assert st_blocked["reason_code"] == "tap_to_pay_platform_disabled"
+
+    # Pilote autorisé par l'admin : passe malgré la coupure globale
+    pilot_account = {**account, "tap_to_pay_pilot_allowed": True}
+    st_pilot = asyncio.run(svc.status(pilot_account, updated_store))
+    assert st_pilot["ready"] is True
+    assert st_pilot["tap_to_pay_pilot_allowed"] is True
+
+    # Vue admin_overview agrège les KPI
+    db.business_accounts = _FakeCountColl(count_value=4)
+    db.stores.count_documents = _FakeCountColl(count_value=2).count_documents
+    db.stores.find = _FakeCountColl(find_rows=[{"store_id": "st_1", "name": "Boutique"}]).find
+    db.sales = _FakeCountColl(
+        count_value=3,
+        agg_rows=[{"_id": None, "count": 2, "volume": 49.0}],
+        find_rows=[{"sale_id": "s1", "store_id": "st_1", "total_amount": 24.5, "card_brand": "visa", "card_last4": "4242"}],
+    )
+    overview = asyncio.run(svc.admin_overview())
+    assert overview["policy"]["enabled"] is False
+    assert overview["eligible_accounts_count"] == 4
+    assert overview["locations_configured_count"] == 2
+    assert overview["sales_count_total"] == 3
+    assert overview["sales_count_30d"] == 2
+    assert overview["volume_eur_30d"] == 49.0
+    assert overview["recent_sales"][0]["store_name"] == "Boutique"
+
+
+def test_platform_modules_and_scale_default_scanner_gun():
+    import platform_modules
+    import scale_barcode
+
+    for key in ("tap_to_pay_nfc", "thermal_printer", "scale_barcodes", "accounting_exports"):
+        assert key in platform_modules.MODULES
+        assert platform_modules.MODULES[key]["default"] is True
+
+    norm = scale_barcode.normalize_scale_barcode_config({"default_scanner_gun": True}, currency="EUR")
+    assert norm["default_scanner_gun"] is True
+    norm_default = scale_barcode.normalize_scale_barcode_config({}, currency="EUR")
+    assert norm_default["default_scanner_gun"] is False

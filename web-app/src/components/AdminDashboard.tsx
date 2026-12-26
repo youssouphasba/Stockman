@@ -20,6 +20,8 @@ import AdminProductsPanel from './admin/AdminProductsPanel';
 import AdminCatalogPanel from './admin/AdminCatalogPanel';
 import AdminModulesPanel, { AccountModulesCard } from './admin/AdminModulesPanel';
 import AdminStripeMethodsPanel from './admin/AdminStripeMethodsPanel';
+import AdminTapToPayPanel from './admin/AdminTapToPayPanel';
+import AdminTapToPayPilotCard from './admin/AdminTapToPayPilotCard';
 import AdminMobileMoneyPanel from './admin/AdminMobileMoneyPanel';
 import AdminBoxtalOffersPanel from './admin/AdminBoxtalOffersPanel';
 import AdminAiConnectionsPanel from './admin/AdminAiConnectionsPanel';
@@ -1791,6 +1793,14 @@ export default function AdminDashboard() {
                                         onChanged={(enabled) => setDetailData((current: any) => (current ? { ...current, account: { ...(current.account || {}), ecommerce_stripe_test_pilot_allowed: enabled } } : current))}
                                     />
                                 ) : null}
+                                {drawerTab === 'info' && myAccess?.is_superadmin && detailUser.role && !['supplier', 'staff'].includes(detailUser.role) && !detailUser.parent_user_id ? (
+                                    <AdminTapToPayPilotCard
+                                        userId={detailUser.user_id}
+                                        account={detailData.account}
+                                        showToast={showToast}
+                                        onChanged={(enabled) => setDetailData((current: any) => (current ? { ...current, account: { ...(current.account || {}), tap_to_pay_pilot_allowed: enabled } } : current))}
+                                    />
+                                ) : null}
                                 {drawerTab === 'info' && detailUser.role && !['supplier', 'staff', 'admin', 'superadmin'].includes(detailUser.role) && !detailUser.parent_user_id
                                     && (myAccess?.is_superadmin || myAccess?.scopes?.includes('finance')) ? (
                                     <AdminTrialExtensionCard
@@ -1929,6 +1939,68 @@ export default function AdminDashboard() {
                                                         .join(' · ')}
                                             </div>
                                         )}
+                                    </div>
+                                )}
+                                {detailData.pos_hardware_summary && (
+                                    <div className="rounded-xl border border-white/10 bg-white/5 p-3 space-y-2.5">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="text-[10px] uppercase tracking-widest text-slate-500">
+                                                Matériel caisse &amp; Conformité
+                                                {detailData.pos_hardware_summary.store_name ? ` · ${detailData.pos_hardware_summary.store_name}` : ''}
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
+                                            <div className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2">
+                                                <div className="text-[10px] font-bold uppercase text-slate-500">Imprimante thermique</div>
+                                                <div className="mt-1 font-semibold text-white">
+                                                    {detailData.pos_hardware_summary.thermal_printer?.enabled
+                                                        ? `Activée · ${String(detailData.pos_hardware_summary.thermal_printer.connection_type || 'system').toUpperCase()} ${detailData.pos_hardware_summary.thermal_printer.paper_width || 80} mm`
+                                                        : 'Désactivée'}
+                                                </div>
+                                                <div className="text-[10px] text-slate-400">
+                                                    Tiroir-caisse RJ11 : {detailData.pos_hardware_summary.thermal_printer?.cash_drawer_enabled ? 'oui' : 'non'}
+                                                </div>
+                                            </div>
+                                            <div className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2">
+                                                <div className="text-[10px] font-bold uppercase text-slate-500">Balances &amp; Douchette</div>
+                                                <div className="mt-1 font-semibold text-white">
+                                                    {detailData.pos_hardware_summary.scale_barcodes?.enabled ? 'Balances EAN-13 actives' : 'Balances désactivées'}
+                                                </div>
+                                                <div className="text-[10px] text-slate-400">
+                                                    Douchette par défaut : {detailData.pos_hardware_summary.scale_barcodes?.default_scanner_gun ? 'oui' : 'non'}
+                                                </div>
+                                            </div>
+                                            <div className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2">
+                                                <div className="text-[10px] font-bold uppercase text-slate-500">Tap to Pay NFC</div>
+                                                <div className="mt-1 font-semibold text-white">
+                                                    {detailData.pos_hardware_summary.tap_to_pay?.eligible
+                                                        ? detailData.pos_hardware_summary.tap_to_pay?.ready
+                                                            ? 'Prêt sur mobile'
+                                                            : detailData.pos_hardware_summary.tap_to_pay?.reason_code === 'disabled_by_merchant'
+                                                                ? 'Coupé par la boutique'
+                                                                : detailData.pos_hardware_summary.tap_to_pay?.reason_code === 'store_address_required'
+                                                                    ? 'Adresse manquante'
+                                                                    : detailData.pos_hardware_summary.tap_to_pay?.reason_code === 'tap_to_pay_platform_disabled'
+                                                                        ? 'Suspendu plateforme'
+                                                                        : 'À finaliser (Stripe)'
+                                                        : 'Non éligible (hors zone euro / EUR)'}
+                                                </div>
+                                                {detailData.pos_hardware_summary.tap_to_pay?.eligible && (
+                                                    <div className="text-[10px] text-slate-400">
+                                                        {detailData.pos_hardware_summary.tap_to_pay?.sales_count || 0} vente(s) · {Number(detailData.pos_hardware_summary.tap_to_pay?.volume_eur || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2">
+                                                <div className="text-[10px] font-bold uppercase text-slate-500">Exports &amp; Facturation</div>
+                                                <div className="mt-1 font-semibold text-white">
+                                                    Standard : {String(detailData.pos_hardware_summary.accounting?.recommended_standard || 'standard').toUpperCase()}
+                                                </div>
+                                                <div className="text-[10px] text-slate-400">
+                                                    Factur-X UE : {detailData.pos_hardware_summary.accounting?.facturx_eligible ? 'applicable' : 'hors périmètre'}
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 )}
                                 {detailData.stores?.length > 0 && (
@@ -4761,7 +4833,12 @@ export default function AdminDashboard() {
                         ))}
                     </div>
                     {modulesSubTab === 'modules' && <AdminModulesPanel showToast={showToast} />}
-                    {modulesSubTab === 'stripe' && <AdminStripeMethodsPanel showToast={showToast} />}
+                    {modulesSubTab === 'stripe' && (
+                        <div className="space-y-5">
+                            <AdminStripeMethodsPanel showToast={showToast} />
+                            <AdminTapToPayPanel showToast={showToast} />
+                        </div>
+                    )}
                     {modulesSubTab === 'mobile_money' && <AdminMobileMoneyPanel showToast={showToast} />}
                     {modulesSubTab === 'boxtal' && <AdminBoxtalOffersPanel showToast={showToast} />}
                     {modulesSubTab === 'ai' && <AdminAiConnectionsPanel showToast={showToast} />}

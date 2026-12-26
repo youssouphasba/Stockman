@@ -494,7 +494,11 @@ function POSWorkspace() {
             setTaxEnabled(settings.tax_enabled ?? false);
             setTaxRate(settings.tax_rate ?? 0);
             setTaxMode(settings.tax_mode === 'ht' ? 'ht' : 'ttc');
-            setScaleBarcodeConfig(normalizeScaleBarcodeConfig(settings.scale_barcode_config, user?.currency));
+            const parsedScale = normalizeScaleBarcodeConfig(settings.scale_barcode_config, user?.currency);
+            setScaleBarcodeConfig(parsedScale);
+            if (!terminalSelectedRef.current && parsedScale.default_scanner_gun) {
+                setGunMode(true);
+            }
             setThermalPrinterConfig(normalizeThermalPrinterConfig(settings.thermal_printer_config));
             setTaxSettingsStatus('ready');
             return true;
