@@ -2376,6 +2376,7 @@ export type DomainPurchaseQuote = { domain: string; extension: string; currency:
 export type DomainPurchaseResult = { domain: string; extension: string; available: boolean; validation_required: boolean; quote?: DomainPurchaseQuote };
 export type DomainOwnerContact = { firstName: string; lastName: string; bodyName?: string; email: string; phone: string; address1: string; zipCode: string; city: string; country?: string };
 export type DomainPurchaseStatus = { enabled: boolean; extensions: string[]; country: string; message: string | null; default_contact?: DomainOwnerContact };
+export type DomainTransferRequest = { status: string; request_id: string; domain: string; direction?: 'in' | 'out'; country?: string; already_requested?: boolean; message?: string; created_at?: string };
 export type DomainPurchaseOrder = { status: string; order_id: string; domain?: string; quote?: DomainPurchaseQuote; checkout_url?: string; message?: string; cgv_clause?: string; expires_at?: string | null; reminders_due?: number[]; invoice?: { number: string | null; lines: Array<{ label: string; amount: number | null }>; total: number | null; renewal_total: number | null } };
 export type AdminNetimSettings = { enabled: boolean; opened: Record<string, Record<string, boolean>>; service_fees: Record<string, Record<string, number>>; low_balance_threshold: number; currency?: string; configured?: boolean; environment?: string };
 export type DomainConnectAuto = { domain: string; apex?: string; registered?: boolean; domain_state?: string | null; domain_connect_detected: boolean; automatic: boolean; connect_url: string | null; fallback_reason?: string | null; template_supported?: boolean; domain_connect_provider_id?: string | null; detected_provider_key?: string | null; detected_provider_label?: string | null; message: string };
@@ -2696,6 +2697,8 @@ export const ecommerce = {
         request<DomainPurchaseOrder>('/ecommerce/site/domain/purchase', { method: 'POST', body: contact ? { domain, contact } : { domain } }),
     domainPurchaseOrders: () =>
         request<{ orders: DomainPurchaseOrder[]; cgv_clause: string }>('/ecommerce/site/domain/purchase/orders'),
+    requestDomainTransfer: (domain: string, direction: 'in' | 'out') =>
+        request<DomainTransferRequest>('/ecommerce/site/domain/purchase/transfer', { method: 'POST', body: { domain, direction } }),
     connectDomainAuto: (domain: string) =>
         request<DomainConnectAuto>('/ecommerce/site/domain/connect-auto', { method: 'POST', body: { domain } }),
     // Livraison Denkma Pro : connexion de la boutique, puis expédition des commandes en un geste.
@@ -4520,7 +4523,7 @@ export const admin = {
     getStripePlatformMethods: () => request<StripePlatformPaymentMethods>('/admin/stripe-connect/payment-methods'),
     getNetimSettings: () => request<AdminNetimSettings>('/admin/domains/netim'),
     setNetimSettings: (data: AdminNetimSettings) => request<AdminNetimSettings>('/admin/domains/netim', { method: 'PUT', body: data }),
-    getNetimOrders: () => request<{ orders: DomainPurchaseOrder[]; validation_queue: DomainPurchaseOrder[]; reminders_due: DomainPurchaseOrder[] }>('/admin/domains/netim/orders'),
+    getNetimOrders: () => request<{ orders: DomainPurchaseOrder[]; validation_queue: DomainPurchaseOrder[]; reminders_due: DomainPurchaseOrder[]; transfer_requests?: DomainTransferRequest[] }>('/admin/domains/netim/orders'),
     runNetimOteTest: () => request<{ domain: string; environment: string; ok: boolean; steps: { step: string; ok: boolean; detail?: unknown }[] }>('/admin/domains/netim/ote-test', { method: 'POST', body: {} }),
     decideNetimValidation: (orderId: string, approved: boolean) => request<{ order_id: string; status: string }>(`/admin/domains/netim/orders/${encodeURIComponent(orderId)}/validation`, { method: 'POST', body: { approved } }),
     setStripePlatformMethod: (method: string, enabled: boolean) => request<StripePlatformPaymentMethods>(`/admin/stripe-connect/payment-methods/${encodeURIComponent(method)}`, { method: 'PUT', body: { enabled } }),

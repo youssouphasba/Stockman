@@ -2120,6 +2120,11 @@ class DomainPurchaseSearchRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
 
 
+class DomainTransferRequest(BaseModel):
+    domain: str = Field(min_length=1, max_length=255)
+    direction: Literal["in", "out"]
+
+
 class AdminNetimSettingsUpdate(BaseModel):
     enabled: bool = False
     opened: Dict[str, Dict[str, bool]] = Field(default_factory=dict)
@@ -26773,6 +26778,53 @@ async def domain_purchase_orders(request: Request, user: User = Depends(require_
             "cgv_clause": ecommerce_netim.CGV_CLAUSE}
 
 
+@api_router.post("/ecommerce/site/domain/purchase/transfer")
+@limiter.limit("5/minute")
+async def domain_transfer_request(data: DomainTransferRequest, request: Request,
+                                  user: User = Depends(require_auth)):
+    """Demande de transfert entrant/sortant, traitée avec le commerçant.
+
+    Aucun code EPP n'est demandé ni stocké ici, aucun paiement prélevé.
+    Sortant : réservé aux domaines enregistrés via Stockman pour ce compte.
+    Entrant : seulement si l'extension est ouverte pour le pays du compte.
+    Les demandes vivent hors domain_orders (ni facture ni rappel).
+    """
+    owner_id, account_doc = await get_ecommerce_domain_context(user, request)
+    settings = await netim_settings()
+    country = (account_doc.get("country_code") or "").strip().upper()
+    registered_orders = await db.domain_orders.find(
+        {"owner_user_id": owner_id, "status": "registered"},
+        {"_id": 0, "domain": 1}).to_list(100)
+    try:
+        domain = ecommerce_netim.validate_transfer_request(
+            settings, data.domain, data.direction, country,
+            registered_domains=[o.get("domain") for o in registered_orders])
+    except ecommerce_netim.NetimError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    status = f"transfer_{data.direction}_requested"
+    messages = {
+        "in": "Demande de transfert entrant reçue : nous vous guiderons pour le code de transfert de votre registrar actuel, prix affiché avant tout paiement, aucun montant prélevé sans votre accord.",
+        "out": "Demande de transfert sortant reçue : le code de transfert (EPP) sera transmis au titulaire du domaine après vérification. Le transfert reste libre.",
+    }
+    existing = await db.domain_transfer_requests.find_one(
+        {"owner_user_id": owner_id, "domain": domain,
+         "direction": data.direction, "status": status}, {"_id": 0})
+    if existing:
+        return {"status": status, "request_id": existing.get("request_id"),
+                "domain": domain, "already_requested": True,
+                "message": messages[data.direction]}
+    doc = {"request_id": f"dtr_{uuid.uuid4().hex[:16]}",
+           "owner_user_id": owner_id,
+           "account_id": account_doc.get("account_id"),
+           "domain": domain, "direction": data.direction,
+           "country": country, "status": status,
+           "created_at": datetime.now(timezone.utc)}
+    await db.domain_transfer_requests.insert_one(dict(doc))
+    return {"status": status, "request_id": doc["request_id"],
+            "domain": domain, "already_requested": False,
+            "message": messages[data.direction]}
+
+
 @api_router.post("/ecommerce/site/domain/connect-auto")
 @limiter.limit("10/minute")
 async def domain_connect_auto(data: EcommerceDomainRequest, request: Request,
@@ -26883,7 +26935,14 @@ async def domain_connect_auto(data: EcommerceDomainRequest, request: Request,
 @api_router.get("/admin/domains/netim/orders")
 async def admin_domain_orders(admin: User = Depends(require_superadmin)):
     orders = await db.domain_orders.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    transfer_requests = await db.domain_transfer_requests.find(
+        {}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    for req in transfer_requests:
+        created = req.get("created_at")
+        if hasattr(created, "isoformat"):
+            req["created_at"] = created.isoformat()
     return {"orders": [_public_domain_order(o) for o in orders],
+            "transfer_requests": transfer_requests,
             "validation_queue": [_public_domain_order(o) for o in orders
                                  if o.get("status") == "validation_pending"],
             "reminders_due": [_public_domain_order(o) for o in orders

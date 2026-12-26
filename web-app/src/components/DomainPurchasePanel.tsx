@@ -36,6 +36,12 @@ const ORDER_STATUS_META: Record<string, { label: string; tone: string; step: num
     payment_failed: { label: 'Paiement non finalisé', tone: 'text-slate-300 bg-white/10 border-white/15', step: 0 },
 };
 
+const parsePendingCart = (raw: string): string[] => Array.from(new Set(
+    raw.split(',').map((d) => d.trim().toLowerCase()).filter((d) =>
+        /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(d)
+        && !d.endsWith('.stockman.pro')),
+)).slice(0, 10);
+
 const REQUIRED_CONTACT_FIELDS = ['firstName', 'lastName', 'email', 'phone', 'address1', 'zipCode', 'city'] as const;
 
 export default function DomainPurchasePanel({ onNotice, ordersOnly = false }: {
@@ -49,6 +55,9 @@ export default function DomainPurchasePanel({ onNotice, ordersOnly = false }: {
     const [cgv, setCgv] = useState('');
     const [busy, setBusy] = useState(false);
     const [pendingDomain, setPendingDomain] = useState<string | null>(null);
+    const [pendingCart, setPendingCart] = useState<string[]>([]);
+    const [transferName, setTransferName] = useState('');
+    const [transferBusy, setTransferBusy] = useState(false);
     const [editingContact, setEditingContact] = useState(false);
     const [contact, setContact] = useState<DomainOwnerContact>({
         firstName: '', lastName: '', bodyName: '', email: '', phone: '', address1: '', zipCode: '', city: '', country: 'FR',
@@ -75,10 +84,16 @@ export default function DomainPurchasePanel({ onNotice, ordersOnly = false }: {
             try {
                 const rawPending = (sessionStorage.getItem('stockman_pending_domain') || '').trim();
                 if (rawPending) {
-                    sessionStorage.removeItem('stockman_pending_domain');
-                    if (!rawPending.toLowerCase().endsWith('.stockman.pro')) {
-                        pendingFromLanding = rawPending;
-                        setName(rawPending);
+                    const cart = parsePendingCart(rawPending);
+                    if (cart.length) {
+                        // Le panier reste en session : après le paiement d'un
+                        // domaine (redirection Stripe), les autres sont repris ici.
+                        sessionStorage.setItem('stockman_pending_domain', cart.join(','));
+                        setPendingCart(cart);
+                        pendingFromLanding = cart[0];
+                        setName(cart[0]);
+                    } else {
+                        sessionStorage.removeItem('stockman_pending_domain');
                     }
                 }
             } catch {
@@ -130,6 +145,14 @@ export default function DomainPurchasePanel({ onNotice, ordersOnly = false }: {
         setBusy(true);
         try {
             const order = await ecommerceApi.purchaseDomain(domain, validationRequired ? undefined : contact);
+            setPendingCart((cart) => {
+                const remaining = cart.filter((d) => d !== domain);
+                try {
+                    if (remaining.length) sessionStorage.setItem('stockman_pending_domain', remaining.join(','));
+                    else sessionStorage.removeItem('stockman_pending_domain');
+                } catch { /* ignore */ }
+                return remaining;
+            });
             if (order.checkout_url) {
                 window.location.href = order.checkout_url;
                 return;
@@ -141,6 +164,19 @@ export default function DomainPurchasePanel({ onNotice, ordersOnly = false }: {
         } catch (error: any) {
             onNotice('error', error?.message || "L'achat n'a pas pu démarrer. Aucun montant n'a été prélevé.");
         } finally { setBusy(false); }
+    }
+
+    async function requestTransfer(domain: string, direction: 'in' | 'out') {
+        const clean = domain.trim().toLowerCase();
+        if (!clean || transferBusy) return;
+        setTransferBusy(true);
+        try {
+            const result = await ecommerceApi.requestDomainTransfer(clean, direction);
+            onNotice('success', result.message || 'Demande de transfert reçue.');
+            if (direction === 'in') setTransferName('');
+        } catch (error: any) {
+            onNotice('error', error?.message || 'Demande de transfert impossible pour le moment.');
+        } finally { setTransferBusy(false); }
     }
 
     if (ordersOnly && orders.length === 0) return null;
@@ -160,6 +196,11 @@ export default function DomainPurchasePanel({ onNotice, ordersOnly = false }: {
                             <p className="mt-1 text-xs leading-5 text-slate-400">
                                 Domaine enregistré à votre nom, DNS et HTTPS configurés automatiquement en 1 clic. Prix de renouvellement affiché dès l'achat.
                             </p>
+                            {pendingCart.length > 0 && (
+                                <p className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-200">
+                                    Votre panier depuis la landing : {pendingCart.join(', ')}. Achetez chaque domaine ci-dessous, le paiement confirme l'enregistrement à votre nom.
+                                </p>
+                            )}
                             <form onSubmit={(event) => void search(event)} className="mt-3 flex flex-col gap-3 sm:flex-row">
                                 <input value={name} onChange={(event) => setName(event.target.value)}
                                     placeholder="maboutique" autoCapitalize="none" autoCorrect="off" spellCheck={false}
@@ -175,7 +216,7 @@ export default function DomainPurchasePanel({ onNotice, ordersOnly = false }: {
                                     <div key={result.domain}
                                         className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 border-l-4 bg-slate-950/60 p-3 ${result.available ? 'border-l-emerald-500' : 'border-l-rose-500/80 opacity-80'}`}>
                                         <div>
-                                            <p className="text-sm font-black text-white">{result.domain}</p>
+                                            <p className="text-sm font-black text-white">{result.domain}{pendingCart.includes(result.domain) && <span className="ml-2 rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-200">Dans votre panier</span>}</p>
                                             {result.available && result.quote ? (
                                                 <p className="mt-1 text-xs leading-5 text-slate-400">
                                                     Coût registrar {formatDomainMoney(result.quote.registrar_cost, result.quote.currency)} + frais de service {formatDomainMoney(result.quote.service_fee, result.quote.currency)}
@@ -256,6 +297,13 @@ export default function DomainPurchasePanel({ onNotice, ordersOnly = false }: {
                                             Ouvrir le site →
                                         </a>
                                     )}
+                                    {order.status === 'registered' && order.domain && (
+                                        <button type="button" disabled={transferBusy}
+                                            onClick={() => void requestTransfer(order.domain as string, 'out')}
+                                            className="font-bold text-slate-300 hover:text-white disabled:opacity-50">
+                                            Transférer vers un autre registrar
+                                        </button>
+                                    )}
                                 </div>
                                 {meta.step > 0 && meta.step < 4 && (
                                     <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-400">
@@ -276,6 +324,26 @@ export default function DomainPurchasePanel({ onNotice, ordersOnly = false }: {
                             </div>
                         );
                     })}
+                </div>
+            )}
+            {!ordersOnly && status?.enabled && (
+                <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/60 p-3">
+                    <p className="text-sm font-black text-white">Transférer un domaine vers Stockman</p>
+                    <p className="mt-1 text-xs leading-5 text-slate-400">
+                        Vous possédez déjà un domaine chez un autre registrar ? Demandez son transfert ici :
+                        nous vous guiderons pour le code de transfert, prix affiché avant tout paiement, aucun code stocké ici.
+                    </p>
+                    <form onSubmit={(event) => { event.preventDefault(); void requestTransfer(transferName, 'in'); }}
+                        className="mt-3 flex flex-col gap-3 sm:flex-row">
+                        <input value={transferName} onChange={(event) => setTransferName(event.target.value)}
+                            placeholder="maboutique.com" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                            aria-label="Domaine à transférer vers Stockman"
+                            className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none focus:border-primary/50" />
+                        <button type="submit" disabled={transferBusy || !transferName.trim()}
+                            className="inline-flex min-h-11 items-center justify-center rounded-2xl bg-white/10 px-5 text-sm font-black text-white disabled:opacity-50">
+                            {transferBusy ? 'Envoi...' : 'Demander le transfert'}
+                        </button>
+                    </form>
                 </div>
             )}
             {cgv && <p className="mt-3 text-[11px] leading-4 text-slate-400">{cgv}</p>}

@@ -42,8 +42,19 @@ Autoriser aussi l'adresse IP du serveur Stockman dans NETIM Direct si Netim l'ex
   .sn : file de validation, aucun paiement avant accord admin.
   Wave et Orange Money du commerçant ne peuvent pas encaisser pour Stockman :
   un compte Wave/Orange Money Stockman reste à brancher pour le Sénégal.
+- `POST /api/public/domains/search` : recherche publique depuis la landing
+  (disponibilité, prix transparent si l'extension est ouverte, limite
+  20/minute). Panier multi-domaines côté landing, repris après création de
+  compte ou connexion dans Réglages boutique > Domaine ; chaque domaine est
+  confirmé et payé séparément, prix revérifié avant paiement.
 - `GET /ecommerce/site/domain/purchase/orders` : commandes du commerçant,
   facture détaillée (coût registrar et frais séparés), rappels dus, clause CGV.
+- `POST /ecommerce/site/domain/purchase/transfer` : demande de transfert
+  entrant ou sortant (limite 5/minute, dédupliquée, collection
+  `domain_transfer_requests`, hors commandes/factures). Aucun code EPP demandé
+  ni stocké, aucun paiement prélevé. Sortant : seulement un domaine enregistré
+  via Stockman pour ce compte, indépendant de l'interrupteur de vente.
+  Entrant : seulement si l'extension est ouverte pour le pays du compte.
 - `POST /ecommerce/site/domain/connect-auto` : Domain Connect signé RS256.
   Le domaine est d'abord enregistré dans Stockman, puis la découverte suit le
   protocole : TXT `_domainconnect`, `settings` du fournisseur, vérification
@@ -55,7 +66,8 @@ Autoriser aussi l'adresse IP du serveur Stockman dans NETIM Direct si Netim l'ex
   Sinon repli manuel explicite (`fallback_reason`) sur les enregistrements à
   copier avec guide par fournisseur.
 - `GET /admin/domains/netim/orders` : commandes, file de validation .sn,
-  rappels de renouvellement dus (60/30/7 jours avant expiration).
+  rappels de renouvellement dus (60/30/7 jours avant expiration),
+  demandes de transfert entrant/sortant à traiter avec le commerçant.
 - `POST /admin/domains/netim/orders/{id}/validation` : accord ou refus .sn,
   aucun paiement déclenché.
 - `POST /admin/domains/netim/ote-test` : test d'achat complet OT&E depuis

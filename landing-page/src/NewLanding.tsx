@@ -53,6 +53,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
   const [domainLoading, setDomainLoading] = useState(false);
   const [domainError, setDomainError] = useState<string | null>(null);
   const [domainChoice, setDomainChoice] = useState<{ domain: string; mode: 'buy' | 'connect' } | null>(null);
+  const [domainCart, setDomainCart] = useState<PublicDomainResult[]>([]);
   const [type, setType] = useState('Épicerie');
   const [featureTab, setFeatureTab] = useState<'retail' | 'restaurant'>('retail');
   const [activeShot, setActiveShot] = useState<number>(0);
@@ -281,6 +282,15 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
     }
   };
 
+  const toggleDomainCart = (item: PublicDomainResult) => {
+    setDomainCart((cart) => cart.some((x) => x.domain === item.domain)
+      ? cart.filter((x) => x.domain !== item.domain)
+      : cart.length >= 10 ? cart : [...cart, item]);
+  };
+  const cartCurrency = domainCart[0]?.quote?.currency;
+  const cartTotal = domainCart.reduce((sum, x) => sum + (x.quote?.currency === cartCurrency ? (x.quote?.total || 0) : 0), 0);
+  const cartRenewal = domainCart.reduce((sum, x) => sum + (x.quote?.currency === cartCurrency ? (x.quote?.renewal_total ?? x.quote?.total ?? 0) : 0), 0);
+
   const extBadge = (ext: string) => {
     if (ext === 'fr') return '🇫🇷';
     if (ext === 'sn' || ext === 'com.sn') return '🇸🇳';
@@ -353,15 +363,26 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
                           ? `${formatDomainPrice(item.quote.total, item.quote.currency)} / ${t('new_landing.domain.year', 'an')}`
                           : t('new_landing.domain.available_soon', 'Disponible · bientôt achetable')}
                       </span>
-                      <button
-                        type="button"
-                        className="da-domain-pick"
-                        onClick={() => setDomainChoice({ domain: item.domain, mode: 'buy' })}
-                      >
-                        {item.purchasable
-                          ? t('new_landing.domain.pick_buy', 'Choisir')
-                          : t('new_landing.domain.pick_reserve', 'Créer ma boutique')}
-                      </button>
+                      {item.purchasable ? (
+                        <button
+                          type="button"
+                          className="da-domain-pick"
+                          aria-pressed={domainCart.some((x) => x.domain === item.domain)}
+                          onClick={() => toggleDomainCart(item)}
+                        >
+                          {domainCart.some((x) => x.domain === item.domain)
+                            ? t('new_landing.domain.cart_remove', 'Retirer du panier')
+                            : t('new_landing.domain.cart_add', 'Ajouter au panier')}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="da-domain-pick"
+                          onClick={() => setDomainChoice({ domain: item.domain, mode: 'buy' })}
+                        >
+                          {t('new_landing.domain.pick_reserve', 'Créer ma boutique')}
+                        </button>
+                      )}
                     </>
                   ) : (
                     <span className="da-domain-status">{t('new_landing.domain.check_unavailable', 'Statut indisponible')}</span>
@@ -371,6 +392,32 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
             );
           })}
         </ul>
+      )}
+      {domainCart.length > 0 && (
+        <div className="da-domain-cart" aria-live="polite">
+          <strong>{t('new_landing.domain.cart_title', 'Votre panier')}</strong>
+          <ul>
+            {domainCart.map((item) => (
+              <li key={item.domain}>
+                <span>{item.domain}</span>
+                <span>{formatDomainPrice(item.quote?.total, item.quote?.currency)} / {t('new_landing.domain.year', 'an')}</span>
+                <button type="button" onClick={() => toggleDomainCart(item)} aria-label={`${t('new_landing.domain.cart_remove', 'Retirer du panier')} : ${item.domain}`}>×</button>
+              </li>
+            ))}
+          </ul>
+          <p>
+            {t('new_landing.domain.cart_total', 'Total première année')} : <b>{formatDomainPrice(cartTotal, cartCurrency)}</b>
+            {' · '}{t('new_landing.domain.cart_renewal', 'renouvellement')} {formatDomainPrice(cartRenewal, cartCurrency)} / {t('new_landing.domain.year', 'an')}
+          </p>
+          <small>{t('new_landing.domain.cart_note', 'Domaines à votre nom. Vous confirmerez chaque domaine dans votre compte, prix revérifié avant paiement.')}</small>
+          <button
+            type="button"
+            className="da-domain-cart-cta"
+            onClick={() => setDomainChoice({ domain: domainCart.map((x) => x.domain).join(','), mode: 'buy' })}
+          >
+            {t('new_landing.domain.cart_continue', 'Continuer avec mon panier')}
+          </button>
+        </div>
       )}
     </form>
   );
@@ -739,7 +786,7 @@ export default function NewLanding({ page = 'home' }: { page?: LandingPageKind }
                     ? t('new_landing.domain.modal_connect_label', 'Domaine à connecter')
                     : t('new_landing.domain.modal_selected_label', 'Domaine choisi')}
                 </span>
-                <strong>{domainChoice.domain}</strong>
+                <strong>{domainChoice.domain.split(',').join(', ')}</strong>
               </div>
               <h3 id="da-domain-modal-title">
                 {t('new_landing.domain.modal_title', 'Avez-vous déjà un compte Stockman ?')}
