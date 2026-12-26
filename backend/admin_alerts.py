@@ -12,6 +12,7 @@ envois (envoyé / échoué / ignoré et pourquoi), résumé quotidien optionnel.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import html
 import logging
@@ -58,6 +59,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "daily_digest_timezone": "Europe/Paris",
     "last_digest_date": None,
 }
+
+FALLBACK_SIGNUP_EMAIL = "contact@stockman.pro"
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -187,7 +190,11 @@ class AdminAlertService:
                     for token in admin.get("push_tokens") or []:
                         if token and token not in tokens:
                             tokens.append(token)
-            return {"emails": emails, "push_tokens": tokens, "admin_user_ids": chosen_ids}
+            fallback = event == "signup" and not emails
+            if fallback:
+                emails.append(FALLBACK_SIGNUP_EMAIL)
+            return {"emails": emails, "push_tokens": tokens, "admin_user_ids": chosen_ids,
+                    "fallback_email_used": fallback}
 
         chosen = []
         for admin in admins:
@@ -205,8 +212,12 @@ class AdminAlertService:
         for email in settings.get("extra_recipient_emails") or []:
             if email not in emails:
                 emails.append(email)
+        fallback = event == "signup" and not emails
+        if fallback:
+            emails.append(FALLBACK_SIGNUP_EMAIL)
         return {"emails": emails, "push_tokens": tokens,
-                "admin_user_ids": [a.get("user_id") for a in chosen]}
+                "admin_user_ids": [a.get("user_id") for a in chosen],
+                "fallback_email_used": fallback}
 
     async def _journal(self, doc: Dict[str, Any]) -> None:
         try:
@@ -278,12 +289,21 @@ class AdminAlertService:
         channels: Dict[str, Any] = {}
         if settings["push_enabled"] or force:
             if recipients["push_tokens"]:
-                result = await self.notifications.send_push_notification(
-                    recipients["push_tokens"], f"Stockman · {title}", body[:240],
-                    {"type": "admin_alert", "event": event,
-                     "section": EVENTS.get(event, {}).get("section", "notifications")},
-                )
-                channels["push"] = {"ok": bool(result.get("ok")), "reason": result.get("reason"),
+                ok, reason, attempts = False, None, 0
+                for attempts in range(1, 4):
+                    try:
+                        result = await self.notifications.send_push_notification(
+                            recipients["push_tokens"], f"Stockman · {title}", body[:240],
+                            {"type": "admin_alert", "event": event,
+                             "section": EVENTS.get(event, {}).get("section", "notifications")},
+                        )
+                        ok, reason = bool(result.get("ok")), result.get("reason")
+                    except Exception as exc:
+                        ok, reason = False, str(exc)[:200]
+                    if ok or attempts == 3:
+                        break
+                    await asyncio.sleep(0.5 * attempts)
+                channels["push"] = {"ok": ok, "reason": reason, "attempts": attempts,
                                     "tokens": len(recipients["push_tokens"])}
             else:
                 channels["push"] = {"ok": False, "reason": "no_admin_push_token", "tokens": 0}
@@ -294,10 +314,22 @@ class AdminAlertService:
                     f"<p>{html.escape(body)}</p>"
                     "<p>Ouvrez l'admin Stockman, centre de notifications, pour traiter.</p>"
                 )
-                result = await self.notifications.send_email_notification(
-                    recipients["emails"], f"Stockman · {title}", html_body, text_body=body,
-                )
-                channels["email"] = {"ok": bool(result), "recipients": len(recipients["emails"])}
+                ok, reason, attempts = False, None, 0
+                for attempts in range(1, 4):
+                    try:
+                        result = await self.notifications.send_email_notification(
+                            recipients["emails"], f"Stockman · {title}", html_body, text_body=body,
+                        )
+                        ok = bool(result)
+                        reason = None if ok else "send_failed"
+                    except Exception as exc:
+                        ok, reason = False, str(exc)[:200]
+                    if ok or attempts == 3:
+                        break
+                    await asyncio.sleep(0.5 * attempts)
+                channels["email"] = {"ok": ok, "reason": reason, "attempts": attempts,
+                                     "recipients": len(recipients["emails"]),
+                                     "fallback_email_used": bool(recipients.get("fallback_email_used"))}
             else:
                 channels["email"] = {"ok": False, "reason": "no_admin_email", "recipients": 0}
 
@@ -305,6 +337,7 @@ class AdminAlertService:
         doc = {**base, "status": "sent" if sent else "failed",
                "coalesce_key": coalesce_key, "channels": channels,
                "recipient_emails": recipients["emails"],
+               "fallback_email_used": bool(recipients.get("fallback_email_used")),
                "admin_user_ids": recipients["admin_user_ids"]}
         if not sent:
             doc["reason"] = "all_channels_failed"

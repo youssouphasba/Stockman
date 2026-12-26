@@ -50,6 +50,7 @@ REASON_LABELS = {
     "ip_burst": "Rafale d'inscriptions depuis la même source",
     "phone_reuse": "Numéro déjà utilisé par plusieurs comptes récents",
     "name_pattern": "Nom au motif automatisé",
+    "missing_phone": "Aucun téléphone fourni",
 }
 
 
@@ -173,7 +174,13 @@ def assess_signup(
     elif _random_local_part(local):
         add("random_email", 15)
 
-    if str(phone or "").strip():
+    if not str(phone or "").strip():
+        # Motif Gmail généré sans téléphone : vérification obligatoire.
+        # Un vrai commerçant avec téléphone cohérent n'est pas bloqué
+        # pour le seul motif (25 points, sous le seuil).
+        if "generated_gmail_pattern" in reasons:
+            add("missing_phone", 15)
+    elif str(phone or "").strip():
         if not valid_phone(phone, country_code):
             add("invalid_phone", 35)
         elif phone_country_mismatch(phone, country_code):
@@ -201,7 +208,10 @@ def assess_signup(
         add("name_pattern", 15)
 
     score = min(score, 100)
-    if "honeypot" in reasons or same_source_last_hour >= 20:
+    generated_burst = "generated_gmail_pattern" in reasons and (
+        "automation_user_agent" in reasons or same_source_last_hour >= 4
+    )
+    if "honeypot" in reasons or same_source_last_hour >= 20 or generated_burst:
         decision = "block"
     elif score >= 35:
         decision = "verify_phone"

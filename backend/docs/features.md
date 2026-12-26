@@ -676,7 +676,7 @@ Sur mobile, les réglages de la boutique en ligne se chargent indépendamment de
 ### Quelles alertes reçoit l'équipe Stockman ?
 - Dans **Admin → Notifications → Alertes admin : qui reçoit quoi**, le superadmin règle les alertes envoyées à l'équipe par e-mail (Resend) et en notification push (Expo) : nouvelle inscription, compte vérifié, première vente d'un commerçant, réponse WhatsApp, échec d'envoi WhatsApp, ticket support nouveau ou réponse, paiement d'abonnement échoué, incident Stripe Connect, incident Boxtal et événement fournisseur important.
 - Chaque destinataire peut être réglé séparément : adresse e-mail, événements reçus, canal e-mail activé ou coupé, canal push activé ou coupé. Une adresse externe peut être ajoutée, elle reçoit l'e-mail seulement. Sans routage enregistré, les superadmins reçoivent tout et chaque membre d'équipe reçoit les événements de son périmètre.
-- Les alertes sont anti-doublon, regroupées par conversation ou par compte pendant 15 minutes par défaut, et plafonnées par heure et par événement. Chaque envoi, échec ou alerte ignorée est journalisé avec sa raison dans le même écran.
+- Les alertes sont anti-doublon, regroupées par conversation ou par compte pendant 15 minutes par défaut, et plafonnées par heure et par événement. Chaque envoi, échec ou alerte ignorée est journalisé avec sa raison dans le même écran. Une alerte de nouvelle inscription sans destinataire configuré part en secours à contact@stockman.pro, et un canal en échec est réessayé jusqu'à trois tentatives, journalisées.
 - Un bouton **Envoyer une alerte de test** vérifie e-mail et push. Un résumé quotidien optionnel peut partir chaque jour à l'heure choisie.
 
 ### Comment changer le mot de passe ?
