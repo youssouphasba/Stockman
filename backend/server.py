@@ -1289,6 +1289,15 @@ async def create_indexes_and_init():
         # Initialize RAG Service in background
         async def init_rag_and_migrations():
             global rag_service
+            init_errors = []
+
+            try:
+                await fiscal_ledger.ensure_indexes(db)
+                logger.info("Fiscal ledger indexes ensured")
+            except Exception as exc:
+                init_errors.append(f"fiscal_ledger_indexes: {exc}")
+                logger.error(f"Fiscal ledger index initialization failed: {exc}")
+
             try:
                 api_key = resolve_gemini_api_key()
                 if api_key and RAGService:
@@ -1301,8 +1310,12 @@ async def create_indexes_and_init():
                         logger.info("Building RAG index in background...")
                         await rag_service.index_documents()
                     logger.info("RAG Service initialized")
+            except Exception as exc:
+                init_errors.append(f"rag_init: {exc}")
+                logger.error(f"RAG initialization failed: {exc}")
 
-                # Indexes ... (Moved to background to fix Railway 502)
+            # Indexes ... (Moved to background to fix Railway 502)
+            try:
                 logger.info("Initializing database indexes in background...")
                 await db.users.create_index("user_id", unique=True)
                 await db.users.create_index("email", unique=True)
@@ -1395,7 +1408,19 @@ async def create_indexes_and_init():
                 await db.ecommerce_orders.create_index([("status", 1), ("stock_reservation_expires_at", 1)])
                 await db.ecommerce_events.create_index([("user_id", 1), ("site_slug", 1), ("event_type", 1), ("created_at", -1)])
                 await db.ecommerce_events.create_index([("site_slug", 1), ("created_at", -1)])
-                await db.ecommerce_events.create_index([("site_slug", 1), ("client_event_id", 1)], unique=True, sparse=True)
+                try:
+                    for _idx_name, _idx in (await db.ecommerce_events.index_information()).items():
+                        _keys = [key for key, _direction in _idx.get("key") or []]
+                        if _idx.get("unique") and _keys == ["site_slug", "client_event_id"] and not _idx.get("partialFilterExpression"):
+                            await db.ecommerce_events.drop_index(_idx_name)
+                    await db.ecommerce_events.create_index(
+                        [("site_slug", 1), ("client_event_id", 1)],
+                        unique=True,
+                        partialFilterExpression={"client_event_id": {"$type": "string", "$gt": ""}},
+                        name="site_slug_client_event_unique",
+                    )
+                except Exception as _ecom_event_index_err:
+                    logger.warning(f"E-commerce events unique index deferred: {_ecom_event_index_err}")
                 await db.ecommerce_abandoned_carts.create_index([("account_id", 1), ("session_id", 1)], unique=True)
                 await db.ecommerce_abandoned_carts.create_index([("status", 1), ("updated_at", 1)])
                 await db.ecommerce_marketing_optouts.create_index([("account_id", 1), ("contact_key", 1)], unique=True)
@@ -1499,14 +1524,25 @@ async def create_indexes_and_init():
                 await db.verification_events.create_index("created_at")
                 await db.verification_events.create_index([("type", 1), ("created_at", -1)])
                 await db.verification_events.create_index([("provider", 1), ("created_at", -1)])
+            except Exception as exc:
+                init_errors.append(f"db_indexes: {exc}")
+                logger.error(f"Database index initialization failed: {exc}")
 
-                # Global Catalog indexes
+            # Global Catalog indexes
+            try:
                 await catalog_service.create_indexes()
+            except Exception as exc:
+                init_errors.append(f"catalog_indexes: {exc}")
+                logger.error(f"Catalog index initialization failed: {exc}")
 
-                # AI governance indexes
+            # AI governance indexes
+            try:
                 await ai_governance.ensure_ai_indexes(db)
-                await fiscal_ledger.ensure_indexes(db)
+            except Exception as exc:
+                init_errors.append(f"ai_governance_indexes: {exc}")
+                logger.error(f"AI governance index initialization failed: {exc}")
 
+            try:
                 # Init CGU if missing
                 exists_cgu = await db.system_configs.find_one({"config_id": "cgu"})
                 if not exists_cgu:
@@ -1545,12 +1581,21 @@ async def create_indexes_and_init():
                         "updated_by": "system_init",
                     })
                     logger.info("Fiscal editor config initialized")
+            except Exception as exc:
+                init_errors.append(f"system_configs: {exc}")
+                logger.error(f"System configs initialization failed: {exc}")
 
-                # Run Migration in background
+            # Run Migration in background
+            try:
                 await run_startup_migrations()
+            except Exception as exc:
+                init_errors.append(f"startup_migrations: {exc}")
+                logger.error(f"Startup migrations failed: {exc}")
+
+            if init_errors:
+                logger.error(f"Background initialization completed with errors: {'; '.join(init_errors)}")
+            else:
                 logger.info("Background initialization completed successfully")
-            except Exception as e:
-                logger.error(f"Background initialization failed: {e}")
 
         asyncio.create_task(init_rag_and_migrations())
 
@@ -35249,7 +35294,7 @@ def _schedule_fiscal_incident_alert(
                 f"{prefix}{summary}",
                 dedupe_key=f"fiscal:{owner_id or 'global'}:{store_id or 'none'}:{kind}:{datetime.now(timezone.utc).strftime('%Y-%m-%d-%H')}",
                 coalesce_key=f"fiscal:{owner_id or 'global'}:{kind}",
-                section="legal",
+                severity="error",
                 metadata={"owner_id": owner_id, "store_id": store_id, "kind": kind, **(details or {})},
             )
         except Exception as exc:

@@ -1,6 +1,6 @@
 /**
  * Décodage des codes-barres balances poids-prix (EAN-13 préfixes 20 à 29)
- * et retour sonore optionnel pour le mode douchette Web.
+ * et retour sonore optionnel pour le mode lecteur Web.
  */
 
 export type ScaleBarcodeMode = 'weight' | 'price' | 'disabled';

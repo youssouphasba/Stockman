@@ -1467,7 +1467,7 @@ export default function SettingsScreen() {
         {settingsSearchQuery.trim() ? (() => {
           const q = settingsSearchQuery.trim().toLowerCase();
           const quickEntries: { label: string; desc: string; target: SettingsSectionKey }[] = [
-            { label: 'Caisse, matériel & NFC', desc: 'Tap to Pay NFC, imprimante thermique, tiroir, balances, douchette', target: 'posHardware' },
+            { label: 'Caisse, matériel & NFC', desc: 'Tap to Pay NFC, imprimante thermique, tiroir, balances, lecteur', target: 'posHardware' },
             { label: 'TVA / Fiscalité', desc: 'Activer la TVA, taux (ex. 5,5 %, 18 %), mode TTC ou HT', target: 'tax' },
             { label: 'Tickets & Factures', desc: 'Mentions légales, SIRET, NINEA, RCCM, préfixe, pied de page', target: 'storeDocuments' },
             { label: 'Site e-commerce & domaine', desc: 'Paiement en ligne Stripe, livraison, domaine personnalisé', target: 'storeEcommerce' },
@@ -2521,7 +2521,7 @@ export default function SettingsScreen() {
         {isOrgAdmin && (
         <SettingsAccordionSection
           title="Caisse, matériel & NFC"
-          description="Tap to Pay NFC sans contact, imprimante thermique, tiroir-caisse RJ11, balances EAN-13 et douchette"
+          description="Tap to Pay NFC sans contact, imprimante thermique, tiroir-caisse RJ11, balances EAN-13 et lecteur"
           icon="hardware-chip-outline"
           accentColor={colors.primary}
           expanded={expandedSections.posHardware}

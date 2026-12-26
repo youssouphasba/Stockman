@@ -546,12 +546,15 @@ class FiscalLedgerTests(unittest.IsolatedAsyncioTestCase):
         await legacy_db.fiscal_closures.create_index([("owner_id", 1), ("period_type", 1), ("period_key", 1)], unique=True)
         await legacy_db.fiscal_archives.create_index([("owner_id", 1), ("period_type", 1), ("period_key", 1)], unique=True)
         await legacy_db.fiscal_counters.insert_one({"owner_id": "old_owner", "seq": 0, "timezone": "Europe/Paris"})
+        await legacy_db.fiscal_counters.insert_one({"owner_id": "old_owner_null", "store_id": None, "seq": 1, "timezone": "Europe/Paris"})
 
         await fiscal_ledger.ensure_indexes(legacy_db)
         await fiscal_ledger.ensure_indexes(legacy_db)  # idempotent
 
         migrated = await legacy_db.fiscal_counters.find_one({"owner_id": "old_owner"})
         self.assertEqual(migrated["store_id"], fiscal_ledger.LEGACY_V1_STORE_ID)
+        migrated_null = await legacy_db.fiscal_counters.find_one({"owner_id": "old_owner_null"})
+        self.assertEqual(migrated_null["store_id"], fiscal_ledger.LEGACY_V1_STORE_ID)
         c_indexes = await legacy_db.fiscal_counters.index_information()
         self.assertIn("owner_id_1_store_id_1", c_indexes)
         self.assertNotIn("owner_id_1", c_indexes)
@@ -679,6 +682,33 @@ class ServerFiscalWiringTests(unittest.TestCase):
         self.assertIn('fiscal_incident', (ROOT / "backend" / "admin_alerts.py").read_text(encoding="utf-8"))
         self.assertIn('run_scheduled_fiscal_closures_loop', SERVER_SOURCE)
         self.assertIn('_schedule_fiscal_incident_alert(', SERVER_SOURCE)
+
+        # ecommerce_events must use a partial unique index instead of sparse=True on a compound key
+        self.assertNotIn(
+            'create_index([("site_slug", 1), ("client_event_id", 1)], unique=True, sparse=True)',
+            SERVER_SOURCE,
+        )
+        self.assertIn("site_slug_client_event_unique", SERVER_SOURCE)
+        self.assertIn(
+            'partialFilterExpression={"client_event_id": {"$type": "string", "$gt": ""}}',
+            SERVER_SOURCE,
+        )
+
+        # fiscal_ledger.ensure_indexes(db) must run before rag_service.index_documents() in init_rag_and_migrations
+        init_start = SERVER_SOURCE.index("async def init_rag_and_migrations():")
+        init_end = SERVER_SOURCE.index("asyncio.create_task(init_rag_and_migrations())", init_start)
+        init_body = SERVER_SOURCE[init_start:init_end]
+        self.assertLess(
+            init_body.index("await fiscal_ledger.ensure_indexes(db)"),
+            init_body.index("await rag_service.index_documents()"),
+        )
+
+        # _schedule_fiscal_incident_alert must not pass unsupported section= kwarg to admin_alert_service.notify
+        alert_start = SERVER_SOURCE.index("def _schedule_fiscal_incident_alert(")
+        alert_end = SERVER_SOURCE.index("async def run_scheduled_fiscal_closures_loop(", alert_start)
+        alert_body = SERVER_SOURCE[alert_start:alert_end]
+        self.assertNotIn("section=", alert_body)
+        self.assertIn('severity="error"', alert_body)
 
         # Aucune suppression physique dans cancel_customer_payment
         cancel_start = SERVER_SOURCE.index("async def cancel_customer_payment(")

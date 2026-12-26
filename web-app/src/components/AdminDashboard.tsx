@@ -1975,12 +1975,12 @@ export default function AdminDashboard() {
                                                 </div>
                                             </div>
                                             <div className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2">
-                                                <div className="text-[10px] font-bold uppercase text-slate-500">Balances &amp; Douchette</div>
+                                                <div className="text-[10px] font-bold uppercase text-slate-500">Balances &amp; Lecteur</div>
                                                 <div className="mt-1 font-semibold text-white">
                                                     {detailData.pos_hardware_summary.scale_barcodes?.enabled ? 'Balances EAN-13 actives' : 'Balances désactivées'}
                                                 </div>
                                                 <div className="text-[10px] text-slate-400">
-                                                    Douchette par défaut : {detailData.pos_hardware_summary.scale_barcodes?.default_scanner_gun ? 'oui' : 'non'}
+                                                    Lecteur par défaut : {detailData.pos_hardware_summary.scale_barcodes?.default_scanner_gun ? 'oui' : 'non'}
                                                 </div>
                                             </div>
                                             <div className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2">

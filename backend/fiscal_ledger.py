@@ -589,7 +589,7 @@ async def _drop_index_if_exact_keys(collection, target_keys: List[Tuple[str, int
     for name, spec in (info or {}).items():
         if name == "_id_":
             continue
-        keys = [(k, int(v)) for k, v in (spec.get("key") or [])]
+        keys = [(k, int(v) if isinstance(v, (int, float)) else v) for k, v in (spec.get("key") or [])]
         if keys == target_keys:
             try:
                 await collection.drop_index(name)
@@ -608,7 +608,7 @@ async def ensure_indexes(db) -> None:
 
     # Les compteurs ne sont pas scellés : les éventuels compteurs v1 reçoivent l'étiquette dédiée.
     await db.fiscal_counters.update_many(
-        {"store_id": {"$exists": False}},
+        {"$or": [{"store_id": {"$exists": False}}, {"store_id": None}]},
         {"$set": {"store_id": LEGACY_V1_STORE_ID}},
     )
 

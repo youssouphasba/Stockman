@@ -2519,7 +2519,7 @@ function POSWorkspace() {
                         autoFocus
                         blurOnSubmit={false}
                         showSoftInputOnFocus={false}
-                        placeholder="Prêt pour douchette Bluetooth / USB…"
+                        placeholder="Prêt pour lecteur Bluetooth / USB…"
                         placeholderTextColor={colors.textMuted}
                         onSubmitEditing={() => {
                             const scanned = gunInput.trim();
@@ -3236,7 +3236,7 @@ function POSWorkspace() {
                                         onPress={() => setGunMode((v) => !v)}
                                     >
                                         <Ionicons name="hardware-chip-outline" size={18} color={gunMode ? '#fff' : colors.text} />
-                                        <Text style={[styles.mobileFloatingActionText, { color: gunMode ? '#fff' : colors.text }]} numberOfLines={1} ellipsizeMode="tail">Douchette</Text>
+                                        <Text style={[styles.mobileFloatingActionText, { color: gunMode ? '#fff' : colors.text }]} numberOfLines={1} ellipsizeMode="tail">Lecteur</Text>
                                     </TouchableOpacity>
                                 )}
                                 <TouchableOpacity

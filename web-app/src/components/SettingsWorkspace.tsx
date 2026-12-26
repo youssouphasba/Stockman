@@ -217,7 +217,7 @@ const TAB_ICONS: Record<TabId, React.ComponentType<{ size?: number; className?: 
 
 const TAB_KEYWORDS: Record<TabId, string[]> = {
     service: ['service', 'table', 'salle', 'comptoir', 'cuisine', 'pin', 'emballage', 'restaurant'],
-    pos_hardware: ['caisse', 'materiel', 'matériel', 'imprimante', 'thermique', 'ticket', 'tiroir', 'rj11', 'balance', 'ean', 'douchette', 'scanner', 'nfc', 'tap to pay', 'sans contact', 'stripe', 'terminal', 'poste'],
+    pos_hardware: ['caisse', 'materiel', 'matériel', 'imprimante', 'thermique', 'ticket', 'tiroir', 'rj11', 'balance', 'ean', 'lecteur', 'douchette', 'scanner', 'nfc', 'tap to pay', 'sans contact', 'stripe', 'terminal', 'poste'],
     documents: ['tva', 'taxe', 'ttc', 'ht', 'ticket', 'facture', 'siret', 'ninea', 'rccm', 'avoir', 'prefixe', 'préfixe', 'mentions'],
     ecommerce: ['site', 'boutique en ligne', 'ecommerce', 'e-commerce', 'domaine', 'dns', 'livraison', 'boxtal', 'denkma', 'promotion', 'stripe', 'wave', 'orange money', 'seo', 'google', 'marketing', 'apparence'],
     stores: ['boutique', 'magasin', 'adresse', 'orange money', 'code marchand', 'qr', 'caisse', 'materiel', 'matériel', 'imprimante', 'nfc', 'tap to pay', 'documents', 'ticket', 'facture', 'tva', 'fiscalité', 'ia', 'claude', 'chatgpt', 'connexions ia'],
@@ -798,7 +798,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                         icon={<Printer size={24} className="text-primary" />}
                         title="Caisse & Matériel"
                         scope={t('settings_workspace.scopes.store')}
-                        description="Centralisez l'activation et les réglages de vos équipements d'encaissement : paiement sans contact NFC mobile, imprimante thermique, tiroir-caisse RJ11, balances EAN-13, douchette et postes."
+                        description="Centralisez l'activation et les réglages de vos équipements d'encaissement : paiement sans contact NFC mobile, imprimante thermique, tiroir-caisse RJ11, balances EAN-13, lecteur et postes."
                     >
                         {user?.platform_modules?.tap_to_pay_nfc !== false && (
                             <TapToPaySettingsCard

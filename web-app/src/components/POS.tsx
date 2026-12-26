@@ -1125,7 +1125,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
         showScanFeedback('error', 'Code introuvable', parsedScale ? `PLU balance ${parsedScale.plu} non associé à un produit.` : `Code ${code} inconnu.`);
     };
 
-    // Écouteur global douchette USB / Bluetooth (keyboard wedge)
+    // Écouteur global lecteur USB / Bluetooth (keyboard wedge)
     useEffect(() => {
         if (!scannerGunMode || restaurantMode) return;
         const onKeyDown = (event: KeyboardEvent) => {
@@ -1331,7 +1331,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             content: t('guide.pos.products_content', "La partie gauche liste tous vos produits actifs. Cliquez sur un produit pour l'ajouter au panier."),
             details: [
                 { label: t('guide.pos.search', "Barre de recherche"), description: t('guide.pos.search_desc', "Recherchez un produit par nom, SKU ou code-barres. La liste se filtre à chaque caractère saisi."), type: 'filter' },
-                { label: t('guide.pos.scan_btn', "Douchette USB / Bluetooth & Balances EAN-13"), description: t('guide.pos.scan_btn_desc', "Activez la pilule « Douchette » pour scanner sans cliquer dans un champ. Les étiquettes poids-prix des balances (EAN-13 préfixes 20 à 29) sont décodées automatiquement avec ajout direct du poids ou du prix au panier."), type: 'button' },
+                { label: t('guide.pos.scan_btn', "Lecteur USB / Bluetooth & Balances EAN-13"), description: t('guide.pos.scan_btn_desc', "Activez la pilule « Lecteur » pour scanner sans cliquer dans un champ. Les étiquettes poids-prix des balances (EAN-13 préfixes 20 à 29) sont décodées automatiquement avec ajout direct du poids ou du prix au panier."), type: 'button' },
                 { label: "Imprimante thermique & Tiroir-caisse", description: "Configurez votre imprimante 58/80 mm (WebUSB, WebSerial, pont HTTP ou pilote système) et le tiroir-caisse RJ11 dans Réglages → Documents. Chaque ouverture manuelle est journalisée dans le JET fiscal.", type: 'button' },
                 { label: t('guide.pos.category_chips', "Filtres de catégorie"), description: t('guide.pos.category_chips_desc', "Cliquez sur une catégorie pour afficher uniquement ses produits. Cliquez sur 'Tous' pour tout afficher."), type: 'filter' },
                 { label: t('guide.pos.product_card', "Carte produit"), description: t('guide.pos.product_card_desc', "Affiche le nom, le prix et le stock disponible. Un produit en rupture est grisé et ne peut pas être vendu."), type: 'card' },
@@ -1411,11 +1411,11 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                         ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
                                         : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'
                                 }`}
-                                title="Mode douchette USB / Bluetooth (capture automatique rapide)"
+                                title="Mode lecteur USB / Bluetooth (capture automatique rapide)"
                             >
                                 <span className={`h-2 w-2 rounded-full ${scannerGunMode ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
                                 <ScanBarcode size={18} />
-                                Douchette
+                                Lecteur
                             </button>
                             <button
                                 type="button"

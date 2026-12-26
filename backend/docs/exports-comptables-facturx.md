@@ -34,7 +34,7 @@ Chaque facture ou avoir synchronisé peut être téléchargé au format hybride 
 - Un **contrôle de complétude** signale les champs recommandés manquants (SIREN vendeur, adresse vendeur ou client, SIREN du client professionnel) sans jamais inventer de donnée.
 - Stockman génère gratuitement le document Factur-X conforme ; pour la transmission automatisée B2B en France, le commerçant peut le déposer sur sa Plateforme Agréée (ex-PDP).
 
-## 3. Codes-barres balances poids-prix (EAN-13 préfixes 20 à 29) et mode douchette
+## 3. Codes-barres balances poids-prix (EAN-13 préfixes 20 à 29) et mode lecteur
 
 ### Balances poids-prix
 - Dans *Réglages → Documents* (web) ou *Réglages → Taxes / TVA* (mobile), activez et configurez les règles **EAN-13 (préfixes 20 à 29)**.
@@ -42,6 +42,6 @@ Chaque facture ou avoir synchronisé peut être téléchargé au format hybride 
 - Un **testeur en direct** permet de scanner ou saisir une vraie étiquette de balance afin de vérifier immédiatement la clé EAN-13, le préfixe, le code PLU extrait et le poids ou le prix décodé.
 - En caisse, la correspondance exacte sur SKU / code-barres garde la priorité ; sinon, Stockman décode l'étiquette balance, retrouve le produit par son PLU et l'ajoute directement au panier **sans ouvrir la fenêtre de saisie manuelle**.
 
-### Mode douchette USB / Bluetooth
-- **Sur le web** : le bouton pilule **Douchette** active la capture globale rapide des douchettes clavier (USB / Bluetooth) sans avoir à cliquer dans la barre de recherche, avec un retour sonore optionnel (bip désactivable) et un bandeau de confirmation non bloquant.
-- **Sur mobile** : le bouton **Douchette** ouvre une barre dédiée prête pour un lecteur Bluetooth / USB sans afficher le clavier virtuel sur Android.
+### Mode lecteur USB / Bluetooth
+- **Sur le web** : le bouton pilule **Lecteur** active la capture globale rapide des lecteurs de codes-barres clavier (USB / Bluetooth) sans avoir à cliquer dans la barre de recherche, avec un retour sonore optionnel (bip désactivable) et un bandeau de confirmation non bloquant.
+- **Sur mobile** : le bouton **Lecteur** ouvre une barre dédiée prête pour un lecteur Bluetooth / USB sans afficher le clavier virtuel sur Android.

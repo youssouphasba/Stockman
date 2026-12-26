@@ -7360,8 +7360,8 @@
     },
     "pos": {
       "f_scale": {
-        "t": "Weight/price scale barcodes (EAN-13) & scanner gun mode",
-        "d": "Scan weight or price labels printed by scales (prefixes 20–29) to add items directly to the cart without manual input. Scanner gun mode supports USB and Bluetooth readers without popping up the on-screen keyboard on Android."
+        "t": "Weight/price scale barcodes (EAN-13) & reader mode",
+        "d": "Scan weight or price labels printed by scales (prefixes 20–29) to add items directly to the cart without manual input. Reader mode supports USB and Bluetooth readers without popping up the on-screen keyboard on Android."
       },
       "f_thermal": {
         "t": "ESC/POS thermal printer & cash drawer",
