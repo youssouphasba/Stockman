@@ -21,6 +21,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { restaurantOrders, tables, userFeatures } from '../../services/api';
 import StaffPinSwitchModal from '../../components/StaffPinSwitchModal';
 import { useAuth } from '../../contexts/AuthContext';
+import { formatCurrency } from '../../utils/format';
 import { syncService } from '../../services/sync';
 import { getRestaurantPendingSyncCount } from '../../services/restaurantOffline';
 import { BorderRadius, FontSize, Spacing } from '../../constants/theme';
@@ -738,7 +739,7 @@ export default function TablesScreen() {
                 </Text>
               ) : (() => {
                 const bill = computeBillBreakdown(billOrder);
-                const money = (v: number) => `${Math.round(v).toLocaleString()} F`;
+                const money = (v: number) => formatCurrency(v, user?.currency || 'XOF');
                 return (
                   <ScrollView>
                     {bill.lines.map((line, idx) => (

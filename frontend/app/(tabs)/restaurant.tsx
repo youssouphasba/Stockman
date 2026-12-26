@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { formatCurrency } from '../../utils/format';
 import { RestaurantServiceMode, restaurantOrders, userFeatures } from '../../services/api';
 import { getRestaurantServiceMode } from '../../utils/business';
 import { hasPlatformModule } from '../../utils/access';
@@ -195,7 +196,7 @@ export default function RestaurantHubScreen() {
     { label: isDark ? 'Thème clair' : 'Thème sombre', description: 'Basculer l’apparence de l’application.', icon: isDark ? 'sunny-outline' : 'moon-outline', onPress: () => void setTheme(isDark ? 'light' : 'dark') },
   ];
 
-  const money = (value: any) => `${Math.round(Number(value) || 0).toLocaleString('fr-FR')} F`;
+  const money = (value: any) => formatCurrency(Number(value) || 0, user?.currency || 'XOF');
   const kpis = [
     { label: 'CA DU JOUR', value: liveStats ? money(liveStats.today_revenue) : '—', color: colors.success },
     { label: 'COUVERTS', value: liveStats ? String(liveStats.today_covers || 0) : '—', color: colors.text },

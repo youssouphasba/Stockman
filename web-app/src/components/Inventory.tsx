@@ -83,10 +83,12 @@ import {
     normalizeProductMeasurement,
 } from '../utils/measurement';
 import ScreenGuide, { GuideStep } from './ScreenGuide';
+import { useDateFormatter } from '../hooks/useDateFormatter';
 
 export default function Inventory() {
     const { confirm: confirmDialog, notify } = useFeedback();
     const { t, i18n } = useTranslation();
+    const { formatCurrency } = useDateFormatter();
     const isPerfEnabled = typeof window !== 'undefined' && localStorage.getItem('stockman_perf') === '1';
     const [products, setProducts] = useState<any[]>([]);
     const [categoriesList, setCategoriesList] = useState<any[]>([]);
@@ -436,11 +438,9 @@ export default function Inventory() {
             setStockMovPurchasePrice('');
             setStockMovSellingPrice('');
             if (stockMovType === 'in' && typeof movement?.new_selling_price === 'number') {
-                const formatCurrency = (value: number) => `${new Intl.NumberFormat(i18n.language || 'fr-FR').format(Number(value || 0))} F`;
                 notify(`Prix de vente mis à jour : ${formatCurrency(previousSellingPrice)} → ${formatCurrency(movement.new_selling_price)}`);
             }
             if (stockMovType === 'in' && typeof movement?.new_purchase_price === 'number') {
-                const formatCurrency = (value: number) => `${new Intl.NumberFormat(i18n.language || 'fr-FR').format(Number(value || 0))} F`;
                 notify(t('inventory.wac_updated_toast', {
                     defaultValue: 'CMP mis à jour : {{old}} → {{new}}',
                     old: formatCurrency(previousPurchasePrice),
@@ -1834,7 +1834,7 @@ export default function Inventory() {
 
         const lines = targetProducts.map((product) => {
             const sku = product.sku ? ` (${product.sku})` : '';
-            return `- ${product.name}${sku} · ${product.selling_price} F`;
+            return `- ${product.name}${sku} · ${formatCurrency(product.selling_price)}`;
         });
         const shareText = [
             t('inventory.bulk_share_catalog'),
@@ -2367,7 +2367,7 @@ export default function Inventory() {
                                     </span>
                                 </div>
                                 <p className="text-slate-300 text-sm">
-                                    {t('inventory.deadstock_immobilized', { value: (deadstockData.total_value_blocked || 0).toLocaleString('fr-FR'), defaultValue: 'Valeur immobilisée : {{value}} F' })}
+                                    {t('inventory.deadstock_immobilized', { value: formatCurrency(deadstockData.total_value_blocked || 0), defaultValue: 'Valeur immobilisée : {{value}}' })}
                                 </p>
                                 <div className="flex gap-3 mt-2 text-xs text-slate-400">
                                     <span className="text-amber-300">{deadstockData.by_severity.warning || 0} modéré</span>
@@ -2392,7 +2392,7 @@ export default function Inventory() {
                                                     <span className={`text-xs font-bold ${d.severity === 'critical' ? 'text-rose-400' : 'text-amber-300'}`}>
                                                         {d.days_since_last_sale}j sans vente
                                                     </span>
-                                                    <span className="text-[10px] text-slate-500">{(d.stock_value || 0).toLocaleString('fr-FR')} F</span>
+                                                    <span className="text-[10px] text-slate-500">{formatCurrency(d.stock_value || 0)}</span>
                                                 </div>
                                             </div>
                                         ))}
@@ -2442,7 +2442,7 @@ export default function Inventory() {
                                             <div key={i} className="flex items-center gap-3 p-2 rounded-lg bg-white/5 border border-white/5">
                                                 <div className="flex-1 min-w-0">
                                                     <span className="text-white text-sm font-semibold truncate block">{d.item_a.name}</span>
-                                                    <span className="text-[10px] text-slate-500">{d.item_a.sku || 'Sans REF'} · {d.item_a.quantity} unités · {d.item_a.price} F</span>
+                                                    <span className="text-[10px] text-slate-500">{d.item_a.sku || 'Sans REF'} · {d.item_a.quantity} unités · {formatCurrency(d.item_a.price)}</span>
                                                 </div>
                                                 <div className="shrink-0 text-center">
                                                     <ArrowLeftRight size={14} className="text-violet-400 mx-auto" />
@@ -2450,7 +2450,7 @@ export default function Inventory() {
                                                 </div>
                                                 <div className="flex-1 min-w-0 text-right">
                                                     <span className="text-white text-sm font-semibold truncate block">{d.item_b.name}</span>
-                                                    <span className="text-[10px] text-slate-500">{d.item_b.sku || 'Sans REF'} · {d.item_b.quantity} unités · {d.item_b.price} F</span>
+                                                    <span className="text-[10px] text-slate-500">{d.item_b.sku || 'Sans REF'} · {d.item_b.quantity} unités · {formatCurrency(d.item_b.price)}</span>
                                                 </div>
                                                 <div className="shrink-0 flex flex-col gap-1 min-w-[150px]">
                                                     <button
@@ -2781,8 +2781,8 @@ export default function Inventory() {
                                     </td>
                                     <td className="py-4 px-6">
                                         <div className="flex flex-col">
-                                            <span className="font-bold text-white">{p.selling_price} F</span>
-                                            <span className="text-xs theme-text-muted">{t('inventory.purchase_price_short', { defaultValue: 'CMP' })}: {p.purchase_price} F</span>
+                                            <span className="font-bold text-white">{formatCurrency(p.selling_price)}</span>
+                                            <span className="text-xs theme-text-muted">{t('inventory.purchase_price_short', { defaultValue: 'CMP' })}: {formatCurrency(p.purchase_price)}</span>
                                         </div>
                                     </td>
                                     <td className="py-4 px-6 text-right">
