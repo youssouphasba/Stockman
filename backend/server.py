@@ -1515,8 +1515,17 @@ async def create_indexes_and_init():
                 await db.push_installations.create_index([("country_code", 1), ("language", 1), ("is_active", 1)])
                 await db.push_installations.create_index([("platform", 1), ("is_active", 1)])
                 await db.idempotency_keys.create_index("key", unique=True)
-                await db.idempotency_keys.create_index("created_at", expireAfterSeconds=86400*7) # 7 days TTL
-                await db.idempotency_cache.create_index("created_at", expireAfterSeconds=IDEMPOTENCY_TTL_SECONDS)
+                for _ttl_coll, _ttl_sec in (
+                    (db.idempotency_keys, 86400 * 7),
+                    (db.idempotency_cache, IDEMPOTENCY_TTL_SECONDS),
+                ):
+                    try:
+                        _existing_ttl = (await _ttl_coll.index_information()).get("created_at_1")
+                        if _existing_ttl and _existing_ttl.get("expireAfterSeconds") != _ttl_sec:
+                            await _ttl_coll.drop_index("created_at_1")
+                        await _ttl_coll.create_index("created_at", expireAfterSeconds=_ttl_sec)
+                    except Exception as _ttl_err:
+                        logger.warning(f"TTL index update deferred on {_ttl_coll.name}: {_ttl_err}")
                 await db.import_jobs.create_index([("job_id", 1)], unique=True)
                 await db.import_jobs.create_index([("user_id", 1), ("status", 1), ("updated_at", -1)])
                 await db.import_jobs.create_index([("user_id", 1), ("created_at", -1)])
