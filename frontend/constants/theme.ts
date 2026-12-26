@@ -79,7 +79,7 @@ export const LightTheme = {
 };
 
 // Default export for backward compatibility during transition
-export const Colors = DarkTheme;
+export const Colors = LightTheme;
 
 export const Spacing = {
   xs: scaleSize(4),

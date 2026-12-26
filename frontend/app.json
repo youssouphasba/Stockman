@@ -68,7 +68,7 @@
     },
     "icon": "./assets/icon.png",
     "scheme": "stockman",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",

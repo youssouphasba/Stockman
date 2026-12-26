@@ -15,7 +15,8 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
     if (typeof window !== 'undefined') {
-      return (localStorage.getItem('stockman_theme') as Theme) || 'light';
+      const stored = localStorage.getItem('stockman_theme');
+      return stored === 'dark' || stored === 'light' ? stored : 'light';
     }
     return 'light';
   });
