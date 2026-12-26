@@ -14,7 +14,8 @@ import {
   } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
-import { formatCurrency, formatNumber } from '../utils/format';
+import { formatCurrency, formatNumber, getCurrencySymbol } from '../utils/format';
+import { useAuth } from '../contexts/AuthContext';
 import { Spacing, BorderRadius, FontSize } from '../constants/theme';
 import StepProgressBar from './StepProgressBar';
 import QuantityStepper from './QuantityStepper';
@@ -70,6 +71,7 @@ export default function OrderCreationModal({
   preSelectedProductId,
 }: Props) {
   const { colors, glassStyle } = useTheme();
+  const { user } = useAuth();
   const { t } = useTranslation();
   const s = getStyles(colors, glassStyle);
 
@@ -304,7 +306,7 @@ export default function OrderCreationModal({
     const msg = t('orders.confirm_send_to', {
       supplier: selectedSupplier.name,
       amount: formatNumber(total),
-      currency: t('common.currency_default')
+      currency: getCurrencySymbol(user?.currency)
     });
 
     if (Platform.OS === 'web') {
@@ -347,12 +349,12 @@ export default function OrderCreationModal({
           <View style={s.productInfo}>
             <Text style={s.productName}>{item.name}</Text>
             <Text style={s.productPrice}>
-              {formatNumber(item.unit_price)} {t('common.currency_short')}/{item.unit}
+              {formatNumber(item.unit_price)} {getCurrencySymbol(user?.currency)}/{item.unit}
             </Text>
           </View>
           <View style={s.productRight}>
             {isSelected && (
-              <Text style={s.lineTotal}>{formatNumber(qty * item.unit_price)} {t('common.currency_short')}</Text>
+              <Text style={s.lineTotal}>{formatNumber(qty * item.unit_price)} {getCurrencySymbol(user?.currency)}</Text>
             )}
             <QuantityStepper
               value={qty}
@@ -560,7 +562,7 @@ export default function OrderCreationModal({
                 <View style={s.stickyFooter}>
                   <View style={s.footerInfo}>
                     <Text style={s.footerCount}>{itemCount} article(s)</Text>
-                    <Text style={s.footerTotal}>{formatNumber(total)} {t('common.currency_default')}</Text>
+                    <Text style={s.footerTotal}>{formatNumber(total)} {getCurrencySymbol(user?.currency)}</Text>
                   </View>
                   <TouchableOpacity
                     style={[s.footerBtn, itemCount === 0 && s.footerBtnDisabled]}
@@ -594,10 +596,10 @@ export default function OrderCreationModal({
                   <View style={s.reviewItem}>
                     <Text style={s.reviewItemName}>{item.name}</Text>
                     <Text style={s.reviewItemDetail}>
-                      {quantities[item.id]} x {formatNumber(item.unit_price)} {t('common.currency_short')}
+                      {quantities[item.id]} x {formatNumber(item.unit_price)} {getCurrencySymbol(user?.currency)}
                     </Text>
                     <Text style={s.reviewItemTotal}>
-                      {formatNumber((quantities[item.id] || 0) * item.unit_price)} {t('common.currency_short')}
+                      {formatNumber((quantities[item.id] || 0) * item.unit_price)} {getCurrencySymbol(user?.currency)}
                     </Text>
                   </View>
                 )}
@@ -617,7 +619,7 @@ export default function OrderCreationModal({
                     {/* Total */}
                     <View style={s.totalRow}>
                       <Text style={s.totalLabel}>{t('common.total')}</Text>
-                      <Text style={s.totalValue}>{formatNumber(total)} {t('common.currency_default')}</Text>
+                      <Text style={s.totalValue}>{formatNumber(total)} {getCurrencySymbol(user?.currency)}</Text>
                     </View>
 
                     {/* Submit */}

@@ -1988,7 +1988,7 @@ function AccountingWorkspace() {
                                             }}
                                             width={screenWidth - Spacing.md * 4}
                                             height={200}
-                                            yAxisSuffix={" " + t('common.currency_short')}
+                                            yAxisSuffix={" " + getCurrencySymbol(user?.currency)}
                                             chartConfig={{
                                                 backgroundColor: 'transparent',
                                                 backgroundGradientFrom: 'transparent',
@@ -2563,7 +2563,7 @@ function AccountingWorkspace() {
                                 {/* Total + Generate */}
                                 <View style={styles.invoiceTotalRow}>
                                     <Text style={styles.invoiceTotalLabel}>{t('invoice.total')}</Text>
-                                    <Text style={styles.invoiceTotalValue}>{invoiceTotal.toLocaleString()} {t('common.currency_default')}</Text>
+                                    <Text style={styles.invoiceTotalValue}>{invoiceTotal.toLocaleString()} {getCurrencySymbol(user?.currency)}</Text>
                                 </View>
 
                                 <TouchableOpacity

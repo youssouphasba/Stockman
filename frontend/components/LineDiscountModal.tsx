@@ -12,6 +12,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
+import { useAuth } from '../contexts/AuthContext';
+import { getCurrencySymbol } from '../utils/format';
 import { Spacing, BorderRadius, FontSize } from '../constants/theme';
 import KeyboardOverlay from './KeyboardOverlay';
 
@@ -31,6 +33,7 @@ export default function LineDiscountModal({
 }: LineDiscountModalProps) {
     const { t } = useTranslation();
     const { colors } = useTheme();
+    const { user } = useAuth();
     const [discountType, setDiscountType] = useState<'percentage' | 'fixed'>('percentage');
     const [value, setValue] = useState('');
 
@@ -84,7 +87,7 @@ export default function LineDiscountModal({
                                     ]}
                                     onPress={() => setDiscountType('fixed')}
                                 >
-                                    <Text style={[styles.typeText, discountType === 'fixed' && { color: '#fff' }]}>FCFA</Text>
+                                    <Text style={[styles.typeText, discountType === 'fixed' && { color: '#fff' }]}>{getCurrencySymbol(user?.currency)}</Text>
                                 </TouchableOpacity>
                             </View>
 

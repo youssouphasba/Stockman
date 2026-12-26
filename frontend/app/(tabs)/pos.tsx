@@ -1703,10 +1703,10 @@ function POSWorkspace() {
             if (Platform.OS === 'web') {
                 if (window.confirm(
                     `${t('pos.credit_confirmation_title')}\n\n` +
-                    `${t('pos.old_debt')} : ${formatNumber(selectedCustomer.current_debt)} ${t('common.currency_short')}\n` +
-                    `${t('pos.new_amount')} : ${formatNumber(total)} ${t('common.currency_short')}\n` +
+                    `${t('pos.old_debt')} : ${formatNumber(selectedCustomer.current_debt)} ${getCurrencySymbol(user?.currency)}\n` +
+                    `${t('pos.new_amount')} : ${formatNumber(total)} ${getCurrencySymbol(user?.currency)}\n` +
                     `----------------\n` +
-                    `${t('pos.new_debt')} : ${formatNumber(newDebt)} ${t('common.currency_short')}\n\n` +
+                    `${t('pos.new_debt')} : ${formatNumber(newDebt)} ${getCurrencySymbol(user?.currency)}\n\n` +
                     `${t('pos.confirm_credit_sale')}`
                 )) {
                     processCheckout(method);
@@ -1714,10 +1714,10 @@ function POSWorkspace() {
             } else {
                 Alert.alert(
                     t('pos.credit_confirmation_title'),
-                    `${t('pos.old_debt')} : ${formatNumber(selectedCustomer.current_debt)} ${t('common.currency_short')}\n` +
-                    `${t('pos.new_amount')} : ${formatNumber(total)} ${t('common.currency_short')}\n` +
+                    `${t('pos.old_debt')} : ${formatNumber(selectedCustomer.current_debt)} ${getCurrencySymbol(user?.currency)}\n` +
+                    `${t('pos.new_amount')} : ${formatNumber(total)} ${getCurrencySymbol(user?.currency)}\n` +
                     `----------------\n` +
-                    `${t('pos.new_debt')} : ${formatNumber(newDebt)} ${t('common.currency_short')}\n\n` +
+                    `${t('pos.new_debt')} : ${formatNumber(newDebt)} ${getCurrencySymbol(user?.currency)}\n\n` +
                     `${t('pos.confirm_credit_sale')}`,
                     [
                         { text: t('common.cancel'), style: 'cancel' },

@@ -12,7 +12,8 @@ import {
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { formatCurrency, formatNumber } from '../utils/format';
+import { formatCurrency, formatNumber, getCurrencySymbol } from '../utils/format';
+import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { orders, products as productsApi, MatchSuggestion, DeliveryMappingItem, Product } from '../services/api';
 import { Spacing, FontSize, BorderRadius } from '../constants/theme';
@@ -49,6 +50,7 @@ export default function DeliveryConfirmationModal({
   autoLinkRequest,
 }: Props) {
   const { colors } = useTheme();
+  const { user } = useAuth();
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -277,7 +279,7 @@ export default function DeliveryConfirmationModal({
                           <View style={{ flex: 1 }}>
                             <Text style={[styles.catalogName, { color: colors.text }]}>{s.catalog_name}</Text>
                             <Text style={[styles.catalogMeta, { color: colors.textMuted }]}>
-                              {s.quantity} x {formatNumber(s.unit_price)} {t('common.currency_short')}
+                              {s.quantity} x {formatNumber(s.unit_price)} {getCurrencySymbol(user?.currency)}
                               {s.catalog_category ? ` | ${s.catalog_category}` : ''}
                               {s.catalog_subcategory ? ` > ${s.catalog_subcategory}` : ''}
                             </Text>

@@ -101,7 +101,7 @@ import TextImportModal from '../../components/TextImportModal';
 import DataMigrationModal, { type MigrationQueuedFile } from '../../components/DataMigrationModal';
 import { subscribeDataMigration } from '../../utils/dataMigrationLauncher';
 import ProductionView from '../../components/ProductionView';
-import { formatCurrency, formatUserCurrency, formatNumber } from '../../utils/format';
+import { formatCurrency, formatUserCurrency, formatNumber, getCurrencySymbol } from '../../utils/format';
 import {
   defaultPrecisionForUnit,
   formatMeasurementQuantity,
@@ -4813,7 +4813,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
             </TouchableOpacity>
           </View>
         )}
-        <ProductionView currency={user?.currency || 'FCFA'} />
+        <ProductionView currency={user?.currency || 'XOF'} />
       </View>
     );
   }
@@ -5958,7 +5958,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                             {historySales.reduce((total, sale) => {
                               const item = sale.items.find(i => i.product_id === selectedProduct?.product_id);
                               return total + (item?.total || 0);
-                            }, 0)} {t('common.currency_default')}
+                            }, 0)} {getCurrencySymbol(user?.currency)}
                           </Text>
                         </View>
                       </View>
@@ -5975,7 +5975,7 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                             </View>
                             <View style={{ alignItems: 'flex-end' }}>
                               <Text style={[styles.historyQty, { color: colors.text }]}>{item?.quantity} x {formatNumber(item?.selling_price)}</Text>
-                              <Text style={{ fontSize: 10, color: colors.textMuted }}>{t('common.total')}: {formatNumber(item?.total)} {t('common.currency_default')}</Text>
+                              <Text style={{ fontSize: 10, color: colors.textMuted }}>{t('common.total')}: {formatNumber(item?.total)} {getCurrencySymbol(user?.currency)}</Text>
                             </View>
                           </View>
                         );
@@ -6010,8 +6010,8 @@ function ProductsWorkspace({ catalogScope }: { catalogScope: string }) {
                             <Text style={styles.historyDate}>{new Date(ph.recorded_at).toLocaleDateString()}</Text>
                           </View>
                           <View style={{ alignItems: 'flex-end' }}>
-                            <Text style={styles.historyQty}>{formatNumber(ph.selling_price)} {t('common.currency_default')}</Text>
-                            <Text style={{ fontSize: 10, color: colors.textMuted }}>{t('products.purchase_price_short')}: {formatNumber(ph.purchase_price)} {t('common.currency_default')}</Text>
+                            <Text style={styles.historyQty}>{formatNumber(ph.selling_price)} {getCurrencySymbol(user?.currency)}</Text>
+                            <Text style={{ fontSize: 10, color: colors.textMuted }}>{t('products.purchase_price_short')}: {formatNumber(ph.purchase_price)} {getCurrencySymbol(user?.currency)}</Text>
                           </View>
                         </View>
                       ))}
