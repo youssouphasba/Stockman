@@ -4,7 +4,38 @@
   --primary: #10B981;
   --primary-dark: #059669;
   --secondary: #F59E0B;
-  /* Dark theme (default) */
+  /* Light theme (default) */
+  --background: #F1F5F9;
+  --background-secondary: #FFFFFF;
+  --foreground: #0F172A;
+  --surface-muted: #E2E8F0;
+  --surface-soft: #F8FAFC;
+  --surface-elevated: #FFFFFF;
+  --surface-sunken: #F1F5F9;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --surface-outline: #E2E8F0;
+  --success: #059669;
+  --warning: #D97706;
+  --info: #0284C7;
+  --glass: #FFFFFF;
+  --glass-border: rgba(15, 23, 42, 0.12);
+  --glass-hover: rgba(15, 23, 42, 0.06);
+  --text-muted: #475569;
+  --text-secondary: #334155;
+  --card-bg: #FFFFFF;
+  --input-bg: #FFFFFF;
+  --sidebar-bg: #FFFFFF;
+  --sidebar-text: #475569;
+  --sidebar-text-hover: #0F172A;
+  --sidebar-active-bg: rgba(16, 185, 129, 0.08);
+  --sidebar-active-text: #059669;
+  --danger: #DC2626;
+  --overlay: rgba(15, 23, 42, 0.4);
+}
+
+[data-theme="dark"] {
+  /* Dark theme (choix explicite) */
   --background: #0F172A;
   --background-secondary: #1E293B;
   --foreground: #F8FAFC;
