@@ -142,6 +142,7 @@ export default function RegisterScreen() {
   const [countrySearch, setCountrySearch] = useState('');
   const [businessType, setBusinessType] = useState('');
   const [formStartedAt] = useState(() => Date.now());
+  const [website, setWebsite] = useState('');
   const [showSectorModal, setShowSectorModal] = useState(false);
   const [sectorSearch, setSectorSearch] = useState('');
   const [howDidYouHear, setHowDidYouHear] = useState('');
@@ -259,7 +260,7 @@ export default function RegisterScreen() {
         selectedCountry.code,
         apiRole === 'shopkeeper' ? 'starter' : undefined,
         'mobile',
-        '',
+        website,
         formStartedAt,
         storeName.trim(),
         (i18n.language || 'fr').split('-')[0].toLowerCase(),
@@ -288,6 +289,7 @@ export default function RegisterScreen() {
     <LinearGradient colors={[colors.bgDark, colors.bgMid, colors.bgLight]} style={styles.gradient}>
       <KeyboardOverlay style={styles.container}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <TextInput value={website} onChangeText={setWebsite} style={{ position: 'absolute', opacity: 0, height: 1, width: 1 }} autoComplete="off" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
           <View style={styles.header}>
             <TouchableOpacity style={styles.themeBtn} onPress={toggleThemeQuick} activeOpacity={0.85}>
               <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} size={20} color={colors.text} />

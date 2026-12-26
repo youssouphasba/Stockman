@@ -24799,6 +24799,9 @@ async def register(request: Request, user_data: UserCreate, response: Response):
         )
         if signup_assessment["decision"] == "block":
             raise HTTPException(status_code=429, detail="Inscription temporairement limitée. Réessayez plus tard ou contactez le support.")
+        if signup_assessment["decision"] == "verify_phone" and not (user_data.phone or "").strip():
+            # Vérification obligatoire : sans téléphone, pas de compte libre.
+            raise HTTPException(status_code=400, detail="Le numero de telephone est requis pour verifier ce compte.")
 
         user_id = f"user_{uuid.uuid4().hex[:12]}"
         hashed_password = get_password_hash(user_data.password)
@@ -24821,7 +24824,7 @@ async def register(request: Request, user_data: UserCreate, response: Response):
         # téléphone à l'e-mail à l'inscription est refusé silencieusement.
         if requested_channel == "phone" or requested_channel == required_verification:
             required_verification = requested_channel
-        if signup_assessment["decision"] == "verify_phone" and (user_data.phone or "").strip():
+        if signup_assessment["decision"] == "verify_phone":
             required_verification = "phone"
         if required_verification == "phone" and not (user_data.phone or "").strip():
             raise HTTPException(status_code=400, detail="Le numero de telephone est requis pour verifier ce compte.")
@@ -25147,6 +25150,21 @@ async def verify_social_login(request: Request, data: SocialLoginRequest, respon
                 },
             )
     else:
+        client_ip = _signup_client_ip(request)
+        user_agent = request.headers.get("user-agent", "")
+        source_fingerprint = signup_guard.fingerprint(client_ip)
+        now_signup = datetime.now(timezone.utc)
+        same_source = await db.users.count_documents({
+            "signup_risk.source_fingerprint": source_fingerprint,
+            "created_at": {"$gte": now_signup - timedelta(hours=1)},
+        }) if source_fingerprint else 0
+        signup_assessment = signup_guard.assess_signup(
+            name=name, email=email, phone=None, country_code=None,
+            user_agent=user_agent, same_source_last_hour=same_source,
+            now=now_signup,
+        )
+        if signup_assessment["decision"] == "block":
+            raise HTTPException(status_code=429, detail="Inscription temporairement limitée. Réessayez plus tard ou contactez le support.")
         user_id = f"user_{uuid.uuid4().hex[:12]}"
         store_id = f"store_{uuid.uuid4().hex[:12]}"
         store = Store(
@@ -25183,11 +25201,12 @@ async def verify_social_login(request: Request, data: SocialLoginRequest, respon
             "how_did_you_hear": None,
             "is_phone_verified": False,
             "is_email_verified": email_verified,
-            "required_verification": None if email_verified else "email",
-            "verification_channel": None if email_verified else "email",
+            "required_verification": "phone" if signup_assessment["decision"] == "verify_phone" else (None if email_verified else "email"),
+            "verification_channel": "phone" if signup_assessment["decision"] == "verify_phone" else (None if email_verified else "email"),
+            "signup_risk": signup_guard.risk_document(signup_assessment, ip=client_ip, user_agent=user_agent),
             "signup_surface": signup_surface,
             "onboarding_guide": onboarding_guide.initial_state(),
-            "verification_completed_at": login_at if email_verified else None,
+            "verification_completed_at": login_at if email_verified and signup_assessment["decision"] != "verify_phone" else None,
             "phone_otp": None,
             "phone_otp_digest": None,
             "phone_otp_expiry": None,
@@ -25208,7 +25227,9 @@ async def verify_social_login(request: Request, data: SocialLoginRequest, respon
         schedule_admin_alert(
             "signup", "Nouvelle inscription Stockman",
             f"{name} ({email}) vient de créer un compte commerçant ({initial_plan}, "
-            f"{signup_surface}, connexion {provider_key}).",
+            f"{signup_surface}, connexion {provider_key}). "
+            f"Risque inscription : {signup_assessment['level']} ({signup_assessment['score']}/100)"
+            + (f" — {', '.join(signup_assessment['reason_labels'])}." if signup_assessment["reason_labels"] else "."),
             dedupe_key=f"signup:{user_id}",
             metadata={"user_id": user_id, "provider": provider_key, "plan": initial_plan},
         )
@@ -25244,7 +25265,7 @@ async def verify_social_login(request: Request, data: SocialLoginRequest, respon
             detail="social_signup",
         )
 
-    if email_verified and (was_verification_incomplete or is_new_social_account):
+    if email_verified and (was_verification_incomplete or is_new_social_account) and user_doc.get("required_verification") != "phone":
         schedule_welcome_email(user_doc)
     session_tokens = await create_authenticated_session(user_doc, request, response)
     user = await build_user_from_doc(user_doc, request=request)

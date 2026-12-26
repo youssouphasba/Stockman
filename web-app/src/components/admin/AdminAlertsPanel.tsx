@@ -207,7 +207,7 @@ export default function AdminAlertsPanel({ showToast }: Props) {
                   {row.status === 'sent' ? 'Envoyée' : row.status === 'failed' ? 'Échouée' : 'Ignorée'}
                 </span>
                 <span className="text-white font-bold">{row.title}</span>
-                <span className="text-slate-500">{row.reason || ''}</span>
+                <span className="text-slate-500">{row.reason || ''}{row.fallback_email_used ? ' · secours contact@stockman.pro' : ''}{row.channels?.email?.attempts > 1 ? ` · email ${row.channels.email.attempts} tentatives` : ''}{row.channels?.push?.attempts > 1 ? ` · push ${row.channels.push.attempts} tentatives` : ''}</span>
                 <span className="ml-auto text-slate-500">{row.created_at ? new Date(row.created_at).toLocaleString('fr-FR') : ''}</span>
               </div>
             ))}
