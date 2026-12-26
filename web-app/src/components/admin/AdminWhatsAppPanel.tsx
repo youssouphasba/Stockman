@@ -21,6 +21,26 @@ const formatDate = (value?: string | null) => {
     return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(date);
 };
 
+function formatWhatsAppPreview(text?: string | null, contactName?: string | null): string {
+    if (!text) return '—';
+    const cleanName = (contactName || '').trim();
+    return text.replace(/\{\{1\}\}/g, cleanName || 'client');
+}
+
+function formatWhatsAppError(raw?: string | null): string {
+    if (!raw) return '';
+    if (raw.includes('131049')) {
+        return 'Bloqué par Meta (131049) : limite anti-spam sur les modèles Marketing tant que le commerçant n’a pas encore répondu. Utilisez un modèle Utilitaire ou attendez 24–48 h.';
+    }
+    if (raw.includes('131047')) {
+        return 'Fenêtre de 24 h fermée par Meta (131047) : utilisez un modèle approuvé pour relancer.';
+    }
+    if (raw.includes('131026')) {
+        return 'Numéro non joignable sur WhatsApp (131026).';
+    }
+    return raw;
+}
+
 function WhatsAppMediaView({ message, onRetry }: { message: WhatsAppMessage; onRetry: () => void }) {
     const media = message.media;
     const [url, setUrl] = useState<string | null>(null);
@@ -91,6 +111,7 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
     const recorderRef = useRef<MediaRecorder | null>(null);
     const recordChunksRef = useRef<Blob[]>([]);
     const recordStreamRef = useRef<MediaStream | null>(null);
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
 
     const loadConversation = useCallback(async (conversationId: string) => {
         const detail = await adminApi.getWhatsAppConversation(conversationId);
@@ -224,7 +245,16 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
         }
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const recorder = new MediaRecorder(stream);
+            const preferredTypes = [
+                'audio/ogg;codecs=opus',
+                'audio/webm;codecs=opus',
+                'audio/webm',
+                'audio/mp4',
+            ];
+            const supportedType = typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function'
+                ? preferredTypes.find((candidate) => MediaRecorder.isTypeSupported(candidate))
+                : undefined;
+            const recorder = supportedType ? new MediaRecorder(stream, { mimeType: supportedType }) : new MediaRecorder(stream);
             recordStreamRef.current = stream;
             recordChunksRef.current = [];
             recorder.ondataavailable = (event) => {
@@ -233,13 +263,18 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
             recorder.onstop = () => {
                 setRecording(false);
                 recordStreamRef.current?.getTracks().forEach((track) => track.stop());
-                const type = recorder.mimeType || 'audio/webm';
-                const blob = new Blob(recordChunksRef.current, { type });
-                const extension = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm';
+                const rawType = recorder.mimeType || supportedType || 'audio/webm';
+                const cleanType = rawType.split(';')[0].trim().toLowerCase() || 'audio/webm';
+                const blob = new Blob(recordChunksRef.current, { type: cleanType });
+                if (blob.size === 0) {
+                    showToast('Enregistrement trop court, réessayez.', 'error');
+                    return;
+                }
+                const extension = cleanType.includes('ogg') ? 'ogg' : cleanType.includes('mp4') ? 'm4a' : 'webm';
                 void sendMedia(blob, `note-vocale.${extension}`);
             };
             recorderRef.current = recorder;
-            recorder.start();
+            recorder.start(250);
             setRecording(true);
         } catch {
             showToast('Micro indisponible ou refusé par le navigateur.', 'error');
@@ -388,7 +423,7 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
                                     <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-black text-white">{conversation.unread_count}</span>
                                 ) : null}
                             </span>
-                            <span className="mt-1 block truncate text-xs text-slate-400">{conversation.last_message_preview || '—'}</span>
+                            <span className="mt-1 block truncate text-xs text-slate-400">{formatWhatsAppPreview(conversation.last_message_preview, conversation.user_name)}</span>
                             <span className="mt-1 block text-[11px] text-slate-500">
                                 {conversation.phone} · {conversation.status}{conversation.needs_help ? ' · aide demandée' : ''} · {formatDate(conversation.last_message_at)}
                             </span>
@@ -426,9 +461,13 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
                                 {messages.map((message) => (
                                     <div key={message.message_id} className={`flex ${message.direction === 'outbound' ? 'justify-end' : 'justify-start'}`}>
                                         <div className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm ${message.direction === 'outbound' ? 'bg-primary text-white' : 'bg-slate-800 text-slate-100'}`}>
-                                            <p className="whitespace-pre-wrap">{message.body}</p>
+                                            <p className="whitespace-pre-wrap">{formatWhatsAppPreview(message.body, selected?.user_name)}</p>
                                             <WhatsAppMediaView message={message} onRetry={() => void retryMedia(message.message_id)} />
-                                            {message.error ? <p className="mt-1 text-[11px] text-rose-200">{message.error}</p> : null}
+                                            {message.error ? (
+                                                <p className="mt-2 rounded-lg bg-black/25 px-2.5 py-1.5 text-[11px] leading-4 text-amber-100">
+                                                    {formatWhatsAppError(message.error)}
+                                                </p>
+                                            ) : null}
                                             <p className="mt-1 text-[10px] opacity-70">
                                                 {formatDate(message.created_at)} · {message.status}
                                                 {message.scenario ? ` · ${message.scenario}` : ''}
@@ -443,20 +482,28 @@ export default function AdminWhatsAppPanel({ showToast }: Props) {
                             {windowOpen ? (
                                 <div className="mt-4 flex gap-2">
                                     <div className="flex flex-col gap-2 self-end">
-                                        <label className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-slate-900 p-2.5 text-slate-300 hover:text-white" title="Envoyer une image ou un fichier, 16 Mo maximum">
+                                        <input
+                                            ref={fileInputRef}
+                                            type="file"
+                                            className="hidden"
+                                            disabled={saving}
+                                            accept="image/jpeg,image/png,image/webp,audio/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+                                            onChange={(event) => {
+                                                const file = event.target.files?.[0];
+                                                event.target.value = '';
+                                                if (file) void sendMedia(file, file.name);
+                                            }}
+                                        />
+                                        <button
+                                            type="button"
+                                            disabled={saving}
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-slate-900 p-2.5 text-slate-300 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                            title="Envoyer une image ou un fichier, 16 Mo maximum"
+                                            aria-label="Envoyer une image ou un fichier"
+                                        >
                                             <Paperclip size={16} />
-                                            <input
-                                                type="file"
-                                                className="hidden"
-                                                disabled={saving}
-                                                accept="image/jpeg,image/png,image/webp,audio/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
-                                                onChange={(event) => {
-                                                    const file = event.target.files?.[0];
-                                                    event.target.value = '';
-                                                    if (file) void sendMedia(file, file.name);
-                                                }}
-                                            />
-                                        </label>
+                                        </button>
                                         <button
                                             type="button"
                                             onClick={() => void toggleRecording()}

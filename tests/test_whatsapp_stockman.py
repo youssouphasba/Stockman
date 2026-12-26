@@ -282,13 +282,11 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "sent")
         payload = FakeClient.calls[0][1]
         self.assertEqual(payload["to"], "221771234567")
-        self.assertEqual(payload["template"]["name"], "stockman_bienvenue_v1")
-        button = payload["template"]["components"][0]
+        self.assertEqual(payload["template"]["name"], "stockman_bienvenue_v2")
+        button = next(c for c in payload["template"]["components"] if c["type"] == "button")
         self.assertEqual(button["parameters"][0]["text"], "signed-token")
-        self.assertIn(
-            "Nous vous accompagnons pour créer vos produits et gérer votre commerce avec précision",
-            whatsapp.WELCOME_BODY,
-        )
+        for phrase in ("collez une liste en texte", "fichier CSV ou Excel", "ancien logiciel"):
+            self.assertIn(phrase, whatsapp.WELCOME_BODY)
         again = await self.service.send_template(self.user, "welcome", "account_created")
         self.assertEqual(again["reason"], "already_sent")
         self.assertEqual(len(FakeClient.calls), 1)
@@ -303,7 +301,7 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
             result = await self.service.send_template(self.user, "welcome", "account_created")
         self.assertEqual(result["status"], "sent")
         self.assertEqual(len(FakeClient.calls), 2)
-        self.assertEqual(FakeClient.calls[1][1]["template"]["components"], [])
+        self.assertEqual(FakeClient.calls[1][1]["template"]["components"], [{"type": "body", "parameters": [{"type": "text", "text": "Awa"}]}])
         self.assertTrue(any("code=132000" in line for line in logs.output))
 
     async def test_french_trunk_zero_is_normalized(self):
@@ -558,6 +556,9 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
                 "first_bakery_sale_reminder", "first_bakery_sale_done", "welcome_supplier", "verification_reminder_supplier", "publish_supplier_catalog",
                 "first_supplier_order_reminder", "first_supplier_order_done", "support_reopen",
                 "denkma_order_received", "denkma_delivery_update",
+                "relance_support", "relance_verification", "relance_produits",
+                "relance_premiere_vente", "relance_boutique_en_ligne", "relance_livraison",
+                "relance_paiement_en_ligne", "relance_inactivite", "relance_avis", "relance_aide",
             },
         )
         self.assertEqual(catalog["welcome"]["category"], "marketing")
@@ -575,8 +576,9 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
             {"welcome_restaurant", "add_first_dishes", "first_order_reminder"}
             <= whatsapp.MARKETING_SCENARIOS
         )
-        # Matrice : 21 scénarios commerçant + 2 scénarios client Denkma, fr + en.
-        self.assertEqual(len(catalog_items), 46)
+        # Matrice : 21 scénarios commerçant + 2 scénarios client Denkma
+        # + 10 relances manuelles admin, fr + en.
+        self.assertEqual(len(catalog_items), 66)
         self.assertEqual(
             {(item["account_type"], item["language"]) for item in catalog_items},
             {(kind, lang) for kind in ("shop", "restaurant", "bakery", "supplier", "all", "customer") for lang in ("fr", "en")},

@@ -30,6 +30,9 @@ const NON_CACHEABLE_GET_PREFIXES = [
     '/admin/stats/activation',
     '/whatsapp/consent',
     '/ecommerce/boxtal',
+    '/ecommerce/site/domain',
+    '/ecommerce/denkma',
+    '/orange-money',
     '/ecommerce/marketing',
     '/admin/marketing',
     '/ai-connector',
@@ -164,6 +167,9 @@ const ONLINE_ONLY_MUTATION_PREFIXES = [
     '/admin/whatsapp',
     '/admin/stats/activation',
     '/ecommerce/boxtal',
+    '/ecommerce/site/domain',
+    '/ecommerce/denkma',
+    '/orange-money',
     '/ecommerce/marketing',
     '/admin/marketing',
     '/ai-connector',
@@ -185,7 +191,8 @@ function readCachedResponse<T>(endpoint: string): T | null {
         const raw = localStorage.getItem(getOfflineCacheKey(endpoint));
         if (!raw) return null;
         const entry: CachedEntry = JSON.parse(raw);
-        if (entry.ts && Date.now() - entry.ts > CACHE_TTL_MS) {
+        const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+        if (!isOffline && entry.ts && Date.now() - entry.ts > CACHE_TTL_MS) {
             localStorage.removeItem(getOfflineCacheKey(endpoint));
             return null;
         }
@@ -539,6 +546,7 @@ export type VerificationChannel = 'phone' | 'email';
 
 export type User = {
     user_id: string;
+    parent_user_id?: string | null;
     name: string;
     email: string;
     store_name?: string;
@@ -855,6 +863,9 @@ export type Store = {
     tax_enabled?: boolean;
     tax_rate?: number;
     tax_mode?: 'ttc' | 'ht';
+    scale_barcode_config?: any;
+    accounting_export_config?: any;
+    thermal_printer_config?: any;
     created_at: string;
 };
 
@@ -863,6 +874,15 @@ export type AccountingSaleHistoryItem = {
     store_id?: string;
     created_at: string;
     total_amount: number;
+    subtotal_ht?: number;
+    tax_total?: number;
+    tax_mode?: string;
+    fiscal_seq?: number | null;
+    fiscal_hash?: string | null;
+    receipt_print_count?: number;
+    is_training?: boolean;
+    offline_occurred_at?: string | null;
+    public_receipt_token?: string | null;
     discount_amount?: number;
     payment_method: string;
     payments?: { method: string; amount: number }[];
@@ -1343,6 +1363,8 @@ export type SupplierProfileData = {
     orange_money_phone?: string;
     orange_money_name?: string;
     orange_money_merchant_code?: string;
+    wave_platform_enabled?: boolean;
+    orange_money_platform_enabled?: boolean;
     rating_average: number;
     rating_count: number;
     is_verified: boolean;
@@ -2041,7 +2063,7 @@ export const auth = {
     setPassword: (data: { new_password: string }) =>
         request<{ message: string }>('/auth/set-password', { method: 'POST', body: data }),
     register: (data: {
-        email: string; password: string; name: string;
+        email: string; password: string; name: string; store_name?: string;
         role: string; phone?: string; business_type?: string; how_did_you_hear?: string;
         plan?: 'starter' | 'pro' | 'enterprise';
         currency?: string;
@@ -2093,8 +2115,23 @@ export const auth = {
     }),
 };
 
-// Reprise des données d'un ancien logiciel ou d'un cahier (produits, clients et dettes, ventes, dépenses).
-export type MigrationKind = 'products' | 'customers' | 'sales' | 'expenses' | 'ignore';
+// Reprise des données d'un ancien logiciel ou d'un cahier (produits, fournisseurs, clients et dettes, ventes, dépenses).
+export type MigrationKind = 'products' | 'suppliers' | 'customers' | 'sales' | 'expenses' | 'ignore';
+
+export type MigrationAdminTarget = {
+    userId: string;
+    storeId?: string;
+    storeName?: string;
+    merchantName?: string;
+};
+
+export type MigrationErrorRow = {
+    row_index: number;
+    row?: number;
+    line?: number;
+    error: string;
+    values: Record<string, string>;
+};
 
 export type MigrationTable = {
     index: number;
@@ -2102,18 +2139,25 @@ export type MigrationTable = {
     kind: MigrationKind;
     method?: 'rules' | 'ai' | 'ai_document' | null;
     confidence: number;
+    detected_source?: { id?: string; key?: string; label?: string } | null;
+    duplicate_mode?: 'skip' | 'update';
+    import_negative_debt_as_credit?: boolean;
     columns: string[];
     mapping: Record<string, string>;
     row_count: number;
     preview: Record<string, string>[];
     editable_rows?: { row_index: number; values: Record<string, string> }[];
+    error_rows?: MigrationErrorRow[];
     is_summary?: boolean;
     note?: string | null;
     missing_fields: string[];
     errors?: { row?: number | null; error: string }[];
     error_count?: number;
     products_ready?: number;
+    products_to_update?: number;
     products_skipped?: number;
+    variants_count?: number;
+    enriched_count?: number;
     sales_ready?: number;
     already_imported?: number;
     revenue?: number;
@@ -2126,10 +2170,23 @@ export type MigrationTable = {
     merchandise_total?: number;
     categories?: { category: string; amount: number }[];
     customers_ready?: number;
+    customers_to_update?: number;
     customers_skipped?: number;
     merged_lines?: number;
     debtors?: number;
     debt_total?: number;
+    credit_total?: number;
+    negative_debt_count?: number;
+    suppliers_ready?: number;
+    suppliers_skipped?: number;
+    suppliers_balance_total?: number;
+};
+
+export type MigrationRowsPage = {
+    total: number;
+    offset: number;
+    limit: number;
+    rows: { row_index: number; values: Record<string, string>; error?: string | null }[];
 };
 
 export type MigrationDraft = { draft_id: string; file_name: string; tables: MigrationTable[]; warnings?: string[] };
@@ -2137,6 +2194,7 @@ export type MigrationDraft = { draft_id: string; file_name: string; tables: Migr
 export type MigrationReport = {
     batch_id: string;
     products_created: number;
+    products_updated?: number;
     products_skipped: number;
     sales_created: number;
     sales_already_imported: number;
@@ -2152,10 +2210,15 @@ export type MigrationReport = {
     expenses_first_date?: string | null;
     expenses_last_date?: string | null;
     customers_created?: number;
+    customers_updated?: number;
     customers_skipped?: number;
     debtors?: number;
     debt_total?: number;
+    credit_total?: number;
     sales_linked_to_customers?: number;
+    suppliers_created?: number;
+    suppliers_skipped?: number;
+    suppliers_balance_total?: number;
 };
 
 export type MigrationUndoResult = {
@@ -2163,8 +2226,12 @@ export type MigrationUndoResult = {
     expenses_removed?: number;
     products_removed: number;
     products_kept: number;
+    products_restored?: number;
     customers_removed?: number;
     customers_kept?: number;
+    customers_restored?: number;
+    suppliers_removed?: number;
+    suppliers_kept?: number;
 };
 
 export type MigrationBatch = {
@@ -2173,6 +2240,8 @@ export type MigrationBatch = {
     status: 'done' | 'undone';
     created_at: string;
     can_undo: boolean;
+    concierge_admin_id?: string | null;
+    concierge_admin_email?: string | null;
     report?: MigrationReport;
     undo_result?: MigrationUndoResult;
 };
@@ -2182,23 +2251,70 @@ function onlineOnlyRequest<T>(endpoint: string, options: RequestOptions = {}): P
     return performRequest<T>(endpoint, options);
 }
 
+const migrationBase = (adminTarget?: MigrationAdminTarget) =>
+    adminTarget ? `/admin/users/${encodeURIComponent(adminTarget.userId)}/data-migration` : '/data-migration';
+
+const withMigrationStore = (path: string, adminTarget?: MigrationAdminTarget) =>
+    adminTarget?.storeId
+        ? `${path}${path.includes('?') ? '&' : '?'}store_id=${encodeURIComponent(adminTarget.storeId)}`
+        : path;
+
 export const dataMigration = {
-    analyze: (formData: FormData) => onlineOnlyRequest<MigrationDraft>('/data-migration/analyze', { method: 'POST', body: formData }),
-    append: (draftId: string, formData: FormData) => onlineOnlyRequest<MigrationDraft>(`/data-migration/drafts/${draftId}/append`, { method: 'POST', body: formData }),
-    updateRow: (draftId: string, index: number, rowIndex: number, values: Record<string, any>) =>
-        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/rows/${rowIndex}`, { method: 'PUT', body: { values } }),
-    deleteRow: (draftId: string, index: number, rowIndex: number) =>
-        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/rows/${rowIndex}`, { method: 'DELETE' }),
-    addRow: (draftId: string, index: number, values: Record<string, any>) =>
-        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/rows`, { method: 'POST', body: { values } }),
-    setKind: (draftId: string, index: number, kind: MigrationKind) =>
-        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/kind`, { method: 'PUT', body: { kind } }),
-    setMapping: (draftId: string, index: number, mapping: Record<string, string>) =>
-        onlineOnlyRequest<MigrationTable>(`/data-migration/drafts/${draftId}/tables/${index}/mapping`, { method: 'PUT', body: { mapping } }),
-    confirm: (draftId: string, unnamedLabel?: string) =>
-        onlineOnlyRequest<MigrationReport>(`/data-migration/drafts/${draftId}/confirm`, { method: 'POST', body: { unnamed_label: unnamedLabel } }),
-    batches: () => onlineOnlyRequest<{ batches: MigrationBatch[] }>('/data-migration/batches'),
-    undo: (batchId: string) => onlineOnlyRequest<MigrationUndoResult>(`/data-migration/batches/${batchId}/undo`, { method: 'POST' }),
+    analyze: (formData: FormData, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationDraft>(withMigrationStore(`${migrationBase(adminTarget)}/analyze`, adminTarget), { method: 'POST', body: formData }),
+    analyzeText: (text: string, draftId?: string, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationDraft>(withMigrationStore(`${migrationBase(adminTarget)}/analyze-text`, adminTarget), {
+            method: 'POST',
+            body: { text, draft_id: draftId || undefined },
+        }),
+    append: (draftId: string, formData: FormData, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationDraft>(`${migrationBase(adminTarget)}/drafts/${draftId}/append`, { method: 'POST', body: formData }),
+    updateRow: (draftId: string, index: number, rowIndex: number, values: Record<string, any>, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/rows/${rowIndex}`, { method: 'PUT', body: { values } }),
+    deleteRow: (draftId: string, index: number, rowIndex: number, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/rows/${rowIndex}`, { method: 'DELETE' }),
+    addRow: (draftId: string, index: number, values: Record<string, any>, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/rows`, { method: 'POST', body: { values } }),
+    setKind: (draftId: string, index: number, kind: MigrationKind, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/kind`, { method: 'PUT', body: { kind } }),
+    setMapping: (draftId: string, index: number, mapping: Record<string, string>, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/mapping`, { method: 'PUT', body: { mapping } }),
+    setOptions: (
+        draftId: string,
+        index: number,
+        options: { duplicate_mode?: 'skip' | 'update'; import_negative_debt_as_credit?: boolean },
+        adminTarget?: MigrationAdminTarget,
+    ) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/options`, { method: 'PUT', body: options }),
+    getRows: (
+        draftId: string,
+        index: number,
+        params: { offset?: number; limit?: number; errors_only?: boolean } = {},
+        adminTarget?: MigrationAdminTarget,
+    ) => {
+        const qs = new URLSearchParams();
+        if (params.offset !== undefined) qs.set('offset', String(params.offset));
+        if (params.limit !== undefined) qs.set('limit', String(params.limit));
+        if (params.errors_only) qs.set('errors_only', 'true');
+        const suffix = qs.toString() ? `?${qs.toString()}` : '';
+        return onlineOnlyRequest<MigrationRowsPage>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/rows${suffix}`);
+    },
+    enrichBarcodes: (draftId: string, index: number, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationTable>(`${migrationBase(adminTarget)}/drafts/${draftId}/tables/${index}/enrich-barcodes`, { method: 'POST' }),
+    confirm: (draftId: string, unnamedLabel?: string, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationReport>(`${migrationBase(adminTarget)}/drafts/${draftId}/confirm`, { method: 'POST', body: { unnamed_label: unnamedLabel } }),
+    batches: (adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<{ batches: MigrationBatch[] }>(withMigrationStore(`${migrationBase(adminTarget)}/batches`, adminTarget)),
+    undo: (batchId: string, adminTarget?: MigrationAdminTarget) =>
+        onlineOnlyRequest<MigrationUndoResult>(`${migrationBase(adminTarget)}/batches/${batchId}/undo`, { method: 'POST' }),
+    downloadTemplate: async (): Promise<Blob> => {
+        const token = getToken();
+        const res = await fetch(`${API_URL}/api/data-migration/template.xlsx`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) throw new Error('Téléchargement du modèle impossible.');
+        return res.blob();
+    },
 };
 
 export const products = {
@@ -2256,6 +2372,13 @@ export const products = {
     getStats: (id: string) => request<any>(`/products/${id}/stats`),
 };
 
+export type DomainPurchaseQuote = { domain: string; extension: string; currency: string; registrar_cost: number; service_fee: number; total: number; renewal_total: number | null; validation_required: boolean };
+export type DomainPurchaseResult = { domain: string; extension: string; available: boolean; validation_required: boolean; quote?: DomainPurchaseQuote };
+export type DomainOwnerContact = { firstName: string; lastName: string; bodyName?: string; email: string; phone: string; address1: string; zipCode: string; city: string; country?: string };
+export type DomainPurchaseStatus = { enabled: boolean; extensions: string[]; country: string; message: string | null; default_contact?: DomainOwnerContact };
+export type DomainPurchaseOrder = { status: string; order_id: string; domain?: string; quote?: DomainPurchaseQuote; checkout_url?: string; message?: string; cgv_clause?: string; expires_at?: string | null; reminders_due?: number[]; invoice?: { number: string | null; lines: Array<{ label: string; amount: number | null }>; total: number | null; renewal_total: number | null } };
+export type AdminNetimSettings = { enabled: boolean; opened: Record<string, Record<string, boolean>>; service_fees: Record<string, Record<string, number>>; low_balance_threshold: number; currency?: string; configured?: boolean; environment?: string };
+export type DomainConnectAuto = { domain: string; apex?: string; registered?: boolean; domain_state?: string | null; domain_connect_detected: boolean; automatic: boolean; connect_url: string | null; fallback_reason?: string | null; template_supported?: boolean; domain_connect_provider_id?: string | null; detected_provider_key?: string | null; detected_provider_label?: string | null; message: string };
 export type EcommerceSite = {
     model_id?: string;
     model_name?: string;
@@ -2315,6 +2438,8 @@ export type EcommerceSite = {
     unpaid_expiry_hours?: number;
     // Faux hors du Sénégal : Wave et Orange Money ne sont pas proposés à cette boutique.
     mobile_money_available?: boolean;
+    wave_platform_enabled?: boolean;
+    orange_money_platform_enabled?: boolean;
     // Paiement par carte Stripe Connect : boutique éligible (France, EUR), carte proposée aux clients.
     stripe_connect_eligible?: boolean;
     stripe_available?: boolean;
@@ -2563,6 +2688,16 @@ export const ecommerce = {
         request<EcommerceSite>('/ecommerce/site/domain/check', { method: 'POST' }),
     disconnectDomain: () =>
         request<EcommerceSite>('/ecommerce/site/domain', { method: 'DELETE' }),
+    domainPurchaseStatus: () =>
+        request<DomainPurchaseStatus>('/ecommerce/site/domain/purchase'),
+    searchDomainPurchase: (name: string) =>
+        request<{ results: DomainPurchaseResult[] }>('/ecommerce/site/domain/purchase/search', { method: 'POST', body: { name } }),
+    purchaseDomain: (domain: string, contact?: DomainOwnerContact) =>
+        request<DomainPurchaseOrder>('/ecommerce/site/domain/purchase', { method: 'POST', body: contact ? { domain, contact } : { domain } }),
+    domainPurchaseOrders: () =>
+        request<{ orders: DomainPurchaseOrder[]; cgv_clause: string }>('/ecommerce/site/domain/purchase/orders'),
+    connectDomainAuto: (domain: string) =>
+        request<DomainConnectAuto>('/ecommerce/site/domain/connect-auto', { method: 'POST', body: { domain } }),
     // Livraison Denkma Pro : connexion de la boutique, puis expédition des commandes en un geste.
     getDenkma: () =>
         request<DenkmaConnection>('/ecommerce/denkma'),
@@ -3041,16 +3176,86 @@ export const sales = {
         saleId: string,
         data: { items: { item_index: number; quantity: number }[]; restock: boolean; reason?: string },
     ) => request<any>(`/sales/${saleId}/return`, { method: 'POST', body: data }),
+    recordReceiptPrint: (saleId: string) =>
+        request<{ sale_id: string; print_count: number; is_duplicate: boolean; duplicate_number: number; label: string; fiscal_seq?: number; fiscal_hash_short?: string; is_training?: boolean }>(`/sales/${saleId}/receipt-print`, { method: 'POST' }),
     forecast: () => request<any>('/sales/forecast'),
     productForecast: (productId: string) => request<any>(`/sales/forecast/${productId}`),
 };
 
 export const fiscal = {
-    status: () => request<any>('/fiscal/status'),
-    verify: () => request<any>('/fiscal/verify', { method: 'POST' }),
-    closures: (periodType?: string) => request<any>(`/fiscal/closures${periodType ? `?period_type=${encodeURIComponent(periodType)}` : ''}`),
-    archive: (periodType: string, periodKey: string) =>
-        request<any>(`/fiscal/archive?period_type=${encodeURIComponent(periodType)}&period_key=${encodeURIComponent(periodKey)}`),
+    status: (storeId?: string) => request<any>(`/fiscal/status${storeId ? `?store_id=${encodeURIComponent(storeId)}` : ''}`),
+    verify: (storeId?: string) => request<any>(`/fiscal/verify${storeId ? `?store_id=${encodeURIComponent(storeId)}` : ''}`, { method: 'POST' }),
+    closures: (periodType?: string, storeId?: string) => {
+        const qs = new URLSearchParams();
+        if (periodType) qs.set('period_type', periodType);
+        if (storeId) qs.set('store_id', storeId);
+        const query = qs.toString();
+        return request<any>(`/fiscal/closures${query ? `?${query}` : ''}`);
+    },
+    events: (storeId?: string, limit = 100) => {
+        const qs = new URLSearchParams({ limit: String(limit) });
+        if (storeId) qs.set('store_id', storeId);
+        return request<any>(`/fiscal/events?${qs.toString()}`);
+    },
+    archive: (periodType: string, periodKey: string, storeId?: string) => {
+        const qs = new URLSearchParams({ period_type: periodType, period_key: periodKey });
+        if (storeId) qs.set('store_id', storeId);
+        return request<any>(`/fiscal/archive?${qs.toString()}`);
+    },
+    attestation: (storeId?: string) =>
+        request<any>(`/fiscal/attestation${storeId ? `?store_id=${encodeURIComponent(storeId)}` : ''}`),
+    attestationHtml: (storeId?: string) => {
+        const qs = new URLSearchParams({ format: 'html' });
+        if (storeId) qs.set('store_id', storeId);
+        return request<string>(`/fiscal/attestation?${qs.toString()}`);
+    },
+    setTrainingMode: (enabled: boolean, storeId?: string) =>
+        request<any>('/fiscal/training-mode', { method: 'POST', body: { enabled, ...(storeId ? { store_id: storeId } : {}) } }),
+    logCashDrawerOpen: (reason = 'manual', saleId?: string, storeId?: string) =>
+        request<any>('/fiscal/cash-drawer-open', {
+            method: 'POST',
+            body: { reason, ...(saleId ? { sale_id: saleId } : {}), ...(storeId ? { store_id: storeId } : {}) },
+        }),
+};
+
+export type TapToPayAddress = {
+    display_name?: string;
+    line1: string;
+    postal_code: string;
+    city: string;
+    country?: string;
+};
+
+export type TapToPayStatus = {
+    eligible: boolean;
+    ready: boolean;
+    module_enabled?: boolean;
+    platform_enabled: boolean;
+    tap_to_pay_platform_enabled?: boolean;
+    tap_to_pay_pilot_allowed?: boolean;
+    merchant_enabled?: boolean;
+    stripe_connected: boolean;
+    charges_enabled: boolean;
+    stripe_enabled: boolean;
+    livemode: boolean | null;
+    test_pilot: boolean;
+    country_code: string | null;
+    currency: string | null;
+    address_complete: boolean;
+    store_address: TapToPayAddress | null;
+    location_id: string | null;
+    reason_code: string;
+    reason_message: string;
+    min_amount_eur: number;
+    ios_entitlement_required: boolean;
+};
+
+export const tapToPay = {
+    getStatus: () => request<TapToPayStatus>('/pos/tap-to-pay/status'),
+    saveLocation: (payload: { display_name?: string; line1: string; postal_code: string; city: string }) =>
+        request<TapToPayStatus>('/pos/tap-to-pay/location', { method: 'PUT', body: payload }),
+    setEnabled: (enabled: boolean) =>
+        request<TapToPayStatus>('/pos/tap-to-pay/enabled', { method: 'PUT', body: { enabled } }),
 };
 
 export type CashPosition = {
@@ -3142,7 +3347,82 @@ export const accounting = {
         if (endDate) qs.set('end_date', endDate);
         return request<AnalyticsKpiDetail>(`/accounting/kpi-details?${qs.toString()}`);
     },
+    getExportPreview: (standard?: 'fec' | 'syscohada' | 'standard', days?: number, startDate?: string, endDate?: string, storeId?: string) => {
+        const qs = new URLSearchParams();
+        if (standard) qs.set('standard', standard);
+        if (typeof days === 'number') qs.set('days', days.toString());
+        if (startDate) qs.set('start_date', startDate);
+        if (endDate) qs.set('end_date', endDate);
+        if (storeId) qs.set('store_id', storeId);
+        return request<any>(`/accounting/exports/preview?${qs.toString()}`);
+    },
+    downloadFec: async (days?: number, startDate?: string, endDate?: string, storeId?: string): Promise<string> => {
+        const qs = new URLSearchParams();
+        if (typeof days === 'number') qs.set('days', days.toString());
+        if (startDate) qs.set('start_date', startDate);
+        if (endDate) qs.set('end_date', endDate);
+        if (storeId) qs.set('store_id', storeId);
+        return downloadAuthenticatedFile(`/accounting/exports/fec?${qs.toString()}`, 'FEC.txt');
+    },
+    downloadSyscohada: async (format: 'xlsx' | 'csv', days?: number, startDate?: string, endDate?: string, storeId?: string): Promise<string> => {
+        const qs = new URLSearchParams({ format });
+        if (typeof days === 'number') qs.set('days', days.toString());
+        if (startDate) qs.set('start_date', startDate);
+        if (endDate) qs.set('end_date', endDate);
+        if (storeId) qs.set('store_id', storeId);
+        return downloadAuthenticatedFile(`/accounting/exports/syscohada?${qs.toString()}`, `SYSCOHADA.${format}`);
+    },
+    downloadSpreadsheet: async (format: 'xlsx' | 'csv', standard?: 'fec' | 'syscohada' | 'standard', days?: number, startDate?: string, endDate?: string, storeId?: string): Promise<string> => {
+        const qs = new URLSearchParams({ format });
+        if (standard) qs.set('standard', standard);
+        if (typeof days === 'number') qs.set('days', days.toString());
+        if (startDate) qs.set('start_date', startDate);
+        if (endDate) qs.set('end_date', endDate);
+        if (storeId) qs.set('store_id', storeId);
+        return downloadAuthenticatedFile(`/accounting/exports/spreadsheet?${qs.toString()}`, `COMPTABILITE.${format}`);
+    },
+    getFacturxReadiness: (invoiceId: string) =>
+        request<any>(`/invoices/${encodeURIComponent(invoiceId)}/facturx/check`),
+    downloadFacturx: (invoiceId: string, format: 'pdf' | 'xml' = 'pdf'): Promise<string> =>
+        downloadAuthenticatedFile(
+            `/invoices/${encodeURIComponent(invoiceId)}/facturx?format=${format}`,
+            `facture_facturx.${format}`,
+        ),
 };
+
+async function downloadAuthenticatedFile(endpoint: string, fallbackFilename: string): Promise<string> {
+    const token = getToken();
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const response = await fetch(`${API_URL}/api${endpoint}`, {
+        method: 'GET',
+        headers,
+        credentials: 'include',
+    });
+    if (!response.ok) {
+        let detail = `Erreur HTTP ${response.status}`;
+        try {
+            const payload = await response.json();
+            if (payload?.detail) detail = String(payload.detail);
+        } catch {
+            // ignore
+        }
+        throw new Error(detail);
+    }
+    const disposition = response.headers.get('Content-Disposition') || '';
+    const match = disposition.match(/filename="([^"]+)"|filename=([^;]+)/i);
+    const filename = (match?.[1] || match?.[2] || fallbackFilename).trim();
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.URL.revokeObjectURL(url);
+    return filename;
+}
 
 export const expenses = {
     list: (days?: number, startDate?: string, endDate?: string, skip = 0, limit = 50) => {
@@ -3214,16 +3494,17 @@ export const customers = {
         }),
     delete: (id: string) => request<any>(`/customers/${id}`, { method: 'DELETE' }),
     getDebts: (id: string) => request<any>(`/customers/${id}/debt-history`),
-    addDebt: (id: string, data: { amount: number; is_payment: boolean; description?: string }) =>
+    addDebt: (id: string, data: { amount: number; is_payment: boolean; description?: string; payment_method?: string }) =>
         request<any>(`/customers/${id}/payments`, {
             method: 'POST',
             body: {
                 amount: data.amount,
+                payment_method: data.payment_method || 'cash',
                 notes: data.description,
             }
         }),
-    cancelPayment: (customerId: string, paymentId: string) =>
-        request<any>(`/customers/${customerId}/payments/${paymentId}`, { method: 'DELETE' }),
+    cancelPayment: (customerId: string, paymentId: string, reason?: string) =>
+        request<any>(`/customers/${customerId}/payments/${paymentId}${reason ? `?reason=${encodeURIComponent(reason)}` : ''}`, { method: 'DELETE' }),
 };
 
 export const promotions = {
@@ -3505,6 +3786,11 @@ export const ai = {
         request<{ response: string }>('/ai/support', {
             method: 'POST',
             body: { message, history, language, platform: 'web' },
+        }),
+    voiceToText: (audioBase64: string, language: string = 'fr') =>
+        request<{ transcription: string }>('/ai/voice-to-text', {
+            method: 'POST',
+            body: { audio: audioBase64, language },
         }),
     plAnalysis: (lang: string = 'fr', days: number = 30) =>
         request<{ analysis: string; kpis: any }>(`/ai/pl-analysis?lang=${lang}&days=${days}`),
@@ -4226,6 +4512,9 @@ export const admin = {
     setUserPlan: (userId: string, plan: string) => request<any>(`/admin/users/${encodeURIComponent(userId)}/plan`, { method: 'PUT', body: { plan } }),
     setBoxtalSandboxPilot: (userId: string, enabled: boolean) => request<{ status: string; user_id: string; account_id: string; boxtal_sandbox_pilot_allowed: boolean }>(`/admin/users/${encodeURIComponent(userId)}/boxtal-sandbox-pilot`, { method: 'PUT', body: { enabled } }),
     setStripeTestPilot: (userId: string, enabled: boolean) => request<{ status: string; user_id: string; account_id: string; stripe_test_pilot_allowed: boolean }>(`/admin/users/${encodeURIComponent(userId)}/stripe-test-pilot`, { method: 'PUT', body: { enabled } }),
+    setTapToPayPilot: (userId: string, enabled: boolean) => request<{ status: string; user_id: string; account_id: string; tap_to_pay_pilot_allowed: boolean }>(`/admin/users/${encodeURIComponent(userId)}/tap-to-pay-pilot`, { method: 'PUT', body: { enabled } }),
+    getTapToPayOverview: () => request<any>('/admin/tap-to-pay/overview'),
+    setTapToPayPolicy: (enabled: boolean) => request<any>('/admin/tap-to-pay/policy', { method: 'PUT', body: { enabled } }),
     setAccountPlan: (userId: string, plan: string) => request<{ status: string; user_id: string; account_id: string; previous_plan: string; plan: string; subscription_status: string }>(`/admin/users/${encodeURIComponent(userId)}/plan`, { method: 'PUT', body: { plan } }),
     bulkSetUserPlan: (userIds: string[], plan: string) => request<any>('/admin/users/bulk-plan', { method: 'POST', body: { user_ids: userIds, plan } }),
     updateUserNote: (userId: string, note: string) => request<any>(`/admin/users/${userId}/note`, { method: 'PUT', body: { note } }),
@@ -4235,12 +4524,22 @@ export const admin = {
     getSignupTrial: () => request<{ months: number; days: number }>('/admin/trial-settings'),
     setSignupTrial: (months: number) => request<{ months: number; days: number }>('/admin/trial-settings', { method: 'PUT', body: { months } }),
     getStripePlatformMethods: () => request<StripePlatformPaymentMethods>('/admin/stripe-connect/payment-methods'),
+    getNetimSettings: () => request<AdminNetimSettings>('/admin/domains/netim'),
+    setNetimSettings: (data: AdminNetimSettings) => request<AdminNetimSettings>('/admin/domains/netim', { method: 'PUT', body: data }),
+    getNetimOrders: () => request<{ orders: DomainPurchaseOrder[]; validation_queue: DomainPurchaseOrder[]; reminders_due: DomainPurchaseOrder[] }>('/admin/domains/netim/orders'),
+    runNetimOteTest: () => request<{ domain: string; environment: string; ok: boolean; steps: { step: string; ok: boolean; detail?: unknown }[] }>('/admin/domains/netim/ote-test', { method: 'POST', body: {} }),
+    decideNetimValidation: (orderId: string, approved: boolean) => request<{ order_id: string; status: string }>(`/admin/domains/netim/orders/${encodeURIComponent(orderId)}/validation`, { method: 'POST', body: { approved } }),
     setStripePlatformMethod: (method: string, enabled: boolean) => request<StripePlatformPaymentMethods>(`/admin/stripe-connect/payment-methods/${encodeURIComponent(method)}`, { method: 'PUT', body: { enabled } }),
     getBoxtalPlatformOffers: () => request<BoxtalPlatformOffers>('/admin/boxtal/offers'),
     setBoxtalPlatformOffer: (code: string, enabled: boolean) => request<BoxtalPlatformOffers>(`/admin/boxtal/offers/${encodeURIComponent(code)}`, { method: 'PUT', body: { enabled } }),
     getMarketingChannels: () => request<any>('/admin/marketing/channels'),
     setMarketingChannels: (channels: Record<string, boolean>) =>
         request<any>('/admin/marketing/channels', { method: 'PUT', body: { channels } }),
+    getStudioModels: () => request<any>('/admin/studio/models'),
+    setStudioModels: (data: { model_enabled: Record<string, boolean>; model_plans: Record<string, string[]>; premium_sales_open: boolean }) =>
+        request<any>('/admin/studio/models', { method: 'PUT', body: data }),
+    setStudioEntitlement: (data: { account_id: string; model_id: string; active: boolean }) =>
+        request<any>('/admin/studio/entitlements', { method: 'PUT', body: data }),
     getAdsConnectionsPolicy: () => request<any>('/admin/marketing/ads-connections'),
     setAdsConnectionsPolicy: (providers: Record<string, boolean>) =>
         request<any>('/admin/marketing/ads-connections', { method: 'PUT', body: { providers } }),
@@ -4265,10 +4564,18 @@ export const admin = {
         );
     },
     getWhatsAppMediaBlob: async (storageId: string): Promise<Blob> => {
-        const response = await fetch(`${API_URL}/api/admin/whatsapp/media/${encodeURIComponent(storageId)}`, {
+        const mediaUrl = `${API_URL}/api/admin/whatsapp/media/${encodeURIComponent(storageId)}`;
+        const fetchOpts: RequestInit = {
             credentials: 'include',
             headers: IS_BROWSER ? { 'X-Stockman-Surface': 'web' } : undefined,
-        });
+        };
+        let response = await fetch(mediaUrl, fetchOpts);
+        if (response.status === 401) {
+            const refreshed = await refreshWithMutex();
+            if (refreshed) {
+                response = await fetch(mediaUrl, fetchOpts);
+            }
+        }
         if (!response.ok) {
             const error = await response.json().catch(() => ({ detail: 'Média WhatsApp illisible' }));
             throw new ApiError(typeof error.detail === 'string' ? error.detail : 'Média WhatsApp illisible', response.status);
@@ -4292,6 +4599,8 @@ export const admin = {
     },
     relaunchOnboardingGuide: (userId: string) => request<any>(`/admin/users/${userId}/onboarding-guide/relaunch`, { method: 'POST' }),
     getModulePolicy: () => request<any>('/admin/modules'),
+    getMobileMoneyPlatform: () => request<{ wave: boolean; orange_money: boolean }>('/admin/mobile-money-platform'),
+    setMobileMoneyPlatform: (settings: { wave: boolean; orange_money: boolean }) => request<{ wave: boolean; orange_money: boolean }>('/admin/mobile-money-platform', { method: 'PUT', body: settings }),
     getAiHealth: () => request<any>('/admin/ai/health'),
     checkAiHealth: () => request<any>('/admin/ai/health/check', { method: 'POST' }),
     setModulePolicy: (modules: Record<string, any>) => request<any>('/admin/modules', { method: 'PUT', body: { modules } }),
@@ -4377,6 +4686,13 @@ export const admin = {
     getPrivacy: (lang = 'fr') => request<{ content: string; updated_at?: string }>(`/privacy?lang=${encodeURIComponent(lang)}`),
     updateCGU: (content: string) => request<{ message: string }>('/admin/cgu', { method: 'POST', body: { content } }),
     updatePrivacy: (content: string) => request<{ message: string }>('/admin/privacy', { method: 'POST', body: { content } }),
+    getFiscalSettings: () => request<any>('/admin/fiscal/settings'),
+    updateFiscalSettings: (payload: Record<string, any>) =>
+        request<any>('/admin/fiscal/settings', { method: 'PUT', body: payload }),
+    previewFiscalAttestationHtml: () =>
+        request<string>('/admin/fiscal/attestation-preview'),
+    verifyUserFiscalLedger: (userId: string, storeId?: string) =>
+        request<any>(`/admin/users/${encodeURIComponent(userId)}/fiscal/verify${storeId ? `?store_id=${encodeURIComponent(storeId)}` : ''}`, { method: 'POST' }),
     getLeads: () => request<{ contacts: any[]; subscribers: any[] }>('/public/leads'),
     // AI Usage
     getAiUsageStats: (days = 30) => request<any>(`/admin/ai-usage-stats?days=${days}`),
@@ -4627,6 +4943,8 @@ export type OrangeMoneyStatus = {
     stockman_configured: boolean;
     merchant_code_configured: boolean;
   mobile_money_available?: boolean;
+    wave_platform_enabled?: boolean;
+    orange_money_platform_enabled?: boolean;
   wave_configured?: boolean;
   orange_money_configured?: boolean;
     merchant_code?: string | null;

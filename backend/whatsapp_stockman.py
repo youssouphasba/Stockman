@@ -34,10 +34,15 @@ CONSENT_TEXT = (
     "compte et à l'aide au démarrage. Je peux répondre STOP à tout moment."
 )
 
+# Nouveau texte bienvenue : modèle Meta v2 à soumettre et faire approuver avant
+# mise en production (l'ancien stockman_bienvenue_v1 reste celui approuvé).
 WELCOME_BODY = (
-    "Bienvenue chez Stockman Pro. Nous vous accompagnons pour créer vos produits "
-    "et gérer votre commerce avec précision. Touchez Commencer pour ajouter vos "
-    "produits, ou répondez AIDE et on vous guide pas à pas. Répondez STOP pour arrêter."
+    "Bonjour {{1}}, bienvenue chez Stockman. Votre boutique est prête. Pour "
+    "commencer, ajoutez vos produits comme vous voulez : collez une liste en "
+    "texte, importez un fichier CSV ou Excel, ou reprenez les données de votre "
+    "ancien logiciel. Stockman prépare votre catalogue, vous vérifiez, puis vous "
+    "vendez. Notre équipe vous accompagne jusqu'à votre première vente. Touchez "
+    "Commencer, ou répondez AIDE si vous avez besoin d'aide. Répondez STOP pour arrêter."
 )
 
 RESTAURANT_WELCOME_BODY = (
@@ -52,14 +57,14 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
     "welcome": {
         "account_type": "shop",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_WELCOME",
-        "default_name": "stockman_bienvenue_v1",
+        "default_name": "stockman_bienvenue_v2",
         "category": "marketing",
         "language": "fr",
         "body": WELCOME_BODY,
         "button_label": "Commencer",
         "deeplink_path": "products",
-        "deeplink_params": {"source": "whatsapp_welcome", "action": "import_text"},
-        "params": [],
+        "deeplink_params": {"source": "whatsapp_welcome", "action": "create"},
+        "params": ["name"],
     },
     "verification_reminder": {
         "account_type": "shop",
@@ -81,18 +86,19 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
     "add_first_products": {
         "account_type": "shop",
         "env": "WHATSAPP_STOCKMAN_TEMPLATE_PRODUCTS",
-        "default_name": "stockman_produits_v1",
+        "default_name": "stockman_produits_v2",
         "category": "marketing",
         "language": "fr",
         "body": (
-            "Bonjour {{1}}, votre boutique Stockman Pro est encore sans produits. "
-            "Nous vous accompagnons pour créer vos produits et gérer votre commerce "
-            "avec précision. Touchez Commencer pour ajouter vos produits les plus "
-            "vendus, ou répondez AIDE et on vous guide pas à pas. Répondez STOP pour arrêter."
+            "Bonjour {{1}}, votre boutique Stockman est encore sans produits. Ajoutez-les "
+            "comme vous voulez : collez une liste en texte, importez un fichier CSV ou "
+            "Excel, ou reprenez les données de votre ancien logiciel. Stockman prépare "
+            "votre catalogue, vous vérifiez, puis vous vendez. Touchez Commencer, ou "
+            "répondez AIDE et on vous guide pas à pas. Répondez STOP pour arrêter."
         ),
         "button_label": "Commencer",
         "deeplink_path": "products",
-        "deeplink_params": {"source": "whatsapp_products", "action": "import_text"},
+        "deeplink_params": {"source": "whatsapp_products", "action": "create"},
         "params": ["name"],
     },
     "first_sale_reminder": {
@@ -209,13 +215,15 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
     },
     "welcome_bakery": {
         "account_type": "bakery", "env": "WHATSAPP_STOCKMAN_TEMPLATE_WELCOME_BAKERY",
-        "default_name": "stockman_bienvenue_boulangerie_v1", "category": "marketing", "language": "fr",
-        "body": ("Bienvenue chez Stockman Pro. Nous vous accompagnons pour créer vos pains, "
-                 "viennoiseries et pâtisseries et gérer votre boulangerie avec précision. "
-                 "Touchez Commencer pour ajouter vos produits, ou répondez AIDE et on vous "
-                 "guide pas à pas. Répondez STOP pour arrêter."),
+        "default_name": "stockman_bienvenue_boulangerie_v2", "category": "marketing", "language": "fr",
+        "body": ("Bonjour {{1}}, bienvenue chez Stockman. Votre boulangerie est prête. Pour "
+                 "commencer, ajoutez vos pains, viennoiseries et pâtisseries comme vous voulez : "
+                 "collez une liste en texte, importez un fichier CSV ou Excel, ou reprenez les "
+                 "données de votre ancien logiciel. Stockman prépare votre vitrine, vous vérifiez, "
+                 "puis vous vendez. Notre équipe vous accompagne jusqu'à votre première vente. "
+                 "Touchez Commencer, ou répondez AIDE si vous avez besoin d'aide. Répondez STOP pour arrêter."),
         "button_label": "Commencer", "deeplink_path": "products",
-        "deeplink_params": {"source": "whatsapp_welcome_bakery", "action": "create"}, "params": [],
+        "deeplink_params": {"source": "whatsapp_welcome_bakery", "action": "create"}, "params": ["name"],
     },
     "verification_reminder_bakery": {
         "account_type": "bakery", "env": "WHATSAPP_STOCKMAN_TEMPLATE_VERIFICATION_BAKERY",
@@ -229,11 +237,12 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
     },
     "add_first_bakery_products": {
         "account_type": "bakery", "env": "WHATSAPP_STOCKMAN_TEMPLATE_BAKERY_PRODUCTS",
-        "default_name": "stockman_produits_boulangerie_v1", "category": "marketing", "language": "fr",
-        "body": ("Bonjour {{1}}, votre boulangerie Stockman Pro n'a pas encore de produits. "
-                 "Nous vous accompagnons pour créer vos pains, viennoiseries et pâtisseries "
-                 "et gérer votre boulangerie avec précision. Touchez Commencer pour ajouter "
-                 "vos meilleures ventes, ou répondez AIDE et on vous guide pas à pas. "
+        "default_name": "stockman_produits_boulangerie_v2", "category": "marketing", "language": "fr",
+        "body": ("Bonjour {{1}}, votre boulangerie Stockman n'a pas encore de produits. "
+                 "Ajoutez vos pains, viennoiseries et pâtisseries comme vous voulez : collez "
+                 "une liste en texte, importez un fichier CSV ou Excel, ou reprenez les données "
+                 "de votre ancien logiciel. Stockman prépare votre vitrine, vous vérifiez, puis "
+                 "vous vendez. Touchez Commencer, ou répondez AIDE et on vous guide pas à pas. "
                  "Répondez STOP pour arrêter."),
         "button_label": "Commencer", "deeplink_path": "products",
         "deeplink_params": {"source": "whatsapp_bakery_products", "action": "create"}, "params": ["name"],
@@ -405,9 +414,9 @@ MARKETING_SCENARIOS = {
 # le repli pour toute autre langue ; le pays ne crée pas de modèle séparé,
 # sauf le fournisseur, limité au Sénégal et libellé en FCFA ci-dessus.
 TEMPLATE_VARIANTS_EN: Dict[str, Dict[str, str]] = {
-    "welcome": {"body": "Welcome to Stockman Pro. We help you create your products and manage your shop with precision. Tap Start to add your products, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
+    "welcome": {"body": "Hello {{1}}, welcome to Stockman. Your shop is ready. To get started, add your products however you like: paste a text list, import a CSV or Excel file, or bring over the data from your old software. Stockman prepares your catalogue, you check it, then you sell. Our team supports you until your first sale. Tap Start, or reply HELP if you need help. Reply STOP to stop.", "button_label": "Start"},
     "verification_reminder": {"body": "Hello {{1}}, your Stockman Pro account still needs verification. Tap Resume to finish it. We help you create your products and manage your shop with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Resume"},
-    "add_first_products": {"body": "Hello {{1}}, your Stockman Pro shop still has no products. We help you create your products and manage your shop with precision. Tap Start to add your best sellers, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
+    "add_first_products": {"body": "Hello {{1}}, your Stockman shop still has no products. Add them however you like: paste a text list, import a CSV or Excel file, or bring over the data from your old software. Stockman prepares your catalogue, you check it, then you sell. Tap Start, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
     "first_sale_reminder": {"body": "Hello {{1}}, your products are ready in Stockman Pro. Tap Till to record your first sale and see today's result. We help you manage your shop with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Till"},
     "first_sale_done": {"body": "Well done {{1}}, your first sale is recorded in Stockman Pro. Tap See my figures to follow your sales, stock and debts. Reply HELP if you have a question, STOP to stop.", "button_label": "See my figures"},
     "welcome_restaurant": {"body": "Welcome to Stockman Pro. We help you create your menu and manage your restaurant with precision. Tap Start to add your dishes and drinks, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
@@ -415,9 +424,9 @@ TEMPLATE_VARIANTS_EN: Dict[str, Dict[str, str]] = {
     "add_first_dishes": {"body": "Hello {{1}}, your Stockman Pro restaurant menu is still empty. We help you create your menu and manage your restaurant with precision. Tap Start to add your most requested dishes and drinks, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
     "first_order_reminder": {"body": "Hello {{1}}, your menu is ready in Stockman Pro. Tap Till to take your first order and see today's result. We help you manage your restaurant with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Till"},
     "first_order_done": {"body": "Well done {{1}}, your first order is recorded in Stockman Pro. Tap See my figures to follow your orders, service and today's result. Reply HELP if you have a question, STOP to stop.", "button_label": "See my figures"},
-    "welcome_bakery": {"body": "Welcome to Stockman Pro. We help you create your breads, pastries and cakes and manage your bakery with precision. Tap Start to add your products, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
+    "welcome_bakery": {"body": "Hello {{1}}, welcome to Stockman. Your bakery is ready. To get started, add your breads, pastries and cakes however you like: paste a text list, import a CSV or Excel file, or bring over the data from your old software. Stockman prepares your showcase, you check it, then you sell. Our team supports you until your first sale. Tap Start, or reply HELP if you need help. Reply STOP to stop.", "button_label": "Start"},
     "verification_reminder_bakery": {"body": "Hello {{1}}, your Stockman Pro account still needs verification. Tap Resume to finish it. We help you create your breads, pastries and cakes and manage your bakery with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Resume"},
-    "add_first_bakery_products": {"body": "Hello {{1}}, your Stockman Pro bakery still has no products. We help you create your breads, pastries and cakes and manage your bakery with precision. Tap Start to add your best sellers, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
+    "add_first_bakery_products": {"body": "Hello {{1}}, your Stockman bakery still has no products. Add your breads, pastries and cakes however you like: paste a text list, import a CSV or Excel file, or bring over the data from your old software. Stockman prepares your showcase, you check it, then you sell. Tap Start, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Start"},
     "first_bakery_sale_reminder": {"body": "Hello {{1}}, your breads, pastries and cakes are ready in Stockman Pro. Tap Till to record your first sale and see today's result. We help you manage your bakery with precision. Reply HELP if you are stuck, STOP to stop.", "button_label": "Till"},
     "first_bakery_sale_done": {"body": "Well done {{1}}, your first sale is recorded in Stockman Pro. Tap See my figures to follow your sales, stock and debts. Reply HELP if you have a question, STOP to stop.", "button_label": "See my figures"},
     "welcome_supplier": {"body": "Welcome to Stockman Pro. Sell your products to merchants: publish your catalogue with prices in FCFA, make it visible and receive their orders. Tap Publish my catalogue to start, or reply HELP and we will guide you step by step. Reply STOP to stop.", "button_label": "Publish my catalogue"},
@@ -490,7 +499,7 @@ MEDIA_MIME_TYPES: Dict[str, Dict[str, int]] = {
     },
     "sticker": {"image/webp": 500 * 1024},
 }
-TRANSCODABLE_AUDIO_MIME_TYPES = {"audio/webm", "audio/wav", "audio/x-wav"}
+TRANSCODABLE_AUDIO_MIME_TYPES = {"audio/webm", "video/webm", "audio/wav", "audio/x-wav", "audio/x-m4a"}
 MEDIA_EXTENSIONS = {
     "audio/aac": ".aac", "audio/amr": ".amr", "audio/mp4": ".m4a",
     "audio/mpeg": ".mp3", "audio/ogg": ".ogg", "audio/webm": ".webm",
@@ -1320,15 +1329,36 @@ class WhatsAppStockmanService:
     ) -> Tuple[bytes, str, str]:
         if mime_type not in TRANSCODABLE_AUDIO_MIME_TYPES:
             return content, filename, mime_type
-        process = await asyncio.create_subprocess_exec(
-            "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
-            "-vn", "-c:a", "libopus", "-b:a", "32k", "-f", "ogg", "pipe:1",
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        converted, stderr = await process.communicate(content)
+        import tempfile
+        from pathlib import Path
+
+        ext = MEDIA_EXTENSIONS.get(mime_type) or (Path(filename).suffix if filename else "") or ".webm"
+        with tempfile.TemporaryDirectory(prefix="wa_audio_") as tmpdir:
+            src_path = str(Path(tmpdir) / f"input{ext}")
+            dst_path = str(Path(tmpdir) / "note-vocale.ogg")
+            Path(src_path).write_bytes(content)
+            try:
+                process = await asyncio.create_subprocess_exec(
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-i", src_path,
+                    "-vn", "-ac", "1", "-ar", "16000", "-c:a", "libopus", "-b:a", "32k",
+                    "-f", "ogg", dst_path,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                )
+            except FileNotFoundError:
+                logger.error("WhatsApp outbound audio conversion failed: ffmpeg binary not found")
+                raise ValueError(
+                    "Conversion du vocal indisponible sur le serveur (ffmpeg absent)."
+                )
+            _, stderr = await process.communicate()
+            converted = Path(dst_path).read_bytes() if Path(dst_path).exists() else b""
         if process.returncode != 0 or not converted or len(converted) > MAX_MEDIA_BYTES:
+            err_text = (stderr or b"").decode("utf-8", errors="ignore").strip()[:300]
+            logger.warning(
+                "WhatsApp outbound audio ffmpeg failed rc=%s mime=%s size=%s stderr=%s",
+                process.returncode, mime_type, len(content), err_text,
+            )
             raise ValueError(
                 "Conversion du vocal impossible. Envoyez un audio OGG, MP3, M4A, AAC ou AMR."
             )
