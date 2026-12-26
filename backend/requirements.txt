@@ -17,3 +17,6 @@ Pillow
 reportlab
 redis[hiredis]
 openpyxl
+factur-x
+lxml
+pypdf

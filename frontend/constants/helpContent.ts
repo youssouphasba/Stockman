@@ -124,6 +124,7 @@ export const HELP_MODULES: HelpModule[] = [
       { icon: 'calculator-outline', title: 'help.modules.pos.f9.t', description: "help.modules.pos.f9.d" },
       { icon: 'share-outline', title: 'help.modules.pos.f10.t', description: "help.modules.pos.f10.d" },
       { icon: 'time-outline', title: 'pos.checkout_loading_help_title', description: 'pos.checkout_loading_help_description' },
+      { icon: 'scale-outline', title: 'help_content.pos.f_scale.t', description: 'help_content.pos.f_scale.d' },
     ],
   },
   {
@@ -210,6 +211,8 @@ export const HELP_MODULES: HelpModule[] = [
       { icon: 'albums-outline', title: 'help_content.accounting.f1.t', description: 'help_content.accounting.f1.d' },
       { icon: 'git-branch-outline', title: 'help_content.accounting.f2.t', description: 'help_content.accounting.f2.d' },
       { icon: 'shield-checkmark-outline', title: 'help_content.accounting.f3.t', description: 'help_content.accounting.f3.d' },
+      { icon: 'file-tray-full-outline', title: 'help_content.accounting.f4.t', description: 'help_content.accounting.f4.d' },
+      { icon: 'document-attach-outline', title: 'help_content.accounting.f5.t', description: 'help_content.accounting.f5.d' },
     ],
   },
   {

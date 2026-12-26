@@ -7223,6 +7223,14 @@
       "f3": {
         "t": "Sales Register",
         "d": "At the bottom of the screen (retail stores): every sale and cancellation is recorded tamper-proof, sequentially numbered, and chained. Completed days, months, and years are closed automatically; Verify Integrity checks the register and Archive downloads a closed period."
+      },
+      "f4": {
+        "t": "FEC & SYSCOHADA accounting exports",
+        "d": "Download strictly balanced double-entry journals (Debit = Credit) as French DGFiP FEC (18 columns) or SYSCOHADA Revised (3-sheet Excel workbook or CSV for West/Central Africa). Training tickets and cancelled debt payments are excluded automatically."
+      },
+      "f5": {
+        "t": "Factur-X hybrid e-invoicing (EN 16931)",
+        "d": "Download any synced invoice or credit note as Factur-X (PDF/A-3 with XSD-validated EN 16931 factur-x.xml embedded). A readiness check flags recommended B2B fields to fill in without fabricating data."
       }
     },
     "alerts": {
@@ -7318,6 +7326,12 @@
       "f4": {
         "t": "AI Features by Plan",
         "d": "Some AI features depend on your subscription plan. The daily summary is limited to once per day, while features such as anomaly detection, price suggestions, and description generation depend on your active plan."
+      }
+    },
+    "pos": {
+      "f_scale": {
+        "t": "Weight/price scale barcodes (EAN-13) & scanner gun mode",
+        "d": "Scan weight or price labels printed by scales (prefixes 20–29) to add items directly to the cart without manual input. Scanner gun mode supports USB and Bluetooth readers without popping up the on-screen keyboard on Android."
       }
     }
   },

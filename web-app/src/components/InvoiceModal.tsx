@@ -1,12 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, Printer, Share2 } from 'lucide-react';
+import { Download, Printer, Share2, FileCheck2, FileCode2, AlertTriangle } from 'lucide-react';
 import jsPDF from 'jspdf/dist/jspdf.es.min.js';
 import autoTable from 'jspdf-autotable';
 import Modal from './Modal';
-import type { CustomerInvoice } from '../services/api';
+import { accounting as accountingApi, type CustomerInvoice } from '../services/api';
 
 interface InvoiceModalProps {
     isOpen: boolean;
@@ -21,10 +21,38 @@ function formatMoney(value: number, currency?: string) {
 
 export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalProps) {
     const { t } = useTranslation();
+    const [readiness, setReadiness] = useState<any>(null);
+    const [fxLoading, setFxLoading] = useState<'pdf' | 'xml' | null>(null);
+    const [fxError, setFxError] = useState('');
+
+    useEffect(() => {
+        if (!isOpen || !invoice?.invoice_id || (invoice as any).offline_pending) {
+            setReadiness(null);
+            setFxError('');
+            return;
+        }
+        let cancelled = false;
+        accountingApi.getFacturxReadiness(invoice.invoice_id)
+            .then((res) => { if (!cancelled) setReadiness(res); })
+            .catch(() => { if (!cancelled) setReadiness(null); });
+        return () => { cancelled = true; };
+    }, [isOpen, invoice]);
 
     if (!invoice) {
         return null;
     }
+
+    const handleDownloadFacturx = async (format: 'pdf' | 'xml') => {
+        setFxLoading(format);
+        setFxError('');
+        try {
+            await accountingApi.downloadFacturx(invoice.invoice_id, format);
+        } catch (err: any) {
+            setFxError(err?.message || `Impossible de générer le fichier Factur-X (${format.toUpperCase()}).`);
+        } finally {
+            setFxLoading(null);
+        }
+    };
     const resolvedBusinessName = invoice.business_name || t('invoice.business_name_not_configured', { defaultValue: "Nom de l'établissement à configurer" });
 
     const handlePrint = () => {
@@ -134,7 +162,15 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                 <div className="bg-white text-slate-900 p-8 rounded-2xl shadow-inner invoice-print-area">
                     <div className="flex items-start justify-between border-b border-slate-200 pb-6 mb-6">
                         <div>
-                            <p className="text-xs font-black uppercase tracking-[0.25em] text-slate-400 mb-2">{invoice.invoice_label || 'Facture'}</p>
+                            <div className="mb-2 flex flex-wrap items-center gap-2">
+                                <p className="text-xs font-black uppercase tracking-[0.25em] text-slate-400">{invoice.invoice_label || 'Facture'}</p>
+                                {!(invoice as any).offline_pending && (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-700">
+                                        <FileCheck2 size={11} />
+                                        Factur-X EN 16931
+                                    </span>
+                                )}
+                            </div>
                             <h2 className="text-3xl font-black tracking-tight">{resolvedBusinessName}</h2>
                             {invoice.business_address && (
                                 <p className="text-sm text-slate-500 mt-2 max-w-md">{invoice.business_address}</p>
@@ -221,20 +257,58 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                     )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 mt-8 no-print">
+                {Array.isArray(readiness?.warnings) && readiness.warnings.length > 0 && (
+                    <div className="mt-4 space-y-1 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-100 no-print">
+                        <p className="flex items-center gap-1.5 font-bold text-amber-200">
+                            <AlertTriangle size={14} /> Points à compléter pour une transmission B2B optimale :
+                        </p>
+                        {readiness.warnings.map((w: string, i: number) => (
+                            <p key={i} className="pl-5 text-amber-100/90">• {w}</p>
+                        ))}
+                    </div>
+                )}
+                {fxError && (
+                    <div className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200 no-print">
+                        {fxError}
+                    </div>
+                )}
+
+                <div className="mt-6 flex flex-wrap gap-2.5 no-print">
+                    {!(invoice as any).offline_pending && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => void handleDownloadFacturx('pdf')}
+                                disabled={fxLoading !== null}
+                                className="flex-1 min-w-[180px] btn-primary py-3 px-4 rounded-xl font-black flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                            >
+                                <FileCheck2 size={18} />
+                                {fxLoading === 'pdf' ? 'Génération…' : 'Factur-X (PDF/A-3)'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => void handleDownloadFacturx('xml')}
+                                disabled={fxLoading !== null}
+                                className="bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                            >
+                                <FileCode2 size={18} />
+                                {fxLoading === 'xml' ? 'XML…' : 'XML CII'}
+                            </button>
+                        </>
+                    )}
                     <button
                         onClick={handlePrint}
-                        className="bg-white/5 hover:bg-white/10 text-white border border-white/10 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
+                        className="bg-white/5 hover:bg-white/10 text-white border border-white/10 py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
                     >
                         <Printer size={18} />
                         {t('common.print', { defaultValue: 'Imprimer' })}
                     </button>
                     <button
                         onClick={handleDownload}
-                        className="bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
+                        className="bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
                     >
                         <Download size={18} />
-                        PDF
+                        PDF simple
                     </button>
                     <button
                         onClick={() => {
@@ -245,7 +319,7 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                                 }).catch(() => { });
                             }
                         }}
-                        className="bg-white/5 hover:bg-white/10 text-white border border-white/10 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
+                        className="bg-white/5 hover:bg-white/10 text-white border border-white/10 py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
                     >
                         <Share2 size={18} />
                         {t('common.share', { defaultValue: 'Partager' })}

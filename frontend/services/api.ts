@@ -2963,6 +2963,8 @@ export type Store = {
   tax_enabled?: boolean;
   tax_rate?: number;
   tax_mode?: 'ttc' | 'ht';
+  scale_barcode_config?: any;
+  accounting_export_config?: any;
 };
 
 export type StoreCreate = {
@@ -3640,6 +3642,17 @@ export const accounting = {
   // Avoir relié à la facture d'origine ; sans lignes, avoir total sur le reste.
   createCreditNote: (invoiceId: string, data: { reason?: string; items?: { line_index: number; quantity: number }[] }) =>
     request<CustomerInvoice>(`/invoices/${invoiceId}/credit-note`, { method: 'POST', body: data }),
+  getExportPreview: (standard?: 'fec' | 'syscohada', days?: number, startDate?: string, endDate?: string, storeId?: string) => {
+    const qs = new URLSearchParams();
+    if (standard) qs.set('standard', standard);
+    if (typeof days === 'number') qs.set('days', String(days));
+    if (startDate) qs.set('start_date', startDate);
+    if (endDate) qs.set('end_date', endDate);
+    if (storeId) qs.set('store_id', storeId);
+    return request<any>(`/accounting/exports/preview?${qs.toString()}`);
+  },
+  getFacturxReadiness: (invoiceId: string) =>
+    request<any>(`/invoices/${encodeURIComponent(invoiceId)}/facturx/check`),
 };
 
 export const expenses = {
@@ -4128,6 +4141,8 @@ export type UserSettings = {
   tax_enabled?: boolean;
   tax_rate?: number;
   tax_mode?: string; // "ttc" | "ht"
+  scale_barcode_config?: any;
+  accounting_export_config?: any;
   receipt_business_name?: string;
   receipt_footer?: string;
   invoice_business_name?: string;

@@ -5,6 +5,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDateFormatter } from '../hooks/useDateFormatter';
 import FiscalLedgerCard from './FiscalLedgerCard';
+import AccountingExportsCard from './AccountingExportsCard';
 import {
     TrendingUp,
     TrendingDown,
@@ -762,6 +763,13 @@ export default function Accounting() {
         }, 100);
     };
 
+    const handleScrollToExports = () => {
+        setWorkspaceTab('operations');
+        setTimeout(() => {
+            document.getElementById('accounting-exports-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+    };
+
     const handleOpenFreeInvoice = () => {
         const baselineItems = [{ description: '', quantity: '1', unit_price: '', tax_rate: '0' }];
         setFreeInvCustomerName('');
@@ -1106,7 +1114,7 @@ export default function Accounting() {
             details: [
                 { label: t('guide.accounting.btn_report', "Rapport mensuel IA"), description: t('guide.accounting.btn_report_desc', "Génère, sur clic, un rapport mensuel complet et rédigé à partir des données de la période. Il sert à relire la performance, les risques et les actions prioritaires."), type: 'button' },
                 { label: t('guide.accounting.btn_analysis', "Diagnostic IA"), description: t('guide.accounting.btn_analysis_desc', "Lance, sur clic, une lecture rapide du P&L de la période. Il s'agit d'un diagnostic court et actionnable, distinct du rapport mensuel complet."), type: 'button' },
-                { label: t('guide.accounting.btn_export', "Exporter XLS / PDF"), description: t('guide.accounting.btn_export_desc', "Exporte les données comptables de la période en tableur ou en rapport PDF pour archivage et contrôle."), type: 'button' },
+                { label: t('guide.accounting.btn_export', "Exports FEC / SYSCOHADA & Factur-X"), description: t('guide.accounting.btn_export_desc', "Téléchargez vos écritures équilibrées au format FEC (DGFiP France, 18 colonnes) ou SYSCOHADA Révisé (Excel 3 onglets / CSV), ainsi que vos factures hybrides Factur-X (PDF/A-3 + XML EN 16931)."), type: 'button' },
             ],
         },
         {
@@ -1263,6 +1271,13 @@ export default function Accounting() {
                                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-200 hover:bg-white/10 transition disabled:opacity-40"
                                 >
                                     <FileText size={16} className="text-primary" /> Rapports PDF / Excel
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => { setShowReportsMenu(false); handleScrollToExports(); }}
+                                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-emerald-300 hover:bg-emerald-500/15 hover:text-white transition"
+                                >
+                                    <Download size={16} /> Exports FEC / SYSCOHADA
                                 </button>
                                 <button
                                     type="button"
@@ -2429,6 +2444,14 @@ export default function Accounting() {
                             )}
                         </div>
                     </div>
+
+                    <AccountingExportsCard
+                        formatCurrency={formatCurrency}
+                        days={activeRange.daysCount}
+                        startDate={activeRange.startDate}
+                        endDate={activeRange.endDate}
+                        storeId={currentUser?.active_store_id}
+                    />
 
                     <FiscalLedgerCard formatCurrency={formatCurrency} storeId={currentUser?.active_store_id} />
                 </div>

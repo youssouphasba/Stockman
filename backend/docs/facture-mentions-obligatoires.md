@@ -23,5 +23,12 @@ crée aucun numéro : un champ vide n'apparaît pas sur la facture.
 Sur une facture libre, l'adresse du client, son identifiant professionnel
 (SIREN en France, NINEA au Sénégal, TVA intracommunautaire en zone euro),
 le bon de commande et l'échéance peuvent être renseignés. Un avoir se crée
-comme facture libre en indiquant le numéro de la facture d'origine
-(champ API `original_invoice_number`).
+depuis la facture d'origine en citant son numéro et sa date.
+
+## Export hybride Factur-X (PDF/A-3 + XML EN 16931)
+
+Depuis le web (*Factur-X (PDF/A-3)* et *XML CII*) et depuis l'application mobile
+(bouton vert sur chaque facture synchronisée), toute facture ou avoir peut être
+téléchargé au format hybride **Factur-X EN 16931** contenant le fichier structuré
+`factur-x.xml` validé par schéma XSD. Un contrôle préalable signale les champs
+recommandés éventuellement absents sans inventer de données.

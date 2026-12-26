@@ -53,6 +53,7 @@ import { isStarterShopkeeper } from '../../utils/accountRouting';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTheme } from '../../contexts/ThemeContext';
 import FiscalLedgerPanel from '../../components/FiscalLedgerPanel';
+import AccountingExportsPanel from '../../components/AccountingExportsPanel';
 import RestaurantZClosureCard from '../../components/RestaurantZClosureCard';
 import { RESTAURANT_EXPENSE_CATEGORIES } from '../../../shared/restaurant';
 import { useDrawer } from '../../contexts/DrawerContext';
@@ -628,6 +629,45 @@ function AccountingWorkspace() {
         } catch (error) {
             console.error(error);
             Alert.alert(t('common.error'), t('accounting.invoice_open_error', { defaultValue: "Impossible d'ouvrir la facture." }));
+        }
+    };
+
+    const handleDownloadFacturx = async (invoice: CustomerInvoice) => {
+        const token = await getToken();
+        if (!token) return;
+        const safeNum = (invoice.invoice_number || invoice.invoice_id).replace(/[^A-Za-z0-9._-]+/g, '_');
+        const filename = `${safeNum}_facturx.pdf`;
+        const url = `${API_URL}/api/invoices/${encodeURIComponent(invoice.invoice_id)}/facturx?format=pdf`;
+        setInvoiceBusyId(invoice.invoice_id);
+        try {
+            if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+                if (!res.ok) throw new Error('facturx failed');
+                const blob = await res.blob();
+                const objUrl = window.URL.createObjectURL(blob);
+                const anchor = document.createElement('a');
+                anchor.href = objUrl;
+                anchor.download = filename;
+                anchor.click();
+                window.URL.revokeObjectURL(objUrl);
+                return;
+            }
+            const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+            if (!baseDir) throw new Error('filesystem unavailable');
+            const fileUri = `${baseDir}${filename}`;
+            const dl = await FileSystem.downloadAsync(url, fileUri, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (dl.status !== 200) throw new Error('facturx failed');
+            if (await Sharing.isAvailableAsync()) {
+                await Sharing.shareAsync(dl.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
+            } else {
+                Alert.alert('Factur-X prêt', `Fichier enregistré : ${filename}`);
+            }
+        } catch {
+            Alert.alert(t('common.error'), "Impossible de générer le PDF Factur-X (EN 16931) pour cette facture.");
+        } finally {
+            setInvoiceBusyId(null);
         }
     };
 
@@ -2267,9 +2307,24 @@ function AccountingWorkspace() {
                                                     <TouchableOpacity
                                                         style={styles.receiptBtn}
                                                         onPress={() => handleOpenStoredInvoice(invoice.invoice_id, invoice)}
+                                                        accessibilityLabel={`Ouvrir PDF de ${invoice.invoice_number}`}
                                                     >
                                                         <Ionicons name="document-text-outline" size={16} color={colors.primary} />
                                                     </TouchableOpacity>
+                                                    {!(invoice as any).offline_pending && (
+                                                        <TouchableOpacity
+                                                            style={[styles.receiptBtn, { backgroundColor: '#10b98122', borderColor: '#10b98144' }]}
+                                                            disabled={invoiceBusyId === invoice.invoice_id}
+                                                            onPress={() => void handleDownloadFacturx(invoice)}
+                                                            accessibilityLabel={`Télécharger Factur-X pour ${invoice.invoice_number}`}
+                                                        >
+                                                            {invoiceBusyId === invoice.invoice_id ? (
+                                                                <ActivityIndicator size="small" color="#10b981" />
+                                                            ) : (
+                                                                <Ionicons name="shield-checkmark-outline" size={16} color="#10b981" />
+                                                            )}
+                                                        </TouchableOpacity>
+                                                    )}
                                                     {invoice.document_type !== 'credit_note' && invoice.status !== 'credited' && !(invoice as any).offline_pending && (
                                                         <TouchableOpacity
                                                             style={styles.receiptBtn}
@@ -2286,6 +2341,14 @@ function AccountingWorkspace() {
                                 </View>
                             )}
                         </View>
+
+                        <AccountingExportsPanel
+                            formatCurrency={formatCurrency}
+                            days={reportDays}
+                            startDate={reportStart}
+                            endDate={reportEnd}
+                            storeId={currentStore?.store_id}
+                        />
 
                         <FiscalLedgerPanel formatCurrency={formatCurrency} storeId={currentStore?.store_id} />
 

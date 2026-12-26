@@ -107,6 +107,9 @@ import ai_connector
 import admin_product_insights
 import ai_health
 import fiscal_ledger
+import scale_barcode
+import accounting_exports
+import facturx_service
 import data_migration
 from ecommerce_theme_service import LEGACY_SETTINGS_TO_THEME, EcommerceThemeService, theme_error_response
 import studio_preview_products
@@ -1895,6 +1898,8 @@ class Store(BaseModel):
     tax_enabled: Optional[bool] = None
     tax_rate: Optional[float] = None
     tax_mode: Optional[str] = None
+    scale_barcode_config: Optional[Dict[str, Any]] = None
+    accounting_export_config: Optional[Dict[str, Any]] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class StoreCreate(BaseModel):
@@ -1940,6 +1945,8 @@ class StoreUpdate(BaseModel):
     tax_enabled: Optional[bool] = None
     tax_rate: Optional[float] = None
     tax_mode: Optional[str] = None
+    scale_barcode_config: Optional[Dict[str, Any]] = None
+    accounting_export_config: Optional[Dict[str, Any]] = None
 
 
 class EcommerceSiteInfo(BaseModel):
@@ -5865,6 +5872,8 @@ class UserSettings(BaseModel):
     tax_enabled: bool = False
     tax_rate: float = 0.0  # ex: 18.0 pour 18%
     tax_mode: str = "ttc"  # "ttc" = prix saisis TTC, "ht" = prix saisis HT
+    scale_barcode_config: Optional[Dict[str, Any]] = None
+    accounting_export_config: Optional[Dict[str, Any]] = None
     # Personnalisation reçu
     receipt_business_name: Optional[str] = None
     receipt_footer: Optional[str] = None
@@ -36474,6 +36483,73 @@ async def get_customer_invoice(
     return CustomerInvoice(**doc)
 
 
+@api_router.get("/invoices/{invoice_id}/facturx/check")
+async def check_invoice_facturx_readiness(
+    invoice_id: str,
+    user: User = Depends(require_permission("accounting", "read")),
+):
+    owner_id = get_owner_id(user)
+    doc = await db.customer_invoices.find_one({"invoice_id": invoice_id, "user_id": owner_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Facture introuvable")
+    ensure_scoped_document_access(user, doc, detail="Acces refuse pour cette facture")
+    profile = await _load_document_profile_for_store(user, doc.get("store_id") or None)
+    customer_doc = None
+    if doc.get("customer_id"):
+        customer_doc = await db.customers.find_one({"customer_id": doc["customer_id"], "user_id": owner_id}, {"_id": 0})
+    return facturx_service.assess_facturx_readiness(doc, profile, customer_doc)
+
+
+@api_router.get("/invoices/{invoice_id}/facturx")
+async def download_invoice_facturx(
+    invoice_id: str,
+    format: str = Query("pdf"),
+    user: User = Depends(require_permission("accounting", "read")),
+):
+    owner_id = get_owner_id(user)
+    doc = await db.customer_invoices.find_one({"invoice_id": invoice_id, "user_id": owner_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Facture introuvable")
+    ensure_scoped_document_access(user, doc, detail="Acces refuse pour cette facture")
+    profile = await _load_document_profile_for_store(user, doc.get("store_id") or None)
+    customer_doc = None
+    if doc.get("customer_id"):
+        customer_doc = await db.customers.find_one({"customer_id": doc["customer_id"], "user_id": owner_id}, {"_id": 0})
+
+    safe_num = re.sub(r"[^A-Za-z0-9._-]+", "_", str(doc.get("invoice_number") or invoice_id))
+    fmt = str(format or "pdf").strip().lower()
+    if fmt == "xml":
+        try:
+            xml_bytes = facturx_service.build_facturx_xml(doc, profile, customer_doc)
+        except Exception as exc:
+            logger.exception("Erreur génération XML Factur-X pour %s: %s", invoice_id, exc)
+            raise HTTPException(status_code=500, detail="Impossible de générer le fichier XML Factur-X pour cette facture.")
+        return Response(
+            content=xml_bytes,
+            media_type="application/xml; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{safe_num}_facturx.xml"',
+                "X-FacturX-Profile": "en16931",
+            },
+        )
+    if fmt != "pdf":
+        raise HTTPException(status_code=400, detail="Format invalide : utilisez pdf ou xml.")
+
+    try:
+        pdf_bytes, _xml_bytes, _readiness = facturx_service.generate_facturx_pdf(doc, profile, customer_doc)
+    except Exception as exc:
+        logger.exception("Erreur génération PDF/A-3 Factur-X pour %s: %s", invoice_id, exc)
+        raise HTTPException(status_code=500, detail="Impossible de générer le document Factur-X pour cette facture.")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_num}_facturx.pdf"',
+            "X-FacturX-Profile": "en16931",
+        },
+    )
+
+
 @api_router.post("/invoices/from-sale/{sale_id}", response_model=CustomerInvoice)
 async def create_customer_invoice_from_sale(
     sale_id: str,
@@ -37821,6 +37897,10 @@ async def update_settings(settings_update: dict, user: User = Depends(require_au
                 value = settings_update.pop(key)
                 if key == "store_notification_contacts":
                     value = normalize_notification_contacts(value)
+                elif key == "scale_barcode_config" and value is not None:
+                    value = scale_barcode.normalize_scale_barcode_config(value, currency=getattr(user, "currency", None))
+                elif key == "accounting_export_config" and value is not None:
+                    value = accounting_exports.normalize_accounting_export_config(value)
                 store_updates[key] = value
 
     if "simple_mode" in settings_update:
@@ -43381,6 +43461,260 @@ async def export_movements_csv(
         media_type="text/csv",
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
+
+
+async def _load_accounting_export_bundle(
+    user: User,
+    *,
+    days: Optional[int],
+    start_date: Optional[str],
+    end_date: Optional[str],
+    store_id: Optional[str],
+    standard: Optional[str],
+) -> Dict[str, Any]:
+    owner_id = get_owner_id(user)
+    effective_store_id = store_id or getattr(user, "active_store_id", None) or None
+    if effective_store_id:
+        ensure_user_store_access(user, effective_store_id)
+    date_range = _parse_optional_range(days=days, start_date=start_date, end_date=end_date)
+    start_dt = date_range["start"]
+    end_dt = date_range["end"]
+
+    profile = await _load_document_profile_for_store(user, effective_store_id)
+    store_doc = None
+    if effective_store_id:
+        store_doc = await db.stores.find_one({"store_id": effective_store_id, "user_id": owner_id}, {"_id": 0})
+    country_code = str(profile.get("invoice_country_code") or getattr(user, "country_code", None) or "SN").strip().upper()
+    currency = str(profile.get("currency") or (store_doc or {}).get("currency") or getattr(user, "currency", None) or "XOF").strip().upper()
+    recommended = accounting_exports.recommended_standard_for_country(country_code)
+    norm_std = accounting_exports.normalize_standard(standard, country_code=country_code)
+    export_cfg = (store_doc or {}).get("accounting_export_config")
+
+    sale_query = apply_store_scope(
+        {
+            "user_id": owner_id,
+            "is_training": {"$ne": True},
+            "created_at": {"$gte": start_dt, "$lte": end_dt},
+        },
+        user,
+        effective_store_id,
+    )
+    sales = await db.sales.find(sale_query, {"_id": 0}).sort("created_at", 1).to_list(10000)
+
+    pay_query = apply_store_scope(
+        {
+            "user_id": owner_id,
+            "status": {"$ne": "cancelled"},
+            "created_at": {"$gte": start_dt, "$lte": end_dt},
+        },
+        user,
+        effective_store_id,
+    )
+    customer_payments = await db.customer_payments.find(pay_query, {"_id": 0}).sort("created_at", 1).to_list(10000)
+
+    exp_query = apply_store_scope(
+        {
+            "user_id": owner_id,
+            "created_at": {"$gte": start_dt, "$lte": end_dt},
+        },
+        user,
+        effective_store_id,
+    )
+    expenses_docs = await db.expenses.find(exp_query, {"_id": 0}).sort("created_at", 1).to_list(10000)
+
+    sp_raw = await db.supplier_order_payments.find(
+        {
+            "merchant_user_id": owner_id,
+            "kind": "payment",
+            "paid_at": {"$gte": start_dt, "$lte": end_dt},
+        },
+        {"_id": 0},
+    ).sort("paid_at", 1).to_list(5000)
+
+    paid_order_ids = list({entry.get("order_id") for entry in sp_raw if entry.get("order_id")})
+    paid_orders = await db.orders.find(
+        {"order_id": {"$in": paid_order_ids}, "user_id": owner_id},
+        {"_id": 0, "order_id": 1, "supplier_id": 1, "store_id": 1},
+    ).to_list(2000) if paid_order_ids else []
+    order_map = {o["order_id"]: o for o in paid_orders}
+    fiche_ids = list({o.get("supplier_id") for o in paid_orders if o.get("supplier_id")})
+    fiches = await db.suppliers.find(
+        {"supplier_id": {"$in": fiche_ids}, "user_id": owner_id},
+        {"_id": 0, "supplier_id": 1, "name": 1},
+    ).to_list(2000) if fiche_ids else []
+    fiche_name = {f["supplier_id"]: f.get("name") for f in fiches}
+
+    supplier_payments: List[Dict[str, Any]] = []
+    for sp in sp_raw:
+        order_info = order_map.get(sp.get("order_id"), {})
+        sp_store = sp.get("store_id") or order_info.get("store_id")
+        if effective_store_id and sp_store and sp_store != effective_store_id:
+            continue
+        enriched = dict(sp)
+        enriched["supplier_name"] = fiche_name.get(order_info.get("supplier_id")) or "Fournisseur"
+        supplier_payments.append(enriched)
+
+    cust_ids = list({
+        doc.get("customer_id")
+        for doc in (*sales, *customer_payments)
+        if doc.get("customer_id")
+    })
+    customers = await db.customers.find(
+        {"customer_id": {"$in": cust_ids}, "user_id": owner_id},
+        {"_id": 0, "customer_id": 1, "name": 1},
+    ).to_list(5000) if cust_ids else []
+    customer_names = {c["customer_id"]: str(c.get("name") or "") for c in customers}
+
+    entries = accounting_exports.build_journal_entries(
+        standard=norm_std,
+        currency=currency,
+        sales=sales,
+        customer_payments=customer_payments,
+        expenses=expenses_docs,
+        supplier_payments=supplier_payments,
+        export_config=export_cfg,
+        customer_names=customer_names,
+    )
+    check = accounting_exports.validate_entries_balance(entries)
+    warnings = accounting_exports.build_export_warnings(standard=norm_std, profile=profile, check=check)
+    end_tag = end_dt.strftime("%Y%m%d")
+    start_tag = start_dt.strftime("%Y%m%d")
+    return {
+        "standard": norm_std,
+        "recommended_standard": recommended,
+        "country_code": country_code,
+        "currency": currency,
+        "period_start": start_dt,
+        "period_end": end_dt,
+        "profile": profile,
+        "entries": entries,
+        "check": check,
+        "warnings": warnings,
+        "accounts": accounting_exports.resolve_accounts(norm_std, export_cfg),
+        "export_config": accounting_exports.normalize_accounting_export_config(export_cfg),
+        "filename_fec": accounting_exports.build_fec_filename(profile, end_dt),
+        "filename_syscohada_xlsx": f"SYSCOHADA_{start_tag}_{end_tag}.xlsx",
+        "filename_syscohada_csv": f"SYSCOHADA_{start_tag}_{end_tag}.csv",
+    }
+
+
+@api_router.get("/accounting/exports/preview")
+async def preview_accounting_export(
+    standard: Optional[str] = Query(None),
+    days: Optional[int] = Query(30),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    store_id: Optional[str] = Query(None),
+    user: User = Depends(require_permission("accounting", "read")),
+):
+    bundle = await _load_accounting_export_bundle(
+        user,
+        days=days,
+        start_date=start_date,
+        end_date=end_date,
+        store_id=store_id,
+        standard=standard,
+    )
+    check = bundle["check"]
+    return {
+        "standard": bundle["standard"],
+        "recommended_standard": bundle["recommended_standard"],
+        "country_code": bundle["country_code"],
+        "currency": bundle["currency"],
+        "period_start": bundle["period_start"].isoformat(),
+        "period_end": bundle["period_end"].isoformat(),
+        "entries_count": check["entries_count"],
+        "lines_count": check["lines_count"],
+        "total_debit": check["total_debit"],
+        "total_credit": check["total_credit"],
+        "balanced": check["balanced"],
+        "journal_summary": check["journal_summary"],
+        "warnings": bundle["warnings"],
+        "accounts": bundle["accounts"],
+        "export_config": bundle["export_config"],
+        "filename_fec": bundle["filename_fec"],
+        "filename_syscohada_xlsx": bundle["filename_syscohada_xlsx"],
+        "filename_syscohada_csv": bundle["filename_syscohada_csv"],
+    }
+
+
+@api_router.get("/accounting/exports/fec")
+async def export_accounting_fec(
+    days: Optional[int] = Query(30),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    store_id: Optional[str] = Query(None),
+    user: User = Depends(require_permission("accounting", "read")),
+):
+    bundle = await _load_accounting_export_bundle(
+        user,
+        days=days,
+        start_date=start_date,
+        end_date=end_date,
+        store_id=store_id,
+        standard="fec",
+    )
+    payload = accounting_exports.render_fec_tsv(bundle["entries"])
+    validation = accounting_exports.validate_fec_bytes(payload)
+    return Response(
+        content=payload,
+        media_type="text/plain; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{bundle["filename_fec"]}"',
+            "X-Accounting-Balanced": "true" if validation["balanced"] else "false",
+            "X-Accounting-Lines": str(validation["lines_count"]),
+        },
+    )
+
+
+@api_router.get("/accounting/exports/syscohada")
+async def export_accounting_syscohada(
+    format: str = Query("xlsx"),
+    days: Optional[int] = Query(30),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    store_id: Optional[str] = Query(None),
+    user: User = Depends(require_permission("accounting", "read")),
+):
+    bundle = await _load_accounting_export_bundle(
+        user,
+        days=days,
+        start_date=start_date,
+        end_date=end_date,
+        store_id=store_id,
+        standard="syscohada",
+    )
+    fmt = str(format or "xlsx").strip().lower()
+    if fmt == "csv":
+        payload = accounting_exports.render_syscohada_csv(bundle["entries"])
+        return Response(
+            content=payload,
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{bundle["filename_syscohada_csv"]}"',
+                "X-Accounting-Balanced": "true" if bundle["check"]["balanced"] else "false",
+            },
+        )
+    if fmt != "xlsx":
+        raise HTTPException(status_code=400, detail="Format invalide : utilisez xlsx ou csv.")
+
+    payload = accounting_exports.render_syscohada_xlsx(
+        bundle["entries"],
+        profile=bundle["profile"],
+        currency=bundle["currency"],
+        period_start=bundle["period_start"],
+        period_end=bundle["period_end"],
+        standard="syscohada",
+    )
+    return Response(
+        content=payload,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f'attachment; filename="{bundle["filename_syscohada_xlsx"]}"',
+            "X-Accounting-Balanced": "true" if bundle["check"]["balanced"] else "false",
+        },
+    )
+
 
 @api_router.get("/export/accounting/csv")
 async def export_accounting_csv(

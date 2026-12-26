@@ -53,6 +53,7 @@ import ShippingPromotionsPanel from './ShippingPromotionsPanel';
 import MarketingSettingsPanel from './MarketingSettingsPanel';
 import CustomerAccountsPanel from './CustomerAccountsPanel';
 import CollectionsPoliciesPanel from './CollectionsPoliciesPanel';
+import ScaleBarcodeSettingsCard from './ScaleBarcodeSettingsCard';
 import InvoiceLegalFields from './InvoiceLegalFields';
 import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../utils/invoiceLegal';
 import RestaurantServiceSettingsPanel from './RestaurantServiceSettingsPanel';
@@ -857,6 +858,13 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 {savingKey === 'taxes' ? t('settings_workspace.actions.saving') : t('settings_workspace.documents.tax.submit')}
                             </button>
                         </div>
+
+                        <ScaleBarcodeSettingsCard
+                            initialConfig={settings?.scale_barcode_config}
+                            currency={currency || user?.currency}
+                            onSaved={syncFromSettings}
+                            onFeedback={(tone, message) => setBanner({ tone, message })}
+                        />
 
                         <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
                             <p className="text-sm font-black text-white">{t('settings_workspace.documents.terminals.title')}</p>

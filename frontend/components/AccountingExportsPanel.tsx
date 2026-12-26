@@ -1,0 +1,298 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Platform, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import { useTheme } from '../contexts/ThemeContext';
+import { accounting as accountingApi, API_URL, getToken } from '../services/api';
+
+type Standard = 'fec' | 'syscohada';
+
+export default function AccountingExportsPanel({
+  formatCurrency,
+  days,
+  startDate,
+  endDate,
+  storeId,
+}: {
+  formatCurrency: (value: number) => string;
+  days?: number;
+  startDate?: string;
+  endDate?: string;
+  storeId?: string;
+}) {
+  const { colors, glassStyle } = useTheme();
+  const [standard, setStandard] = useState<Standard | null>(null);
+  const [preview, setPreview] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState<string | null>(null);
+
+  const activeStandard: Standard = standard || (preview?.recommended_standard === 'fec' ? 'fec' : 'syscohada');
+
+  const loadPreview = useCallback(async (chosen?: Standard | null) => {
+    setLoading(true);
+    try {
+      const data = await accountingApi.getExportPreview(chosen || undefined, days, startDate, endDate, storeId);
+      setPreview(data);
+      if (!chosen && (data?.recommended_standard === 'fec' || data?.recommended_standard === 'syscohada')) {
+        setStandard(data.recommended_standard);
+      }
+    } catch {
+      // laisser l'état discret si hors ligne
+    } finally {
+      setLoading(false);
+    }
+  }, [days, endDate, startDate, storeId]);
+
+  useEffect(() => {
+    void loadPreview(standard);
+  }, [loadPreview, standard]);
+
+  const downloadAndShare = async (
+    endpoint: string,
+    filename: string,
+    mimeType: string,
+    uti: string,
+    tag: string,
+  ) => {
+    setDownloading(tag);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Session expirée');
+      const fullUrl = `${API_URL}/api${endpoint}`;
+
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        const res = await fetch(fullUrl, { headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) throw new Error('Export impossible');
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = filename;
+        anchor.click();
+        window.URL.revokeObjectURL(url);
+        return;
+      }
+
+      const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+      if (!baseDir) throw new Error('Stockage indisponible');
+      const fileUri = `${baseDir}${filename}`;
+      const result = await FileSystem.downloadAsync(fullUrl, fileUri, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (result.status !== 200) throw new Error('Export impossible');
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(result.uri, { mimeType, UTI: uti });
+      } else {
+        Alert.alert('Export prêt', `Fichier enregistré : ${filename}`);
+      }
+    } catch (err: any) {
+      Alert.alert('Erreur', err?.message || "Impossible de télécharger l'export comptable.");
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  const buildQs = (extra?: Record<string, string>) => {
+    const qs = new URLSearchParams();
+    if (extra) {
+      Object.entries(extra).forEach(([k, v]) => qs.set(k, v));
+    }
+    if (typeof days === 'number') qs.set('days', String(days));
+    if (startDate) qs.set('start_date', startDate);
+    if (endDate) qs.set('end_date', endDate);
+    if (storeId) qs.set('store_id', storeId);
+    return qs.toString();
+  };
+
+  return (
+    <View style={[glassStyle, { padding: 16, borderRadius: 16, marginBottom: 16 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+          <Ionicons name="file-tray-full-outline" size={20} color={colors.primary} />
+          <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800', flex: 1 }}>
+            Exports comptables normés
+          </Text>
+        </View>
+        {preview?.balanced != null && (
+          <View
+            style={{
+              paddingHorizontal: 8,
+              paddingVertical: 3,
+              borderRadius: 999,
+              backgroundColor: preview.balanced ? '#10b98122' : '#ef444422',
+              borderWidth: 1,
+              borderColor: preview.balanced ? '#10b98155' : '#ef444455',
+            }}
+          >
+            <Text style={{ color: preview.balanced ? '#10b981' : '#ef4444', fontSize: 10, fontWeight: '800' }}>
+              {preview.balanced ? 'Équilibré' : 'À vérifier'}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      <Text style={{ color: colors.textMuted, fontSize: 12, lineHeight: 17, marginBottom: 12 }}>
+        Écritures en partie double prêtes pour votre expert-comptable (mode formation et règlements annulés exclus).
+      </Text>
+
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+        {([
+          { id: 'fec', label: 'FEC (France)' },
+          { id: 'syscohada', label: 'SYSCOHADA' },
+        ] as const).map((opt) => {
+          const active = activeStandard === opt.id;
+          return (
+            <TouchableOpacity
+              key={opt.id}
+              onPress={() => setStandard(opt.id)}
+              style={{
+                flex: 1,
+                paddingVertical: 9,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: active ? colors.primary : colors.divider,
+                backgroundColor: active ? colors.primary + '22' : 'transparent',
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: active ? colors.primary : colors.textSecondary, fontSize: 12, fontWeight: '800' }}>
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {loading ? (
+        <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 10 }} />
+      ) : preview ? (
+        <>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+            <View style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.divider }}>
+              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>ÉCRITURES</Text>
+              <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800', marginTop: 2 }}>
+                {preview.entries_count ?? 0}
+              </Text>
+            </View>
+            <View style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.divider }}>
+              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700' }}>DÉBIT = CRÉDIT</Text>
+              <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800', marginTop: 2 }} numberOfLines={1}>
+                {formatCurrency(Number(preview.total_debit || 0))}
+              </Text>
+            </View>
+          </View>
+
+          {Array.isArray(preview.warnings) && preview.warnings.length > 0 && (
+            <View style={{ marginBottom: 10, padding: 10, borderRadius: 10, backgroundColor: '#f59e0b18', borderWidth: 1, borderColor: '#f59e0b44' }}>
+              {preview.warnings.map((w: string, idx: number) => (
+                <Text key={idx} style={{ color: '#fbbf24', fontSize: 11, lineHeight: 16 }}>
+                  • {w}
+                </Text>
+              ))}
+            </View>
+          )}
+        </>
+      ) : null}
+
+      {activeStandard === 'fec' ? (
+        <TouchableOpacity
+          disabled={downloading !== null}
+          onPress={() =>
+            void downloadAndShare(
+              `/accounting/exports/fec?${buildQs()}`,
+              preview?.filename_fec || 'FEC.txt',
+              'text/plain',
+              'public.plain-text',
+              'fec',
+            )
+          }
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            paddingVertical: 12,
+            borderRadius: 12,
+            backgroundColor: colors.primary,
+            opacity: downloading !== null ? 0.6 : 1,
+          }}
+        >
+          {downloading === 'fec' ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Ionicons name="download-outline" size={18} color="#fff" />
+          )}
+          <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>
+            Télécharger FEC (.txt)
+          </Text>
+        </TouchableOpacity>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TouchableOpacity
+            disabled={downloading !== null}
+            onPress={() =>
+              void downloadAndShare(
+                `/accounting/exports/syscohada?${buildQs({ format: 'xlsx' })}`,
+                preview?.filename_syscohada_xlsx || 'SYSCOHADA.xlsx',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'org.openxmlformats.spreadsheetml.sheet',
+                'xlsx',
+              )
+            }
+            style={{
+              flex: 1.4,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              paddingVertical: 12,
+              borderRadius: 12,
+              backgroundColor: colors.primary,
+              opacity: downloading !== null ? 0.6 : 1,
+            }}
+          >
+            {downloading === 'xlsx' ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Ionicons name="grid-outline" size={16} color="#fff" />
+            )}
+            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>Excel (.xlsx)</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            disabled={downloading !== null}
+            onPress={() =>
+              void downloadAndShare(
+                `/accounting/exports/syscohada?${buildQs({ format: 'csv' })}`,
+                preview?.filename_syscohada_csv || 'SYSCOHADA.csv',
+                'text/csv',
+                'public.comma-separated-values-text',
+                'csv',
+              )
+            }
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              paddingVertical: 12,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: colors.divider,
+              backgroundColor: colors.glass,
+              opacity: downloading !== null ? 0.6 : 1,
+            }}
+          >
+            {downloading === 'csv' ? (
+              <ActivityIndicator size="small" color={colors.text} />
+            ) : (
+              <Ionicons name="document-text-outline" size={16} color={colors.text} />
+            )}
+            <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800' }}>CSV</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+}

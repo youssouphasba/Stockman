@@ -20,6 +20,12 @@ import {
 import Constants from 'expo-constants';
 import DigitalReceiptModal from '../../components/DigitalReceiptModal';
 import { mergePosProductsOfflineState } from '../../services/offlineState';
+import {
+    findProductForScalePlu,
+    normalizeScaleBarcodeConfig,
+    parseScaleBarcode,
+    type ScaleBarcodeConfig,
+} from '../../utils/scaleBarcode';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -177,6 +183,17 @@ function POSWorkspace() {
     const [checkoutLoading, setCheckoutLoading] = useState(false);
     const [trainingMode, setTrainingMode] = useState(false);
     const [isScannerVisible, setIsScannerVisible] = useState(false);
+    const [gunMode, setGunMode] = useState(false);
+    const [gunInput, setGunInput] = useState('');
+    const [scaleBarcodeConfig, setScaleBarcodeConfig] = useState<ScaleBarcodeConfig>(() =>
+        normalizeScaleBarcodeConfig(null, user?.currency),
+    );
+    const [lastScanBanner, setLastScanBanner] = useState<{
+        tone: 'ok' | 'scale' | 'error';
+        title: string;
+        detail: string;
+    } | null>(null);
+    const scanBannerTimerRef = useRef<any>(null);
     const [continuousScan, setContinuousScan] = useState(false);
     const [showProductList, setShowProductList] = useState(!isMobile); // Hidden by default on mobile
     const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({});
@@ -458,6 +475,7 @@ function POSWorkspace() {
             setTaxEnabled(settings.tax_enabled ?? false);
             setTaxRate(settings.tax_rate ?? 0);
             setTaxMode(settings.tax_mode === 'ht' ? 'ht' : 'ttc');
+            setScaleBarcodeConfig(normalizeScaleBarcodeConfig(settings.scale_barcode_config, user?.currency));
             setTaxSettingsStatus('ready');
             return true;
         } catch {
@@ -1773,53 +1791,168 @@ function POSWorkspace() {
         setIsScannerVisible(true);
     };
 
+    const showScanBanner = (tone: 'ok' | 'scale' | 'error', title: string, detail: string) => {
+        setLastScanBanner({ tone, title, detail });
+        if (scanBannerTimerRef.current) clearTimeout(scanBannerTimerRef.current);
+        scanBannerTimerRef.current = setTimeout(() => setLastScanBanner(null), 4000);
+    };
+
+    const addScaleProductToCart = (product: Product, parsed: ReturnType<typeof parseScaleBarcode>, variant?: any) => {
+        if (!parsed) return;
+        const normalizedProduct = normalizeProductMeasurement(product);
+        const basePrice = variant ? variantSellingPrice(product, variant) : Number(product.selling_price || 0);
+        const availableStock = variant ? Number(variant.quantity || 0) : Number(product.quantity || 0);
+
+        if (parsed.mode === 'weight') {
+            try {
+                const targetUnit = parsed.unit === 'g' ? 'g' : 'kg';
+                const payload = buildSaleMeasurementPayload(normalizedProduct, parsed.value, targetUnit);
+                if (requiresFinishedStock(product) && payload.quantity > availableStock) {
+                    showScanBanner('error', product.name, `Stock insuffisant (${formatMeasurementQuantity(availableStock, normalizedProduct.pricing_unit)}).`);
+                    return;
+                }
+                const lineProduct: Product = { ...product, ...normalizedProduct, selling_price: basePrice, quantity: availableStock };
+                const labelPrice = Math.round(basePrice * payload.quantity * 100) / 100;
+                updateActiveSession((s) => ({
+                    ...s,
+                    cart: [...s.cart, {
+                        cartKey: `scale_${product.product_id}_${Date.now()}`,
+                        product: lineProduct,
+                        variant_id: variant?.variant_id || undefined,
+                        variant_name: variant?.name || undefined,
+                        variant_sku: variant?.sku || undefined,
+                        quantity: payload.quantity,
+                        sold_quantity_input: payload.sold_quantity_input,
+                        sold_unit: payload.sold_unit,
+                        measurement_type: payload.measurement_type,
+                        pricing_unit: payload.pricing_unit,
+                        item_notes: `Balance PLU ${parsed.plu}`,
+                        persisted: false,
+                    }],
+                }));
+                showScanBanner('scale', variant ? `${product.name} — ${variant.name}` : product.name, `${formatMeasurementQuantity(parsed.value, targetUnit)} · ${formatUserCurrency(labelPrice, user)}`);
+                if (isMobile && !restaurantMode && !gunMode) setShowProductList(false);
+            } catch {
+                showScanBanner('error', product.name, 'Unité incompatible avec cette fiche produit.');
+            }
+            return;
+        }
+
+        const decodedPrice = parsed.value;
+        if (isWeightedProduct(normalizedProduct) && basePrice > 0) {
+            const estQty = Math.max(0.001, Math.round((decodedPrice / basePrice) * 1000) / 1000);
+            const exactUnitPrice = Math.round((decodedPrice / estQty) * 100) / 100;
+            const lineProduct: Product = { ...product, ...normalizedProduct, selling_price: exactUnitPrice, quantity: availableStock };
+            updateActiveSession((s) => ({
+                ...s,
+                cart: [...s.cart, {
+                    cartKey: `scale_${product.product_id}_${Date.now()}`,
+                    product: lineProduct,
+                    variant_id: variant?.variant_id || undefined,
+                    variant_name: variant?.name || undefined,
+                    variant_sku: variant?.sku || undefined,
+                    quantity: estQty,
+                    sold_quantity_input: estQty,
+                    sold_unit: normalizedProduct.pricing_unit || normalizedProduct.unit || 'kg',
+                    measurement_type: normalizedProduct.measurement_type,
+                    pricing_unit: normalizedProduct.pricing_unit,
+                    item_notes: `Étiquette balance (PLU ${parsed.plu})`,
+                    persisted: false,
+                }],
+            }));
+            showScanBanner('scale', variant ? `${product.name} — ${variant.name}` : product.name, `Prix ${formatUserCurrency(decodedPrice, user)} (~${formatMeasurementQuantity(estQty, normalizedProduct.pricing_unit)})`);
+            return;
+        }
+
+        const lineProduct: Product = { ...product, ...normalizedProduct, selling_price: decodedPrice, quantity: availableStock };
+        updateActiveSession((s) => ({
+            ...s,
+            cart: [...s.cart, {
+                cartKey: `scale_${product.product_id}_${Date.now()}`,
+                product: lineProduct,
+                variant_id: variant?.variant_id || undefined,
+                variant_name: variant?.name || undefined,
+                variant_sku: variant?.sku || undefined,
+                quantity: 1,
+                item_notes: `Étiquette balance (PLU ${parsed.plu})`,
+                persisted: false,
+            }],
+        }));
+        showScanBanner('scale', variant ? `${product.name} — ${variant.name}` : product.name, `Prix ${formatUserCurrency(decodedPrice, user)}`);
+    };
+
     const handleBarcodeScanned = (sku: string) => {
         const now = Date.now();
-        const lastScan = lastPosScanRef.current;
-        if (lastScan?.sku === sku && now - lastScan.time < 1500) return;
-        lastPosScanRef.current = { sku, time: now };
-        if (!continuousScan) setIsScannerVisible(false);
         const code = String(sku || '').trim();
+        if (!code) return;
+        const lastScan = lastPosScanRef.current;
+        if (lastScan?.sku === code && now - lastScan.time < 1200) return;
+        lastPosScanRef.current = { sku: code, time: now };
+        if (!continuousScan) setIsScannerVisible(false);
+
         const matches = productList.filter(product => getProductScanCodes(product).includes(code));
-        if (matches.length === 0 && catalogTruncated && code) {
-            // Produit au-delà de ceux chargés en caisse : on le cherche sur le serveur avant de le dire inconnu.
-            productsApi.list(undefined, 0, 20, restaurantMode ? true : undefined, code)
+        if (matches.length > 0) {
+            resolveScannedProducts(code, matches);
+            return;
+        }
+
+        const parsedScale = parseScaleBarcode(code, scaleBarcodeConfig, user?.currency);
+        if (parsedScale) {
+            const hit = findProductForScalePlu(productList, parsedScale);
+            if (hit?.ambiguous) {
+                showScanBanner('error', `PLU ${parsedScale.plu} ambigu`, 'Plusieurs produits partagent ce code PLU.');
+                return;
+            }
+            if (hit?.product) {
+                addScaleProductToCart(hit.product, parsedScale, hit.variant);
+                return;
+            }
+        }
+
+        if (catalogTruncated) {
+            const query = parsedScale ? parsedScale.plu_normalized : code;
+            productsApi.list(undefined, 0, 20, restaurantMode ? true : undefined, query)
                 .then((response) => mergePosProductsOfflineState(response.items ?? (response as any)))
-                .then((items) => resolveScannedProducts(code, items.filter((product) => product?.is_active !== false && getProductScanCodes(product).includes(code))))
+                .then((items) => {
+                    const active = items.filter((product) => product?.is_active !== false);
+                    const exact = active.filter((product) => getProductScanCodes(product).includes(code));
+                    if (exact.length > 0) {
+                        resolveScannedProducts(code, exact);
+                        return;
+                    }
+                    if (parsedScale) {
+                        const hit = findProductForScalePlu(active, parsedScale);
+                        if (hit?.product && !hit.ambiguous) {
+                            addScaleProductToCart(hit.product, parsedScale, hit.variant);
+                            return;
+                        }
+                    }
+                    resolveScannedProducts(code, []);
+                })
                 .catch(() => resolveScannedProducts(code, []));
             return;
         }
-        resolveScannedProducts(code, matches);
+        resolveScannedProducts(code, []);
     };
 
     const resolveScannedProducts = (sku: string, matches: Product[]) => {
         if (matches.length === 1) {
             const product = matches[0];
-            // Code d'une variante scanné : cette variante entre directement.
             const variant = activeVariants(product).find(
                 (entry) => entry.sku === sku || entry.barcode === sku,
             );
             const availableStock = variant ? Number(variant.quantity || 0) : Number(product.quantity || 0);
             if (!requiresFinishedStock(product) || availableStock > 0) {
                 addToCart(product, variant);
+                const price = variant ? variantSellingPrice(product, variant) : Number(product.selling_price || 0);
+                showScanBanner('ok', variant ? `${product.name} — ${variant.name}` : product.name, `+1 · ${formatUserCurrency(price, user)}`);
             } else {
-                if (Platform.OS === 'web') {
-                    window.alert(t('pos.out_of_stock_msg', { name: product.name }));
-                } else {
-                    Alert.alert(t('pos.out_of_stock_title'), t('pos.out_of_stock_msg', { name: product.name }));
-                }
+                showScanBanner('error', product.name, t('pos.out_of_stock_title'));
             }
         } else if (matches.length > 1) {
-            Alert.alert(
-                t('common.error'),
-                t('pos.duplicate_barcode_msg', 'Ce code-barres est utilisé par plusieurs produits dans cette boutique. Corrigez les fiches produits avant de scanner en caisse.')
-            );
+            showScanBanner('error', 'Code dupliqué', t('pos.duplicate_barcode_msg', 'Plusieurs produits utilisent ce code-barres.'));
         } else {
-            if (Platform.OS === 'web') {
-                window.alert(t('pos.unknown_product_msg', { sku: sku }));
-            } else {
-                Alert.alert(t('pos.unknown_product_title'), t('pos.unknown_product_msg', { sku: sku }));
-            }
+            showScanBanner('error', 'Produit introuvable', `Code ${sku} non reconnu.`);
         }
     };
 
@@ -2304,6 +2437,61 @@ function POSWorkspace() {
                     <Text style={{ color: colors.danger, fontSize: 11, fontWeight: '800', textAlign: 'center' }}>
                         MODE FORMATION — TICKETS FACTICES (HORS COMPTABILITÉ)
                     </Text>
+                </View>
+            )}
+            {gunMode && !restaurantMode && (
+                <View style={{ marginHorizontal: Spacing.md, marginBottom: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: '#10b98166', backgroundColor: '#10b98118', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Ionicons name="barcode-outline" size={16} color="#10b981" />
+                    <TextInput
+                        value={gunInput}
+                        onChangeText={setGunInput}
+                        autoFocus
+                        blurOnSubmit={false}
+                        showSoftInputOnFocus={false}
+                        placeholder="Prêt pour douchette Bluetooth / USB…"
+                        placeholderTextColor={colors.textMuted}
+                        onSubmitEditing={() => {
+                            const scanned = gunInput.trim();
+                            setGunInput('');
+                            if (scanned) handleBarcodeScanned(scanned);
+                        }}
+                        style={{ flex: 1, color: colors.text, fontSize: 12, fontWeight: '700', paddingVertical: 2 }}
+                    />
+                    <TouchableOpacity onPress={() => { setGunMode(false); setGunInput(''); }}>
+                        <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+                    </TouchableOpacity>
+                </View>
+            )}
+            {lastScanBanner && (
+                <View
+                    style={{
+                        marginHorizontal: Spacing.md,
+                        marginBottom: 6,
+                        paddingVertical: 7,
+                        paddingHorizontal: 10,
+                        borderRadius: 10,
+                        borderWidth: 1,
+                        borderColor: lastScanBanner.tone === 'scale' ? '#14b8a666' : lastScanBanner.tone === 'ok' ? '#10b98166' : '#f59e0b66',
+                        backgroundColor: lastScanBanner.tone === 'scale' ? '#14b8a620' : lastScanBanner.tone === 'ok' ? '#10b98118' : '#f59e0b18',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                    }}
+                >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                        <Ionicons
+                            name={lastScanBanner.tone === 'scale' ? 'scale-outline' : lastScanBanner.tone === 'ok' ? 'checkmark-circle' : 'alert-circle'}
+                            size={16}
+                            color={lastScanBanner.tone === 'scale' ? '#14b8a6' : lastScanBanner.tone === 'ok' ? '#10b981' : '#f59e0b'}
+                        />
+                        <Text style={{ color: colors.text, fontSize: 11, fontWeight: '800', flex: 1 }} numberOfLines={1}>
+                            {lastScanBanner.tone === 'scale' ? '[Balance] ' : ''}{lastScanBanner.title} · {lastScanBanner.detail}
+                        </Text>
+                    </View>
+                    <TouchableOpacity onPress={() => setLastScanBanner(null)}>
+                        <Ionicons name="close" size={16} color={colors.textMuted} />
+                    </TouchableOpacity>
                 </View>
             )}
             <View style={styles.totalRow}>
@@ -2904,11 +3092,21 @@ function POSWorkspace() {
                                 </GuideTarget>
                                 {!restaurantMode && (
                                     <TouchableOpacity
-                                        style={[styles.mobileFloatingAction, { backgroundColor: colors.info }]}
+                                        style={[styles.mobileFloatingAction, { backgroundColor: gunMode ? '#10b981' : colors.info }]}
                                         onPress={openPosScanner}
+                                        onLongPress={() => setGunMode((v) => !v)}
                                     >
                                         <Ionicons name="barcode" size={18} color="#fff" />
                                         <Text style={styles.mobileFloatingActionText} numberOfLines={1} ellipsizeMode="tail">{t('pos.scanner_btn', 'Scanner')}</Text>
+                                    </TouchableOpacity>
+                                )}
+                                {!restaurantMode && (
+                                    <TouchableOpacity
+                                        style={[styles.mobileFloatingAction, { backgroundColor: gunMode ? '#0d9488' : colors.glass, borderWidth: 1, borderColor: gunMode ? '#14b8a6' : colors.divider }]}
+                                        onPress={() => setGunMode((v) => !v)}
+                                    >
+                                        <Ionicons name="hardware-chip-outline" size={18} color={gunMode ? '#fff' : colors.text} />
+                                        <Text style={[styles.mobileFloatingActionText, { color: gunMode ? '#fff' : colors.text }]} numberOfLines={1} ellipsizeMode="tail">Douchette</Text>
                                     </TouchableOpacity>
                                 )}
                                 <TouchableOpacity

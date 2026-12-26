@@ -1,0 +1,165 @@
+import React, { useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../contexts/ThemeContext';
+import { settings as settingsApi } from '../services/api';
+import {
+  buildScalePresetEurope,
+  buildScalePresetPlu4,
+  buildScalePresetUemoa,
+  normalizeScaleBarcodeConfig,
+  parseScaleBarcode,
+  validateEan13CheckDigit,
+  type ScaleBarcodeConfig,
+} from '../utils/scaleBarcode';
+
+export default function ScaleBarcodeSettingsCard({
+  initialConfig,
+  currency,
+  onSaved,
+}: {
+  initialConfig?: Partial<ScaleBarcodeConfig> | null;
+  currency?: string | null;
+  onSaved: (updated: any) => void;
+}) {
+  const { colors } = useTheme();
+  const [config, setConfig] = useState<ScaleBarcodeConfig>(() =>
+    normalizeScaleBarcodeConfig(initialConfig, currency),
+  );
+  const [testCode, setTestCode] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const testResult = useMemo(() => {
+    const clean = testCode.replace(/\s+/g, '');
+    if (!clean) return null;
+    if (!/^\d{13}$/.test(clean)) {
+      return { ok: false, text: 'Saisissez ou scannez un code-barres de 13 chiffres.' };
+    }
+    const validDigit = validateEan13CheckDigit(clean);
+    const parsed = parseScaleBarcode(clean, config, currency);
+    if (!parsed) {
+      return {
+        ok: false,
+        text: !validDigit && config.verify_check_digit
+          ? 'Clé de contrôle EAN-13 invalide.'
+          : !config.enabled
+            ? 'Le décodage des balances est désactivé.'
+            : `Préfixe « ${clean.slice(0, 2)} » ignoré (attendu : 20 à 29).`,
+      };
+    }
+    return {
+      ok: true,
+      text: parsed.mode === 'weight'
+        ? `Valide · Préfixe ${parsed.prefix} · PLU ${parsed.plu} · Poids ${parsed.value} ${parsed.unit}`
+        : `Valide · Préfixe ${parsed.prefix} · PLU ${parsed.plu} · Prix ${parsed.value.toLocaleString('fr-FR')} ${currency || ''}`,
+    };
+  }, [config, currency, testCode]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const updated = await settingsApi.update({ scale_barcode_config: config } as any);
+      onSaved(updated);
+      Alert.alert('Enregistré', 'Les règles des balances poids-prix ont été sauvegardées.');
+    } catch (err: any) {
+      Alert.alert('Erreur', err?.message || "Impossible d'enregistrer ces réglages.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View style={{ gap: 12, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.divider }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>
+            Balances poids-prix (EAN-13 20–29)
+          </Text>
+          <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 2, lineHeight: 17 }}>
+            Ajoute automatiquement le poids ou le prix imprimé par votre balance lors du scan en caisse.
+          </Text>
+        </View>
+        <Switch
+          value={config.enabled}
+          onValueChange={(enabled) => setConfig((prev) => ({ ...prev, enabled }))}
+          trackColor={{ false: colors.divider, true: '#14b8a6' }}
+        />
+      </View>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <TouchableOpacity
+          onPress={() => setConfig(buildScalePresetEurope())}
+          style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.glass }}
+        >
+          <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>Europe (2 déc.)</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setConfig(buildScalePresetUemoa())}
+          style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.glass }}
+        >
+          <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>UEMOA / FCFA (0 déc.)</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setConfig(buildScalePresetPlu4(currency))}
+          style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.glass }}
+        >
+          <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>PLU 4 chiffres</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={{ gap: 6 }}>
+        <Text style={{ color: colors.textSecondary, fontSize: 11, fontWeight: '700' }}>
+          Testeur d&apos;étiquette balance en direct
+        </Text>
+        <TextInput
+          value={testCode}
+          onChangeText={setTestCode}
+          keyboardType="number-pad"
+          placeholder="Scannez ou saisissez une vraie étiquette (13 chiffres)…"
+          placeholderTextColor={colors.textMuted}
+          style={{
+            borderWidth: 1,
+            borderColor: colors.divider,
+            backgroundColor: colors.glass,
+            color: colors.text,
+            borderRadius: 10,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            fontSize: 13,
+          }}
+        />
+        {testResult && (
+          <Text style={{ color: testResult.ok ? '#10b981' : '#f59e0b', fontSize: 11, fontWeight: '600' }}>
+            {testResult.text}
+          </Text>
+        )}
+      </View>
+
+      <TouchableOpacity
+        disabled={saving}
+        onPress={() => void handleSave()}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          paddingVertical: 11,
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: colors.primary + '44',
+          backgroundColor: colors.primary + '18',
+          opacity: saving ? 0.6 : 1,
+        }}
+      >
+        {saving ? (
+          <ActivityIndicator size="small" color={colors.primary} />
+        ) : (
+          <Ionicons name="save-outline" size={16} color={colors.primary} />
+        )}
+        <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '700' }}>
+          Enregistrer les règles de balance
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}

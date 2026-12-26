@@ -862,6 +862,8 @@ export type Store = {
     tax_enabled?: boolean;
     tax_rate?: number;
     tax_mode?: 'ttc' | 'ht';
+    scale_barcode_config?: any;
+    accounting_export_config?: any;
     created_at: string;
 };
 
@@ -3204,7 +3206,73 @@ export const accounting = {
         if (endDate) qs.set('end_date', endDate);
         return request<AnalyticsKpiDetail>(`/accounting/kpi-details?${qs.toString()}`);
     },
+    getExportPreview: (standard?: 'fec' | 'syscohada', days?: number, startDate?: string, endDate?: string, storeId?: string) => {
+        const qs = new URLSearchParams();
+        if (standard) qs.set('standard', standard);
+        if (typeof days === 'number') qs.set('days', days.toString());
+        if (startDate) qs.set('start_date', startDate);
+        if (endDate) qs.set('end_date', endDate);
+        if (storeId) qs.set('store_id', storeId);
+        return request<any>(`/accounting/exports/preview?${qs.toString()}`);
+    },
+    downloadFec: async (days?: number, startDate?: string, endDate?: string, storeId?: string): Promise<string> => {
+        const qs = new URLSearchParams();
+        if (typeof days === 'number') qs.set('days', days.toString());
+        if (startDate) qs.set('start_date', startDate);
+        if (endDate) qs.set('end_date', endDate);
+        if (storeId) qs.set('store_id', storeId);
+        return downloadAuthenticatedFile(`/accounting/exports/fec?${qs.toString()}`, 'FEC.txt');
+    },
+    downloadSyscohada: async (format: 'xlsx' | 'csv', days?: number, startDate?: string, endDate?: string, storeId?: string): Promise<string> => {
+        const qs = new URLSearchParams({ format });
+        if (typeof days === 'number') qs.set('days', days.toString());
+        if (startDate) qs.set('start_date', startDate);
+        if (endDate) qs.set('end_date', endDate);
+        if (storeId) qs.set('store_id', storeId);
+        return downloadAuthenticatedFile(`/accounting/exports/syscohada?${qs.toString()}`, `SYSCOHADA.${format}`);
+    },
+    getFacturxReadiness: (invoiceId: string) =>
+        request<any>(`/invoices/${encodeURIComponent(invoiceId)}/facturx/check`),
+    downloadFacturx: (invoiceId: string, format: 'pdf' | 'xml' = 'pdf'): Promise<string> =>
+        downloadAuthenticatedFile(
+            `/invoices/${encodeURIComponent(invoiceId)}/facturx?format=${format}`,
+            `facture_facturx.${format}`,
+        ),
 };
+
+async function downloadAuthenticatedFile(endpoint: string, fallbackFilename: string): Promise<string> {
+    const token = getToken();
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const response = await fetch(`${API_URL}/api${endpoint}`, {
+        method: 'GET',
+        headers,
+        credentials: 'include',
+    });
+    if (!response.ok) {
+        let detail = `Erreur HTTP ${response.status}`;
+        try {
+            const payload = await response.json();
+            if (payload?.detail) detail = String(payload.detail);
+        } catch {
+            // ignore
+        }
+        throw new Error(detail);
+    }
+    const disposition = response.headers.get('Content-Disposition') || '';
+    const match = disposition.match(/filename="([^"]+)"|filename=([^;]+)/i);
+    const filename = (match?.[1] || match?.[2] || fallbackFilename).trim();
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.URL.revokeObjectURL(url);
+    return filename;
+}
 
 export const expenses = {
     list: (days?: number, startDate?: string, endDate?: string, skip = 0, limit = 50) => {
