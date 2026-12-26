@@ -3642,7 +3642,7 @@ export const accounting = {
   // Avoir relié à la facture d'origine ; sans lignes, avoir total sur le reste.
   createCreditNote: (invoiceId: string, data: { reason?: string; items?: { line_index: number; quantity: number }[] }) =>
     request<CustomerInvoice>(`/invoices/${invoiceId}/credit-note`, { method: 'POST', body: data }),
-  getExportPreview: (standard?: 'fec' | 'syscohada', days?: number, startDate?: string, endDate?: string, storeId?: string) => {
+  getExportPreview: (standard?: 'fec' | 'syscohada' | 'standard', days?: number, startDate?: string, endDate?: string, storeId?: string) => {
     const qs = new URLSearchParams();
     if (standard) qs.set('standard', standard);
     if (typeof days === 'number') qs.set('days', String(days));

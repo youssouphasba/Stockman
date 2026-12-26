@@ -43576,11 +43576,18 @@ async def _load_accounting_export_bundle(
         customer_names=customer_names,
     )
     check = accounting_exports.validate_entries_balance(entries)
-    warnings = accounting_exports.build_export_warnings(standard=norm_std, profile=profile, check=check)
+    warnings = accounting_exports.build_export_warnings(
+        standard=norm_std,
+        profile=profile,
+        check=check,
+        country_code=country_code,
+    )
     end_tag = end_dt.strftime("%Y%m%d")
     start_tag = start_dt.strftime("%Y%m%d")
+    prefix_label = "SYSCOHADA" if norm_std == "syscohada" else ("COMPTABILITE_PCG" if norm_std == "fec" else "COMPTABILITE")
     return {
         "standard": norm_std,
+        "standard_label": accounting_exports.standard_display_label(norm_std),
         "recommended_standard": recommended,
         "country_code": country_code,
         "currency": currency,
@@ -43595,6 +43602,8 @@ async def _load_accounting_export_bundle(
         "filename_fec": accounting_exports.build_fec_filename(profile, end_dt),
         "filename_syscohada_xlsx": f"SYSCOHADA_{start_tag}_{end_tag}.xlsx",
         "filename_syscohada_csv": f"SYSCOHADA_{start_tag}_{end_tag}.csv",
+        "filename_spreadsheet_xlsx": f"{prefix_label}_{start_tag}_{end_tag}.xlsx",
+        "filename_spreadsheet_csv": f"{prefix_label}_{start_tag}_{end_tag}.csv",
     }
 
 
@@ -43618,6 +43627,7 @@ async def preview_accounting_export(
     check = bundle["check"]
     return {
         "standard": bundle["standard"],
+        "standard_label": bundle["standard_label"],
         "recommended_standard": bundle["recommended_standard"],
         "country_code": bundle["country_code"],
         "currency": bundle["currency"],
@@ -43635,6 +43645,8 @@ async def preview_accounting_export(
         "filename_fec": bundle["filename_fec"],
         "filename_syscohada_xlsx": bundle["filename_syscohada_xlsx"],
         "filename_syscohada_csv": bundle["filename_syscohada_csv"],
+        "filename_spreadsheet_xlsx": bundle["filename_spreadsheet_xlsx"],
+        "filename_spreadsheet_csv": bundle["filename_spreadsheet_csv"],
     }
 
 
@@ -43711,6 +43723,56 @@ async def export_accounting_syscohada(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={
             "Content-Disposition": f'attachment; filename="{bundle["filename_syscohada_xlsx"]}"',
+            "X-Accounting-Balanced": "true" if bundle["check"]["balanced"] else "false",
+        },
+    )
+
+
+@api_router.get("/accounting/exports/spreadsheet")
+async def export_accounting_spreadsheet(
+    format: str = Query("xlsx"),
+    standard: Optional[str] = Query(None),
+    days: Optional[int] = Query(30),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    store_id: Optional[str] = Query(None),
+    user: User = Depends(require_permission("accounting", "read")),
+):
+    bundle = await _load_accounting_export_bundle(
+        user,
+        days=days,
+        start_date=start_date,
+        end_date=end_date,
+        store_id=store_id,
+        standard=standard,
+    )
+    fmt = str(format or "xlsx").strip().lower()
+    if fmt == "csv":
+        payload = accounting_exports.render_syscohada_csv(bundle["entries"])
+        return Response(
+            content=payload,
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{bundle["filename_spreadsheet_csv"]}"',
+                "X-Accounting-Balanced": "true" if bundle["check"]["balanced"] else "false",
+            },
+        )
+    if fmt != "xlsx":
+        raise HTTPException(status_code=400, detail="Format invalide : utilisez xlsx ou csv.")
+
+    payload = accounting_exports.render_accounting_xlsx(
+        bundle["entries"],
+        profile=bundle["profile"],
+        currency=bundle["currency"],
+        period_start=bundle["period_start"],
+        period_end=bundle["period_end"],
+        standard=bundle["standard"],
+    )
+    return Response(
+        content=payload,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f'attachment; filename="{bundle["filename_spreadsheet_xlsx"]}"',
             "X-Accounting-Balanced": "true" if bundle["check"]["balanced"] else "false",
         },
     )

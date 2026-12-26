@@ -7,6 +7,7 @@ import {
   buildScalePresetEurope,
   buildScalePresetPlu4,
   buildScalePresetUemoa,
+  isZeroDecimalCurrency,
   normalizeScaleBarcodeConfig,
   parseScaleBarcode,
   validateEan13CheckDigit,
@@ -28,6 +29,37 @@ export default function ScaleBarcodeSettingsCard({
   );
   const [testCode, setTestCode] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const currencyCode = String(currency || '').trim().toUpperCase();
+  const zeroDec = isZeroDecimalCurrency(currencyCode);
+
+  const presetButtons = useMemo(() => {
+    if (zeroDec) {
+      return [
+        { id: 'uemoa' as const, label: `${currencyCode || 'FCFA'} · 0 déc. (Recommandé)`, recommended: true },
+        { id: 'plu4' as const, label: 'PLU 4 chiffres', recommended: false },
+        { id: 'europe' as const, label: '2 déc. (EUR / USD)', recommended: false },
+      ];
+    }
+    if (currencyCode === 'EUR') {
+      return [
+        { id: 'europe' as const, label: 'EUR · 2 déc. (Recommandé)', recommended: true },
+        { id: 'plu4' as const, label: 'PLU 4 chiffres', recommended: false },
+        { id: 'uemoa' as const, label: '0 déc. (FCFA)', recommended: false },
+      ];
+    }
+    return [
+      { id: 'europe' as const, label: `${currencyCode || 'Standard'} · 2 déc. (Recommandé)`, recommended: true },
+      { id: 'plu4' as const, label: 'PLU 4 chiffres', recommended: false },
+      { id: 'uemoa' as const, label: '0 déc.', recommended: false },
+    ];
+  }, [currencyCode, zeroDec]);
+
+  const applyPreset = (id: 'europe' | 'uemoa' | 'plu4') => {
+    if (id === 'europe') setConfig(buildScalePresetEurope());
+    else if (id === 'uemoa') setConfig(buildScalePresetUemoa());
+    else setConfig(buildScalePresetPlu4(currency));
+  };
 
   const testResult = useMemo(() => {
     const clean = testCode.replace(/\s+/g, '');
@@ -87,24 +119,24 @@ export default function ScaleBarcodeSettingsCard({
       </View>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <TouchableOpacity
-          onPress={() => setConfig(buildScalePresetEurope())}
-          style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.glass }}
-        >
-          <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>Europe (2 déc.)</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => setConfig(buildScalePresetUemoa())}
-          style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.glass }}
-        >
-          <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>UEMOA / FCFA (0 déc.)</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => setConfig(buildScalePresetPlu4(currency))}
-          style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.glass }}
-        >
-          <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>PLU 4 chiffres</Text>
-        </TouchableOpacity>
+        {presetButtons.map((btn) => (
+          <TouchableOpacity
+            key={btn.id}
+            onPress={() => applyPreset(btn.id)}
+            style={{
+              paddingHorizontal: 10,
+              paddingVertical: 7,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: btn.recommended ? '#14b8a6' : colors.divider,
+              backgroundColor: btn.recommended ? '#14b8a620' : colors.glass,
+            }}
+          >
+            <Text style={{ color: btn.recommended ? '#14b8a6' : colors.text, fontSize: 11, fontWeight: '700' }}>
+              {btn.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
       <View style={{ gap: 6 }}>

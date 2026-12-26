@@ -2,7 +2,12 @@
 
 Cette documentation couvre les fonctionnalités comptables et d'encaissement rapide disponibles sur le web et sur l'application mobile Stockman.
 
-## 1. Exports comptables normés (Comptabilité → Exports comptables normés)
+## 1. Exports comptables normés (Comptabilité → Export comptable)
+
+L'export affiché s'adapte automatiquement au pays et à la devise de la boutique :
+- **France et DOM-TOM** (`FR, GP, MQ, GF, RE, YT, PM, BL, MF`) : **FEC DGFiP (.txt)** en format principal + classeur Excel PCG (`.xlsx`).
+- **Zone OHADA / UEMOA / CEMAC** (`SN, CI, ML, BF, BJ, TG, NE, GW, CM, GA, CG, TD, CF, GQ, GN, KM, CD`) : **SYSCOHADA Révisé** en Excel 3 onglets (`.xlsx`) et CSV (`.csv`). Les avertissements s'adaptent au pays (`NINEA` au Sénégal, identifiant fiscal ou `RCCM` ailleurs en zone OHADA).
+- **Autres pays** : **Journal comptable standard** neutre (Excel 3 onglets + CSV), sans mention SIREN ni NINEA. Un lien discret *Autre norme comptable / Changer de norme* permet si nécessaire de basculer manuellement.
 
 Les écritures sont générées en **partie double** avec un contrôle automatique strict **Débit = Crédit** par numéro d'écriture (`EcritureNum`) et pour l'ensemble du fichier. Les tickets en mode formation (`is_training`), les commandes rejetées et les règlements de dettes annulés sont automatiquement exclus.
 

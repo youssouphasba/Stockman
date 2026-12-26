@@ -7,6 +7,7 @@ import {
     buildScalePresetEurope,
     buildScalePresetPlu4,
     buildScalePresetUemoa,
+    isZeroDecimalCurrency,
     normalizeScaleBarcodeConfig,
     parseScaleBarcode,
     validateEan13CheckDigit,
@@ -32,6 +33,31 @@ export default function ScaleBarcodeSettingsCard({
     const [showRules, setShowRules] = useState(false);
     const [saving, setSaving] = useState(false);
     const [testCode, setTestCode] = useState('');
+
+    const currencyCode = String(currency || '').trim().toUpperCase();
+    const zeroDec = isZeroDecimalCurrency(currencyCode);
+
+    const presetButtons = useMemo(() => {
+        if (zeroDec) {
+            return [
+                { id: 'uemoa' as const, label: `${currencyCode || 'FCFA'} · 0 déc. (Recommandé)`, recommended: true },
+                { id: 'plu4' as const, label: 'PLU 4 chiffres', recommended: false },
+                { id: 'europe' as const, label: '2 décimales (EUR / USD)', recommended: false },
+            ];
+        }
+        if (currencyCode === 'EUR') {
+            return [
+                { id: 'europe' as const, label: 'Europe / EUR · 2 déc. (Recommandé)', recommended: true },
+                { id: 'plu4' as const, label: 'PLU 4 chiffres', recommended: false },
+                { id: 'uemoa' as const, label: '0 décimale (FCFA)', recommended: false },
+            ];
+        }
+        return [
+            { id: 'europe' as const, label: `Standard ${currencyCode || ''} · 2 déc. (Recommandé)`.replace(/\s+/g, ' '), recommended: true },
+            { id: 'plu4' as const, label: 'PLU 4 chiffres', recommended: false },
+            { id: 'uemoa' as const, label: '0 décimale', recommended: false },
+        ];
+    }, [currencyCode, zeroDec]);
 
     const applyPreset = (preset: 'europe' | 'uemoa' | 'plu4') => {
         if (preset === 'europe') setConfig(buildScalePresetEurope());
@@ -128,27 +154,20 @@ export default function ScaleBarcodeSettingsCard({
 
             <div className="mt-5 flex flex-wrap items-center gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Préréglages :</span>
-                <button
-                    type="button"
-                    onClick={() => applyPreset('europe')}
-                    className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200 transition hover:border-teal-400/40 hover:bg-teal-500/10 hover:text-white"
-                >
-                    Europe / EUR (2 déc.)
-                </button>
-                <button
-                    type="button"
-                    onClick={() => applyPreset('uemoa')}
-                    className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200 transition hover:border-teal-400/40 hover:bg-teal-500/10 hover:text-white"
-                >
-                    UEMOA / FCFA (0 déc.)
-                </button>
-                <button
-                    type="button"
-                    onClick={() => applyPreset('plu4')}
-                    className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200 transition hover:border-teal-400/40 hover:bg-teal-500/10 hover:text-white"
-                >
-                    PLU 4 chiffres
-                </button>
+                {presetButtons.map((btn) => (
+                    <button
+                        key={btn.id}
+                        type="button"
+                        onClick={() => applyPreset(btn.id)}
+                        className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                            btn.recommended
+                                ? 'border-teal-400/40 bg-teal-500/10 text-teal-200 hover:bg-teal-500/20'
+                                : 'border-white/10 bg-white/5 text-slate-200 hover:border-teal-400/40 hover:bg-teal-500/10 hover:text-white'
+                        }`}
+                    >
+                        {btn.label}
+                    </button>
+                ))}
 
                 <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-300">
                     <input
@@ -161,7 +180,6 @@ export default function ScaleBarcodeSettingsCard({
                 </label>
             </div>
 
-            {/* Testeur en direct vide (aucune donnée fictive) */}
             <div className="mt-5 rounded-2xl border border-white/10 bg-slate-950/50 p-4">
                 <label className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-slate-300">
                     <ScanBarcode size={14} className="text-teal-300" />
@@ -208,7 +226,6 @@ export default function ScaleBarcodeSettingsCard({
                 )}
             </div>
 
-            {/* Accordéon des règles par préfixe */}
             <div className="mt-4">
                 <button
                     type="button"

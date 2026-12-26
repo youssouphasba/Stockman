@@ -14,6 +14,16 @@ interface InvoiceModalProps {
     invoice: CustomerInvoice | null;
 }
 
+const FACTURX_ELIGIBLE_COUNTRIES = new Set([
+    'FR', 'GP', 'MQ', 'GF', 'RE', 'YT', 'PM', 'BL', 'MF',
+    'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'GR', 'HR',
+    'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK',
+]);
+
+function isFacturxEligibleCountry(code?: string | null) {
+    return FACTURX_ELIGIBLE_COUNTRIES.has(String(code || '').trim().toUpperCase());
+}
+
 function formatMoney(value: number, currency?: string) {
     const safeValue = Number.isFinite(value) ? value : 0;
     return `${safeValue.toLocaleString('fr-FR')} ${currency || 'F'}`;
@@ -24,9 +34,10 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
     const [readiness, setReadiness] = useState<any>(null);
     const [fxLoading, setFxLoading] = useState<'pdf' | 'xml' | null>(null);
     const [fxError, setFxError] = useState('');
+    const precheckEligible = isFacturxEligibleCountry(invoice?.country_code);
 
     useEffect(() => {
-        if (!isOpen || !invoice?.invoice_id || (invoice as any).offline_pending) {
+        if (!isOpen || !invoice?.invoice_id || (invoice as any).offline_pending || (invoice?.country_code && !isFacturxEligibleCountry(invoice.country_code))) {
             setReadiness(null);
             setFxError('');
             return;
@@ -41,6 +52,9 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
     if (!invoice) {
         return null;
     }
+    const facturxApplicable = !(invoice as any).offline_pending && (
+        typeof readiness?.applicable === 'boolean' ? readiness.applicable : precheckEligible
+    );
 
     const handleDownloadFacturx = async (format: 'pdf' | 'xml') => {
         setFxLoading(format);
@@ -164,7 +178,7 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                         <div>
                             <div className="mb-2 flex flex-wrap items-center gap-2">
                                 <p className="text-xs font-black uppercase tracking-[0.25em] text-slate-400">{invoice.invoice_label || 'Facture'}</p>
-                                {!(invoice as any).offline_pending && (
+                                {facturxApplicable && (
                                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-700">
                                         <FileCheck2 size={11} />
                                         Factur-X EN 16931
@@ -257,7 +271,7 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                     )}
                 </div>
 
-                {Array.isArray(readiness?.warnings) && readiness.warnings.length > 0 && (
+                {facturxApplicable && Array.isArray(readiness?.warnings) && readiness.warnings.length > 0 && (
                     <div className="mt-4 space-y-1 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-100 no-print">
                         <p className="flex items-center gap-1.5 font-bold text-amber-200">
                             <AlertTriangle size={14} /> Points à compléter pour une transmission B2B optimale :
@@ -274,7 +288,7 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                 )}
 
                 <div className="mt-6 flex flex-wrap gap-2.5 no-print">
-                    {!(invoice as any).offline_pending && (
+                    {facturxApplicable && (
                         <>
                             <button
                                 type="button"
@@ -305,10 +319,12 @@ export default function InvoiceModal({ isOpen, onClose, invoice }: InvoiceModalP
                     </button>
                     <button
                         onClick={handleDownload}
-                        className="bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
+                        className={facturxApplicable
+                            ? 'bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all'
+                            : 'flex-1 min-w-[160px] btn-primary py-3 px-4 rounded-xl font-black flex items-center justify-center gap-2 transition-all'}
                     >
                         <Download size={18} />
-                        PDF simple
+                        {facturxApplicable ? 'PDF simple' : 'Télécharger PDF'}
                     </button>
                     <button
                         onClick={() => {

@@ -49,6 +49,18 @@ NSMAP = {
 
 EN16931_GUIDELINE_ID = "urn:cen.eu:en16931:2017"
 
+FRENCH_FISCAL_COUNTRIES = frozenset({"FR", "GP", "MQ", "GF", "RE", "YT", "PM", "BL", "MF"})
+EU_COUNTRIES = frozenset({
+    "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "GR", "HR",
+    "HU", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK",
+})
+FACTURX_ELIGIBLE_COUNTRIES = FRENCH_FISCAL_COUNTRIES | EU_COUNTRIES
+
+
+def is_facturx_applicable(country_code: Optional[str]) -> bool:
+    code = str(country_code or "").strip().upper()
+    return code in FACTURX_ELIGIBLE_COUNTRIES
+
 CURRENCY_ALIASES = {
     "FCFA": "XOF",
     "CFA": "XOF",
@@ -121,11 +133,12 @@ def _normalize_currency(currency: Any, country_code: str = "") -> str:
     return "XOF"
 
 
-def _normalize_country_code(value: Any) -> str:
+def _normalize_country_code(value: Any, fallback: str = "") -> str:
     code = str(value or "").strip().upper()
     if re.fullmatch(r"[A-Z]{2}", code):
         return code
-    return "FR"
+    fb = str(fallback or "").strip().upper()
+    return fb if re.fullmatch(r"[A-Z]{2}", fb) else ""
 
 
 def _extract_siren_from_lines(lines: List[str]) -> str:
@@ -155,7 +168,7 @@ def _extract_vat_from_lines(lines: List[str]) -> str:
 
 def _resolve_seller_info(invoice: Mapping[str, Any], profile: Mapping[str, Any]) -> Dict[str, str]:
     legal_lines = [str(x) for x in (invoice.get("business_legal_lines") or []) if x]
-    country = _normalize_country_code(invoice.get("country_code") or profile.get("invoice_country_code") or "FR")
+    country = _normalize_country_code(invoice.get("country_code") or profile.get("invoice_country_code") or "", fallback="")
     siren = _digits(profile.get("invoice_siren"))
     if len(siren) != 9:
         siret = _digits(profile.get("invoice_siret"))
@@ -236,12 +249,13 @@ def assess_facturx_readiness(
     if not seller["address"]:
         missing_fields.append("adresse_vendeur")
         warnings.append("Adresse du vendeur absente : complétez-la pour un dépôt B2B conforme.")
-    if seller["country"] == "FR" and not seller["siren"] and not seller["vat"]:
+    is_french = seller["country"] in FRENCH_FISCAL_COUNTRIES
+    if is_french and not seller["siren"] and not seller["vat"]:
         missing_fields.append("siren_vendeur")
-        warnings.append("SIREN/SIRET ou n° TVA vendeur absent : requis pour la facturation électronique B2B en France.")
+        warnings.append("SIREN/SIRET ou n° TVA vendeur absent : requis pour la facturation électronique B2B en France et DOM-TOM.")
     if not buyer["address"]:
         warnings.append("Adresse du client absente (recommandée pour les factures B2B).")
-    if invoice.get("customer_is_professional") and seller["country"] == "FR" and not buyer["siren"] and not buyer["vat"]:
+    if invoice.get("customer_is_professional") and is_french and not buyer["siren"] and not buyer["vat"]:
         missing_fields.append("siren_client")
         warnings.append("SIREN ou TVA intracommunautaire du client professionnel manquant.")
     if not (invoice.get("items") or []):
@@ -249,6 +263,8 @@ def assess_facturx_readiness(
         warnings.append("Aucune ligne de facturation détectée.")
 
     return {
+        "applicable": is_facturx_applicable(seller["country"]),
+        "country_code": seller["country"],
         "ready": len(missing_fields) == 0,
         "profile": "en16931",
         "document_type": "credit_note" if is_credit else "invoice",
@@ -282,7 +298,9 @@ def build_facturx_xml(
     customer: Optional[Mapping[str, Any]] = None,
 ) -> bytes:
     """Construit et valide XSD un XML UN/CEFACT CII Factur-X profil EN 16931."""
-    seller = _resolve_seller_info(invoice, profile)
+    seller = dict(_resolve_seller_info(invoice, profile))
+    if not seller["country"]:
+        seller["country"] = "FR" if _normalize_currency(invoice.get("currency"), "") == "EUR" else "SN"
     buyer = _resolve_buyer_info(invoice, customer, seller["country"])
     currency = _normalize_currency(invoice.get("currency"), seller["country"])
     is_credit = str(invoice.get("document_type") or "invoice") == "credit_note"

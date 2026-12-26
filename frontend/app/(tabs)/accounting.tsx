@@ -201,6 +201,16 @@ function buildExpenseCategories(savedCategories: string[] = [], expenses: Expens
     return merged;
 }
 
+const FACTURX_ELIGIBLE_COUNTRIES = new Set([
+    'FR', 'GP', 'MQ', 'GF', 'RE', 'YT', 'PM', 'BL', 'MF',
+    'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'GR', 'HR',
+    'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK',
+]);
+
+function isFacturxEligibleCountry(code?: string | null) {
+    return FACTURX_ELIGIBLE_COUNTRIES.has(String(code || '').trim().toUpperCase());
+}
+
 export default function AccountingScreen() {
     const { user } = useAuth();
     return <AccountingWorkspace key={JSON.stringify([user?.user_id, user?.active_store_id])} />;
@@ -2311,7 +2321,7 @@ function AccountingWorkspace() {
                                                     >
                                                         <Ionicons name="document-text-outline" size={16} color={colors.primary} />
                                                     </TouchableOpacity>
-                                                    {!(invoice as any).offline_pending && (
+                                                    {!(invoice as any).offline_pending && isFacturxEligibleCountry(invoice.country_code || currentStore?.invoice_country_code || user?.country_code) && (
                                                         <TouchableOpacity
                                                             style={[styles.receiptBtn, { backgroundColor: '#10b98122', borderColor: '#10b98144' }]}
                                                             disabled={invoiceBusyId === invoice.invoice_id}

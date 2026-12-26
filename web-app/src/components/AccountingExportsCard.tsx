@@ -11,10 +11,11 @@ import {
     ChevronDown,
     Save,
     RefreshCw,
+    Globe2,
 } from 'lucide-react';
 import { accounting as accountingApi, settings as settingsApi } from '../services/api';
 
-type Standard = 'fec' | 'syscohada';
+type Standard = 'fec' | 'syscohada' | 'standard';
 
 const ACCOUNT_FIELDS: Array<{ key: string; label: string }> = [
     { key: 'customer', label: 'Clients' },
@@ -28,6 +29,31 @@ const ACCOUNT_FIELDS: Array<{ key: string; label: string }> = [
     { key: 'merchandise_purchase', label: 'Achats de marchandises' },
     { key: 'supplier', label: 'Fournisseurs' },
 ];
+
+const STANDARD_OPTIONS: Array<{ id: Standard; label: string; shortTitle: string; subtitle: string }> = [
+    {
+        id: 'fec',
+        label: 'FEC — France (DGFiP)',
+        shortTitle: 'Export comptable FEC (France — DGFiP)',
+        subtitle: 'Fichier des Écritures Comptables (18 colonnes, art. A.47 A-1 du LPF) et classeur Excel PCG.',
+    },
+    {
+        id: 'syscohada',
+        label: 'SYSCOHADA Révisé (OHADA)',
+        shortTitle: 'Export comptable SYSCOHADA Révisé',
+        subtitle: 'Journal, Balance Générale et Synthèse TVA adaptés à la zone OHADA / UEMOA.',
+    },
+    {
+        id: 'standard',
+        label: 'Journal comptable standard',
+        shortTitle: 'Export comptable (Journal & Balance)',
+        subtitle: 'Écritures en partie double, Balance Générale et synthèse prêtes pour votre expert-comptable.',
+    },
+];
+
+function getStandardMeta(std: Standard) {
+    return STANDARD_OPTIONS.find((opt) => opt.id === std) || STANDARD_OPTIONS[2];
+}
 
 export default function AccountingExportsCard({
     formatCurrency,
@@ -48,6 +74,7 @@ export default function AccountingExportsCard({
     const [downloading, setDownloading] = useState<string | null>(null);
     const [error, setError] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
+    const [showStandardPicker, setShowStandardPicker] = useState(false);
     const [showAccounts, setShowAccounts] = useState(false);
     const [draftAccounts, setDraftAccounts] = useState<{ pcg: Record<string, string>; syscohada: Record<string, string> }>({
         pcg: {},
@@ -55,7 +82,11 @@ export default function AccountingExportsCard({
     });
     const [savingAccounts, setSavingAccounts] = useState(false);
 
-    const activeStandard: Standard = standard || (preview?.recommended_standard === 'fec' ? 'fec' : 'syscohada');
+    const activeStandard: Standard = standard
+        || (preview?.recommended_standard === 'fec' || preview?.recommended_standard === 'syscohada' || preview?.recommended_standard === 'standard'
+            ? preview.recommended_standard
+            : 'standard');
+    const meta = getStandardMeta(activeStandard);
 
     const loadPreview = useCallback(async (chosenStandard?: Standard | null) => {
         setLoading(true);
@@ -69,7 +100,7 @@ export default function AccountingExportsCard({
                 storeId,
             );
             setPreview(data);
-            if (!chosenStandard && (data?.recommended_standard === 'fec' || data?.recommended_standard === 'syscohada')) {
+            if (!chosenStandard && (data?.recommended_standard === 'fec' || data?.recommended_standard === 'syscohada' || data?.recommended_standard === 'standard')) {
                 setStandard(data.recommended_standard);
             }
             if (data?.export_config) {
@@ -103,15 +134,15 @@ export default function AccountingExportsCard({
         }
     };
 
-    const handleDownloadSyscohada = async (format: 'xlsx' | 'csv') => {
+    const handleDownloadSpreadsheet = async (format: 'xlsx' | 'csv') => {
         setDownloading(format);
         setError('');
         setSuccessMsg('');
         try {
-            const filename = await accountingApi.downloadSyscohada(format, days, startDate, endDate, storeId);
-            setSuccessMsg(`Export SYSCOHADA téléchargé : ${filename}`);
+            const filename = await accountingApi.downloadSpreadsheet(format, activeStandard, days, startDate, endDate, storeId);
+            setSuccessMsg(`Export comptable téléchargé : ${filename}`);
         } catch (err: any) {
-            setError(err?.message || `Impossible de télécharger l'export SYSCOHADA (${format.toUpperCase()}).`);
+            setError(err?.message || `Impossible de télécharger l'export (${format.toUpperCase()}).`);
         } finally {
             setDownloading(null);
         }
@@ -139,49 +170,55 @@ export default function AccountingExportsCard({
             id="accounting-exports-card"
             className="mt-6 rounded-3xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-sm"
         >
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                     <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-lg font-black tracking-tight text-white">
-                            Exports comptables normés (FEC &amp; SYSCOHADA)
+                            {meta.shortTitle}
                         </h3>
-                        {preview?.recommended_standard && (
+                        {preview?.country_code && (
                             <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-300">
-                                Recommandé : {preview.recommended_standard === 'fec' ? 'FEC (France)' : 'SYSCOHADA (UEMOA)'}
+                                {preview.country_code} · {preview.currency || ''}
                             </span>
                         )}
                     </div>
                     <p className="mt-1 text-xs leading-5 text-slate-400">
-                        Écritures générées en partie double (Débit = Crédit), prêtes pour votre expert-comptable.
-                        Les tickets en mode formation et les règlements annulés sont automatiquement exclus.
+                        {meta.subtitle} Les tickets en mode formation et les règlements annulés sont exclus automatiquement.
                     </p>
                 </div>
 
-                <div className="flex items-center gap-2 self-start rounded-2xl border border-white/10 bg-slate-950/50 p-1">
-                    <button
-                        type="button"
-                        onClick={() => setStandard('fec')}
-                        className={`rounded-xl px-3.5 py-2 text-xs font-black transition ${
-                            activeStandard === 'fec'
-                                ? 'bg-primary text-white shadow-lg shadow-primary/20'
-                                : 'text-slate-400 hover:text-white'
-                        }`}
-                    >
-                        FEC — France (DGFiP)
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setStandard('syscohada')}
-                        className={`rounded-xl px-3.5 py-2 text-xs font-black transition ${
-                            activeStandard === 'syscohada'
-                                ? 'bg-primary text-white shadow-lg shadow-primary/20'
-                                : 'text-slate-400 hover:text-white'
-                        }`}
-                    >
-                        SYSCOHADA — OHADA
-                    </button>
-                </div>
+                <button
+                    type="button"
+                    onClick={() => setShowStandardPicker((v) => !v)}
+                    className="inline-flex items-center gap-1.5 self-start rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-slate-300 transition hover:bg-white/10 hover:text-white"
+                >
+                    <Globe2 size={13} />
+                    Autre norme comptable
+                    <ChevronDown size={13} className={`transition-transform ${showStandardPicker ? 'rotate-180' : ''}`} />
+                </button>
             </div>
+
+            {showStandardPicker && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-slate-950/60 p-2">
+                    {STANDARD_OPTIONS.map((opt) => (
+                        <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                                setStandard(opt.id);
+                                setShowStandardPicker(false);
+                            }}
+                            className={`rounded-xl px-3.5 py-2 text-xs font-black transition ${
+                                activeStandard === opt.id
+                                    ? 'bg-primary text-white shadow-lg shadow-primary/20'
+                                    : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                            }`}
+                        >
+                            {opt.label}
+                        </button>
+                    ))}
+                </div>
+            )}
 
             {error && (
                 <div className="mt-4 flex items-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-semibold text-rose-200">
@@ -264,22 +301,33 @@ export default function AccountingExportsCard({
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
                 {activeStandard === 'fec' ? (
-                    <button
-                        type="button"
-                        onClick={() => void handleDownloadFec()}
-                        disabled={loading || downloading !== null}
-                        className="btn-primary inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-black shadow-lg shadow-primary/20 disabled:opacity-50"
-                    >
-                        <Download size={16} />
-                        {downloading === 'fec'
-                            ? 'Génération du FEC…'
-                            : `Télécharger le FEC (${preview?.filename_fec || 'FEC.txt'})`}
-                    </button>
+                    <>
+                        <button
+                            type="button"
+                            onClick={() => void handleDownloadFec()}
+                            disabled={loading || downloading !== null}
+                            className="btn-primary inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-black shadow-lg shadow-primary/20 disabled:opacity-50"
+                        >
+                            <Download size={16} />
+                            {downloading === 'fec'
+                                ? 'Génération du FEC…'
+                                : `Télécharger le FEC (${preview?.filename_fec || 'FEC.txt'})`}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => void handleDownloadSpreadsheet('xlsx')}
+                            disabled={loading || downloading !== null}
+                            className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10 disabled:opacity-50"
+                        >
+                            <FileSpreadsheet size={16} />
+                            {downloading === 'xlsx' ? 'Génération Excel…' : 'Excel comptable (.xlsx)'}
+                        </button>
+                    </>
                 ) : (
                     <>
                         <button
                             type="button"
-                            onClick={() => void handleDownloadSyscohada('xlsx')}
+                            onClick={() => void handleDownloadSpreadsheet('xlsx')}
                             disabled={loading || downloading !== null}
                             className="btn-primary inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-black shadow-lg shadow-primary/20 disabled:opacity-50"
                         >
@@ -288,7 +336,7 @@ export default function AccountingExportsCard({
                         </button>
                         <button
                             type="button"
-                            onClick={() => void handleDownloadSyscohada('csv')}
+                            onClick={() => void handleDownloadSpreadsheet('csv')}
                             disabled={loading || downloading !== null}
                             className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10 disabled:opacity-50"
                         >
@@ -314,7 +362,7 @@ export default function AccountingExportsCard({
                     className="ml-auto inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-xs font-bold text-slate-300 transition hover:bg-white/10 hover:text-white"
                 >
                     <Settings2 size={14} />
-                    Plan comptable ({activeStandard === 'syscohada' ? 'SYSCOHADA' : 'PCG'})
+                    Plan comptable ({activeStandard === 'syscohada' ? 'SYSCOHADA' : activeStandard === 'fec' ? 'PCG' : 'Standard'})
                     <ChevronDown size={14} className={`transition-transform ${showAccounts ? 'rotate-180' : ''}`} />
                 </button>
             </div>

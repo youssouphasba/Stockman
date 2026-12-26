@@ -281,3 +281,67 @@ def test_facturx_credit_note_381_positive_amounts_valid_xsd():
     assert b"FAC-2026-0042" in xml_bytes
     assert b"<ram:GrandTotalAmount>60.00</ram:GrandTotalAmount>" in xml_bytes
     assert facturx.xml_check_xsd(xml_bytes, flavor="factur-x", level="en16931") is True
+
+
+# ===================== 4. ADAPTATION RÉGIONALE (PAYS & DEVISES) =====================
+
+def test_recommended_accounting_standard_by_country():
+    for code in ("FR", "GP", "MQ", "GF", "RE", "YT", "PM", "BL", "MF"):
+        assert accounting_exports.recommended_standard_for_country(code) == "fec"
+    for code in ("SN", "CI", "ML", "BF", "BJ", "TG", "NE", "GW", "CM", "GA", "CG", "TD", "CF", "GQ", "GN", "KM", "CD"):
+        assert accounting_exports.recommended_standard_for_country(code) == "syscohada"
+    for code in ("BE", "CH", "MA", "TN", "GB", "US", "CA", "DE", ""):
+        assert accounting_exports.recommended_standard_for_country(code) == "standard"
+
+
+def test_regional_export_warnings_and_standard_xlsx():
+    check_ok = {"lines_count": 2, "balanced": True}
+    w_sn = accounting_exports.build_export_warnings(standard="syscohada", profile={}, check=check_ok, country_code="SN")
+    assert any("NINEA" in w for w in w_sn)
+
+    w_ci = accounting_exports.build_export_warnings(standard="syscohada", profile={}, check=check_ok, country_code="CI")
+    assert any("Identifiant fiscal ou RCCM" in w for w in w_ci)
+    assert all("NINEA" not in w for w in w_ci)
+
+    w_ma = accounting_exports.build_export_warnings(standard="standard", profile={}, check=check_ok, country_code="MA")
+    assert w_ma == []
+
+    sales, cpays, exps, spays = _sample_ledger_data()
+    entries = accounting_exports.build_journal_entries(
+        standard="standard",
+        currency="MAD",
+        sales=sales,
+        customer_payments=cpays,
+        expenses=exps,
+        supplier_payments=spays,
+    )
+    xlsx_bytes = accounting_exports.render_accounting_xlsx(
+        entries,
+        profile={"invoice_business_name": "Magasin Casablanca"},
+        currency="MAD",
+        period_start=datetime(2026, 12, 1, tzinfo=timezone.utc),
+        period_end=datetime(2026, 12, 31, tzinfo=timezone.utc),
+        standard="standard",
+    )
+    wb = load_workbook(io.BytesIO(xlsx_bytes))
+    assert wb.sheetnames == ["Journal Comptable", "Balance Générale", "Synthèse & TVA"]
+
+
+def test_facturx_applicability_by_country():
+    base_inv = {
+        "document_type": "invoice",
+        "business_name": "Commerce",
+        "business_address": "1 Rue Principale",
+        "items": [{"description": "Article", "quantity": 1, "unit_price_ht": 10.0}],
+    }
+    for code in ("FR", "GP", "DE", "BE"):
+        rd = facturx_service.assess_facturx_readiness({**base_inv, "country_code": code}, {"invoice_country_code": code})
+        assert rd["applicable"] is True
+    for code in ("SN", "CI", "MA", "US", ""):
+        rd = facturx_service.assess_facturx_readiness({**base_inv, "country_code": code}, {"invoice_country_code": code})
+        assert rd["applicable"] is False
+
+    # DOM-TOM (Guadeloupe) vérifie bien le SIREN comme en métropole
+    rd_gp = facturx_service.assess_facturx_readiness({**base_inv, "country_code": "GP"}, {"invoice_country_code": "GP"})
+    assert "siren_vendeur" in rd_gp["missing_fields"]
+

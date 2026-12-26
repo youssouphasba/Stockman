@@ -3206,7 +3206,7 @@ export const accounting = {
         if (endDate) qs.set('end_date', endDate);
         return request<AnalyticsKpiDetail>(`/accounting/kpi-details?${qs.toString()}`);
     },
-    getExportPreview: (standard?: 'fec' | 'syscohada', days?: number, startDate?: string, endDate?: string, storeId?: string) => {
+    getExportPreview: (standard?: 'fec' | 'syscohada' | 'standard', days?: number, startDate?: string, endDate?: string, storeId?: string) => {
         const qs = new URLSearchParams();
         if (standard) qs.set('standard', standard);
         if (typeof days === 'number') qs.set('days', days.toString());
@@ -3230,6 +3230,15 @@ export const accounting = {
         if (endDate) qs.set('end_date', endDate);
         if (storeId) qs.set('store_id', storeId);
         return downloadAuthenticatedFile(`/accounting/exports/syscohada?${qs.toString()}`, `SYSCOHADA.${format}`);
+    },
+    downloadSpreadsheet: async (format: 'xlsx' | 'csv', standard?: 'fec' | 'syscohada' | 'standard', days?: number, startDate?: string, endDate?: string, storeId?: string): Promise<string> => {
+        const qs = new URLSearchParams({ format });
+        if (standard) qs.set('standard', standard);
+        if (typeof days === 'number') qs.set('days', days.toString());
+        if (startDate) qs.set('start_date', startDate);
+        if (endDate) qs.set('end_date', endDate);
+        if (storeId) qs.set('store_id', storeId);
+        return downloadAuthenticatedFile(`/accounting/exports/spreadsheet?${qs.toString()}`, `COMPTABILITE.${format}`);
     },
     getFacturxReadiness: (invoiceId: string) =>
         request<any>(`/invoices/${encodeURIComponent(invoiceId)}/facturx/check`),

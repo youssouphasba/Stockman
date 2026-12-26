@@ -50,9 +50,8 @@ JOURNAL_LABELS: Dict[str, str] = {
     "AC": "Journal des achats et charges",
 }
 
-FRENCH_AND_EURO_COUNTRIES = frozenset({
+FRENCH_FEC_COUNTRIES = frozenset({
     "FR", "GP", "MQ", "GF", "RE", "YT", "PM", "BL", "MF",
-    "BE", "LU", "DE", "ES", "IT", "PT", "NL", "AT", "IE", "FI", "GR", "BG", "CY", "EE", "HR", "LT", "LV", "MT", "SI", "SK",
 })
 
 OHADA_COUNTRIES = frozenset({
@@ -183,11 +182,19 @@ def _fmt_amount_fr(amount: Decimal) -> str:
 
 def recommended_standard_for_country(country_code: Optional[str]) -> str:
     code = str(country_code or "").strip().upper()
+    if code in FRENCH_FEC_COUNTRIES:
+        return "fec"
     if code in OHADA_COUNTRIES:
         return "syscohada"
-    if code in FRENCH_AND_EURO_COUNTRIES:
-        return "fec"
-    return "syscohada" if code in {"", "SN"} else "fec"
+    return "standard"
+
+
+def standard_display_label(standard: str) -> str:
+    if standard == "fec":
+        return "FEC — France (DGFiP)"
+    if standard == "syscohada":
+        return "SYSCOHADA Révisé (OHADA)"
+    return "Journal comptable standard"
 
 
 def normalize_standard(standard: Optional[str], country_code: Optional[str] = None) -> str:
@@ -196,6 +203,8 @@ def normalize_standard(standard: Optional[str], country_code: Optional[str] = No
         return "fec"
     if raw in {"syscohada", "ohada"}:
         return "syscohada"
+    if raw in {"standard", "generic", "international"}:
+        return "standard"
     return recommended_standard_for_country(country_code)
 
 
@@ -794,9 +803,9 @@ def render_syscohada_xlsx(
                     longest = max(longest, len(str(val)))
             ws.column_dimensions[get_column_letter(col_idx)].width = max(min_w, min(max_w, longest + 3))
 
-    # Onglet 1 : Journal SYSCOHADA
+    # Onglet 1 : Journal
     ws_j = wb.active
-    ws_j.title = "Journal SYSCOHADA"
+    ws_j.title = "Journal SYSCOHADA" if standard == "syscohada" else "Journal Comptable"
     headers_j = [
         "Journal", "N° Écriture", "Date", "Compte", "Intitulé du compte",
         "Tiers", "Pièce", "Libellé", "Débit", "Crédit", "Devise",
@@ -886,7 +895,12 @@ def render_syscohada_xlsx(
 
     # Onglet 3 : Synthèse & TVA
     ws_s = wb.create_sheet(title="Synthèse & TVA")
-    ws_s["A1"] = "Synthèse comptable — " + ("SYSCOHADA Révisé" if standard == "syscohada" else "PCG / FEC")
+    synth_label = (
+        "SYSCOHADA Révisé"
+        if standard == "syscohada"
+        else ("PCG / FEC (France)" if standard == "fec" else "Journal général")
+    )
+    ws_s["A1"] = f"Synthèse comptable — {synth_label}"
     ws_s["A1"].font = title_font
     ws_s["A2"] = f"Période du {_fmt_date_fr(period_start)} au {_fmt_date_fr(period_end)}"
     ws_s["A2"].font = subtitle_font
@@ -946,23 +960,33 @@ def render_syscohada_xlsx(
     return out.getvalue()
 
 
+render_accounting_xlsx = render_syscohada_xlsx
+
+
 def build_export_warnings(
     *,
     standard: str,
     profile: Mapping[str, Any],
     check: Mapping[str, Any],
+    country_code: str = "",
 ) -> List[str]:
     warnings: List[str] = []
     if check.get("lines_count", 0) == 0:
         warnings.append("Aucune écriture comptable sur la période sélectionnée.")
     if not check.get("balanced"):
         warnings.append("Anomalie d'équilibre détectée : vérifiez les écritures signalées avant transmission.")
+    code = str(country_code or profile.get("invoice_country_code") or "").strip().upper()
     if standard == "fec":
         siren = _digits(profile.get("invoice_siren"))
         siret = _digits(profile.get("invoice_siret"))
         if len(siren) != 9 and len(siret) != 14:
             warnings.append("SIREN non renseigné : le nom du fichier FEC utilisera 000000000 par défaut. Renseignez votre SIREN dans Réglages → Documents.")
-    else:
-        if not str(profile.get("invoice_ninea") or "").strip():
+    elif standard == "syscohada":
+        has_ninea = bool(str(profile.get("invoice_ninea") or "").strip())
+        has_rccm = bool(str(profile.get("invoice_rccm_number") or "").strip())
+        has_reg = bool(str(profile.get("invoice_registry_id") or "").strip())
+        if code == "SN" and not has_ninea:
             warnings.append("NINEA non renseigné : pensez à le compléter dans Réglages → Documents pour un dossier complet.")
+        elif code != "SN" and not (has_ninea or has_rccm or has_reg):
+            warnings.append("Identifiant fiscal ou RCCM non renseigné : pensez à le compléter dans Réglages → Documents pour un dossier complet.")
     return warnings

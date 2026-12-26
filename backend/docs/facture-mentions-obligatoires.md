@@ -27,8 +27,10 @@ depuis la facture d'origine en citant son numéro et sa date.
 
 ## Export hybride Factur-X (PDF/A-3 + XML EN 16931)
 
-Depuis le web (*Factur-X (PDF/A-3)* et *XML CII*) et depuis l'application mobile
-(bouton vert sur chaque facture synchronisée), toute facture ou avoir peut être
-téléchargé au format hybride **Factur-X EN 16931** contenant le fichier structuré
+Pour les établissements établis en **France, DOM-TOM et Union européenne**, depuis
+le web (*Factur-X (PDF/A-3)* et *XML CII*) et depuis l'application mobile (bouton
+vert sur chaque facture synchronisée), toute facture ou avoir peut être téléchargé
+au format hybride **Factur-X EN 16931** contenant le fichier structuré
 `factur-x.xml` validé par schéma XSD. Un contrôle préalable signale les champs
-recommandés éventuellement absents sans inventer de données.
+recommandés éventuellement absents sans inventer de données. Hors de cette zone,
+le PDF classique reste proposé directement comme action principale.
