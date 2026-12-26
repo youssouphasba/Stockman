@@ -34,7 +34,7 @@ private class BlePrinterClient: NSObject, CBCentralManagerDelegate, CBPeripheral
 
   func send(peripheralId: String, data: Data, promise: Promise) {
     guard let uuid = UUID(uuidString: peripheralId) else {
-      promise.reject("ESCPOS_BLE_ID", "Identifiant d'imprimante BLE invalide.", nil)
+      promise.reject("ESCPOS_BLE_ID", "Identifiant d'imprimante BLE invalide.")
       return
     }
     self.mode = "send"
@@ -66,7 +66,7 @@ private class BlePrinterClient: NSObject, CBCentralManagerDelegate, CBPeripheral
     guard !finished else { return }
     finished = true
     timeoutWork?.cancel()
-    promise?.reject(code, message, nil)
+    promise?.reject(code, message)
     promise = nil
   }
 
@@ -185,11 +185,11 @@ public class StockmanEscPosModule: Module {
 
     AsyncFunction("sendTcp") { (host: String, port: Int, base64Data: String, timeoutMs: Int, promise: Promise) in
       guard let data = Data(base64Encoded: base64Data) else {
-        promise.reject("ESCPOS_DATA_ERROR", "Données d'impression invalides.", nil)
+        promise.reject("ESCPOS_DATA_ERROR", "Données d'impression invalides.")
         return
       }
       guard let nwPort = NWEndpoint.Port(rawValue: UInt16(max(1, min(port, 65535)))) else {
-        promise.reject("ESCPOS_PORT_ERROR", "Port TCP invalide.", nil)
+        promise.reject("ESCPOS_PORT_ERROR", "Port TCP invalide.")
         return
       }
       let connection = NWConnection(host: NWEndpoint.Host(host.trimmingCharacters(in: .whitespacesAndNewlines)), port: nwPort, using: .tcp)
@@ -199,7 +199,7 @@ public class StockmanEscPosModule: Module {
         guard !finished else { return }
         finished = true
         connection.cancel()
-        promise.reject("ESCPOS_TCP_TIMEOUT", "Délai dépassé : vérifiez l'adresse IP et que l'imprimante est sur le même Wi-Fi.", nil)
+        promise.reject("ESCPOS_TCP_TIMEOUT", "Délai dépassé : vérifiez l'adresse IP et que l'imprimante est sur le même Wi-Fi.")
       }
       queue.asyncAfter(deadline: .now() + .milliseconds(max(1500, min(timeoutMs, 15000))), execute: timeout)
 
@@ -212,7 +212,7 @@ public class StockmanEscPosModule: Module {
             timeout.cancel()
             connection.cancel()
             if let error = error {
-              promise.reject("ESCPOS_TCP_SEND", error.localizedDescription, error)
+              promise.reject("ESCPOS_TCP_SEND", error.localizedDescription)
             } else {
               promise.resolve(true)
             }
@@ -222,7 +222,7 @@ public class StockmanEscPosModule: Module {
           finished = true
           timeout.cancel()
           connection.cancel()
-          promise.reject("ESCPOS_TCP_FAILED", error.localizedDescription, error)
+          promise.reject("ESCPOS_TCP_FAILED", error.localizedDescription)
         default:
           break
         }
@@ -244,7 +244,7 @@ public class StockmanEscPosModule: Module {
 
     AsyncFunction("sendBle") { (peripheralId: String, base64Data: String, promise: Promise) in
       guard let data = Data(base64Encoded: base64Data) else {
-        promise.reject("ESCPOS_DATA_ERROR", "Données d'impression invalides.", nil)
+        promise.reject("ESCPOS_DATA_ERROR", "Données d'impression invalides.")
         return
       }
       let client = BlePrinterClient()
