@@ -291,3 +291,37 @@ def test_cancel_idempotence_and_test_pilot():
     res_already = asyncio.run(svc_already.cancel_payment_intent(account, "pi_cancel_2"))
     assert res_already["already_canceled"] is True
     assert len(gw_already.cancel_calls) == 0
+
+
+def test_tap_to_pay_router_compatible_with_slowapi():
+    from slowapi import Limiter
+    from slowapi.util import get_remote_address
+    from routes.tap_to_pay import create_tap_to_pay_router
+
+    svc, db, _gw = _ready_service({"store_id": "st_1", "name": "Boutique"})
+    limiter = Limiter(key_func=get_remote_address)
+
+    async def _noop_dep():
+        return None
+
+    async def _noop_acc(_doc):
+        return {}
+
+    router = create_tap_to_pay_router(
+        db=db,
+        service=svc,
+        require_auth=_noop_dep,
+        require_permission=lambda _m, _a: _noop_dep,
+        get_owner_id=lambda _u: "owner_1",
+        ensure_business_account_for_user_doc=_noop_acc,
+        limiter=limiter,
+    )
+    paths = {route.path for route in router.routes}
+    assert {
+        "/api/pos/tap-to-pay/status",
+        "/api/pos/tap-to-pay/location",
+        "/api/pos/tap-to-pay/connection-token",
+        "/api/pos/tap-to-pay/payment-intent",
+        "/api/pos/tap-to-pay/verify",
+        "/api/pos/tap-to-pay/cancel",
+    }.issubset(paths)

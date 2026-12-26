@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Awaitable, Callable, Dict, Optional, Tuple
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from services.stripe_connect_service import StripeConnectError
@@ -146,6 +146,7 @@ def create_tap_to_pay_router(
     @router.post("/api/pos/tap-to-pay/connection-token")
     @limit("30/minute")
     async def tap_to_pay_connection_token(
+        request: Request,
         response: Response,
         user: Any = Depends(require_permission("pos", "write")),
     ):
@@ -159,6 +160,7 @@ def create_tap_to_pay_router(
     @router.post("/api/pos/tap-to-pay/payment-intent")
     @limit("30/minute")
     async def tap_to_pay_payment_intent(
+        request: Request,
         payload: TapToPayPaymentIntentRequest,
         response: Response,
         user: Any = Depends(require_permission("pos", "write")),
@@ -181,6 +183,7 @@ def create_tap_to_pay_router(
     @router.post("/api/pos/tap-to-pay/verify")
     @limit("60/minute")
     async def tap_to_pay_verify(
+        request: Request,
         payload: TapToPayVerifyRequest,
         response: Response,
         user: Any = Depends(require_permission("pos", "write")),
@@ -199,6 +202,7 @@ def create_tap_to_pay_router(
     @router.post("/api/pos/tap-to-pay/cancel")
     @limit("60/minute")
     async def tap_to_pay_cancel(
+        request: Request,
         payload: TapToPayCancelRequest,
         response: Response,
         user: Any = Depends(require_permission("pos", "write")),
