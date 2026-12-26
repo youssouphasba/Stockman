@@ -40,7 +40,10 @@ Quand un compte a ete cree via Google sans passer par le parcours complet, l'app
 Cette section regroupe les informations de la boutique actuellement selectionnee :
 
 - identite ;
+- caisse et materiel ;
 - documents ;
+- fiscalite ;
+- connexions IA (Claude, ChatGPT, autre IA) ;
 - informations pratiques ;
 - contexte de travail courant.
 

@@ -215,10 +215,10 @@ const SETTINGS_SECTION_GROUPS: SettingsSectionKey[][] = [
   ['storeEcommerce', 'accountAppGroup', 'storeGroup', 'organizationGroup', 'alertsGroup', 'supportGroup', 'securityGroup'],
   ['billing', 'profile'],
   ['team', 'enterpriseHub', 'organization'],
-  ['storeIdentity', 'posHardware', 'orangeMoneyPos', 'storeDocuments', 'tax', 'storeEmpty'],
+  ['storeIdentity', 'posHardware', 'orangeMoneyPos', 'storeDocuments', 'tax', 'aiConnections', 'storeEmpty'],
   ['accountAlerts', 'storeAlerts', 'reminders', 'sync'],
   ['support', 'incident'],
-  ['security', 'aiConnections', 'legal', 'data'],
+  ['security', 'legal', 'data'],
 ];
 
 const SETTINGS_SECTION_PARENT: Partial<Record<SettingsSectionKey, SettingsSectionKey>> = {
@@ -241,7 +241,7 @@ const SETTINGS_SECTION_PARENT: Partial<Record<SettingsSectionKey, SettingsSectio
   support: 'supportGroup',
   incident: 'supportGroup',
   security: 'securityGroup',
-  aiConnections: 'securityGroup',
+  aiConnections: 'storeGroup',
   legal: 'securityGroup',
   data: 'securityGroup',
 };
@@ -312,10 +312,10 @@ function SettingsAccordionSection({
         </View>
         <View style={styles.accordionCopy}>
           <Text style={styles.accordionTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>{title}</Text>
-          <Text style={styles.accordionDescription}>{description}</Text>
+          <Text style={styles.accordionDescription} numberOfLines={variant === 'nested' && !expanded ? 1 : undefined}>{description}</Text>
         </View>
         <Ionicons
-          name={expanded ? 'chevron-up-outline' : 'chevron-down-outline'}
+          name={expanded ? 'chevron-up-outline' : variant === 'nested' ? 'chevron-forward' : 'chevron-down-outline'}
           size={20}
           color={colors.textMuted}
         />
@@ -2969,6 +2969,23 @@ export default function SettingsScreen() {
           </View>
         </SettingsAccordionSection>
         )}
+        {canManageStoreSettings ? (
+        <SettingsAccordionSection
+          title={t('ai_connections.title', 'Connexions IA')}
+          description={t('ai_connections.description', 'Autorisez Claude ou un autre client IA à travailler sur une seule boutique, avec des droits séparés en lecture et en écriture.')}
+          icon="hardware-chip-outline"
+          accentColor={colors.primary}
+          expanded={expandedSections.aiConnections}
+          onToggle={() => toggleSection('aiConnections')}
+          sectionKey="aiConnections"
+          styles={styles}
+          colors={colors}
+          variant="nested"
+        >
+          <AiConnectionsCard canEdit={canManageStoreSettings} onFeedback={showFeedback} />
+        </SettingsAccordionSection>
+        ) : null}
+
         </SettingsAccordionSection>
         )}
 
@@ -3317,22 +3334,6 @@ export default function SettingsScreen() {
           {!isPinSet && <Text style={[styles.settingDesc, { marginTop: 4, color: colors.warning }]}>{t('settings.pin_required')}</Text>}
         </SettingsAccordionSection>
 
-        {canManageStoreSettings ? (
-        <SettingsAccordionSection
-          title={t('ai_connections.title', 'Connexions IA')}
-          description={t('ai_connections.description', 'Autorisez Claude ou un autre client IA à travailler sur une seule boutique, avec des droits séparés en lecture et en écriture.')}
-          icon="hardware-chip-outline"
-          accentColor={colors.primary}
-          expanded={expandedSections.aiConnections}
-          onToggle={() => toggleSection('aiConnections')}
-          sectionKey="aiConnections"
-          styles={styles}
-          colors={colors}
-          variant="nested"
-        >
-          <AiConnectionsCard canEdit={canManageStoreSettings} onFeedback={showFeedback} />
-        </SettingsAccordionSection>
-        ) : null}
 
         {/* About */}
         <SettingsAccordionSection
@@ -3618,10 +3619,13 @@ const getStyles = (colors: any, glassStyle: any, compact: boolean) => StyleSheet
     marginBottom: Spacing.md,
   },
   nestedCard: {
-    ...glassStyle,
-    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     marginBottom: Spacing.sm,
-    backgroundColor: colors.bgDark + '35',
+    backgroundColor: colors.bgDark + '20',
   },
   accordionHeader: {
     flexDirection: 'row',

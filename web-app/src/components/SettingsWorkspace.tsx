@@ -193,8 +193,6 @@ const MODULE_OPTIONS = [
 
 const TABS: { id: TabId }[] = [
     { id: 'service' },
-    { id: 'pos_hardware' },
-    { id: 'documents' },
     { id: 'ecommerce' },
     { id: 'stores' },
     { id: 'organization' },
@@ -222,12 +220,12 @@ const TAB_KEYWORDS: Record<TabId, string[]> = {
     pos_hardware: ['caisse', 'materiel', 'matériel', 'imprimante', 'thermique', 'ticket', 'tiroir', 'rj11', 'balance', 'ean', 'douchette', 'scanner', 'nfc', 'tap to pay', 'sans contact', 'stripe', 'terminal', 'poste'],
     documents: ['tva', 'taxe', 'ttc', 'ht', 'ticket', 'facture', 'siret', 'ninea', 'rccm', 'avoir', 'prefixe', 'préfixe', 'mentions'],
     ecommerce: ['site', 'boutique en ligne', 'ecommerce', 'e-commerce', 'domaine', 'dns', 'livraison', 'boxtal', 'denkma', 'promotion', 'stripe', 'wave', 'orange money', 'seo', 'google', 'marketing', 'apparence'],
-    stores: ['boutique', 'magasin', 'adresse', 'orange money', 'code marchand', 'qr'],
+    stores: ['boutique', 'magasin', 'adresse', 'orange money', 'code marchand', 'qr', 'caisse', 'materiel', 'matériel', 'imprimante', 'nfc', 'tap to pay', 'documents', 'ticket', 'facture', 'tva', 'fiscalité', 'ia', 'claude', 'chatgpt', 'connexions ia'],
     organization: ['organisation', 'module', 'rappel', 'equipe', 'équipe', 'plan'],
     notifications: ['notification', 'alerte', 'email', 'e-mail', 'push', 'destinataire'],
     account: ['compte', 'profil', 'nom', 'langue', 'devise', 'facturation', 'abonnement'],
     support: ['support', 'aide', 'ticket', 'litige', 'whatsapp'],
-    security: ['securite', 'sécurité', 'mot de passe', 'ia', 'claude', 'confidentialite', 'confidentialité', 'cgu', 'deconnexion', 'déconnexion', 'supprimer', 'reprise', 'import', 'migration', 'excel', 'cahier'],
+    security: ['securite', 'sécurité', 'mot de passe', 'confidentialite', 'confidentialité', 'cgu', 'deconnexion', 'déconnexion', 'supprimer', 'reprise', 'import', 'migration', 'excel', 'cahier'],
 };
 
 
@@ -795,7 +793,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                 </aside>
 
                 <div className="min-w-0 space-y-6">
-                {activeTab === 'pos_hardware' && canManageOrgSettings ? (
+                {activeTab === 'stores' && canManageOrgSettings ? (
                     <SectionCard
                         icon={<Printer size={24} className="text-primary" />}
                         title="Caisse & Matériel"
@@ -1074,7 +1072,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                     </>
                 ) : null}
 
-                {activeTab === 'documents' && canManageOrgSettings ? (
+                {activeTab === 'stores' && canManageOrgSettings ? (
                     <SectionCard
                         icon={<SettingsIcon size={24} className="text-primary" />}
                         title={t('settings_workspace.documents.tax.title')}
@@ -1419,7 +1417,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     <StripeConnectPanel
                                         onStatusChange={setStripeStatus}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
-                                        onOpenHardwareSettings={() => setRequestedTab('pos_hardware')}
+                                        onOpenHardwareSettings={() => setRequestedTab('stores')}
                                     />
                                 </EcommerceStep>
 
@@ -1553,7 +1551,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     <StripeConnectPanel
                                         onStatusChange={setStripeStatus}
                                         onNotice={(tone, message) => setBanner({ tone, message })}
-                                        onOpenHardwareSettings={() => setRequestedTab('pos_hardware')}
+                                        onOpenHardwareSettings={() => setRequestedTab('stores')}
                                     />
                                 </div>
                             )}
@@ -1690,7 +1688,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                     </>
                 ) : null}
 
-                {activeTab === 'documents' ? (
+                {activeTab === 'stores' ? (
                     canManageOrgSettings ? (
                         <>
                             <SectionCard
@@ -2019,19 +2017,20 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                 )
             ) : null}
 
+                {activeTab === 'stores' && canManageOrgSettings ? (
+                    <SectionCard
+                        icon={<Bot size={24} className="text-primary" />}
+                        title={t('ai_connections.title', 'Connexions IA')}
+                        scope={t('settings_workspace.scopes.store', 'Boutique')}
+                        description={t('ai_connections.description', 'Autorisez Claude ou un autre client IA à travailler sur une seule boutique, avec des droits séparés en lecture et en écriture.')}
+                        actionHint={t('ai_connections.action_hint', 'Révocation immédiate à tout moment.')}
+                    >
+                        <AiConnectionsPanel onNotice={(message, tone) => setBanner({ tone: tone || 'success', message })} />
+                    </SectionCard>
+                ) : null}
+
                 {activeTab === 'security' ? (
                     <>
-                        {canManageOrgSettings ? (
-                            <SectionCard
-                                icon={<Bot size={24} className="text-primary" />}
-                                title={t('ai_connections.title', 'Connexions IA')}
-                                scope={t('settings_workspace.scopes.store', 'Boutique')}
-                                description={t('ai_connections.description', 'Autorisez Claude ou un autre client IA à travailler sur une seule boutique, avec des droits séparés en lecture et en écriture.')}
-                                actionHint={t('ai_connections.action_hint', 'Révocation immédiate à tout moment.')}
-                            >
-                                <AiConnectionsPanel onNotice={(message, tone) => setBanner({ tone: tone || 'success', message })} />
-                            </SectionCard>
-                        ) : null}
                         <SectionCard
                             icon={<Shield size={24} className="text-primary" />}
                             title={t('settings_workspace.security.password.title')}
