@@ -108,6 +108,7 @@ import admin_product_insights
 import ai_health
 import fiscal_ledger
 import scale_barcode
+import thermal_printer
 import accounting_exports
 import facturx_service
 import data_migration
@@ -1900,6 +1901,7 @@ class Store(BaseModel):
     tax_mode: Optional[str] = None
     scale_barcode_config: Optional[Dict[str, Any]] = None
     accounting_export_config: Optional[Dict[str, Any]] = None
+    thermal_printer_config: Optional[Dict[str, Any]] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class StoreCreate(BaseModel):
@@ -1947,6 +1949,7 @@ class StoreUpdate(BaseModel):
     tax_mode: Optional[str] = None
     scale_barcode_config: Optional[Dict[str, Any]] = None
     accounting_export_config: Optional[Dict[str, Any]] = None
+    thermal_printer_config: Optional[Dict[str, Any]] = None
 
 
 class EcommerceSiteInfo(BaseModel):
@@ -5874,6 +5877,7 @@ class UserSettings(BaseModel):
     tax_mode: str = "ttc"  # "ttc" = prix saisis TTC, "ht" = prix saisis HT
     scale_barcode_config: Optional[Dict[str, Any]] = None
     accounting_export_config: Optional[Dict[str, Any]] = None
+    thermal_printer_config: Optional[Dict[str, Any]] = None
     # Personnalisation reçu
     receipt_business_name: Optional[str] = None
     receipt_footer: Optional[str] = None
@@ -34932,6 +34936,44 @@ async def fiscal_training_mode(
     return {"enabled": enabled, "store_id": sid, "event_seq": (event or {}).get("seq")}
 
 
+@api_router.post("/fiscal/cash-drawer-open")
+async def fiscal_cash_drawer_open(
+    body: dict = Body(default={}),
+    user: User = Depends(require_permission("pos", "write")),
+):
+    """Journalise toute ouverture du tiroir-caisse dans le JET fiscal chaîné."""
+    owner_id = get_owner_id(user)
+    sid = _resolve_fiscal_store_id(user, body.get("store_id") if isinstance(body, dict) else None)
+    reason = thermal_printer.normalize_cash_drawer_reason(body.get("reason") if isinstance(body, dict) else "manual")
+    sale_id = str(body.get("sale_id") or "").strip()[:64] if isinstance(body, dict) else ""
+    reason_labels = {
+        "sale": "Ouverture automatique lors d'un encaissement espèces.",
+        "change": "Ouverture manuelle du tiroir-caisse pour rendu de monnaie.",
+        "float": "Ouverture manuelle du tiroir-caisse pour fond de caisse.",
+        "count": "Ouverture manuelle du tiroir-caisse pour comptage.",
+        "test": "Test technique du tiroir-caisse.",
+        "manual": "Ouverture manuelle du tiroir-caisse.",
+    }
+    details: Dict[str, Any] = {"reason": reason}
+    if sale_id:
+        details["sale_id"] = sale_id
+    event = await fiscal_record_event(
+        owner_id,
+        sid,
+        fiscal_ledger.EVENT_CASH_DRAWER_OPENED,
+        reason_labels[reason],
+        actor_id=user.user_id,
+        actor_name=user.name,
+        details=details,
+    )
+    return {
+        "logged": True,
+        "reason": reason,
+        "store_id": sid,
+        "event_seq": (event or {}).get("seq"),
+    }
+
+
 @api_router.post("/sales/{sale_id}/receipt-print")
 async def record_sale_receipt_print(
     sale_id: str,
@@ -37901,6 +37943,8 @@ async def update_settings(settings_update: dict, user: User = Depends(require_au
                     value = scale_barcode.normalize_scale_barcode_config(value, currency=getattr(user, "currency", None))
                 elif key == "accounting_export_config" and value is not None:
                     value = accounting_exports.normalize_accounting_export_config(value)
+                elif key == "thermal_printer_config" and value is not None:
+                    value = thermal_printer.normalize_thermal_printer_config(value)
                 store_updates[key] = value
 
     if "simple_mode" in settings_update:

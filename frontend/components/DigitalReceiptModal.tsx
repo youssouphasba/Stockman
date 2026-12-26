@@ -6,7 +6,9 @@ import Constants from 'expo-constants';
 import { Spacing, BorderRadius, FontSize } from '../constants/theme';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
-import { API_URL, Sale, Store, sales as salesApi } from '../services/api';
+import { API_URL, Sale, Store, fiscal as fiscalApi, sales as salesApi } from '../services/api';
+import { normalizeThermalPrinterConfig, type ThermalPrinterConfig } from '../utils/escpos';
+import { openCashDrawerMobile, printReceiptMobileThermal } from '../utils/thermalPrinter';
 import { generateSalePdf } from '../utils/pdfReports';
 import { useAuth } from '../contexts/AuthContext';
 import GuideTarget from '../onboarding/GuideTarget';
@@ -18,13 +20,16 @@ interface DigitalReceiptModalProps {
     onClose: () => void;
     sale: Sale | null;
     store: Store | null;
+    printerConfig?: Partial<ThermalPrinterConfig> | null;
 }
 
-export default function DigitalReceiptModal({ visible, onClose, sale, store }: DigitalReceiptModalProps) {
+export default function DigitalReceiptModal({ visible, onClose, sale, store, printerConfig }: DigitalReceiptModalProps) {
     const { t } = useTranslation();
     const { colors } = useTheme();
     const { user } = useAuth();
     const [sharing, setSharing] = useState(false);
+    const [printingThermal, setPrintingThermal] = useState(false);
+    const resolvedPrinter = normalizeThermalPrinterConfig(printerConfig ?? store?.thermal_printer_config);
 
     if (!sale) return null;
 
@@ -62,6 +67,49 @@ export default function DigitalReceiptModal({ visible, onClose, sale, store }: D
             console.error('Error sharing PDF:', error);
         } finally {
             setSharing(false);
+        }
+    };
+
+    const handleThermalPrint = async () => {
+        if (!sale || !store) return;
+        setPrintingThermal(true);
+        try {
+            let copyLabel = 'ORIGINAL';
+            let fiscalSeq: number | undefined = (sale as any).fiscal_seq ?? undefined;
+            let fiscalHashShort: string | undefined = (sale as any).fiscal_hash ? String((sale as any).fiscal_hash).slice(0, 12) : undefined;
+            if (!isOfflineReceipt && sale.sale_id && !sale.sale_id.startsWith('offline')) {
+                try {
+                    const meta = await salesApi.recordReceiptPrint(sale.sale_id);
+                    if (meta?.label) copyLabel = meta.label;
+                    if (meta?.fiscal_seq) fiscalSeq = meta.fiscal_seq;
+                    if (meta?.fiscal_hash_short) fiscalHashShort = meta.fiscal_hash_short;
+                } catch {
+                    // hors ligne
+                }
+            }
+            await printReceiptMobileThermal(sale, resolvedPrinter, {
+                businessName: store.receipt_business_name || store.name,
+                footer: store.receipt_footer,
+                currency: user?.currency || store.currency,
+                copyLabel,
+                fiscalSeq,
+                fiscalHashShort,
+                receiptUrl,
+                isTraining,
+            });
+        } catch (err: any) {
+            console.error('Thermal print error:', err);
+        } finally {
+            setPrintingThermal(false);
+        }
+    };
+
+    const handleOpenDrawer = async () => {
+        try {
+            await openCashDrawerMobile(resolvedPrinter);
+            await fiscalApi.logCashDrawerOpen('manual', sale?.sale_id).catch(() => {});
+        } catch (err: any) {
+            console.error('Drawer error:', err);
         }
     };
 
@@ -156,6 +204,37 @@ export default function DigitalReceiptModal({ visible, onClose, sale, store }: D
                             </>
                         )}
                     </TouchableOpacity>
+
+                    {resolvedPrinter.enabled && (
+                        <TouchableOpacity
+                            style={[styles.secondaryShareBtn, { marginTop: Spacing.sm, borderColor: '#0ea5e955', borderWidth: 1, borderRadius: BorderRadius.full, paddingVertical: 10, paddingHorizontal: 16, width: '100%', justifyContent: 'center', backgroundColor: '#0ea5e915' }]}
+                            onPress={() => void handleThermalPrint()}
+                            disabled={printingThermal}
+                        >
+                            {printingThermal ? (
+                                <ActivityIndicator size="small" color="#0ea5e9" />
+                            ) : (
+                                <>
+                                    <Ionicons name="print-outline" size={18} color="#0ea5e9" />
+                                    <Text style={[styles.secondaryShareBtnText, { color: '#0ea5e9', fontWeight: '700' }]}>
+                                        {`Imprimer ticket (${resolvedPrinter.paper_width} mm)`}
+                                    </Text>
+                                </>
+                            )}
+                        </TouchableOpacity>
+                    )}
+
+                    {resolvedPrinter.cash_drawer_enabled && (
+                        <TouchableOpacity
+                            style={[styles.secondaryShareBtn, { marginTop: Spacing.sm, borderColor: '#f59e0b55', borderWidth: 1, borderRadius: BorderRadius.full, paddingVertical: 10, paddingHorizontal: 16, width: '100%', justifyContent: 'center', backgroundColor: '#f59e0b15' }]}
+                            onPress={() => void handleOpenDrawer()}
+                        >
+                            <Ionicons name="file-tray-outline" size={18} color="#f59e0b" />
+                            <Text style={[styles.secondaryShareBtnText, { color: '#f59e0b', fontWeight: '700' }]}>
+                                Ouvrir tiroir-caisse
+                            </Text>
+                        </TouchableOpacity>
+                    )}
 
                     <TouchableOpacity
                         style={[styles.secondaryShareBtn, { marginTop: Spacing.sm }]}

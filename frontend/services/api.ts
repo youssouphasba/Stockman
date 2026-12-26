@@ -2965,6 +2965,7 @@ export type Store = {
   tax_mode?: 'ttc' | 'ht';
   scale_barcode_config?: any;
   accounting_export_config?: any;
+  thermal_printer_config?: any;
 };
 
 export type StoreCreate = {
@@ -3581,6 +3582,11 @@ export const fiscal = {
   },
   setTrainingMode: (enabled: boolean, storeId?: string) =>
     request<any>('/fiscal/training-mode', { method: 'POST', body: { enabled, ...(storeId ? { store_id: storeId } : {}) } }),
+  logCashDrawerOpen: (reason = 'manual', saleId?: string, storeId?: string) =>
+    request<any>('/fiscal/cash-drawer-open', {
+      method: 'POST',
+      body: { reason, ...(saleId ? { sale_id: saleId } : {}), ...(storeId ? { store_id: storeId } : {}) },
+    }),
 };
 
 export type CashPosition = {
@@ -4143,6 +4149,7 @@ export type UserSettings = {
   tax_mode?: string; // "ttc" | "ht"
   scale_barcode_config?: any;
   accounting_export_config?: any;
+  thermal_printer_config?: any;
   receipt_business_name?: string;
   receipt_footer?: string;
   invoice_business_name?: string;

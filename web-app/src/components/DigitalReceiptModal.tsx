@@ -1,16 +1,20 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Printer, Share2 } from 'lucide-react';
+import { Box, Printer, Share2 } from 'lucide-react';
 import Modal from './Modal';
 import { formatSaleQuantity } from '../utils/measurement';
-import { sales as salesApi } from '../services/api';
+import { fiscal as fiscalApi, sales as salesApi } from '../services/api';
+import { normalizeThermalPrinterConfig, type ThermalPrinterConfig } from '../utils/escpos';
+import { openCashDrawerWeb, printReceiptThermal } from '../utils/thermalPrinter';
 
 interface DigitalReceiptModalProps {
     isOpen: boolean;
     onClose: () => void;
     sale: any;
     businessInfo?: { name?: string; footer?: string };
+    printerConfig?: Partial<ThermalPrinterConfig> | null;
+    currency?: string;
 }
 
 function buildTaxBreakdown(sale: any): { rate: number; base_ht: number; tax_amount: number }[] {
@@ -34,11 +38,22 @@ function buildTaxBreakdown(sale: any): { rate: number; base_ht: number; tax_amou
     return Object.values(buckets).sort((a, b) => a.rate - b.rate);
 }
 
-export default function DigitalReceiptModal({ isOpen, onClose, sale, businessInfo }: DigitalReceiptModalProps) {
+export default function DigitalReceiptModal({
+    isOpen,
+    onClose,
+    sale,
+    businessInfo,
+    printerConfig,
+    currency,
+}: DigitalReceiptModalProps) {
     const [printing, setPrinting] = useState(false);
+    const [drawerBusy, setDrawerBusy] = useState(false);
+    const [feedback, setFeedback] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
     const [lastPrintMeta, setLastPrintMeta] = useState<any>(null);
 
     if (!sale) return null;
+    const resolvedConfig = normalizeThermalPrinterConfig(printerConfig);
+    const resolvedCurrency = currency || sale.currency || 'F';
     const isTraining = Boolean(sale.is_training || sale.status === 'training');
     const saleDateText = sale.created_at ? new Date(sale.created_at).toLocaleString('fr-FR') : '';
     const offlineDateText = sale.offline_occurred_at ? new Date(sale.offline_occurred_at).toLocaleString('fr-FR') : '';
@@ -47,132 +62,65 @@ export default function DigitalReceiptModal({ isOpen, onClose, sale, businessInf
     const fiscalHashShort = lastPrintMeta?.fiscal_hash_short ?? (sale.fiscal_hash ? String(sale.fiscal_hash).slice(0, 12) : '');
 
     const formatAmount = (value: number) =>
-        `${new Intl.NumberFormat('fr-FR').format(Number(value || 0))} F`;
-
-    const escapeHtml = (value: string) =>
-        String(value || '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
+        `${new Intl.NumberFormat('fr-FR').format(Number(value || 0))} ${resolvedCurrency === 'EUR' ? '€' : resolvedCurrency}`;
 
     const handlePrint = async () => {
         setPrinting(true);
+        setFeedback(null);
         let printMeta: any = null;
         if (sale.sale_id && !sale.is_offline && !String(sale.sale_id).startsWith('offline')) {
             try {
                 printMeta = await salesApi.recordReceiptPrint(sale.sale_id);
                 setLastPrintMeta(printMeta);
             } catch {
-                // Hors ligne ou erreur réseau : on laisse imprimer avec la mention connue localement.
+                // Hors ligne : on laisse imprimer avec la mention connue localement.
             }
         }
-        setPrinting(false);
-
-        const receiptWindow = window.open('', '_blank', 'width=420,height=820');
-        if (!receiptWindow) return;
-
         const copyLabel = printMeta?.label
             ? printMeta.label
             : (Number(sale.receipt_print_count || 0) >= 1 ? `DUPLICATA N° ${Number(sale.receipt_print_count)}` : 'ORIGINAL');
         const resolvedSeq = printMeta?.fiscal_seq ?? sale.fiscal_seq;
         const resolvedHash = printMeta?.fiscal_hash_short ?? (sale.fiscal_hash ? String(sale.fiscal_hash).slice(0, 12) : '');
-
-        const itemsHtml = (sale.items || []).map((item: any) => {
-            const unitPrice = item.selling_price ?? item.price ?? item.product?.selling_price ?? 0;
-            const lineTotal = item.total ?? (item.quantity * unitPrice);
-            return `
-                <div class="line">
-                    <div class="line-main">
-                        <p class="item-name">${escapeHtml((item.product_name || item.product?.name || 'Article') + (item.variant_name ? ` — ${item.variant_name}` : ''))}</p>
-                        <p class="item-meta">${escapeHtml(formatSaleQuantity(item))} x ${escapeHtml(formatAmount(unitPrice))}</p>
-                    </div>
-                    <span class="item-total">${escapeHtml(formatAmount(lineTotal))}</span>
-                </div>
-            `;
-        }).join('');
-
-        const taxHtml = taxBreakdown.length > 0
-            ? `
-                <div class="row muted"><span>Total HT</span><span>${escapeHtml(formatAmount(sale.subtotal_ht || 0))}</span></div>
-                ${taxBreakdown.map((row) => `<div class="row muted"><span>TVA ${escapeHtml(String(row.rate))} % (HT ${escapeHtml(formatAmount(row.base_ht))})</span><span>${escapeHtml(formatAmount(row.tax_amount))}</span></div>`).join('')}
-            `
+        const receiptUrl = sale.public_receipt_token && typeof window !== 'undefined'
+            ? `${window.location.origin}/api/public/receipts/t/${sale.public_receipt_token}?download=1`
             : '';
 
-        const paymentsHtml = Array.isArray(sale.payments) && sale.payments.length > 1
-            ? sale.payments.map((payment: any) => `<p>${escapeHtml(String(payment.method || '').replace('_', ' ').toUpperCase())}: ${escapeHtml(formatAmount(payment.amount))}</p>`).join('')
-            : `<p>Paiement : ${escapeHtml((sale.payment_method?.replace('_', ' ')) || 'Cash')}</p>`;
+        try {
+            const res = await printReceiptThermal(sale, resolvedConfig, {
+                businessName: businessInfo?.name || 'Mon commerce',
+                footer: businessInfo?.footer,
+                currency: resolvedCurrency,
+                copyLabel,
+                fiscalSeq: resolvedSeq,
+                fiscalHashShort: resolvedHash,
+                receiptUrl,
+                isTraining,
+            });
+            setFeedback({
+                tone: 'ok',
+                text: res.mode === 'escpos'
+                    ? `Ticket envoyé à l'imprimante thermique (${resolvedConfig.paper_width} mm).`
+                    : `Impression thermique ${resolvedConfig.paper_width} mm ouverte.`,
+            });
+        } catch (err: any) {
+            setFeedback({ tone: 'error', text: err?.message || "Impossible d'imprimer le ticket." });
+        } finally {
+            setPrinting(false);
+        }
+    };
 
-        const trainingHtml = isTraining
-            ? `<div style="margin-bottom:12px;padding:8px;border:2px dashed #dc2626;background:#fef2f2;color:#991b1b;font-weight:800;font-size:12px;text-align:center;">*** TICKET FACTICE — MODE FORMATION ***</div>`
-            : '';
-
-        receiptWindow.document.write(`
-            <!DOCTYPE html>
-            <html lang="fr">
-                <head>
-                    <meta charset="utf-8" />
-                    <title>Reçu ${escapeHtml(sale.sale_id || '')}</title>
-                    <style>
-                        body { margin: 0; padding: 24px; background: #ffffff; color: #0f172a; font-family: Arial, sans-serif; }
-                        .ticket { width: 100%; max-width: 360px; margin: 0 auto; }
-                        .header, .totals, .footer { border-bottom: 1px dashed #cbd5e1; padding-bottom: 16px; margin-bottom: 16px; }
-                        .header h1 { margin: 0; font-size: 24px; font-weight: 800; text-transform: uppercase; text-align: center; }
-                        .copy-badge { margin: 8px auto 0; display: inline-block; padding: 2px 8px; border: 1px solid #0f172a; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; }
-                        .meta, .payment { text-align: center; color: #475569; font-size: 12px; line-height: 1.6; }
-                        .line { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
-                        .line-main { flex: 1; }
-                        .item-name { margin: 0; font-size: 14px; font-weight: 700; }
-                        .item-meta { margin: 4px 0 0; color: #64748b; font-size: 11px; }
-                        .item-total { font-size: 13px; font-weight: 700; white-space: nowrap; }
-                        .row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; margin-bottom: 8px; }
-                        .row.muted { color: #475569; font-size: 12px; }
-                        .row.discount { color: #e11d48; }
-                        .row.total { margin-top: 12px; font-size: 22px; font-weight: 800; }
-                        .fiscal-foot { margin-top: 8px; font-size: 10px; color: #475569; text-align: center; font-family: monospace; }
-                        .footer { border-bottom: 0; margin-bottom: 0; text-align: center; color: #64748b; font-size: 12px; }
-                        .brand { margin-top: 8px; color: #94a3b8; font-size: 10px; }
-                        @media print { body { padding: 0; } }
-                    </style>
-                </head>
-                <body>
-                    <div class="ticket">
-                        ${trainingHtml}
-                        <div class="header">
-                            <h1>${escapeHtml(businessInfo?.name || 'Mon commerce')}</h1>
-                            <div style="text-align:center;"><span class="copy-badge">${escapeHtml(copyLabel)}</span></div>
-                            <div class="meta">
-                                <p>Date : ${escapeHtml(new Date(sale.created_at || Date.now()).toLocaleString('fr-FR'))}</p>
-                                ${offlineDateText ? `<p>Encaissé hors ligne : ${escapeHtml(offlineDateText)}</p>` : ''}
-                                <p>Ticket : #${escapeHtml((sale.sale_id || '').substring(0, 8).toUpperCase())}</p>
-                                ${resolvedSeq ? `<p>N° fiscal : #${escapeHtml(String(resolvedSeq))}</p>` : ''}
-                                ${sale.terminal_id ? `<p>Caisse : ${escapeHtml(sale.terminal_id)}</p>` : ''}
-                                ${sale.customer_name || sale.customer_id ? `<p>Client : ${escapeHtml(sale.customer_name || sale.customer_id)}</p>` : ''}
-                            </div>
-                        </div>
-                        <div class="items">${itemsHtml}</div>
-                        <div class="totals">
-                            ${sale.discount_amount > 0 ? `
-                                <div class="row muted"><span>Sous-total</span><span>${escapeHtml(formatAmount(sale.total_amount + sale.discount_amount))}</span></div>
-                                <div class="row discount"><span>Remise</span><span>-${escapeHtml(formatAmount(sale.discount_amount))}</span></div>
-                            ` : ''}
-                            ${taxHtml}
-                            <div class="row total"><span>Total TTC</span><span>${escapeHtml(formatAmount(sale.total_amount))}</span></div>
-                            <div class="payment">${paymentsHtml}</div>
-                            ${resolvedHash ? `<p class="fiscal-foot">Empreinte : ${escapeHtml(resolvedHash)}</p>` : ''}
-                        </div>
-                        <div class="footer">
-                            <p>${escapeHtml(businessInfo?.footer || 'Merci de votre visite !')}</p>
-                            <p class="brand">Logiciel de gestion propulsé par Stockman</p>
-                        </div>
-                    </div>
-                </body>
-            </html>
-        `);
-        receiptWindow.document.close();
-        receiptWindow.focus();
-        receiptWindow.print();
+    const handleOpenDrawer = async () => {
+        setDrawerBusy(true);
+        setFeedback(null);
+        try {
+            await openCashDrawerWeb(resolvedConfig);
+            await fiscalApi.logCashDrawerOpen('manual', sale.sale_id).catch(() => {});
+            setFeedback({ tone: 'ok', text: 'Tiroir-caisse ouvert (journalisé).' });
+        } catch (err: any) {
+            setFeedback({ tone: 'error', text: err?.message || "Impossible d'ouvrir le tiroir-caisse." });
+        } finally {
+            setDrawerBusy(false);
+        }
     };
 
     return (
@@ -189,7 +137,6 @@ export default function DigitalReceiptModal({ isOpen, onClose, sale, businessInf
                             Ticket factice — Mode formation (hors comptabilité)
                         </div>
                     )}
-                    {/* Receipt Header */}
                     <div className="text-center border-b-2 border-dashed border-slate-200 pb-6 mb-6">
                         <h2 className="text-2xl font-black uppercase tracking-tighter mb-1">
                             {businessInfo?.name || 'Mon Commerce'}
@@ -209,7 +156,6 @@ export default function DigitalReceiptModal({ isOpen, onClose, sale, businessInf
                         </div>
                     </div>
 
-                    {/* Items */}
                     <div className="space-y-4 mb-8">
                         {sale.items?.map((item: any, i: number) => (
                             <div key={i} className="flex justify-between items-start text-sm">
@@ -224,7 +170,6 @@ export default function DigitalReceiptModal({ isOpen, onClose, sale, businessInf
                         ))}
                     </div>
 
-                    {/* Totals */}
                     <div className="border-t-2 border-dashed border-slate-200 pt-6 space-y-2">
                         {sale.discount_amount > 0 && (
                             <>
@@ -272,7 +217,6 @@ export default function DigitalReceiptModal({ isOpen, onClose, sale, businessInf
                         </div>
                     </div>
 
-                    {/* Footer */}
                     <div className="mt-10 pt-6 border-t border-slate-100 text-center">
                         <p className="text-xs font-bold text-slate-400 italic">
                             {businessInfo?.footer || 'Merci de votre visite !'}
@@ -281,21 +225,44 @@ export default function DigitalReceiptModal({ isOpen, onClose, sale, businessInf
                     </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 mt-8 no-print">
+                {feedback && (
+                    <div
+                        className={`mt-4 rounded-xl border px-3 py-2 text-xs font-semibold no-print ${
+                            feedback.tone === 'ok'
+                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+                                : 'border-rose-500/30 bg-rose-500/10 text-rose-200'
+                        }`}
+                    >
+                        {feedback.text}
+                    </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-3 mt-6 no-print">
                     <button
                         onClick={() => void handlePrint()}
                         disabled={printing}
                         className="btn-primary py-3 rounded-xl font-black flex items-center justify-center gap-2 shadow-xl shadow-primary/20 disabled:opacity-60"
                     >
                         <Printer size={18} />
-                        {printing ? 'Préparation…' : 'Imprimer'}
+                        {printing ? 'Envoi…' : resolvedConfig.enabled ? `Imprimer (${resolvedConfig.paper_width} mm)` : 'Imprimer'}
                     </button>
+                    {resolvedConfig.cash_drawer_enabled && (
+                        <button
+                            type="button"
+                            onClick={() => void handleOpenDrawer()}
+                            disabled={drawerBusy}
+                            className="bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all disabled:opacity-60"
+                        >
+                            <Box size={18} />
+                            {drawerBusy ? 'Ouverture…' : 'Tiroir-caisse'}
+                        </button>
+                    )}
                     {typeof navigator !== 'undefined' && navigator.share && (
                         <button
                             onClick={() => {
                                 navigator.share({
                                     title: 'Reçu Stockman',
-                                    text: `Ticket #${sale.sale_id?.substring(0, 8).toUpperCase()} - Total: ${sale.total_amount} F`,
+                                    text: `Ticket #${sale.sale_id?.substring(0, 8).toUpperCase()} - Total: ${formatAmount(sale.total_amount)}`,
                                     url: window.location.href,
                                 }).catch(() => { });
                             }}
@@ -307,7 +274,7 @@ export default function DigitalReceiptModal({ isOpen, onClose, sale, businessInf
                     )}
                     <button
                         onClick={onClose}
-                        className="bg-white/5 hover:bg-white/10 text-white border border-white/10 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all col-span-2 md:col-span-1"
+                        className="bg-white/5 hover:bg-white/10 text-white border border-white/10 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
                     >
                         Terminer
                     </button>

@@ -26,6 +26,16 @@ import {
     parseScaleBarcode,
     type ScaleBarcodeConfig,
 } from '../../utils/scaleBarcode';
+import {
+    normalizeThermalPrinterConfig,
+    saleHasCashPayment,
+    type ThermalPrinterConfig,
+} from '../../utils/escpos';
+import {
+    isStockmanEscPosNativeAvailable,
+    openCashDrawerMobile,
+    printReceiptMobileThermal,
+} from '../../utils/thermalPrinter';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -185,6 +195,9 @@ function POSWorkspace() {
     const [isScannerVisible, setIsScannerVisible] = useState(false);
     const [gunMode, setGunMode] = useState(false);
     const [gunInput, setGunInput] = useState('');
+    const [thermalPrinterConfig, setThermalPrinterConfig] = useState<ThermalPrinterConfig>(() =>
+        normalizeThermalPrinterConfig(null),
+    );
     const [scaleBarcodeConfig, setScaleBarcodeConfig] = useState<ScaleBarcodeConfig>(() =>
         normalizeScaleBarcodeConfig(null, user?.currency),
     );
@@ -476,6 +489,7 @@ function POSWorkspace() {
             setTaxRate(settings.tax_rate ?? 0);
             setTaxMode(settings.tax_mode === 'ht' ? 'ht' : 'ttc');
             setScaleBarcodeConfig(normalizeScaleBarcodeConfig(settings.scale_barcode_config, user?.currency));
+            setThermalPrinterConfig(normalizeThermalPrinterConfig(settings.thermal_printer_config));
             setTaxSettingsStatus('ready');
             return true;
         } catch {
@@ -1411,6 +1425,35 @@ function POSWorkspace() {
 
             setLastSale(normalizedSale);
             setShowReceiptModal(true);
+            if (thermalPrinterConfig.enabled) {
+                const openDrawer = thermalPrinterConfig.cash_drawer_enabled
+                    && thermalPrinterConfig.cash_drawer_auto_open
+                    && saleHasCashPayment(normalizedSale)
+                    && isStockmanEscPosNativeAvailable();
+                const autoPrint = thermalPrinterConfig.auto_print_receipt
+                    && isStockmanEscPosNativeAvailable()
+                    && (thermalPrinterConfig.connection_type === 'lan'
+                        || thermalPrinterConfig.connection_type === 'bluetooth'
+                        || thermalPrinterConfig.connection_type === 'ble');
+                if (autoPrint) {
+                    void printReceiptMobileThermal(normalizedSale, thermalPrinterConfig, {
+                        businessName: currentStore?.receipt_business_name || currentStore?.name,
+                        footer: currentStore?.receipt_footer,
+                        currency: user?.currency || currentStore?.currency,
+                        copyLabel: 'ORIGINAL',
+                        fiscalSeq: (normalizedSale as any)?.fiscal_seq,
+                        fiscalHashShort: (normalizedSale as any)?.fiscal_hash ? String((normalizedSale as any).fiscal_hash).slice(0, 12) : '',
+                        isTraining: Boolean((normalizedSale as any)?.is_training),
+                        openDrawer,
+                    }).then(() => {
+                        if (openDrawer) void fiscalApi.logCashDrawerOpen('sale', normalizedSale?.sale_id).catch(() => {});
+                    }).catch(() => {});
+                } else if (openDrawer) {
+                    void openCashDrawerMobile(thermalPrinterConfig)
+                        .then(() => fiscalApi.logCashDrawerOpen('sale', normalizedSale?.sale_id).catch(() => {}))
+                        .catch(() => {});
+                }
+            }
             guideSignal('sale.completed', { sale_id: normalizedSale?.sale_id });
 
             updateActiveSession(s => ({
@@ -2515,6 +2558,29 @@ function POSWorkspace() {
                         {trainingMode ? 'Formation ON' : 'Formation'}
                     </Text>
                 </TouchableOpacity>
+                {thermalPrinterConfig.cash_drawer_enabled && (
+                    <TouchableOpacity
+                        onPress={() => {
+                            void openCashDrawerMobile(thermalPrinterConfig)
+                                .then(() => {
+                                    void fiscalApi.logCashDrawerOpen('manual').catch(() => {});
+                                    showScanBanner('ok', 'Tiroir-caisse', 'Impulsion envoyée (JET).');
+                                })
+                                .catch((err: any) => showScanBanner('error', 'Tiroir-caisse', err?.message || 'Indisponible.'));
+                        }}
+                        style={{
+                            marginRight: 8,
+                            paddingHorizontal: 8,
+                            paddingVertical: 5,
+                            borderRadius: 8,
+                            borderWidth: 1,
+                            borderColor: '#f59e0b55',
+                            backgroundColor: '#f59e0b18',
+                        }}
+                    >
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: '#f59e0b' }}>Tiroir</Text>
+                    </TouchableOpacity>
+                )}
                 <Text style={styles.totalLabel}>{taxSettingsStatus === 'ready' && effectiveTaxEnabled ? 'TTC' : t('pos.total')}</Text>
                 <Text style={styles.totalAmount}>{taxSettingsStatus !== 'ready' && cart.length > 0 ? '—' : formatUserCurrency(restaurantMode ? calculateGrandTotal() : (taxMode === 'ht' && effectiveTaxEnabled ? total + calculateTaxAmount() : total), user)}</Text>
                 <TouchableOpacity
@@ -3256,6 +3322,7 @@ function POSWorkspace() {
                 }}
                 sale={lastSale}
                 store={currentStore}
+                printerConfig={thermalPrinterConfig}
             />
 
             <Modal

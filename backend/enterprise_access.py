@@ -64,6 +64,7 @@ STORE_SCOPED_SETTING_FIELDS: Set[str] = {
     "tax_mode",
     "scale_barcode_config",
     "accounting_export_config",
+    "thermal_printer_config",
 }
 ACCOUNT_SHARED_SETTING_FIELDS: Set[str] = {"modules", "notification_contacts"}
 BILLING_ADMIN_SETTING_FIELDS: Set[str] = {"billing_contact_name", "billing_contact_email"}

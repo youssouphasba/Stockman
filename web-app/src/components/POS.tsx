@@ -18,6 +18,7 @@ import {
     Volume2,
     VolumeX,
     Scale,
+    Box,
     Sparkles,
     UserPlus,
     X,
@@ -83,6 +84,12 @@ import {
     playPosScanBeep,
     type ScaleBarcodeConfig,
 } from '../utils/scaleBarcode';
+import {
+    normalizeThermalPrinterConfig,
+    saleHasCashPayment,
+    type ThermalPrinterConfig,
+} from '../utils/escpos';
+import { openCashDrawerWeb, printReceiptThermal } from '../utils/thermalPrinter';
 
 const createCartKey = (prefix: 'draft' | 'persisted' = 'draft') =>
     `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -845,7 +852,9 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
 
                 result = await salesApi.create(saleData);
             }
-            setLastSale({ ...result, items: cart });
+            const completedSaleObj = { ...result, items: cart };
+            setLastSale(completedSaleObj);
+            triggerPostSaleHardware(completedSaleObj);
             setCart([]);
             setOpenOrderId(null);
             setPaidAmount(0);
@@ -893,6 +902,52 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
     };
 
     const catalogTruncated = productTotal > allProducts.length;
+
+    const thermalPrinterConfig: ThermalPrinterConfig = useMemo(
+        () => normalizeThermalPrinterConfig(storeSettings?.thermal_printer_config),
+        [storeSettings?.thermal_printer_config],
+    );
+
+    const triggerPostSaleHardware = useCallback((completedSale: any) => {
+        if (!thermalPrinterConfig.enabled) return;
+        const shouldOpenDrawer = thermalPrinterConfig.cash_drawer_enabled
+            && thermalPrinterConfig.cash_drawer_auto_open
+            && saleHasCashPayment(completedSale);
+        const shouldAutoPrint = thermalPrinterConfig.auto_print_receipt
+            && (thermalPrinterConfig.connection_type === 'webusb'
+                || thermalPrinterConfig.connection_type === 'webserial'
+                || thermalPrinterConfig.connection_type === 'bridge');
+
+        if (shouldAutoPrint) {
+            const receiptUrl = completedSale?.public_receipt_token && typeof window !== 'undefined'
+                ? `${window.location.origin}/api/public/receipts/t/${completedSale.public_receipt_token}?download=1`
+                : '';
+            void printReceiptThermal(completedSale, thermalPrinterConfig, {
+                businessName: storeSettings?.receipt_business_name || 'Mon commerce',
+                footer: storeSettings?.receipt_footer,
+                currency: storeSettings?.currency || currentUser?.currency,
+                copyLabel: 'ORIGINAL',
+                fiscalSeq: completedSale?.fiscal_seq,
+                fiscalHashShort: completedSale?.fiscal_hash ? String(completedSale.fiscal_hash).slice(0, 12) : '',
+                receiptUrl,
+                isTraining: Boolean(completedSale?.is_training),
+                openDrawer: shouldOpenDrawer,
+            }).then(() => {
+                if (shouldOpenDrawer) {
+                    void fiscalApi.logCashDrawerOpen('sale', completedSale?.sale_id).catch(() => {});
+                }
+            }).catch(() => {});
+            return;
+        }
+        if (shouldOpenDrawer
+            && (thermalPrinterConfig.connection_type === 'webusb'
+                || thermalPrinterConfig.connection_type === 'webserial'
+                || thermalPrinterConfig.connection_type === 'bridge')) {
+            void openCashDrawerWeb(thermalPrinterConfig)
+                .then(() => fiscalApi.logCashDrawerOpen('sale', completedSale?.sale_id).catch(() => {}))
+                .catch(() => {});
+        }
+    }, [currentUser?.currency, storeSettings?.currency, storeSettings?.receipt_business_name, storeSettings?.receipt_footer, thermalPrinterConfig]);
 
     const scaleBarcodeConfig: ScaleBarcodeConfig = useMemo(
         () => normalizeScaleBarcodeConfig(storeSettings?.scale_barcode_config, storeSettings?.currency || currentUser?.currency),
@@ -1274,6 +1329,7 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
             details: [
                 { label: t('guide.pos.search', "Barre de recherche"), description: t('guide.pos.search_desc', "Recherchez un produit par nom, SKU ou code-barres. La liste se filtre à chaque caractère saisi."), type: 'filter' },
                 { label: t('guide.pos.scan_btn', "Douchette USB / Bluetooth & Balances EAN-13"), description: t('guide.pos.scan_btn_desc', "Activez la pilule « Douchette » pour scanner sans cliquer dans un champ. Les étiquettes poids-prix des balances (EAN-13 préfixes 20 à 29) sont décodées automatiquement avec ajout direct du poids ou du prix au panier."), type: 'button' },
+                { label: "Imprimante thermique & Tiroir-caisse", description: "Configurez votre imprimante 58/80 mm (WebUSB, WebSerial, pont HTTP ou pilote système) et le tiroir-caisse RJ11 dans Réglages → Documents. Chaque ouverture manuelle est journalisée dans le JET fiscal.", type: 'button' },
                 { label: t('guide.pos.category_chips', "Filtres de catégorie"), description: t('guide.pos.category_chips_desc', "Cliquez sur une catégorie pour afficher uniquement ses produits. Cliquez sur 'Tous' pour tout afficher."), type: 'filter' },
                 { label: t('guide.pos.product_card', "Carte produit"), description: t('guide.pos.product_card_desc', "Affiche le nom, le prix et le stock disponible. Un produit en rupture est grisé et ne peut pas être vendu."), type: 'card' },
             ],
@@ -1378,6 +1434,26 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                                 <Scan size={20} />
                             </button>
                         </>
+                    )}
+                    {thermalPrinterConfig.cash_drawer_enabled && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                void openCashDrawerWeb(thermalPrinterConfig)
+                                    .then(() => {
+                                        void fiscalApi.logCashDrawerOpen('manual').catch(() => {});
+                                        showScanFeedback('ok', 'Tiroir-caisse', 'Impulsion envoyée (journalisée dans le JET).');
+                                    })
+                                    .catch((err: any) => {
+                                        showScanFeedback('error', 'Tiroir-caisse', err?.message || 'Ouverture impossible.');
+                                    });
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 text-xs font-black whitespace-nowrap transition-all"
+                            title="Ouvrir le tiroir-caisse RJ11 (journalisé dans le JET)"
+                        >
+                            <Box size={16} />
+                            Tiroir
+                        </button>
                     )}
                     <button
                         type="button"
@@ -2336,6 +2412,8 @@ export default function POS({ initialTableId = null, onInitialTableHandled }: { 
                     name: storeSettings?.receipt_business_name,
                     footer: storeSettings?.receipt_footer,
                 }}
+                printerConfig={thermalPrinterConfig}
+                currency={storeSettings?.currency || currentUser?.currency}
             />
 
             {omIntent && (

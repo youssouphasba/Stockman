@@ -54,6 +54,7 @@ import MarketingSettingsPanel from './MarketingSettingsPanel';
 import CustomerAccountsPanel from './CustomerAccountsPanel';
 import CollectionsPoliciesPanel from './CollectionsPoliciesPanel';
 import ScaleBarcodeSettingsCard from './ScaleBarcodeSettingsCard';
+import ThermalPrinterSettingsCard from './ThermalPrinterSettingsCard';
 import InvoiceLegalFields from './InvoiceLegalFields';
 import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../utils/invoiceLegal';
 import RestaurantServiceSettingsPanel from './RestaurantServiceSettingsPanel';
@@ -862,6 +863,13 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                         <ScaleBarcodeSettingsCard
                             initialConfig={settings?.scale_barcode_config}
                             currency={currency || user?.currency}
+                            onSaved={syncFromSettings}
+                            onFeedback={(tone, message) => setBanner({ tone, message })}
+                        />
+
+                        <ThermalPrinterSettingsCard
+                            initialConfig={settings?.thermal_printer_config}
+                            storeName={receiptName || settings?.receipt_business_name || storeList.find((s: any) => s.store_id === user?.active_store_id)?.name || 'Mon commerce'}
                             onSaved={syncFromSettings}
                             onFeedback={(tone, message) => setBanner({ tone, message })}
                         />

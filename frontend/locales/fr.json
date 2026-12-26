@@ -7330,6 +7330,10 @@
       "f_scale": {
         "t": "Balances poids-prix (EAN-13) et mode douchette",
         "d": "Scannez les étiquettes poids-prix des balances (préfixes 20 à 29) pour ajouter directement le poids ou le prix au panier sans saisie manuelle. Le mode Douchette prend en charge les lecteurs USB et Bluetooth sans ouvrir le clavier virtuel sur Android."
+      },
+      "f_thermal": {
+        "t": "Imprimante thermique ESC/POS et tiroir-caisse",
+        "d": "Configurez votre imprimante thermique 58 mm ou 80 mm (USB, port série, pont réseau sur le web ; Bluetooth, Wi-Fi LAN port 9100 ou impression système sur mobile) ainsi que le tiroir-caisse RJ11 (broche 2 ou 5). Chaque ouverture manuelle est journalisée dans le JET fiscal."
       }
     }
   },

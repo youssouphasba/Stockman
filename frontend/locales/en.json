@@ -7332,6 +7332,10 @@
       "f_scale": {
         "t": "Weight/price scale barcodes (EAN-13) & scanner gun mode",
         "d": "Scan weight or price labels printed by scales (prefixes 20–29) to add items directly to the cart without manual input. Scanner gun mode supports USB and Bluetooth readers without popping up the on-screen keyboard on Android."
+      },
+      "f_thermal": {
+        "t": "ESC/POS thermal printer & cash drawer",
+        "d": "Configure your 58 mm or 80 mm thermal printer (WebUSB, WebSerial, local HTTP bridge or system print on web; Bluetooth, Wi-Fi LAN port 9100 or system print on mobile) and RJ11 cash drawer (pin 2 or 5). Every manual drawer opening is recorded in the fiscal event log."
       }
     }
   },

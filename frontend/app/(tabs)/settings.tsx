@@ -49,6 +49,7 @@ import EcommerceDomainCard from '../../components/EcommerceDomainCard';
 import MarketingSettingsCard from '../../components/MarketingSettingsCard';
 import AiConnectionsCard from '../../components/AiConnectionsCard';
 import ScaleBarcodeSettingsCard from '../../components/ScaleBarcodeSettingsCard';
+import ThermalPrinterSettingsCard from '../../components/ThermalPrinterSettingsCard';
 import CustomerAccountsCard from '../../components/CustomerAccountsCard';
 import EcommercePaymentCard from '../../components/EcommercePaymentCard';
 import DenkmaSettingsCard from '../../components/DenkmaSettingsCard';
@@ -2327,6 +2328,11 @@ export default function SettingsScreen() {
             <ScaleBarcodeSettingsCard
               initialConfig={settingsData?.scale_barcode_config}
               currency={user?.currency}
+              onSaved={(updated) => setSettingsData(updated)}
+            />
+            <ThermalPrinterSettingsCard
+              initialConfig={settingsData?.thermal_printer_config}
+              storeName={receiptName || currentStore?.name || 'Mon commerce'}
               onSaved={(updated) => setSettingsData(updated)}
             />
           </View>

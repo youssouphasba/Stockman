@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["StockmanEscPosModule"]
+  },
+  "android": {
+    "modules": ["com.stockman.escpos.StockmanEscPosModule"]
+  }
+}
