@@ -7,21 +7,22 @@ import ecommerce_promotions
 
 
 class IntlRegressionTests(unittest.TestCase):
-    def test_netim_non_fr_sn_uses_intl_never_fr(self):
+    def test_netim_exact_country_never_fr_or_intl(self):
         settings = ecommerce_netim.normalize_settings({
             "enabled": True,
-            "opened": {"com": {"FR": True, "SN": False, "INTL": False}},
+            "opened": {"com": {"FR": True, "SN": False, "INTL": True}},
             "service_fees": {"com": {"FR": 5.0, "SN": 3.0, "INTL": 7.0}},
         })
-        self.assertEqual(ecommerce_netim.resolve_pricing_country("CI"), "INTL")
-        self.assertEqual(ecommerce_netim.resolve_pricing_country("US"), "INTL")
-        # CI must NOT silently inherit FR=True
+        self.assertEqual(ecommerce_netim.resolve_pricing_country("CI"), "CI")
+        self.assertEqual(ecommerce_netim.resolve_pricing_country("US"), "US")
+        self.assertEqual(ecommerce_netim.resolve_pricing_country("XX"), "")
+        # CI must NOT silently inherit FR=True, and legacy INTL opening is not widened
         with self.assertRaises(ecommerce_netim.NetimError):
             ecommerce_netim.guard_open(settings, "maboutique.com", "CI")
-        # Quote preserves real merchant country while using INTL fee and local currency (CI -> XOF)
+        # Quote preserves real merchant country, legacy INTL fee is only a default fee (CI -> XOF)
         q = ecommerce_netim.quote("maboutique.com", "CI", 10.0, settings)
         self.assertEqual(q["country"], "CI")
-        self.assertEqual(q["pricing_country"], "INTL")
+        self.assertEqual(q["pricing_country"], "CI")
         self.assertEqual(q["currency"], "XOF")
         self.assertEqual(q["eur_service_fee"], 7.0)
         self.assertEqual(q["total"], round(17.0 * 655.957))

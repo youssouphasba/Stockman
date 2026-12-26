@@ -958,9 +958,10 @@ export const products = {
 export const productsApi = products;
 
 export type DomainPurchaseQuote = { domain: string; extension: string; currency: string; registrar_cost: number; service_fee: number; total: number; renewal_total: number | null; validation_required: boolean };
-export type DomainPurchaseResult = { domain: string; extension: string; available: boolean; validation_required: boolean; quote?: DomainPurchaseQuote };
+export type DomainPurchaseResult = { domain: string; extension: string; available: boolean; validation_required: boolean; quote?: DomainPurchaseQuote | null; price_unknown?: boolean; purchasable?: boolean };
 export type DomainOwnerContact = { firstName: string; lastName: string; bodyName?: string; email: string; phone: string; address1: string; zipCode: string; city: string; country?: string };
-export type DomainPurchaseStatus = { enabled: boolean; extensions: string[]; country: string; message: string | null; default_contact?: DomainOwnerContact };
+export type DomainPaymentMethod = { id: string; configured: boolean; checkout_ready: boolean };
+export type DomainPurchaseStatus = { enabled: boolean; extensions: string[]; country: string; currency?: string; merchant_currency?: string | null; payment_methods?: DomainPaymentMethod[]; message: string | null; default_contact?: DomainOwnerContact };
 export type DomainPurchaseOrder = { status: string; order_id: string; domain?: string; quote?: DomainPurchaseQuote; checkout_url?: string; message?: string; cgv_clause?: string; expires_at?: string | null; reminders_due?: number[]; invoice?: { number: string | null; lines: Array<{ label: string; amount: number | null }>; total: number | null; renewal_total: number | null } };
 export type DomainConnectAuto = { domain: string; apex?: string; registered?: boolean; domain_state?: string | null; domain_connect_detected: boolean; automatic: boolean; connect_url: string | null; fallback_reason?: string | null; template_supported?: boolean; domain_connect_provider_id?: string | null; detected_provider_key?: string | null; detected_provider_label?: string | null; message: string };
 export type EcommerceSite = {

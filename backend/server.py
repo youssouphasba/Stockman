@@ -2124,6 +2124,7 @@ class AdminNetimSettingsUpdate(BaseModel):
     enabled: bool = False
     opened: Dict[str, Dict[str, bool]] = Field(default_factory=dict)
     service_fees: Dict[str, Dict[str, float]] = Field(default_factory=dict)
+    default_service_fees: Dict[str, float] = Field(default_factory=dict)
     low_balance_threshold: float = Field(default=0, ge=0)
 
 
@@ -26594,9 +26595,7 @@ async def domain_purchase_status(request: Request, user: User = Depends(require_
     owner_id, account_doc = await get_ecommerce_domain_context(user, request)
     settings = await netim_settings()
     country = (account_doc.get("country_code") or "").strip().upper()
-    pricing_country = ecommerce_netim.resolve_pricing_country(country)
-    opened = [ext for ext in ecommerce_netim.EXTENSIONS
-              if settings["enabled"] and (settings["opened"].get(ext) or {}).get(pricing_country)]
+    opened = ecommerce_netim.opened_extensions(settings, country)
     owner_doc = await db.users.find_one({"user_id": owner_id}, {"_id": 0}) or {}
     first_fallback, last_fallback = ecommerce_netim.split_full_name(owner_doc.get("name") or "")
     default_contact = {
@@ -26611,6 +26610,12 @@ async def domain_purchase_status(request: Request, user: User = Depends(require_
         "country": country,
     }
     return {"enabled": bool(opened), "extensions": opened, "country": country,
+            "currency": ecommerce_netim.currency_for_country(
+                country, explicit_currency=account_doc.get("currency")),
+            "merchant_currency": ecommerce_netim.merchant_currency(country),
+            # Wave/Orange Money : Sénégal seulement et seulement si les comptes
+            # Stockman sont configurés, sinon absents de cette liste.
+            "payment_methods": ecommerce_netim.payment_methods_for_country(country),
             "message": None if opened else "L'achat de domaine arrive bientôt. Votre adresse Stockman gratuite reste active.",
             "default_contact": default_contact}
 
@@ -26728,9 +26733,12 @@ async def domain_purchase(data: EcommerceDomainRequest, request: Request,
     except ecommerce_netim.NetimError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
     order["owner_contact"] = owner_contact
-    order["quote"] = ecommerce_netim.quote(
-        domain, country, prices["registration"], settings,
-        renewal_cost=prices["renewal"] or None, currency=account_doc.get("currency"))
+    try:
+        order["quote"] = ecommerce_netim.quote(
+            domain, country, prices.get("registration"), settings,
+            renewal_cost=prices.get("renewal"), currency=account_doc.get("currency"))
+    except ecommerce_netim.NetimError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
     order["status"] = "pending_payment"
     order["cgv_clause"] = ecommerce_netim.CGV_CLAUSE
     await db.domain_orders.insert_one(dict(order))
@@ -26910,7 +26918,9 @@ async def admin_domain_validation(order_id: str, data: Dict[str, Any],
 async def admin_netim_settings(admin: User = Depends(require_superadmin)):
     settings = await netim_settings()
     return {**settings, "configured": ecommerce_netim.NetimClient.from_env() is not None,
-            "environment": (os.environ.get("NETIM_ENVIRONMENT") or "ote")}
+            "environment": (os.environ.get("NETIM_ENVIRONMENT") or "ote"),
+            # Catalogue complet 234 pays, prix registrar inconnu sans appel Netim.
+            "catalogue": ecommerce_netim.catalogue_payload()}
 
 
 @api_router.put("/admin/domains/netim")
