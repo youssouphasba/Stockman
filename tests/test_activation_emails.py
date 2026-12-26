@@ -81,16 +81,18 @@ class ActivationEmailTests(unittest.TestCase):
         self.assertEqual({value for value in milestones.values() if value}, {"j1", "j3", "j7"})
         self.assertTrue(all(milestones[day] is None for day in range(14, 120)))
 
-    def test_product_reminders_are_distinct_and_open_text_import(self):
+    def test_product_reminders_are_distinct_and_open_add_menu_with_three_import_ways(self):
         targets = [activation_target(day) for day in (1, 3, 7)]
         self.assertEqual(len({t["email_subject"] for t in targets}), 3)
         self.assertEqual(len({t["email_body"] for t in targets}), 3)
         for target in targets:
             self.assertIn("products", target["deeplink"])
-            self.assertIn("import_text", target["deeplink"])
+            self.assertIn("'action': 'create'", target["deeplink"])
+            for phrase in ("collez une liste en texte", "fichier CSV ou Excel", "ancien logiciel"):
+                self.assertIn(phrase.lower(), target["email_body"].lower())
             self.assertNotIn("support", target["deeplink"])
             self.assertEqual(target["web_tab"], "inventory")
-            self.assertEqual(target["web_action"], "import_text")
+            self.assertEqual(target["web_action"], "create")
             self.assertEqual((target["push_due_at"] - target["email_due_at"]).total_seconds(), 24 * 3600)
 
     def test_verification_reminders_h1_and_j1(self):

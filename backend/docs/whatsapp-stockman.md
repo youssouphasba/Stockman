@@ -56,12 +56,20 @@ Maximum trois messages marketing d'activation par commerçant au total. La
 séquence s'arrête dès que l'action visée est faite. Anti-doublon par scénario
 et par palier : un message envoyé n'est jamais renvoyé.
 
-Texte de bienvenue boutique validé, à ne pas reformuler :
+Texte de bienvenue boutique v2, à soumettre et faire approuver chez Meta avant
+mise en production (l'ancien modèle v1 reste celui approuvé jusque-là) :
 
-> Bienvenue chez Stockman Pro. Nous vous accompagnons pour créer vos produits
-> et gérer votre commerce avec précision. Touchez Commencer pour ajouter vos
-> produits, ou répondez AIDE et on vous guide pas à pas. Répondez STOP pour
-> arrêter.
+> Bonjour {{1}}, bienvenue chez Stockman. Votre boutique est prête. Pour
+> commencer, ajoutez vos produits comme vous voulez : collez une liste en
+> texte, importez un fichier CSV ou Excel, ou reprenez les données de votre
+> ancien logiciel. Stockman prépare votre catalogue, vous vérifiez, puis vous
+> vendez. Notre équipe vous accompagne jusqu'à votre première vente. Touchez
+> Commencer, ou répondez AIDE si vous avez besoin d'aide. Répondez STOP pour arrêter.
+
+Même principe pour les relances produits boutique et boulangerie et la
+bienvenue boulangerie : les trois voies (texte, fichier CSV/Excel, reprise de
+données) sont nommées, le bouton ouvre le menu Ajouter des produits, et les
+modèles passent en v2 à faire approuver chez Meta avant déploiement.
 
 ## Modèles Meta à approuver
 
@@ -72,9 +80,9 @@ selon le scénario.
 
 | Scénario | Nom du modèle | Catégorie | Bouton |
 | --- | --- | --- | --- |
-| Bienvenue | `stockman_bienvenue_v1` | Marketing | Commencer |
+| Bienvenue | `stockman_bienvenue_v2` (à approuver Meta) | Marketing | Commencer |
 | Rappel de vérification | `stockman_verification_v1` | Utilitaire | Reprendre |
-| Premiers produits | `stockman_produits_v1` | Marketing | Commencer |
+| Premiers produits | `stockman_produits_v2` (à approuver Meta) | Marketing | Commencer |
 | Première vente | `stockman_premiere_vente_v1` | Marketing | Caisse |
 | Première vente faite | `stockman_premiere_vente_faite_v1` | Utilitaire | Voir mes chiffres |
 | Bienvenue restaurant | `stockman_bienvenue_restaurant_v1` | Marketing | Commencer |
@@ -82,9 +90,9 @@ selon le scénario.
 | Premiers plats (carte) | `stockman_carte_restaurant_v1` | Marketing | Commencer |
 | Première commande | `stockman_premiere_commande_v1` | Marketing | Caisse |
 | Première commande faite | `stockman_premiere_commande_faite_v1` | Utilitaire | Voir mes chiffres |
-| Bienvenue boulangerie | `stockman_bienvenue_boulangerie_v1` | Marketing | Commencer |
+| Bienvenue boulangerie | `stockman_bienvenue_boulangerie_v2` (à approuver Meta) | Marketing | Commencer |
 | Vérification boulangerie | `stockman_verification_boulangerie_v1` | Utilitaire | Reprendre |
-| Produits boulangerie | `stockman_produits_boulangerie_v1` | Marketing | Commencer |
+| Produits boulangerie | `stockman_produits_boulangerie_v2` (à approuver Meta) | Marketing | Commencer |
 | Première vente boulangerie | `stockman_premiere_vente_boulangerie_v1` | Marketing | Caisse |
 | Première vente boulangerie faite | `stockman_premiere_vente_boulangerie_faite_v1` | Utilitaire | Voir mes chiffres |
 | Bienvenue fournisseur | `stockman_bienvenue_fournisseur_v1` | Marketing | Publier mon catalogue |

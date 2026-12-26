@@ -205,18 +205,21 @@ export default function Inventory() {
         setShowCreateMenu(true);
     }, []);
 
-    // Lien direct depuis un e-mail d'activation (?action=import_text) : ouvrir
-    // l'import de produits par texte, puis retirer le paramètre de l'URL pour
-    // qu'un rechargement ne rouvre pas la fenêtre.
+    // Lien direct depuis un e-mail d'activation : ?action=create ouvre le menu
+    // Ajouter (texte, fichier CSV/Excel, reprise de données), ?action=import_text
+    // ouvre directement l'import par texte. Le paramètre est retiré de l'URL
+    // pour qu'un rechargement ne rouvre pas la fenêtre.
     useEffect(() => {
         if (typeof window === 'undefined') return;
         const url = new URL(window.location.href);
         const pendingImport = window.sessionStorage.getItem('stockman_pending_import_text') === '1';
-        if (url.searchParams.get('action') !== 'import_text' && !pendingImport) return;
+        const action = url.searchParams.get('action');
+        if (action !== 'import_text' && action !== 'create' && !pendingImport) return;
         window.sessionStorage.removeItem('stockman_pending_import_text');
         url.searchParams.delete('action');
         window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-        setIsTextImportOpen(true);
+        if (action === 'create') setShowCreateMenu(true);
+        else setIsTextImportOpen(true);
     }, []);
     const deleteJobNotificationRef = useRef<string | null>(null);
     const [catalogImportLoading, setCatalogImportLoading] = useState(false);
