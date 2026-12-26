@@ -556,6 +556,9 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
                 "first_bakery_sale_reminder", "first_bakery_sale_done", "welcome_supplier", "verification_reminder_supplier", "publish_supplier_catalog",
                 "first_supplier_order_reminder", "first_supplier_order_done", "support_reopen",
                 "denkma_order_received", "denkma_delivery_update",
+                "relance_support", "relance_verification", "relance_produits",
+                "relance_premiere_vente", "relance_boutique_en_ligne", "relance_livraison",
+                "relance_paiement_en_ligne", "relance_inactivite", "relance_avis", "relance_aide",
             },
         )
         self.assertEqual(catalog["welcome"]["category"], "marketing")
@@ -573,8 +576,9 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
             {"welcome_restaurant", "add_first_dishes", "first_order_reminder"}
             <= whatsapp.MARKETING_SCENARIOS
         )
-        # Matrice : 21 scénarios commerçant + 2 scénarios client Denkma, fr + en.
-        self.assertEqual(len(catalog_items), 46)
+        # Matrice : 21 scénarios commerçant + 2 scénarios client Denkma
+        # + 10 relances manuelles admin, fr + en.
+        self.assertEqual(len(catalog_items), 66)
         self.assertEqual(
             {(item["account_type"], item["language"]) for item in catalog_items},
             {(kind, lang) for kind in ("shop", "restaurant", "bakery", "supplier", "all", "customer") for lang in ("fr", "en")},
@@ -590,6 +594,37 @@ class WhatsAppStockmanTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(english["language"], "en")
         self.assertIn("Sell your products to merchants", english["body"])
         self.assertEqual(whatsapp.template_spec("welcome", {"language": "wo"})["language"], "fr")
+
+
+class ReopenTemplateChoiceTests(unittest.TestCase):
+    def test_situations_adapted_to_account_and_preview(self):
+        shop = whatsapp.reopen_templates({"name": "Awa", "business_type": "epicerie"})
+        self.assertEqual([x["scenario"] for x in shop[:10]], [
+            "relance_support", "relance_verification", "relance_produits",
+            "relance_premiere_vente", "relance_boutique_en_ligne", "relance_livraison",
+            "relance_paiement_en_ligne", "relance_inactivite", "relance_avis", "relance_aide",
+        ])
+        self.assertTrue(all(x["manual"] and x["button_label"] and x["deeplink_path"] for x in shop[:10]))
+        self.assertEqual(shop[4]["deeplink_path"], "ecommerce")
+        self.assertIn("Bonjour Awa", shop[1]["body"])
+        restaurant = whatsapp.reopen_templates({"name": "Moussa", "business_type": "restaurant"})
+        self.assertIn("add_first_dishes", [x["scenario"] for x in restaurant])
+        self.assertNotIn("add_first_products", [x["scenario"] for x in restaurant])
+        supplier = whatsapp.reopen_templates({"name": "Fatou", "role": "supplier"})
+        self.assertIn("publish_supplier_catalog", [x["scenario"] for x in supplier])
+
+    def test_manual_relance_english_catalog(self):
+        catalog = {(x["scenario"], x["language"]): x for x in whatsapp.template_catalog()}
+        for scenario in ("relance_boutique_en_ligne", "relance_livraison", "relance_paiement_en_ligne"):
+            self.assertTrue(catalog[(scenario, "fr")]["button_label"])
+            self.assertTrue(catalog[(scenario, "en")]["button_label"])
+            self.assertIn("STOP", catalog[(scenario, "en")]["body"])
+
+    def test_rejected_bakery_english_not_proposed(self):
+        items = whatsapp.reopen_templates(
+            {"name": "Anna", "business_type": "bakery", "language": "en"}
+        )
+        self.assertNotIn("verification_reminder_bakery", [x["scenario"] for x in items])
 
 
 if __name__ == "__main__":

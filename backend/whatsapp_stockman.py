@@ -388,6 +388,17 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "button_label": None, "deeplink_path": None, "deeplink_params": {},
         "params": ["customer_name", "order_number", "store_name", "status_label", "tracking_code", "tracking_link"],
     },
+    # Relances manuelles admin (choix selon situation, jamais automatiques).
+    "relance_support": {"account_type":"all","env":"WHATSAPP_STOCKMAN_TEMPLATE_RELANCE_SUPPORT","default_name":"stockman_relance_support_v1","category":"utility","language":"fr","body":"Bonjour {{1}}, l'équipe Stockman Pro vous répond au sujet de votre demande. Touchez Ouvrir Stockman ou répondez à ce message pour continuer. Répondez STOP pour arrêter.","button_label":"Ouvrir Stockman","deeplink_path":"dashboard","deeplink_params":{"source":"whatsapp_relance_support"},"params":["name"]},
+    "relance_verification": {"account_type":"all","env":"WHATSAPP_STOCKMAN_TEMPLATE_RELANCE_VERIFICATION","default_name":"stockman_relance_verification_v1","category":"utility","language":"fr","body":"Bonjour {{1}}, votre compte Stockman Pro attend toujours sa vérification. Touchez Reprendre pour la terminer, nous vous guidons pas à pas. Répondez STOP pour arrêter.","button_label":"Reprendre","deeplink_path":"dashboard","deeplink_params":{"source":"whatsapp_relance_verification"},"params":["name"]},
+    "relance_produits": {"account_type":"all","env":"WHATSAPP_STOCKMAN_TEMPLATE_RELANCE_PRODUITS","default_name":"stockman_relance_produits_v1","category":"marketing","language":"fr","body":"Bonjour {{1}}, votre boutique Stockman Pro est encore sans produits. Touchez Ajouter mes produits, nous vous accompagnons pour créer vos meilleures ventes. Répondez STOP pour arrêter.","button_label":"Ajouter mes produits","deeplink_path":"products","deeplink_params":{"source":"whatsapp_relance_produits","action":"create"},"params":["name"]},
+    "relance_premiere_vente": {"account_type":"all","env":"WHATSAPP_STOCKMAN_TEMPLATE_RELANCE_PREMIERE_VENTE","default_name":"stockman_relance_premiere_vente_v1","category":"marketing","language":"fr","body":"Bonjour {{1}}, vos produits sont prêts dans Stockman Pro. Touchez Caisse pour enregistrer votre première vente et voir votre résultat du jour. Répondez STOP pour arrêter.","button_label":"Caisse","deeplink_path":"pos","deeplink_params":{"source":"whatsapp_relance_premiere_vente"},"params":["name"]},
+    "relance_boutique_en_ligne": {"account_type":"all","env":"WHATSAPP_STOCKMAN_TEMPLATE_RELANCE_BOUTIQUE","default_name":"stockman_relance_boutique_en_ligne_v1","category":"marketing","language":"fr","body":"Bonjour {{1}}, activez votre boutique en ligne gratuite pour recevoir des commandes de vos clients. Touchez Activer ma boutique, nous vous guidons pas à pas. Répondez STOP pour arrêter.","button_label":"Activer ma boutique","deeplink_path":"ecommerce","deeplink_params":{"source":"whatsapp_relance_boutique","section":"online_shop"},"params":["name"]},
+    "relance_livraison": {"account_type":"all","env":"WHATSAPP_STOCKMAN_TEMPLATE_RELANCE_LIVRAISON","default_name":"stockman_relance_livraison_v1","category":"marketing","language":"fr","body":"Bonjour {{1}}, configurez la livraison des commandes de votre boutique en ligne. Touchez Configurer la livraison, nous vous accompagnons pas à pas. Répondez STOP pour arrêter.","button_label":"Configurer la livraison","deeplink_path":"ecommerce","deeplink_params":{"source":"whatsapp_relance_livraison","section":"delivery"},"params":["name"]},
+    "relance_paiement_en_ligne": {"account_type":"all","env":"WHATSAPP_STOCKMAN_TEMPLATE_RELANCE_PAIEMENT","default_name":"stockman_relance_paiement_en_ligne_v1","category":"marketing","language":"fr","body":"Bonjour {{1}}, activez le paiement en ligne pour vos clients. Touchez Activer le paiement, nous vous guidons dans la configuration. Répondez STOP pour arrêter.","button_label":"Activer le paiement","deeplink_path":"ecommerce","deeplink_params":{"source":"whatsapp_relance_paiement","section":"payment"},"params":["name"]},
+    "relance_inactivite": {"account_type":"all","env":"WHATSAPP_STOCKMAN_TEMPLATE_RELANCE_INACTIVITE","default_name":"stockman_relance_inactivite_v1","category":"marketing","language":"fr","body":"Bonjour {{1}}, nous pouvons vous aider à reprendre la gestion de votre commerce sur Stockman Pro. Touchez Reprendre ou répondez AIDE. Répondez STOP pour arrêter.","button_label":"Reprendre","deeplink_path":"dashboard","deeplink_params":{"source":"whatsapp_relance_inactivite"},"params":["name"]},
+    "relance_avis": {"account_type":"all","env":"WHATSAPP_STOCKMAN_TEMPLATE_RELANCE_AVIS","default_name":"stockman_relance_avis_v1","category":"marketing","language":"fr","body":"Bravo {{1}} pour votre première vente sur Stockman Pro. Touchez Voir mes chiffres, puis dites-nous ce qui vous a aidé ou bloqué. Répondez STOP pour arrêter.","button_label":"Voir mes chiffres","deeplink_path":"dashboard","deeplink_params":{"source":"whatsapp_relance_avis"},"params":["name"]},
+    "relance_aide": {"account_type":"all","env":"WHATSAPP_STOCKMAN_TEMPLATE_RELANCE_AIDE","default_name":"stockman_relance_aide_v1","category":"utility","language":"fr","body":"Bonjour {{1}}, l'équipe Stockman Pro peut vous aider personnellement. Touchez Ouvrir Stockman ou répondez à ce message. Répondez STOP pour arrêter.","button_label":"Ouvrir Stockman","deeplink_path":"dashboard","deeplink_params":{"source":"whatsapp_relance_aide"},"params":["name"]},
 }
 
 MARKETING_SCENARIOS = {
@@ -395,6 +406,8 @@ MARKETING_SCENARIOS = {
     "welcome_restaurant", "add_first_dishes", "first_order_reminder",
     "welcome_bakery", "add_first_bakery_products", "first_bakery_sale_reminder",
     "welcome_supplier", "publish_supplier_catalog", "first_supplier_order_reminder",
+    "relance_produits", "relance_premiere_vente", "relance_boutique_en_ligne",
+    "relance_livraison", "relance_paiement_en_ligne", "relance_inactivite", "relance_avis",
 }
 
 # Variantes anglaises : même nom de modèle Meta, langue en. Le français reste
@@ -424,6 +437,16 @@ TEMPLATE_VARIANTS_EN: Dict[str, Dict[str, str]] = {
     "support_reopen": {"body": "Hello {{1}}, the Stockman Pro team is replying about your request. Reply to this message to continue the conversation. Reply STOP to stop.", "button_label": ""},
     "denkma_order_received": {"body": "Hello {{1}}, your order {{2}} from {{3}} has been received: {{4}}. Denkma tracking code: {{5}}. Track it without an account or app: {{6}}. Reply STOP to stop.", "button_label": ""},
     "denkma_delivery_update": {"body": "Hello {{1}}, your order {{2}} from {{3}}: {{4}}. Denkma tracking code: {{5}}. Track your parcel without an app: {{6}}. Reply STOP to stop.", "button_label": ""},
+    "relance_support": {"body": "Hello {{1}}, the Stockman Pro team is replying about your request. Tap Open Stockman or reply to this message to continue. Reply STOP to stop.", "button_label": "Open Stockman"},
+    "relance_verification": {"body": "Hello {{1}}, your Stockman Pro account still needs verification. Tap Resume to finish it, we will guide you step by step. Reply STOP to stop.", "button_label": "Resume"},
+    "relance_produits": {"body": "Hello {{1}}, your Stockman Pro shop still has no products. Tap Add my products, we help you create your best sellers. Reply STOP to stop.", "button_label": "Add my products"},
+    "relance_premiere_vente": {"body": "Hello {{1}}, your products are ready in Stockman Pro. Tap Till to record your first sale and see today's result. Reply STOP to stop.", "button_label": "Till"},
+    "relance_boutique_en_ligne": {"body": "Hello {{1}}, activate your free online shop to receive orders from your customers. Tap Activate my shop, we will guide you step by step. Reply STOP to stop.", "button_label": "Activate my shop"},
+    "relance_livraison": {"body": "Hello {{1}}, set up delivery for your online shop orders. Tap Set up delivery, we will guide you step by step. Reply STOP to stop.", "button_label": "Set up delivery"},
+    "relance_paiement_en_ligne": {"body": "Hello {{1}}, activate online payment for your customers. Tap Activate payment, we will guide you through the setup. Reply STOP to stop.", "button_label": "Activate payment"},
+    "relance_inactivite": {"body": "Hello {{1}}, we can help you resume managing your business on Stockman Pro. Tap Resume or reply HELP. Reply STOP to stop.", "button_label": "Resume"},
+    "relance_avis": {"body": "Well done {{1}} on your first sale on Stockman Pro. Tap See my figures, then tell us what helped or blocked you. Reply STOP to stop.", "button_label": "See my figures"},
+    "relance_aide": {"body": "Hello {{1}}, the Stockman Pro team can help you personally. Tap Open Stockman or reply to this message. Reply STOP to stop.", "button_label": "Open Stockman"},
 }
 
 
@@ -619,6 +642,95 @@ def is_help_message(value: str) -> bool:
 def template_name(scenario: str) -> str:
     spec = TEMPLATES[scenario]
     return (os.environ.get(spec["env"]) or spec["default_name"]).strip()
+
+
+REOPEN_SITUATIONS: Dict[str, List[Tuple[str, str]]] = {
+    "shop": [
+        ("support_reopen", "Répondre à sa demande"),
+        ("welcome", "Bienvenue et accompagnement"),
+        ("verification_reminder", "Compte à vérifier"),
+        ("add_first_products", "Aucun produit ajouté"),
+        ("first_sale_reminder", "Produits prêts, première vente à faire"),
+        ("first_sale_done", "Féliciter pour la première vente"),
+    ],
+    "restaurant": [
+        ("support_reopen", "Répondre à sa demande"),
+        ("welcome_restaurant", "Bienvenue et accompagnement"),
+        ("verification_reminder_restaurant", "Compte à vérifier"),
+        ("add_first_dishes", "Carte encore vide"),
+        ("first_order_reminder", "Carte prête, première commande à prendre"),
+        ("first_order_done", "Féliciter pour la première commande"),
+    ],
+    "bakery": [
+        ("support_reopen", "Répondre à sa demande"),
+        ("welcome_bakery", "Bienvenue et accompagnement"),
+        ("verification_reminder_bakery", "Compte à vérifier"),
+        ("add_first_bakery_products", "Aucun produit ajouté"),
+        ("first_bakery_sale_reminder", "Produits prêts, première vente à faire"),
+        ("first_bakery_sale_done", "Féliciter pour la première vente"),
+    ],
+    "supplier": [
+        ("support_reopen", "Répondre à sa demande"),
+        ("welcome_supplier", "Bienvenue et accompagnement"),
+        ("verification_reminder_supplier", "Compte à vérifier"),
+        ("publish_supplier_catalog", "Catalogue à publier"),
+        ("first_supplier_order_reminder", "Catalogue visible, première commande attendue"),
+        ("first_supplier_order_done", "Féliciter pour la première commande"),
+    ],
+}
+
+# Seul modèle refusé par Meta au 21/12/2026 : vérification boulangerie en anglais.
+REJECTED_TEMPLATE_VARIANTS = {("verification_reminder_bakery", "en")}
+
+
+def reopen_profile(user_doc: Optional[Dict[str, Any]] = None) -> str:
+    user_doc = user_doc or {}
+    if str(user_doc.get("role") or "").strip().lower() == "supplier":
+        return "supplier"
+    raw = str(user_doc.get("business_type") or user_doc.get("account_type") or "").strip().lower()
+    if raw in {"restaurant", "restauration", "fast_food", "fast-food", "cafe", "café", "bar", "traiteur"}:
+        return "restaurant"
+    if raw in {"bakery", "boulangerie", "patisserie", "pâtisserie", "boulangerie_patisserie"}:
+        return "bakery"
+    return "shop"
+
+
+MANUAL_RELANCE_SITUATIONS: List[Tuple[str, str]] = [
+    ("relance_support", "Relance manuelle · Reprise support"),
+    ("relance_verification", "Relance manuelle · Vérification bloquée"),
+    ("relance_produits", "Relance manuelle · Aucun produit"),
+    ("relance_premiere_vente", "Relance manuelle · Première vente à faire"),
+    ("relance_boutique_en_ligne", "Relance manuelle · Boutique en ligne à activer"),
+    ("relance_livraison", "Relance manuelle · Livraison à configurer"),
+    ("relance_paiement_en_ligne", "Relance manuelle · Paiement en ligne à activer"),
+    ("relance_inactivite", "Relance manuelle · Retour après inactivité"),
+    ("relance_avis", "Relance manuelle · Avis après première vente"),
+    ("relance_aide", "Relance manuelle · Aide personnalisée"),
+]
+
+
+def reopen_templates(user_doc: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """Relances manuelles et modèles du compte, choix admin selon situation."""
+    user_doc = user_doc or {}
+    language = template_language(user_doc)
+    name = str(user_doc.get("name") or "cher commerçant").strip()
+    items = []
+    for scenario, label in MANUAL_RELANCE_SITUATIONS + REOPEN_SITUATIONS[reopen_profile(user_doc)]:
+        if (scenario, language) in REJECTED_TEMPLATE_VARIANTS:
+            continue
+        spec = template_spec(scenario, user_doc)
+        items.append({
+            "scenario": scenario,
+            "label": label,
+            "name": template_name(scenario),
+            "language": language,
+            "category": spec["category"],
+            "body": spec["body"].replace("{{1}}", name),
+            "button_label": spec["button_label"],
+            "deeplink_path": spec.get("deeplink_path"),
+            "manual": scenario.startswith("relance_"),
+        })
+    return items
 
 
 def template_catalog() -> List[Dict[str, Any]]:
@@ -1753,7 +1865,7 @@ class WhatsAppStockmanService:
         return message
 
     async def send_support_reopen(
-        self, conversation_id: str, admin: Dict[str, Any]
+        self, conversation_id: str, admin: Dict[str, Any], scenario: Optional[str] = None
     ) -> Dict[str, Any]:
         conversation = await self.db.whatsapp_conversations.find_one(
             {"conversation_id": conversation_id}, {"_id": 0}
@@ -1778,8 +1890,14 @@ class WhatsAppStockmanService:
                     "source": "inbound_conversation",
                 },
             }
-        milestone = f"support_{int(_now().timestamp() // 86400)}"
-        return await self.send_template(user_doc, "support_reopen", milestone)
+        allowed = {item["scenario"] for item in reopen_templates(user_doc)}
+        # L'endpoint historique ne transmet pas de corps : l'admin dépose le
+        # choix validé dans assigned_to juste avant l'envoi.
+        scenario = scenario or conversation.get("assigned_to") or "support_reopen"
+        if scenario not in allowed:
+            raise ValueError("Ce modèle ne correspond pas à la situation de ce compte.")
+        milestone = f"admin_{scenario}_{int(_now().timestamp())}"
+        return await self.send_template(user_doc, scenario, milestone)
 
     # --- conversations et webhook --------------------------------------
     async def _find_user_by_phone(self, digits: str) -> Optional[Dict[str, Any]]:
@@ -2079,10 +2197,18 @@ class WhatsAppStockmanService:
             {"conversation_id": conversation_id}, {"_id": 0}
         ).sort("created_at", 1).limit(300).to_list(300)
         window_expires_at = _parse_dt(conversation.get("window_expires_at"))
+        user_doc = None
+        if conversation.get("user_id"):
+            user_doc = await self.db.users.find_one(
+                {"user_id": conversation["user_id"]}, {"_id": 0}
+            )
+        if not user_doc:
+            user_doc = {"name": conversation.get("profile_name") or "cher commerçant"}
         return {
             "conversation": conversation,
             "messages": messages,
             "window_open": bool(window_expires_at and window_expires_at > _now()),
+            "reopen_templates": reopen_templates(user_doc),
         }
 
     async def update_conversation(
