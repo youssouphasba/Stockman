@@ -7360,16 +7360,16 @@
     },
     "pos": {
       "f_scale": {
-        "t": "Weight/price scale barcodes (EAN-13) & reader mode",
-        "d": "Scan weight or price labels printed by scales (prefixes 20–29) to add items directly to the cart without manual input. Reader mode supports USB and Bluetooth readers without popping up the on-screen keyboard on Android."
+        "t": "Barcode reader & weight/price scales",
+        "d": "In Settings → Store → Checkout hardware, two separate cards let you turn on your USB/Bluetooth reader by default at checkout (without opening the on-screen keyboard on Android) and automatic weight/price scale label reading (ready-to-use presets and live tester; advanced prefix 20–29 rules and EAN-13 check digit stay collapsible)."
       },
       "f_thermal": {
-        "t": "ESC/POS thermal printer & cash drawer",
-        "d": "Configure your 58 mm or 80 mm thermal printer (WebUSB, WebSerial, local HTTP bridge or system print on web; Bluetooth, Wi-Fi LAN port 9100 or system print on mobile) and RJ11 cash drawer (pin 2 or 5). Every manual drawer opening is recorded in the fiscal event log."
+        "t": "Receipt printer & cash drawer",
+        "d": "Set up your 58 mm or 80 mm printer (Standard, Bluetooth or Wi-Fi/Network on mobile; PC printer, direct USB cable, serial port or local network on web) and cash drawer under Settings → Store → Checkout hardware. Technical settings (encoding, network port, paper cut, QR code, RJ11 pin) are tucked under Advanced options. Every manual drawer opening is recorded in the cash log."
       },
       "f_tap_to_pay": {
-        "t": "Contactless NFC payments (Tap to Pay)",
-        "d": "In France and the Eurozone (EUR), accept contactless cards, Apple Pay and Google Pay right on your NFC Android phone with no hardware terminal and 0 €/month, using your Stripe Connect account (0% Stockman fee). Enable, disable or test the reader in Settings → Checkout, hardware & NFC independently from online payments. iPhone support activates as soon as Apple approves the free Tap to Pay entitlement."
+        "t": "Contactless payments on smartphone (Tap to Pay)",
+        "d": "In France and the Eurozone (EUR), accept contactless cards, Apple Pay and Google Pay right on your NFC Android phone with no hardware terminal and 0 €/month, using your Stripe Connect account (0% Stockman fee). Enable, disable or test the reader in Settings → Store → Checkout hardware & contactless independently from online payments. iPhone support activates as soon as Apple approves the free Tap to Pay entitlement."
       }
     }
   },

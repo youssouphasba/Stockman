@@ -7358,16 +7358,16 @@
     },
     "pos": {
       "f_scale": {
-        "t": "Balances poids-prix (EAN-13) et mode lecteur",
-        "d": "Scannez les étiquettes poids-prix des balances (préfixes 20 à 29) pour ajouter directement le poids ou le prix au panier sans saisie manuelle. Le mode Lecteur prend en charge les lecteurs USB et Bluetooth sans ouvrir le clavier virtuel sur Android."
+        "t": "Lecteur de codes-barres et balances poids-prix",
+        "d": "Dans Réglages → Boutique → Matériel de caisse, deux cartes séparées vous permettent d'activer votre lecteur USB / Bluetooth par défaut en caisse (sans ouvrir le clavier virtuel sur Android) et la lecture automatique des étiquettes de balance (formats prêts à l'emploi et testeur en direct ; les options avancées par préfixe 20 à 29 et la clé EAN-13 sont repliables)."
       },
       "f_thermal": {
-        "t": "Imprimante thermique ESC/POS et tiroir-caisse",
-        "d": "Configurez votre imprimante thermique 58 mm ou 80 mm (USB, port série, pont réseau sur le web ; Bluetooth, Wi-Fi LAN port 9100 ou impression système sur mobile) ainsi que le tiroir-caisse RJ11 (broche 2 ou 5). Chaque ouverture manuelle est journalisée dans le JET fiscal."
+        "t": "Imprimante de tickets et tiroir-caisse",
+        "d": "Configurez votre imprimante 58 ou 80 mm (Standard, Bluetooth ou Wi-Fi / Réseau sur mobile ; Imprimante du PC, câble USB direct, port série ou réseau local sur le web) et votre tiroir-caisse depuis Réglages → Boutique → Matériel de caisse. Les réglages techniques (encodage, port réseau, coupe papier, QR code, broche RJ11) sont rangés dans Options avancées. Chaque ouverture manuelle est enregistrée dans le journal de caisse."
       },
       "f_tap_to_pay": {
-        "t": "Paiement sans contact NFC (Tap to Pay)",
-        "d": "En France et en zone euro (EUR), encaissez par carte sans contact (CB, Visa, Mastercard), Apple Pay et Google Pay directement sur votre smartphone Android NFC sans TPE et à 0 €/mois, via votre compte Stripe Connect (0 % de commission Stockman). Activez, coupez ou testez le lecteur dans Réglages → Caisse, matériel & NFC, indépendamment du paiement en ligne. L'activation sur iPhone est prête dès validation de l'entitlement gratuit Apple."
+        "t": "Paiement sans contact sur smartphone (Tap to Pay)",
+        "d": "En France et en zone euro (EUR), encaissez par carte sans contact (CB, Visa, Mastercard), Apple Pay et Google Pay directement sur votre smartphone Android NFC sans TPE et à 0 €/mois, via votre compte Stripe Connect (0 % de commission Stockman). Activez, coupez ou testez le lecteur dans Réglages → Boutique → Matériel de caisse & sans contact, indépendamment du paiement en ligne. L'activation sur iPhone est prête dès validation de l'entitlement gratuit Apple."
       }
     }
   },

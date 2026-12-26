@@ -220,7 +220,7 @@ const TAB_KEYWORDS: Record<TabId, string[]> = {
     pos_hardware: ['caisse', 'materiel', 'matériel', 'imprimante', 'thermique', 'ticket', 'tiroir', 'rj11', 'balance', 'ean', 'lecteur', 'douchette', 'scanner', 'nfc', 'tap to pay', 'sans contact', 'stripe', 'terminal', 'poste'],
     documents: ['tva', 'taxe', 'ttc', 'ht', 'ticket', 'facture', 'siret', 'ninea', 'rccm', 'avoir', 'prefixe', 'préfixe', 'mentions'],
     ecommerce: ['site', 'boutique en ligne', 'ecommerce', 'e-commerce', 'domaine', 'dns', 'livraison', 'boxtal', 'denkma', 'promotion', 'stripe', 'wave', 'orange money', 'seo', 'google', 'marketing', 'apparence'],
-    stores: ['boutique', 'magasin', 'adresse', 'orange money', 'code marchand', 'qr', 'caisse', 'materiel', 'matériel', 'imprimante', 'nfc', 'tap to pay', 'documents', 'ticket', 'facture', 'tva', 'fiscalité', 'ia', 'claude', 'chatgpt', 'connexions ia'],
+    stores: ['boutique', 'magasin', 'adresse', 'orange money', 'code marchand', 'qr', 'caisse', 'materiel', 'matériel', 'imprimante', 'thermique', 'tiroir', 'rj11', 'lecteur', 'douchette', 'scanner', 'balance', 'balances', 'ean', 'poste', 'postes', 'nfc', 'tap to pay', 'sans contact', 'documents', 'ticket', 'facture', 'tva', 'fiscalité', 'ia', 'claude', 'chatgpt', 'connexions ia'],
     organization: ['organisation', 'module', 'rappel', 'equipe', 'équipe', 'plan'],
     notifications: ['notification', 'alerte', 'email', 'e-mail', 'push', 'destinataire'],
     account: ['compte', 'profil', 'nom', 'langue', 'devise', 'facturation', 'abonnement'],
@@ -436,8 +436,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
         if (tab.id === 'pos_hardware') {
             return {
                 ...tab,
-                label: 'Caisse & Matériel',
-                description: 'Tap to Pay NFC, imprimante thermique, tiroir-caisse RJ11, balances EAN-13 et postes.',
+                label: 'Matériel de caisse',
+                description: 'Imprimante de tickets, tiroir-caisse, lecteur de codes-barres, balances et postes.',
             };
         }
         if (tab.id === 'ecommerce') {
@@ -793,12 +793,18 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                 </aside>
 
                 <div className="min-w-0 space-y-6">
-                {activeTab === 'stores' && canManageOrgSettings ? (
+                {activeTab === 'stores' && canManageOrgSettings ? (() => {
+                    const isEuroZoneHardware = (currency || user?.currency || '').toUpperCase() === 'EUR';
+                    return (
                     <SectionCard
                         icon={<Printer size={24} className="text-primary" />}
-                        title="Caisse & Matériel"
+                        title={isEuroZoneHardware ? 'Matériel de caisse & sans contact' : 'Matériel de caisse'}
                         scope={t('settings_workspace.scopes.store')}
-                        description="Centralisez l'activation et les réglages de vos équipements d'encaissement : paiement sans contact NFC mobile, imprimante thermique, tiroir-caisse RJ11, balances EAN-13, lecteur et postes."
+                        description={
+                            isEuroZoneHardware
+                                ? 'Configurez simplement vos équipements de caisse : paiement sans contact sur smartphone, imprimante de tickets, tiroir-caisse, lecteur de codes-barres, balances et postes.'
+                                : 'Configurez simplement vos équipements de caisse : imprimante de tickets, tiroir-caisse, lecteur de codes-barres, balances et postes.'
+                        }
                     >
                         {user?.platform_modules?.tap_to_pay_nfc !== false && (
                             <TapToPaySettingsCard
@@ -859,7 +865,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                             </button>
                         </div>
                     </SectionCard>
-                ) : null}
+                    );
+                })() : null}
                 {activeTab === 'service' && canManageOrgSettings ? (
                     <RestaurantServiceSettingsPanel
                         sector={sector}

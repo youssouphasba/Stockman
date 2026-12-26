@@ -127,7 +127,7 @@ export default function TapToPaySettingsCard({ onFeedback, onOpenStripeSettings 
                     </div>
                     <div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-black text-white">Paiement sans contact NFC (Tap to Pay sur smartphone)</p>
+                            <p className="text-sm font-black text-white">Paiement sans contact sur smartphone (Tap to Pay)</p>
                             <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badgeClass}`}>
                                 {badgeLabel}
                             </span>

@@ -461,7 +461,7 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback, onOpenH
                     style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
                   >
                     <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '700' }}>
-                      Régler dans Caisse, matériel &amp; NFC →
+                      Régler dans Matériel de caisse &amp; sans contact →
                     </Text>
                   </TouchableOpacity>
                 ) : null}

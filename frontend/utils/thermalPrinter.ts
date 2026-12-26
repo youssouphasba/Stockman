@@ -114,7 +114,7 @@ export async function printReceiptMobileThermal(
 export async function openCashDrawerMobile(rawConfig?: Partial<ThermalPrinterConfig> | null): Promise<void> {
   const config = normalizeThermalPrinterConfig(rawConfig);
   if (!config.cash_drawer_enabled) {
-    throw new Error("Activez d'abord le tiroir-caisse RJ11 dans Réglages.");
+    throw new Error("Activez d'abord le tiroir-caisse dans Réglages → Boutique → Matériel de caisse.");
   }
   const pulse = buildCashDrawerPulse(config.cash_drawer_pin);
   await dispatchEscPosMobile(pulse, config);

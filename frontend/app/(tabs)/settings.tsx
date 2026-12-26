@@ -63,6 +63,7 @@ import CollectionsPoliciesCard from '../../components/CollectionsPoliciesCard';
 import StripeConnectCard from '../../components/StripeConnectCard';
 import InvoiceLegalFields from '../../components/InvoiceLegalFields';
 import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } from '../../utils/invoiceLegal';
+import { isTapToPayRegion } from '../../utils/tapToPay';
 import EcommerceStep from '../../components/EcommerceSettingsStep';
 import Constants from 'expo-constants';
 import * as Clipboard from 'expo-clipboard';
@@ -1466,8 +1467,18 @@ export default function SettingsScreen() {
         </View>
         {settingsSearchQuery.trim() ? (() => {
           const q = settingsSearchQuery.trim().toLowerCase();
-          const quickEntries: { label: string; desc: string; target: SettingsSectionKey }[] = [
-            { label: 'Caisse, matériel & NFC', desc: 'Tap to Pay NFC, imprimante thermique, tiroir, balances, lecteur', target: 'posHardware' },
+          const showTapToPayHardware =
+            isTapToPayRegion((user as any)?.country_code, user?.currency) &&
+            (user as any)?.platform_modules?.tap_to_pay_nfc !== false;
+          const quickEntries: { label: string; desc: string; keywords?: string; target: SettingsSectionKey }[] = [
+            {
+              label: showTapToPayHardware ? 'Matériel de caisse & sans contact' : 'Matériel de caisse',
+              desc: showTapToPayHardware
+                ? 'Imprimante de tickets, tiroir-caisse, lecteur de codes-barres, balances et paiement sans contact'
+                : 'Imprimante de tickets, tiroir-caisse, lecteur de codes-barres et balances',
+              keywords: 'caisse materiel imprimante thermique ticket tiroir rj11 balance balances ean-13 lecteur douchette scanner nfc tap to pay sans contact esc/pos',
+              target: 'posHardware',
+            },
             { label: 'TVA / Fiscalité', desc: 'Activer la TVA, taux (ex. 5,5 %, 18 %), mode TTC ou HT', target: 'tax' },
             { label: 'Tickets & Factures', desc: 'Mentions légales, SIRET, NINEA, RCCM, préfixe, pied de page', target: 'storeDocuments' },
             { label: 'Site e-commerce & domaine', desc: 'Paiement en ligne Stripe, livraison, domaine personnalisé', target: 'storeEcommerce' },
@@ -1481,7 +1492,9 @@ export default function SettingsScreen() {
             { label: 'Abonnement & facturation', desc: 'Plan actif et contact de facturation', target: 'billing' },
           ];
           const matches = quickEntries.filter((entry) =>
-            entry.label.toLowerCase().includes(q) || entry.desc.toLowerCase().includes(q),
+            entry.label.toLowerCase().includes(q) ||
+            entry.desc.toLowerCase().includes(q) ||
+            (entry.keywords ? entry.keywords.toLowerCase().includes(q) : false),
           );
           return (
             <View
@@ -2518,10 +2531,18 @@ export default function SettingsScreen() {
         </SettingsAccordionSection>
         )}
 
-        {isOrgAdmin && (
+        {isOrgAdmin && (() => {
+          const showTapToPayHardware =
+            isTapToPayRegion((user as any)?.country_code, user?.currency) &&
+            (user as any)?.platform_modules?.tap_to_pay_nfc !== false;
+          return (
         <SettingsAccordionSection
-          title="Caisse, matériel & NFC"
-          description="Tap to Pay NFC sans contact, imprimante thermique, tiroir-caisse RJ11, balances EAN-13 et lecteur"
+          title={showTapToPayHardware ? 'Matériel de caisse & sans contact' : 'Matériel de caisse'}
+          description={
+            showTapToPayHardware
+              ? 'Imprimante de tickets, tiroir-caisse, lecteur de codes-barres, balances et paiement sans contact'
+              : 'Imprimante de tickets, tiroir-caisse, lecteur de codes-barres et balances'
+          }
           icon="hardware-chip-outline"
           accentColor={colors.primary}
           expanded={expandedSections.posHardware}
@@ -2565,7 +2586,8 @@ export default function SettingsScreen() {
             )}
           </View>
         </SettingsAccordionSection>
-        )}
+          );
+        })()}
 
         {isOrgAdmin && (user?.currency || 'XOF') === 'XOF' && ecommerceSite?.mobile_money_available !== false && ecommerceSite?.orange_money_platform_enabled !== false && (
         <SettingsAccordionSection

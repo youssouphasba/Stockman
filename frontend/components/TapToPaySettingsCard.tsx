@@ -276,7 +276,7 @@ export default function TapToPaySettingsCard({
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>
-            Paiement sans contact NFC (Tap to Pay)
+            Paiement sans contact sur smartphone (Tap to Pay)
           </Text>
           <Text style={{ color: badgeColor, fontSize: 11, fontWeight: '800', marginTop: 2 }}>
             {badgeLabel}

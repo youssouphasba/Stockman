@@ -34,14 +34,17 @@ Chaque facture ou avoir synchronisé peut être téléchargé au format hybride 
 - Un **contrôle de complétude** signale les champs recommandés manquants (SIREN vendeur, adresse vendeur ou client, SIREN du client professionnel) sans jamais inventer de donnée.
 - Stockman génère gratuitement le document Factur-X conforme ; pour la transmission automatisée B2B en France, le commerçant peut le déposer sur sa Plateforme Agréée (ex-PDP).
 
-## 3. Codes-barres balances poids-prix (EAN-13 préfixes 20 à 29) et mode lecteur
+## 3. Lecteur de codes-barres et balances poids-prix (EAN-13 préfixes 20 à 29)
 
-### Balances poids-prix
-- Dans *Réglages → Documents* (web) ou *Réglages → Taxes / TVA* (mobile), activez et configurez les règles **EAN-13 (préfixes 20 à 29)**.
-- Trois préréglages prêts à l'emploi : **Europe / EUR (2 décimales)**, **UEMOA / FCFA (0 décimale)** et **PLU 4 chiffres (+ chiffre de contrôle interne)**.
-- Un **testeur en direct** permet de scanner ou saisir une vraie étiquette de balance afin de vérifier immédiatement la clé EAN-13, le préfixe, le code PLU extrait et le poids ou le prix décodé.
-- En caisse, la correspondance exacte sur SKU / code-barres garde la priorité ; sinon, Stockman décode l'étiquette balance, retrouve le produit par son PLU et l'ajoute directement au panier **sans ouvrir la fenêtre de saisie manuelle**.
+Dans *Réglages → Boutique → Matériel de caisse* (web et mobile), deux cartes distinctes facilitent la configuration :
 
-### Mode lecteur USB / Bluetooth
+### Lecteur de codes-barres (USB / Bluetooth)
+- Un interrupteur dédié permet d'activer le mode **Lecteur** par défaut dès l'ouverture de la caisse (enregistré automatiquement).
 - **Sur le web** : le bouton pilule **Lecteur** active la capture globale rapide des lecteurs de codes-barres clavier (USB / Bluetooth) sans avoir à cliquer dans la barre de recherche, avec un retour sonore optionnel (bip désactivable) et un bandeau de confirmation non bloquant.
 - **Sur mobile** : le bouton **Lecteur** ouvre une barre dédiée prête pour un lecteur Bluetooth / USB sans afficher le clavier virtuel sur Android.
+
+### Balances poids-prix
+- Activez la carte **Balances poids-prix** uniquement si vous vendez des articles pesés avec étiquette imprimée (boucherie, primeur, épicerie en vrac).
+- Choisissez un format prêt à l'emploi (**France / Europe — EUR**, **FCFA sans centimes**, ou **Code article à 4 chiffres**), puis vérifiez une vraie étiquette grâce au testeur en direct.
+- Les réglages techniques (vérification de la clé de contrôle EAN-13 et tableau détaillé des préfixes **20 à 29** sur le web) sont rangés dans **Options avancées**.
+- En caisse, la correspondance exacte sur SKU / code-barres garde la priorité ; sinon, Stockman décode l'étiquette balance, retrouve le produit par son code article (PLU) et l'ajoute directement au panier **sans ouvrir la fenêtre de saisie manuelle**.
