@@ -6016,7 +6016,7 @@
     "pick_file": "Choose a file (Excel, CSV, PDF)",
     "take_photo": "Take a photo",
     "pick_photo": "Choose a photo",
-    "formats": "Excel (.xlsx, .xlsm, .xls), OpenDocument (.ods), CSV, TSV, PDF or clear photo (25 MB max).",
+    "formats": "Excel (.xlsx, .xlsm, .xlsb, .xls), OpenDocument (.ods), CSV, TSV, PDF or clear photo (25 MB max).",
     "history_title": "My imports",
     "history_counts": "{{products}} products · {{suppliers}} suppliers · {{customers}} customers · {{sales}} sales · {{expenses}} expenses",
     "history_undone": "Import undone",

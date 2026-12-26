@@ -248,6 +248,193 @@ class DataMigrationV3Tests(unittest.TestCase):
         self.assertEqual(batches[0]["concierge_admin_id"], "admin_1")
         self.assertEqual(batches[0]["concierge_admin_email"], "ops@stockman.pro")
 
+    def test_xlsx_merged_title_and_two_row_headers(self):
+        if not HAS_OPENPYXL:
+            self.skipTest("openpyxl absent")
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Catalogue"
+        ws.merge_cells("A1:F1")
+        ws["A1"] = "INVENTAIRE 2026"
+        ws.merge_cells("A2:B2")
+        ws["A2"] = "Produit"
+        ws.merge_cells("C2:D2")
+        ws["C2"] = "Prix"
+        ws.merge_cells("E2:F2")
+        ws["E2"] = "Stock"
+        ws.append(["Code", "Désignation", "Achat", "Vente", "Actuel", "Minimum"])
+        ws.append(["R01", "Riz 25kg", 12000, 15000, 20, 5])
+        buf = io.BytesIO()
+        wb.save(buf)
+
+        tables = mig.read_tables(buf.getvalue(), "catalogue.xlsx")
+        self.assertEqual(len(tables), 1)
+        self.assertEqual(len(tables[0]["rows"]), 1)
+        guess = mig.guess_table(tables[0]["columns"], tables[0]["name"])
+        self.assertEqual(guess["kind"], mig.KIND_PRODUCTS)
+        row = tables[0]["rows"][0]
+        mapping = guess["mapping"]
+        self.assertEqual(row[mapping["sku"]], "R01")
+        self.assertEqual(row[mapping["name"]], "Riz 25kg")
+        self.assertEqual(row[mapping["purchase_price"]], 12000)
+        self.assertEqual(row[mapping["selling_price"]], 15000)
+        self.assertEqual(row[mapping["quantity"]], 20)
+        self.assertEqual(row[mapping["min_stock"]], 5)
+
+    def test_xlsx_mixed_vertical_and_horizontal_merged_headers(self):
+        if not HAS_OPENPYXL:
+            self.skipTest("openpyxl absent")
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Articles"
+        ws.merge_cells("A1:A2")
+        ws["A1"] = "Nom"
+        ws.merge_cells("B1:B2")
+        ws["B1"] = "SKU"
+        ws.merge_cells("C1:D1")
+        ws["C1"] = "Prix"
+        ws["C2"] = "Achat"
+        ws["D2"] = "Vente"
+        ws.append(["Sucre 1kg", "SUC-1", 600, 800])
+        buf = io.BytesIO()
+        wb.save(buf)
+
+        tables = mig.read_tables(buf.getvalue(), "articles.xlsx")
+        self.assertEqual(len(tables[0]["rows"]), 1)
+        guess = mig.guess_table(tables[0]["columns"], tables[0]["name"])
+        self.assertEqual(guess["kind"], mig.KIND_PRODUCTS)
+        mapping = guess["mapping"]
+        row = tables[0]["rows"][0]
+        self.assertEqual(row[mapping["name"]], "Sucre 1kg")
+        self.assertEqual(row[mapping["sku"]], "SUC-1")
+        self.assertEqual(row[mapping["purchase_price"]], 600)
+        self.assertEqual(row[mapping["selling_price"]], 800)
+
+    def test_ods_merged_headers_with_covered_cells(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            content_xml = (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<office:document-content '
+                'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+                'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
+                'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+                '<office:body><office:spreadsheet>'
+                '<table:table table:name="Produits">'
+                '<table:table-row>'
+                '<table:table-cell table:number-rows-spanned="2"><text:p>Nom</text:p></table:table-cell>'
+                '<table:table-cell table:number-columns-spanned="2"><text:p>Prix</text:p></table:table-cell>'
+                '<table:covered-table-cell/>'
+                '</table:table-row>'
+                '<table:table-row>'
+                '<table:covered-table-cell/>'
+                '<table:table-cell><text:p>Achat</text:p></table:table-cell>'
+                '<table:table-cell><text:p>Vente</text:p></table:table-cell>'
+                '</table:table-row>'
+                '<table:table-row>'
+                '<table:table-cell><text:p>Huile 1L</text:p></table:table-cell>'
+                '<table:table-cell office:value-type="float" office:value="1100"><text:p>1100</text:p></table:table-cell>'
+                '<table:table-cell office:value-type="float" office:value="1500"><text:p>1500</text:p></table:table-cell>'
+                '</table:table-row>'
+                '</table:table></office:spreadsheet></office:body></office:document-content>'
+            )
+            zf.writestr("content.xml", content_xml.encode("utf-8"))
+
+        tables = mig.read_tables(buf.getvalue(), "fusion.ods")
+        self.assertEqual(len(tables), 1)
+        self.assertEqual(len(tables[0]["rows"]), 1)
+        guess = mig.guess_table(tables[0]["columns"], tables[0]["name"])
+        self.assertEqual(guess["kind"], mig.KIND_PRODUCTS)
+        row = tables[0]["rows"][0]
+        mapping = guess["mapping"]
+        self.assertEqual(row[mapping["name"]], "Huile 1L")
+        self.assertEqual(row[mapping["purchase_price"]], "1100")
+        self.assertEqual(row[mapping["selling_price"]], "1500")
+
+    def test_html_xls_colspan_and_rowspan_headers(self):
+        html_xls = (
+            b"<html><body><table>"
+            b'<tr><th rowspan="2">Nom</th><th colspan="2">Prix</th></tr>'
+            b"<tr><th>Achat</th><th>Vente</th></tr>"
+            b"<tr><td>Lait 1L</td><td>700</td><td>950</td></tr>"
+            b"</table></body></html>"
+        )
+        tables = mig.read_tables(html_xls, "export_fusion.xls")
+        self.assertEqual(len(tables), 1)
+        self.assertEqual(len(tables[0]["rows"]), 1)
+        guess = mig.guess_table(tables[0]["columns"], tables[0]["name"])
+        self.assertEqual(guess["kind"], mig.KIND_PRODUCTS)
+        row = tables[0]["rows"][0]
+        mapping = guess["mapping"]
+        self.assertEqual(row[mapping["name"]], "Lait 1L")
+        self.assertEqual(row[mapping["purchase_price"]], "700")
+        self.assertEqual(row[mapping["selling_price"]], "950")
+
+    def test_all_text_simple_table_does_not_eat_first_data_row(self):
+        matrix = [
+            ["Nom", "Catégorie", "Unité"],
+            ["Riz", "Épicerie", "kg"],
+            ["Huile", "Épicerie", "L"],
+        ]
+        table = mig.table_from_matrix("Simple", matrix)
+        self.assertIsNotNone(table)
+        self.assertEqual(table["columns"], ["Nom", "Catégorie", "Unité"])
+        self.assertEqual(len(table["rows"]), 2)
+        self.assertEqual(table["rows"][0]["Nom"], "Riz")
+
+    def test_xlsb_reader_and_corrupt_xlsb(self):
+        class FakeCell:
+            def __init__(self, v):
+                self.v = v
+
+        class FakeSheet:
+            def __init__(self, data):
+                self._data = data
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def rows(self):
+                return [[FakeCell(v) for v in r] for r in self._data]
+
+        class FakeWorkbook:
+            sheets = ["Ventes"]
+
+            def __init__(self, _buf):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def get_sheet(self, _name):
+                return FakeSheet([
+                    ["Prix", None, "Nom"],
+                    ["Achat", "Vente", None],
+                    [1000.0, 1500.0, "Café 250g"],
+                ])
+
+        with patch("pyxlsb.open_workbook", FakeWorkbook):
+            tables = mig.read_tables(b"PK_FAKE_XLSB", "export.xlsb")
+            self.assertEqual(len(tables), 1)
+            self.assertEqual(len(tables[0]["rows"]), 1)
+            guess = mig.guess_table(tables[0]["columns"], tables[0]["name"])
+            self.assertEqual(guess["kind"], mig.KIND_PRODUCTS)
+            row = tables[0]["rows"][0]
+            mapping = guess["mapping"]
+            self.assertEqual(row[mapping["name"]], "Café 250g")
+            self.assertEqual(row[mapping["purchase_price"]], 1000)
+            self.assertEqual(row[mapping["selling_price"]], 1500)
+
+        with self.assertRaises(ValueError) as ctx:
+            mig.read_tables(b"not-a-valid-xlsb", "corrompu.xlsb")
+        self.assertIn("xlsb", str(ctx.exception).lower())
+
     def test_negative_debt_as_credit_toggle(self):
         db = FakeDatabase()
         tables = [{

@@ -21,3 +21,4 @@ factur-x
 lxml
 pypdf
 xlrd
+pyxlsb

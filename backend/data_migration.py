@@ -62,7 +62,7 @@ DRAFT_TTL = timedelta(days=2)
 # Délai pendant lequel un import peut être annulé.
 UNDO_WINDOW = timedelta(days=30)
 
-SPREADSHEET_EXTENSIONS = (".xlsx", ".xlsm", ".xls", ".ods")
+SPREADSHEET_EXTENSIONS = (".xlsx", ".xlsm", ".xlsb", ".xls", ".ods")
 TEXT_EXTENSIONS = (".csv", ".txt", ".tsv")
 DOCUMENT_MIME_TYPES = {
     ".pdf": "application/pdf",
@@ -479,11 +479,127 @@ def _matrix_from_csv(content: bytes) -> List[List[Any]]:
     return [row for row in csv.reader(io.StringIO(text), delimiter=delimiter)]
 
 
+def _col_letters_to_idx(letters: str) -> int:
+    idx = 0
+    for ch in letters.upper():
+        if "A" <= ch <= "Z":
+            idx = idx * 26 + (ord(ch) - ord("A") + 1)
+    return max(0, idx - 1)
+
+
+_A1_RANGE_RE = re.compile(r"^([A-Za-z]+)(\d+):([A-Za-z]+)(\d+)$")
+
+
+def _parse_a1_range(ref: str) -> Optional[Tuple[int, int, int, int]]:
+    match = _A1_RANGE_RE.match((ref or "").strip())
+    if not match:
+        return None
+    c1 = _col_letters_to_idx(match.group(1))
+    r1 = int(match.group(2)) - 1
+    c2 = _col_letters_to_idx(match.group(3))
+    r2 = int(match.group(4)) - 1
+    if r1 < 0 or c1 < 0 or r2 < r1 or c2 < c1:
+        return None
+    return r1, c1, r2, c2
+
+
+def _xlsx_merges_by_sheet(content: bytes) -> Dict[str, List[Tuple[int, int, int, int]]]:
+    """Extrait les plages de cellules fusionnées par feuille directement depuis le XML du classeur."""
+    from lxml import etree
+
+    merges_by_sheet: Dict[str, List[Tuple[int, int, int, int]]] = {}
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            names = set(archive.namelist())
+            if "xl/workbook.xml" not in names or "xl/_rels/workbook.xml.rels" not in names:
+                return merges_by_sheet
+            parser = etree.XMLParser(resolve_entities=False, no_network=True, recover=True)
+            rels_root = etree.fromstring(archive.read("xl/_rels/workbook.xml.rels"), parser=parser)
+            rid_to_target: Dict[str, str] = {}
+            for rel in rels_root:
+                rid = rel.get("Id")
+                target = rel.get("Target")
+                if not rid or not target:
+                    continue
+                norm = target.lstrip("/")
+                if not norm.startswith("xl/"):
+                    norm = f"xl/{norm}"
+                rid_to_target[rid] = norm
+            wb_root = etree.fromstring(archive.read("xl/workbook.xml"), parser=parser)
+            for el in wb_root.iter():
+                if etree.QName(el).localname != "sheet":
+                    continue
+                sheet_name = el.get("name")
+                rid = next((v for k, v in el.attrib.items() if k.endswith("}id") or k == "r:id"), None)
+                if not sheet_name or not rid:
+                    continue
+                target_path = rid_to_target.get(rid)
+                if not target_path or target_path not in names:
+                    continue
+                xml_bytes = archive.read(target_path)
+                found: List[Tuple[int, int, int, int]] = []
+                for ref_bytes in re.findall(rb'mergeCell[^>]*\bref="([A-Za-z]+\d+:[A-Za-z]+\d+)"', xml_bytes):
+                    parsed = _parse_a1_range(ref_bytes.decode("ascii", errors="ignore"))
+                    if parsed:
+                        found.append(parsed)
+                if found:
+                    merges_by_sheet[sheet_name] = found
+    except Exception:
+        return {}
+    return merges_by_sheet
+
+
+def _apply_merged_cells(
+    rows: List[List[Any]],
+    merges: List[Tuple[int, int, int, int]],
+    header_row_limit: int = 30,
+) -> set:
+    """Propage les valeurs des cellules fusionnées (en protégeant les bandeaux de titre pleine largeur)."""
+    merged_rows: set = set()
+    if not rows or not merges:
+        return merged_rows
+    total_rows = len(rows)
+    for r1, c1, r2, c2 in merges:
+        if r1 >= total_rows:
+            continue
+        is_header_zone = r1 < header_row_limit
+        is_small_vertical = c1 == c2 and (r2 - r1) <= 10
+        if not (is_header_zone or is_small_vertical):
+            continue
+        anchor_row = rows[r1]
+        anchor_val = anchor_row[c1] if c1 < len(anchor_row) else None
+        if not _cell_text(anchor_val):
+            continue
+        # Garde-fou bandeau de titre pleine largeur : ne jamais étendre si c'est le seul texte de la ligne.
+        if r1 == r2 and c2 > c1:
+            has_other_text = any(
+                (col_idx < c1 or col_idx > c2) and _cell_text(val)
+                for col_idx, val in enumerate(anchor_row)
+            )
+            if not has_other_text:
+                continue
+        end_r = min(r2, total_rows - 1)
+        end_c = min(c2, 255)
+        for r_idx in range(r1, end_r + 1):
+            row = rows[r_idx]
+            if len(row) <= end_c:
+                row.extend([None] * (end_c + 1 - len(row)))
+            for c_idx in range(c1, end_c + 1):
+                if r_idx == r1 and c_idx == c1:
+                    continue
+                if not _cell_text(row[c_idx]):
+                    row[c_idx] = anchor_val
+            if r_idx <= header_row_limit:
+                merged_rows.add(r_idx)
+    return merged_rows
+
+
 def _matrices_from_xlsx(content: bytes) -> List[Tuple[str, List[List[Any]]]]:
     try:
         from openpyxl import load_workbook
     except ImportError as exc:  # pragma: no cover - dépendance installée en production
         raise ValueError("La lecture des fichiers Excel n'est pas disponible sur le serveur.") from exc
+    merges_by_sheet = _xlsx_merges_by_sheet(content)
     try:
         workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     except Exception as exc:
@@ -496,14 +612,49 @@ def _matrices_from_xlsx(content: bytes) -> List[Tuple[str, List[List[Any]]]]:
                 rows.append(list(row))
                 if len(rows) > MAX_ROWS_PER_TABLE + 50:
                     break
+            sheet_merges = merges_by_sheet.get(sheet.title)
+            if sheet_merges:
+                _apply_merged_cells(rows, sheet_merges)
             sheets.append((sheet.title, rows))
     finally:
         workbook.close()
     return sheets
 
 
+def _matrices_from_xlsb(content: bytes) -> List[Tuple[str, List[List[Any]]]]:
+    """Lit un classeur binaire Excel (.xlsb) via pyxlsb."""
+    try:
+        from pyxlsb import open_workbook
+    except ImportError as exc:  # pragma: no cover - dépendance installée en production
+        raise ValueError("La lecture des fichiers Excel binaires (.xlsb) n'est pas disponible sur le serveur.") from exc
+    sheets: List[Tuple[str, List[List[Any]]]] = []
+    try:
+        with open_workbook(io.BytesIO(content)) as wb:
+            for sheet_name in wb.sheets:
+                rows: List[List[Any]] = []
+                with wb.get_sheet(sheet_name) as ws:
+                    for row in ws.rows():
+                        vals: List[Any] = []
+                        for cell in row:
+                            v = getattr(cell, "v", None)
+                            if isinstance(v, float) and v.is_integer():
+                                vals.append(int(v))
+                            else:
+                                vals.append(v)
+                        rows.append(vals)
+                        if len(rows) > MAX_ROWS_PER_TABLE + 50:
+                            break
+                if rows:
+                    sheets.append((sheet_name, rows))
+    except Exception as exc:
+        raise ValueError("Ce fichier Excel binaire (.xlsb) est illisible ou protégé par un mot de passe.") from exc
+    if not sheets:
+        raise ValueError("Aucune feuille lisible dans ce fichier .xlsb.")
+    return sheets
+
+
 def _matrices_from_ods(content: bytes) -> List[Tuple[str, List[List[Any]]]]:
-    """Lit un tableur OpenDocument (.ods) directement depuis son archive XML."""
+    """Lit un tableur OpenDocument (.ods) directement depuis son archive XML (en-têtes fusionnés inclus)."""
     from lxml import etree
 
     ns = {
@@ -511,6 +662,8 @@ def _matrices_from_ods(content: bytes) -> List[Tuple[str, List[List[Any]]]]:
         "text": "urn:oasis:names:tc:opendocument:xmlns:text:1.0",
         "office": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
     }
+    table_cell_tag = f"{{{ns['table']}}}table-cell"
+    covered_cell_tag = f"{{{ns['table']}}}covered-table-cell"
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             xml_bytes = archive.read("content.xml")
@@ -526,20 +679,32 @@ def _matrices_from_ods(content: bytes) -> List[Tuple[str, List[List[Any]]]]:
     for table_el in root.findall(".//table:table", namespaces=ns):
         name = table_el.get(f"{{{ns['table']}}}name") or f"Feuille {len(sheets) + 1}"
         rows: List[List[Any]] = []
+        merges: List[Tuple[int, int, int, int]] = []
         for row_el in table_el.findall("./table:table-row", namespaces=ns):
             repeat_row = min(50, max(1, int(row_el.get(f"{{{ns['table']}}}number-rows-repeated") or 1)))
+            r_idx = len(rows)
             cells: List[Any] = []
-            for cell_el in row_el.findall("./table:table-cell", namespaces=ns):
-                repeat_col = min(64, max(1, int(cell_el.get(f"{{{ns['table']}}}number-columns-repeated") or 1)))
-                text_parts = ["".join(p.itertext()).strip() for p in cell_el.findall("./text:p", namespaces=ns)]
+            for child in row_el:
+                if child.tag not in (table_cell_tag, covered_cell_tag):
+                    continue
+                repeat_col = min(64, max(1, int(child.get(f"{{{ns['table']}}}number-columns-repeated") or 1)))
+                if child.tag == covered_cell_tag:
+                    cells.extend([None] * repeat_col)
+                    continue
+                c_idx = len(cells)
+                cspan = min(32, max(1, int(child.get(f"{{{ns['table']}}}number-columns-spanned") or 1)))
+                rspan = min(32, max(1, int(child.get(f"{{{ns['table']}}}number-rows-spanned") or 1)))
+                text_parts = ["".join(p.itertext()).strip() for p in child.findall("./text:p", namespaces=ns)]
                 text_val = " ".join(part for part in text_parts if part)
-                date_val = cell_el.get(f"{{{ns['office']}}}date-value")
-                num_val = cell_el.get(f"{{{ns['office']}}}value")
+                date_val = child.get(f"{{{ns['office']}}}date-value")
+                num_val = child.get(f"{{{ns['office']}}}value")
                 val: Any = text_val
                 if not val and date_val:
                     val = date_val
                 elif not val and num_val:
                     val = num_val
+                if r_idx < 30 and (cspan > 1 or rspan > 1) and _cell_text(val):
+                    merges.append((r_idx, c_idx, r_idx + rspan - 1, c_idx + cspan - 1))
                 cells.extend([val] * repeat_col)
             # Retirer les cellules vides de fin pour éviter les lignes parasites.
             while cells and not _cell_text(cells[-1]):
@@ -553,6 +718,8 @@ def _matrices_from_ods(content: bytes) -> List[Tuple[str, List[List[Any]]]]:
             if len(rows) > MAX_ROWS_PER_TABLE + 50:
                 break
         if rows:
+            if merges:
+                _apply_merged_cells(rows, merges)
             sheets.append((name, rows))
     if not sheets:
         raise ValueError("Aucune feuille lisible dans ce fichier .ods.")
@@ -606,13 +773,53 @@ def _matrices_from_xls_xml_or_html(content: bytes, default_name: str) -> List[Tu
         doc = lxml_html.fromstring(text)
         for idx, table_el in enumerate(doc.xpath("//table")):
             rows = []
-            for tr in table_el.xpath(".//tr"):
-                cells = [" ".join(td.text_content().split()) for td in tr.xpath("./th|./td")]
-                if any(cells):
-                    rows.append(cells)
-                if len(rows) > MAX_ROWS_PER_TABLE + 50:
+            merges: List[Tuple[int, int, int, int]] = []
+            occupied: Dict[Tuple[int, int], Any] = {}
+            for r_idx, tr in enumerate(table_el.xpath(".//tr")):
+                if r_idx > MAX_ROWS_PER_TABLE + 50:
                     break
+                row_vals: List[Any] = []
+                col_idx = 0
+                for td in tr.xpath("./th|./td"):
+                    while (r_idx, col_idx) in occupied:
+                        while len(row_vals) <= col_idx:
+                            row_vals.append(None)
+                        row_vals[col_idx] = occupied.pop((r_idx, col_idx))
+                        col_idx += 1
+                    cell_text = " ".join(td.text_content().split())
+                    try:
+                        cspan = min(32, max(1, int(td.get("colspan") or 1)))
+                    except ValueError:
+                        cspan = 1
+                    try:
+                        rspan = min(32, max(1, int(td.get("rowspan") or 1)))
+                    except ValueError:
+                        rspan = 1
+                    while len(row_vals) < col_idx + cspan:
+                        row_vals.append(None)
+                    row_vals[col_idx] = cell_text
+                    if r_idx < 30 and (cspan > 1 or rspan > 1) and _cell_text(cell_text):
+                        merges.append((r_idx, col_idx, r_idx + rspan - 1, col_idx + cspan - 1))
+                    if rspan > 1 or cspan > 1:
+                        for rr in range(r_idx, min(r_idx + rspan, MAX_ROWS_PER_TABLE + 50)):
+                            for cc in range(col_idx, col_idx + cspan):
+                                if rr == r_idx and cc == col_idx:
+                                    continue
+                                if rr == r_idx:
+                                    row_vals[cc] = None
+                                else:
+                                    occupied[(rr, cc)] = None
+                    col_idx += cspan
+                pending_cols = sorted(cc for (rr, cc) in occupied if rr == r_idx)
+                for cc in pending_cols:
+                    while len(row_vals) <= cc:
+                        row_vals.append(None)
+                    row_vals[cc] = occupied.pop((r_idx, cc))
+                if any(_cell_text(c) for c in row_vals):
+                    rows.append(row_vals)
             if len(rows) >= 2:
+                if merges:
+                    _apply_merged_cells(rows, merges)
                 sheets.append((default_name if idx == 0 else f"{default_name} ({idx + 1})", rows))
         if sheets:
             return sheets
@@ -630,7 +837,10 @@ def _matrices_from_xls(content: bytes, default_name: str = "Feuille 1") -> List[
     try:
         import xlrd
 
-        book = xlrd.open_workbook(file_contents=content)
+        try:
+            book = xlrd.open_workbook(file_contents=content, formatting_info=True)
+        except (NotImplementedError, xlrd.biffh.XLRDError):
+            book = xlrd.open_workbook(file_contents=content)
         sheets: List[Tuple[str, List[List[Any]]]] = []
         for sheet in book.sheets():
             rows: List[List[Any]] = []
@@ -655,6 +865,10 @@ def _matrices_from_xls(content: bytes, default_name: str = "Feuille 1") -> List[
                     else:
                         row_vals.append(str(cell.value).strip())
                 rows.append(row_vals)
+            raw_merges = getattr(sheet, "merged_cells", None) or []
+            if raw_merges:
+                merges = [(rlo, clo, rhi - 1, chi - 1) for (rlo, rhi, clo, chi) in raw_merges if rhi > rlo and chi > clo]
+                _apply_merged_cells(rows, merges)
             sheets.append((sheet.name, rows))
         return sheets
     except Exception as exc:
@@ -667,25 +881,159 @@ def _is_text_cell(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip()) and parse_number(value) is None and parse_date(value)[0] is None
 
 
+_AMBIGUOUS_SUBHEADERS = frozenset({
+    "achat", "vente", "min", "mini", "minimum", "max", "maximum",
+    "actuel", "actuelle", "initial", "initiale", "final", "finale",
+    "ht", "ttc", "unitaire", "net", "brut", "du", "due",
+})
+
+
+def _all_known_aliases() -> set:
+    aliases: set = set()
+    for group in (PRODUCT_ALIASES, SALE_ALIASES, EXPENSE_ALIASES, CUSTOMER_ALIASES, SUPPLIER_ALIASES):
+        for names in group.values():
+            aliases.update(names)
+    return aliases
+
+
+def _is_known_alias_label(label: str, known: set) -> bool:
+    norm = normalize_label(label)
+    if not norm:
+        return False
+    if norm in known:
+        return True
+    return any(norm.startswith(name + " ") for name in known if len(name) > 2)
+
+
+def _combine_header_cells(parent: str, child: str, known: set) -> str:
+    p_text = _cell_text(parent)
+    c_text = _cell_text(child)
+    if not p_text:
+        return c_text
+    if not c_text:
+        return p_text
+    p_norm = normalize_label(p_text)
+    c_norm = normalize_label(c_text)
+    if p_norm == c_norm:
+        return c_text
+    if c_norm.startswith(p_norm + " "):
+        return c_text
+    combined = f"{p_text} {c_text}"
+    if normalize_label(combined) in known:
+        return combined
+    if c_norm in known and c_norm not in _AMBIGUOUS_SUBHEADERS:
+        return c_text
+    if _is_known_alias_label(combined, known):
+        return combined
+    return combined
+
+
+def _count_alias_hits(row_labels: List[str]) -> int:
+    clean = [lbl for lbl in row_labels if lbl]
+    if not clean:
+        return 0
+    return max(
+        len(_match_columns(clean, aliases))
+        for aliases in (PRODUCT_ALIASES, SALE_ALIASES, EXPENSE_ALIASES, CUSTOMER_ALIASES, SUPPLIER_ALIASES)
+    )
+
+
+def _is_valid_header_candidate(row: List[Any]) -> bool:
+    filled = [cell for cell in row if _cell_text(cell)]
+    if len(filled) < 2 or not all(_is_text_cell(cell) for cell in filled):
+        return False
+    return len({normalize_label(cell) for cell in filled}) >= 2
+
+
+def _has_adjacent_duplicates(row: List[Any]) -> bool:
+    prev = ""
+    for cell in row:
+        norm = normalize_label(cell)
+        if norm and norm == prev:
+            return True
+        if norm:
+            prev = norm
+    return False
+
+
+def _merge_two_header_rows(parent_row: List[Any], child_row: List[Any]) -> List[str]:
+    known = _all_known_aliases()
+    width = max(len(parent_row), len(child_row))
+    expanded_parent: List[str] = []
+    last_parent = ""
+    for col in range(width):
+        p_val = _cell_text(parent_row[col]) if col < len(parent_row) else ""
+        c_val = _cell_text(child_row[col]) if col < len(child_row) else ""
+        if p_val:
+            last_parent = p_val
+            expanded_parent.append(p_val)
+        elif last_parent and c_val:
+            expanded_parent.append(last_parent)
+        else:
+            expanded_parent.append("")
+    return [
+        _combine_header_cells(
+            expanded_parent[col],
+            _cell_text(child_row[col]) if col < len(child_row) else "",
+            known,
+        )
+        for col in range(width)
+    ]
+
+
 def table_from_matrix(name: str, matrix: List[List[Any]]) -> Optional[Dict[str, Any]]:
-    """Repère la ligne des intitulés (souvent précédée d'un titre) et renvoie le tableau."""
+    """Repère la ligne des intitulés (titre au-dessus et en-têtes fusionnés sur 2 lignes inclus) et renvoie le tableau."""
     rows = [row for row in matrix if any(_cell_text(cell) for cell in row)]
     if not rows:
         return None
-    head = rows[:20]
+    head = rows[:25]
     widest = max(sum(1 for cell in row if _cell_text(cell)) for row in head)
-    header_index = None
+    header_row_labels: Optional[List[Any]] = None
+    data_start = 0
+
     for index, row in enumerate(head):
-        filled = [cell for cell in row if _cell_text(cell)]
-        if len(filled) >= 2 and len(filled) >= 0.6 * widest and all(_is_text_cell(cell) for cell in filled):
-            header_index = index
+        if not _is_valid_header_candidate(row):
+            continue
+        filled_count = sum(1 for cell in row if _cell_text(cell))
+
+        # Cas 1 : bandeau parent avec cellules vides (ou fusionnées) au-dessus d'une ligne de sous-colonnes plus large.
+        if index + 2 < len(rows):
+            next_row = rows[index + 1]
+            if _is_valid_header_candidate(next_row):
+                filled_next = sum(1 for cell in next_row if _cell_text(cell))
+                if filled_next >= 0.6 * widest and filled_next > filled_count:
+                    header_row_labels = _merge_two_header_rows(row, next_row)
+                    data_start = index + 2
+                    break
+
+        # Cas 2 : ligne d'en-têtes standard (ou ligne parent déjà dé-fusionnée avec libellés répétés).
+        if filled_count >= 0.6 * widest:
+            if index + 2 < len(rows) and _is_valid_header_candidate(rows[index + 1]):
+                next_row = rows[index + 1]
+                combined_labels = _merge_two_header_rows(row, next_row)
+                single_labels = [_cell_text(c) for c in row]
+                has_struct_merge = _has_adjacent_duplicates(row) or (
+                    sum(1 for c in next_row if _cell_text(c)) > filled_count
+                )
+                row_after_has_non_text = any(
+                    not _is_text_cell(c) for c in rows[index + 2] if _cell_text(c)
+                )
+                if has_struct_merge or (
+                    row_after_has_non_text and _count_alias_hits(combined_labels) > _count_alias_hits(single_labels)
+                ):
+                    header_row_labels = combined_labels
+                    data_start = index + 2
+                    break
+            header_row_labels = list(row)
+            data_start = index + 1
             break
-    if header_index is None:
+
+    if header_row_labels is None:
         return None
-    header_row = rows[header_index]
+
     columns: List[str] = []
     positions: List[int] = []
-    for position, cell in enumerate(header_row):
+    for position, cell in enumerate(header_row_labels):
         label = _cell_text(cell)
         if not label:
             continue
@@ -697,7 +1045,7 @@ def table_from_matrix(name: str, matrix: List[List[Any]]) -> Optional[Dict[str, 
         columns.append(unique)
         positions.append(position)
     data = []
-    for row in rows[header_index + 1:]:
+    for row in rows[data_start:]:
         record = {}
         for column, position in zip(columns, positions):
             value = row[position] if position < len(row) else None
@@ -718,19 +1066,24 @@ def table_from_matrix(name: str, matrix: List[List[Any]]) -> Optional[Dict[str, 
 
 
 def read_tables(content: bytes, filename: str) -> List[Dict[str, Any]]:
-    """Tableaux d'un fichier CSV, TSV, Excel (.xlsx/.xlsm/.xls) ou OpenDocument (.ods)."""
+    """Tableaux d'un fichier CSV, TSV, Excel (.xlsx/.xlsm/.xlsb/.xls) ou OpenDocument (.ods)."""
     extension = file_extension(filename)
     base_name = re.sub(r"\.[^.]+$", "", filename or "") or "Fichier"
     if extension == ".ods":
         matrices = _matrices_from_ods(content)
+    elif extension == ".xlsb":
+        matrices = _matrices_from_xlsb(content)
     elif extension == ".xls":
         matrices = _matrices_from_xls(content, base_name)
     elif extension in (".xlsx", ".xlsm") or content[:2] == b"PK":
-        # Certains .ods renommés peuvent commencer par PK : détecter content.xml à l'intérieur.
+        # Détecter les .ods ou .xlsb renommés d'après le contenu de l'archive ZIP.
         if content[:2] == b"PK" and extension not in (".xlsx", ".xlsm"):
             try:
                 with zipfile.ZipFile(io.BytesIO(content)) as archive:
-                    if "content.xml" in archive.namelist() and "xl/workbook.xml" not in archive.namelist():
+                    names = set(archive.namelist())
+                    if "xl/workbook.bin" in names:
+                        matrices = _matrices_from_xlsb(content)
+                    elif "content.xml" in names and "xl/workbook.xml" not in names:
                         matrices = _matrices_from_ods(content)
                     else:
                         matrices = _matrices_from_xlsx(content)

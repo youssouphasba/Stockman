@@ -48,7 +48,7 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
             const chosen = e.target.files[0];
             e.target.value = '';
             const lower = chosen.name.toLowerCase();
-            if (onOpenDataMigration && (lower.endsWith('.xlsx') || lower.endsWith('.xlsm') || lower.endsWith('.xls') || lower.endsWith('.ods') || lower.endsWith('.pdf'))) {
+            if (onOpenDataMigration && (lower.endsWith('.xlsx') || lower.endsWith('.xlsm') || lower.endsWith('.xlsb') || lower.endsWith('.xls') || lower.endsWith('.ods') || lower.endsWith('.pdf'))) {
                 reset();
                 onClose();
                 onOpenDataMigration([chosen]);
@@ -136,7 +136,7 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
                     <div className="space-y-4">
                         {onOpenDataMigration && (
                             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs text-slate-200">
-                                <span>Excel (.xlsx, .xls, .ods), PDF, photo de cahier ou export d’un ancien logiciel ?</span>
+                                <span>Excel (.xlsx, .xlsb, .xls, .ods), PDF, photo de cahier ou export d’un ancien logiciel ?</span>
                                 <button
                                     type="button"
                                     onClick={() => { reset(); onClose(); onOpenDataMigration(); }}
@@ -149,7 +149,7 @@ export default function BulkImportModal({ isOpen, onClose, onSuccess, onOpenData
                         <div className="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-2xl p-12 hover:border-primary/50 transition-all group">
                             <input
                                 type="file"
-                                accept=".csv,.xlsx,.xlsm,.xls,.ods,.pdf"
+                                accept=".csv,.xlsx,.xlsm,.xlsb,.xls,.ods,.pdf"
                                 onChange={handleFileChange}
                                 className="hidden"
                                 id="csv-upload"

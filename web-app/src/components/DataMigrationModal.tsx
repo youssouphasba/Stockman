@@ -47,7 +47,7 @@ type Props = {
 
 type Step = 'home' | 'analyzing' | 'review' | 'importing' | 'report';
 
-const ACCEPTED_FILES = '.xlsx,.xlsm,.xls,.ods,.csv,.tsv,.txt,.pdf,image/*';
+const ACCEPTED_FILES = '.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.tsv,.txt,.pdf,image/*';
 
 const FIELDS: Record<Exclude<MigrationKind, 'ignore'>, string[]> = {
     products: [

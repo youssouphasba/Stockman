@@ -74,7 +74,7 @@ L'importation permet d'ajouter des centaines de produits en masse depuis un fich
 9. Cliquer sur **Lancer l'importation**
 10. Un résumé affiche le nombre de produits importés et les erreurs éventuelles
 
-**Formats acceptés :** CSV (virgule `,` ou point-virgule `;`). Pour un fichier Excel (`.xlsx`, `.xlsm`, `.xls`), OpenDocument (`.ods`), TSV, PDF, photo, texte libre ou dictée vocale, l'écran bascule automatiquement vers **Reprendre mes données** (section 1 bis).
+**Formats acceptés :** CSV (virgule `,` ou point-virgule `;`). Pour un fichier Excel (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`), OpenDocument (`.ods`), TSV, PDF, photo, texte libre ou dictée vocale, l'écran bascule automatiquement vers **Reprendre mes données** (section 1 bis).
 **Encodages supportés :** UTF-8, UTF-8 BOM, Latin-1, CP1252 (les accents français sont gérés automatiquement)
 
 **Migrations sans mapping manuel :**
@@ -111,7 +111,7 @@ L'importation permet d'ajouter des centaines de produits en masse depuis un fich
 Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel/OpenDocument ou d'un cahier ne repart pas de zéro : il reprend ses **produits** (avec variantes, codes-barres, TVA, PLU et images), ses **fournisseurs**, ses **clients** (dettes, avoirs, points de fidélité, adresse), son **historique de ventes** et ses **dépenses**. La trésorerie de départ ne passe pas par un fichier : elle se saisit dans la Compta (**Argent disponible** > **Définir le solde de départ**, voir section 7).
 
 ### Où se trouve la reprise des données ?
-- **Produits** : mobile (**Ajouter** > **Reprendre mes données**), web (**Créer / importer** > **Reprendre mes données**). Si un fichier `.xlsx`, `.xlsm`, `.xls`, `.ods` ou `.pdf` est choisi dans **Import CSV**, il bascule automatiquement vers l'assistant complet.
+- **Produits** : mobile (**Ajouter** > **Reprendre mes données**), web (**Créer / importer** > **Reprendre mes données**). Si un fichier `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.ods` ou `.pdf` est choisi dans **Import CSV**, il bascule automatiquement vers l'assistant complet.
 - **Clients (CRM)** : bouton **Reprendre clients & dettes** (web) ou **Reprendre** (mobile) dans l'en-tête et dans l'état vide.
 - **Compta** : bouton **Reprendre ventes & dépenses** (web) ou **Reprendre** (mobile) dans l'en-tête.
 - **Réglages** : section **Sécurité, légal et données** (web) ou **Données et suppression** (mobile).
@@ -120,7 +120,7 @@ Un commerçant qui arrive d'un autre logiciel, d'un fichier Excel/OpenDocument o
 - Côté commerçant, seul le **propriétaire du compte** voit l'entrée et peut lancer une reprise.
 
 ### Quels fichiers et entrées sont acceptés ?
-- Excel **`.xlsx`**, **`.xlsm`**, **`.xls`** (classeur binaire BIFF8, XML SpreadsheetML et tableaux HTML `.xls`), **OpenDocument `.ods`**, **CSV**, **TSV**, **TXT**, **PDF** et **photos** (page de cahier, état imprimé, capture d'écran). **25 Mo** maximum par fichier et jusqu'à **50 000 lignes** par tableau (les gros brouillons sont découpés automatiquement en segments dans la base pour éviter toute limite de taille).
+- Excel **`.xlsx`**, **`.xlsm`**, **`.xlsb`** (classeur binaire Excel), **`.xls`** (classeur binaire BIFF8, XML SpreadsheetML et tableaux HTML `.xls`), **OpenDocument `.ods`**, **CSV**, **TSV**, **TXT**, **PDF** et **photos** (page de cahier, état imprimé, capture d'écran). **25 Mo** maximum par fichier et jusqu'à **50 000 lignes** par tableau (les gros brouillons sont découpés automatiquement en segments dans la base pour éviter toute limite de taille). Les bandeaux de titre et les en-têtes fusionnés ou répartis sur deux lignes sont reconnus et combinés automatiquement (ex. « Prix » + « Achat » / « Vente »).
 - **Texte libre et dictée vocale** : possibilité de coller un texte (messages WhatsApp, Notes) ou de dicter à la voix (micro navigateur ou mobile via `/api/ai/voice-to-text`), analysé sans jamais inventer les valeurs manquantes.
 - **Modèle Excel vierge téléchargeable** : bouton **Télécharger le modèle Excel** (5 onglets stylés : Produits, Fournisseurs, Clients, Ventes, Dépenses — en-têtes uniquement, aucune donnée fictive).
 - **Guides d'export en 3 étapes** intégrés pour Loyverse, SumUp, Zettle, Square, Shopify / WooCommerce et Cahier / WhatsApp.

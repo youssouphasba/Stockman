@@ -145,6 +145,7 @@ export default function BulkImportModal({ visible, onClose, onSuccess, onJobUpda
                     'text/comma-separated-values',
                     'text/csv',
                     'application/vnd.ms-excel',
+                    'application/vnd.ms-excel.sheet.binary.macroEnabled.12',
                     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                     'application/vnd.oasis.opendocument.spreadsheet',
                     'application/pdf',
@@ -156,7 +157,7 @@ export default function BulkImportModal({ visible, onClose, onSuccess, onJobUpda
             if (!result.canceled && result.assets?.[0]) {
                 const asset = result.assets[0];
                 const lower = (asset.name || '').toLowerCase();
-                if (onOpenDataMigration && (lower.endsWith('.xlsx') || lower.endsWith('.xlsm') || lower.endsWith('.xls') || lower.endsWith('.ods') || lower.endsWith('.pdf'))) {
+                if (onOpenDataMigration && (lower.endsWith('.xlsx') || lower.endsWith('.xlsm') || lower.endsWith('.xlsb') || lower.endsWith('.xls') || lower.endsWith('.ods') || lower.endsWith('.pdf'))) {
                     reset();
                     onClose();
                     onOpenDataMigration([{
@@ -319,7 +320,7 @@ export default function BulkImportModal({ visible, onClose, onSuccess, onJobUpda
                                 <Ionicons name="swap-horizontal-outline" size={20} color={colors.primary} />
                                 <View style={{ flex: 1 }}>
                                     <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>
-                                        Excel (.xlsx, .xls, .ods), PDF ou photo ?
+                                        Excel (.xlsx, .xlsb, .xls, .ods), PDF ou photo ?
                                     </Text>
                                     <Text style={{ color: colors.primary, fontSize: FontSize.xs, fontWeight: '600' }}>
                                         Ouvrir l’assistant « Reprendre mes données »

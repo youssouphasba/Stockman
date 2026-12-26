@@ -3481,7 +3481,7 @@
     "pick_file": "Choisir un fichier (Excel, CSV, PDF)",
     "take_photo": "Prendre une photo",
     "pick_photo": "Choisir une photo",
-    "formats": "Excel (.xlsx, .xlsm, .xls), OpenDocument (.ods), CSV, TSV, PDF ou photo nette (25 Mo max).",
+    "formats": "Excel (.xlsx, .xlsm, .xlsb, .xls), OpenDocument (.ods), CSV, TSV, PDF ou photo nette (25 Mo max).",
     "history_title": "Mes imports",
     "history_counts": "{{products}} produits · {{suppliers}} fournisseurs · {{customers}} clients · {{sales}} ventes · {{expenses}} dépenses",
     "history_undone": "Import annulé",

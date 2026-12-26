@@ -58,6 +58,7 @@ const FILE_TYPES = [
   'text/tab-separated-values',
   'text/plain',
   'application/vnd.ms-excel',
+  'application/vnd.ms-excel.sheet.binary.macroEnabled.12',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.oasis.opendocument.spreadsheet',
   'application/pdf',
