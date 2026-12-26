@@ -19,6 +19,8 @@ import {
     } from 'react-native';
 import Constants from 'expo-constants';
 import DigitalReceiptModal from '../../components/DigitalReceiptModal';
+import TapToPayModal, { type TapToPaySuccessPayload } from '../../components/TapToPayModal';
+import { isTapToPayRegion } from '../../utils/tapToPay';
 import { mergePosProductsOfflineState } from '../../services/offlineState';
 import {
     findProductForScalePlu,
@@ -47,6 +49,8 @@ import {
     products as productsApi,
     sales as salesApi,
     fiscal as fiscalApi,
+    tapToPay as tapToPayApi,
+    type TapToPayStatus,
     customers as customersApi,
     stores as storesApi,
     ai as aiApi,
@@ -198,6 +202,8 @@ function POSWorkspace() {
     const [thermalPrinterConfig, setThermalPrinterConfig] = useState<ThermalPrinterConfig>(() =>
         normalizeThermalPrinterConfig(null),
     );
+    const [tapToPayStatus, setTapToPayStatus] = useState<TapToPayStatus | null>(null);
+    const [showTapToPayModal, setShowTapToPayModal] = useState(false);
     const [scaleBarcodeConfig, setScaleBarcodeConfig] = useState<ScaleBarcodeConfig>(() =>
         normalizeScaleBarcodeConfig(null, user?.currency),
     );
@@ -497,6 +503,18 @@ function POSWorkspace() {
             return false;
         }
     }, { force }), [refresh]);
+
+    useFocusEffect(useCallback(() => {
+        if (!isTapToPayRegion((user as any)?.country_code, (user as any)?.currency)) {
+            setTapToPayStatus(null);
+            return;
+        }
+        let cancelled = false;
+        tapToPayApi.getStatus()
+            .then((next) => { if (!cancelled) setTapToPayStatus(next); })
+            .catch(() => { if (!cancelled) setTapToPayStatus(null); });
+        return () => { cancelled = true; };
+    }, [(user as any)?.country_code, (user as any)?.currency, user?.active_store_id]));
 
     useFocusEffect(useCallback(() => {
         if (guideStepId !== 'pos_pick') return;
@@ -1318,7 +1336,11 @@ function POSWorkspace() {
         return true;
     };
 
-    const processCheckout = async (method: string, splitPayments?: SplitPaymentEntry[]) => {
+    const processCheckout = async (
+        method: string,
+        splitPayments?: SplitPaymentEntry[],
+        opts?: { stripePaymentIntentId?: string },
+    ) => {
         if (!guardServiceRules('checkout')) return;
         if (!checkoutConfigReady || checkoutLoading) return;
         const effectiveOrderType = selectedTable ? 'dine_in' : serviceType;
@@ -1383,6 +1405,7 @@ function POSWorkspace() {
                     packaging_fee: calculatePackagingFee(),
                     service_charge_percent: serviceChargePercent,
                     manager_pin: discountManagerPin.trim() || undefined,
+                    stripe_payment_intent_id: opts?.stripePaymentIntentId,
                 })
                 : await salesApi.create({
                     items,
@@ -1401,6 +1424,7 @@ function POSWorkspace() {
                     manager_pin: discountManagerPin.trim() || undefined,
                     total_amount: calculateGrandTotal(),
                     is_training: Boolean(trainingMode || (guide?.running && guide?.step?.id === 'pos_pay')),
+                    stripe_payment_intent_id: opts?.stripePaymentIntentId,
                 });
 
             const nowIso = new Date().toISOString();
@@ -2689,6 +2713,42 @@ function POSWorkspace() {
                 </TouchableOpacity>
                 </GuideTarget>
 
+                {tapToPayStatus?.eligible && (
+                <TouchableOpacity
+                    style={[styles.payButton, { backgroundColor: '#2563EB' }, paymentDisabled && { opacity: 0.5 }]}
+                    onPress={() => {
+                        if (!guardServiceRules('checkout')) return;
+                        if (trainingMode) {
+                            Alert.alert('Mode formation actif', 'Désactivez le mode formation pour encaisser par carte sans contact.');
+                            return;
+                        }
+                        if (!tapToPayStatus.ready) {
+                            Alert.alert(
+                                'Tap to Pay NFC à configurer',
+                                tapToPayStatus.reason_message,
+                                [
+                                    { text: 'Plus tard', style: 'cancel' },
+                                    { text: 'Ouvrir Réglages', onPress: () => router.push('/(tabs)/settings' as any) },
+                                ],
+                            );
+                            return;
+                        }
+                        const dueAmount = restaurantMode
+                            ? Math.max(0, calculateGrandTotal() - paidAmount)
+                            : (taxMode === 'ht' && effectiveTaxEnabled ? total + calculateTaxAmount() : total);
+                        if (dueAmount < (tapToPayStatus.min_amount_eur || 0.5)) {
+                            Alert.alert('Montant minimum', 'Le montant minimum pour un encaissement sans contact est de 0,50 €.');
+                            return;
+                        }
+                        setShowTapToPayModal(true);
+                    }}
+                    disabled={paymentDisabled}
+                >
+                    <Ionicons name="wifi-outline" size={18} color="#fff" style={{ transform: [{ rotate: '90deg' }] }} />
+                    <Text style={styles.payButtonText} numberOfLines={1}>Sans contact</Text>
+                </TouchableOpacity>
+                )}
+
                 {hasMobileMoneyButton(paymentOptions) && mobileMoneyButtons({ countryCode: (user as any)?.country_code, currency: (user as any)?.currency, serverConfig: mobileMoneyConfig, waveConfigured: omStatus?.wave_configured, orangeMoneyConfigured: omStatus?.orange_money_configured, orangeQrConfigured: omStatus?.merchant_code_configured }).any && (
                 <TouchableOpacity
                     style={[styles.payButton, { backgroundColor: colors.primary }, paymentDisabled && { opacity: 0.5 }]}
@@ -3323,6 +3383,22 @@ function POSWorkspace() {
                 sale={lastSale}
                 store={currentStore}
                 printerConfig={thermalPrinterConfig}
+            />
+
+            <TapToPayModal
+                visible={showTapToPayModal}
+                amount={
+                    restaurantMode
+                        ? Math.max(0, calculateGrandTotal() - paidAmount)
+                        : (taxMode === 'ht' && effectiveTaxEnabled ? total + calculateTaxAmount() : total)
+                }
+                storeName={currentStore?.name || null}
+                livemode={tapToPayStatus?.livemode ?? null}
+                onClose={() => setShowTapToPayModal(false)}
+                onSuccess={(payload: TapToPaySuccessPayload) => {
+                    setShowTapToPayModal(false);
+                    void processCheckout('card', undefined, { stripePaymentIntentId: payload.paymentIntentId });
+                }}
             />
 
             <Modal

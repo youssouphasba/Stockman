@@ -277,6 +277,64 @@ class StripeGateway:
             )
         )
 
+    async def create_terminal_connection_token(
+        self, *, stripe_account_id: str, location: Optional[str] = None
+    ) -> Dict[str, Any]:
+        params: Dict[str, Any] = {"location": location} if location else {}
+        return await self._call(
+            lambda client: client.v1.terminal.connection_tokens.create(
+                params, {"stripe_account": stripe_account_id}
+            )
+        )
+
+    async def list_terminal_locations(
+        self, *, stripe_account_id: str, limit: int = 20
+    ) -> Dict[str, Any]:
+        return await self._call(
+            lambda client: client.v1.terminal.locations.list(
+                {"limit": limit}, {"stripe_account": stripe_account_id}
+            )
+        )
+
+    async def create_terminal_location(
+        self, params: Dict[str, Any], *, stripe_account_id: str
+    ) -> Dict[str, Any]:
+        return await self._call(
+            lambda client: client.v1.terminal.locations.create(
+                params, {"stripe_account": stripe_account_id}
+            )
+        )
+
+    async def create_terminal_payment_intent(
+        self, params: Dict[str, Any], *, stripe_account_id: str, idempotency_key: str
+    ) -> Dict[str, Any]:
+        return await self._call(
+            lambda client: client.v1.payment_intents.create(
+                params,
+                {"stripe_account": stripe_account_id, "idempotency_key": idempotency_key},
+            )
+        )
+
+    async def retrieve_payment_intent(
+        self, payment_intent_id: str, *, stripe_account_id: str
+    ) -> Dict[str, Any]:
+        return await self._call(
+            lambda client: client.v1.payment_intents.retrieve(
+                payment_intent_id,
+                {"expand": ["latest_charge"]},
+                {"stripe_account": stripe_account_id},
+            )
+        )
+
+    async def cancel_payment_intent(
+        self, payment_intent_id: str, *, stripe_account_id: str
+    ) -> Dict[str, Any]:
+        return await self._call(
+            lambda client: client.v1.payment_intents.cancel(
+                payment_intent_id, {}, {"stripe_account": stripe_account_id}
+            )
+        )
+
     def construct_event(self, payload: bytes, signature: str, secret: str) -> Dict[str, Any]:
         import stripe
 

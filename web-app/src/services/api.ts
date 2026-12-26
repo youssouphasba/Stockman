@@ -3123,6 +3123,40 @@ export const fiscal = {
         }),
 };
 
+export type TapToPayAddress = {
+    display_name?: string;
+    line1: string;
+    postal_code: string;
+    city: string;
+    country?: string;
+};
+
+export type TapToPayStatus = {
+    eligible: boolean;
+    ready: boolean;
+    platform_enabled: boolean;
+    stripe_connected: boolean;
+    charges_enabled: boolean;
+    stripe_enabled: boolean;
+    livemode: boolean | null;
+    test_pilot: boolean;
+    country_code: string | null;
+    currency: string | null;
+    address_complete: boolean;
+    store_address: TapToPayAddress | null;
+    location_id: string | null;
+    reason_code: string;
+    reason_message: string;
+    min_amount_eur: number;
+    ios_entitlement_required: boolean;
+};
+
+export const tapToPay = {
+    getStatus: () => request<TapToPayStatus>('/pos/tap-to-pay/status'),
+    saveLocation: (payload: { display_name?: string; line1: string; postal_code: string; city: string }) =>
+        request<TapToPayStatus>('/pos/tap-to-pay/location', { method: 'PUT', body: payload }),
+};
+
 export type CashPosition = {
     opening_amount: number;
     opening_date: string;

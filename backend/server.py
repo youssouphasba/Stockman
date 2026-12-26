@@ -6011,6 +6011,10 @@ class Sale(BaseModel):
     fiscal_hash: Optional[str] = None
     fiscal_recorded_at: Optional[str] = None
     receipt_print_count: int = 0
+    stripe_payment_intent_id: Optional[str] = None
+    payment_provider: Optional[str] = None
+    card_brand: Optional[str] = None
+    card_last4: Optional[str] = None
 
 
 class SaleCreate(BaseModel):
@@ -6032,6 +6036,7 @@ class SaleCreate(BaseModel):
     manager_pin: Optional[str] = None
     is_training: bool = False
     offline_occurred_at: Optional[datetime] = None
+    stripe_payment_intent_id: Optional[str] = None
 
 class SaleCancelRequest(BaseModel):
     reason: Optional[str] = None
@@ -32188,6 +32193,41 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
             primary_method,
             payments,
         )
+        fin_stripe_pi_id = str(data.get("stripe_payment_intent_id") or "").strip() or None
+        fin_payment_meta: Dict[str, Any] = {}
+        if fin_stripe_pi_id:
+            dup_sale = await db.sales.find_one(
+                {"stripe_payment_intent_id": fin_stripe_pi_id, "cancelled_at": None, "sale_id": {"$ne": sale_id}},
+                {"_id": 0, "sale_id": 1},
+            )
+            if dup_sale:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Ce paiement sans contact a déjà été associé à une autre vente.",
+                )
+            owner_doc_fin = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
+            if not owner_doc_fin:
+                raise HTTPException(status_code=403, detail="Compte commerçant introuvable.")
+            account_doc_fin = await ensure_business_account_for_user_doc(owner_doc_fin)
+            expected_card_fin = sum(
+                float(p.get("amount") or 0) for p in payments if str(p.get("method") or "") == "card"
+            )
+            if expected_card_fin <= 0:
+                expected_card_fin = actual_total
+            try:
+                verified_fin = await _tap_to_pay_service.verify_payment_intent(
+                    account_doc_fin,
+                    fin_stripe_pi_id,
+                    expected_amount=expected_card_fin,
+                )
+            except _StripeConnectError as exc:
+                raise HTTPException(status_code=exc.status_code, detail=exc.message)
+            fin_payment_meta = {
+                "stripe_payment_intent_id": verified_fin["payment_intent_id"],
+                "payment_provider": "stripe_tap_to_pay",
+                "card_brand": verified_fin.get("card_brand"),
+                "card_last4": verified_fin.get("card_last4"),
+            }
     except Exception:
         await db.sales.update_one(
             {"sale_id": sale_id, "user_id": owner_id, "store_id": store_id, "status": "finalizing"},
@@ -32229,6 +32269,7 @@ async def finalize_order(sale_id: str, data: dict = Body(...), user: User = Depe
             "loyalty_points_earned": customer_effects["loyalty_points_earned"],
             "customer_total_spent_increment": customer_effects["customer_total_spent_increment"],
             "credit_debt_applied": customer_effects["credit_debt_applied"],
+            **fin_payment_meta,
         }, "$unset": {"finalizing_at": ""}},
     )
     if result.matched_count == 0:
@@ -35236,6 +35277,43 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
     # Une vente en mode formation autonome ne touche jamais le stock ni la comptabilité réelle.
     skip_real_effects = is_training_sale and not guide_practice_sale
 
+    # 1d. Vérification serveur Tap to Pay NFC avant tout déstockage
+    verified_ttp_meta: Dict[str, Any] = {}
+    sale_stripe_pi_id = str(sale_data.stripe_payment_intent_id or "").strip() or None
+    if sale_stripe_pi_id and not is_open_order and not skip_real_effects:
+        dup_sale = await db.sales.find_one(
+            {"stripe_payment_intent_id": sale_stripe_pi_id, "cancelled_at": None},
+            {"_id": 0, "sale_id": 1},
+        )
+        if dup_sale:
+            raise HTTPException(
+                status_code=409,
+                detail="Ce paiement sans contact a déjà été associé à une autre vente.",
+            )
+        owner_doc_ttp = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
+        if not owner_doc_ttp:
+            raise HTTPException(status_code=403, detail="Compte commerçant introuvable.")
+        account_doc_ttp = await ensure_business_account_for_user_doc(owner_doc_ttp)
+        expected_card_amount = sum(
+            float(p.get("amount") or 0) for p in (sale_data.payments or []) if str(p.get("method") or "") == "card"
+        )
+        if expected_card_amount <= 0:
+            expected_card_amount = totals["total_amount"]
+        try:
+            verified_ttp = await _tap_to_pay_service.verify_payment_intent(
+                account_doc_ttp,
+                sale_stripe_pi_id,
+                expected_amount=expected_card_amount,
+            )
+        except _StripeConnectError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.message)
+        verified_ttp_meta = {
+            "stripe_payment_intent_id": verified_ttp["payment_intent_id"],
+            "payment_provider": "stripe_tap_to_pay",
+            "card_brand": verified_ttp.get("card_brand"),
+            "card_last4": verified_ttp.get("card_last4"),
+        }
+
     # 2. Stock deduction — uniquement pour les ventes complètes non-formation autonome
     deducted_items: List[SaleItem] = []
     if not is_open_order and not skip_real_effects:
@@ -35368,6 +35446,10 @@ async def create_sale(sale_data: SaleCreate, user: User = Depends(require_permis
         credit_debt_applied=0.0 if skip_real_effects else customer_effects["credit_debt_applied"],
         is_training=is_training_sale,
         offline_occurred_at=offline_occurred_at,
+        stripe_payment_intent_id=verified_ttp_meta.get("stripe_payment_intent_id"),
+        payment_provider=verified_ttp_meta.get("payment_provider"),
+        card_brand=verified_ttp_meta.get("card_brand"),
+        card_last4=verified_ttp_meta.get("card_last4"),
     )
     sale_doc = sale.model_dump()
     await db.sales.insert_one(dict(sale_doc))
@@ -49064,10 +49146,16 @@ async def _stripe_admin_incident(event_type, detail, dedupe):
     )
 
 
-from services.stripe_connect_service import StripeConnectService as _StripeConnectService
+from services.stripe_connect_service import (
+    StripeConnectError as _StripeConnectError,
+    StripeConnectService as _StripeConnectService,
+)
+from services.tap_to_pay_service import TapToPayService as _TapToPayService
+from routes.tap_to_pay import create_tap_to_pay_router as _create_tap_to_pay_router
 _stripe_connect_service = _StripeConnectService(
     db, admin_alert=_stripe_admin_incident, signed_link_builder=build_signed_app_open_link
 )
+_tap_to_pay_service = _TapToPayService(db, _stripe_connect_service)
 _stripe_connect_router = _create_stripe_connect_router(
     db=db,
     service=_stripe_connect_service,
@@ -49080,6 +49168,16 @@ _stripe_connect_router = _create_stripe_connect_router(
     limiter=limiter,
 )
 app.include_router(_stripe_connect_router)
+_tap_to_pay_router = _create_tap_to_pay_router(
+    db=db,
+    service=_tap_to_pay_service,
+    require_auth=require_auth,
+    require_permission=require_permission,
+    get_owner_id=get_owner_id,
+    ensure_business_account_for_user_doc=ensure_business_account_for_user_doc,
+    limiter=limiter,
+)
+app.include_router(_tap_to_pay_router)
 _admin_stripe_connect_router = _create_stripe_connect_admin_router(
     db=db,
     require_admin_access=require_admin_access,

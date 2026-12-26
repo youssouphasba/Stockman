@@ -7336,6 +7336,10 @@
       "f_thermal": {
         "t": "ESC/POS thermal printer & cash drawer",
         "d": "Configure your 58 mm or 80 mm thermal printer (WebUSB, WebSerial, local HTTP bridge or system print on web; Bluetooth, Wi-Fi LAN port 9100 or system print on mobile) and RJ11 cash drawer (pin 2 or 5). Every manual drawer opening is recorded in the fiscal event log."
+      },
+      "f_tap_to_pay": {
+        "t": "Contactless NFC payments (Tap to Pay)",
+        "d": "In France and the Eurozone (EUR), accept contactless cards, Apple Pay and Google Pay right on your NFC Android phone with no hardware terminal and 0 €/month, using your Stripe Connect account (0% Stockman fee). iPhone support activates as soon as Apple approves the free Tap to Pay entitlement."
       }
     }
   },

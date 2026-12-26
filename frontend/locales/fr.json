@@ -7334,6 +7334,10 @@
       "f_thermal": {
         "t": "Imprimante thermique ESC/POS et tiroir-caisse",
         "d": "Configurez votre imprimante thermique 58 mm ou 80 mm (USB, port série, pont réseau sur le web ; Bluetooth, Wi-Fi LAN port 9100 ou impression système sur mobile) ainsi que le tiroir-caisse RJ11 (broche 2 ou 5). Chaque ouverture manuelle est journalisée dans le JET fiscal."
+      },
+      "f_tap_to_pay": {
+        "t": "Paiement sans contact NFC (Tap to Pay)",
+        "d": "En France et en zone euro (EUR), encaissez par carte sans contact (CB, Visa, Mastercard), Apple Pay et Google Pay directement sur votre smartphone Android NFC sans TPE et à 0 €/mois, via votre compte Stripe Connect (0 % de commission Stockman). L'activation sur iPhone est prête dès validation de l'entitlement gratuit Apple."
       }
     }
   },

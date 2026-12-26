@@ -125,7 +125,8 @@ export const HELP_MODULES: HelpModule[] = [
       { icon: 'share-outline', title: 'help.modules.pos.f10.t', description: "help.modules.pos.f10.d" },
       { icon: 'time-outline', title: 'pos.checkout_loading_help_title', description: 'pos.checkout_loading_help_description' },
       { icon: 'scale-outline', title: 'help_content.pos.f_scale.t', description: 'help_content.pos.f_scale.d' },
-      { icon: 'print-outline', title: 'help_content.pos.f_thermal.t', description: 'help_content.pos.f_thermal.d' },
+      { icon: 'print-outline', title: 'help_content.pos.f_thermal.t', description: 'help_content.pos.f_thermal.d' },
+      { icon: 'wifi-outline', title: 'help_content.pos.f_tap_to_pay.t', description: 'help_content.pos.f_tap_to_pay.d' },
     ],
   },
   {

@@ -22,7 +22,8 @@
         "android.permission.BLUETOOTH",
         "android.permission.BLUETOOTH_ADMIN",
         "android.permission.BLUETOOTH_CONNECT",
-        "android.permission.BLUETOOTH_SCAN"
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.NFC"
       ]
     },
     "ios": {
@@ -141,14 +142,27 @@
           "android": {
             "compileSdkVersion": 36,
             "targetSdkVersion": 36,
-            "buildToolsVersion": "36.0.0"
+            "buildToolsVersion": "36.0.0",
+            "minSdkVersion": 26
           },
           "ios": {
             "useFrameworks": "static",
-            "buildReactNativeFromSource": true
+            "buildReactNativeFromSource": true,
+            "deploymentTarget": "16.0"
           }
         }
       ],
+      [
+        "@stripe/stripe-terminal-react-native",
+        {
+          "tapToPayCheck": true,
+          "appDelegate": true,
+          "locationWhenInUsePermission": "Stockman utilise votre position pour sécuriser les paiements par carte sans contact (Tap to Pay).",
+          "bluetoothAlwaysUsagePermission": "Stockman utilise le Bluetooth pour se connecter à vos périphériques d'encaissement et d'impression.",
+          "localNetworkUsagePermission": "Stockman utilise le réseau local Wi-Fi pour communiquer avec vos périphériques de caisse."
+        }
+      ],
+      "./plugins/withStripeTerminalIosEntitlementGuard",
       "./plugins/withGlogFix",
       "./plugins/withIosSwiftCompatibility",
       "./plugins/withIosMinDeploymentTarget",

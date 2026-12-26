@@ -3589,6 +3589,72 @@ export const fiscal = {
     }),
 };
 
+export type TapToPayAddress = {
+  display_name?: string;
+  line1: string;
+  postal_code: string;
+  city: string;
+  country?: string;
+};
+
+export type TapToPayStatus = {
+  eligible: boolean;
+  ready: boolean;
+  platform_enabled: boolean;
+  stripe_connected: boolean;
+  charges_enabled: boolean;
+  stripe_enabled: boolean;
+  livemode: boolean | null;
+  test_pilot: boolean;
+  country_code: string | null;
+  currency: string | null;
+  address_complete: boolean;
+  store_address: TapToPayAddress | null;
+  location_id: string | null;
+  reason_code: string;
+  reason_message: string;
+  min_amount_eur: number;
+  ios_entitlement_required: boolean;
+};
+
+export type TapToPayPaymentIntent = {
+  payment_intent_id: string;
+  client_secret: string;
+  amount_minor: number;
+  amount: number;
+  currency: string;
+  location_id: string;
+  livemode: boolean;
+};
+
+export type TapToPayVerifyResult = {
+  verified: boolean;
+  payment_intent_id: string;
+  status: string;
+  amount_received_minor: number;
+  amount_received: number;
+  currency: string;
+  livemode: boolean;
+  card_brand?: string | null;
+  card_last4?: string | null;
+};
+
+export const tapToPay = {
+  getStatus: () => request<TapToPayStatus>('/pos/tap-to-pay/status'),
+  saveLocation: (payload: { display_name?: string; line1: string; postal_code: string; city: string }) =>
+    request<TapToPayStatus>('/pos/tap-to-pay/location', { method: 'PUT', body: payload }),
+  createConnectionToken: () =>
+    request<{ secret: string; location_id: string; livemode: boolean }>('/pos/tap-to-pay/connection-token', {
+      method: 'POST',
+    }),
+  createPaymentIntent: (payload: { amount: number; currency?: string; description?: string; reference?: string }) =>
+    request<TapToPayPaymentIntent>('/pos/tap-to-pay/payment-intent', { method: 'POST', body: payload }),
+  verifyPaymentIntent: (payload: { payment_intent_id: string; expected_amount?: number }) =>
+    request<TapToPayVerifyResult>('/pos/tap-to-pay/verify', { method: 'POST', body: payload }),
+  cancelPaymentIntent: (payload: { payment_intent_id: string }) =>
+    request<{ cancelled: boolean }>('/pos/tap-to-pay/cancel', { method: 'POST', body: payload }),
+};
+
 export type CashPosition = {
   opening_amount: number;
   opening_date: string;
@@ -3960,6 +4026,7 @@ export type SaleCreate = {
   manager_pin?: string;
   is_training?: boolean;
   offline_occurred_at?: string;
+  stripe_payment_intent_id?: string;
 };
 
 
@@ -5065,7 +5132,7 @@ export const restaurantOrders = {
           method: 'POST',
           body: managerPin ? { reason, manager_pin: managerPin } : { reason },
         }),
-    finalize: (saleId: string, data: { payment_method?: string; payments?: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number; manager_pin?: string }) =>
+    finalize: (saleId: string, data: { payment_method?: string; payments?: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number; manager_pin?: string; stripe_payment_intent_id?: string }) =>
         request<any>(`/sales/${saleId}/finalize`, { method: 'POST', body: data }),
     partialPayments: (saleId: string, data: { payments: any[]; tip_amount?: number; packaging_fee?: number; discount_amount?: number; service_charge_percent?: number; covers?: number }) =>
         request<any>(`/sales/${saleId}/partial-payments`, { method: 'POST', body: data }),

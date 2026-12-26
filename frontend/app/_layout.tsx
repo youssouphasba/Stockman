@@ -17,6 +17,7 @@ import { getFirstAuthorizedShopkeeperRoute } from '../utils/accountRouting';
 import { useTranslation } from 'react-i18next';
 import { useAnonymousPushRegistration } from '../hooks/useNotifications';
 import AppVersionGate from '../components/AppVersionGate';
+import TapToPayProvider from '../components/TapToPayProvider';
 import { appVersion as appVersionApi } from '../services/api';
 
 const TEXT_SCALE_LIMIT = 1.12;
@@ -148,7 +149,9 @@ export default function RootLayout() {
       <SyncProvider>
         <ThemeProvider>
           <AuthProvider>
-            <RootLayoutNav />
+            <TapToPayProvider>
+              <RootLayoutNav />
+            </TapToPayProvider>
           </AuthProvider>
         </ThemeProvider>
       </SyncProvider>

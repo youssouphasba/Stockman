@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Linking, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../contexts/ThemeContext';
 import { BorderRadius, FontSize, Spacing } from '../constants/theme';
-import { ecommerce, type StripeConnectStatus, type StripePaymentMethod } from '../services/api';
+import { ecommerce, tapToPay as tapToPayApi, type StripeConnectStatus, type StripePaymentMethod, type TapToPayStatus } from '../services/api';
+import { isTapToPayNativeAvailable } from '../utils/tapToPay';
 import { stripeConnectView, type StripeConnectTone } from '../utils/stripeConnect';
 
 type Props = {
@@ -30,6 +31,13 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
   const [methodsError, setMethodsError] = useState(false);
   const [openMethodGroups, setOpenMethodGroups] = useState<Record<string, boolean>>({});
   const [stripeFees, setStripeFees] = useState<any | null>(null);
+  const [ttpStatus, setTtpStatus] = useState<TapToPayStatus | null>(null);
+  const [ttpFormOpen, setTtpFormOpen] = useState(false);
+  const [ttpName, setTtpName] = useState('');
+  const [ttpLine1, setTtpLine1] = useState('');
+  const [ttpPostal, setTtpPostal] = useState('');
+  const [ttpCity, setTtpCity] = useState('');
+  const [ttpSaving, setTtpSaving] = useState(false);
   const mountedRef = useRef(true);
   const params = useLocalSearchParams<{ stripe_connect?: string }>();
 
@@ -162,6 +170,53 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
       .catch(() => { if (!cancelled && mountedRef.current) setMethodsError(true); });
     return () => { cancelled = true; };
   }, [view.canManagePaymentMethods, methods]);
+
+  useEffect(() => {
+    if (!status?.eligible) {
+      setTtpStatus(null);
+      return;
+    }
+    let cancelled = false;
+    tapToPayApi.getStatus()
+      .then((next) => {
+        if (cancelled || !mountedRef.current) return;
+        setTtpStatus(next);
+        if (next.store_address) {
+          setTtpName(next.store_address.display_name || '');
+          setTtpLine1(next.store_address.line1 || '');
+          setTtpPostal(next.store_address.postal_code || '');
+          setTtpCity(next.store_address.city || '');
+        }
+      })
+      .catch(() => { if (!cancelled && mountedRef.current) setTtpStatus(null); });
+    return () => { cancelled = true; };
+  }, [status?.eligible, status?.connected, status?.charges_enabled]);
+
+  async function saveTtpAddress() {
+    if (ttpSaving) return;
+    if (ttpLine1.trim().length < 3 || ttpPostal.trim().length < 4 || ttpCity.trim().length < 2) {
+      onFeedback("Renseignez la rue, le code postal et la ville de la boutique.", 'error');
+      return;
+    }
+    setTtpSaving(true);
+    try {
+      const next = await tapToPayApi.saveLocation({
+        display_name: ttpName.trim() || undefined,
+        line1: ttpLine1.trim(),
+        postal_code: ttpPostal.trim(),
+        city: ttpCity.trim(),
+      });
+      if (mountedRef.current) {
+        setTtpStatus(next);
+        setTtpFormOpen(false);
+      }
+      onFeedback('Adresse enregistrée pour Tap to Pay NFC.', 'success');
+    } catch (error: any) {
+      onFeedback(error?.message || "Impossible d'enregistrer l'adresse.", 'error');
+    } finally {
+      if (mountedRef.current) setTtpSaving(false);
+    }
+  }
 
   async function toggleMethod(method: StripePaymentMethod, enabled: boolean) {
     if (busy) return;
@@ -412,6 +467,104 @@ export default function StripeConnectCard({ canEdit, styles, onFeedback }: Props
               <Text style={{ color: colors.danger, fontSize: FontSize.sm, fontWeight: '600' }}>{t('stripe_connect.disconnect')}</Text>
             </TouchableOpacity>
           ) : null}
+
+          {ttpStatus?.eligible ? (() => {
+            const nativeReady = isTapToPayNativeAvailable();
+            const badgeColor =
+              ttpStatus.ready && nativeReady
+                ? colors.success
+                : ttpStatus.reason_code === 'store_address_required' || !nativeReady
+                  ? colors.warning
+                  : colors.primary;
+            const badgeLabel =
+              ttpStatus.ready && nativeReady
+                ? 'Prêt sur ce téléphone'
+                : !nativeReady && ttpStatus.ready
+                  ? 'Mise à jour app requise'
+                  : ttpStatus.reason_code === 'store_address_required'
+                    ? 'Adresse boutique requise'
+                    : 'À activer via Stripe';
+            return (
+              <View style={{ marginTop: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.glass, gap: Spacing.xs }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                    <Ionicons name="phone-portrait-outline" size={18} color={colors.primary} />
+                    <Text style={[styles.settingLabel, { fontWeight: '700', flex: 1 }]}>
+                      Paiement sans contact NFC (Tap to Pay)
+                    </Text>
+                  </View>
+                  <Text style={{ color: badgeColor, fontSize: 11, fontWeight: '800' }}>{badgeLabel}</Text>
+                </View>
+                <Text style={muted}>
+                  Encaissez par carte sans contact, Apple Pay et Google Pay directement sur votre smartphone : 0 € d’abonnement, aucun TPE à acheter, seuls les frais Stripe s’appliquent. Android NFC est prêt immédiatement ; iPhone dépend de l’activation gratuite Apple.
+                </Text>
+                <Text style={muted}>{ttpStatus.reason_message}</Text>
+                {canEdit && ttpStatus.charges_enabled ? (
+                  <>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      onPress={() => setTtpFormOpen((open) => !open)}
+                      style={{ alignSelf: 'flex-start', paddingVertical: 6 }}
+                    >
+                      <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '700' }}>
+                        {ttpFormOpen
+                          ? 'Masquer le formulaire d’adresse'
+                          : ttpStatus.address_complete
+                            ? 'Modifier l’adresse du terminal'
+                            : 'Renseigner l’adresse de la boutique'}
+                      </Text>
+                    </TouchableOpacity>
+                    {ttpFormOpen ? (
+                      <View style={{ gap: Spacing.xs }}>
+                        <TextInput
+                          value={ttpName}
+                          onChangeText={setTtpName}
+                          placeholder="Nom affiché de la boutique"
+                          placeholderTextColor={colors.textMuted}
+                          style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.sm, paddingHorizontal: 10, paddingVertical: 8, color: colors.text }}
+                        />
+                        <TextInput
+                          value={ttpLine1}
+                          onChangeText={setTtpLine1}
+                          placeholder="Adresse (ex. 12 rue de Rivoli)"
+                          placeholderTextColor={colors.textMuted}
+                          style={{ borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.sm, paddingHorizontal: 10, paddingVertical: 8, color: colors.text }}
+                        />
+                        <View style={{ flexDirection: 'row', gap: Spacing.xs }}>
+                          <TextInput
+                            value={ttpPostal}
+                            onChangeText={setTtpPostal}
+                            placeholder="Code postal"
+                            placeholderTextColor={colors.textMuted}
+                            style={{ width: 120, borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.sm, paddingHorizontal: 10, paddingVertical: 8, color: colors.text }}
+                          />
+                          <TextInput
+                            value={ttpCity}
+                            onChangeText={setTtpCity}
+                            placeholder="Ville"
+                            placeholderTextColor={colors.textMuted}
+                            style={{ flex: 1, borderWidth: 1, borderColor: colors.divider, borderRadius: BorderRadius.sm, paddingHorizontal: 10, paddingVertical: 8, color: colors.text }}
+                          />
+                        </View>
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          disabled={ttpSaving}
+                          onPress={() => void saveTtpAddress()}
+                          style={{ minHeight: 42, borderRadius: BorderRadius.sm, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}
+                        >
+                          {ttpSaving ? (
+                            <ActivityIndicator color="#FFFFFF" size="small" />
+                          ) : (
+                            <Text style={{ color: '#FFFFFF', fontSize: FontSize.sm, fontWeight: '700' }}>Enregistrer l’adresse</Text>
+                          )}
+                        </TouchableOpacity>
+                      </View>
+                    ) : null}
+                  </>
+                ) : null}
+              </View>
+            );
+          })() : null}
         </>
       ) : null}
     </View>
