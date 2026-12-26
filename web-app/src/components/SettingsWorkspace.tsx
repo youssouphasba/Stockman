@@ -6,20 +6,25 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { applyWebLanguage, SUPPORTED_WEB_LANGUAGES } from '../services/i18n';
 import {
+    AlertCircle,
     Bell,
+    BookOpen,
     Bot,
+    Check,
     ChevronDown,
     ChevronRight,
     Copy,
     CreditCard,
     ExternalLink,
     Eye,
+    EyeOff,
     FileText,
     Globe,
     HelpCircle,
     Link2,
     LogOut,
     Mail,
+    MessageSquare,
     Monitor,
     Package,
     Palette,
@@ -61,6 +66,63 @@ import { INVOICE_LEGAL_FIELDS, invoiceLegalPayload, type InvoiceLegalValues } fr
 import RestaurantServiceSettingsPanel from './RestaurantServiceSettingsPanel';
 import AiConnectionsPanel from './AiConnectionsPanel';
 import WhatsAppConsentPanel from './WhatsAppConsentPanel';
+import EmailTagsInput from './EmailTagsInput';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
+
+const TVA_PRESETS_BY_COUNTRY: Record<string, number[]> = {
+    FR: [20, 10, 5.5, 2.1],
+    SN: [18, 10, 0],
+    CI: [18, 10, 0],
+    ML: [18, 10, 0],
+    BF: [18, 10, 0],
+    NE: [18, 10, 0],
+    TG: [18, 10, 0],
+    BJ: [18, 10, 0],
+    GW: [18, 10, 0],
+    CM: [19.25, 0],
+    GA: [18, 10, 0],
+    MA: [20, 14, 10, 7],
+    TN: [19, 13, 7],
+    BE: [21, 12, 6],
+    DE: [19, 7],
+    ES: [21, 10, 4],
+    IT: [22, 10, 4],
+};
+
+function getTvaPresets(countryCode?: string | null, currencyCode?: string): number[] {
+    const code = (countryCode || '').toUpperCase();
+    if (TVA_PRESETS_BY_COUNTRY[code]) return TVA_PRESETS_BY_COUNTRY[code];
+    const curr = (currencyCode || '').toUpperCase();
+    if (curr === 'EUR') return [20, 10, 5.5];
+    if (curr === 'XOF' || curr === 'XAF') return [18, 10, 0];
+    return [20, 10, 5, 0];
+}
+
+function formatMoneySample(value: number, currencyCode?: string): string {
+    const curr = (currencyCode || 'XOF').toUpperCase();
+    const formatted = value.toLocaleString('fr-FR', { minimumFractionDigits: curr === 'XOF' || curr === 'XAF' ? 0 : 2, maximumFractionDigits: 2 });
+    if (curr === 'XOF' || curr === 'XAF') return `${formatted} FCFA`;
+    if (curr === 'EUR') return `${formatted} €`;
+    if (curr === 'USD') return `${formatted} $`;
+    if (curr === 'GBP') return `${formatted} £`;
+    return `${formatted} ${curr}`;
+}
+
+const MODULE_DESCRIPTIONS: Record<string, string> = {
+    stock_management: 'Catalogue produits, quantités, variantes et mouvements de stock.',
+    alerts: 'Alertes de rupture, stock bas et anomalies importantes.',
+    history: 'Journal chronologique des entrées, sorties et ajustements.',
+    statistics: 'Tableaux de bord de chiffre d’affaires, marges et rotations.',
+    rules: 'Règles automatiques d’alerte et seuils personnalisés.',
+    export: 'Exports CSV, Excel et comptables des données de la boutique.',
+    crm: 'Fiches clients, fidélité, historique d’achats et dettes.',
+    suppliers: 'Gestion des fournisseurs, commandes d’achat et réceptions.',
+    orders: 'Suivi des commandes clients et ventes en ligne.',
+    accounting: 'Journaux comptables, TVA, dépenses et exports fiscaux.',
+    reservations: 'Prise et suivi des réservations de tables.',
+    kitchen: 'Écran de préparation cuisine (KDS) et suivi des tickets.',
+};
 
 type SettingsWorkspaceProps = {
     user?: AppUser | null;
@@ -335,6 +397,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
     const [newTerminal, setNewTerminal] = useState('');
     const [modulesDraft, setModulesDraft] = useState<Record<string, boolean>>({});
     const [passwordForm, setPasswordForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
+    const [showPasswords, setShowPasswords] = useState({ old: false, next: false, confirm: false });
     const [deletePassword, setDeletePassword] = useState('');
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [deletingAccount, setDeletingAccount] = useState(false);
@@ -561,6 +624,9 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
             setTerminals(res?.terminals || []);
             setModulesDraft(res?.modules || {});
             setStoreList(storesRes || []);
+            if (storesRes && storesRes.length === 1) {
+                setEditingStore((current: any) => current || { ...storesRes[0] });
+            }
             syncEcommerceState(ecommerceRes);
             setSector(features?.sector || '');
             setFoodProfile(features?.food_profile || null);
@@ -592,15 +658,6 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
         } finally {
             setSavingKey('');
         }
-    }
-
-    function updateNotificationGroup(
-        setter: React.Dispatch<React.SetStateAction<NotificationContactMap>>,
-        key: keyof NotificationContactMap,
-        value: string,
-    ) {
-        const emails = value.split(',').map((email) => email.trim()).filter(Boolean);
-        setter((current) => ({ ...current, [key]: emails }));
     }
 
     function syncFromSettings(next: any) {
@@ -818,14 +875,53 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                         description={t('settings.help_support')}
                         actionHint={t('settings.contact_admin_desc')}
                     >
-                        <Button variant="primary" size="md"
-                            type="button"
-                            onClick={onOpenSupport}
-                            disabled={!onOpenSupport}
-                        >
-                            <HelpCircle size={18} />
-                            {t('support.newTicket')}
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm">
+                            <Mail size={16} className="shrink-0 text-primary" />
+                            <span className="text-slate-400">Adresse de réponse du support :</span>
+                            <span className="font-bold text-white">{settings?.email || user?.email || 'Non renseignée'}</span>
+                        </div>
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                                <div>
+                                    <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                                        <HelpCircle size={18} />
+                                    </div>
+                                    <p className="text-sm font-black text-white">Ticket support</p>
+                                    <p className="mt-1 text-xs leading-5 text-slate-400">Ouvrez une demande suivie avec notre équipe technique ou signalez un litige.</p>
+                                </div>
+                                <Button variant="primary" size="sm" type="button" onClick={onOpenSupport} disabled={!onOpenSupport}>
+                                    {t('support.newTicket')}
+                                </Button>
+                            </div>
+                            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                                <div>
+                                    <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300">
+                                        <MessageSquare size={18} />
+                                    </div>
+                                    <p className="text-sm font-black text-white">WhatsApp Stockman Pro</p>
+                                    <p className="mt-1 text-xs leading-5 text-slate-400">Gérez votre consentement WhatsApp juste en dessous pour échanger directement.</p>
+                                </div>
+                                <span className="text-xs font-bold text-emerald-300">Réglage ci-dessous ↓</span>
+                            </div>
+                            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                                <div>
+                                    <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/15 text-sky-300">
+                                        <BookOpen size={18} />
+                                    </div>
+                                    <p className="text-sm font-black text-white">Guides &amp; Academy</p>
+                                    <p className="mt-1 text-xs leading-5 text-slate-400">Retrouvez nos modules de formation pas à pas pour maîtriser Stockman.</p>
+                                </div>
+                                <a
+                                    href="/academy"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-300 hover:underline"
+                                >
+                                    Ouvrir Stockman Academy
+                                    <ExternalLink size={13} />
+                                </a>
+                            </div>
+                        </div>
                         <WhatsAppConsentPanel />
                     </SectionCard>
                 ) : null}
@@ -860,10 +956,15 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                             <button
                                 type="button"
                                 onClick={() => void runSave('profile', async () => {
-                                    await authApi.updateProfile({ name: profileName.trim() });
-                                    setSettings((current: any) => ({ ...current, user_name: profileName.trim() }));
+                                    const trimmed = profileName.trim();
+                                    if (!trimmed) {
+                                        throw new Error('Le nom complet ne peut pas être vide.');
+                                    }
+                                    await authApi.updateProfile({ name: trimmed });
+                                    setProfileName(trimmed);
+                                    setSettings((current: any) => ({ ...current, user_name: trimmed }));
                                 }, t('settings_workspace.feedback.profile_saved'))}
-                                disabled={savingKey === 'profile'}
+                                disabled={savingKey === 'profile' || !profileName.trim()}
                                 className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
                             >
                                 <Save size={18} />
@@ -888,23 +989,24 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         ))}
                                     </select>
                                 </Field>
-                                <Field label={t('settings_workspace.account.regional.currency_label')} hint={t('settings_workspace.account.regional.currency_hint')}>
-                                    <select value={currency} onChange={(event) => setCurrency(event.target.value)} className={selectClass}>
+                                <Field label={t('settings_workspace.account.regional.currency_label')} hint="Définie à l’inscription pour la cohérence comptable et de facturation. Contactez le support pour toute demande de changement.">
+                                    <select value={currency} disabled className={`${selectClass} cursor-not-allowed text-slate-400`}>
                                         {currencies.map((currencyOption) => (
                                             <option key={currencyOption.code} value={currencyOption.code}>{currencyOption.label}</option>
                                         ))}
                                     </select>
                                 </Field>
                             </div>
+                            <p className="text-xs leading-5 text-slate-400">
+                                La langue s&apos;applique immédiatement à votre interface web. La devise du compte est définie à l&apos;inscription afin de garantir la cohérence comptable et fiscale.
+                            </p>
                             <button
                                 type="button"
                                 onClick={() => void runSave('regional', async () => {
                                     const updated = await settingsApi.update({ language });
                                     syncFromSettings(updated);
                                     await applyWebLanguage(language);
-                                    await authApi.updateProfile({ currency });
-                                    setSettings((current: any) => ({ ...current, currency, language }));
-                                    localStorage.setItem('user_currency', currency);
+                                    setSettings((current: any) => ({ ...current, language }));
                                 }, t('settings_workspace.feedback.regional_saved'))}
                                 disabled={savingKey === 'regional'}
                                 className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
@@ -943,9 +1045,13 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 <button
                                     type="button"
                                     onClick={() => void runSave('billing', async () => {
+                                        const trimmedEmail = billingContactEmail.trim();
+                                        if (trimmedEmail && !EMAIL_REGEX.test(trimmedEmail)) {
+                                            throw new Error('Veuillez saisir une adresse e-mail de facturation valide.');
+                                        }
                                         const updated = await settingsApi.update({
-                                            billing_contact_name: billingContactName,
-                                            billing_contact_email: billingContactEmail,
+                                            billing_contact_name: billingContactName.trim(),
+                                            billing_contact_email: trimmedEmail,
                                         });
                                         syncFromSettings(updated);
                                     }, t('settings_workspace.feedback.billing_saved'))}
@@ -976,15 +1082,46 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                             <div className="flex items-center justify-between gap-4">
                                 <div>
                                     <p className="text-sm font-black text-white">{t('settings_workspace.documents.tax.title')}</p>
-                                    <p className="mt-1 text-xs leading-5 text-slate-500">{t('settings_workspace.documents.tax.description')}</p>
+                                    <p className="mt-1 text-xs leading-5 text-slate-400">{t('settings_workspace.documents.tax.description')}</p>
                                 </div>
-                                <button type="button" onClick={() => setTaxEnabled((current) => !current)} className={`relative h-6 w-11 rounded-full transition-colors ${taxEnabled ? 'bg-primary' : 'bg-white/10'}`}>
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={taxEnabled}
+                                    aria-label={t('settings_workspace.documents.tax.title')}
+                                    onClick={() => setTaxEnabled((current) => !current)}
+                                    className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${taxEnabled ? 'bg-primary' : 'bg-white/15'}`}
+                                >
                                     <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${taxEnabled ? 'left-6' : 'left-1'}`} />
                                 </button>
                             </div>
                             <div className="mt-5 grid grid-cols-1 gap-6 md:grid-cols-2">
                                 <Field label={t('settings_workspace.documents.tax.rate_label')} hint={t('settings_workspace.documents.tax.rate_hint')}>
                                     <input type="number" min="0" max="30" step="0.1" value={taxRate} onChange={(event) => setTaxRate(parseFloat(event.target.value) || 0)} className={inputClass} />
+                                    <div className="mt-2 flex flex-wrap gap-2">
+                                        {getTvaPresets(
+                                            typeof invoiceLegal.invoice_country_code === 'string' && invoiceLegal.invoice_country_code.trim()
+                                                ? invoiceLegal.invoice_country_code.trim()
+                                                : user?.country_code,
+                                            currency || user?.currency,
+                                        ).map((preset) => {
+                                            const active = Math.abs(taxRate - preset) < 0.01;
+                                            return (
+                                                <button
+                                                    key={preset}
+                                                    type="button"
+                                                    onClick={() => setTaxRate(preset)}
+                                                    className={`rounded-full border px-3 py-1 text-xs font-bold transition-colors ${
+                                                        active
+                                                            ? 'border-primary/50 bg-primary/15 text-primary'
+                                                            : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                                                    }`}
+                                                >
+                                                    {preset.toLocaleString('fr-FR')} %
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
                                 </Field>
                                 <Field label={t('settings_workspace.documents.tax.mode_label')} hint={t('settings_workspace.documents.tax.mode_hint')}>
                                     <div className="grid grid-cols-2 gap-3">
@@ -996,6 +1133,23 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     </div>
                                 </Field>
                             </div>
+                            {taxEnabled ? (() => {
+                                const base = 100;
+                                const rate = Math.max(0, Number(taxRate) || 0) / 100;
+                                const ht = taxMode === 'ttc' ? base / (1 + rate) : base;
+                                const tva = taxMode === 'ttc' ? base - ht : base * rate;
+                                const ttc = taxMode === 'ttc' ? base : base + tva;
+                                return (
+                                    <div className="mt-5 rounded-2xl border border-primary/20 bg-primary/[0.06] p-4 text-xs">
+                                        <p className="font-bold text-white">Aperçu sur un prix affiché de {formatMoneySample(base, currency || user?.currency)} ({taxMode.toUpperCase()})</p>
+                                        <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-slate-300">
+                                            <span>HT : <strong className="text-white">{formatMoneySample(ht, currency || user?.currency)}</strong></span>
+                                            <span>TVA ({Number(taxRate || 0).toLocaleString('fr-FR')} %) : <strong className="text-white">{formatMoneySample(tva, currency || user?.currency)}</strong></span>
+                                            <span>TTC : <strong className="text-primary">{formatMoneySample(ttc, currency || user?.currency)}</strong></span>
+                                        </div>
+                                    </div>
+                                );
+                            })() : null}
                             <button
                                 type="button"
                                 onClick={() => void runSave('taxes', async () => {
@@ -1116,30 +1270,38 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                             </select>
                                         </Field>
                                     ) : null}
-                                    <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                                        <input
-                                            type="checkbox"
-                                            checked={!!ecommerceDraft.show_out_of_stock_products}
-                                            onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, show_out_of_stock_products: event.target.checked }))}
-                                            className="mt-1 h-4 w-4 rounded border-white/20 bg-white/10"
-                                        />
-                                        <span>
+                                    <div className="flex items-start justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                                        <div>
                                             <span className="block text-sm font-black text-white">Afficher les produits en rupture</span>
-                                            <span className="mt-1 block text-sm leading-6 text-slate-400">Ils restent visibles, mais ne peuvent pas être commandés. Décochez pour les masquer.</span>
-                                        </span>
-                                    </label>
-                                    <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                                        <input
-                                            type="checkbox"
-                                            checked={ecommerceDraft.show_stock_quantity !== false}
-                                            onChange={(event) => setEcommerceDraft((draft: any) => ({ ...draft, show_stock_quantity: event.target.checked }))}
-                                            className="mt-1 h-4 w-4 rounded border-white/20 bg-white/10"
-                                        />
-                                        <span>
+                                            <span className="mt-1 block text-sm leading-6 text-slate-400">Ils restent visibles, mais ne peuvent pas être commandés. Désactivez pour les masquer.</span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked={Boolean(ecommerceDraft.show_out_of_stock_products)}
+                                            aria-label="Afficher les produits en rupture"
+                                            onClick={() => setEcommerceDraft((draft: any) => ({ ...draft, show_out_of_stock_products: !draft.show_out_of_stock_products }))}
+                                            className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors ${ecommerceDraft.show_out_of_stock_products ? 'bg-primary' : 'bg-white/15'}`}
+                                        >
+                                            <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${ecommerceDraft.show_out_of_stock_products ? 'left-6' : 'left-1'}`} />
+                                        </button>
+                                    </div>
+                                    <div className="flex items-start justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                                        <div>
                                             <span className="block text-sm font-black text-white">Afficher le nombre de pièces en stock</span>
-                                            <span className="mt-1 block text-sm leading-6 text-slate-400">Décochez pour afficher seulement « Disponible », sans le nombre exact.</span>
-                                        </span>
-                                    </label>
+                                            <span className="mt-1 block text-sm leading-6 text-slate-400">Désactivez pour afficher seulement « Disponible », sans le nombre exact.</span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked={ecommerceDraft.show_stock_quantity !== false}
+                                            aria-label="Afficher le nombre de pièces en stock"
+                                            onClick={() => setEcommerceDraft((draft: any) => ({ ...draft, show_stock_quantity: !(draft.show_stock_quantity !== false) }))}
+                                            className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors ${ecommerceDraft.show_stock_quantity !== false ? 'bg-primary' : 'bg-white/15'}`}
+                                        >
+                                            <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${ecommerceDraft.show_stock_quantity !== false ? 'left-6' : 'left-1'}`} />
+                                        </button>
+                                    </div>
                                 </EcommerceStep>
 
 <EcommerceStep
@@ -1407,34 +1569,61 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                 actionHint="Synchronisé avec le réglage de paiement de votre boutique en ligne."
                             >
                                 <div className="space-y-4">
-                                    <Field
-                                        label="Code marchand Orange Money (6 chiffres)"
-                                        hint="Saisissez uniquement les 6 chiffres de votre code marchand Sonatel (laissez vide pour le retirer)."
-                                    >
-                                        <input
-                                            type="text"
-                                            inputMode="numeric"
-                                            maxLength={6}
-                                            value={omMerchantCode}
-                                            onChange={(event) => setOmMerchantCode(event.target.value)}
-                                            placeholder="Code marchand à 6 chiffres"
-                                            className={inputClass}
-                                        />
-                                    </Field>
-                                    <button
-                                        type="button"
-                                        onClick={() => void runSave('om-merchant-code', async () => {
-                                            const saved = await orangeMoneyApi.updateMerchantCode(omMerchantCode.trim() || null);
-                                            setOmMerchantCode(saved.merchant_code || '');
-                                            setEcommerceDraft((current: any) => ({ ...current, orange_money_merchant_code: saved.merchant_code || '' }));
-                                            setEcommerceSite((current: any) => (current ? { ...current, orange_money_merchant_code: saved.merchant_code || null } : current));
-                                        }, 'Code marchand Orange Money enregistré.')}
-                                        disabled={savingKey === 'om-merchant-code'}
-                                        className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
-                                    >
-                                        <Save size={18} />
-                                        {savingKey === 'om-merchant-code' ? t('settings_workspace.actions.saving') : 'Enregistrer le code marchand'}
-                                    </button>
+                                    {(() => {
+                                        const omDigits = omMerchantCode.replace(/\D/g, '').slice(0, 6);
+                                        const omStatus = omDigits.length === 6 ? 'active' : omDigits.length > 0 ? 'incomplete' : 'empty';
+                                        return (
+                                            <>
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span
+                                                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                                                            omStatus === 'active'
+                                                                ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-200'
+                                                                : omStatus === 'incomplete'
+                                                                    ? 'border-amber-500/30 bg-amber-500/15 text-amber-200'
+                                                                    : 'border-white/15 bg-white/5 text-slate-400'
+                                                        }`}
+                                                    >
+                                                        {omStatus === 'active' ? 'Actif' : omStatus === 'incomplete' ? 'Incomplet' : 'Non configuré'}
+                                                    </span>
+                                                    <span className="text-xs font-semibold text-slate-400">{omDigits.length}/6 chiffres</span>
+                                                </div>
+                                                <Field
+                                                    label="Code marchand Orange Money (6 chiffres)"
+                                                    hint="Saisissez uniquement les 6 chiffres de votre code marchand Sonatel (laissez vide pour le retirer)."
+                                                    error={omStatus === 'incomplete' ? 'Le code marchand doit contenir exactement 6 chiffres.' : undefined}
+                                                >
+                                                    <input
+                                                        type="text"
+                                                        inputMode="numeric"
+                                                        maxLength={6}
+                                                        value={omDigits}
+                                                        aria-invalid={omStatus === 'incomplete'}
+                                                        onChange={(event) => setOmMerchantCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                                                        placeholder="Code marchand à 6 chiffres"
+                                                        className={inputClass}
+                                                    />
+                                                </Field>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => void runSave('om-merchant-code', async () => {
+                                                        if (omDigits.length > 0 && omDigits.length !== 6) {
+                                                            throw new Error('Le code marchand Orange Money doit contenir exactement 6 chiffres.');
+                                                        }
+                                                        const saved = await orangeMoneyApi.updateMerchantCode(omDigits || null);
+                                                        setOmMerchantCode(saved.merchant_code || '');
+                                                        setEcommerceDraft((current: any) => ({ ...current, orange_money_merchant_code: saved.merchant_code || '' }));
+                                                        setEcommerceSite((current: any) => (current ? { ...current, orange_money_merchant_code: saved.merchant_code || null } : current));
+                                                    }, 'Code marchand Orange Money enregistré.')}
+                                                    disabled={savingKey === 'om-merchant-code' || omStatus === 'incomplete'}
+                                                    className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
+                                                >
+                                                    <Save size={18} />
+                                                    {savingKey === 'om-merchant-code' ? t('settings_workspace.actions.saving') : 'Enregistrer le code marchand'}
+                                                </button>
+                                            </>
+                                        );
+                                    })()}
                                 </div>
                             </SectionCard>
                         )}
@@ -1455,8 +1644,15 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                                 className="flex w-full items-center justify-between bg-white/5 px-5 py-4 text-left transition-colors hover:bg-white/10"
                                             >
                                                 <div>
-                                                    <p className="text-sm font-black text-white">{store.name}</p>
-                                                    <p className="mt-1 text-xs text-slate-500">{store.address || t('settings_workspace.stores.profile.empty_address')}</p>
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <p className="text-sm font-black text-white">{store.name}</p>
+                                                        {store.store_id === user?.active_store_id ? (
+                                                            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-200">
+                                                                Boutique active
+                                                            </span>
+                                                        ) : null}
+                                                    </div>
+                                                    <p className="mt-1 text-xs text-slate-400">{store.address || t('settings_workspace.stores.profile.empty_address')}</p>
                                                 </div>
                                                 <ChevronRight size={18} className={`text-slate-500 transition-transform ${editingStore?.store_id === store.store_id ? 'rotate-90' : ''}`} />
                                             </button>
@@ -1509,6 +1705,11 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         <input type="text" value={receiptFooter} onChange={(event) => setReceiptFooter(event.target.value)} className={inputClass} />
                                     </Field>
                                 </div>
+                                <div className="rounded-2xl border border-dashed border-white/15 bg-black/20 p-4 text-center font-mono text-xs text-slate-300">
+                                    <p className="text-[10px] font-sans font-bold uppercase tracking-widest text-slate-500">Aperçu en-tête / pied de ticket</p>
+                                    <p className="mt-2 font-bold text-white">{receiptName.trim() || activeStore?.name || 'Mon commerce'}</p>
+                                    <p className="mt-3 border-t border-white/10 pt-2 text-slate-400">{receiptFooter.trim() || 'Merci de votre visite !'}</p>
+                                </div>
                                 <button
                                     type="button"
                                     onClick={() => void runSave('receipt', async () => {
@@ -1539,6 +1740,12 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     </Field>
                                     <Field label={t('settings_workspace.documents.invoice.prefix_label')} hint={t('settings_workspace.documents.invoice.prefix_hint')}>
                                         <input type="text" value={invoicePrefix} onChange={(event) => setInvoicePrefix(event.target.value)} className={inputClass} />
+                                        <p className="mt-1.5 text-xs text-slate-400">
+                                            Aperçu de numérotation :{' '}
+                                            <span className="font-mono font-bold text-primary">
+                                                {(invoicePrefix.trim() || 'FAC').toUpperCase()}-2026-0001
+                                            </span>
+                                        </p>
                                     </Field>
                                     <Field label={t('settings_workspace.documents.invoice.payment_terms_label')} hint={t('settings_workspace.documents.invoice.payment_terms_hint')}>
                                         <input type="text" value={invoicePaymentTerms} onChange={(event) => setInvoicePaymentTerms(event.target.value)} className={inputClass} />
@@ -1663,12 +1870,11 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     <div className="grid grid-cols-1 gap-5">
                                         {notificationContactFields.map((field) => (
                                             <Field key={field.key} label={field.label} hint={field.description}>
-                                                <textarea
-                                                    rows={2}
-                                                    value={(notificationContacts[field.key] || []).join(', ')}
-                                                    onChange={(event) => updateNotificationGroup(setNotificationContacts, field.key, event.target.value)}
-                                                    className={textareaClass}
+                                                <EmailTagsInput
+                                                    emails={notificationContacts[field.key] || []}
+                                                    onChange={(emails) => setNotificationContacts((current) => ({ ...current, [field.key]: emails }))}
                                                     placeholder={t('settings_workspace.notifications.organization.placeholder')}
+                                                    ariaLabel={field.label}
                                                 />
                                             </Field>
                                         ))}
@@ -1698,12 +1904,11 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                         <div className="grid grid-cols-1 gap-5">
                                             {notificationContactFields.map((field) => (
                                                 <Field key={field.key} label={field.label} hint={field.description}>
-                                                    <textarea
-                                                        rows={2}
-                                                        value={(storeNotificationContacts[field.key] || []).join(', ')}
-                                                        onChange={(event) => updateNotificationGroup(setStoreNotificationContacts, field.key, event.target.value)}
-                                                        className={textareaClass}
+                                                    <EmailTagsInput
+                                                        emails={storeNotificationContacts[field.key] || []}
+                                                        onChange={(emails) => setStoreNotificationContacts((current) => ({ ...current, [field.key]: emails }))}
                                                         placeholder={t('settings_workspace.notifications.store.placeholder')}
+                                                        ariaLabel={field.label}
                                                     />
                                                 </Field>
                                             ))}
@@ -1741,12 +1946,20 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                     {visibleModules.map((module) => {
                                         const enabled = modulesDraft[module.key] !== false;
                                         return (
-                                            <div key={module.key} className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-                                                <span className="text-sm font-medium text-slate-200">{t(`settings_workspace.modules.${module.key}`)}</span>
+                                            <div key={module.key} className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/5 px-4 py-3.5">
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-bold text-white">{t(`settings_workspace.modules.${module.key}`)}</p>
+                                                    {MODULE_DESCRIPTIONS[module.key] ? (
+                                                        <p className="mt-0.5 text-xs text-slate-400">{MODULE_DESCRIPTIONS[module.key]}</p>
+                                                    ) : null}
+                                                </div>
                                                 <button
                                                     type="button"
+                                                    role="switch"
+                                                    aria-checked={enabled}
+                                                    aria-label={t(`settings_workspace.modules.${module.key}`)}
                                                     onClick={() => setModulesDraft((current) => ({ ...current, [module.key]: !enabled }))}
-                                                    className={`relative h-6 w-11 rounded-full transition-colors ${enabled ? 'bg-primary' : 'bg-white/10'}`}
+                                                    className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${enabled ? 'bg-primary' : 'bg-white/15'}`}
                                                 >
                                                     <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${enabled ? 'left-6' : 'left-1'}`} />
                                                 </button>
@@ -1778,6 +1991,8 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                             <ReminderRulesSettings
                                 rules={reminderRules}
                                 onUpdate={setReminderRules}
+                                currency={currency || user?.currency}
+                                suppliersEnabled={suppliersModuleOn}
                             />
                             <button
                                 type="button"
@@ -1823,25 +2038,89 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                         >
                             <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
                                 <Field label={t('settings_workspace.security.password.current_label')} hint={t('settings_workspace.security.password.current_hint')}>
-                                    <input type="password" value={passwordForm.oldPassword} onChange={(event) => setPasswordForm((current) => ({ ...current, oldPassword: event.target.value }))} className={inputClass} />
+                                    <div className="relative">
+                                        <input
+                                            type={showPasswords.old ? 'text' : 'password'}
+                                            value={passwordForm.oldPassword}
+                                            onChange={(event) => setPasswordForm((current) => ({ ...current, oldPassword: event.target.value }))}
+                                            className={`${inputClass} pr-10`}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPasswords((current) => ({ ...current, old: !current.old }))}
+                                            aria-label={showPasswords.old ? 'Masquer le mot de passe actuel' : 'Afficher le mot de passe actuel'}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                                        >
+                                            {showPasswords.old ? <EyeOff size={16} /> : <Eye size={16} />}
+                                        </button>
+                                    </div>
                                 </Field>
                                 <Field label={t('settings_workspace.security.password.new_label')} hint={t('settings_workspace.security.password.new_hint')}>
-                                    <input type="password" value={passwordForm.newPassword} onChange={(event) => setPasswordForm((current) => ({ ...current, newPassword: event.target.value }))} className={inputClass} />
+                                    <div className="relative">
+                                        <input
+                                            type={showPasswords.next ? 'text' : 'password'}
+                                            value={passwordForm.newPassword}
+                                            onChange={(event) => setPasswordForm((current) => ({ ...current, newPassword: event.target.value }))}
+                                            className={`${inputClass} pr-10`}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPasswords((current) => ({ ...current, next: !current.next }))}
+                                            aria-label={showPasswords.next ? 'Masquer le nouveau mot de passe' : 'Afficher le nouveau mot de passe'}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                                        >
+                                            {showPasswords.next ? <EyeOff size={16} /> : <Eye size={16} />}
+                                        </button>
+                                    </div>
                                 </Field>
                                 <Field label={t('settings_workspace.security.password.confirm_label')} hint={t('settings_workspace.security.password.confirm_hint')}>
-                                    <input type="password" value={passwordForm.confirmPassword} onChange={(event) => setPasswordForm((current) => ({ ...current, confirmPassword: event.target.value }))} className={inputClass} />
+                                    <div className="relative">
+                                        <input
+                                            type={showPasswords.confirm ? 'text' : 'password'}
+                                            value={passwordForm.confirmPassword}
+                                            onChange={(event) => setPasswordForm((current) => ({ ...current, confirmPassword: event.target.value }))}
+                                            className={`${inputClass} pr-10`}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPasswords((current) => ({ ...current, confirm: !current.confirm }))}
+                                            aria-label={showPasswords.confirm ? 'Masquer la confirmation' : 'Afficher la confirmation'}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                                        >
+                                            {showPasswords.confirm ? <EyeOff size={16} /> : <Eye size={16} />}
+                                        </button>
+                                    </div>
                                 </Field>
+                            </div>
+                            <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs">
+                                <span className={`inline-flex items-center gap-1.5 font-semibold ${passwordForm.newPassword.length >= 8 ? 'text-emerald-300' : 'text-slate-400'}`}>
+                                    {passwordForm.newPassword.length >= 8 ? <Check size={14} /> : <AlertCircle size={14} />}
+                                    Au moins 8 caractères
+                                </span>
+                                <span className={`inline-flex items-center gap-1.5 font-semibold ${passwordForm.confirmPassword && passwordForm.newPassword === passwordForm.confirmPassword ? 'text-emerald-300' : passwordForm.confirmPassword ? 'text-rose-400' : 'text-slate-400'}`}>
+                                    {passwordForm.confirmPassword && passwordForm.newPassword === passwordForm.confirmPassword ? <Check size={14} /> : <AlertCircle size={14} />}
+                                    Les deux mots de passe correspondent
+                                </span>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => void runSave('password', async () => {
+                                    if (passwordForm.newPassword.length < 8) {
+                                        throw new Error('Le nouveau mot de passe doit contenir au moins 8 caractères.');
+                                    }
                                     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
                                         throw new Error(t('settings_workspace.feedback.password_mismatch'));
                                     }
                                     await authApi.changePassword({ old_password: passwordForm.oldPassword, new_password: passwordForm.newPassword });
                                     setPasswordForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
+                                    setShowPasswords({ old: false, next: false, confirm: false });
                                 }, t('settings_workspace.feedback.password_saved'))}
-                                disabled={savingKey === 'password'}
+                                disabled={
+                                    savingKey === 'password'
+                                    || !passwordForm.oldPassword
+                                    || passwordForm.newPassword.length < 8
+                                    || passwordForm.newPassword !== passwordForm.confirmPassword
+                                }
                                 className="btn-primary inline-flex items-center gap-2 rounded-2xl px-6 py-3 disabled:opacity-50"
                             >
                                 <Save size={18} />
@@ -1934,7 +2213,7 @@ export default function SettingsWorkspace({ user, onOpenSupport }: SettingsWorks
                                             value={deletePassword}
                                             onChange={(e) => setDeletePassword(e.target.value)}
                                             placeholder={t('modals.deleteAccount.confirmPasswordPlaceholder')}
-                                            className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder-slate-500 outline-none focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30"
+                                            className={`${inputClass} focus:border-red-500/60 focus-visible:ring-red-500/20`}
                                         />
                                     </Field>
                                     <div className="flex gap-3">

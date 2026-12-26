@@ -21,10 +21,12 @@ export default function ThermalPrinterSettingsCard({
   initialConfig,
   storeName,
   onSaved,
+  onFeedback,
 }: {
   initialConfig?: Partial<ThermalPrinterConfig> | null;
   storeName?: string;
   onSaved: (updated: any) => void;
+  onFeedback?: (message: string, tone?: 'success' | 'error') => void;
 }) {
   const { colors } = useTheme();
   const [config, setConfig] = useState<ThermalPrinterConfig>(() =>
@@ -62,10 +64,12 @@ export default function ThermalPrinterSettingsCard({
     try {
       const res = await printTestTicketMobile(storeName || 'Mon commerce', config);
       if (res.mode === 'escpos') {
-        Alert.alert('Imprimé', 'Ticket de test ESC/POS envoyé à votre imprimante.');
+        if (onFeedback) onFeedback('Ticket de test ESC/POS envoyé à votre imprimante.');
+        else Alert.alert('Imprimé', 'Ticket de test ESC/POS envoyé à votre imprimante.');
       }
     } catch (err: any) {
-      Alert.alert('Erreur', err?.message || "Impossible d'imprimer le ticket de test.");
+      if (onFeedback) onFeedback(err?.message || "Impossible d'imprimer le ticket de test.", 'error');
+      else Alert.alert('Erreur', err?.message || "Impossible d'imprimer le ticket de test.");
     } finally {
       setTesting(null);
     }
@@ -76,9 +80,11 @@ export default function ThermalPrinterSettingsCard({
     try {
       await openCashDrawerMobile(config);
       await fiscalApi.logCashDrawerOpen('test').catch(() => {});
-      Alert.alert('Tiroir-caisse', 'Impulsion envoyée (journalisée dans le JET fiscal).');
+      if (onFeedback) onFeedback('Impulsion tiroir-caisse envoyée (journalisée dans le JET fiscal).');
+      else Alert.alert('Tiroir-caisse', 'Impulsion envoyée (journalisée dans le JET fiscal).');
     } catch (err: any) {
-      Alert.alert('Tiroir-caisse', err?.message || "Impossible d'ouvrir le tiroir-caisse.");
+      if (onFeedback) onFeedback(err?.message || "Impossible d'ouvrir le tiroir-caisse.", 'error');
+      else Alert.alert('Tiroir-caisse', err?.message || "Impossible d'ouvrir le tiroir-caisse.");
     } finally {
       setTesting(null);
     }
@@ -89,9 +95,11 @@ export default function ThermalPrinterSettingsCard({
     try {
       const updated = await settingsApi.update({ thermal_printer_config: config } as any);
       onSaved(updated);
-      Alert.alert('Enregistré', "Réglages de l'imprimante thermique sauvegardés.");
+      if (onFeedback) onFeedback("Réglages de l'imprimante thermique sauvegardés.");
+      else Alert.alert('Enregistré', "Réglages de l'imprimante thermique sauvegardés.");
     } catch (err: any) {
-      Alert.alert('Erreur', err?.message || "Impossible d'enregistrer ces réglages.");
+      if (onFeedback) onFeedback(err?.message || "Impossible d'enregistrer ces réglages.", 'error');
+      else Alert.alert('Erreur', err?.message || "Impossible d'enregistrer ces réglages.");
     } finally {
       setSaving(false);
     }

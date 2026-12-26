@@ -13,7 +13,14 @@ export const STARTER_SETTINGS_GROUPS = [
 
 type SettingsGroup = typeof STARTER_SETTINGS_GROUPS[number];
 export const MANAGED_SETTINGS_GROUPS = STARTER_SETTINGS_GROUPS.map((group) => {
-  if (group.id === 'account') return { ...group, sections: group.sections.flatMap((section) => section === 'security' ? [section, 'organization'] : [section]) };
+  if (group.id === 'account') {
+    return {
+      ...group,
+      sections: group.sections.flatMap((section) =>
+        section === 'security' ? [section, 'aiConnections', 'organization', 'reminders'] : [section]
+      ),
+    };
+  }
   if (group.id === 'notifications') return { ...group, sections: [...group.sections, 'accountAlerts', 'storeAlerts'] };
   return group;
 });
@@ -23,7 +30,8 @@ export type StarterSettingsGroup = SettingsGroup['id'];
 const SECTION_ALIASES: Record<string, StarterSettingsGroup> = {
   storeGroup: 'store', accountAppGroup: 'account', organizationGroup: 'account',
   alertsGroup: 'notifications', accountAlerts: 'notifications', storeAlerts: 'notifications',
-  supportGroup: 'help', securityGroup: 'account', organization: 'account', enterpriseHub: 'account',
+  supportGroup: 'help', securityGroup: 'account', organization: 'account', reminders: 'account',
+  aiConnections: 'account', enterpriseHub: 'account',
 };
 
 export function getStarterSettingsGroup(section: string): StarterSettingsGroup | null {

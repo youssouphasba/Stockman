@@ -144,7 +144,7 @@
             "targetSdkVersion": 36,
             "buildToolsVersion": "36.0.0",
             "minSdkVersion": 26,
-            "kotlinVersion": "2.3.21"
+            "kotlinVersion": "2.2.21"
           },
           "ios": {
             "useFrameworks": "static",

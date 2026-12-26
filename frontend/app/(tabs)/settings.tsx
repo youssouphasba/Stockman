@@ -27,7 +27,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 const { documentDirectory } = FileSystem;
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
-import { ecommerce as ecommerceApi, notifications as notificationsApi, orangeMoney as orangeMoneyApi, settings as settingsApi, UserSettings, profile, stores as storesApi, Store, userFeatures, type EcommerceSite, type RestaurantServiceSettings } from '../../services/api';
+import { ecommerce as ecommerceApi, notifications as notificationsApi, orangeMoney as orangeMoneyApi, settings as settingsApi, UserSettings, profile, stores as storesApi, Store, userFeatures, type EcommerceSite, type ReminderRuleSettings, type RestaurantServiceSettings } from '../../services/api';
 import RestaurantServiceSettingsModal from '../../components/RestaurantServiceSettingsModal';
 import { Spacing, BorderRadius, FontSize } from '../../constants/theme';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -48,6 +48,8 @@ import EcommerceAppearanceEditor from '../../components/EcommerceAppearanceEdito
 import EcommerceDomainCard from '../../components/EcommerceDomainCard';
 import MarketingSettingsCard from '../../components/MarketingSettingsCard';
 import AiConnectionsCard from '../../components/AiConnectionsCard';
+import EmailTagsInput from '../../components/EmailTagsInput';
+import ReminderRulesSettings from '../../components/ReminderRulesSettings';
 import ScaleBarcodeSettingsCard from '../../components/ScaleBarcodeSettingsCard';
 import ThermalPrinterSettingsCard from '../../components/ThermalPrinterSettingsCard';
 import TapToPaySettingsCard from '../../components/TapToPaySettingsCard';
@@ -88,6 +90,83 @@ const DEFAULT_NOTIFICATION_PREFERENCES = {
   email: false,
   minimum_severity_for_push: 'warning' as 'info' | 'warning' | 'critical',
   minimum_severity_for_email: 'critical' as 'info' | 'warning' | 'critical',
+};
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
+
+const LANGUAGE_LABELS: Record<string, string> = {
+  fr: 'Français',
+  en: 'English',
+  wo: 'Wolof',
+  ff: 'Pulaar',
+  es: 'Español',
+  pt: 'Português',
+  it: 'Italiano',
+  de: 'Deutsch',
+  pl: 'Polski',
+  ro: 'Română',
+  tr: 'Türkçe',
+  ar: 'العربية',
+  ru: 'Русский',
+  zh: '中文',
+  hi: 'हिन्दी',
+};
+
+const TVA_PRESETS_BY_COUNTRY: Record<string, number[]> = {
+  FR: [20, 10, 5.5, 2.1],
+  SN: [18, 10, 0],
+  CI: [18, 10, 0],
+  ML: [18, 10, 0],
+  BF: [18, 10, 0],
+  NE: [18, 10, 0],
+  TG: [18, 10, 0],
+  BJ: [18, 10, 0],
+  GW: [18, 10, 0],
+  CM: [19.25, 0],
+  GA: [18, 10, 0],
+  MA: [20, 14, 10, 7],
+  TN: [19, 13, 7],
+  BE: [21, 12, 6],
+  DE: [19, 7],
+  ES: [21, 10, 4],
+  IT: [22, 10, 4],
+};
+
+function getTvaPresets(countryCode?: string | null, currencyCode?: string): number[] {
+  const code = (countryCode || '').toUpperCase();
+  if (TVA_PRESETS_BY_COUNTRY[code]) return TVA_PRESETS_BY_COUNTRY[code];
+  const curr = (currencyCode || '').toUpperCase();
+  if (curr === 'EUR') return [20, 10, 5.5];
+  if (curr === 'XOF' || curr === 'XAF') return [18, 10, 0];
+  return [20, 10, 5, 0];
+}
+
+function formatMoneySample(value: number, currencyCode?: string): string {
+  const curr = (currencyCode || 'XOF').toUpperCase();
+  const formatted = value.toLocaleString('fr-FR', {
+    minimumFractionDigits: curr === 'XOF' || curr === 'XAF' ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+  if (curr === 'XOF' || curr === 'XAF') return `${formatted} FCFA`;
+  if (curr === 'EUR') return `${formatted} €`;
+  if (curr === 'USD') return `${formatted} $`;
+  if (curr === 'GBP') return `${formatted} £`;
+  return `${formatted} ${curr}`;
+}
+
+const MODULE_DESCRIPTIONS: Record<string, string> = {
+  stock_management: 'Catalogue produits, quantités, variantes et mouvements.',
+  alerts: 'Alertes de rupture, stock bas et anomalies importantes.',
+  rules: 'Règles automatiques d’alerte et seuils personnalisés.',
+  statistics: 'Tableaux de bord de chiffre d’affaires et rotations.',
+  history: 'Journal chronologique des entrées, sorties et ajustements.',
+  export: 'Exports CSV, Excel et comptables des données.',
+  crm: 'Fiches clients, fidélité, historique d’achats et dettes.',
+  suppliers: 'Gestion des fournisseurs, commandes et réceptions.',
+  orders: 'Suivi des commandes clients et ventes en ligne.',
+  accounting: 'Journaux comptables, TVA, dépenses et exports fiscaux.',
+  reservations: 'Prise et suivi des réservations de tables.',
+  kitchen: 'Écran de préparation cuisine (KDS) et suivi des tickets.',
 };
 
 const NOTIFICATION_CONTACT_FIELDS: { key: keyof typeof DEFAULT_NOTIFICATION_CONTACTS; labelKey: string; placeholder: string; requiredModule?: string }[] = [
@@ -157,7 +236,7 @@ const SETTINGS_SECTION_PARENT: Partial<Record<SettingsSectionKey, SettingsSectio
   accountAlerts: 'alertsGroup',
   storeAlerts: 'alertsGroup',
   tax: 'storeGroup',
-  reminders: 'alertsGroup',
+  reminders: 'organizationGroup',
   support: 'supportGroup',
   incident: 'supportGroup',
   security: 'securityGroup',
@@ -336,7 +415,7 @@ export default function SettingsScreen() {
   const { width } = useWindowDimensions();
   const compact = width < 390;
   const styles = getStyles(colors, glassStyle, compact);
-  const { user, logout, isPinSet, isBiometricsEnabled, togglePin, toggleBiometrics, isRestaurant, isOrgAdmin, isBillingAdmin, hasPermission } = useAuth();
+  const { user, logout, restoreSession, isPinSet, isBiometricsEnabled, togglePin, toggleBiometrics, isRestaurant, isOrgAdmin, isBillingAdmin, hasPermission } = useAuth();
   // Module Fournisseurs coupé par l'admin Stockman : son interrupteur et son contact e-mail disparaissent.
   const suppliersModuleOn = hasPlatformModule(user, 'suppliers');
   const isStarterSettings = Platform.OS !== 'web' && isStarterShopkeeper(user);
@@ -363,7 +442,7 @@ export default function SettingsScreen() {
   const settingsContextRef = useRef(settingsContext);
   settingsContextRef.current = settingsContext;
   const [loadedSettingsContext, setLoadedSettingsContext] = useState<string | null>(null);
-  const { isOnline, syncStatus, pendingCount, lastSyncLabel, processQueue } = useSync();
+  const { isOnline, syncStatus, pendingCount, lastSyncLabel, processQueue, prefetchData } = useSync();
   const [settingsData, setSettingsData] = useState<UserSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [exportingData, setExportingData] = useState(false);
@@ -456,14 +535,22 @@ export default function SettingsScreen() {
   }));
   const [billingContactName, setBillingContactName] = useState('');
   const [billingContactEmail, setBillingContactEmail] = useState('');
+  const [savingBilling, setSavingBilling] = useState(false);
+  const [profileNameDraft, setProfileNameDraft] = useState('');
+  const [savingProfileName, setSavingProfileName] = useState(false);
   const [notificationContacts, setNotificationContacts] = useState(DEFAULT_NOTIFICATION_CONTACTS);
   const [storeNotificationContacts, setStoreNotificationContacts] = useState(DEFAULT_NOTIFICATION_CONTACTS);
+  const [savingContacts, setSavingContacts] = useState<'account' | 'store' | null>(null);
   const [notificationPreferences, setNotificationPreferences] = useState(DEFAULT_NOTIFICATION_PREFERENCES);
+  const [reminderRules, setReminderRules] = useState<ReminderRuleSettings>({} as ReminderRuleSettings);
+  const [savingReminders, setSavingReminders] = useState(false);
+  const [refreshingSync, setRefreshingSync] = useState(false);
   const [testPushSending, setTestPushSending] = useState(false);
   const [currentStore, setCurrentStore] = useState<Store | null>(null);
   const [storeList, setStoreList] = useState<Store[]>([]);
   const [storeName, setStoreName] = useState('');
   const [storeAddress, setStoreAddress] = useState('');
+  const [savingStore, setSavingStore] = useState(false);
   const [settingsSearchQuery, setSettingsSearchQuery] = useState('');
   const [taxRateDraft, setTaxRateDraft] = useState('');
   const [omMerchantCode, setOmMerchantCode] = useState('');
@@ -490,8 +577,12 @@ export default function SettingsScreen() {
   }, []);
 
   useEffect(() => {
+    setProfileNameDraft(user?.name || '');
+  }, [user?.name]);
+
+  useEffect(() => {
     if (!feedback) return;
-    const timeout = setTimeout(() => setFeedback(null), 2600);
+    const timeout = setTimeout(() => setFeedback(null), 3200);
     return () => clearTimeout(timeout);
   }, [feedback]);
 
@@ -606,6 +697,7 @@ export default function SettingsScreen() {
   const [disputeSubject, setDisputeSubject] = useState('');
   const [disputeDesc, setDisputeDesc] = useState('');
   const [disputeType, setDisputeType] = useState('other');
+  const [submittingDispute, setSubmittingDispute] = useState(false);
   const showManagerZone = isOrgAdmin || isBillingAdmin;
   const hasEnterprisePlan = (user?.effective_plan || user?.plan) === 'enterprise';
   const canViewTeam = isOrgAdmin || hasPermission('staff', 'read');
@@ -664,6 +756,7 @@ export default function SettingsScreen() {
       setNotificationContacts({ ...DEFAULT_NOTIFICATION_CONTACTS, ...(result?.notification_contacts || {}) });
       setStoreNotificationContacts({ ...DEFAULT_NOTIFICATION_CONTACTS, ...(result?.store_notification_contacts || {}) });
       setNotificationPreferences({ ...DEFAULT_NOTIFICATION_PREFERENCES, ...(result?.notification_preferences || {}) });
+      setReminderRules((result?.reminder_rules || {}) as ReminderRuleSettings);
       const activeStore = (storesList || []).find((store) => store.store_id === user?.active_store_id) || null;
       setStoreList(storesList || []);
       setCurrentStore(activeStore);
@@ -696,19 +789,23 @@ export default function SettingsScreen() {
   }, [user?.user_id, user?.active_store_id, settingsContext]);
 
   const handleSubmitDispute = async () => {
+    if (submittingDispute) return;
     if (!disputeSubject.trim() || !disputeDesc.trim()) {
       Alert.alert(t('common.error'), t('settings.report_subject_required'));
       return;
     }
+    setSubmittingDispute(true);
     try {
-      await disputes.create({ subject: disputeSubject, description: disputeDesc, type: disputeType });
-      Alert.alert(t('common.success'), t('settings.report_sent'));
+      await disputes.create({ subject: disputeSubject.trim(), description: disputeDesc.trim(), type: disputeType });
+      showFeedback(t('settings.report_sent'));
       setShowDisputeForm(false);
       setDisputeSubject('');
       setDisputeDesc('');
       setDisputeType('other');
     } catch {
-      Alert.alert(t('common.error'), t('settings.report_error'));
+      showFeedback(t('settings.report_error'), 'error');
+    } finally {
+      setSubmittingDispute(false);
     }
   };
 
@@ -843,13 +940,52 @@ export default function SettingsScreen() {
     }
   }
 
-  function updateNotificationGroup(
-    setter: React.Dispatch<React.SetStateAction<typeof DEFAULT_NOTIFICATION_CONTACTS>>,
-    key: keyof typeof DEFAULT_NOTIFICATION_CONTACTS,
-    value: string,
-  ) {
-    const emails = value.split(',').map((email) => email.trim()).filter(Boolean);
-    setter((current) => ({ ...current, [key]: emails }));
+  async function saveProfileName() {
+    const trimmed = profileNameDraft.trim();
+    if (!trimmed) {
+      showFeedback('Le nom complet ne peut pas être vide.', 'error');
+      return;
+    }
+    setSavingProfileName(true);
+    try {
+      await profile.updateProfile({ name: trimmed });
+      await restoreSession(false).catch(() => null);
+      showFeedback('Nom du profil mis à jour.');
+    } catch (error: any) {
+      showFeedback(error?.message || 'Impossible de mettre à jour votre nom.', 'error');
+    } finally {
+      setSavingProfileName(false);
+    }
+  }
+
+  async function saveReminderRules() {
+    setSavingReminders(true);
+    try {
+      const updated = await settingsApi.update({ reminder_rules: reminderRules } as any);
+      setSettingsData(updated);
+      setReminderRules((updated?.reminder_rules || reminderRules) as ReminderRuleSettings);
+      showFeedback('Règles de rappels enregistrées.');
+    } catch {
+      showFeedback("Impossible d'enregistrer les règles de rappels.", 'error');
+    } finally {
+      setSavingReminders(false);
+    }
+  }
+
+  async function handleManualSyncRefresh() {
+    if (!isOnline || refreshingSync || syncStatus === 'syncing') return;
+    setRefreshingSync(true);
+    try {
+      if (pendingCount > 0) {
+        await processQueue();
+      }
+      await prefetchData();
+      showFeedback('Données actualisées depuis le serveur.');
+    } catch {
+      showFeedback("Impossible d'actualiser les données pour le moment.", 'error');
+    } finally {
+      setRefreshingSync(false);
+    }
   }
 
   async function saveNotificationPreferences() {
@@ -879,6 +1015,7 @@ export default function SettingsScreen() {
   }
 
   async function saveNotificationContacts() {
+    setSavingContacts('account');
     try {
       const updated = await settingsApi.update({
         notification_contacts: notificationContacts,
@@ -888,10 +1025,13 @@ export default function SettingsScreen() {
       showFeedback(t('settings_screen.e_mails_de_notification_du_compte'));
     } catch {
       showFeedback(t('settings_screen.impossible_de_mettre_a_jour_les_3'), 'error');
+    } finally {
+      setSavingContacts(null);
     }
   }
 
   async function saveStoreNotificationContacts() {
+    setSavingContacts('store');
     try {
       const updated = await settingsApi.update({
         store_notification_contacts: storeNotificationContacts,
@@ -901,13 +1041,20 @@ export default function SettingsScreen() {
       showFeedback(t('settings_screen.e_mails_de_notification_de_la'));
     } catch {
       showFeedback(t('settings_screen.impossible_de_mettre_a_jour_les_4'), 'error');
+    } finally {
+      setSavingContacts(null);
     }
   }
 
   async function saveOmMerchantCode() {
+    const digits = omMerchantCode.replace(/\D/g, '').slice(0, 6);
+    if (digits.length > 0 && digits.length !== 6) {
+      showFeedback('Le code marchand Orange Money doit contenir exactement 6 chiffres.', 'error');
+      return;
+    }
     setSavingOmMerchantCode(true);
     try {
-      const saved = await orangeMoneyApi.updateMerchantCode(omMerchantCode.trim() || null);
+      const saved = await orangeMoneyApi.updateMerchantCode(digits || null);
       setOmMerchantCode(saved.merchant_code || '');
       setEcommerceDraft((draft: any) => ({ ...draft, orange_money_merchant_code: saved.merchant_code || '' }));
       setEcommerceSite((site: any) => (site ? { ...site, orange_money_merchant_code: saved.merchant_code || null } : site));
@@ -925,12 +1072,13 @@ export default function SettingsScreen() {
   }
 
   async function saveActiveStoreSettings() {
-    if (!currentStore) return;
+    if (!currentStore || savingStore) return;
     const saveContext = settingsContext;
+    setSavingStore(true);
     try {
       const updatedStore = await storesApi.update(currentStore.store_id, {
-        name: storeName,
-        address: storeAddress,
+        name: storeName.trim(),
+        address: storeAddress.trim(),
         receipt_business_name: receiptName,
         receipt_footer: receiptFooter,
         invoice_business_name: invoiceName,
@@ -971,6 +1119,8 @@ export default function SettingsScreen() {
       showFeedback(t('settings_screen.boutique_mise_a_jour'));
     } catch {
       showFeedback(t('settings_screen.impossible_de_mettre_a_jour_la_2'), 'error');
+    } finally {
+      setSavingStore(false);
     }
   }
 
@@ -1105,6 +1255,7 @@ export default function SettingsScreen() {
             <Text style={styles.settingLabel}>{t('settings.ai_assistant')}</Text>
             <Text style={styles.settingDesc}>{t('settings.ai_assistant_desc')}</Text>
           </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.supportRow} onPress={() => setShowHelpCenter(true)}>
           <View style={[styles.supportIconWrapper, { backgroundColor: colors.info }]}>
@@ -1157,24 +1308,99 @@ export default function SettingsScreen() {
             <Text style={[styles.settingDesc, { marginBottom: 4 }]}>{t('settings.problem_type')} :</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
               <View style={{ flexDirection: 'row', gap: 6 }}>
-                {[{ id: 'payment', label: ' ' + t('settings.dispute_payment') }, { id: 'product', label: ' ' + t('settings.dispute_product') }, { id: 'service', label: ' ' + t('settings.dispute_service') }, { id: 'delivery', label: ' ' + t('settings.dispute_delivery') }, { id: 'other', label: ' ' + t('settings.dispute_other') }].map(dt => (
-                  <TouchableOpacity key={dt.id} onPress={() => setDisputeType(dt.id)}
-                    style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: disputeType === dt.id ? colors.primary + '33' : 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: disputeType === dt.id ? colors.primary : 'rgba(255,255,255,0.1)' }}>
-                    <Text style={{ color: disputeType === dt.id ? colors.primary : colors.textSecondary, fontSize: 12, fontWeight: '600' }}>{dt.label}</Text>
+                {[
+                  { id: 'payment', label: t('settings.dispute_payment') },
+                  { id: 'product', label: t('settings.dispute_product') },
+                  { id: 'service', label: t('settings.dispute_service') },
+                  { id: 'delivery', label: t('settings.dispute_delivery') },
+                  { id: 'other', label: t('settings.dispute_other') },
+                ].map((dt) => (
+                  <TouchableOpacity
+                    key={dt.id}
+                    onPress={() => setDisputeType(dt.id)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 20,
+                      backgroundColor: disputeType === dt.id ? colors.primary + '25' : colors.glass,
+                      borderWidth: 1,
+                      borderColor: disputeType === dt.id ? colors.primary : colors.divider,
+                    }}
+                  >
+                    <Text style={{ color: disputeType === dt.id ? colors.primary : colors.textSecondary, fontSize: 12, fontWeight: '600' }}>
+                      {dt.label.trim()}
+                    </Text>
                   </TouchableOpacity>
                 ))}
               </View>
             </ScrollView>
-            <TextInput value={disputeSubject} onChangeText={setDisputeSubject} placeholder={t('settings.problem_subject')}
-              placeholderTextColor={colors.textMuted} style={{ backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 10, padding: 12, color: colors.text, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }} />
-            <TextInput value={disputeDesc} onChangeText={setDisputeDesc} placeholder={t('settings.problem_desc_placeholder')}
-              placeholderTextColor={colors.textMuted} multiline numberOfLines={4}
-              style={{ backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 10, padding: 12, color: colors.text, minHeight: 80, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', textAlignVertical: 'top' }} />
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600' }}>{t('settings.problem_subject')}</Text>
+            <TextInput
+              value={disputeSubject}
+              onChangeText={setDisputeSubject}
+              placeholder={t('settings.problem_subject')}
+              placeholderTextColor={colors.textMuted}
+              style={{
+                backgroundColor: colors.glass,
+                borderRadius: 10,
+                padding: 12,
+                color: colors.text,
+                borderWidth: 1,
+                borderColor: colors.divider,
+              }}
+            />
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600' }}>{t('settings.problem_desc_placeholder')}</Text>
+            <TextInput
+              value={disputeDesc}
+              onChangeText={setDisputeDesc}
+              placeholder={t('settings.problem_desc_placeholder')}
+              placeholderTextColor={colors.textMuted}
+              multiline
+              numberOfLines={4}
+              style={{
+                backgroundColor: colors.glass,
+                borderRadius: 10,
+                padding: 12,
+                color: colors.text,
+                minHeight: 80,
+                borderWidth: 1,
+                borderColor: colors.divider,
+                textAlignVertical: 'top',
+              }}
+            />
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TouchableOpacity onPress={() => setShowDisputeForm(false)} style={{ flex: 1, padding: 12, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center' }}>
+              <TouchableOpacity
+                disabled={submittingDispute}
+                onPress={() => setShowDisputeForm(false)}
+                style={{
+                  flex: 1,
+                  padding: 12,
+                  borderRadius: 10,
+                  backgroundColor: colors.glass,
+                  borderWidth: 1,
+                  borderColor: colors.divider,
+                  alignItems: 'center',
+                  opacity: submittingDispute ? 0.6 : 1,
+                }}
+              >
                 <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>{t('common.cancel')}</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={handleSubmitDispute} style={{ flex: 1, padding: 12, borderRadius: 10, backgroundColor: colors.danger, alignItems: 'center' }}>
+              <TouchableOpacity
+                disabled={submittingDispute}
+                onPress={() => void handleSubmitDispute()}
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  gap: 6,
+                  justifyContent: 'center',
+                  padding: 12,
+                  borderRadius: 10,
+                  backgroundColor: colors.danger,
+                  alignItems: 'center',
+                  opacity: submittingDispute ? 0.6 : 1,
+                }}
+              >
+                {submittingDispute ? <ActivityIndicator size="small" color="#fff" /> : null}
                 <Text style={{ color: '#fff', fontWeight: '700' }}>{t('common.send')}</Text>
               </TouchableOpacity>
             </View>
@@ -1246,9 +1472,10 @@ export default function SettingsScreen() {
             { label: 'Orange Money (QR)', desc: 'Code marchand à 6 chiffres pour la caisse', target: 'orangeMoneyPos' },
             { label: 'Identité de la boutique', desc: 'Nom et adresse du point de vente', target: 'storeIdentity' },
             { label: 'Notifications & alertes', desc: 'Canaux push/e-mail et destinataires', target: 'notifications' },
-            { label: 'Sécurité (PIN & Biométrie)', desc: 'Verrouillage par code PIN et empreinte / Face ID', target: 'security' },
-            { label: 'Connexions IA', desc: 'Autoriser un assistant IA sur cette boutique', target: 'aiConnections' },
-            { label: 'Profil, langue & thème', desc: 'Mode sombre, langue, synchronisation', target: 'profile' },
+            ...(canManageOrganizationSettings ? [{ label: 'Rappels intelligents', desc: 'Seuils inventaire, dettes clients, produits dormants', target: 'reminders' as SettingsSectionKey }] : []),
+            { label: 'Sécurité (PIN, Biométrie & Mot de passe)', desc: 'Verrouillage par code PIN, empreinte / Face ID et mot de passe', target: 'security' },
+            ...(canManageStoreSettings ? [{ label: 'Connexions IA', desc: 'Autoriser un assistant IA sur cette boutique', target: 'aiConnections' as SettingsSectionKey }] : []),
+            { label: 'Profil, langue & thème', desc: 'Nom complet, mode sombre, langue, synchronisation', target: 'profile' },
             { label: 'Abonnement & facturation', desc: 'Plan actif et contact de facturation', target: 'billing' },
           ];
           const matches = quickEntries.filter((entry) =>
@@ -1308,29 +1535,6 @@ export default function SettingsScreen() {
             </View>
           );
         })() : null}
-        {feedback ? (
-          <View
-            style={[
-              styles.feedbackBanner,
-              feedback.tone === 'success' ? styles.feedbackBannerSuccess : styles.feedbackBannerError,
-            ]}
-          >
-            <Ionicons
-              name={feedback.tone === 'success' ? 'checkmark-circle-outline' : 'alert-circle-outline'}
-              size={18}
-              color={feedback.tone === 'success' ? colors.success : colors.danger}
-            />
-            <Text
-              style={[
-                styles.feedbackBannerText,
-                { color: feedback.tone === 'success' ? colors.success : colors.danger },
-              ]}
-            >
-              {feedback.message}
-            </Text>
-          </View>
-        ) : null}
-
         {loadError && <View style={{ paddingVertical: 16, gap: 12 }}>
           <Text style={{ color: colors.danger }}>{loadError}</Text>
           <TouchableOpacity accessibilityRole="button" onPress={() => { setLoading(true); void loadSettings(); }} style={styles.outlineButton}>
@@ -1424,31 +1628,31 @@ export default function SettingsScreen() {
               thumbColor={ecommerceSite.enabled ? colors.primary : colors.textMuted}
             />
           </View>
-          <View style={{ flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.md, marginBottom: Spacing.md }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.md, marginBottom: Spacing.md }}>
             {!!ecommercePublicUrl && <TouchableOpacity
               accessibilityRole="button"
-              style={[styles.outlineButton, { flex: 1, minHeight: 44 }]}
+              style={[styles.outlineButton, { flexGrow: 1, minWidth: 108, minHeight: 44 }]}
               onPress={() => { void openEcommercePreview(); }}
             >
               <Ionicons name="open-outline" size={18} color={colors.primary} />
-              <Text style={styles.outlineButtonText}>{t('settings_screen.voir_mon_site')}</Text>
+              <Text style={styles.outlineButtonText} numberOfLines={1}>{t('settings_screen.voir_mon_site')}</Text>
             </TouchableOpacity>}
             {!!ecommercePublicUrl && <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel="Copier l'adresse du site"
-              style={[styles.outlineButton, { flex: 1, minHeight: 44 }]}
+              style={[styles.outlineButton, { flexGrow: 1, minWidth: 96, minHeight: 44 }]}
               onPress={() => { void Clipboard.setStringAsync(ecommercePublicUrl).then(() => showFeedback('Adresse copiée')); }}
             >
               <Ionicons name="copy-outline" size={18} color={colors.primary} />
-              <Text style={styles.outlineButtonText}>Copier</Text>
+              <Text style={styles.outlineButtonText} numberOfLines={1}>Copier</Text>
             </TouchableOpacity>}
             <TouchableOpacity
               accessibilityRole="button"
-              style={[styles.outlineButton, { flex: 1, minHeight: 44 }]}
+              style={[styles.outlineButton, { flexGrow: 1, minWidth: 108, minHeight: 44 }]}
               onPress={() => router.push({ pathname: '/(tabs)/orders', params: { tab: 'web', source: 'ecommerce' } } as any)}
             >
               <Ionicons name="receipt-outline" size={18} color={colors.primary} />
-              <Text style={styles.outlineButtonText}>{t('settings_screen.commandes')}</Text>
+              <Text style={styles.outlineButtonText} numberOfLines={1}>{t('settings_screen.commandes')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -1889,6 +2093,7 @@ export default function SettingsScreen() {
           <View style={[styles.settingRow, { alignItems: 'flex-start', flexDirection: 'column', gap: Spacing.sm, borderBottomWidth: 0, marginTop: Spacing.md }]}>
             <Text style={styles.settingLabel}>{t('settings.billing_contact')}</Text>
             <Text style={styles.settingDesc}>{t('settings.billing_contact_desc')}</Text>
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600', marginTop: 4 }}>{t('settings.billing_name_placeholder')}</Text>
             <TextInput
               style={styles.input}
               value={billingContactName}
@@ -1896,6 +2101,7 @@ export default function SettingsScreen() {
               placeholder={t('settings.billing_name_placeholder')}
               placeholderTextColor={colors.textMuted}
             />
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600', marginTop: 4 }}>E-mail de facturation</Text>
             <TextInput
               style={styles.input}
               value={billingContactEmail}
@@ -1906,12 +2112,27 @@ export default function SettingsScreen() {
               placeholderTextColor={colors.textMuted}
             />
             <TouchableOpacity
-              style={[styles.syncButton, { backgroundColor: colors.primary + '15', borderColor: colors.primary + '30', alignSelf: 'stretch' }]}
+              disabled={savingBilling}
+              style={[
+                styles.syncButton,
+                {
+                  backgroundColor: colors.primary + '15',
+                  borderColor: colors.primary + '30',
+                  alignSelf: 'stretch',
+                  opacity: savingBilling ? 0.6 : 1,
+                },
+              ]}
               onPress={async () => {
+                const trimmedEmail = billingContactEmail.trim();
+                if (trimmedEmail && !EMAIL_REGEX.test(trimmedEmail)) {
+                  showFeedback('Veuillez saisir une adresse e-mail de facturation valide.', 'error');
+                  return;
+                }
+                setSavingBilling(true);
                 try {
                   const updated = await settingsApi.update({
-                    billing_contact_name: billingContactName,
-                    billing_contact_email: billingContactEmail,
+                    billing_contact_name: billingContactName.trim(),
+                    billing_contact_email: trimmedEmail,
                   } as any);
                   setSettingsData(updated);
                   setBillingContactName(updated?.billing_contact_name || '');
@@ -1919,12 +2140,14 @@ export default function SettingsScreen() {
                   showFeedback(t('settings.billing_contact_saved'));
                 } catch {
                   showFeedback(t('settings.billing_contact_save_error'), 'error');
+                } finally {
+                  setSavingBilling(false);
                 }
               }}
             >
-              <Ionicons name="save-outline" size={18} color={colors.primary} />
+              {savingBilling ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="save-outline" size={18} color={colors.primary} />}
               <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '600' }}>
-                {t('settings.save_billing_contact')}
+                {savingBilling ? 'Enregistrement…' : t('settings.save_billing_contact')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -1943,6 +2166,35 @@ export default function SettingsScreen() {
           colors={colors}
           variant="nested"
         >
+
+          <View style={[styles.settingRow, { alignItems: 'flex-start', flexDirection: 'column', gap: Spacing.sm }]}>
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600' }}>Nom complet</Text>
+            <TextInput
+              style={styles.input}
+              value={profileNameDraft}
+              onChangeText={setProfileNameDraft}
+              placeholder="Votre nom complet"
+              placeholderTextColor={colors.textMuted}
+            />
+            <TouchableOpacity
+              disabled={savingProfileName || !profileNameDraft.trim()}
+              style={[
+                styles.syncButton,
+                {
+                  backgroundColor: colors.primary + '15',
+                  borderColor: colors.primary + '30',
+                  alignSelf: 'stretch',
+                  opacity: savingProfileName || !profileNameDraft.trim() ? 0.55 : 1,
+                },
+              ]}
+              onPress={() => void saveProfileName()}
+            >
+              {savingProfileName ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="save-outline" size={18} color={colors.primary} />}
+              <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '600' }}>
+                {savingProfileName ? 'Enregistrement…' : 'Enregistrer le nom'}
+              </Text>
+            </TouchableOpacity>
+          </View>
 
           <View style={styles.settingRow}>
             <View style={styles.settingInfo}>
@@ -1978,9 +2230,14 @@ export default function SettingsScreen() {
           >
             <View style={styles.settingInfo}>
               <Text style={styles.settingLabel}>{t('settings.language')}</Text>
-              <Text style={styles.settingDesc}>{i18n.language.toUpperCase()}</Text>
+              <Text style={styles.settingDesc}>
+                {LANGUAGE_LABELS[i18n.language.split('-')[0]] || i18n.language.toUpperCase()}
+              </Text>
             </View>
-            <Ionicons name="language-outline" size={24} color={colors.primary} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name="language-outline" size={20} color={colors.primary} />
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </View>
           </TouchableOpacity>
 
         </SettingsAccordionSection>
@@ -2004,7 +2261,24 @@ export default function SettingsScreen() {
                 {isOnline ? t('settings.online') : t('settings.offline')}
               </Text>
             </View>
-            <View style={[styles.statusDot, { backgroundColor: isOnline ? colors.success : colors.danger }]} />
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: BorderRadius.full,
+                backgroundColor: (isOnline ? colors.success : colors.danger) + '1A',
+                borderWidth: 1,
+                borderColor: (isOnline ? colors.success : colors.danger) + '44',
+              }}
+            >
+              <View style={[styles.statusDot, { width: 8, height: 8, borderRadius: 4, backgroundColor: isOnline ? colors.success : colors.danger }]} />
+              <Text style={{ color: isOnline ? colors.success : colors.danger, fontSize: 11, fontWeight: '700' }}>
+                {isOnline ? t('settings.online') : t('settings.offline')}
+              </Text>
+            </View>
           </View>
           <View style={styles.settingRow}>
             <View style={styles.settingInfo}>
@@ -2025,19 +2299,33 @@ export default function SettingsScreen() {
               </View>
             </View>
           )}
-          {/* L'envoi des actions en attente est automatique ; ce bouton ne sert qu'en secours, quand il en reste. */}
-          {pendingCount > 0 && <View style={{ flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.sm }}>
+          <View style={{ flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.sm }}>
             <TouchableOpacity
-              style={[styles.syncButton, { backgroundColor: colors.success + '15', borderColor: colors.success + '30' }]}
-              onPress={processQueue}
-              disabled={!isOnline || syncStatus === 'syncing'}
+              style={[
+                styles.syncButton,
+                {
+                  backgroundColor: (pendingCount > 0 ? colors.success : colors.primary) + '15',
+                  borderColor: (pendingCount > 0 ? colors.success : colors.primary) + '35',
+                  opacity: !isOnline || refreshingSync || syncStatus === 'syncing' ? 0.55 : 1,
+                },
+              ]}
+              onPress={() => void handleManualSyncRefresh()}
+              disabled={!isOnline || refreshingSync || syncStatus === 'syncing'}
             >
-              <Ionicons name="sync-outline" size={18} color={isOnline ? colors.success : colors.textMuted} />
-              <Text style={{ color: isOnline ? colors.success : colors.textMuted, fontSize: FontSize.sm, fontWeight: '600' }}>
-                {syncStatus === 'syncing' ? t('settings.syncing') : t('settings.sync_now')}
+              {refreshingSync || syncStatus === 'syncing' ? (
+                <ActivityIndicator size="small" color={pendingCount > 0 ? colors.success : colors.primary} />
+              ) : (
+                <Ionicons name="refresh-outline" size={18} color={pendingCount > 0 ? colors.success : colors.primary} />
+              )}
+              <Text style={{ color: pendingCount > 0 ? colors.success : colors.primary, fontSize: FontSize.sm, fontWeight: '600' }}>
+                {refreshingSync || syncStatus === 'syncing'
+                  ? t('settings.syncing')
+                  : pendingCount > 0
+                    ? t('settings.sync_now')
+                    : 'Actualiser les données'}
               </Text>
             </TouchableOpacity>
-          </View>}
+          </View>
         </SettingsAccordionSection>
 
         </SettingsAccordionSection>
@@ -2070,8 +2358,13 @@ export default function SettingsScreen() {
         >
           <Text style={styles.subsectionTitle}>{t('settings.modules')}</Text>
           {settingsData && Object.entries(settingsData.modules).filter(([key]) => canShowModule(key)).map(([key, enabled]) => (
-            <View key={key} style={styles.settingRow}>
-              <Text style={styles.settingLabel}>{moduleLabels[key] ?? key}</Text>
+            <View key={key} style={[styles.settingRow, { gap: Spacing.sm }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingLabel}>{moduleLabels[key] ?? key}</Text>
+                {MODULE_DESCRIPTIONS[key] ? (
+                  <Text style={styles.settingDesc}>{MODULE_DESCRIPTIONS[key]}</Text>
+                ) : null}
+              </View>
               <Switch
                 value={enabled}
                 onValueChange={() => toggleModule(key)}
@@ -2080,6 +2373,45 @@ export default function SettingsScreen() {
               />
             </View>
           ))}
+        </SettingsAccordionSection>
+        )}
+
+        {canManageOrganizationSettings && (
+        <SettingsAccordionSection
+          title={t('settings.reminders', 'Règles des rappels')}
+          description={t('settings.reminders_desc', 'Personnalisez les seuils et activez ou désactivez chaque rappel intelligent.')}
+          icon="notifications-circle-outline"
+          accentColor={colors.warning}
+          expanded={expandedSections.reminders}
+          onToggle={() => toggleSection('reminders')}
+          sectionKey="reminders"
+          styles={styles}
+          colors={colors}
+          variant="nested"
+        >
+          <ReminderRulesSettings
+            rules={reminderRules}
+            onUpdate={setReminderRules}
+          />
+          <TouchableOpacity
+            disabled={savingReminders}
+            style={[
+              styles.syncButton,
+              {
+                backgroundColor: colors.primary + '15',
+                borderColor: colors.primary + '30',
+                alignSelf: 'stretch',
+                marginTop: Spacing.md,
+                opacity: savingReminders ? 0.6 : 1,
+              },
+            ]}
+            onPress={() => void saveReminderRules()}
+          >
+            {savingReminders ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="save-outline" size={18} color={colors.primary} />}
+            <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '600' }}>
+              {savingReminders ? 'Enregistrement…' : 'Enregistrer les rappels'}
+            </Text>
+          </TouchableOpacity>
         </SettingsAccordionSection>
         )}
         </SettingsAccordionSection>
@@ -2144,6 +2476,7 @@ export default function SettingsScreen() {
           <Text style={styles.settingDesc}>{t('settings.store_identity_info')}</Text>
 
           <View style={{ gap: Spacing.sm, marginTop: Spacing.md }}>
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600' }}>Nom de la boutique</Text>
             <TextInput
               style={styles.input}
               value={storeName}
@@ -2151,6 +2484,7 @@ export default function SettingsScreen() {
               placeholder={t('settings.store_name_placeholder')}
               placeholderTextColor={colors.textMuted}
             />
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600', marginTop: 4 }}>Adresse de la boutique</Text>
             <TextInput
               style={styles.input}
               value={storeAddress}
@@ -2161,12 +2495,22 @@ export default function SettingsScreen() {
           </View>
 
           <TouchableOpacity
-            style={[styles.syncButton, { backgroundColor: colors.primary + '15', borderColor: colors.primary + '30', alignSelf: 'stretch', marginTop: Spacing.lg }]}
-            onPress={saveActiveStoreSettings}
+            disabled={savingStore}
+            style={[
+              styles.syncButton,
+              {
+                backgroundColor: colors.primary + '15',
+                borderColor: colors.primary + '30',
+                alignSelf: 'stretch',
+                marginTop: Spacing.lg,
+                opacity: savingStore ? 0.6 : 1,
+              },
+            ]}
+            onPress={() => void saveActiveStoreSettings()}
           >
-            <Ionicons name="save-outline" size={18} color={colors.primary} />
+            {savingStore ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="save-outline" size={18} color={colors.primary} />}
             <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '600' }}>
-              {t('settings.save_store')}
+              {savingStore ? 'Enregistrement…' : t('settings.save_store')}
             </Text>
           </TouchableOpacity>
         </SettingsAccordionSection>
@@ -2206,6 +2550,7 @@ export default function SettingsScreen() {
                 initialConfig={settingsData?.thermal_printer_config}
                 storeName={receiptName || currentStore?.name || 'Mon commerce'}
                 onSaved={(updated) => setSettingsData(updated)}
+                onFeedback={showFeedback}
               />
             )}
             {(user as any)?.platform_modules?.scale_barcodes !== false && (
@@ -2237,38 +2582,80 @@ export default function SettingsScreen() {
             Renseignez votre code marchand Orange Money Sénégal (6 chiffres) pour générer des QR codes dynamiques directement en caisse physique (POS) et sur votre boutique en ligne.
           </Text>
 
-          <View style={{ gap: Spacing.sm, marginTop: Spacing.md }}>
-            <TextInput
-              style={styles.input}
-              value={omMerchantCode}
-              onChangeText={setOmMerchantCode}
-              placeholder="Code marchand Orange Money (6 chiffres)"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="number-pad"
-              maxLength={6}
-              accessibilityLabel="Code marchand Orange Money (caisse)"
-            />
-          </View>
+          {(() => {
+            const omDigits = omMerchantCode.replace(/\D/g, '').slice(0, 6);
+            const omStatus = omDigits.length === 6 ? 'active' : omDigits.length > 0 ? 'incomplete' : 'empty';
+            return (
+              <>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: Spacing.md }}>
+                  <View
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 3,
+                      borderRadius: BorderRadius.full,
+                      borderWidth: 1,
+                      borderColor: omStatus === 'active' ? colors.success + '55' : omStatus === 'incomplete' ? colors.warning + '55' : colors.divider,
+                      backgroundColor: omStatus === 'active' ? colors.success + '18' : omStatus === 'incomplete' ? colors.warning + '18' : colors.glass,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: omStatus === 'active' ? colors.success : omStatus === 'incomplete' ? colors.warning : colors.textMuted,
+                      }}
+                    >
+                      {omStatus === 'active' ? 'Actif' : omStatus === 'incomplete' ? 'Incomplet' : 'Non configuré'}
+                    </Text>
+                  </View>
+                  <Text style={{ color: colors.textMuted, fontSize: FontSize.xs, fontWeight: '600' }}>
+                    {omDigits.length}/6 chiffres
+                  </Text>
+                </View>
 
-          <TouchableOpacity
-            style={[
-              styles.syncButton,
-              {
-                backgroundColor: '#FF7900' + '18',
-                borderColor: '#FF7900' + '40',
-                alignSelf: 'stretch',
-                marginTop: Spacing.lg,
-                opacity: savingOmMerchantCode ? 0.6 : 1,
-              },
-            ]}
-            onPress={() => void saveOmMerchantCode()}
-            disabled={savingOmMerchantCode}
-          >
-            <Ionicons name="save-outline" size={18} color="#FF7900" />
-            <Text style={{ color: '#FF7900', fontSize: FontSize.sm, fontWeight: '700' }}>
-              {savingOmMerchantCode ? 'Enregistrement...' : 'Enregistrer le code marchand'}
-            </Text>
-          </TouchableOpacity>
+                <View style={{ gap: 6, marginTop: Spacing.sm }}>
+                  <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600' }}>
+                    Code marchand Orange Money (6 chiffres)
+                  </Text>
+                  <TextInput
+                    style={styles.input}
+                    value={omDigits}
+                    onChangeText={(value) => setOmMerchantCode(value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Ex. 123456"
+                    placeholderTextColor={colors.textMuted}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    accessibilityLabel="Code marchand Orange Money (caisse)"
+                  />
+                  {omStatus === 'incomplete' ? (
+                    <Text style={{ color: colors.warning, fontSize: FontSize.xs, fontWeight: '600' }}>
+                      Saisissez exactement 6 chiffres (ou videz le champ pour le retirer).
+                    </Text>
+                  ) : null}
+                </View>
+
+                <TouchableOpacity
+                  style={[
+                    styles.syncButton,
+                    {
+                      backgroundColor: '#FF7900' + '18',
+                      borderColor: '#FF7900' + '40',
+                      alignSelf: 'stretch',
+                      marginTop: Spacing.lg,
+                      opacity: savingOmMerchantCode || omStatus === 'incomplete' ? 0.55 : 1,
+                    },
+                  ]}
+                  onPress={() => void saveOmMerchantCode()}
+                  disabled={savingOmMerchantCode || omStatus === 'incomplete'}
+                >
+                  {savingOmMerchantCode ? <ActivityIndicator size="small" color="#FF7900" /> : <Ionicons name="save-outline" size={18} color="#FF7900" />}
+                  <Text style={{ color: '#FF7900', fontSize: FontSize.sm, fontWeight: '700' }}>
+                    {savingOmMerchantCode ? 'Enregistrement…' : 'Enregistrer le code marchand'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            );
+          })()}
         </SettingsAccordionSection>
         )}
 
@@ -2289,6 +2676,7 @@ export default function SettingsScreen() {
 
           <Text style={[styles.sectionTitle, { marginTop: Spacing.sm, marginBottom: Spacing.sm }]}>{t('settings.receipt_title')}</Text>
           <View style={{ gap: Spacing.sm }}>
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600' }}>Nom commercial sur le ticket</Text>
             <TextInput
               style={styles.input}
               value={receiptName}
@@ -2296,17 +2684,26 @@ export default function SettingsScreen() {
               placeholder={t('settings.receipt_name_placeholder')}
               placeholderTextColor={colors.textMuted}
             />
-            {!isStarterSettings && <TextInput
-              style={styles.input}
-              value={receiptFooter}
-              onChangeText={setReceiptFooter}
-              placeholder={t('settings.receipt_footer_placeholder')}
-              placeholderTextColor={colors.textMuted}
-            />}
+            {!isStarterSettings && <>
+              <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600', marginTop: 4 }}>Message de pied de ticket</Text>
+              <TextInput
+                style={styles.input}
+                value={receiptFooter}
+                onChangeText={setReceiptFooter}
+                placeholder={t('settings.receipt_footer_placeholder')}
+                placeholderTextColor={colors.textMuted}
+              />
+            </>}
+            <View style={{ borderRadius: BorderRadius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.divider, backgroundColor: colors.glass, padding: Spacing.sm, alignItems: 'center', gap: 4 }}>
+              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: '700', textTransform: 'uppercase' }}>Aperçu du ticket</Text>
+              <Text style={{ color: colors.text, fontSize: FontSize.sm, fontWeight: '700' }}>{receiptName.trim() || currentStore?.name || 'Mon commerce'}</Text>
+              <Text style={{ color: colors.textSecondary, fontSize: FontSize.xs }}>{receiptFooter.trim() || 'Merci de votre visite !'}</Text>
+            </View>
           </View>
 
           <Text style={[styles.sectionTitle, { marginTop: Spacing.lg, marginBottom: Spacing.sm }]}>{t('settings.invoice_title_section')}</Text>
           <View style={{ gap: Spacing.sm }}>
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600' }}>Nom / Raison sociale</Text>
             <TextInput
               style={styles.input}
               value={invoiceName}
@@ -2314,6 +2711,7 @@ export default function SettingsScreen() {
               placeholder={t('settings.invoice_name_placeholder')}
               placeholderTextColor={colors.textMuted}
             />
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600', marginTop: 4 }}>Adresse de facturation</Text>
             <TextInput
               style={styles.input}
               value={invoiceAddress}
@@ -2327,13 +2725,17 @@ export default function SettingsScreen() {
               <Ionicons name={showDocumentOptions ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
             </TouchableOpacity>}
             {(!isStarterSettings || showDocumentOptions) && <>
-            {isStarterSettings && <TextInput
-              style={styles.input}
-              value={receiptFooter}
-              onChangeText={setReceiptFooter}
-              placeholder={t('settings.receipt_footer_placeholder')}
-              placeholderTextColor={colors.textMuted}
-            />}
+            {isStarterSettings && <>
+              <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600', marginTop: 4 }}>Message de pied de ticket</Text>
+              <TextInput
+                style={styles.input}
+                value={receiptFooter}
+                onChangeText={setReceiptFooter}
+                placeholder={t('settings.receipt_footer_placeholder')}
+                placeholderTextColor={colors.textMuted}
+              />
+            </>}
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600', marginTop: 4 }}>Intitulé du document</Text>
             <TextInput
               style={styles.input}
               value={invoiceLabel}
@@ -2341,13 +2743,19 @@ export default function SettingsScreen() {
               placeholder={t('settings.invoice_type_placeholder')}
               placeholderTextColor={colors.textMuted}
             />
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600', marginTop: 4 }}>Préfixe de numérotation</Text>
             <TextInput
               style={styles.input}
               value={invoicePrefix}
               onChangeText={setInvoicePrefix}
               placeholder={t('settings.invoice_prefix_placeholder')}
               placeholderTextColor={colors.textMuted}
+              autoCapitalize="characters"
             />
+            <Text style={{ color: colors.textMuted, fontSize: FontSize.xs }}>
+              Aperçu : <Text style={{ color: colors.primary, fontWeight: '700' }}>{(invoicePrefix.trim() || 'FAC').toUpperCase()}-2026-0001</Text>
+            </Text>
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600', marginTop: 4 }}>Conditions de paiement</Text>
             <TextInput
               style={styles.input}
               value={invoicePaymentTerms}
@@ -2355,6 +2763,7 @@ export default function SettingsScreen() {
               placeholder={t('settings.invoice_payment_terms_placeholder')}
               placeholderTextColor={colors.textMuted}
             />
+            <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '600', marginTop: 4 }}>Pied de page de facture</Text>
             <TextInput
               style={styles.input}
               value={invoiceFooter}
@@ -2372,12 +2781,22 @@ export default function SettingsScreen() {
           </View>
 
           <TouchableOpacity
-            style={[styles.syncButton, { backgroundColor: colors.primary + '15', borderColor: colors.primary + '30', alignSelf: 'stretch', marginTop: Spacing.lg }]}
-            onPress={saveActiveStoreSettings}
+            disabled={savingStore}
+            style={[
+              styles.syncButton,
+              {
+                backgroundColor: colors.primary + '15',
+                borderColor: colors.primary + '30',
+                alignSelf: 'stretch',
+                marginTop: Spacing.lg,
+                opacity: savingStore ? 0.6 : 1,
+              },
+            ]}
+            onPress={() => void saveActiveStoreSettings()}
           >
-            <Ionicons name="save-outline" size={18} color={colors.primary} />
+            {savingStore ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="save-outline" size={18} color={colors.primary} />}
             <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '600' }}>
-              {t('settings.save_documents')}
+              {savingStore ? 'Enregistrement…' : t('settings.save_documents')}
             </Text>
           </TouchableOpacity>
         </SettingsAccordionSection>
@@ -2446,6 +2865,54 @@ export default function SettingsScreen() {
               placeholder="Ex. 18 ou 5,5"
               placeholderTextColor={colors.textMuted}
             />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {getTvaPresets(
+                typeof invoiceLegal.invoice_country_code === 'string' && invoiceLegal.invoice_country_code.trim()
+                  ? invoiceLegal.invoice_country_code.trim()
+                  : user?.country_code,
+                user?.currency,
+              ).map((preset) => {
+                const draftNum = Number(taxRateDraft.replace(',', '.'));
+                const active = Number.isFinite(draftNum) && Math.abs(draftNum - preset) < 0.01;
+                return (
+                  <TouchableOpacity
+                    key={preset}
+                    onPress={() => setTaxRateDraft(String(preset))}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: BorderRadius.full,
+                      borderWidth: 1,
+                      borderColor: active ? colors.primary : colors.divider,
+                      backgroundColor: active ? colors.primary + '20' : colors.glass,
+                    }}
+                  >
+                    <Text style={{ color: active ? colors.primary : colors.textSecondary, fontSize: FontSize.xs, fontWeight: '700' }}>
+                      {preset.toLocaleString('fr-FR')} %
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            {settingsData?.tax_enabled ? (() => {
+              const base = 100;
+              const mode = settingsData?.tax_mode === 'ht' ? 'ht' : 'ttc';
+              const parsed = Number(taxRateDraft.replace(',', '.'));
+              const rate = (Number.isFinite(parsed) && parsed >= 0 ? parsed : Number(settingsData?.tax_rate || 0)) / 100;
+              const ht = mode === 'ttc' ? base / (1 + rate) : base;
+              const tva = mode === 'ttc' ? base - ht : base * rate;
+              const ttc = mode === 'ttc' ? base : base + tva;
+              return (
+                <View style={{ alignSelf: 'stretch', padding: Spacing.sm, borderRadius: BorderRadius.md, borderWidth: 1, borderColor: colors.primary + '33', backgroundColor: colors.primary + '0F', gap: 4 }}>
+                  <Text style={{ color: colors.text, fontSize: FontSize.xs, fontWeight: '700' }}>
+                    Aperçu sur un prix affiché de {formatMoneySample(base, user?.currency)} ({mode.toUpperCase()})
+                  </Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: FontSize.xs }}>
+                    HT : {formatMoneySample(ht, user?.currency)} · TVA : {formatMoneySample(tva, user?.currency)} · TTC : {formatMoneySample(ttc, user?.currency)}
+                  </Text>
+                </View>
+              );
+            })() : null}
             <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
               {(['ttc', 'ht'] as const).map((mode) => (
                 <TouchableOpacity
@@ -2690,30 +3157,37 @@ export default function SettingsScreen() {
           <Text style={[styles.settingDesc, { marginBottom: Spacing.md }]}>
             {t('settings.account_recipients_intro')}
           </Text>
-          <View style={{ gap: Spacing.sm }}>
+          <View style={{ gap: Spacing.md }}>
             {NOTIFICATION_CONTACT_FIELDS.filter((field) => (!field.requiredModule || settingsData?.modules?.[field.requiredModule]) && (field.requiredModule !== 'suppliers' || suppliersModuleOn)).map((field) => (
               <View key={field.key} style={{ gap: 6 }}>
                 <Text style={styles.settingLabel}>{t(field.labelKey)}</Text>
                 <Text style={styles.settingDesc}>{t('settings.example')}: {field.placeholder}</Text>
-                <TextInput
-                  style={styles.input}
-                  value={(notificationContacts[field.key] || []).join(', ')}
-                  onChangeText={(value) => updateNotificationGroup(setNotificationContacts, field.key, value)}
+                <EmailTagsInput
+                  emails={notificationContacts[field.key] || []}
+                  onChange={(emails) => setNotificationContacts((current) => ({ ...current, [field.key]: emails }))}
                   placeholder={t('settings.emails_placeholder')}
-                  placeholderTextColor={colors.textMuted}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
+                  accessibilityLabel={t(field.labelKey)}
                 />
               </View>
             ))}
           </View>
           <TouchableOpacity
-            style={[styles.syncButton, { backgroundColor: colors.primary + '15', borderColor: colors.primary + '30', alignSelf: 'stretch', marginTop: Spacing.lg }]}
-            onPress={saveNotificationContacts}
+            disabled={savingContacts === 'account'}
+            style={[
+              styles.syncButton,
+              {
+                backgroundColor: colors.primary + '15',
+                borderColor: colors.primary + '30',
+                alignSelf: 'stretch',
+                marginTop: Spacing.lg,
+                opacity: savingContacts === 'account' ? 0.6 : 1,
+              },
+            ]}
+            onPress={() => void saveNotificationContacts()}
           >
-            <Ionicons name="save-outline" size={18} color={colors.primary} />
+            {savingContacts === 'account' ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="save-outline" size={18} color={colors.primary} />}
             <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '600' }}>
-              {t('settings.save_account_recipients')}
+              {savingContacts === 'account' ? 'Enregistrement…' : t('settings.save_account_recipients')}
             </Text>
           </TouchableOpacity>
         </SettingsAccordionSection>
@@ -2736,30 +3210,37 @@ export default function SettingsScreen() {
           <Text style={[styles.settingDesc, { marginBottom: Spacing.md }]}>
             {t('settings.store_recipients_intro')}
           </Text>
-          <View style={{ gap: Spacing.sm }}>
+          <View style={{ gap: Spacing.md }}>
             {NOTIFICATION_CONTACT_FIELDS.filter((field) => (!field.requiredModule || settingsData?.modules?.[field.requiredModule]) && (field.requiredModule !== 'suppliers' || suppliersModuleOn)).map((field) => (
               <View key={field.key} style={{ gap: 6 }}>
                 <Text style={styles.settingLabel}>{t(field.labelKey)}</Text>
                 <Text style={styles.settingDesc}>{t('settings.example')}: {field.placeholder}</Text>
-                <TextInput
-                  style={styles.input}
-                  value={(storeNotificationContacts[field.key] || []).join(', ')}
-                  onChangeText={(value) => updateNotificationGroup(setStoreNotificationContacts, field.key, value)}
+                <EmailTagsInput
+                  emails={storeNotificationContacts[field.key] || []}
+                  onChange={(emails) => setStoreNotificationContacts((current) => ({ ...current, [field.key]: emails }))}
                   placeholder={t('settings.store_emails_placeholder')}
-                  placeholderTextColor={colors.textMuted}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
+                  accessibilityLabel={t(field.labelKey)}
                 />
               </View>
             ))}
           </View>
           <TouchableOpacity
-            style={[styles.syncButton, { backgroundColor: colors.primary + '15', borderColor: colors.primary + '30', alignSelf: 'stretch', marginTop: Spacing.lg }]}
-            onPress={saveStoreNotificationContacts}
+            disabled={savingContacts === 'store'}
+            style={[
+              styles.syncButton,
+              {
+                backgroundColor: colors.primary + '15',
+                borderColor: colors.primary + '30',
+                alignSelf: 'stretch',
+                marginTop: Spacing.lg,
+                opacity: savingContacts === 'store' ? 0.6 : 1,
+              },
+            ]}
+            onPress={() => void saveStoreNotificationContacts()}
           >
-            <Ionicons name="save-outline" size={18} color={colors.primary} />
+            {savingContacts === 'store' ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="save-outline" size={18} color={colors.primary} />}
             <Text style={{ color: colors.primary, fontSize: FontSize.sm, fontWeight: '600' }}>
-              {t('settings.save_store_recipients')}
+              {savingContacts === 'store' ? 'Enregistrement…' : t('settings.save_store_recipients')}
             </Text>
           </TouchableOpacity>
         </SettingsAccordionSection>
@@ -2792,6 +3273,18 @@ export default function SettingsScreen() {
           variant="nested"
         >
           <Text style={styles.sectionTitle}>{t('settings.security')}</Text>
+
+          <TouchableOpacity style={styles.settingRow} onPress={() => setShowPasswordModal(true)}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>
+                {user?.auth_type !== 'email' && !user?.password_set
+                  ? t('settings.set_password', 'Définir un mot de passe')
+                  : t('settings.change_password')}
+              </Text>
+              <Text style={styles.settingDesc}>Protégez l&apos;accès à votre compte Stockman</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+          </TouchableOpacity>
 
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
@@ -2900,7 +3393,11 @@ export default function SettingsScreen() {
               <Text style={styles.settingLabel}>{t('settings.export_data')}</Text>
               <Text style={styles.settingDesc}>{t('settings.export_data_desc')}</Text>
             </View>
-            <Ionicons name="download-outline" size={24} color={colors.primary} />
+            {exportingData ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <Ionicons name="download-outline" size={24} color={colors.primary} />
+            )}
           </TouchableOpacity>
 
           <TouchableOpacity style={[styles.settingRow, { borderBottomWidth: 0 }]} onPress={() => setShowDeleteModal(true)}>
@@ -3006,6 +3503,56 @@ export default function SettingsScreen() {
         initialSettings={restaurantServiceSettings}
         onSaved={(saved) => setRestaurantServiceSettings(saved)}
       />
+
+      {feedback ? (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            left: Spacing.md,
+            right: Spacing.md,
+            bottom: insets.bottom + 16,
+            zIndex: 50,
+          }}
+        >
+          <View
+            style={[
+              styles.feedbackBanner,
+              {
+                marginBottom: 0,
+                backgroundColor: colors.card,
+                borderColor: feedback.tone === 'success' ? colors.success : colors.danger,
+                shadowColor: '#000',
+                shadowOpacity: 0.25,
+                shadowRadius: 10,
+                shadowOffset: { width: 0, height: 4 },
+                elevation: 8,
+              },
+            ]}
+          >
+            <Ionicons
+              name={feedback.tone === 'success' ? 'checkmark-circle' : 'alert-circle'}
+              size={20}
+              color={feedback.tone === 'success' ? colors.success : colors.danger}
+            />
+            <Text
+              style={[
+                styles.feedbackBannerText,
+                { color: feedback.tone === 'success' ? colors.success : colors.danger },
+              ]}
+            >
+              {feedback.message}
+            </Text>
+            <TouchableOpacity
+              onPress={() => setFeedback(null)}
+              accessibilityLabel="Fermer la notification"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="close" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
 
       {/* Sector modal removed  sector is defined at registration */}
     </LinearGradient >

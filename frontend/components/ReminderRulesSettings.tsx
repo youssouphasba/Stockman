@@ -30,6 +30,15 @@ type RuleConfig = {
   defaultUnit?: string;
 };
 
+function formatCurrencyUnit(currency?: string): string {
+  const code = (currency || 'XOF').toUpperCase();
+  if (code === 'XOF' || code === 'XAF') return 'FCFA';
+  if (code === 'EUR') return '€';
+  if (code === 'USD') return '$';
+  if (code === 'GBP') return '£';
+  return code;
+}
+
 // Rappels qui n'ont de sens qu'avec le module Fournisseurs (activé par l'admin Stockman).
 const SUPPLIER_RULE_KEYS = ['late_deliveries', 'replenishment', 'pending_invitations'];
 
@@ -274,7 +283,9 @@ export default function ReminderRulesSettings({
                     </Text>
                   )}
                   <Text style={[styles.thresholdUnit, { color: colors.textSecondary }]}>
-                    {translateWithFallback(config.unit, config.defaultUnit ?? config.unit)}
+                    {config.key === 'debt_recovery'
+                      ? formatCurrencyUnit(user?.currency)
+                      : translateWithFallback(config.unit, config.defaultUnit ?? config.unit)}
                   </Text>
                 </View>
               )}

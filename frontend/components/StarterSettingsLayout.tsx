@@ -100,7 +100,7 @@ export default function StarterSettingsLayout({
     {group.sections.map((key) => {
       const section = sections.get(key);
       if (!section) return null;
-      if (managed && (key === 'organization' || key === 'accountAlerts' || key === 'storeAlerts')) {
+      if (managed && (key === 'organization' || key === 'reminders' || key === 'aiConnections' || key === 'accountAlerts' || key === 'storeAlerts')) {
         return React.cloneElement(section, { key });
       }
       return <View key={key} style={{ marginBottom: 20 }}>
