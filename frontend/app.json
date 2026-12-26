@@ -2,11 +2,11 @@
   "expo": {
     "name": "Stockman",
     "slug": "stockman",
-    "version": "1.0.26",
+    "version": "1.0.27",
     "orientation": "default",
     "android": {
       "package": "com.youssouphasba.stockman",
-      "versionCode": 26,
+      "versionCode": 27,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -153,6 +153,7 @@
           }
         }
       ],
+      "./plugins/withAndroidKotlinVersion",
       [
         "@stripe/stripe-terminal-react-native",
         {
@@ -186,7 +187,7 @@
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 3000
     },
-    "runtimeVersion": "1.0.26",
+    "runtimeVersion": "1.0.27",
     "experiments": {
       "typedRoutes": true
     },
